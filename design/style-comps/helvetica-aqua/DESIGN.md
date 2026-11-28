@@ -4,7 +4,7 @@
 
 A calm, bright, shallow sea under a big cumulus sky, and nothing in it but clear glass. The playlist of the day is a large glass ring standing in the water, its cover sitting as a clean disc inside it. The three recommendations are glass spheres floating just above the surface, each holding its cover as a flat disc that the glass magnifies and frames. The library and `more` are glass domes half-sunk at the waterline, quieter than everything else. Type is one Helvetica-like face, set like a Swiss travel poster: flush-left, sentence case, lots of open air.
 
-**The one memorable idea: the ring is a portal.** Holding both wrists on the ring sends a band of sunlight around the glass while the ring lifts out of the water, dripping. When it fires, the camera does not move: the playlist comes *through* the ring toward the athlete, and the three recommendation spheres float up and drift into the ring as small bubbles, like the bubbles inside the ring in the reference image.
+**The one memorable idea: everything lives in the sea.** Things that leave sink into the water; things that arrive bubble up out of it. Holding both wrists on the ring sends a band of sunlight around the glass while the ring lifts out of the water, dripping. When it fires, the recommendations sink, the ring glides to the centre and becomes the playlist preview, and the playlist's songs bubble up around it. (Iteration 2 replaced the first version's "portal", where objects flew through the ring and overlapped. See the iteration 2 section at the end.)
 
 ## Palette
 
@@ -66,8 +66,8 @@ y    0 +------------------------------------------------------------------+
 - **Hover** (one wrist): the object rises slightly, its glass rim brightens, and ripple rings spread on the water around or under it.
 - **Arming** (both wrists): the object lifts out of the water, dripping (droplets fall back and make small ripples). A band of sunlight travels around the glass as progress: around the ring on the torus, around the silhouette on spheres, and over the arch on domes. A faint track shows the full path, so the athlete reads "how much is left" from across the room.
 - **Hero reward beat** (hero only, after the hold completes): a 0.3 s "keep holding" lap. The full band flares, a bright head laps the ring once, and the ring rises fully clear of the water. "Keep holding" appears on the water under the ring from 45% progress onward.
-- **Selected**: a soft splash (crown ripple and droplets). For `hero`, the portal: the cover disc travels out through the ring toward the athlete and grows, the member covers stream through after it, and the recommendation spheres float up and drift into the ring as small bubbles. The camera stays still. Other targets splash and bob.
-- **Wrist markers**: small glass droplets with a deep sea ink rim and a white highlight, so they read on sky, cloud, water and cover art. Over the water they cast expanding ripple rings onto the surface beneath them. They shrink slightly when over `more`.
+- **Selected** (iteration 1, replaced in iteration 2 by sink/rise navigation): a soft splash (crown ripple and droplets). For `hero`, the portal: the cover disc travels out through the ring toward the athlete and grows, the member covers stream through after it, and the recommendation spheres float up and drift into the ring as small bubbles. The camera stays still. Other targets splash and bob.
+- **Wrist markers** (iteration 2: round, centred on the wrist, rim = the 56 px hit disc): small glass droplets with a deep sea ink rim and a white highlight, so they read on sky, cloud, water and cover art. Over the water they cast expanding ripple rings onto the surface beneath them. They shrink slightly when over `more`.
 - `prefers-reduced-motion`: no bob and no entrance stagger. State feedback stays.
 
 ## Hit areas (lesson 3)
@@ -153,3 +153,48 @@ Every round ran `node design/style-comps/_shared/capture.mjs helvetica-aqua` fro
 - Probe of the other targets: Mega Man arming shows a sunlit arc around the sphere plus drips. Its selection splashes and the sphere dips. `more` hover gives ripple rings, and the wrist droplets shrink over it. `more` arming sends a sunlight arch over the dome.
 - Measured on the final build: hero 464×407, rec-1/2/3 201–204×201, library 403×200, more 363×180. Smallest gap 63 px (rec-2/rec-3). About 21 fps in SwiftShader (it runs at the display rate on a GPU).
 - Remaining weak points are listed in the report.
+
+## Iteration 2: navigation and wrist alignment
+
+Derrick's feedback on iteration 1: (1) the droplet wrist markers did not line up with the mouse; (2) after selecting the hero, things flew around and overlapped, and there was no obvious way forward or back.
+
+### Wrist-marker bug
+
+- **Root cause.** The old code converted wrist positions from canvas CSS pixels into the 1600×1000 design frame with *separate* x and y scales (`w.x / clientWidth * 1600`, `w.y / clientHeight * 1000`). It then cast the ray using the design frame's fixed 1.6 aspect ratio, while the camera renders with the real canvas aspect ratio. At exactly 1600×1000 the two agree, so the bug was invisible in every capture. At any other aspect ratio (1715×1032 = 1.66) the droplets drifted horizontally, by up to 32 px at the screen edges. devicePixelRatio was **not** the cause: hands.mjs and PlayCanvas's `camera.screenToWorld` / `worldToScreen` both work in CSS pixels (they read `device.clientRect`), so the backbuffer resolution does not matter. A secondary issue: the old droplet was a teardrop whose quad was raised by 0.16 of its size, so its visual centre depended on a hand-tuned offset.
+- **Fix.** Each droplet is now placed on the camera's own ray: `cam.camera.screenToWorld(wrist.x, wrist.y, …)` in CSS pixels, at a constant camera-space depth. The marker is a round droplet centred on the quad, with an ink dot at the exact wrist point. Its ink rim is drawn at `WRIST_DIAMETER` (56 px, imported from hands.mjs), so the athlete sees the real hit disc.
+- **Verification** (`node tools/align.mjs`). Viewports 1600×1000 and 1715×1032, each at deviceScaleFactor 1 and 2 with the real DPR backbuffer (`?dpr=native`; up to 3430×2064). 11 mouse points each: the centre, four corners and every target centre. The probe compares each droplet centre, projected back to the screen with the scene camera, with the wrist that hands.mjs reports (pointer ±24 px).
+  - Before: 0.00 px at 1600×1000, **31.68 px** at 1715×1032 (both DPRs).
+  - After: **0.00 px** at all four configurations.
+
+### Navigation: sink to hide, bubble up to show
+
+One rule everywhere: objects that leave sink into the sea (they ease down, tint turquoise and fade with depth), and objects that arrive bubble up (a slight overshoot, a splash and a ripple as they break the surface). Nothing flies across the screen. The only exception is the ring gliding between its home and centre positions when it keeps its playlist. Every piece of text and art sits on a white mat inside a glass sphere, the ring or a dome. The sky headline and the free captions under the spheres are gone.
+
+| Screen | Ring (centre object) | Bubbles | Bottom-left dome | Bottom-right dome |
+|---|---|---|---|---|
+| Home | Silver Songs, at home (left): cover, name, "Today's playlist", 20 songs | Three recommendation spheres, each holding its cover and name | Library | More |
+| Playlist preview (hero or any recommendation) | The playlist, centred: cover, name and two info lines | Four bubbles rising beside the ring: three songs (cover and name each) and "+N more songs" | ‹ Back, Home | ▶ Play, playlist name |
+| Library | "Library", centred | Search, Your playlists, Liked songs, Recent | ‹ Back | More (stays) |
+| More | "More", centred | Settings, Camera, Sound, Help | ‹ Back | (sunk) |
+
+- **Hero.** The hold and "Keep holding" reward beat are kept (the cue now appears on a sunlight pill inside the ring's disc). The recommendations and domes sink, the ring glides to the centre with its band fading, and then the songs, Back and Play bubble up.
+- **Recommendation.** All three use one code path (`goTo({ id: 'preview', index })`). Everything sinks, the ring rises in the centre already holding that playlist, and the songs, Back and Play rise.
+- **Back.** The preview bubbles and domes sink. The ring glides home (hero) or sinks and rises at home with Silver Songs (others). The recommendations, Library and More bubble back up.
+- **Play.** The ring's disc dips into the water and rises again showing "Starting", the full band flares and laps the ring once, and then the disc returns to the preview. There is no game screen yet.
+- **Song and placeholder bubbles.** They splash and dip when selected. Their screens do not exist yet.
+- **Input safety.** A target registers its hit plane only when it has nearly risen. It accepts a hold only when everything is still. A target that rises under a resting wrist must be left once before a two-wrist hold can fire it, so Back cannot chain into Library. Mouse clicks are exempt. `tools/shots.mjs` checks this.
+- **Sizes and gaps** (measured with `targetsOnScreen()` on every screen): ring 503×437, spheres and bubbles 201–204×200, Library/Back 403×200, More/Play 363×180. Smallest gap: 63 px at home (rec-2/rec-3, unchanged) and 65–73 px on the preview, Library and More screens.
+
+### Iteration 2 capture–critique rounds
+
+Each round ran `node design/style-comps/_shared/capture.mjs helvetica-aqua` (exit 0 every time, `targets on screen (6): hero, rec-1, rec-2, rec-3, library, more`) and `node tools/shots.mjs <round>`. The second script drives the whole flow with the two-wrist rule and checks sizes and gaps on every screen.
+
+**Round 1.** *Critique:* The flow worked end to end at the first try. But in the hero-transition frame the ring was gliding across the recommendation spheres while they were still sinking, so glass crossed glass. A long Sonic title ran to three lines and was clipped by the bubble. The mid-transition screenshots landed after the motion because SwiftShader takes about 0.5 s to deliver a frame. *Changes:* The glide now starts 0.38 s later, once the spheres are under water. Song names get a 3-line fallback. The probe now screenshots the moment the selection fires.
+
+**Round 2.** *Critique:* The ring's content change was a cross-fade, which broke the one-motion rule. The Back transition still showed a ghost of the old disc. *Changes:* The ring's disc now sinks into the water inside the ring and bubbles up with the new content. Added the resting-wrist check: after Back, the wrists stay where Back was while Library rises under them, and the screen must still be home after 2.5 s. It passed.
+
+**Round 3.** *Critique:* While the ring glided, its progress band unwound backwards and left a bright head at 12 o'clock. The disc swap mid-glide made the cover hang below the ring for a moment. The new song bubbles rose while the ring was still passing in front of them. *Changes:* The band now fades out instead of unwinding. The hero keeps one disc on home and in its preview, so nothing swaps during the glide. The disc's sink fade is much shorter. When the ring glides, the bubbles rise only after it has cleared their column.
+
+**Round 4.** *Critique:* The hero transition is clean: the ring moves alone over empty water, its disc intact. The previews (Silver Songs, Linkin Park, Mega Man), Library and More show no overlaps. "Dreams of an Absolution" still takes three lines. *Changes:* Song titles get a slightly wider measure at 27–25 px before falling back to three lines. Shorter titles such as "My Destiny" and "In The End" now sit on one line.
+
+**Final.** The captures, `tools/shots.mjs final` (exit 0, every screen within the size and gap rules, resting-wrist check OK) and `tools/align.mjs` (exit 0, worst 0.00 px) all ran on the same build. Screenshots: `shot-*.png` (shared script) and `nav-final-*.png` (flow).

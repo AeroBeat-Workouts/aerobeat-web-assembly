@@ -7,9 +7,11 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<!-- Song names for the preview bubbles (read-only; content.mjs is generated from this file). -->
+<script src="../../hand-ui/assets/data.js"></script>
 <script type="module">
 import * as pc from '../_shared/playcanvas.min.mjs';
-import { createHands } from '../_shared/hands.mjs';
+import { createHands, WRIST_DIAMETER } from '../_shared/hands.mjs';
 import { content, coverUrl } from '../_shared/content.mjs';
 
 // ---------------------------------------------------------------------------
@@ -41,7 +43,8 @@ const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SO
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
 const device = app.graphicsDevice;
-device.maxPixelRatio = SOFTWARE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+// ?dpr=native keeps the real devicePixelRatio under software rendering (used by tools/align.mjs).
+device.maxPixelRatio = (SOFTWARE && !location.search.includes('dpr=native')) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const DEG = Math.PI / 180;
@@ -156,8 +159,8 @@ void main(){
 }`;
 
 const FS_GLASS = COMMON + `
-uniform float uProg; uniform float uHead; uniform float uHover; uniform float uFlash;
-uniform float uAlpha; uniform float uMode; uniform float uRefl; uniform float uBase; uniform float uPx; uniform float uTube;
+uniform float uProg; uniform float uHead; uniform float uHover; uniform float uFlash; uniform float uBand;
+uniform float uAlpha; uniform float uMode; uniform float uRefl; uniform float uBase; uniform float uPx; uniform float uTube; uniform float uSink;
 varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
 void main(){
   if (uRefl > 0.5 && vWorld.y > 0.0) discard;
@@ -176,7 +179,7 @@ void main(){
   float a01 = uMode > 1.5 ? clamp((ang + 1.5708) / 3.14159, 0.0, 1.0) : fract(ang / 6.2831853 + 1.0);
   float mask = uMode < 0.5 ? smoothstep(0.30, 0.62, vLocal.z / uTube) : smoothstep(0.30, 0.42, rim) * (1.0 - smoothstep(0.62, 0.80, rim));
   if (uMode > 1.5) mask *= step(0.0, vLocal.y);
-  float on = step(0.0001, uProg);
+  float on = step(0.0001, uProg) * uBand;
   float lit = on * (1.0 - smoothstep(uProg - 0.004, uProg + 0.004, a01));
   float head = on * step(uProg, 0.985) * exp(-pow((a01 - uProg) * 28.0, 2.0)) * step(a01, uProg + 0.03);
   float lap = step(0.0001, uHead) * exp(-pow((a01 - uHead) * 14.0, 2.0));
@@ -197,7 +200,7 @@ void main(){
 
   float under = step(vWorld.y, 0.0) * (1.0 - uRefl);
   col = mix(col, mix(LAGOON * 1.06, col, 0.35), under);
-  a *= mix(1.0, 0.5, under);
+  a *= mix(1.0, 0.5 * clamp(1.0 + vWorld.y / uSink, 0.0, 1.0), under);   // deeper = gone
   float men = (1.0 - uRefl) * exp(-pow(vWorld.y / (uPx * 2.2), 2.0));
   col = mix(col, vec3(1.0), men * 0.9); a = max(a, men * 0.85);
   if (uRefl > 0.5) col = mix(col, LAGOON, 0.22) * 0.94;
@@ -207,10 +210,10 @@ void main(){
 
 // Reflections on the water: no environment lookups, just a rim of light and the progress band.
 const FS_REFL = COMMON + `
-uniform float uProg; uniform float uMode; uniform float uHover; uniform float uFade;
+uniform float uProg; uniform float uMode; uniform float uHover; uniform float uFade; uniform float uAlpha;
 varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
 void main(){
-  if (vWorld.y > 0.0) discard;
+  if (vWorld.y > 0.0 || uAlpha <= 0.0) discard;
   float fade = exp(vWorld.y / uFade);
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uCamPos - vWorld);
@@ -220,39 +223,20 @@ void main(){
   float lit = step(0.0001, uProg) * (1.0 - step(uProg, a01));
   float band = uMode < 0.5 ? 1.0 : smoothstep(0.3, 0.5, rim);
   vec3 col = mix(vec3(0.80, 0.97, 1.0), SUNC, lit * band);
-  float a = (smoothstep(0.2, 0.95, rim) * (0.55 + 0.35 * uHover) + lit * band * 0.28) * 0.42 * fade;
-  gl_FragColor = vec4(col * a, a);
-}`;
-
-// The portal: a skin of water stretched across the ring, rippling as the playlist pushes through.
-const FS_MEMBRANE = COMMON + `
-uniform float uT;
-varying vec2 vUv;
-void main(){
-  vec2 q = vUv * 2.0 - 1.0;
-  float r = length(q);
-  if (r > 1.0 || uT <= 0.0) discard;
-  float front = uT * 1.6;
-  float waves = 0.5 + 0.5 * cos((r - front) * 34.0);
-  float band = smoothstep(front, front - 0.12, r) * smoothstep(front - 0.95, front - 0.25, r);
-  float edge = smoothstep(0.86, 1.0, r);
-  vec3 d = normalize(vec3(q.x * 0.6, q.y * 0.6 + 0.35, 1.0));
-  vec3 skin = mix(env(vec3(d.x, -d.y, -d.z)), vec3(1.0), 0.25);
-  float flash = exp(-uT * 5.0);
-  float a = (0.22 + 0.5 * waves * band + 0.4 * edge) * (1.0 - smoothstep(0.55, 0.95, uT)) + flash * 0.5;
-  a = clamp(a, 0.0, 0.85);
-  vec3 col = mix(skin, vec3(1.0), waves * band * 0.7 + flash * 0.6);
+  float a = (smoothstep(0.2, 0.95, rim) * (0.55 + 0.35 * uHover) + lit * band * 0.28) * 0.42 * fade * uAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
 
 const FS_TEX = `
-uniform sampler2D uTex; uniform float uAlpha;
-varying vec2 vUv;
+uniform sampler2D uTex; uniform float uAlpha; uniform float uSink;
+varying vec2 vUv; varying vec3 vWorld;
 void main(){
   vec4 t = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
-  float a = t.a * uAlpha;
+  float under = clamp(-vWorld.y / uSink, 0.0, 1.0);          // sinking into the sea
+  vec3 c = mix(t.rgb, ${glv(C.lagoon)}, min(under * 4.0, 1.0) * 0.6);
+  float a = t.a * uAlpha * (1.0 - under);
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * a, a);
+  gl_FragColor = vec4(c * a, a);
 }`;
 
 const FS_RIPPLE = `
@@ -283,33 +267,27 @@ void main(){
 }`;
 
 const FS_WRIST = COMMON + `
-uniform float uActive; uniform float uAlpha;
+uniform float uActive; uniform float uAlpha; uniform float uRim;
 varying vec2 vUv;
-float sdUC(vec2 p, float r1, float r2, float h){
-  p.x = abs(p.x);
-  float b = (r1 - r2) / h; float a = sqrt(1.0 - b * b); float k = dot(p, vec2(-b, a));
-  if (k < 0.0) return length(p) - r1;
-  if (k > a * h) return length(p - vec2(0.0, h)) - r2;
-  return dot(p, vec2(a, b)) - r1;
-}
 void main(){
-  vec2 p = (vUv * 2.0 - 1.0) - vec2(0.0, -0.32);
-  float d = sdUC(p, 0.52, 0.05, 0.92);
-  float aa = 0.025;
-  float halo = 1.0 - smoothstep(0.08, 0.08 + aa, d);
+  vec2 q = vUv * 2.0 - 1.0;
+  float d = length(q);
+  float aa = 0.035;
+  float halo = 1.0 - smoothstep(uRim + 0.13, uRim + 0.13 + aa, d);
   if (halo <= 0.0) discard;
-  float ink = 1.0 - smoothstep(0.0, aa, d);
-  float inner = 1.0 - smoothstep(-0.085, -0.085 + aa, d);
-  float gy = clamp((p.y + 0.52) / 1.3, 0.0, 1.0);
-  vec3 body = mix(vec3(0.86, 1.0, 0.97), mix(LAGOON, vec3(0.80, 0.95, 1.0), 0.35), gy);
-  float hl = smoothstep(0.15, 0.0, length(p - vec2(-0.2, 0.17)));
-  float cs = smoothstep(0.28, 0.0, length((p - vec2(0.1, -0.3)) * vec2(1.0, 1.9)));
-  body = mix(body, vec3(1.0), max(hl, cs * 0.7));
+  float inner = 1.0 - smoothstep(uRim - 0.11 - aa, uRim - 0.11, d);
+  float rim = (1.0 - smoothstep(uRim, uRim + aa, d)) * (1.0 - inner);
+  float gy = clamp(0.5 - q.y * 0.6 + q.x * 0.25, 0.0, 1.0);
+  vec3 body = mix(vec3(0.90, 1.0, 0.98), mix(LAGOON, vec3(0.80, 0.95, 1.0), 0.30), gy);
+  float hl = smoothstep(0.20, 0.0, length(q - vec2(-0.30, 0.32)));
+  body = mix(body, vec3(1.0), hl);
+  float dotc = 1.0 - smoothstep(0.075, 0.075 + aa, d);          // the exact wrist point
   vec3 rimC = mix(INK, SUNC * 0.95, uActive);
-  vec3 col = mix(vec3(1.0), rimC, ink);
+  vec3 col = mix(vec3(1.0), rimC, rim);
   col = mix(col, body, inner);
-  float a = mix(halo * 0.92, 1.0, ink);
-  a = mix(a, 0.74, inner); a = max(a, hl);
+  col = mix(col, INK, dotc * inner);
+  float a = mix(halo * 0.92, 1.0, rim);
+  a = mix(a, 0.62, inner); a = max(a, max(hl * inner, dotc * 0.9));
   a *= uAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
@@ -323,6 +301,7 @@ function material(name, fs, { blend = true, depthTest = true, depthWrite = false
   m.depthTest = depthTest; m.depthWrite = depthWrite; m.cull = cull;
   m.setParameter('uWob', 0);
   m.setParameter('uAlpha', 1);
+  m.setParameter('uSink', 1000);
   m.setParameter('uYaw', SKY_YAW);
   if (skyTex) { m.setParameter('uSky', skyTex); m.setParameter('uSkyLo', skyLoTex); }
   for (const [k, v] of Object.entries(params)) m.setParameter(k, v);
@@ -396,8 +375,8 @@ function addRender(e, m, mat, order = 0, layer = worldLayer) {
 }
 function entity(name, parent = app.root) { const e = new pc.Entity(name); parent.addChild(e); return e; }
 
-// Draw order (manual sort): ripples < reflections < far type < rec spheres < ring < domes < portal < drops < wrists
-const ORDER = { ripple: 10, refl: 15, type: 20, rec: 30, ring: 40, hold: 44, dome: 50, member: 60, drop: 70, wrist: 100 };
+// Draw order (manual sort): ripples < reflections < far type < rec spheres < ring < domes < preview bubbles < drops < wrists
+const ORDER = { ripple: 10, refl: 15, rec: 30, ring: 40, dome: 50, bubble: 60, drop: 120, wrist: 200 };
 
 // ---------------------------------------------------------------------------
 // Textures
@@ -484,72 +463,165 @@ function makeCanvas(w, h, draw, S = 2) {
   draw(ctx);
   return c;
 }
+/** Draw playlist art clipped to a circle: one cover, or a 2x2 grid of member covers. */
+function drawArt(ctx, imgs, cx, cy, artR) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.clip();
+  const cover = (img, x, y, w, h) => {
+    if (!img) { ctx.fillStyle = C.lagoon; ctx.fillRect(x, y, w, h); return; }
+    const s = Math.max(w / img.width, h / img.height);
+    const iw = img.width * s, ih = img.height * s;
+    ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  };
+  const x0 = cx - artR, y0 = cy - artR, size = artR * 2;
+  if (imgs.length === 1) cover(imgs[0], x0, y0, size, size);
+  else {
+    const g = 3, h = (size - g) / 2;
+    imgs.slice(0, 4).forEach((img, i) => cover(img, x0 + (i % 2) * (h + g), y0 + Math.floor(i / 2) * (h + g), h, h));
+  }
+  ctx.restore();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(11,69,102,0.30)';
+  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.stroke();
+}
+/** The white mat every bubble's content sits on, with an ink hairline. */
+function drawMat(ctx, r) {
+  ctx.beginPath(); ctx.arc(r, r, r - 1.5, 0, Math.PI * 2); ctx.fillStyle = C.cloud; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,69,102,0.55)';
+  ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2); ctx.stroke();
+}
 /** A cover framed as a clean disc: white mat, ink hairline, art clipped inside. */
-function discCanvas(imgs, glossy = false) {
-  return makeCanvas(256, 256, (ctx) => {
-    const r = 128, artR = r * 0.86;
-    ctx.beginPath(); ctx.arc(r, r, r - 1.5, 0, Math.PI * 2); ctx.fillStyle = C.cloud; ctx.fill();
-    ctx.save();
-    ctx.beginPath(); ctx.arc(r, r, artR, 0, Math.PI * 2); ctx.clip();
-    const cover = (img, x, y, w, h) => {
-      if (!img) { ctx.fillStyle = C.lagoon; ctx.fillRect(x, y, w, h); return; }
-      const s = Math.max(w / img.width, h / img.height);
-      const iw = img.width * s, ih = img.height * s;
-      ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+function discCanvas(imgs) {
+  return makeCanvas(256, 256, (ctx) => { drawMat(ctx, 128); drawArt(ctx, imgs, 128, 128, 128 * 0.86); }, 2);
+}
+/** Greedy word wrap into at most maxLines lines; the last line is ellipsised if text remains. */
+function wrap(ctx, text, maxW, maxLines) {
+  const words = text.trim().split(/\s+/), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (!cur || ctx.measureText(t).width <= maxW) cur = t; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  const cut = lines.length > maxLines;
+  lines.length = Math.min(lines.length, maxLines);
+  return lines.map((l, i) => {
+    const needDots = cut && i === lines.length - 1;
+    if (!needDots && ctx.measureText(l).width <= maxW) return l;
+    while (l.length > 1 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1);
+    return l.trimEnd() + '…';
+  });
+}
+function fitFont(ctx, text, weight, size, maxW) {
+  for (; size > 20; size -= 2) { ctx.font = `${weight} ${size}px ${FONT}`; if (ctx.measureText(text).width <= maxW) break; }
+  return size;
+}
+/** The disc inside the ring: cover, name and info lines on one mat (1:1 with the 350 px disc).
+ *  cueLine marks a line drawn on a sunlight pill (the hero's "Keep holding"). */
+function infoCanvas(imgs, title, lines, cueLine = -1) {
+  const D = 350, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const line = (text, y, i) => {
+      ctx.font = `${i === cueLine ? 700 : 400} 30px ${FONT}`;
+      if (i === cueLine) {
+        const w = ctx.measureText(text).width + 34;
+        ctx.fillStyle = C.sun; ctx.beginPath(); ctx.roundRect(r - w / 2, y - 31, w, 42, 21); ctx.fill();
+      }
+      ctx.fillStyle = C.ink; ctx.fillText(text, r, y);
     };
-    const x0 = r - artR, size = artR * 2;
-    if (imgs.length === 1) cover(imgs[0], x0, x0, size, size);
-    else {
-      const g = 3, h = (size - g) / 2;
-      imgs.slice(0, 4).forEach((img, i) => cover(img, x0 + (i % 2) * (h + g), x0 + Math.floor(i / 2) * (h + g), h, h));
-    }
-    ctx.restore();
-    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(11,69,102,0.30)';
-    ctx.beginPath(); ctx.arc(r, r, artR, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,69,102,0.55)';
-    ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2); ctx.stroke();
-    if (glossy) {   // a bubble's crescent highlight, so the songs arrive as small glass bubbles
-      ctx.save(); ctx.beginPath(); ctx.arc(r, r, artR, 0, Math.PI * 2); ctx.clip();
-      const g = ctx.createRadialGradient(r * 0.62, r * 0.5, 4, r * 0.62, r * 0.5, artR * 0.9);
-      g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.35, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 2 * r, 2 * r);
-      ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(r, r, artR - 12, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
-      ctx.restore();
+    if (imgs) {
+      drawArt(ctx, imgs, r, 106, 80);
+      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 44, 290); ctx.fillText(title, r, 238);
+      lines.forEach((l, i) => line(l, 278 + i * 38, i));
+    } else {
+      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 60, 290); ctx.fillText(title, r, 168);
+      lines.forEach((l, i) => line(l, 220 + i * 38, i));
     }
   }, 2);
 }
-/** A type plate: lines = [{text, size, weight, color, y}], drawn into a w x h design-pixel canvas. */
-function typeCanvas(w, h, lines, { align = 'left', shadow = null } = {}) {
-  return makeCanvas(w, h, (ctx) => {
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = align;
-    const x = align === 'center' ? w / 2 : align === 'right' ? w - 4 : 4;
-    for (const l of lines) {
-      ctx.font = `${l.weight} ${l.size}px ${FONT}`;
-      ctx.letterSpacing = l.track ?? '0px';
-      if (shadow) { ctx.shadowColor = shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 2; }
-      ctx.fillStyle = l.color;
-      ctx.fillText(l.text, x, l.y);
+/** A song bubble's content: its cover in a small disc, the song name underneath (1:1 with the 172 px disc).
+ *  Two lines at 27 down to 25 px; only a very long name gets three lines and a smaller cover. */
+function songCanvas(img, name) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center';
+    let size = 27, lines;
+    for (; size >= 25; size--) { ctx.font = `700 ${size}px ${FONT}`; lines = wrap(ctx, name, size === 27 ? 150 : 152, 3); if (lines.length <= 2) break; }
+    if (lines.length <= 2) {
+      drawArt(ctx, [img], r, 46, 30);
+      ctx.fillStyle = C.ink; ctx.font = `700 ${Math.max(size, 25)}px ${FONT}`;
+      lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 120 : 108) + i * 29));
+    } else {
+      drawArt(ctx, [img], r, 34, 22);
+      ctx.fillStyle = C.ink; ctx.font = `700 25px ${FONT}`;
+      lines = wrap(ctx, name, 146, 3);
+      lines.forEach((l, i) => ctx.fillText(l, r, 88 + i * 27));
+    }
+  }, 2);
+}
+/** A recommendation sphere's content: cover on top, playlist name underneath (1:1 with its 172 px disc). */
+function recCanvas(imgs, name) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    drawArt(ctx, imgs, r, 50, 37);
+    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 28px ${FONT}`;
+    const lines = wrap(ctx, name, 140, 2);
+    lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 130 : 116) + i * 30));
+  }, 2);
+}
+/** A label bubble's content (placeholder screens and the "more songs" bubble), 1:1 with the 172 px disc. */
+function labelCanvas(title, sub = null) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 30px ${FONT}`;
+    const lines = wrap(ctx, title, 128, 2);
+    const y0 = r + 10 - (lines.length - 1) * 16 - (sub ? 16 : 0);
+    lines.forEach((l, i) => ctx.fillText(l, r, y0 + i * 32));
+    if (sub) { ctx.font = `400 28px ${FONT}`; ctx.fillText(sub, r, y0 + (lines.length - 1) * 32 + 34); }
+  }, 2);
+}
+/** Dome label: bold word with an optional ink glyph (back arrow, play triangle), optional sub-line. */
+function domeLabelCanvas(R, title, sub, icon = null) {
+  const lw = R * 1.8, lh = R * 0.9, size = R >= 200 ? 46 : 44;
+  return makeCanvas(lw, lh, (ctx) => {
+    ctx.fillStyle = C.ink; ctx.strokeStyle = C.ink; ctx.textBaseline = 'alphabetic';
+    const ty = sub ? lh - 82 : lh - 50;
+    ctx.font = `700 ${size}px ${FONT}`;
+    const tw = ctx.measureText(title).width, iw = icon ? 30 : 0, gap = icon ? 14 : 0;
+    const x0 = (lw - tw - iw - gap) / 2;
+    if (icon === 'play') {
+      ctx.beginPath(); ctx.moveTo(x0 + 2, ty - 33); ctx.lineTo(x0 + 28, ty - 16); ctx.lineTo(x0 + 2, ty + 1); ctx.closePath(); ctx.fill();
+    } else if (icon === 'back') {
+      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(x0 + 22, ty - 32); ctx.lineTo(x0 + 6, ty - 16); ctx.lineTo(x0 + 22, ty); ctx.stroke();
+    }
+    ctx.textAlign = 'left'; ctx.fillText(title, x0 + iw + gap, ty);
+    if (sub) {
+      ctx.textAlign = 'center';
+      fitFont(ctx, sub, 400, 30, lw * 0.82);
+      ctx.fillText(sub, lw / 2, lh - 36);
     }
   });
 }
 
 // ---------------------------------------------------------------------------
-// Scene builders
+// Layout (design px on the 1600x1000 frame). Every screen uses the same pieces:
+// the ring (centre object), recommendation spheres, four content bubbles, and four domes.
 // ---------------------------------------------------------------------------
-const L = {
-  hero: { cx: 470, cy: 440, R: 230, tube: 34, water: 615, discR: 128 },
-  recs: [928, 1194, 1460].map((cx) => ({ cx, cy: 380, R: 100, water: 620 })),
-  library: { cx: 330, water: 930, R: 200 },
-  more: { cx: 1370, water: 930, R: 180 },
-};
-const targets = [];
+const RING = { R: 250, tube: 34, water: 615, discD: 350, home: [470, 430], center: [800, 430] };
+const REC = [928, 1194, 1460].map((cx) => ({ cx, cy: 380, R: 100, water: 620 }));
+const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, R: 100, water: 660 }));
+const DOME_L = { cx: 330, water: 930, R: 200 }, DOME_R = { cx: 1370, water: 930, R: 180 };
+const DISC_D = 172;   // the white content disc inside every bubble (0.86 of a 200 px sphere)
 
 /** A camera-facing textured plate of w x h design px at camera depth d. */
-function plate(name, canvasEl, w, h, d, order, parent = app.root, { depthWrite = false } = {}) {
+function plate(name, canvasEl, w, h, d, order, parent = app.root, { depthWrite = false, sink = 1000 } = {}) {
   const e = entity(name, parent);
-  const m = material('tex', FS_TEX, { depthWrite, params: { uTex: texFrom(canvasEl) } });
+  const m = material('tex', FS_TEX, { depthWrite, params: { uTex: canvasEl ? texFrom(canvasEl) : null, uSink: sink } });
   addRender(e, QUAD, m, order);
   const px = pxAt(d);
   e.setLocalScale(w * px, h * px, 1);
@@ -565,86 +637,64 @@ function hitPlane(parent, wPx, hPx, px, offX = 0, offY = 0) {
 function glassMat(mode, base, px, extra = {}) {
   if (extra.refl) return material('refl', FS_REFL, { params: { uProg: 0, uHover: 0, uMode: mode, uWob: px * 3.5, uFade: px * (extra.fade ?? 90) } });
   return material('glass', FS_GLASS, {
-    depthWrite: !extra.refl, cull: pc.CULLFACE_BACK,
-    params: { uTube: extra.tube ?? 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: extra.refl ? 1 : 0, uBase: base, uPx: px, uWob: extra.refl ? px * 2.5 : 0, uAlpha: extra.alpha ?? 1 },
+    depthWrite: true, cull: pc.CULLFACE_BACK,
+    params: { uTube: extra.tube ?? 1, uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: 0, uBase: base, uPx: px, uSink: extra.sink, uAlpha: 1 },
   });
 }
-function baseTarget(name, kind, root, px, rise) {
-  return { name, kind, root, px, rise, base: root.getPosition().clone(), hover: false, arm: 0, armSm: 0, hoverAmt: 0,
-    dip: -1, flash: 0, rippleT: 0, dripT: 0, phase: Math.random() * 6.28, scale: 1, portal: null };
+function baseObj(name, kind, root, px, R, extra) {
+  return Object.assign({ name, kind, root, px, R, base: root.getPosition().clone(), hover: false, arm: 0, armSm: 0, hoverAmt: 0,
+    dip: -1, flash: 0, rippleT: 0, dripT: 0, phase: Math.random() * 6.28,
+    show0: 0, show: 0, segs: [], visible: false, key: null, at: null, glide: null, wet: true, blocked: false, live: false }, extra);
 }
 
-function buildHero(coverImg) {
-  const h = L.hero, pl = content.playlistOfTheDay;
-  const d = waterDepth(h.cx, h.water), px = pxAt(d);
+function buildRing() {
+  const d = waterDepth(RING.home[0], RING.water), px = pxAt(d);
   const root = entity('hero');
-  root.setPosition(worldAt(h.cx, h.cy, d));
+  root.setPosition(worldAt(RING.home[0], RING.home[1], d));
   root.setRotation(CAM_ROT);
   const yaw = new pc.Quat().setFromEulerAngles(0, 14, 0);
-  const torus = torusMesh((h.R - h.tube) * px, h.tube * px);
+  const torus = torusMesh((RING.R - RING.tube) * px, RING.tube * px);
   const ring = entity('ring', root);
   ring.setLocalRotation(yaw);
-  const gm = glassMat(0, 0.45, px, { tube: h.tube * px });
-  addRender(ring, torus, gm, ORDER.ring + 1);
-  const reflE = entity('ring-refl');
+  const gm = glassMat(0, 0.45, px, { tube: RING.tube * px, sink: RING.R * 0.8 * px });
+  addRender(ring, torus, gm, ORDER.ring + 2);
+  const refl = entity('ring-refl');
   const rm = glassMat(0, 0.62, px, { refl: true, fade: 110 });
-  addRender(reflE, torus, rm, ORDER.refl);
-  const disc = plate('hero-disc', discCanvas([coverImg]), h.discR * 2, h.discR * 2, d, ORDER.ring, root, { depthWrite: true });
-  const hitTop = h.cy - h.R, hitH = h.water - hitTop;           // visible ring above the waterline
-  const hit = hitPlane(root, h.R * 2, hitH, px, 0, h.cy - (hitTop + h.water) / 2);
-  // Poster headline in the sky, flush with the ring's left edge.
-  const tw = 900, th = 150, td = 90;
-  const title = plate('hero-title', typeCanvas(tw, th, [
-    { text: pl.name, size: 80, weight: 700, color: '#FFFFFF', y: 80, track: '-0.8px' },
-    { text: `Today's playlist, ${pl.songCount} songs`, size: 32, weight: 400, color: '#FFFFFF', y: 126 },
-  ], { shadow: 'rgba(11,69,102,0.42)' }), tw, th, td, ORDER.type);
-  title.e.setPosition(worldAt(h.cx - h.R - 4 + tw / 2, 22 + th / 2, td));
-  title.e.setRotation(CAM_ROT);
-  const hold = plate('hold', typeCanvas(360, 44, [{ text: 'Keep holding', size: 30, weight: 700, color: C.ink, y: 32 }], { align: 'center' }),
-    360, 44, d * 0.97, ORDER.hold);
-  hold.e.setPosition(worldAt(h.cx, h.water + 32, d * 0.97));
-  hold.e.setRotation(CAM_ROT);
-  hold.m.setParameter('uAlpha', 0);
-  const mem = entity('membrane', ring);
-  const memMat = material('membrane', FS_MEMBRANE, { params: { uT: 0 } });
-  addRender(mem, QUAD, memMat, ORDER.ring + 2);
-  const inner = (h.R - h.tube * 2 + 4) * 2 * px;
-  mem.setLocalScale(inner, inner, 1);
-  const t = baseTarget('hero', 'ring', root, px, h.water - (h.cy - h.R) + 30);
-  Object.assign(t, { ring, glass: gm, refl: reflE, reflMat: rm, disc, hit, title, hold, d, yaw, R: h.R, memMat });
-  return t;
+  addRender(refl, torus, rm, ORDER.refl);
+  // the content disc; it swaps content by sinking into the water inside the ring and bubbling up again
+  const sink = RING.R * 0.12 * px;
+  const discA = plate('ring-disc', null, RING.discD, RING.discD, d, ORDER.ring, root, { depthWrite: true, sink });
+  const top = RING.home[1] - RING.R, hitH = RING.water - top;      // the ring above the waterline
+  const hit = hitPlane(root, RING.R * 2, hitH, px, 0, RING.home[1] - (top + RING.water) / 2);
+  const topAbove = RING.water - top;
+  return baseObj('hero', 'ring', root, px, RING.R, { ring, glass: gm, refl, reflMat: rm, discA, hit, d, yaw,
+    W: RING.water, topAbove, sinkPx: topAbove + RING.R * 0.8, at: 'home', fade: null, tex: null });
 }
+function ringPos(o, at) { const [x, y] = RING[at]; return worldAt(x, y, o.d); }
 
-function buildRec(i, rec, imgs) {
-  const s = L.recs[i];
+/** A glass sphere with a white content disc inside (recommendations and content bubbles). */
+function buildSphere(name, s, order) {
   const d = waterDepth(s.cx, s.water), px = pxAt(d);
-  const root = entity('rec-' + (i + 1));
+  const root = entity(name);
   root.setPosition(worldAt(s.cx, s.cy, d));
   root.setRotation(CAM_ROT);
   const ball = entity('ball', root);
   ball.setLocalScale(s.R * px, s.R * px, s.R * px);
-  const gm = glassMat(1, 0.07, px);
-  addRender(ball, SPHERE, gm, ORDER.rec + i * 2 + 1);
-  const reflE = entity('rec-refl');
+  const sink = s.R * 0.9 * px;
+  const gm = glassMat(1, 0.07, px, { sink });
+  addRender(ball, SPHERE, gm, order + 1);
+  const refl = entity(name + '-refl');
   const rm = glassMat(1, 0.07, px, { refl: true, fade: 70 });
-  addRender(reflE, SPHERE, rm, ORDER.refl);
-  const discD = 0.76 * s.R * 2;
-  const disc = plate('rec-disc', discCanvas(imgs), discD, discD, d, ORDER.rec + i * 2, root, { depthWrite: true });
+  addRender(refl, SPHERE, rm, ORDER.refl);
+  const disc = plate(name + '-disc', null, DISC_D, DISC_D, d, order, root, { depthWrite: true, sink });
   disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
   const hit = hitPlane(root, s.R * 2, s.R * 2, px);
-  const cw = 250, ch = 92;
-  const cap = plate('caption', typeCanvas(cw, ch, [
-    { text: rec.name, size: 36, weight: 700, color: C.ink, y: 36 },
-    { text: `${rec.songCount} songs`, size: 30, weight: 400, color: C.ink, y: 78 },
-  ], { align: 'center' }), cw, ch, d, ORDER.type);
-  cap.e.setPosition(worldAt(s.cx, 552, d));
-  cap.e.setRotation(CAM_ROT);
-  const t = baseTarget('rec-' + (i + 1), 'sphere', root, px, s.water - s.cy + s.R + 20);
-  Object.assign(t, { ball, glass: gm, refl: reflE, reflMat: rm, disc, hit, cap, d, R: s.R, ballScale: s.R * px, discD });
-  return t;
+  const topAbove = s.water - (s.cy - s.R);
+  return baseObj(name, 'sphere', root, px, s.R, { ball, glass: gm, refl, reflMat: rm, disc, hit, d, ballScale: s.R * px,
+    W: s.water, topAbove, sinkPx: topAbove + s.R * 1.0 });
 }
 
-function buildDome(name, spec, lines) {
+function buildDome(name, spec, order) {
   const d = waterDepth(spec.cx, spec.water), px = pxAt(d);
   const root = entity(name);
   const p = worldAt(spec.cx, spec.water, d); p.y = 0;
@@ -652,24 +702,24 @@ function buildDome(name, spec, lines) {
   root.setRotation(CAM_ROT);
   const ball = entity('dome', root);
   ball.setLocalScale(spec.R * px, spec.R * px, spec.R * px);
-  const gm = glassMat(2, 0.20, px);
-  addRender(ball, SPHERE, gm, ORDER.dome + (name === 'more' ? 2 : 0) + 1);
-  const reflE = entity(name + '-refl');
+  const sink = spec.R * 0.6 * px;
+  const gm = glassMat(2, 0.20, px, { sink });
+  addRender(ball, SPHERE, gm, order + 1);
+  const refl = entity(name + '-refl');
   const rm = glassMat(2, 0.10, px, { refl: true, fade: 60 });
-  addRender(reflE, SPHERE, rm, ORDER.refl);
+  addRender(refl, SPHERE, rm, ORDER.refl);
   const lw = spec.R * 1.8, lh = spec.R * 0.9;
-  const label = plate(name + '-label', typeCanvas(lw, lh, lines, { align: 'center' }), lw, lh, d, ORDER.dome + (name === 'more' ? 2 : 0), root);
+  const label = plate(name + '-label', null, lw, lh, d, order, root, { sink });
   label.e.setLocalPosition(0, lh / 2 * px + 6 * px, 0.25 * spec.R * px);
   const hit = hitPlane(root, spec.R * 2, spec.R, px, 0, spec.R / 2);
-  const t = baseTarget(name, 'dome', root, px, spec.R + 24);
-  Object.assign(t, { ball, glass: gm, refl: reflE, reflMat: rm, label, hit, d, R: spec.R, ballScale: spec.R * px });
-  return t;
+  return baseObj(name, 'dome', root, px, spec.R, { ball, glass: gm, refl, reflMat: rm, label, hit, d, ballScale: spec.R * px,
+    W: spec.water, topAbove: spec.R, sinkPx: spec.R * 1.8 });
 }
 
 // ---------------------------------------------------------------------------
 // Effects: ripples on the water, glass droplets, wrist droplets
 // ---------------------------------------------------------------------------
-const ripples = Array.from({ length: 30 }, () => {
+const ripples = Array.from({ length: 36 }, () => {
   const e = entity('ripple');
   const m = material('ripple', FS_RIPPLE, { params: { uW: 0.04 } });
   addRender(e, RIPPLE_QUAD, m, ORDER.ripple);
@@ -683,7 +733,7 @@ function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05) {
   r.e.enabled = true;
   r.e.setPosition(x, 0.004, z);
 }
-const drops = Array.from({ length: 70 }, () => {
+const drops = Array.from({ length: 80 }, () => {
   const e = entity('drop');
   const m = material('drop', FS_DROP, {});
   addRender(e, QUAD, m, ORDER.drop);
@@ -696,10 +746,11 @@ function drop(p, v, size, rippleOnLand = true) {
   dr.p.copy(p); dr.v.copy(v); dr.size = size; dr.life = 1.6; dr.ripple = rippleOnLand;
   dr.e.enabled = true;
 }
-function splash(t, n, heightPx) {
-  const c = t.root.getPosition(), px = t.px;
+/** Splash where an object meets the water: droplets thrown up plus two ripple rings. */
+function splash(o, n, heightPx) {
+  const c = o.root.getPosition(), px = o.px;
   const power = Math.sqrt(2 * 7.84 * heightPx * px);
-  const halfW = (t.kind === 'ring' ? t.R * 0.75 : t.R * 0.8) * px;
+  const halfW = (o.kind === 'ring' ? o.R * 0.75 : o.R * 0.8) * px;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const p = new pc.Vec3(c.x + Math.cos(a) * halfW * Math.random(), 0.01, c.z + Math.sin(a) * halfW * 0.3);
@@ -707,89 +758,173 @@ function splash(t, n, heightPx) {
     drop(p, new pc.Vec3(Math.cos(a) * sp * 0.6, sp * (1.2 + Math.random()), Math.sin(a) * sp * 0.4 + sp * 0.2),
       (7 + Math.random() * 9) * px, i % 4 === 0);
   }
-  const wx = t.kind === 'sphere' ? c.x : c.x;
-  ripple(wx, c.z, halfW * 0.4, halfW * 2.2, 1.1, 1.2, 0.06);
-  ripple(wx, c.z, halfW * 0.2, halfW * 1.5, 0.9, 1.0, 0.05);
+  ripple(c.x, c.z, halfW * 0.4, halfW * 2.2, 1.1, 1.2, 0.06);
+  ripple(c.x, c.z, halfW * 0.2, halfW * 1.5, 0.9, 1.0, 0.05);
 }
 
+// The wrist marker is a round water droplet centred exactly on the wrist. Its ink rim is drawn at
+// the hit disc's real diameter (WRIST_DIAMETER), so what the athlete sees is what overlaps targets.
+const RIM = 0.62;                                   // rim radius in quad units (quad half-size = 1)
+const WRIST_QUAD = WRIST_DIAMETER / RIM;            // quad size in CSS px
+const WRIST_DEPTH = 0.6;                            // camera-space depth of the markers (m)
 const wristMarks = [0, 1].map(() => {
   const e = entity('wrist');
-  const m = material('wrist', FS_WRIST, { depthTest: false, params: { uActive: 0 } });
+  const m = material('wrist', FS_WRIST, { depthTest: false, params: { uActive: 0, uRim: RIM } });
   addRender(e, QUAD, m, ORDER.wrist);
   e.enabled = false;
-  return { e, m, rippleT: 0, size: 104 };
+  return { e, m, rippleT: 0 };
 });
+const rayTmp = new pc.Vec3(), fwdTmp = new pc.Vec3();
+/** Unit world ray through a canvas CSS-pixel point, using the camera's real projection and aspect. */
+function cssRay(x, y, out = new pc.Vec3()) {
+  cam.camera.screenToWorld(x, y, 1, rayTmp);
+  return out.sub2(rayTmp, CAM_POS).normalize();
+}
 
 // ---------------------------------------------------------------------------
-// Interaction
+// Objects and content
 // ---------------------------------------------------------------------------
 const hands = createHands(app, cam);
-let wrists = [null, null], wristHover = [null, null], armingName = null;
-hands.onState((s) => { wrists = s.wrists; wristHover = s.hover.map((h) => h?.name ?? null); armingName = s.arming?.target?.name ?? null; });
+let wrists = [null, null], armingName = null;
+hands.onState((s) => { wrists = s.wrists; armingName = s.arming?.target?.name ?? null; });
+let lastClick = -1e9;
+window.addEventListener('click', () => { lastClick = performance.now(); }, true);   // runs before hands.mjs's own click handler
 
-let portalT = -1;          // seconds since hero selected, or -1
-const BEAT = 0.30;         // hero only: the full ring laps once more before the portal opens
-function select(t) {
-  if (portalT >= 0) return;
-  if (t.name === 'hero') {
-    portalT = 0;
+let ring, recs = [], bubbles = [], library, more, back, play, objs = [];
+const PL = [];                 // playlist content: [hero, rec-1, rec-2, rec-3]
+const PLACE = {};              // placeholder screens: library, more
+const TEX = {};
+
+let screen = { id: 'boot' };
+let busyUntil = 0;             // no selection while objects are moving
+let beatT = -1;                // hero only: the "keep holding" lap before the ring moves
+let playT = -1;                // Play confirmation
+const BEAT = 0.30;
+const calls = [];
+const callAt = (t, fn) => calls.push({ t, fn });
+const busy = () => time < busyUntil || beatT >= 0;
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+const easeIn = (x) => Math.pow(clamp01(x), 3);
+const easeInOut = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const easeOutBack = (x) => { x = clamp01(x); const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+/** Show value 0 (sunk) .. 1 (risen) from the object's timeline segments. */
+function showAt(o) {
+  let v = o.show0;
+  for (const s of o.segs) { if (time < s.t0) break; v = lerp(s.from, s.to, s.ease(clamp01((time - s.t0) / s.dur))); }
+  return v;
+}
+const sinkAt = (o, t0, dur = 0.42) => o.segs.push({ t0, dur, from: 1, to: 0, ease: easeIn });
+const riseAt = (o, t0, dur = 0.62) => o.segs.push({ t0, dur, from: 0, to: 1, ease: easeOutBack });
+
+function setTex(o, tex) {
+  o.tex = tex;
+  if (o.kind === 'ring') o.discA.m.setParameter('uTex', tex);
+  else if (o.kind === 'sphere') o.disc.m.setParameter('uTex', tex);
+  else o.label.m.setParameter('uTex', tex);
+}
+/** Ring only: the disc sinks out of the ring into the sea and comes back up with new content. */
+function fadeRing(tex, t0) { ring.fade = { tex, t0, swapped: false }; }
+
+/** What each object should be on a screen: visible, a content key, its texture and (ring) where. */
+function want(s) {
+  const m = new Map();
+  const set = (o, n) => m.set(o, { visible: true, ...n });
+  if (s.id === 'home') {
+    set(ring, { key: 'hero', at: 'home', tex: TEX.heroHome });
+    recs.forEach((r, i) => set(r, { key: r.name, tex: PL[i + 1].disc }));
+    set(library, { key: 'library', tex: TEX.library });
+    set(more, { key: 'more', tex: TEX.more });
+  } else {
+    const c = s.id === 'preview' ? PL[s.index] : PLACE[s.id];
+    set(ring, { key: c.key, at: 'center', tex: c.info });
+    bubbles.forEach((b, i) => set(b, { key: c.key + ':' + i, tex: c.bubbles[i] }));
+    set(back, { key: 'back', tex: TEX.back });
+    if (s.id === 'preview') set(play, { key: 'play:' + c.key, tex: c.play });
+    if (s.id === 'library') set(more, { key: 'more', tex: TEX.more });
+  }
+  return m;
+}
+
+/**
+ * Change screen with the one recurring motion: what leaves sinks into the sea, what arrives
+ * bubbles up out of it. The ring glides instead when it keeps its playlist (home <-> hero preview).
+ */
+function goTo(next) {
+  const w = want(next);
+  let sinks = 0;
+  const plans = [];
+  for (const o of objs) {
+    o.show0 = showAt(o); o.segs = [];
+    const n = w.get(o) ?? { visible: false };
+    const glide = o.kind === 'ring' && o.visible && n.visible && n.key === o.key && n.at !== o.at;
+    const change = o.visible && n.visible && !glide && (n.key !== o.key || (n.at && n.at !== o.at));
+    if (o.visible && (!n.visible || change)) { sinkAt(o, time + 0.05 * sinks++); }
+    plans.push([o, n, glide, change]);
+  }
+  let riseStart = time + (sinks ? 0.5 : 0.05);
+  if (plans.some(([, , glide]) => glide)) riseStart = Math.max(riseStart, time + 0.38 + 0.85 * 0.62);
+  let rises = 0, end = time + (sinks ? 0.5 : 0);
+  for (const [o, n, glide, change] of plans) {
+    if (glide) {
+      o.glide = { from: o.base.clone(), to: ringPos(o, n.at), t0: time + 0.38, dur: 0.85 };
+      if (n.tex !== o.tex) fadeRing(n.tex, time + 0.5);
+      end = Math.max(end, time + 1.25);
+    } else if (n.visible && (!o.visible || change)) {
+      const t0 = riseStart + 0.06 * rises++;
+      callAt(t0, () => { setTex(o, n.tex); if (n.at) o.base.copy(ringPos(o, n.at)); });
+      riseAt(o, t0);
+      end = Math.max(end, t0 + 0.62);
+    }
+    o.visible = n.visible;
+    o.key = n.key ?? null;
+    if (n.at) o.at = n.at;
+  }
+  busyUntil = end + 0.05;
+  screen = next;
+  window.__screen = next.id;
+}
+
+function select(o) {
+  if (!o.live || playT >= 0) return;
+  // A target that rose under resting wrists must be left once before the two-wrist hold can fire it.
+  if (o.blocked && performance.now() - lastClick > 80) return;
+  if (o === ring) {
+    beatT = 0;
     window.__selected = true;
-    for (const x of targets) x.handle.disabled = true;
+    splash(ring, 30, 140);
     return;
   }
-  t.dip = 0; t.flash = 1;
-  splash(t, 18, 110);
+  const ri = recs.indexOf(o);
+  if (ri >= 0) { splash(o, 14, 90); goTo({ id: 'preview', index: ri + 1 }); return; }
+  if (o === library) { splash(o, 14, 90); goTo({ id: 'library' }); return; }
+  if (o === more) { splash(o, 14, 90); goTo({ id: 'more' }); return; }
+  if (o === back) { splash(o, 14, 90); goTo({ id: 'home' }); return; }
+  if (o === play) {
+    playT = 0; o.dip = 0; o.flash = 1; splash(o, 18, 110);
+    window.__selectedPlay = (window.__selectedPlay ?? 0) + 1;
+    fadeRing(PL[screen.index].playCue, time);
+    return;
+  }
+  // content bubbles: a song or placeholder entry (its screen does not exist yet): a splash and a dip
+  o.dip = 0; o.flash = 1; splash(o, 14, 90);
 }
 
 // ---------------------------------------------------------------------------
 // Frame loop
 // ---------------------------------------------------------------------------
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
-const easeInOut = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
-const lerp = (a, b, k) => a + (b - a) * k;
 const tmp = new pc.Vec3();
 let time = 0, last = performance.now() / 1000, readyAt = -1;
 
-function placeReflection(t) {
-  const p = t.root.getPosition();
-  t.refl.setPosition(p.x, -p.y, p.z);
-  if (t.kind === 'ring') {
-    t.refl.setRotation(t.ring.getRotation());
-    t.refl.setLocalScale(1, -1, 1);
-  } else {
-    const s = t.ballScale * t.scale;
-    t.refl.setRotation(CAM_ROT);
-    t.refl.setLocalScale(s, -s, s);
-  }
+function placeReflection(o) {
+  const p = o.root.getPosition();
+  o.refl.setPosition(p.x, -p.y, p.z);
+  if (o.kind === 'ring') { o.refl.setRotation(o.ring.getRotation()); o.refl.setLocalScale(1, -1, 1); }
+  else { const s = o.ballScale; o.refl.setRotation(CAM_ROT); o.refl.setLocalScale(s, -s, s); }
 }
-
-function portal(hero, dt) {
-  portalT += dt;
-  const k = portalT - BEAT;
-  const done = portalT > 4.2;
-  if (done) { resetHome(); return; }
-  return k;
-}
-
-function resetHome() {
-  portalT = -1;
-  for (const t of targets) {
-    t.handle.disabled = false; t.scale = 1; t.portal = null;
-    t.root.setLocalScale(1, 1, 1);
-    if (t.disc) { t.disc.m.setParameter('uAlpha', 1); if (t.disc.e.parent !== t.root) t.disc.e.reparent(t.root); }
-    if (t.cap) t.cap.m.setParameter('uAlpha', 1);
-    if (t.label) t.label.m.setParameter('uAlpha', 1);
-    if (t.discD) t.disc.e.setLocalScale(t.discD * t.px, t.discD * t.px, 1);
-  }
-  const h = targets[0];
-  h.disc.e.render.meshInstances[0].drawOrder = ORDER.ring; h.disc.e.setLocalPosition(0, 0, 0); h.disc.e.setLocalRotation(pc.Quat.IDENTITY); h.disc.e.setLocalScale(L.hero.discR * 2 * h.px, L.hero.discR * 2 * h.px, 1);
-  for (const m of members) m.e.enabled = false;
-  readyAt = time;
-}
-
-let members = [];
-const heroDiscStart = new pc.Vec3();
 
 app.on('update', () => {
   const now = performance.now() / 1000;
@@ -798,125 +933,117 @@ app.on('update', () => {
   uTime.setValue(time);
   uCamPos.setValue([CAM_POS.x, CAM_POS.y, CAM_POS.z]);
   if (readyAt < 0) return;
-  const since = time - readyAt;
-  const hero = targets[0];
-  const pk = portalT >= 0 ? portal(hero, dt) : null;   // seconds since the portal opened (negative during the beat)
-  const inPortal = portalT >= 0;
 
-  targets.forEach((t, i) => {
-    const enter = REDUCED ? 1 : easeOut((since - i * 0.07) / 0.6);
-    const wasUnder = t.enterPrev === undefined ? true : t.enterPrev < 0.5;
-    if (wasUnder && enter >= 0.5 && since < 2) ripple(t.root.getPosition().x, t.root.getPosition().z, t.R * 0.3 * t.px, t.R * 1.9 * t.px, 1.3, 1, 0.05);
-    t.enterPrev = enter;
-    t.hoverAmt += ((t.hover && !inPortal ? 1 : 0) - t.hoverAmt) * Math.min(1, dt * 10);
-    const armTarget = inPortal ? (t.name === 'hero' ? 1 : 0) : t.arm;
-    t.armSm += (armTarget - t.armSm) * Math.min(1, dt * 9);
-    t.flash = Math.max(0, t.flash - dt * 2.5);
-    const bob = t.kind === 'sphere' && !REDUCED ? Math.sin(time * 1.3 + t.phase) * 4 : 0;
+  for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
+
+  // hero reward beat, then the ring glides to the centre
+  if (beatT >= 0) {
+    beatT += dt;
+    if (beatT >= BEAT) { beatT = -1; goTo({ id: 'preview', index: 0 }); }
+  }
+  if (playT >= 0) {
+    playT += dt;
+    if (playT > 1.6 && playT - dt <= 1.6 && screen.id === 'preview') fadeRing(PL[screen.index].info, time);
+    if (playT > 1.95) playT = -1;
+  }
+  const moving = busy();
+
+  for (const o of objs) {
+    const s = showAt(o);
+    o.show = s;
+    o.root.enabled = o.refl.enabled = s > 0.002 || o.visible;
+    // Hit planes exist once an object is mostly up; it accepts a hold only when risen and still.
+    o.handle.disabled = !(o.visible && s > 0.9);
+    const live = !o.handle.disabled && !moving;
+    if (live && !o.live) o.blocked = o.hover;        // rose under a resting wrist: must be left once
+    o.live = live;
+    if (!live) o.arm = 0;
+
+    if (o.glide) {
+      const k = easeInOut((time - o.glide.t0) / o.glide.dur);
+      o.base.lerp(o.glide.from, o.glide.to, k);
+      if (k >= 1) o.glide = null;
+    }
+    const isBeat = o === ring && (beatT >= 0 || (o.glide && screen.id === 'preview'));
+    o.hoverAmt += ((o.hover && o.live ? 1 : 0) - o.hoverAmt) * Math.min(1, dt * 10);
+    o.armSm += ((isBeat ? 1 : o.arm) - o.armSm) * Math.min(1, dt * 9);
+    o.flash = Math.max(0, o.flash - dt * 2.5);
+    const bob = o.kind === 'sphere' && !REDUCED ? Math.sin(time * 1.3 + o.phase) * 4 : 0;
     let dip = 0;
-    if (t.dip >= 0) {
-      t.dip += dt;
-      dip = -Math.sin(clamp01(t.dip / 0.7) * Math.PI) * 20 * Math.exp(-t.dip * 1.5);
-      if (t.dip > 1.2) t.dip = -1;
+    if (o.dip >= 0) {
+      o.dip += dt;
+      dip = -Math.sin(clamp01(o.dip / 0.7) * Math.PI) * 20 * Math.exp(-o.dip * 1.5);
+      if (o.dip > 1.2) o.dip = -1;
     }
-    const liftMax = t.kind === 'ring' ? 34 : t.kind === 'dome' ? 40 : 26;
-    let lift = t.hoverAmt * 12 + t.armSm * liftMax;
-    let off = (enter - 1) * t.rise + bob + lift + dip;
+    const liftMax = o.kind === 'ring' ? 34 : o.kind === 'dome' ? 40 : 26;
+    const off = (s - 1) * o.sinkPx + bob + o.hoverAmt * 12 + o.armSm * liftMax + dip;
+    o.root.setPosition(o.base.x, o.base.y + off * o.px, o.base.z);
 
-    // Hero portal choreography: the camera stays still; things move through the ring.
-    if (inPortal) {
-      if (t.name === 'hero') {
-        off = liftMax + 10 - 28 * easeInOut((pk - 0.6) / 1.6);
-        if (pk >= 0 && !t.splashed) { t.splashed = true; splash(t, 44, 170); }
-      } else if (t.kind === 'sphere') {
-        const k = easeInOut((pk + 0.25 - (i - 1) * 0.08) / 0.85);
-        if (!t.portal) t.portal = { from: t.root.getPosition().clone() };
-        const a = [2.45, 3.25, 4.0][i - 1];
-        const rr = (L.hero.R - L.hero.tube * 2) * 0.62 * hero.px;
-        const hp = hero.root.getPosition();
-        const to = new pc.Vec3(hp.x + Math.cos(a) * rr, hp.y + Math.sin(a) * rr, hp.z + 0.3);
-        const up = Math.sin(k * Math.PI) * 0.9;    // float up, then drift down into the ring
-        tmp.lerp(t.portal.from, to, k); tmp.y += up;
-        t.root.setPosition(tmp);
-        t.scale = lerp(1, 0.42 + 0.05 * (i - 1), k);
-        t.disc.e.setLocalScale(t.discD * t.px * t.scale, t.discD * t.px * t.scale, 1);
-        t.ball.setLocalScale(t.ballScale * t.scale, t.ballScale * t.scale, t.ballScale * t.scale);
-        t.disc.m.setParameter('uAlpha', 1 - 0.25 * k);
-        t.cap.m.setParameter('uAlpha', 1 - clamp01((pk + 0.2) * 3));
-      } else if (t.kind === 'dome') {
-        t.label.m.setParameter('uAlpha', 1 - 0.65 * easeInOut((pk + 0.1) / 0.6));
-      }
+    // crossing the waterline: a ripple, and a splash when bubbling up
+    const wet = off < -o.topAbove;
+    if (wet !== o.wet && o.visible !== undefined) {
+      const p = o.root.getPosition();
+      ripple(p.x, p.z, o.R * 0.3 * o.px, o.R * 1.9 * o.px, 1.2, 1, 0.05);
+      if (!wet && time - readyAt > 0.1) splash(o, o.kind === 'ring' ? 26 : 10, o.kind === 'ring' ? 120 : 70);
     }
-    if (!(inPortal && t.kind === 'sphere')) t.root.setPosition(t.base.x, t.base.y + off * t.px, t.base.z);
-    if (!inPortal && t.kind === 'sphere') { t.ball.setLocalScale(t.ballScale, t.ballScale, t.ballScale); }
+    o.wet = wet;
 
     // hover ripples on the water
-    t.rippleT -= dt;
-    if ((t.hover || t.arm > 0) && !inPortal && t.rippleT <= 0) {
-      const p = t.root.getPosition();
-      if (t.kind === 'dome') ripple(p.x, p.z, t.R * 1.0 * t.px, t.R * 1.7 * t.px, 1.2, 1, 0.035);
-      else if (t.kind === 'ring') ripple(p.x, p.z, t.R * 0.7 * t.px, t.R * 1.35 * t.px, 1.4, 1, 0.04);
-      else ripple(p.x, p.z, t.R * 0.3 * t.px, t.R * 1.8 * t.px, 1.3, 0.9, 0.045);
-      t.rippleT = t.arm > 0 ? 0.28 : 0.55;
+    o.rippleT -= dt;
+    if (((o.hover && o.live) || o.arm > 0) && o.rippleT <= 0) {
+      const p = o.root.getPosition();
+      if (o.kind === 'dome') ripple(p.x, p.z, o.R * 1.0 * o.px, o.R * 1.7 * o.px, 1.2, 1, 0.035);
+      else if (o.kind === 'ring') ripple(p.x, p.z, o.R * 0.7 * o.px, o.R * 1.35 * o.px, 1.4, 1, 0.04);
+      else ripple(p.x, p.z, o.R * 0.3 * o.px, o.R * 1.8 * o.px, 1.3, 0.9, 0.045);
+      o.rippleT = o.arm > 0 ? 0.28 : 0.55;
     }
     // drips while lifting out of the water
-    t.dripT -= dt;
-    if ((t.arm > 0 || (inPortal && t.name === 'hero' && pk < 0.6)) && t.dripT <= 0) {
-      const p = t.root.getPosition(), px = t.px;
+    o.dripT -= dt;
+    if ((o.arm > 0 || isBeat) && o.dripT <= 0) {
+      const p = o.root.getPosition(), px = o.px;
       for (let k = 0; k < 2; k++) {
         let x = p.x, y = p.y;
-        if (t.kind === 'ring') { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; x += Math.cos(a) * (t.R - 34) * px; y += Math.sin(a) * (t.R - 34) * px; }
-        else if (t.kind === 'sphere') { x += (Math.random() - 0.5) * t.R * 0.6 * px; y -= t.R * 0.95 * px; }
-        else { const a = Math.random() < 0.5 ? -1 : 1; x += a * t.R * (0.82 + Math.random() * 0.15) * px; y += t.R * 0.12 * px; }
+        if (o.kind === 'ring') { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; x += Math.cos(a) * (o.R - 34) * px; y += Math.sin(a) * (o.R - 34) * px; }
+        else if (o.kind === 'sphere') { x += (Math.random() - 0.5) * o.R * 0.6 * px; y -= o.R * 0.95 * px; }
+        else { const a = Math.random() < 0.5 ? -1 : 1; x += a * o.R * (0.82 + Math.random() * 0.15) * px; y += o.R * 0.12 * px; }
         if (y > 0.005) drop(new pc.Vec3(x, y, p.z + 0.05), new pc.Vec3(0, -0.1, 0), (9 + Math.random() * 6) * px);
       }
-      t.dripT = 0.07;
+      o.dripT = 0.07;
     }
 
-    // glass uniforms
-    let prog = inPortal ? (t.name === 'hero' ? 1 : 0) : t.arm;
-    let head = 0;
-    if (inPortal && t.name === 'hero') head = pk < 0 ? clamp01((pk + BEAT) / BEAT) : 0;
-    if (inPortal && t.name === 'hero' && pk > 0) prog = 1 - easeInOut((pk - 0.9) / 0.6);
-    for (const m of [t.glass, t.reflMat]) {
-      m.setParameter('uProg', prog);
-      m.setParameter('uHover', t.hoverAmt);
-      if (m === t.reflMat) continue;
-      m.setParameter('uHead', head);
-      m.setParameter('uFlash', t.flash + (inPortal && t.name === 'hero' ? Math.max(0, 1 - Math.abs(pk) * 4) * 0.8 : 0));
-    }
-    placeReflection(t);
-  });
-
-  // hero: "Keep holding" while the hold is past halfway, through the reward beat
-  const holdA = portalT >= 0 ? clamp01(1 - (pk ?? 0) * 4) : clamp01((hero.arm - 0.45) / 0.15);
-  hero.hold.m.setParameter('uAlpha', holdA);
-
-  // portal: the cover comes through the ring toward the athlete, member covers follow
-  hero.memMat.setParameter('uT', inPortal && pk > -0.05 ? (pk + 0.05) / 1.1 : 0);
-  if (inPortal) {
-    const k = easeOut(pk / 1.15);
-    const d = hero.disc.e;
-    if (pk >= 0) {
-      if (d.parent !== app.root) { heroDiscStart.copy(d.getPosition()); d.reparent(app.root); d.render.meshInstances[0].drawOrder = ORDER.member - 1; }
-      const end = worldAt(835, 470, 4.2);
-      tmp.lerp(heroDiscStart, end, k);
-      d.setPosition(tmp); d.setRotation(CAM_ROT);
-      const sEnd = 470 * pxAt(4.2), s0 = L.hero.discR * 2 * hero.px;
-      const s = lerp(s0, sEnd, k);
-      d.setLocalScale(s, s, 1);
-    }
-    members.forEach((m, j) => {
-      const mk = easeOut((pk - 0.18 - j * 0.09) / 1.0);
-      m.e.enabled = pk - 0.18 - j * 0.09 > 0;
-      tmp.lerp(heroDiscStart, m.end, mk);
-      m.e.setPosition(tmp);
-      const s = lerp(L.hero.discR * 1.2 * hero.px, m.size, mk);
-      m.e.setLocalScale(s, s, 1);
-    });
+    // glass: progress band, hover rim, flash
+    let prog = o.arm, head = 0, band = 1;
+    if (o === ring && beatT >= 0) { prog = 1; head = clamp01(beatT / BEAT); }
+    else if (o === ring && isBeat) band = 1 - easeInOut((time - o.glide.t0) / 0.6);
+    else if (o === ring && playT >= 0) { prog = 1; band = 1 - easeInOut((playT - 1.0) / 0.5); head = playT < 0.5 ? playT / 0.5 : 0; }
+    if (band <= 0) prog = 0;
+    o.glass.setParameter('uBand', Math.max(band, 0));
+    for (const m of [o.glass, o.reflMat]) { m.setParameter('uProg', prog); m.setParameter('uHover', o.hoverAmt); }
+    o.glass.setParameter('uHead', head);
+    o.glass.setParameter('uFlash', o.flash + (o === ring && playT >= 0 ? Math.max(0, 1 - playT * 3) * 0.6 : 0));
+    o.reflMat.setParameter('uAlpha', clamp01(s));
+    placeReflection(o);
   }
 
-  // water droplets
+  // ring disc: "Keep holding" while the hero hold is past halfway; cross-fades between contents
+  if (screen.id === 'home' && !ring.fade && !moving) {
+    const want = ring.arm >= 0.45 ? TEX.heroCue : TEX.heroHome;
+    if (ring.tex !== want) setTex(ring, want);
+  }
+  if (beatT >= 0 && ring.tex !== TEX.heroCue && !ring.fade) setTex(ring, TEX.heroCue);
+  let discOff = 0;
+  if (ring.fade && time >= ring.fade.t0) {
+    const t = time - ring.fade.t0, DOWN = 0.24, UP = 0.40, depth = RING.discD + 60;
+    if (t < DOWN) discOff = -easeIn(t / DOWN) * depth;
+    else {
+      if (!ring.fade.swapped) { ring.fade.swapped = true; setTex(ring, ring.fade.tex); }
+      discOff = -(1 - easeOutBack((t - DOWN) / UP)) * depth;
+      if (t >= DOWN + UP) { ring.fade = null; discOff = 0; }
+    }
+  }
+  ring.discA.e.setLocalPosition(0, discOff * ring.px, 0);
+
+  // water droplets and ripples
   for (const dr of drops) {
     if (dr.life <= 0) continue;
     dr.life -= dt;
@@ -940,31 +1067,36 @@ app.on('update', () => {
     r.m.setParameter('uAlpha', r.s * Math.sin(Math.min(1, k * 6) * Math.PI / 2) * (1 - k));
     r.m.setParameter('uW', r.w);
   }
+  placeWrists(dt);
+});
 
-  // wrist droplets: pinned just in front of the camera, casting ripples on the water beneath
-  const cw = device.clientRect.width || DW, ch = device.clientRect.height || DH;
+/**
+ * Wrist droplets. hands.mjs reports wrists in canvas CSS pixels; the camera's own screenToWorld
+ * works in the same CSS pixels (it reads device.clientRect), so the droplet centre lands exactly
+ * on the wrist at any aspect ratio and any devicePixelRatio.
+ */
+function placeWrists(dt) {
+  const ch = device.clientRect.height || DH;
+  cam.getWorldTransform().getZ(fwdTmp).mulScalar(-1);            // camera forward
+  const size = WRIST_QUAD * 2 * WRIST_DEPTH * TAN / ch;            // world size of the quad at that depth
   wrists.forEach((w, i) => {
     const mk = wristMarks[i];
     if (!w) { mk.e.enabled = false; return; }
     mk.e.enabled = true;
-    const sx = w.x / cw * DW, sy = w.y / ch * DH;
-    const overMore = wristHover[i] === 'more';
-    mk.size += ((overMore ? 78 : 104) - mk.size) * Math.min(1, dt * 10);
-    const D = 0.6, ppx = pxAt(D);
-    // quad centre sits above the wrist so the round body (not the tip) is on the wrist
-    const pos = worldAt(sx, sy - mk.size * 0.16, D);
-    mk.e.setPosition(pos); mk.e.setRotation(CAM_ROT);
-    mk.e.setLocalScale(mk.size * ppx, mk.size * ppx, 1);
+    const dir = cssRay(w.x, w.y, new pc.Vec3());
+    const dist = WRIST_DEPTH / dir.dot(fwdTmp);                    // constant camera-space depth -> constant size
+    mk.e.setPosition(CAM_POS.x + dir.x * dist, CAM_POS.y + dir.y * dist, CAM_POS.z + dir.z * dist);
+    mk.e.setRotation(CAM_ROT);
+    mk.e.setLocalScale(size, size, 1);
     mk.m.setParameter('uActive', armingName ? 1 : 0);
     mk.rippleT -= dt;
-    const dir = rayAt(sx, sy);
     if (dir.y < -0.004 && mk.rippleT <= 0) {
-      const tt = -EYE / dir.y, gp = CAM_POS.clone().add(dir.mulScalar(tt)), gpx = pxAt(tt);
-      ripple(gp.x, gp.z, 6 * gpx, 60 * gpx, 1.1, 0.9, 0.06);
+      const tt = -EYE / dir.y, gpx = pxAt(tt * dir.dot(fwdTmp));
+      ripple(CAM_POS.x + dir.x * tt, CAM_POS.z + dir.z * tt, 6 * gpx, 60 * gpx, 1.1, 0.9, 0.06);
       mk.rippleT = 0.42;
     }
   });
-});
+}
 
 // ---------------------------------------------------------------------------
 // Boot
@@ -981,13 +1113,27 @@ if (SOFTWARE) {
 }
 const frames = (n) => new Promise((ok) => { const step = () => { app.renderNextFrame = true; if (--n <= 0) ok(); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
 
+/** First three distinct song titles of a playlist, with the artist suffix trimmed when it repeats the playlist name. */
+function topSongs(data, n = 3) {
+  const out = [], seen = new Set();
+  for (const m of data.maps) {
+    let t = (m.songName || m.name).trim().replace(new RegExp('\\s*-\\s*' + data.name + '$', 'i'), '');
+    if (seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase()); out.push({ title: t, cover: m.cover });
+    if (out.length === n) break;
+  }
+  return out;
+}
+
 (async () => {
-  const pl = content.playlistOfTheDay, recs = content.recommended;
-  const [skyImg, heroImg, memberImgs, recImgs] = await Promise.all([
+  const DATA = window.AEROBEAT_PROTOTYPE;
+  const lists = [content.playlistOfTheDay, ...content.recommended];
+  const datas = lists.map((p) => [DATA.playlistOfTheDay, ...DATA.recommended].find((d) => d.name === p.name));
+  const songs = datas.map((d) => topSongs(d));
+  const [skyImg, artImgs, songImgs] = await Promise.all([
     loadImage('assets/sky-kloofendal48-upper.jpg'),
-    loadImage(coverUrl(pl.cover)),
-    Promise.all(pl.memberCovers.map((m) => loadImage(coverUrl(m)))),
-    Promise.all(recs.map((r) => (r.cover ? loadImage(coverUrl(r.cover)).then((x) => [x]) : Promise.all(r.memberCovers.slice(0, 4).map((m) => loadImage(coverUrl(m))))))),
+    Promise.all(lists.map((p) => (p.cover ? loadImage(coverUrl(p.cover)).then((x) => [x]) : Promise.all(p.memberCovers.slice(0, 4).map((m) => loadImage(coverUrl(m))))))),
+    Promise.all(songs.map((ss) => Promise.all(ss.map((s) => loadImage(coverUrl(s.cover)))))),
     loadFonts(),
   ]);
   skyTex = texFrom(skyImg, { repeat: true, mips: false });
@@ -1000,53 +1146,68 @@ const frames = (n) => new Promise((ok) => { const step = () => { app.renderNextF
   const bg = entity('bg', cam);
   addRender(bg, QUAD, bgMat, 0);
   bg.setLocalPosition(0, 0, -1);
-  bg.setLocalScale(2 * TAN * (DW / DH) * 1.04, 2 * TAN * 1.04, 1);
   app.on('update', () => {
     const a = (device.clientRect.width || DW) / (device.clientRect.height || DH);
     bg.setLocalScale(2 * TAN * a * 1.04, 2 * TAN * 1.04, 1);
   });
 
-  const hero = buildHero(heroImg);
-  const built = [hero, ...recs.map((r, i) => buildRec(i, r, recImgs[i])),
-    buildDome('library', L.library, [
-      { text: 'Library', size: 46, weight: 700, color: C.ink, y: L.library.R * 0.9 - 82 },
-      { text: 'Search and playlists', size: 30, weight: 400, color: C.ink, y: L.library.R * 0.9 - 36 },
-    ]),
-    buildDome('more', L.more, [{ text: 'More', size: 44, weight: 700, color: C.ink, y: L.more.R * 0.9 - 50 }]),
-  ];
-  // member covers that stream through the ring after the playlist cover
-  const ends = [[1190, 175, 78], [1330, 375, 78], [1330, 585, 78], [1190, 790, 78]];
-  members = memberImgs.map((img, j) => {
-    const [ex, ey, r] = ends[j];
-    const dd = 4.6;
-    const pm = plate('member', discCanvas([img], true), 1, 1, 1, ORDER.member + j, app.root, { depthWrite: true });
-    pm.e.setRotation(CAM_ROT);
-    pm.e.enabled = false;
-    return { e: pm.e, end: worldAt(ex, ey, dd), size: r * 2 * pxAt(dd) };
-  });
-  for (const t of built) {
-    targets.push(t);
-    t.handle = hands.register(t.name, t.hit, {
-      onHover: (on) => { t.hover = on; },
-      onArm: (p) => { t.arm = p; },
-      onSelect: () => select(t),
+  // content textures
+  const T = (c) => texFrom(c);
+  lists.forEach((p, i) => {
+    const owner = datas[i].owner ?? p.owner, count = `${p.songCount} songs`;
+    const ss = songs[i];
+    PL.push({
+      key: i === 0 ? 'hero' : 'rec-' + i,
+      disc: T(recCanvas(artImgs[i], p.name)),
+      info: T(infoCanvas(artImgs[i], p.name, i === 0 ? ["Today's playlist", count] : [count, `by ${owner}`])),
+      playCue: T(infoCanvas(artImgs[i], p.name, ['Starting', count], 0)),
+      bubbles: [...ss.map((s, j) => T(songCanvas(songImgs[i][j], s.title))), T(labelCanvas(`+${p.songCount - ss.length}`, 'more songs'))],
+      play: T(domeLabelCanvas(DOME_R.R, 'Play', p.name, 'play')),
     });
-  }
-  window.__comp = { targets, hands, ripple, splash, app, bg, get portalT() { return portalT; } };
+  });
+  TEX.heroHome = PL[0].info;
+  TEX.heroCue = T(infoCanvas(artImgs[0], lists[0].name, ['Keep holding', `${lists[0].songCount} songs`], 0));
+  TEX.library = T(domeLabelCanvas(DOME_L.R, 'Library', 'Search and playlists'));
+  TEX.more = T(domeLabelCanvas(DOME_R.R, 'More', null));
+  TEX.back = T(domeLabelCanvas(DOME_L.R, 'Back', 'Home', 'back'));
+  PLACE.library = { key: 'library', info: T(infoCanvas(null, 'Library', ['Search and', 'playlists'])),
+    bubbles: ['Search', 'Your playlists', 'Liked songs', 'Recent'].map((t) => T(labelCanvas(t))) };
+  PLACE.more = { key: 'more', info: T(infoCanvas(null, 'More', ['Settings and', 'help'])),
+    bubbles: ['Settings', 'Camera', 'Sound', 'Help'].map((t) => T(labelCanvas(t))) };
 
-  // Warm-up: draw every effect material once so no shader compiles mid-hold.
+  ring = buildRing();
+  recs = REC.map((s, i) => buildSphere('rec-' + (i + 1), s, ORDER.rec + i * 2));
+  bubbles = SLOTS.map((s, i) => buildSphere('bubble-' + (i + 1), s, ORDER.bubble + i * 2));
+  library = buildDome('library', DOME_L, ORDER.dome);
+  back = buildDome('back', DOME_L, ORDER.dome);
+  more = buildDome('more', DOME_R, ORDER.dome + 2);
+  play = buildDome('play', DOME_R, ORDER.dome + 2);
+  objs = [ring, ...recs, ...bubbles, library, more, back, play];
+  for (const o of objs) {
+    o.handle = hands.register(o.name, o.hit, {
+      onHover: (on) => { o.hover = on; if (!on) o.blocked = false; },
+      onArm: (p) => { o.arm = o.live && !o.blocked ? p : 0; },
+      onSelect: () => select(o),
+    });
+    o.handle.disabled = true;
+  }
+  window.__comp = { objs, hands, app, ripple, splash, goTo, get screen() { return screen; },
+    /** Screen position (canvas CSS px) of wrist droplet i's centre, projected with the scene camera. */
+    wristCentre(i) { const p = cam.camera.worldToScreen(wristMarks[i].e.getPosition()); return { x: p.x, y: p.y }; } };
+
+  // Warm-up: draw every material once (submerged, so invisible) so no shader compiles mid-hold.
+  setTex(ring, TEX.heroHome);
+  recs.forEach((r, i) => setTex(r, PL[i + 1].disc));
+  bubbles.forEach((b, i) => setTex(b, PL[0].bubbles[i]));
+  setTex(library, TEX.library); setTex(more, TEX.more); setTex(back, TEX.back); setTex(play, PL[0].play);
+  for (const o of objs) { o.root.setPosition(o.base.x, o.base.y - o.sinkPx * o.px * 0.3, o.base.z); o.glass.setParameter('uProg', 0.5); }
   const warm = [...ripples.slice(0, 2), ...drops.slice(0, 2), ...wristMarks];
   for (const w of warm) { w.e.enabled = true; w.e.setPosition(worldAt(800, 700, 5)); w.e.setRotation(CAM_ROT); w.e.setLocalScale(0.1, 0.1, 0.1); w.m.setParameter('uAlpha', 0); }
-  for (const m of members) { m.e.enabled = true; m.e.setPosition(worldAt(800, 700, 5)); m.e.setLocalScale(0.001, 0.001, 1); }
-  hero.hold.m.setParameter('uAlpha', 0.001);
-  hero.memMat.setParameter('uT', 0.5);
-  for (const t of built) t.glass.setParameter('uProg', 0.5);
   await frames(4);
   for (const w of warm) { w.e.enabled = false; w.m.setParameter('uAlpha', 1); }
-  for (const m of members) m.e.enabled = false;
-  for (const t of built) t.glass.setParameter('uProg', 0);
-  hero.memMat.setParameter('uT', 0);
+  for (const o of objs) o.glass.setParameter('uProg', 0);
   readyAt = time;
+  goTo({ id: 'home' });        // the entrance: everything bubbles up out of the sea
   await frames(2);
   window.__compReady = true;
 })();
