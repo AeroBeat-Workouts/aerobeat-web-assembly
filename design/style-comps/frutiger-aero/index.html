@@ -1,0 +1,1893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AeroBeat: Frutiger aero</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#4F9BF0}canvas{width:100%;height:100%;display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<!-- Song names for the preview bubbles (read-only; content.mjs is generated from this file). -->
+<script src="../../hand-ui/assets/data.js"></script>
+<script type="module">
+import * as pc from '../_shared/playcanvas.min.mjs';
+import { createHands, WRIST_DIAMETER } from '../_shared/hands.mjs';
+import { content, coverUrl } from '../_shared/content.mjs';
+
+// ---------------------------------------------------------------------------
+// Palette (DESIGN.md)
+// ---------------------------------------------------------------------------
+const C = {
+  cobalt: '#1E5BD6', lagoon: '#1BC6C6', meadow: '#56C43A', meadowDeep: '#1F8A3A',
+  cloud: '#F7FBFF', ink: '#0B3470', sun: '#FFD23F', horizon: '#A6E6FF', sand: '#F2E2B4',
+  midsky: '#4F9BF0', deep: '#0E8FB4',
+};
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+const glv = (h) => `vec3(${hex(h).map((v) => v.toFixed(4)).join(',')})`;
+const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
+const FONT = 'Selawik';
+
+// ---------------------------------------------------------------------------
+// App, camera, layout space (design px on a 1600x1000 frame)
+// ---------------------------------------------------------------------------
+const canvas = document.getElementById('c');
+// Software rasterisers (SwiftShader) queue frames; there we drop MSAA and pace rendering.
+const SOFTWARE = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch { return false; }
+})();
+const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SOFTWARE, alpha: false } });
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+app.setCanvasResolution(pc.RESOLUTION_AUTO);
+const device = app.graphicsDevice;
+// ?dpr=native keeps the real devicePixelRatio under software rendering (used by tools/align.mjs).
+device.maxPixelRatio = (SOFTWARE && !location.search.includes('dpr=native')) ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const DEG = Math.PI / 180;
+const DW = 1600, DH = 1000, FOV = 40, TAN = Math.tan(FOV / 2 * DEG), FOCAL = DH / 2 / TAN;
+const EYE = 1.6;                       // camera height above the ground (m)
+const HORIZON_Y = 520;                 // screen row of the horizon in design space
+const PITCH = -Math.atan((HORIZON_Y - DH / 2) / FOCAL) / DEG;
+const CAM_POS = new pc.Vec3(0, EYE, 0);
+
+const cam = new pc.Entity('camera');
+cam.addComponent('camera', {
+  clearColor: new pc.Color(...hex(C.midsky)), fov: FOV, nearClip: 0.05, farClip: 800,
+  gammaCorrection: pc.GAMMA_NONE, toneMapping: pc.TONEMAP_LINEAR,
+});
+cam.setPosition(CAM_POS);
+cam.setEulerAngles(PITCH, 0, 0);
+app.root.addChild(cam);
+const CAM_ROT = cam.getRotation().clone();
+const FWD = CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
+const RIGHT = CAM_ROT.transformVector(new pc.Vec3(1, 0, 0), new pc.Vec3());
+const UP = CAM_ROT.transformVector(new pc.Vec3(0, 1, 0), new pc.Vec3());
+
+function rayAt(sx, sy) {
+  const dir = new pc.Vec3((sx / DW * 2 - 1) * TAN * (DW / DH), (1 - sy / DH * 2) * TAN, -1);
+  return CAM_ROT.transformVector(dir, new pc.Vec3());
+}
+/** World point under design pixel (sx, sy) at camera-space depth d. */
+const worldAt = (sx, sy, d) => CAM_POS.clone().add(rayAt(sx, sy).mulScalar(d));
+/** Camera depth at which the ray through (sx, sy) meets the ground (y = 0). */
+const groundDepth = (sx, sy) => -EYE / rayAt(sx, sy).y;
+/** World size of one design pixel at camera depth d. */
+const pxAt = (d) => 2 * d * TAN / DH;
+/** The one shoreline (design px): grass below this row, lagoon above it. Shared with the shaders. */
+const shoreY = (x) => 598 + 42 * (x / 1600) + 230 * Math.exp(-(((x - 1000) / 260) ** 2)) + 8 * Math.sin(x * 0.013);
+const SUN_S = [640, 46];               // the sun's screen position (design px)
+const SUNDIR = rayAt(SUN_S[0], SUN_S[1]).normalize();
+
+const worldLayer = app.scene.layers.getLayerByName('World');
+worldLayer.transparentSortMode = pc.SORTMODE_MANUAL;
+// Hit planes live on a layer no camera renders: they exist only for hands.mjs.
+const hitLayer = new pc.Layer({ name: 'Hit' });
+app.scene.layers.push(hitLayer);
+
+const uTime = device.scope.resolve('uTime');
+const uCamPos = device.scope.resolve('uCamPos');
+
+// ---------------------------------------------------------------------------
+// Shaders (all unlit, cheap)
+// ---------------------------------------------------------------------------
+const VS = `
+attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
+uniform mat4 matrix_model; uniform mat4 matrix_viewProjection; uniform mat3 matrix_normal;
+uniform float uTime; uniform float uWob;
+varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying vec3 vLocal;
+void main(){
+  vec4 w = matrix_model * vec4(aPosition, 1.0);
+  w.x += sin(w.y * 16.0 + uTime * 2.3) * uWob;
+  vWorld = w.xyz; vLocal = aPosition; vUv = aUv0;
+  vNormal = normalize(matrix_normal * aNormal);
+  gl_Position = matrix_viewProjection * w;
+}`;
+
+const COMMON = `
+uniform float uTime; uniform vec3 uCamPos;
+const vec3 COBALT = ${glv(C.cobalt)}; const vec3 MIDSKY = ${glv(C.midsky)}; const vec3 HORIZ = ${glv(C.horizon)};
+const vec3 LAGOON = ${glv(C.lagoon)}; const vec3 DEEP = ${glv(C.deep)}; const vec3 MEADOW = ${glv(C.meadow)};
+const vec3 MEADOWD = ${glv(C.meadowDeep)}; const vec3 SAND = ${glv(C.sand)}; const vec3 INK = ${glv(C.ink)};
+const vec3 SUNC = ${glv(C.sun)}; const vec3 CLOUDW = ${glv(C.cloud)};
+const vec3 SUNDIR = ${gl3(SUNDIR)};
+const vec3 FWDV = ${gl3(FWD)}; const vec3 RIGHTV = ${gl3(RIGHT)}; const vec3 UPV = ${gl3(UP)};
+const float FOCALPX = ${FOCAL.toFixed(4)};
+const vec2 SUN_S = vec2(${SUN_S[0].toFixed(1)}, ${SUN_S[1].toFixed(1)});
+float sq(float x){ return x * x; }
+/** Design-pixel screen position of a world point (same frame as the layout). */
+vec2 toScreen(vec3 w){
+  vec3 r = w - uCamPos; float fz = max(dot(r, FWDV), 1e-4);
+  return vec2(800.0 + dot(r, RIGHTV) / fz * FOCALPX, 500.0 - dot(r, UPV) / fz * FOCALPX);
+}
+float shoreY(float x){ return 598.0 + 42.0 * (x / 1600.0) + 230.0 * exp(-sq((x - 1000.0) / 260.0)) + 8.0 * sin(x * 0.013); }
+vec3 skyCol(vec3 d){
+  float h = max(d.y, 0.0);
+  vec3 c = mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h));
+  c = mix(c, COBALT, smoothstep(0.10, 0.38, h));
+  float s = max(dot(d, SUNDIR), 0.0);
+  c += vec3(1.0, 0.95, 0.80) * (pow(s, 600.0) * 3.0 + pow(s, 14.0) * 0.22);
+  return c;
+}
+/** Environment for glass: sky above; meadow near, lagoon toward the horizon below. */
+vec3 env(vec3 d){
+  if (d.y >= 0.0) return skyCol(d);
+  float g = -d.y;
+  vec3 ground = mix(LAGOON * 1.05, MEADOW * 1.05, smoothstep(0.05, 0.22, g));
+  return mix(HORIZ * 0.85 + LAGOON * 0.2, ground, smoothstep(0.0, 0.05, g));
+}
+`;
+
+const FS_BG = COMMON + `
+uniform sampler2D uNoise;
+varying vec3 vWorld;
+vec3 ghost(vec2 s, float k, float rad, vec3 tint, float amt){
+  vec2 c = SUN_S + (vec2(800.0, 500.0) - SUN_S) * k;
+  float dd = length(s - c);
+  float disc = 1.0 - smoothstep(rad * 0.82, rad, dd);
+  float ring = exp(-sq((dd - rad) / (rad * 0.09 + 1.0)));
+  return tint * (disc * 0.14 + ring * 0.16) * amt;
+}
+void main(){
+  vec3 d = normalize(vWorld - uCamPos);
+  vec2 s = toScreen(uCamPos + d);
+  vec3 col;
+  if (d.y >= 0.0) {
+    col = skyCol(d);
+    vec2 q = s - SUN_S; float r = length(q); float ang = atan(q.y, q.x);
+    float rays = pow(0.5 + 0.5 * sin(ang * 11.0 + uTime * 0.035), 10.0) + 0.7 * pow(0.5 + 0.5 * sin(ang * 17.0 - uTime * 0.025 + 1.3), 14.0);
+    col += vec3(1.0, 0.97, 0.86) * rays * 0.24 * exp(-r / 520.0) * smoothstep(30.0, 110.0, r);
+    col += vec3(1.0, 0.96, 0.80) * exp(-r / 95.0) * 0.50;
+    col = mix(col, vec3(1.0, 1.0, 0.96), 1.0 - smoothstep(30.0, 46.0, r));
+  } else {
+    float t = -uCamPos.y / min(d.y, -1e-4);
+    vec2 p = uCamPos.xz + d.xz * t;
+    float sh = shoreY(s.x);
+    float dy = s.y - sh;                      // > 0 on the grass
+    float fade = 1.0 / (1.0 + t * 0.07);
+    vec3 w = vec3(0.0), gr = vec3(0.0);
+    if (dy < 1.0) {                           // lagoon
+      vec4 n1 = texture2D(uNoise, p * 0.085 + vec2(0.010, 0.006) * uTime);
+      vec4 n2 = texture2D(uNoise, p * 0.19 + vec2(-0.008, 0.012) * uTime);
+      vec2 g = (n1.rg - 0.5) * 0.9 + (n2.rg - 0.5) * 0.7;
+      vec3 N = normalize(vec3(g.x * 0.40 * fade, 1.0, g.y * 0.40 * fade));
+      vec3 R = reflect(d, N);
+      float ndv = max(dot(N, -d), 0.0);
+      float fr = min(0.03 + 0.97 * pow(1.0 - ndv, 5.0), 0.78);
+      float shallow = clamp((sh - s.y) / max(s.y - 512.0, 8.0), 0.0, 1.0);
+      vec3 body = mix(mix(SAND, LAGOON, 0.45) * 1.05, LAGOON, smoothstep(0.0, 0.40, shallow));
+      body = mix(body, DEEP, smoothstep(16.0, 90.0, t) * 0.8);
+      float caus = smoothstep(0.42, 0.85, n2.b * 0.55 + n1.b * 0.55);
+      body += vec3(0.80, 1.0, 0.92) * caus * 0.28 * (1.0 - smoothstep(0.25, 0.9, shallow)) * (1.0 - smoothstep(8.0, 30.0, t));
+      float h = max(R.y, 0.0);
+      vec3 sk = mix(mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h)), COBALT, smoothstep(0.10, 0.38, h));
+      w = mix(body, sk, fr);
+      float sp = smoothstep(0.45, 0.85, n2.a) * smoothstep(0.15, 0.6, n1.b + n1.a * 0.5);
+      float tw = 0.45 + 0.55 * sin(uTime * 5.5 + dot(floor(p * 23.0), vec2(12.9898, 78.233)));
+      w += vec3(1.0) * sp * max(tw, 0.0) * 2.0 * (0.45 + 0.55 * fade);
+      w = mix(w, vec3(1.0), exp(-sq((dy + 2.2) / 2.0)) * 0.75);              // a lapping foam line
+    }
+    if (dy > -1.0) {                          // meadow
+      vec4 m1 = texture2D(uNoise, p * 0.028);
+      float lt = 0.5 + (m1.r - 0.5) * 0.9 + (m1.b - 0.5) * 0.25;
+      gr = mix(MEADOWD, MEADOW * 1.08, smoothstep(0.12, 0.88, lt));
+      vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
+      float sh2 = pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0);
+      gr += vec3(0.50, 0.70, 0.18) * sh2 * 0.6;
+      gr = mix(gr, vec3(0.62, 0.86, 0.34), smoothstep(10.0, 40.0, t) * 0.55);
+      float bl = texture2D(uNoise, vec2(p.x * 2.6, s.y * 0.03)).r;
+      gr *= 0.90 + 0.20 * bl * (1.0 - smoothstep(5.0, 18.0, t));
+      float band = 3.0 + max(s.y - 520.0, 0.0) * 0.05;
+      gr = mix(gr, SAND, 1.0 - smoothstep(band, band + 2.0, dy));
+    }
+    col = mix(w, gr, smoothstep(-0.8, 0.8, dy));
+    col = mix(col, HORIZ, (1.0 - smoothstep(0.0, 12.0, s.y - 520.0)) * 0.5);
+  }
+  // the lens: a horizontal streak through the sun, ghosts along its axis, bokeh near it
+  col += vec3(1.0, 0.95, 0.80) * exp(-abs(s.y - SUN_S.y) / 2.5) * exp(-abs(s.x - SUN_S.x) / 300.0) * 0.38;
+  col += ghost(s, 0.55, 24.0, vec3(0.6, 1.0, 0.7), 1.0);
+  col += ghost(s, 0.80, 12.0, vec3(1.0, 0.9, 0.5), 1.2);
+  col += ghost(s, 1.25, 40.0, vec3(0.5, 0.8, 1.0), 1.0);
+  col += ghost(s, 1.62, 66.0, vec3(0.8, 0.65, 1.0), 0.8);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 bc = SUN_S + vec2(-150.0 + fi * 105.0, 34.0 + sin(fi * 2.1) * 46.0);
+    float br = 14.0 + fi * 5.0;
+    col += vec3(1.0, 0.96, 0.82) * (1.0 - smoothstep(br * 0.7, br, length(s - bc))) * 0.10;
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const FS_GLASS = COMMON + `
+uniform float uProg; uniform float uHead; uniform float uHover; uniform float uFlash; uniform float uBand;
+uniform float uAlpha; uniform float uLook; uniform float uBase;
+varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
+void main(){
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCamPos - vWorld);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float rim = 1.0 - ndv;
+  float fr = 0.05 + 0.95 * pow(rim, 3.0);
+  vec3 R = reflect(-V, N);
+  vec3 T = normalize(-V - (N - ndv * V) * 1.3);
+  vec3 col; float a; float gloss;
+  if (uLook < 0.5) {                       // terrarium glass
+    col = mix(env(T) * vec3(0.92, 1.0, 1.0), env(R), fr);
+    a = mix(uBase, 1.0, smoothstep(0.25, 0.95, rim));
+    gloss = 0.40;
+  } else if (uLook < 1.5) {                // soap film
+    float th = rim * 2.3 + vLocal.y * 0.55 + sin(vLocal.x * 4.0 + uTime * 0.8) * 0.22 + uTime * 0.06;
+    vec3 film = 0.58 + 0.42 * cos(6.2831 * (th + vec3(0.0, 0.33, 0.67)));
+    film = mix(film, film * film * 1.25, 0.5);
+    col = mix(env(R) * 0.85, film, 0.72);
+    a = mix(uBase, 0.96, smoothstep(0.26, 0.93, rim));
+    gloss = 0.30;
+  } else {                                 // cobalt gel (Play)
+    vec3 deepc = COBALT * 0.62;
+    vec3 lightc = vec3(0.30, 0.78, 1.0);
+    col = mix(lightc, deepc, smoothstep(-0.95, 0.35, vLocal.y));
+    col = mix(col, COBALT * 0.40, smoothstep(0.55, 0.98, rim));
+    col += env(R) * fr * 0.35;
+    a = 0.97;
+    gloss = 0.85;
+  }
+  // the gel highlight: a bright ellipse across the upper half
+  vec2 hq = (vLocal.xy - vec2(0.0, 0.50)) / vec2(0.78, 0.42);
+  float edge = uLook > 1.5 ? 0.90 : 0.62;
+  float hl = (1.0 - smoothstep(edge, 1.0, length(hq))) * mix(0.25, 1.0, smoothstep(0.12, 0.85, vLocal.y)) * step(0.0, vLocal.z);
+  col = mix(col, vec3(1.0), hl * gloss);
+  a = max(a, hl * gloss * 0.85);
+
+  // progress: a band of sunlight travelling around the glass silhouette
+  float ang = atan(vLocal.x, vLocal.y);
+  float a01 = fract(ang / 6.2831853 + 1.0);
+  float mask = smoothstep(0.30, 0.42, rim) * (1.0 - smoothstep(0.62, 0.80, rim));
+  float on = step(0.0001, uProg) * uBand;
+  float lit = on * (1.0 - smoothstep(uProg - 0.004, uProg + 0.004, a01));
+  float head = on * step(uProg, 0.985) * exp(-sq((a01 - uProg) * 28.0)) * step(a01, uProg + 0.03);
+  float lap = step(0.0001, uHead) * exp(-sq((a01 - uHead) * 14.0));
+  vec3 sunlit = SUNC * 1.08 + col * 0.12;
+  col = mix(col, sunlit, lit * mask);
+  col += SUNC * 0.16 * lit * (1.0 - mask);
+  col += vec3(1.0, 0.98, 0.88) * (head * 1.3 + lap) * mask;
+  col = mix(col, INK, on * (1.0 - lit) * mask * 0.12);              // the track still to fill
+  a = max(a, max(lit * 0.94, on * 0.32) * mask);
+  a = max(a, min(head + lap, 1.0) * mask);
+
+  col += vec3(0.32, 0.36, 0.30) * uHover * smoothstep(0.30, 0.9, rim);
+  a = max(a, uHover * 0.6 * smoothstep(0.5, 0.95, rim));
+  col = mix(col, vec3(1.0, 0.98, 0.9), uFlash * 0.6);
+  float sd = max(dot(R, SUNDIR), 0.0);
+  float spec = pow(sd, 260.0) * 2.4 + pow(sd, 24.0) * 0.16;
+  a *= uAlpha;
+  gl_FragColor = vec4(col * a + vec3(spec) * uAlpha, a);
+}`;
+
+// Reflections on the lagoon only (discarded over grass): a rim of light and the progress band.
+const FS_REFL = COMMON + `
+uniform float uProg; uniform float uHover; uniform float uFade; uniform float uAlpha; uniform float uLook;
+varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
+void main(){
+  if (vWorld.y > 0.0 || uAlpha <= 0.0) discard;
+  vec2 s = toScreen(vWorld);
+  if (s.y > shoreY(s.x) - 2.0) discard;
+  float fade = exp(vWorld.y / uFade);
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCamPos - vWorld);
+  float rim = 1.0 - abs(dot(N, V));
+  float ang = atan(vLocal.x, vLocal.y);
+  float a01 = fract(ang / 6.2831853 + 1.0);
+  float lit = step(0.0001, uProg) * (1.0 - step(uProg, a01));
+  float band = smoothstep(0.3, 0.5, rim);
+  vec3 film = 0.6 + 0.4 * cos(6.2831 * (rim * 2.0 + vec3(0.0, 0.33, 0.67)));
+  vec3 col = mix(mix(vec3(0.85, 0.98, 1.0), film, uLook), SUNC, lit * band);
+  float a = (smoothstep(0.2, 0.95, rim) * (0.55 + 0.35 * uHover) + lit * band * 0.28) * 0.40 * fade * uAlpha;
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const FS_TEX = `
+uniform sampler2D uTex; uniform float uAlpha;
+varying vec2 vUv;
+void main(){
+  vec4 t = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
+  float a = t.a * uAlpha;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(t.rgb * a, a);
+}`;
+
+// Painted scenery standing in the lagoon: discarded below the shoreline so it never covers the meadow.
+const FS_TEXSHORE = COMMON + `
+uniform sampler2D uTex; uniform float uAlpha;
+varying vec2 vUv; varying vec3 vWorld;
+void main(){
+  vec2 s = toScreen(vWorld);
+  if (s.y > shoreY(s.x) - 1.0) discard;
+  vec4 t = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
+  float a = t.a * uAlpha;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(t.rgb * a, a);
+}`;
+
+// The far shore: painted panorama above its waterline, a wobbling mirror image below it.
+const FS_PANO = COMMON + `
+uniform sampler2D uTex; uniform float uShoreV; uniform float uRefLen;
+varying vec2 vUv; varying vec3 vWorld;
+void main(){
+  float v = 1.0 - vUv.y;
+  vec4 t; float a;
+  if (v <= uShoreV) { t = texture2D(uTex, vec2(vUv.x, v)); a = t.a; }
+  else {
+    vec2 s = toScreen(vWorld);
+    if (s.y > shoreY(s.x) - 2.0) discard;
+    float dv = v - uShoreV;
+    float wob = sin(s.y * 0.85 + uTime * 2.2) * 0.0025 + sin(s.x * 0.04 + s.y * 0.2 + uTime * 1.3) * 0.0012;
+    t = texture2D(uTex, vec2(vUv.x + wob, uShoreV - dv));
+    a = t.a * 0.42 * (1.0 - smoothstep(0.0, uRefLen, dv)) * (0.75 + 0.25 * sin(s.y * 1.7 + uTime * 3.0));
+    t.rgb = mix(t.rgb, LAGOON, 0.35);
+  }
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(t.rgb * a, a);
+}`;
+
+const FS_FALL = `
+uniform sampler2D uNoise; uniform float uTime;
+varying vec2 vUv;
+void main(){
+  float x = vUv.x, y = vUv.y;                       // y: 0 bottom, 1 top
+  float edge = smoothstep(0.0, 0.22, x) * smoothstep(1.0, 0.78, x);
+  float s1 = texture2D(uNoise, vec2(x * 1.3, y * 0.8 + uTime * 0.55)).b;
+  float s2 = texture2D(uNoise, vec2(x * 2.1 + 0.3, y * 1.4 + uTime * 0.9)).r;
+  float streak = 0.55 + 0.45 * smoothstep(0.2, 0.8, s1 * 0.7 + s2 * 0.5);
+  vec3 col = mix(vec3(0.55, 0.88, 0.95), vec3(1.0), streak);
+  float foam = smoothstep(0.16, 0.0, y);
+  float a = edge * (0.62 + 0.30 * streak) * smoothstep(1.0, 0.95, y);
+  a = max(a, foam * 0.9 * smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x));
+  col = mix(col, vec3(1.0), foam);
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const FS_FISH = COMMON + `
+uniform float uAlpha; uniform float uWig;
+varying vec3 vLocal; varying vec3 vWorld;
+void main(){
+  vec2 q = vLocal.xz;                               // x: nose (+1) to tail (-1)
+  vec2 s = toScreen(vWorld);
+  if (s.y > shoreY(s.x) - 4.0) discard;
+  q.y += sin(q.x * 3.0 + uWig) * 0.10 * (1.0 - q.x) * 0.5;
+  float body = 1.0 - smoothstep(0.85, 1.0, length(vec2((q.x - 0.15) / 0.75, q.y / 0.26)));
+  float tail = step(q.x, -0.55) * step(-1.0, q.x) * step(abs(q.y), (-0.55 - q.x) * 0.9 + 0.02);
+  float a = max(body, tail) * uAlpha;
+  if (a < 0.01) discard;
+  vec3 col = mix(vec3(0.05, 0.38, 0.45), vec3(0.10, 0.50, 0.55), smoothstep(-0.2, 0.2, q.y));
+  gl_FragColor = vec4(col * a * 0.55, a * 0.55);
+}`;
+
+const FS_SHADOW = COMMON + `
+uniform float uAlpha;
+varying vec3 vLocal; varying vec3 vWorld;
+void main(){
+  float d = length(vLocal.xz);
+  if (d > 1.0) discard;
+  vec2 s = toScreen(vWorld);
+  float onGrass = step(shoreY(s.x), s.y);
+  float a = (1.0 - smoothstep(0.10, 1.0, d)) * uAlpha * mix(0.22, 0.55, onGrass);
+  vec3 col = mix(vec3(0.02, 0.30, 0.38), vec3(0.04, 0.22, 0.06), onGrass);
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const FS_RIPPLE = `
+uniform float uW; uniform float uAlpha;
+varying vec3 vLocal;
+void main(){
+  float d = length(vLocal.xz);
+  if (d > 1.0) discard;
+  float ring = exp(-((d - 0.78) / uW) * ((d - 0.78) / uW));
+  float a = uAlpha;
+  gl_FragColor = vec4(vec3(1.0) * ring * a * 0.9, ring * 0.7 * a);
+}`;
+
+// A four-point sparkle star with a soft core.
+const FS_STAR = `
+uniform float uAlpha; uniform float uWarm;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float s = exp(-abs(q.x) * 16.0) * exp(-abs(q.y) * 2.2) + exp(-abs(q.y) * 16.0) * exp(-abs(q.x) * 2.2);
+  s += exp(-dot(q, q) * 22.0) * 1.2;
+  float a = clamp(s, 0.0, 1.0) * uAlpha;
+  vec3 col = mix(vec3(0.9, 1.0, 1.0), vec3(1.0, 0.94, 0.70), uWarm);
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+// Small background soap bubbles: rainbow rim, window highlight, otherwise clear.
+const FS_DECOB = `
+uniform float uAlpha; uniform float uTime; uniform float uSeed;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float d = length(q);
+  if (d > 1.0) discard;
+  float rim = smoothstep(0.62, 0.96, d) * (1.0 - smoothstep(0.96, 1.0, d));
+  vec3 film = 0.6 + 0.4 * cos(6.2831 * (atan(q.y, q.x) * 0.16 + d * 1.6 + uTime * 0.1 + uSeed + vec3(0.0, 0.33, 0.67)));
+  float hl = 1.0 - smoothstep(0.0, 0.22, length((q - vec2(-0.38, 0.42)) * vec2(1.0, 1.6)));
+  float a = (rim * 0.65 + hl * 0.85 + 0.03) * uAlpha;
+  vec3 col = mix(film, vec3(1.0), hl);
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const FS_WRIST = COMMON + `
+uniform float uActive; uniform float uAlpha; uniform float uRim;
+varying vec2 vUv;
+void main(){
+  vec2 q = vUv * 2.0 - 1.0;
+  float d = length(q);
+  float aa = 0.035;
+  float halo = 1.0 - smoothstep(uRim + 0.13, uRim + 0.13 + aa, d);
+  if (halo <= 0.0) discard;
+  float inner = 1.0 - smoothstep(uRim - 0.11 - aa, uRim - 0.11, d);
+  float rim = (1.0 - smoothstep(uRim, uRim + aa, d)) * (1.0 - inner);
+  float gy = clamp(0.5 - q.y * 0.6 + q.x * 0.25, 0.0, 1.0);
+  vec3 body = mix(vec3(0.92, 1.0, 0.98), mix(LAGOON, vec3(0.80, 0.95, 1.0), 0.30), gy);
+  float hl = 1.0 - smoothstep(0.0, 0.20, length(q - vec2(-0.30, 0.32)));
+  body = mix(body, vec3(1.0), hl);
+  float dotc = 1.0 - smoothstep(0.075, 0.075 + aa, d);          // the exact wrist point
+  vec3 rimC = mix(INK, SUNC * 0.95, uActive);
+  vec3 col = mix(vec3(1.0), rimC, rim);
+  col = mix(col, body, inner);
+  col = mix(col, INK, dotc * inner);
+  float a = mix(halo * 0.92, 1.0, rim);
+  a = mix(a, 0.62, inner); a = max(a, max(hl * inner, dotc * 0.9));
+  a *= uAlpha;
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const ATTR = { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aUv0: pc.SEMANTIC_TEXCOORD0 };
+const allMats = [];
+let noiseTex = null;
+function material(name, fs, { blend = true, depthTest = true, depthWrite = false, cull = pc.CULLFACE_NONE, params = {} } = {}) {
+  const m = new pc.ShaderMaterial({ uniqueName: 'fa-' + name, vertexGLSL: VS, fragmentGLSL: fs, attributes: ATTR });
+  if (blend) m.blendType = pc.BLEND_PREMULTIPLIED;
+  m.depthTest = depthTest; m.depthWrite = depthWrite; m.cull = cull;
+  m.setParameter('uWob', 0);
+  m.setParameter('uAlpha', 1);
+  if (noiseTex) m.setParameter('uNoise', noiseTex);
+  for (const [k, v] of Object.entries(params)) m.setParameter(k, v);
+  m.update();
+  allMats.push(m);
+  return m;
+}
+
+// ---------------------------------------------------------------------------
+// Meshes
+// ---------------------------------------------------------------------------
+function mesh(positions, normals, uvs, indices) {
+  const m = new pc.Mesh(device);
+  m.setPositions(positions); m.setNormals(normals); m.setUvs(0, uvs); m.setIndices(indices);
+  m.update();
+  return m;
+}
+function quadXY(w, h) {
+  return mesh([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0],
+    [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
+}
+function quadXZ(s) {
+  return mesh([-s, 0, s, s, 0, s, s, 0, -s, -s, 0, -s], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
+}
+function sphereMesh(lat = 40, lon = 64) {
+  const p = [], n = [], uv = [], idx = [];
+  for (let i = 0; i <= lat; i++) {
+    const th = i / lat * Math.PI, st = Math.sin(th), ct = Math.cos(th);
+    for (let j = 0; j <= lon; j++) {
+      const ph = j / lon * Math.PI * 2;
+      const x = st * Math.cos(ph), y = ct, z = st * Math.sin(ph);
+      p.push(x, y, z); n.push(x, y, z); uv.push(j / lon, i / lat);
+    }
+  }
+  for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
+    const a = i * (lon + 1) + j, b = a + lon + 1;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  return mesh(p, n, uv, idx);
+}
+const SPHERE = sphereMesh();
+const QUAD = quadXY(1, 1);
+const FLAT = quadXZ(1);
+
+function addRender(e, m, mat, order = 0, layer = worldLayer) {
+  e.addComponent('render', { castShadows: false, receiveShadows: false, layers: [layer.id] });
+  const mi = new pc.MeshInstance(m, mat);
+  mi.drawOrder = order;
+  e.render.meshInstances = [mi];
+  return mi;
+}
+function entity(name, parent = app.root) { const e = new pc.Entity(name); parent.addChild(e); return e; }
+
+// Manual draw order, back to front.
+const ORDER = { cloud: 2, balloon: 3, pano: 5, cliff: 6, fall: 7, mid: 8, train: 9, fish: 11, ripple: 12, refl: 13,
+  shadow: 14, decor: 16, bgBubble: 18, rec: 30, orb: 40, pod: 50, bubble: 60, star: 110, leaves: 150, wrist: 200 };
+
+// ---------------------------------------------------------------------------
+// Textures and painting helpers
+// ---------------------------------------------------------------------------
+function texFrom(source, { repeat = false, mips = true } = {}) {
+  const t = new pc.Texture(device, {
+    format: pc.PIXELFORMAT_RGBA8, mipmaps: mips,
+    minFilter: mips ? pc.FILTER_LINEAR_MIPMAP_LINEAR : pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR,
+    addressU: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+  });
+  t.setSource(source);
+  return t;
+}
+/** Tileable data: RG wave slope, B caustic web, A sparkle flecks. Built once from periodic sines. */
+function makeNoiseTexture() {
+  const N = 256;
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const waves = [];
+  for (let i = 0; i < 22; i++) {
+    const ang = rnd() * Math.PI * 2, f = 2 + Math.floor(rnd() * (4 + i));
+    waves.push({ kx: Math.round(Math.cos(ang) * f), ky: Math.round(Math.sin(ang) * f), a: 1 / (1 + 0.45 * f), ph: rnd() * 6.283 });
+  }
+  const web = [];
+  for (let i = 0; i < 3; i++) {
+    const ang = rnd() * Math.PI * 2, f = 5 + Math.floor(rnd() * 4);
+    web.push({ kx: Math.round(Math.cos(ang) * f), ky: Math.round(Math.sin(ang) * f), ph: rnd() * 6.283 });
+  }
+  const dx = new Float32Array(N * N), dy = new Float32Array(N * N), cw = new Float32Array(N * N);
+  let mx = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sx = 0, sy = 0, s = 0;
+    for (const w of waves) {
+      const ph = 2 * Math.PI * (w.kx * x + w.ky * y) / N + w.ph, c = Math.cos(ph) * w.a;
+      sx += c * w.kx; sy += c * w.ky;
+    }
+    for (const w of web) s += Math.sin(2 * Math.PI * (w.kx * x + w.ky * y) / N + w.ph + Math.sin(2 * Math.PI * (x + 2 * y) / N) * 1.3);
+    const i = y * N + x;
+    dx[i] = sx; dy[i] = sy; cw[i] = Math.exp(-s * s * 2.2);
+    mx = Math.max(mx, Math.abs(sx), Math.abs(sy));
+  }
+  const t = new pc.Texture(device, {
+    width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
+    minFilter: pc.FILTER_LINEAR_MIPMAP_NEAREST, magFilter: pc.FILTER_LINEAR,
+    addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT,
+  });
+  const data = t.lock();
+  for (let i = 0; i < N * N; i++) {
+    data[i * 4] = 127.5 + 127 * dx[i] / mx;
+    data[i * 4 + 1] = 127.5 + 127 * dy[i] / mx;
+    data[i * 4 + 2] = 255 * cw[i];
+    data[i * 4 + 3] = 0;
+  }
+  for (let k = 0; k < N * N * 0.018; k++) {
+    const x = Math.floor(rnd() * N), y = Math.floor(rnd() * N), v = 160 + rnd() * 95;
+    data[(y * N + x) * 4 + 3] = v;
+    data[(y * N + ((x + 1) % N)) * 4 + 3] = Math.max(data[(y * N + ((x + 1) % N)) * 4 + 3], v * 0.5);
+  }
+  t.unlock();
+  return t;
+}
+function loadImage(url) {
+  return new Promise((ok) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => ok(img);
+    img.onerror = () => { console.warn('image failed ' + url); ok(null); };
+    img.src = url;
+  });
+}
+async function loadFonts() {
+  for (const [file, weight] of [['selawk.woff2', '400'], ['selawksb.woff2', '600'], ['selawkb.woff2', '700']]) {
+    const buf = await (await fetch('fonts/' + file)).arrayBuffer();
+    const f = new FontFace(FONT, buf, { weight });
+    await f.load();
+    document.fonts.add(f);
+  }
+}
+function makeCanvas(w, h, draw, S = 2) {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
+  const ctx = c.getContext('2d');
+  ctx.scale(S, S);
+  draw(ctx);
+  return c;
+}
+/** A canvas whose drawing coordinates are design pixels: rect = [x0, y0, x1, y1] in design px. */
+function sceneCanvas(rect, draw, S = 1.25) {
+  const [x0, y0, x1, y1] = rect;
+  return makeCanvas(x1 - x0, y1 - y0, (ctx) => { ctx.translate(-x0, -y0); draw(ctx); }, S);
+}
+let rseed = 7;
+const rnd = () => { rseed = (rseed * 16807) % 2147483647; return rseed / 2147483647; };
+const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// --- content art (every piece sits on a white mat) --------------------------
+function drawArt(ctx, imgs, cx, cy, artR) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.clip();
+  const cover = (img, x, y, w, h) => {
+    if (!img) { ctx.fillStyle = C.lagoon; ctx.fillRect(x, y, w, h); return; }
+    const s = Math.max(w / img.width, h / img.height);
+    const iw = img.width * s, ih = img.height * s;
+    ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  };
+  const x0 = cx - artR, y0 = cy - artR, size = artR * 2;
+  if (imgs.length === 1) cover(imgs[0], x0, y0, size, size);
+  else {
+    const g = 3, h = (size - g) / 2;
+    imgs.slice(0, 4).forEach((img, i) => cover(img, x0 + (i % 2) * (h + g), y0 + Math.floor(i / 2) * (h + g), h, h));
+  }
+  ctx.restore();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(11,52,112,0.30)';
+  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.stroke();
+}
+function drawMat(ctx, r) {
+  const g = ctx.createLinearGradient(0, 0, 0, r * 2);
+  g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#EEF6FC');
+  ctx.beginPath(); ctx.arc(r, r, r - 1.5, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,52,112,0.45)';
+  ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2); ctx.stroke();
+}
+function wrap(ctx, text, maxW, maxLines) {
+  const words = text.trim().split(/\s+/), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (!cur || ctx.measureText(t).width <= maxW) cur = t; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  const cut = lines.length > maxLines;
+  lines.length = Math.min(lines.length, maxLines);
+  return lines.map((l, i) => {
+    const needDots = cut && i === lines.length - 1;
+    if (!needDots && ctx.measureText(l).width <= maxW) return l;
+    while (l.length > 1 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1);
+    return l.trimEnd() + '…';
+  });
+}
+function fitFont(ctx, text, weight, size, maxW) {
+  for (; size > 20; size -= 2) { ctx.font = `${weight} ${size}px ${FONT}`; if (ctx.measureText(text).width <= maxW) break; }
+  return size;
+}
+/** The orb's disc: cover, name and two info lines on one mat. cueLine is drawn on a sun-gold pill. */
+function infoCanvas(imgs, title, lines, cueLine = -1) {
+  const D = 350, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const line = (text, y, i) => {
+      ctx.font = `${i === cueLine ? 700 : 400} 31px ${FONT}`;
+      if (i === cueLine) {
+        const w = ctx.measureText(text).width + 36;
+        ctx.fillStyle = C.sun; ctx.beginPath(); ctx.roundRect(r - w / 2, y - 32, w, 44, 22); ctx.fill();
+      }
+      ctx.fillStyle = C.ink; ctx.fillText(text, r, y);
+    };
+    if (imgs) {
+      drawArt(ctx, imgs, r, 104, 80);
+      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 46, 292); ctx.fillText(title, r, 238);
+      lines.forEach((l, i) => line(l, 279 + i * 38, i));
+    } else {
+      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 62, 292); ctx.fillText(title, r, 168);
+      lines.forEach((l, i) => line(l, 220 + i * 38, i));
+    }
+  }, 2);
+}
+function songCanvas(img, name) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center';
+    let size = 28, lines;
+    for (; size >= 25; size--) { ctx.font = `700 ${size}px ${FONT}`; lines = wrap(ctx, name, size === 28 ? 148 : 152, 3); if (lines.length <= 2) break; }
+    if (lines.length <= 2) {
+      drawArt(ctx, [img], r, 46, 30);
+      ctx.fillStyle = C.ink; ctx.font = `700 ${Math.max(size, 25)}px ${FONT}`;
+      lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 121 : 109) + i * 29));
+    } else {
+      drawArt(ctx, [img], r, 34, 22);
+      ctx.fillStyle = C.ink; ctx.font = `700 25px ${FONT}`;
+      lines = wrap(ctx, name, 146, 3);
+      lines.forEach((l, i) => ctx.fillText(l, r, 88 + i * 27));
+    }
+  }, 2);
+}
+function recCanvas(imgs, name) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    drawArt(ctx, imgs, r, 50, 37);
+    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 29px ${FONT}`;
+    const lines = wrap(ctx, name, 142, 2);
+    lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 131 : 117) + i * 30));
+  }, 2);
+}
+function labelCanvas(title, sub = null) {
+  const D = 172, r = D / 2;
+  return makeCanvas(D, D, (ctx) => {
+    drawMat(ctx, r);
+    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 30px ${FONT}`;
+    const lines = wrap(ctx, title, 128, 2);
+    const y0 = r + 10 - (lines.length - 1) * 16 - (sub ? 16 : 0);
+    lines.forEach((l, i) => ctx.fillText(l, r, y0 + i * 32));
+    if (sub) { ctx.font = `400 28px ${FONT}`; ctx.fillText(sub, r, y0 + (lines.length - 1) * 32 + 34); }
+  }, 2);
+}
+/** Pod label: a white pill mat with a bold title and optional sub-line; the gel pod gets white type instead. */
+function podLabelCanvas(w, h, title, sub, icon = null, gel = false) {
+  return makeCanvas(w, h, (ctx) => {
+    const mw = w * 0.80, mh = h * 0.64;
+    if (!gel) {
+      const g = ctx.createLinearGradient(0, (h - mh) / 2, 0, (h + mh) / 2);
+      g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#EDF5FB');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect((w - mw) / 2, (h - mh) / 2, mw, mh, mh / 2); ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,52,112,0.42)'; ctx.stroke();
+    }
+    const fg = gel ? '#FFFFFF' : C.ink;
+    if (gel) { ctx.shadowColor = 'rgba(4,24,90,0.55)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; }
+    ctx.fillStyle = fg; ctx.strokeStyle = fg; ctx.textBaseline = 'alphabetic';
+    const size = h >= 196 ? 46 : 44;
+    const ty = sub ? h / 2 + 4 : h / 2 + 15;
+    ctx.font = `700 ${size}px ${FONT}`;
+    const tw = ctx.measureText(title).width, iw = icon ? 28 : 0, gap = icon ? 14 : 0;
+    const x0 = (w - tw - iw - gap) / 2;
+    if (icon === 'play') {
+      ctx.beginPath(); ctx.moveTo(x0 + 2, ty - 32); ctx.lineTo(x0 + 28, ty - 16); ctx.lineTo(x0 + 2, ty); ctx.closePath(); ctx.fill();
+    } else if (icon === 'back') {
+      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(x0 + 22, ty - 31); ctx.lineTo(x0 + 6, ty - 15); ctx.lineTo(x0 + 22, ty + 1); ctx.stroke();
+    }
+    ctx.textAlign = 'left'; ctx.fillText(title, x0 + iw + gap, ty);
+    if (sub) {
+      ctx.textAlign = 'center';
+      fitFont(ctx, sub, gel ? 600 : 400, 28, mw * 0.86);
+      ctx.globalAlpha = gel ? 0.95 : 1;
+      ctx.fillText(sub, w / 2, ty + 36);
+    }
+  });
+}
+
+// --- scenery painting (all procedural; design-px coordinates) -----------------
+function ridgePath(ctx, x0, x1, f, base) {
+  ctx.beginPath(); ctx.moveTo(x0, base);
+  for (let x = x0; x <= x1; x += 4) ctx.lineTo(x, f(x));
+  ctx.lineTo(x1, base); ctx.closePath();
+}
+function glassTower(ctx, x, w, top, base, white = false) {
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  if (white) { g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.5, '#E9F2F9'); g.addColorStop(1, '#B9D3E8'); }
+  else { g.addColorStop(0, '#F2FBFF'); g.addColorStop(0.32, '#B6E2FA'); g.addColorStop(1, '#5FA8E0'); }
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x, base); ctx.lineTo(x, top + w / 2); ctx.arc(x + w / 2, top + w / 2, w / 2, Math.PI, 0); ctx.lineTo(x + w, base); ctx.closePath();
+  ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = white ? 'rgba(60,140,210,0.35)' : 'rgba(255,255,255,0.22)';
+  for (let y = top + w; y < base; y += white ? 9 : 6) ctx.fillRect(x, y, w, white ? 3 : 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x + w * 0.18, top, Math.max(1.5, w * 0.12), base - top);
+  ctx.restore();
+}
+function treeBlob(ctx, x, y, r, dark) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, dark ? '#58C24A' : '#8DE05A'); g.addColorStop(1, dark ? '#1F7F3C' : '#2F9A45');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+const PANO = [-60, 230, 1660, 660], PANO_SHORE = 534;
+function paintPano(ctx) {
+  // far mountains, hazy blue
+  const far = (x) => 478 - 52 * bell(x, 1480, 120) - 40 * bell(x, 1270, 150) - 30 * bell(x, 1050, 120)
+    - 70 * bell(x, 300, 230) - 30 * bell(x, 690, 110) - 22 * bell(x, 880, 90) + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.17);
+  let g = ctx.createLinearGradient(0, 400, 0, PANO_SHORE);
+  g.addColorStop(0, '#93B3EE'); g.addColorStop(1, '#D8F0FC');
+  ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
+  // sunlit snow-light on the left faces of the peaks
+  ctx.save(); ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.clip();
+  for (const [px, w] of [[1480, 120], [1270, 150], [1050, 120], [300, 230], [690, 110]]) {
+    const pk = far(px);
+    const lg = ctx.createLinearGradient(px - w, pk, px, pk + 40);
+    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,0.45)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(px, pk - 2); ctx.lineTo(px - w * 0.9, PANO_SHORE); ctx.lineTo(px - w * 0.15, PANO_SHORE); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  // near hills, blue-green
+  const near = (x) => 512 - 10 * Math.sin(x * 0.007 + 1) - 7 * Math.sin(x * 0.019) - 16 * bell(x, 760, 80) - 10 * bell(x, 1180, 120);
+  g = ctx.createLinearGradient(0, 490, 0, PANO_SHORE);
+  g.addColorStop(0, '#6FC7A0'); g.addColorStop(1, '#A9E3C0');
+  ridgePath(ctx, PANO[0], PANO[2], near, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
+  // the glass city: slim towers, the tallest in the gaps between the recommendation bubbles
+  const towers = [[1022, 20, 448], [1046, 16, 420], [1063, 28, 296], [1094, 18, 372], [1118, 24, 430], [1142, 14, 455],
+    [1168, 30, 446], [1206, 18, 452], [1232, 22, 410], [1258, 16, 440], [1286, 20, 392], [1316, 30, 300], [1350, 18, 352], [1372, 14, 430]];
+  towers.forEach(([x, w, top], i) => glassTower(ctx, x, w, top, PANO_SHORE, i % 4 === 2));
+  // ring decks on the tallest towers
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5;
+  for (const [x, w, top] of [[1063, 28, 296], [1316, 30, 300]]) {
+    for (const yy of [top + 40, top + 90]) { ctx.beginPath(); ctx.ellipse(x + w / 2, yy, w * 0.85, 4, 0, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  // white organic pavilion with a glass band
+  ctx.fillStyle = '#7FD3F2';
+  ctx.beginPath(); ctx.moveTo(852, PANO_SHORE); ctx.bezierCurveTo(860, 508, 900, 500, 940, 500); ctx.bezierCurveTo(985, 500, 1008, 512, 1012, PANO_SHORE); ctx.fill();
+  g = ctx.createLinearGradient(0, 482, 0, 512); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#D3E4F0');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(838, 514); ctx.bezierCurveTo(870, 486, 930, 478, 972, 484); ctx.bezierCurveTo(1004, 488, 1024, 500, 1030, 512);
+  ctx.bezierCurveTo(1000, 502, 960, 497, 930, 500); ctx.bezierCurveTo(890, 503, 860, 510, 838, 514); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(880, 503, 2, 30); ctx.fillRect(930, 501, 2, 32); ctx.fillRect(980, 503, 2, 30);
+  // the ribbed greenhouse dome (and a small sister dome)
+  for (const [cx, r] of [[1500, 86], [1400, 40]]) {
+    const dg = ctx.createRadialGradient(cx - r * 0.4, PANO_SHORE - r * 0.75, r * 0.1, cx, PANO_SHORE, r);
+    dg.addColorStop(0, '#F4FDFF'); dg.addColorStop(0.55, '#B9EAF8'); dg.addColorStop(1, '#6EC3E8');
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(cx, PANO_SHORE, r, Math.PI, 0); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, PANO_SHORE, r, Math.PI, 0); ctx.clip();
+    for (let k = 0; k < 4; k++) treeBlob(ctx, cx - r * 0.6 + k * r * 0.4, PANO_SHORE - 4, r * 0.22, k % 2 === 0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r > 60 ? 2 : 1.4;
+    for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.ellipse(cx, PANO_SHORE, r * k / 6, r, 0, Math.PI, 0); ctx.stroke(); }
+    for (let k = 1; k < 4; k++) { const yy = PANO_SHORE - r * k / 4; const hw = Math.sqrt(r * r - (r * k / 4) ** 2); ctx.beginPath(); ctx.moveTo(cx - hw, yy); ctx.lineTo(cx + hw, yy); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = r > 60 ? 3 : 2; ctx.beginPath(); ctx.arc(cx, PANO_SHORE, r, Math.PI, 0); ctx.stroke();
+  }
+  // far-shore greenery and a thin beach
+  rseed = 21;
+  for (let x = PANO[0]; x < PANO[2]; x += 7 + rnd() * 8) {
+    if (x > 1452 && x < 1590) continue;
+    const r = 5 + rnd() * 8 + 6 * bell(x, 760, 70);
+    treeBlob(ctx, x, PANO_SHORE - r * 0.55, r, rnd() < 0.5);
+  }
+  ctx.fillStyle = '#F6EED2'; ctx.fillRect(PANO[0], PANO_SHORE - 2.5, PANO[2] - PANO[0], 2.5);
+}
+
+// Monorail: a white sweeping bridge receding across the lagoon, with a painted reflection.
+const MID = [560, 470, 1680, 720];
+const railU = (x) => clamp01((x - 600) / 1080);
+const deckRow = (x) => { const u = railU(x); return 522 + 116 * Math.pow(1 - u, 1.7) - 12 * Math.sin(u * Math.PI); };
+const deckTh = (x) => 3 + 10 * Math.pow(1 - railU(x), 1.3);
+const pierH = (x) => 7 + 46 * Math.pow(1 - railU(x), 1.5);
+const waterRow = (x) => deckRow(x) + deckTh(x) + pierH(x);
+function paintMid(ctx) {
+  const draw = (refl) => {
+    const Y = (x, y) => refl ? 2 * waterRow(x) - y : y;
+    ctx.globalAlpha = refl ? 0.26 : 1;
+    // piers: slim white columns that fork under the deck
+    for (let u = 0.02; u < 1; u += 0.075 * (1 - 0.55 * u)) {
+      const x = 600 + u * 1080, top = deckRow(x) + deckTh(x), wr = waterRow(x), ph = pierH(x);
+      const lw = 1.2 + 3.2 * (1 - u);
+      ctx.strokeStyle = refl ? '#E9F7FF' : '#F4FAFF'; ctx.lineWidth = lw; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, Y(x, wr)); ctx.lineTo(x, Y(x, top + ph * 0.42));
+      ctx.quadraticCurveTo(x, Y(x, top + ph * 0.1), x - ph * 0.32, Y(x, top));
+      ctx.moveTo(x, Y(x, top + ph * 0.42)); ctx.quadraticCurveTo(x, Y(x, top + ph * 0.1), x + ph * 0.32, Y(x, top));
+      ctx.stroke();
+    }
+    // the deck
+    ctx.beginPath();
+    for (let x = 600; x <= 1680; x += 6) ctx.lineTo(x, Y(x, deckRow(x)));
+    for (let x = 1680; x >= 600; x -= 6) ctx.lineTo(x, Y(x, deckRow(x) + deckTh(x)));
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, 500, 0, 660); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#DCEAF4');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#4C9BE8'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); for (let x = 600; x <= 1680; x += 6) ctx.lineTo(x, Y(x, deckRow(x) + deckTh(x) * 0.62)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(150,180,205,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 600; x <= 1680; x += 6) ctx.lineTo(x, Y(x, deckRow(x) + deckTh(x))); ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+  ctx.save(); ctx.filter = 'blur(1.2px)'; draw(true); ctx.restore();
+  draw(false);
+}
+function paintTrain(ctx) {
+  const w = 120, h = 22;
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#D5E4EF');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(2, 2, w - 4, h - 4, [9, 18, 8, 6]); ctx.fill();
+  ctx.fillStyle = '#2C78DA'; ctx.beginPath(); ctx.roundRect(8, 6, w - 26, 6, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(10, 3.5, w - 30, 1.5);
+}
+
+// Left framing: a mossy cliff with a waterfall into the lagoon.
+const CLIFF = [-80, 260, 260, 612];
+function paintCliff(ctx) {
+  const rock = new Path2D();
+  rock.moveTo(-80, 608); rock.lineTo(-80, 300);
+  rock.bezierCurveTo(-30, 286, 20, 276, 60, 290); rock.bezierCurveTo(88, 298, 96, 318, 100, 336);
+  rock.lineTo(150, 340); rock.bezierCurveTo(176, 356, 196, 400, 210, 448);
+  rock.bezierCurveTo(222, 500, 238, 560, 246, 608); rock.closePath();
+  let g = ctx.createLinearGradient(-80, 0, 246, 0); g.addColorStop(0, '#5F7A8E'); g.addColorStop(0.55, '#90A6B7'); g.addColorStop(1, '#6E869A');
+  ctx.fillStyle = g; ctx.fill(rock);
+  ctx.save(); ctx.clip(rock);
+  rseed = 5;
+  for (let i = 0; i < 26; i++) {            // rounded boulder facets, lit from the upper right
+    const x = -70 + rnd() * 300, y = 300 + rnd() * 300, r = 18 + rnd() * 34;
+    const fg = ctx.createRadialGradient(x + r * 0.3, y - r * 0.4, r * 0.1, x, y, r);
+    fg.addColorStop(0, 'rgba(225,236,244,0.55)'); fg.addColorStop(1, 'rgba(70,92,110,0.0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // moss drapes hanging from the top edge and over the shoulders
+  const drape = (x0, x1, yTop, depth) => {
+    ctx.beginPath(); ctx.moveTo(x0, yTop - 20);
+    for (let x = x0; x <= x1; x += 6) ctx.lineTo(x, yTop + depth * (0.45 + 0.55 * Math.abs(Math.sin(x * 0.09 + yTop))) * bell(x, (x0 + x1) / 2, (x1 - x0) * 0.55));
+    ctx.lineTo(x1, yTop - 20); ctx.closePath();
+    const mg = ctx.createLinearGradient(0, yTop - 10, 0, yTop + depth);
+    mg.addColorStop(0, '#93E35F'); mg.addColorStop(1, '#2E8F3C');
+    ctx.fillStyle = mg; ctx.fill();
+  };
+  drape(-80, 110, 292, 46); drape(96, 190, 340, 30);
+  ctx.restore();
+  // lush top: moss cap and round shrubs
+  for (let x = -80; x < 110; x += 14) treeBlob(ctx, x, 292 - 8 * Math.sin(x * 0.03) + 4, 13 + 6 * Math.sin(x * 0.11 + 1), x % 28 === 0);
+  for (const [x, y, r] of [[150, 344, 9], [170, 360, 8], [196, 410, 8]]) treeBlob(ctx, x, y, r, false);
+  // the falls' wet streak and the mist pool at its foot
+  g = ctx.createRadialGradient(126, 600, 4, 126, 600, 70);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(126, 598, 80, 26, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+function paintCloud(w, h, seed) {
+  return makeCanvas(w, h, (ctx) => {
+    rseed = seed;
+    const puffs = [];
+    for (let i = 0; i < 26; i++) {
+      const x = w * (0.12 + 0.76 * rnd()), k = bell(x, w / 2, w * 0.34);
+      const r = h * (0.14 + 0.19 * k + 0.07 * rnd());
+      puffs.push([x, Math.max(r + 4, h * 0.84 - r * 0.8 - k * h * 0.20 * rnd()), r]);
+    }
+    ctx.filter = 'blur(1.5px)';
+    for (const [x, y, r] of puffs) {
+      const g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.35, r * 0.1, x, y, r);
+      g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.7, '#F4F9FF'); g.addColorStop(1, 'rgba(205,224,246,0.9)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    const g = ctx.createLinearGradient(0, h * 0.45, 0, h);
+    g.addColorStop(0, 'rgba(160,190,230,0)'); g.addColorStop(1, 'rgba(150,182,228,0.55)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }, 1);
+}
+function paintBalloon() {
+  return makeCanvas(80, 112, (ctx) => {
+    const cx = 40, cy = 38, r = 34;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(cx - 14, 86); ctx.bezierCurveTo(cx - r * 1.25, 60, cx - r, cy - r * 1.05, cx, cy - r);
+    ctx.bezierCurveTo(cx + r, cy - r * 1.05, cx + r * 1.25, 60, cx + 14, 86); ctx.closePath(); ctx.clip();
+    const cols = ['#1E5BD6', '#FFFFFF', '#56C43A', '#FFFFFF', '#FFD23F', '#FFFFFF', '#1E5BD6', '#FFFFFF', '#56C43A'];
+    cols.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(cx, cy + 10, r * 1.4 * (1 - i / cols.length) + 1, 70, 0, 0, Math.PI * 2); ctx.fill(); });
+    const g = ctx.createRadialGradient(cx - 12, cy - 16, 2, cx, cy, r * 1.2);
+    g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(0.4, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(0,30,90,0.30)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 80, 112);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(90,60,30,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - 13, 86); ctx.lineTo(cx - 6, 98); ctx.moveTo(cx + 13, 86); ctx.lineTo(cx + 6, 98); ctx.stroke();
+    ctx.fillStyle = '#9A6A3A'; ctx.beginPath(); ctx.roundRect(cx - 7, 97, 14, 11, 2); ctx.fill();
+  }, 1.5);
+}
+/** One glossy leaf with dew, from base (bx, by) at angle ang (radians), in design px. */
+function leaf(ctx, bx, by, ang, len, wid, bend, dew) {
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
+  const pts = (side) => { const out = []; for (let i = 0; i <= 24; i++) { const t = i / 24; out.push([t * len, side * wid * 0.5 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.04)), 0.75) + bend * t * t * len]); } return out; };
+  const top = pts(-1), bot = pts(1);
+  const p = new Path2D(); p.moveTo(0, 0); top.forEach(([x, y]) => p.lineTo(x, y)); for (let i = bot.length - 1; i >= 0; i--) p.lineTo(bot[i][0], bot[i][1]); p.closePath();
+  const g = ctx.createLinearGradient(0, 0, len, 0);
+  g.addColorStop(0, '#16702F'); g.addColorStop(0.45, '#3DAE36'); g.addColorStop(1, '#A6E85A');
+  ctx.fillStyle = g; ctx.fill(p);
+  ctx.save(); ctx.clip(p);
+  const sg = ctx.createLinearGradient(0, -wid / 2, 0, wid / 2);
+  sg.addColorStop(0, 'rgba(255,255,230,0.28)'); sg.addColorStop(0.45, 'rgba(255,255,255,0)'); sg.addColorStop(1, 'rgba(0,40,10,0.30)');
+  ctx.fillStyle = sg; ctx.fillRect(0, -wid, len, wid * 2 + bend * len);
+  ctx.strokeStyle = 'rgba(210,250,160,0.55)'; ctx.lineWidth = 2.2;      // midrib
+  ctx.beginPath(); for (let i = 0; i <= 24; i++) { const t = i / 24; ctx.lineTo(t * len, bend * t * t * len); } ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(200,245,150,0.30)';      // veins
+  for (let t = 0.12; t < 0.9; t += 0.09) for (const s of [-1, 1]) {
+    const x = t * len, y = bend * t * t * len;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + len * 0.06, y + s * wid * 0.2, x + len * 0.12, y + s * wid * 0.36); ctx.stroke();
+  }
+  ctx.restore();
+  for (let i = 0; i < dew; i++) {
+    const t = 0.25 + 0.65 * rnd(), x = t * len, y = bend * t * t * len + (rnd() - 0.5) * wid * 0.5, r = 2.5 + rnd() * 5;
+    const dg = ctx.createRadialGradient(x + r * 0.2, y + r * 0.3, r * 0.1, x, y, r);
+    dg.addColorStop(0, 'rgba(230,255,220,0.35)'); dg.addColorStop(0.8, 'rgba(20,90,30,0.30)'); dg.addColorStop(1, 'rgba(10,60,20,0.55)');
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+const LEAVES_L = [-70, -60, 380, 320], LEAVES_R = [1330, -60, 1680, 320];
+function paintLeavesL(ctx) {
+  rseed = 3; ctx.filter = 'blur(1px)';
+  leaf(ctx, -40, -30, 84 * DEG, 270, 70, 0.10, 2);
+  leaf(ctx, -40, -30, 68 * DEG, 300, 92, 0.12, 4);
+  leaf(ctx, -50, -20, 47 * DEG, 290, 104, 0.10, 4);
+  leaf(ctx, -30, -40, 30 * DEG, 330, 100, 0.08, 5);
+  leaf(ctx, -40, -40, 14 * DEG, 360, 88, 0.06, 3);
+  leaf(ctx, 200, -50, 60 * DEG, 160, 56, 0.10, 2);
+}
+function paintLeavesR(ctx) {
+  rseed = 9; ctx.filter = 'blur(1px)';
+  ctx.translate(1600, 0); ctx.scale(-1, 1);       // mirrored: draw as if from the top-left corner
+  leaf(ctx, -40, -30, 78 * DEG, 250, 70, 0.10, 2);
+  leaf(ctx, -40, -30, 55 * DEG, 210, 84, 0.12, 3);
+  leaf(ctx, -40, -40, 34 * DEG, 240, 90, 0.08, 4);
+  leaf(ctx, -40, -40, 15 * DEG, 270, 76, 0.06, 2);
+}
+const BLADES = [-80, 880, 1680, 1010];
+function paintBlades(ctx) {
+  rseed = 33; ctx.filter = 'blur(1.4px)';
+  const zones = [[-80, 112], [548, 1176], [1566, 1680]];
+  for (const [a, b] of zones) for (let i = 0; i < (b - a) / 7; i++) {
+    const x = a + rnd() * (b - a), h = 30 + rnd() * 70, lean = (rnd() - 0.5) * 40, w = 3 + rnd() * 4;
+    const g = ctx.createLinearGradient(0, 1010 - h, 0, 1010);
+    g.addColorStop(0, rnd() < 0.5 ? '#B5EC5C' : '#7FD84A'); g.addColorStop(1, '#1F7F34');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x - w, 1010); ctx.quadraticCurveTo(x + lean * 0.4, 1010 - h * 0.6, x + lean, 1010 - h); ctx.quadraticCurveTo(x + lean * 0.4 + w * 0.3, 1010 - h * 0.6, x + w, 1010); ctx.fill();
+  }
+}
+/** Terrarium interior: moss mound, soil and pebbles, ferns climbing the glass sides (490 px orb). */
+function plantsCanvas(D) {
+  return makeCanvas(D, D, (ctx) => {
+    const r = D / 2;
+    ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.clip();
+    rseed = 17;
+    // soil and pebbles
+    let g = ctx.createLinearGradient(0, D * 0.86, 0, D); g.addColorStop(0, '#7A5531'); g.addColorStop(1, '#3E2A18');
+    ctx.fillStyle = g; ctx.fillRect(0, D * 0.86, D, D * 0.14);
+    for (let i = 0; i < 60; i++) {
+      const x = rnd() * D, y = D * (0.87 + rnd() * 0.12), rr = 3 + rnd() * 6;
+      ctx.fillStyle = ['#D9CDB5', '#A9AAB2', '#E9E3D3', '#8E8676'][i % 4];
+      ctx.beginPath(); ctx.ellipse(x, y, rr * 1.3, rr, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // ferns climbing the sides
+    const frond = (x, y, ang, len, curl) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      for (let i = 0; i < 18; i++) {
+        const t = i / 18, px = Math.sin(t * curl) * len * 0.12, py = -t * len, s = (1 - t) * 15 + 3;
+        for (const side of [-1, 1]) {
+          const lg = ctx.createLinearGradient(px, py, px + side * s * 1.6, py - s * 0.4);
+          lg.addColorStop(0, '#2E9A3E'); lg.addColorStop(1, '#8FE064');
+          ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(px + side * s * 0.8, py - s * 0.25, s * 0.9, s * 0.32, side * -0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = '#2B7F36'; ctx.lineWidth = 2.4; ctx.beginPath();
+      for (let i = 0; i <= 18; i++) { const t = i / 18; ctx.lineTo(Math.sin(t * curl) * len * 0.12, -t * len); } ctx.stroke();
+      ctx.restore();
+    };
+    frond(D * 0.13, D * 0.86, -0.15, D * 0.50, 1.6); frond(D * 0.20, D * 0.88, 0.10, D * 0.38, -1.2);
+    frond(D * 0.86, D * 0.86, 0.18, D * 0.48, -1.6); frond(D * 0.79, D * 0.88, -0.12, D * 0.34, 1.2);
+    // moss mound
+    const top = (x) => D * 0.80 - 10 * Math.sin(x * 0.04) - 26 * bell(x, D * 0.22, 60) - 30 * bell(x, D * 0.78, 60);
+    ctx.beginPath(); ctx.moveTo(0, D); for (let x = 0; x <= D; x += 4) ctx.lineTo(x, top(x)); ctx.lineTo(D, D); ctx.closePath();
+    g = ctx.createLinearGradient(0, D * 0.72, 0, D * 0.92); g.addColorStop(0, '#93E35F'); g.addColorStop(1, '#2F8F3B');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * D, y = top(x) + rnd() * D * 0.16, rr = 1.5 + rnd() * 3;
+      ctx.fillStyle = rnd() < 0.5 ? 'rgba(200,255,150,0.55)' : 'rgba(20,90,30,0.45)';
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // tiny daisies on the moss
+    for (const [x, s] of [[D * 0.30, 6], [D * 0.41, 5], [D * 0.62, 6], [D * 0.70, 5], [D * 0.52, 4]]) {
+      const y = top(x) + 6;
+      ctx.fillStyle = '#FFFFFF';
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * s, y + Math.sin(a) * s * 0.6, s * 0.6, s * 0.28, a, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = C.sun; ctx.beginPath(); ctx.arc(x, y, s * 0.45, 0, Math.PI * 2); ctx.fill();
+    }
+    // a soft aqua glow on the inside of the glass
+    g = ctx.createRadialGradient(r, r, r * 0.7, r, r, r);
+    g.addColorStop(0, 'rgba(180,240,255,0)'); g.addColorStop(1, 'rgba(180,240,255,0.25)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
+  }, 1.25);
+}
+/** Atlas for billboards on the meadow: daisy, buttercup, mossy rock, grass tuft (256 px cells). */
+function atlasCanvas() {
+  return makeCanvas(1024, 256, (ctx) => {
+    // daisy (head seen at a low angle, with a short stem)
+    ctx.save(); ctx.translate(128, 0);
+    ctx.strokeStyle = '#3E9B3A'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(0, 256); ctx.quadraticCurveTo(6, 190, 0, 120); ctx.stroke();
+    for (let k = 0; k < 14; k++) {
+      const a = k / 14 * Math.PI * 2;
+      const g = ctx.createLinearGradient(0, 0, Math.cos(a) * 80, Math.sin(a) * 40);
+      ctx.save(); ctx.translate(0, 100); ctx.scale(1, 0.62); ctx.rotate(a);
+      ctx.fillStyle = k % 2 ? '#FFFFFF' : '#F3F8FF';
+      ctx.beginPath(); ctx.ellipse(48, 0, 46, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    const cg = ctx.createRadialGradient(-8, 90, 4, 0, 100, 30); cg.addColorStop(0, '#FFE98A'); cg.addColorStop(1, '#F2A51E');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(0, 100, 28, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // buttercup
+    ctx.save(); ctx.translate(384, 0);
+    ctx.strokeStyle = '#3E9B3A'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(0, 256); ctx.lineTo(0, 140); ctx.stroke();
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.55; ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 30, 120 + Math.sin(a) * 24, 30, 22, a, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(-14, 104, 10, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // mossy rock
+    ctx.save(); ctx.translate(512, 0);
+    let g = ctx.createLinearGradient(0, 80, 256, 256); g.addColorStop(0, '#B9C9D6'); g.addColorStop(1, '#5D7488');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(10, 256); ctx.bezierCurveTo(0, 150, 70, 80, 140, 84); ctx.bezierCurveTo(210, 88, 250, 160, 246, 256); ctx.closePath(); ctx.fill();
+    g = ctx.createLinearGradient(0, 70, 0, 150); g.addColorStop(0, '#9BE564'); g.addColorStop(1, '#2F8F3B');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(18, 170); ctx.bezierCurveTo(40, 92, 90, 76, 140, 80); ctx.bezierCurveTo(200, 84, 236, 130, 240, 176);
+    ctx.bezierCurveTo(200, 150, 170, 168, 130, 150); ctx.bezierCurveTo(90, 136, 60, 170, 18, 170); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(110, 96, 40, 9, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // grass tuft
+    ctx.save(); ctx.translate(768, 0);
+    rseed = 41;
+    for (let i = 0; i < 26; i++) {
+      const x = 40 + rnd() * 176, h = 90 + rnd() * 150, lean = (rnd() - 0.5) * 90, w = 5 + rnd() * 5;
+      g = ctx.createLinearGradient(0, 256 - h, 0, 256); g.addColorStop(0, rnd() < 0.5 ? '#B9EE62' : '#86DA4C'); g.addColorStop(1, '#23843A');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w, 256); ctx.quadraticCurveTo(x + lean * 0.4, 256 - h * 0.6, x + lean, 256 - h); ctx.quadraticCurveTo(x + lean * 0.4 + 2, 256 - h * 0.6, x + w, 256); ctx.fill();
+    }
+    ctx.restore();
+  }, 1);
+}
+
+// ---------------------------------------------------------------------------
+// Layout (design px). Every screen uses the same pieces: the orb (centre object),
+// recommendation bubbles, four content bubbles, and four pods.
+// ---------------------------------------------------------------------------
+const ORB = { R: 245, ground: 645, discD: 336, discLift: 22, home: [430, 400], center: [800, 400] };
+const REC = [[930, 330], [1195, 300], [1460, 330]].map(([cx, cy]) => ({ cx, cy, R: 100, ground: 600 }));
+const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, R: 100, ground: 660 }));
+const POD_L = { cx: 330, cy: 860, rx: 200, ry: 100, ground: 962 }, POD_R = { cx: 1370, cy: 868, rx: 180, ry: 92, ground: 962 };
+const DISC_D = 172;   // the white content disc inside every bubble (0.86 of a 200 px bubble)
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+
+/** A camera-facing textured plate of w x h design px at camera depth d. */
+function plate(name, canvasEl, w, h, d, order, parent = app.root, fs = FS_TEX, key = 'tex', params = {}) {
+  const e = entity(name, parent);
+  const m = material(key, fs, { params: { uTex: canvasEl ? texFrom(canvasEl) : null, ...params } });
+  addRender(e, QUAD, m, order);
+  const px = pxAt(d);
+  e.setLocalScale(w * px, h * px, 1);
+  return { e, m };
+}
+/** A scenery plate covering design rect [x0,y0,x1,y1] at camera depth d. */
+function scenePlate(name, rect, canvasEl, d, order, fs = FS_TEX, key = 'tex', params = {}) {
+  const [x0, y0, x1, y1] = rect;
+  const p = plate(name, canvasEl, x1 - x0, y1 - y0, d, order, app.root, fs, key, params);
+  p.e.setPosition(worldAt((x0 + x1) / 2, (y0 + y1) / 2, d));
+  p.e.setRotation(CAM_ROT);
+  return p;
+}
+function hitPlane(parent, wPx, hPx, px, offX = 0, offY = 0) {
+  const e = entity('hit', parent);
+  addRender(e, QUAD, allMats[0], 0, hitLayer);
+  e.setLocalScale(wPx * px, hPx * px, 1);
+  e.setLocalPosition(offX * px, offY * px, 0);
+  return e;
+}
+function glassMat(look, base) {
+  return material('glass', FS_GLASS, {
+    depthWrite: true, cull: pc.CULLFACE_BACK,
+    params: { uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uLook: look, uBase: base, uAlpha: 1 },
+  });
+}
+function reflMat(look, px, fade) {
+  return material('refl', FS_REFL, { params: { uProg: 0, uHover: 0, uLook: look, uWob: px * 3.0, uFade: px * fade } });
+}
+function shadowFor(name, rx, rz) {
+  const e = entity(name + '-shadow');
+  const m = material('shadow', FS_SHADOW, {});
+  addRender(e, FLAT, m, ORDER.shadow);
+  return { e, m, rx, rz };
+}
+function baseObj(name, kind, root, px, R, extra) {
+  return Object.assign({ name, kind, root, px, R, base: root.getPosition().clone(), hover: false, arm: 0, armSm: 0, hoverAmt: 0,
+    dip: -1, flash: 0, starT: 0, phase: Math.random() * 6.28, low: true,
+    show0: 0, show: 0, segs: [], visible: false, key: null, at: null, glide: null, blocked: false, live: false }, extra);
+}
+
+function buildOrb() {
+  const d = groundDepth(ORB.home[0], ORB.ground), px = pxAt(d);
+  const root = entity('hero');
+  root.setPosition(worldAt(ORB.home[0], ORB.home[1], d));
+  root.setRotation(CAM_ROT);
+  const vis = entity('vis', root);
+  const plants = plate('orb-plants', plantsCanvas(ORB.R * 2), ORB.R * 2, ORB.R * 2, d, ORDER.orb, vis);
+  plants.e.setLocalPosition(0, 0, -0.25 * ORB.R * px);
+  const disc = plate('orb-disc', null, ORB.discD, ORB.discD, d, ORDER.orb + 1, vis);
+  disc.e.setLocalPosition(0, ORB.discLift * px, 0.05 * ORB.R * px);
+  const ball = entity('ball', vis);
+  ball.setLocalScale(ORB.R * px, ORB.R * px, ORB.R * px);
+  const gm = glassMat(0, 0.06);
+  addRender(ball, SPHERE, gm, ORDER.orb + 2);
+  const refl = entity('orb-refl');
+  const rm = reflMat(0, px, 120);
+  addRender(refl, SPHERE, rm, ORDER.refl);
+  const hit = hitPlane(root, ORB.R * 2, ORB.R * 2, px);
+  return baseObj('hero', 'orb', root, px, ORB.R, { vis, ball, glass: gm, refl, reflMat: rm, disc, plants, hit, d,
+    sx: ORB.R * px, sy: ORB.R * px, liftPx: 260, groundPx: ORB.ground - ORB.home[1], at: 'home', fade: null, tex: null,
+    shadow: shadowFor('orb', ORB.R * px * 0.80, ORB.R * px * 0.55), rx: ORB.R, ry: ORB.R });
+}
+function orbPos(o, at) { const [x, y] = ORB[at]; return worldAt(x, y, o.d); }
+
+/** An iridescent soap bubble with a white content disc inside (recommendations and content bubbles). */
+function buildBubble(name, s, order) {
+  const d = groundDepth(s.cx, s.ground), px = pxAt(d);
+  const root = entity(name);
+  root.setPosition(worldAt(s.cx, s.cy, d));
+  root.setRotation(CAM_ROT);
+  const vis = entity('vis', root);
+  const disc = plate(name + '-disc', null, DISC_D, DISC_D, d, order, vis);
+  disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
+  const ball = entity('ball', vis);
+  ball.setLocalScale(s.R * px, s.R * px, s.R * px);
+  const gm = glassMat(1, 0.03);
+  addRender(ball, SPHERE, gm, order + 1);
+  const refl = entity(name + '-refl');
+  const rm = reflMat(1, px, 80);
+  addRender(refl, SPHERE, rm, ORDER.refl);
+  const hit = hitPlane(root, s.R * 2, s.R * 2, px);
+  return baseObj(name, 'bubble', root, px, s.R, { vis, ball, glass: gm, refl, reflMat: rm, disc, hit, d,
+    sx: s.R * px, sy: s.R * px, liftPx: 210, rx: s.R, ry: s.R });
+}
+
+/** A glass pod lying on the meadow (Library, More, Back) or the cobalt gel pod (Play). */
+function buildPod(name, spec, order, gel = false) {
+  const d = groundDepth(spec.cx, spec.ground), px = pxAt(d);
+  const root = entity(name);
+  root.setPosition(worldAt(spec.cx, spec.cy, d));
+  root.setRotation(CAM_ROT);
+  const vis = entity('vis', root);
+  const label = plate(name + '-label', null, spec.rx * 2, spec.ry * 2, d, gel ? order + 1 : order, vis);
+  label.e.setLocalPosition(0, 0, (gel ? 1.02 : 0.2) * spec.ry * px);
+  const ball = entity('pod', vis);
+  ball.setLocalScale(spec.rx * px, spec.ry * px, spec.ry * px);
+  const gm = glassMat(gel ? 2 : 0, 0.16);
+  addRender(ball, SPHERE, gm, gel ? order : order + 1);
+  const hit = hitPlane(root, spec.rx * 2, spec.ry * 2, px);
+  return baseObj(name, 'pod', root, px, spec.ry, { vis, ball, glass: gm, label, hit, d, gel,
+    sx: spec.rx * px, sy: spec.ry * px, liftPx: 150, groundPx: spec.ground - spec.cy,
+    shadow: shadowFor(name, spec.rx * px * 1.0, spec.ry * px * 0.6), rx: spec.rx, ry: spec.ry });
+}
+
+// ---------------------------------------------------------------------------
+// Effects: sparkles, ripples, wrist dew drops
+// ---------------------------------------------------------------------------
+const stars = Array.from({ length: 90 }, () => {
+  const e = entity('star');
+  const m = material('star', FS_STAR, { depthTest: false, params: { uWarm: 0 } });
+  addRender(e, QUAD, m, ORDER.star);
+  e.enabled = false;
+  return { e, m, life: 0, max: 1, p: new pc.Vec3(), v: new pc.Vec3(), size: 0.1, spin: 0 };
+});
+let starNext = 0;
+function star(p, v, size, life = 0.9, warm = 0) {
+  const s = stars[starNext]; starNext = (starNext + 1) % stars.length;
+  s.p.copy(p); s.v.copy(v); s.size = size; s.life = life; s.max = life;
+  s.m.setParameter('uWarm', warm);
+  s.e.enabled = true;
+}
+const tmpV = new pc.Vec3(), tmpW = new pc.Vec3();
+/** World point on an object's silhouette at angle a (0 = right, counter-clockwise), pulled toward the camera. */
+function rimPoint(o, a, k = 1) {
+  const p = o.root.getPosition(), sc = o.vis.getLocalScale().x;
+  const out = new pc.Vec3().copy(p);
+  out.add(tmpV.copy(RIGHT).mulScalar(Math.cos(a) * o.rx * o.px * sc * k));
+  out.add(tmpV.copy(UP).mulScalar(Math.sin(a) * o.ry * o.px * sc * k));
+  out.add(tmpV.copy(FWD).mulScalar(-o.R * o.px));
+  return out;
+}
+/** A burst of sparkles around an object's silhouette. */
+function burst(o, n, warm = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const p = rimPoint(o, a, 0.95 + Math.random() * 0.15);
+    const sp = o.px * (60 + Math.random() * 120);
+    const v = new pc.Vec3().copy(RIGHT).mulScalar(Math.cos(a) * sp).add(tmpW.copy(UP).mulScalar(Math.sin(a) * sp + o.px * 40));
+    star(p, v, o.px * (22 + Math.random() * 30), 0.6 + Math.random() * 0.5, warm);
+  }
+}
+
+const ripples = Array.from({ length: 24 }, () => {
+  const e = entity('ripple');
+  const m = material('ripple', FS_RIPPLE, { params: { uW: 0.05 } });
+  addRender(e, FLAT, m, ORDER.ripple);
+  e.enabled = false;
+  return { e, m, age: 1, life: 1, r0: 0, r1: 0, s: 1, w: 0.05 };
+});
+let rippleNext = 0;
+function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05) {
+  const r = ripples[rippleNext]; rippleNext = (rippleNext + 1) % ripples.length;
+  Object.assign(r, { age: 0, life, r0, r1, s, w });
+  r.e.enabled = true;
+  r.e.setPosition(x, 0.004, z);
+}
+
+// The wrist marker is a round dew drop centred exactly on the wrist. Its ink rim is drawn at
+// the hit disc's real diameter (WRIST_DIAMETER), so what the athlete sees is what overlaps targets.
+const RIM = 0.62;
+const WRIST_QUAD = WRIST_DIAMETER / RIM;
+const WRIST_DEPTH = 0.6;
+const wristMarks = [0, 1].map(() => {
+  const e = entity('wrist');
+  const m = material('wrist', FS_WRIST, { depthTest: false, params: { uActive: 0, uRim: RIM } });
+  addRender(e, QUAD, m, ORDER.wrist);
+  e.enabled = false;
+  return { e, m, rippleT: 0 };
+});
+const rayTmp = new pc.Vec3(), fwdTmp = new pc.Vec3();
+/** Unit world ray through a canvas CSS-pixel point, using the camera's real projection and aspect. */
+function cssRay(x, y, out = new pc.Vec3()) {
+  cam.camera.screenToWorld(x, y, 1, rayTmp);
+  return out.sub2(rayTmp, CAM_POS).normalize();
+}
+
+// ---------------------------------------------------------------------------
+// Objects and content
+// ---------------------------------------------------------------------------
+const hands = createHands(app, cam);
+let wrists = [null, null], armingName = null;
+hands.onState((s) => { wrists = s.wrists; armingName = s.arming?.target?.name ?? null; });
+let lastClick = -1e9;
+window.addEventListener('click', () => { lastClick = performance.now(); }, true);   // runs before hands.mjs's own click handler
+
+let orb, recs = [], bubbles = [], library, more, back, play, objs = [];
+const PL = [];
+const PLACE = {};
+const TEX = {};
+const decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null, fall: null };
+
+let screen = { id: 'boot' };
+let busyUntil = 0;
+let beatT = -1;
+let playT = -1;
+const BEAT = 0.30;
+const calls = [];
+const callAt = (t, fn) => calls.push({ t, fn });
+const busy = () => time < busyUntil || beatT >= 0;
+
+const easeIn = (x) => Math.pow(clamp01(x), 2.4);
+const easeInOut = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const easeOutBack = (x) => { x = clamp01(x); const c = 1.4; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+
+/** Show value 0 (lifted away into the sky) .. 1 (landed) from the object's timeline segments. */
+function showAt(o) {
+  let v = o.show0;
+  for (const s of o.segs) { if (time < s.t0) break; v = lerp(s.from, s.to, s.ease(clamp01((time - s.t0) / s.dur))); }
+  return v;
+}
+const leaveAt = (o, t0, dur = 0.5) => o.segs.push({ t0, dur, from: 1, to: 0, ease: easeIn });
+const landAt = (o, t0, dur = 0.7) => o.segs.push({ t0, dur, from: 0, to: 1, ease: easeOutBack });
+
+function setTex(o, tex) {
+  o.tex = tex;
+  if (o.kind === 'pod') o.label.m.setParameter('uTex', tex);
+  else o.disc.m.setParameter('uTex', tex);
+}
+/** Orb only: the disc lifts up inside the glass and fades; the new one drifts down into place. */
+function swapOrb(tex, t0) { orb.fade = { tex, t0, swapped: false }; }
+
+function want(s) {
+  const m = new Map();
+  const set = (o, n) => m.set(o, { visible: true, ...n });
+  if (s.id === 'home') {
+    set(orb, { key: 'hero', at: 'home', tex: TEX.heroHome });
+    recs.forEach((r, i) => set(r, { key: r.name, tex: PL[i + 1].disc }));
+    set(library, { key: 'library', tex: TEX.library });
+    set(more, { key: 'more', tex: TEX.more });
+  } else {
+    const c = s.id === 'preview' ? PL[s.index] : PLACE[s.id];
+    set(orb, { key: c.key, at: 'center', tex: c.info });
+    bubbles.forEach((b, i) => set(b, { key: c.key + ':' + i, tex: c.bubbles[i] }));
+    set(back, { key: 'back', tex: TEX.back });
+    if (s.id === 'preview') set(play, { key: 'play:' + c.key, tex: c.play });
+    if (s.id === 'library') set(more, { key: 'more', tex: TEX.more });
+  }
+  return m;
+}
+
+/**
+ * Change screen with the one recurring motion: what leaves lifts off into the sky, what arrives
+ * drifts down and lands. The orb floats across instead when it keeps its playlist (home <-> hero preview).
+ */
+function goTo(next) {
+  const w = want(next);
+  let leaves = 0;
+  const plans = [];
+  for (const o of objs) {
+    o.show0 = showAt(o); o.segs = [];
+    const n = w.get(o) ?? { visible: false };
+    const glide = o.kind === 'orb' && o.visible && n.visible && n.key === o.key && n.at !== o.at;
+    const change = o.visible && n.visible && !glide && (n.key !== o.key || (n.at && n.at !== o.at));
+    if (o.visible && (!n.visible || change)) leaveAt(o, time + 0.05 * leaves++);
+    plans.push([o, n, glide, change]);
+  }
+  let landStart = time + (leaves ? 0.55 : 0.05);
+  if (plans.some(([, , glide]) => glide)) landStart = Math.max(landStart, time + 0.38 + 0.9 * 0.62);
+  let lands = 0, end = time + (leaves ? 0.55 : 0);
+  for (const [o, n, glide, change] of plans) {
+    if (glide) {
+      o.glide = { from: o.base.clone(), to: orbPos(o, n.at), t0: time + 0.38, dur: 0.9 };
+      if (n.tex !== o.tex) swapOrb(n.tex, time + 0.5);
+      end = Math.max(end, time + 1.3);
+    } else if (n.visible && (!o.visible || change)) {
+      const t0 = landStart + 0.07 * lands++;
+      callAt(t0, () => { setTex(o, n.tex); if (n.at) o.base.copy(orbPos(o, n.at)); });
+      landAt(o, t0);
+      end = Math.max(end, t0 + 0.7);
+    }
+    o.visible = n.visible;
+    o.key = n.key ?? null;
+    if (n.at) o.at = n.at;
+  }
+  busyUntil = end + 0.05;
+  screen = next;
+  window.__screen = next.id;
+}
+
+function select(o) {
+  if (!o.live || playT >= 0) return;
+  // A target that landed under resting wrists must be left once before the two-wrist hold can fire it.
+  if (o.blocked && performance.now() - lastClick > 80) return;
+  burst(o, o === orb ? 30 : 18, 1);
+  if (o === orb) { beatT = 0; window.__selected = true; return; }
+  const ri = recs.indexOf(o);
+  if (ri >= 0) { goTo({ id: 'preview', index: ri + 1 }); return; }
+  if (o === library) { goTo({ id: 'library' }); return; }
+  if (o === more) { goTo({ id: 'more' }); return; }
+  if (o === back) { goTo({ id: 'home' }); return; }
+  if (o === play) {
+    playT = 0; o.dip = 0; o.flash = 1;
+    window.__selectedPlay = (window.__selectedPlay ?? 0) + 1;
+    swapOrb(PL[screen.index].playCue, time);
+    return;
+  }
+  // content bubbles: a song or placeholder entry (its screen does not exist yet): a sparkle and a bounce
+  o.dip = 0; o.flash = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Frame loop
+// ---------------------------------------------------------------------------
+const tmp = new pc.Vec3();
+let time = 0, last = performance.now() / 1000, readyAt = -1;
+
+function placeReflection(o, k) {
+  const p = o.root.getPosition();
+  o.refl.setPosition(p.x, -p.y, p.z);
+  o.refl.setRotation(CAM_ROT);
+  o.refl.setLocalScale(o.sx * k, -o.sy * k, o.sy * k);
+}
+
+app.on('update', () => {
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.1, now - last); last = now;
+  time += dt;
+  uTime.setValue(time);
+  uCamPos.setValue([CAM_POS.x, CAM_POS.y, CAM_POS.z]);
+  if (readyAt < 0) return;
+
+  for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
+
+  if (beatT >= 0) {
+    beatT += dt;
+    if (beatT >= BEAT) { beatT = -1; goTo({ id: 'preview', index: 0 }); }
+  }
+  if (playT >= 0) {
+    playT += dt;
+    if (playT > 1.6 && playT - dt <= 1.6 && screen.id === 'preview') swapOrb(PL[screen.index].info, time);
+    if (playT > 1.95) playT = -1;
+  }
+  const moving = busy();
+
+  for (const o of objs) {
+    const s = showAt(o);
+    o.show = s;
+    o.root.enabled = s > 0.002 || o.visible;
+    if (o.refl) o.refl.enabled = o.root.enabled;
+    if (o.shadow) o.shadow.e.enabled = o.root.enabled;
+    // Hit planes exist once an object has nearly landed; it accepts a hold only when landed and still.
+    o.handle.disabled = !(o.visible && s > 0.9);
+    const live = !o.handle.disabled && !moving;
+    if (live && !o.live) o.blocked = o.hover;        // landed under a resting wrist: must be left once
+    o.live = live;
+    if (!live) o.arm = 0;
+
+    if (o.glide) {
+      const k = easeInOut((time - o.glide.t0) / o.glide.dur);
+      o.base.lerp(o.glide.from, o.glide.to, k);
+      if (k >= 1) o.glide = null;
+    }
+    const isBeat = o === orb && (beatT >= 0 || (o.glide && screen.id === 'preview'));
+    o.hoverAmt += ((o.hover && o.live ? 1 : 0) - o.hoverAmt) * Math.min(1, dt * 10);
+    o.armSm += ((isBeat ? 1 : o.arm) - o.armSm) * Math.min(1, dt * 9);
+    o.flash = Math.max(0, o.flash - dt * 2.5);
+    let bob = 0;
+    if (!REDUCED) {
+      if (o.kind === 'bubble') bob = Math.sin(time * 1.2 + o.phase) * 5;
+      else if (o.kind === 'orb' && o.at === 'center') bob = Math.sin(time * 0.9 + o.phase) * 3;
+    }
+    let dip = 0;
+    if (o.dip >= 0) {
+      o.dip += dt;
+      dip = -Math.sin(clamp01(o.dip / 0.6) * Math.PI) * 16 * Math.exp(-o.dip * 1.5);
+      if (o.dip > 1.2) o.dip = -1;
+    }
+    const liftMax = o.kind === 'orb' ? 30 : o.kind === 'pod' ? 26 : 22;
+    // lift-off: up and away (s -> 0); landing overshoots below rest (s > 1) and settles
+    const off = (1 - s) * o.liftPx + bob + o.hoverAmt * 10 + o.armSm * liftMax + dip;
+    o.root.setPosition(o.base.x, o.base.y + off * o.px, o.base.z);
+    const k = lerp(0.84, 1, clamp01(s));
+    o.vis.setLocalScale(k, k, k);
+    const alpha = clamp01(s / 0.7);
+
+    // land: a burst of sparkles when it settles
+    if (s < 0.4) o.low = true;
+    if (o.low && s > 0.97 && o.visible) { o.low = false; if (time - readyAt > 0.2) burst(o, o.kind === 'orb' ? 22 : 12); }
+
+    // hover and arming: sparkles lift off the rim
+    o.starT -= dt;
+    if (((o.hover && o.live) || o.arm > 0 || isBeat) && o.starT <= 0) {
+      const a = Math.random() * Math.PI * 2;
+      const p = rimPoint(o, a, 1.0);
+      star(p, new pc.Vec3().copy(UP).mulScalar(o.px * (50 + Math.random() * 50)), o.px * (18 + Math.random() * 22), 0.8, o.arm > 0 ? 1 : 0);
+      o.starT = o.arm > 0 || isBeat ? 0.06 : 0.22;
+    }
+
+    // glass: progress band, hover rim, flash
+    let prog = o.arm, head = 0, band = 1;
+    if (o === orb && beatT >= 0) { prog = 1; head = clamp01(beatT / BEAT); }
+    else if (o === orb && isBeat) band = 1 - easeInOut((time - o.glide.t0) / 0.6);
+    else if (o === orb && playT >= 0) { prog = 1; band = 1 - easeInOut((playT - 1.0) / 0.5); head = playT < 0.5 ? playT / 0.5 : 0; }
+    if (band <= 0) prog = 0;
+    o.glass.setParameter('uBand', Math.max(band, 0));
+    o.glass.setParameter('uProg', prog); o.glass.setParameter('uHover', o.hoverAmt);
+    o.glass.setParameter('uHead', head);
+    o.glass.setParameter('uFlash', o.flash + (o === orb && playT >= 0 ? Math.max(0, 1 - playT * 3) * 0.6 : 0));
+    o.glass.setParameter('uAlpha', alpha);
+    if (o.kind === 'pod') o.label.m.setParameter('uAlpha', alpha);
+    else o.disc.m.setParameter('uAlpha', alpha * (o === orb ? orb.discAlpha ?? 1 : 1));
+    if (o.plants) o.plants.m.setParameter('uAlpha', alpha);
+    if (o.refl) {
+      o.reflMat.setParameter('uProg', prog); o.reflMat.setParameter('uHover', o.hoverAmt);
+      o.reflMat.setParameter('uAlpha', alpha);
+      placeReflection(o, k);
+    }
+    if (o.shadow) {
+      // contact shadow at the object's resting foot (the point on the ground under its silhouette)
+      const foot = tmp.copy(o.base).sub(tmpW.copy(UP).mulScalar(o.groundPx * o.px));
+      const lift = Math.max(0, o.root.getPosition().y - o.base.y) / o.px;
+      o.shadow.e.setPosition(foot.x, 0.006, foot.z);
+      const sk = 1 + lift / 600;
+      o.shadow.e.setLocalScale(o.shadow.rx * sk * k, 1, o.shadow.rz * sk * k);
+      o.shadow.m.setParameter('uAlpha', alpha * clamp01(1 - lift / 220));
+    }
+  }
+
+  // orb disc: "Keep holding" while the hero hold is past halfway; lift-and-land swap between contents
+  if (screen.id === 'home' && !orb.fade && !moving) {
+    const want = orb.arm >= 0.45 ? TEX.heroCue : TEX.heroHome;
+    if (orb.tex !== want) setTex(orb, want);
+  }
+  if (beatT >= 0 && orb.tex !== TEX.heroCue && !orb.fade) setTex(orb, TEX.heroCue);
+  let discOff = 0; orb.discAlpha = 1;
+  if (orb.fade && time >= orb.fade.t0) {
+    const t = time - orb.fade.t0, UPT = 0.22, DOWN = 0.40, rise = 70;
+    if (t < UPT) { discOff = easeIn(t / UPT) * rise; orb.discAlpha = 1 - t / UPT; }
+    else {
+      if (!orb.fade.swapped) { orb.fade.swapped = true; setTex(orb, orb.fade.tex); }
+      const k = (t - UPT) / DOWN;
+      discOff = (1 - easeOutBack(k)) * rise; orb.discAlpha = clamp01(k * 2.5);
+      if (t >= UPT + DOWN) { orb.fade = null; discOff = 0; orb.discAlpha = 1; }
+    }
+  }
+  orb.disc.e.setLocalPosition(0, (ORB.discLift + discOff) * orb.px, 0.05 * ORB.R * orb.px);
+  orb.disc.m.setParameter('uAlpha', clamp01(orb.show / 0.7) * orb.discAlpha);
+
+  // sparkles
+  for (const s of stars) {
+    if (s.life <= 0) continue;
+    s.life -= dt;
+    if (s.life <= 0) { s.e.enabled = false; continue; }
+    s.v.mulScalar(Math.pow(0.15, dt));
+    s.p.add(tmp.copy(s.v).mulScalar(dt));
+    const k = s.life / s.max;
+    s.e.setPosition(s.p); s.e.setRotation(CAM_ROT);
+    const sz = s.size * (0.4 + 0.6 * Math.sin(k * Math.PI));
+    s.e.setLocalScale(sz, sz, 1);
+    s.m.setParameter('uAlpha', Math.sin(k * Math.PI));
+  }
+  for (const r of ripples) {
+    if (!r.e.enabled) continue;
+    r.age += dt;
+    const k = r.age / r.life;
+    if (k >= 1) { r.e.enabled = false; continue; }
+    const rad = lerp(r.r0, r.r1, easeOut(k)) / 0.78;
+    r.e.setLocalScale(rad, 1, rad);
+    r.m.setParameter('uAlpha', r.s * Math.sin(Math.min(1, k * 6) * Math.PI / 2) * (1 - k));
+    r.m.setParameter('uW', r.w);
+  }
+  updateDecor(dt);
+  placeWrists(dt);
+});
+
+/** Ambient life: drifting clouds and balloons, the monorail train, fish, rising soap bubbles. */
+function updateDecor(dt) {
+  const amb = REDUCED ? 0 : 1;
+  for (const c of decor.clouds) {
+    const x = c.x0 + ((time * c.speed * amb) % 1)* 0 + Math.sin(time * 0.02 + c.ph) * 40 * amb;
+    c.e.setPosition(worldAt(x, c.y, c.d));
+  }
+  for (const b of decor.balloons) b.e.setPosition(worldAt(b.x + Math.sin(time * 0.05 + b.ph) * 30 * amb, b.y + Math.sin(time * 0.31 + b.ph) * 6 * amb, b.d));
+  const tr = decor.train;
+  if (tr) {
+    const u = ((time * amb + 6) % 30) / 30;
+    const x = 540 + u * 1180, th = deckTh(Math.max(x, 600));
+    const h = 22 * th / 13, w = 120 * th / 13;
+    tr.e.setPosition(worldAt(x, deckRow(Math.max(x, 600)) - h * 0.42, tr.d));
+    tr.e.setLocalScale(w * tr.px, h * tr.px, 1);
+    tr.m.setParameter('uAlpha', clamp01((x - 600) / 40) * clamp01((1680 - x) / 40));
+  }
+  for (const f of decor.fish) {
+    f.a += dt * f.w * amb;
+    const x = f.cx + Math.cos(f.a) * f.r, z = f.cz + Math.sin(f.a) * f.r * 0.7;
+    f.e.setPosition(x, -0.03, z);
+    const hx = -Math.sin(f.a) * f.w, hz = Math.cos(f.a) * f.r * 0.7 * f.w / f.r;
+    f.e.setEulerAngles(0, Math.atan2(-hz, hx) / DEG, 0);
+    f.m.setParameter('uWig', time * 7 + f.a * 3);
+  }
+  for (const b of decor.bgBubbles) {
+    b.t += dt * amb;
+    const k = (b.t % b.period) / b.period;
+    const sy = b.y0 - k * b.rise, sx = b.x0 + Math.sin(b.t * 0.7 + b.ph) * 18;
+    b.e.setPosition(worldAt(sx, sy, b.d));
+    b.m.setParameter('uAlpha', Math.sin(k * Math.PI) * 0.9);
+  }
+}
+
+/**
+ * Wrist dew drops. hands.mjs reports wrists in canvas CSS pixels; the camera's own screenToWorld
+ * works in the same CSS pixels (it reads device.clientRect), so the drop's centre lands exactly
+ * on the wrist at any aspect ratio and any devicePixelRatio.
+ */
+function placeWrists(dt) {
+  const ch = device.clientRect.height || DH;
+  cam.getWorldTransform().getZ(fwdTmp).mulScalar(-1);
+  const size = WRIST_QUAD * 2 * WRIST_DEPTH * TAN / ch;
+  wrists.forEach((w, i) => {
+    const mk = wristMarks[i];
+    if (!w) { mk.e.enabled = false; return; }
+    mk.e.enabled = true;
+    const dir = cssRay(w.x, w.y, new pc.Vec3());
+    const dist = WRIST_DEPTH / dir.dot(fwdTmp);
+    mk.e.setPosition(CAM_POS.x + dir.x * dist, CAM_POS.y + dir.y * dist, CAM_POS.z + dir.z * dist);
+    mk.e.setRotation(CAM_ROT);
+    mk.e.setLocalScale(size, size, 1);
+    mk.m.setParameter('uActive', armingName ? 1 : 0);
+    mk.rippleT -= dt;
+    if (dir.y < -0.004 && mk.rippleT <= 0) {
+      const tt = -EYE / dir.y, gx = CAM_POS.x + dir.x * tt, gz = CAM_POS.z + dir.z * tt;
+      // design-space column/row of the ground point, to test the shoreline
+      const cw = device.clientRect.width || DW, sxd = DW / 2 + (w.x - cw / 2) * DH / ch, syd = w.y * DH / ch;
+      if (syd < shoreY(sxd) - 4) {
+        const gpx = pxAt(tt * dir.dot(fwdTmp));
+        ripple(gx, gz, 6 * gpx, 60 * gpx, 1.1, 0.9, 0.06);
+      }
+      mk.rippleT = 0.42;
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Scenery
+// ---------------------------------------------------------------------------
+function buildScenery() {
+  // far shore panorama (with its mirror image in the lagoon)
+  const dPano = groundDepth(800, PANO_SHORE);
+  const pano = scenePlate('pano', PANO, sceneCanvas(PANO, paintPano), dPano, ORDER.pano, FS_PANO, 'pano',
+    { uShoreV: (PANO_SHORE - PANO[1]) / (PANO[3] - PANO[1]), uRefLen: 0.22 });
+  // clouds
+  for (const [x, y, w, h, seed, depth] of [[1130, 112, 560, 150, 4, 300], [470, 52, 300, 90, 8, 320], [1530, 168, 240, 80, 12, 310], [250, 440, 420, 90, 15, 220]]) {
+    const p = plate('cloud', paintCloud(w, h, seed), w, h, depth, ORDER.cloud);
+    p.e.setRotation(CAM_ROT);
+    decor.clouds.push({ e: p.e, x0: x, y, d: depth, ph: seed, speed: 0 });
+  }
+  // hot-air balloons
+  for (const [x, y, s, depth, ph] of [[1268, 70, 1, 120, 0], [772, 214, 0.5, 160, 2]]) {
+    const p = plate('balloon', paintBalloon(), 54 * s, 76 * s, depth, ORDER.balloon);
+    p.e.setRotation(CAM_ROT);
+    decor.balloons.push({ e: p.e, x, y, d: depth, ph });
+  }
+  // left cliff and its waterfall
+  const dCliff = groundDepth(120, 600);
+  scenePlate('cliff', CLIFF, sceneCanvas(CLIFF, paintCliff), dCliff, ORDER.cliff);
+  const fallRect = [100, 334, 152, 600];
+  const fall = scenePlate('fall', fallRect, null, dCliff * 0.99, ORDER.fall, FS_FALL, 'fall');
+  // monorail and its train
+  const dMid = groundDepth(1100, 600);
+  scenePlate('monorail', MID, sceneCanvas(MID, paintMid), dMid, ORDER.mid, FS_TEXSHORE, 'texshore');
+  const train = plate('train', makeCanvas(120, 22, paintTrain, 2), 120, 22, dMid * 0.995, ORDER.train);
+  train.e.setRotation(CAM_ROT);
+  decor.train = { e: train.e, m: train.m, d: dMid * 0.995, px: pxAt(dMid * 0.995) };
+  // foreground leaves and grass blades (near the camera)
+  const dNear = 1.2;
+  scenePlate('leaves-l', LEAVES_L, sceneCanvas(LEAVES_L, paintLeavesL, 1.5), dNear, ORDER.leaves);
+  scenePlate('leaves-r', LEAVES_R, sceneCanvas(LEAVES_R, paintLeavesR, 1.5), dNear, ORDER.leaves + 1);
+  scenePlate('blades', BLADES, sceneCanvas(BLADES, paintBlades, 1), dNear, ORDER.leaves + 2);
+  // fish in the shallows of the bay
+  for (const [sx, sy, r, w, a] of [[930, 770, 1.0, 0.35, 0], [1060, 800, 0.8, -0.28, 2], [1120, 720, 1.3, 0.22, 4], [980, 700, 1.6, -0.18, 1], [860, 760, 0.7, 0.4, 3]]) {
+    const p = worldAt(sx, sy, groundDepth(sx, sy));
+    const e = entity('fish');
+    const m = material('fish', FS_FISH, { params: { uWig: 0 } });
+    addRender(e, FLAT, m, ORDER.fish);
+    e.setLocalScale(0.2, 1, 0.2);
+    decor.fish.push({ e, m, cx: p.x, cz: p.z, r, w, a });
+  }
+  // background soap bubbles, rising slowly from the lagoon (drawn behind every target)
+  for (const [x0, y0, size, depth, period, ph] of [[760, 640, 34, 30, 16, 0], [1560, 560, 26, 40, 19, 1], [640, 520, 18, 60, 22, 2], [1100, 640, 22, 34, 14, 3], [120, 700, 30, 14, 18, 4], [1590, 760, 20, 12, 21, 5]]) {
+    const e = entity('bg-bubble');
+    const m = material('decob', FS_DECOB, { params: { uSeed: ph * 0.37 } });
+    addRender(e, QUAD, m, ORDER.bgBubble);
+    e.setRotation(CAM_ROT);
+    const px = pxAt(depth);
+    e.setLocalScale(size * px, size * px, 1);
+    decor.bgBubbles.push({ e, m, x0, y0, d: depth, period, ph, t: ph * period / 6, rise: 520 });
+  }
+  // daisies, buttercups, tufts and mossy rocks: one merged billboard mesh on the meadow
+  const keep = [[185, 155, 675, 645], [130, 760, 530, 960], [1190, 776, 1550, 960]];
+  const inKeep = (x, y, m) => keep.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m);
+  const P = [], N = [], U = [], I = [];
+  const add = (sx, sy, cell, wM, hM) => {
+    const d = groundDepth(sx, sy), base = worldAt(sx, sy, d);
+    const i0 = P.length / 3, u0 = cell / 4, u1 = (cell + 1) / 4;
+    for (const [cx, cy, u, v] of [[-0.5, 0, u0, 1], [0.5, 0, u1, 1], [0.5, 1, u1, 0], [-0.5, 1, u0, 0]]) {
+      const q = base.clone().add(tmpV.copy(RIGHT).mulScalar(cx * wM)).add(tmpW.copy(UP).mulScalar(cy * hM));
+      P.push(q.x, q.y, q.z); N.push(0, 0, 1); U.push(u, 1 - v);
+    }
+    I.push(i0, i0 + 1, i0 + 2, i0 + 0, i0 + 2, i0 + 3);
+  };
+  rseed = 77;
+  const items = [];
+  for (let n = 0; n < 2400 && items.length < 150; n++) {
+    const sx = -40 + rnd() * 1680, sy = 560 + Math.pow(rnd(), 0.8) * 450;
+    if (sy < shoreY(sx) + 12 || sy > 1000 || inKeep(sx, sy, 16)) continue;
+    const r = rnd();
+    items.push([sx, sy, r < 0.62 ? 0 : r < 0.80 ? 1 : 3]);
+  }
+  items.sort((a, b) => a[1] - b[1]);             // far to near
+  for (const [sx, sy, cell] of items) {
+    if (cell === 2) { add(sx, sy + 8, 2, 1.6, 1.25); continue; }
+    const s = cell === 3 ? 0.30 : 0.13 + rnd() * 0.05;
+    add(sx, sy, cell, s, s * (cell === 3 ? 0.9 : 1.15));
+  }
+  const dm = mesh(P, N, U, I);
+  const de = entity('meadow-decor');
+  const dmat = material('tex', FS_TEX, { params: { uTex: texFrom(atlasCanvas()) } });
+  addRender(de, dm, dmat, ORDER.decor);
+  // the background: one camera-pinned quad that draws sky and ground
+  const bgMat = material('bg', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: noiseTex } });
+  const bg = entity('bg', cam);
+  addRender(bg, QUAD, bgMat, 0);
+  bg.setLocalPosition(0, 0, -1);
+  app.on('update', () => {
+    const a = (device.clientRect.width || DW) / (device.clientRect.height || DH);
+    bg.setLocalScale(2 * TAN * a * 1.04, 2 * TAN * 1.04, 1);
+  });
+  return { pano, fall };
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+app.start();
+if (SOFTWARE) {
+  const FRAME_MS = 1000 / 20;
+  let lastR = -1e9;
+  app.autoRender = false;
+  app.on('update', () => {
+    const n = performance.now();
+    if (n - lastR >= FRAME_MS) { lastR = n; app.renderNextFrame = true; }
+  });
+}
+const frames = (n) => new Promise((ok) => { const step = () => { app.renderNextFrame = true; if (--n <= 0) ok(); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
+
+function topSongs(data, n = 3) {
+  const out = [], seen = new Set();
+  for (const m of data.maps) {
+    let t = (m.songName || m.name).trim().replace(new RegExp('\\s*-\\s*' + data.name + '$', 'i'), '');
+    if (seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase()); out.push({ title: t, cover: m.cover });
+    if (out.length === n) break;
+  }
+  return out;
+}
+
+(async () => {
+  const DATA = window.AEROBEAT_PROTOTYPE;
+  const lists = [content.playlistOfTheDay, ...content.recommended];
+  const datas = lists.map((p) => [DATA.playlistOfTheDay, ...DATA.recommended].find((d) => d.name === p.name));
+  const songs = datas.map((d) => topSongs(d));
+  const [artImgs, songImgs] = await Promise.all([
+    Promise.all(lists.map((p) => (p.cover ? loadImage(coverUrl(p.cover)).then((x) => [x]) : Promise.all(p.memberCovers.slice(0, 4).map((m) => loadImage(coverUrl(m))))))),
+    Promise.all(songs.map((ss) => Promise.all(ss.map((s) => loadImage(coverUrl(s.cover)))))),
+    loadFonts(),
+  ]);
+  noiseTex = makeNoiseTexture();
+  for (const m of allMats) { m.setParameter('uNoise', noiseTex); m.update(); }
+
+  // content textures
+  const T = (c) => texFrom(c);
+  lists.forEach((p, i) => {
+    const owner = datas[i].owner ?? p.owner, count = `${p.songCount} songs`;
+    const ss = songs[i];
+    PL.push({
+      key: i === 0 ? 'hero' : 'rec-' + i,
+      disc: T(recCanvas(artImgs[i], p.name)),
+      info: T(infoCanvas(artImgs[i], p.name, i === 0 ? ["Today's playlist", count] : [count, `by ${owner}`])),
+      playCue: T(infoCanvas(artImgs[i], p.name, ['Starting', count], 0)),
+      bubbles: [...ss.map((s, j) => T(songCanvas(songImgs[i][j], s.title))), T(labelCanvas(`+${p.songCount - ss.length}`, 'more songs'))],
+      play: T(podLabelCanvas(POD_R.rx * 2, POD_R.ry * 2, 'Play', p.name, 'play', true)),
+    });
+  });
+  TEX.heroHome = PL[0].info;
+  TEX.heroCue = T(infoCanvas(artImgs[0], lists[0].name, ['Keep holding', `${lists[0].songCount} songs`], 0));
+  TEX.library = T(podLabelCanvas(POD_L.rx * 2, POD_L.ry * 2, 'Library', 'Search and playlists'));
+  TEX.more = T(podLabelCanvas(POD_R.rx * 2, POD_R.ry * 2, 'More', 'Settings and help'));
+  TEX.back = T(podLabelCanvas(POD_L.rx * 2, POD_L.ry * 2, 'Back', 'Home', 'back'));
+  PLACE.library = { key: 'library', info: T(infoCanvas(null, 'Library', ['Search and', 'playlists'])),
+    bubbles: ['Search', 'Your playlists', 'Liked songs', 'Recent'].map((t) => T(labelCanvas(t))) };
+  PLACE.more = { key: 'more', info: T(infoCanvas(null, 'More', ['Settings and', 'help'])),
+    bubbles: ['Settings', 'Camera', 'Sound', 'Help'].map((t) => T(labelCanvas(t))) };
+
+  buildScenery();
+  orb = buildOrb();
+  recs = REC.map((s, i) => buildBubble('rec-' + (i + 1), s, ORDER.rec + i * 2));
+  bubbles = SLOTS.map((s, i) => buildBubble('bubble-' + (i + 1), s, ORDER.bubble + i * 2));
+  library = buildPod('library', POD_L, ORDER.pod);
+  back = buildPod('back', POD_L, ORDER.pod);
+  more = buildPod('more', POD_R, ORDER.pod + 2);
+  play = buildPod('play', POD_R, ORDER.pod + 2, true);
+  objs = [orb, ...recs, ...bubbles, library, more, back, play];
+  for (const o of objs) {
+    o.handle = hands.register(o.name, o.hit, {
+      onHover: (on) => { o.hover = on; if (!on) o.blocked = false; },
+      onArm: (p) => { o.arm = o.live && !o.blocked ? p : 0; },
+      onSelect: () => select(o),
+    });
+    o.handle.disabled = true;
+  }
+  window.__comp = { objs, hands, app, goTo, get screen() { return screen; },
+    /** Screen position (canvas CSS px) of wrist drop i's centre, projected with the scene camera. */
+    wristCentre(i) { const p = cam.camera.worldToScreen(wristMarks[i].e.getPosition()); return { x: p.x, y: p.y }; } };
+
+  // Warm-up: draw every material once (lifted out of view or transparent) so no shader compiles mid-hold.
+  setTex(orb, TEX.heroHome);
+  recs.forEach((r, i) => setTex(r, PL[i + 1].disc));
+  bubbles.forEach((b, i) => setTex(b, PL[0].bubbles[i]));
+  setTex(library, TEX.library); setTex(more, TEX.more); setTex(back, TEX.back); setTex(play, PL[0].play);
+  for (const o of objs) { o.glass.setParameter('uProg', 0.5); o.glass.setParameter('uAlpha', 0.001); }
+  const warm = [...ripples.slice(0, 2), ...stars.slice(0, 2), ...wristMarks];
+  for (const w of warm) { w.e.enabled = true; w.e.setPosition(worldAt(800, 700, 5)); w.e.setRotation(CAM_ROT); w.e.setLocalScale(0.1, 0.1, 0.1); w.m.setParameter('uAlpha', 0); }
+  await frames(4);
+  for (const w of warm) { w.e.enabled = false; w.m.setParameter('uAlpha', 1); }
+  for (const o of objs) o.glass.setParameter('uProg', 0);
+  readyAt = time;
+  goTo({ id: 'home' });        // the entrance: everything drifts down out of the sky and lands
+  await frames(2);
+  window.__compReady = true;
+})();
+</script>
+</body>
+</html>
