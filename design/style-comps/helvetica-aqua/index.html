@@ -62,6 +62,18 @@ cam.addComponent('camera', {
 cam.setPosition(CAM_POS);
 cam.setEulerAngles(PITCH, 0, 0);
 app.root.addChild(cam);
+// Keep the whole 1600x1000 design frame visible at any aspect ratio, and follow
+// window resizes and phone rotation (PlayCanvas does not resize the canvas on its own).
+function fitView() {
+  app.resizeCanvas();
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  const aspect = w / Math.max(1, h);
+  cam.camera.fov = aspect >= DW / DH ? FOV : 2 * Math.atan(TAN * (DW / DH) / aspect) / DEG;
+}
+addEventListener('resize', fitView);
+addEventListener('orientationchange', () => setTimeout(fitView, 150));
+visualViewport?.addEventListener('resize', fitView);
+fitView();
 const CAM_ROT = cam.getRotation().clone();
 
 function rayAt(sx, sy) {

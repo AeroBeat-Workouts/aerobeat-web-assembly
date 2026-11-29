@@ -9,7 +9,7 @@ const url = (process.argv[2] ? baseUrl.replace('index.html', process.argv[2]) : 
 const browser = await pw.chromium.launch();
 const LIMIT = 3;
 let worst = 0, failed = false;
-for (const [w, h] of [[1600, 1000], [1715, 1032]]) for (const dpr of [1, 2]) {
+for (const [w, h] of [[1600, 1000], [1715, 1032], [844, 390], [390, 844]]) for (const dpr of [1, 2]) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
