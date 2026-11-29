@@ -1,0 +1,7 @@
+STAGE colmap features 3s
+STAGE colmap match 18s
+STAGE colmap mapper 37s
+sparse/0/ I20261129 12:20:43.932463 254071832688832 model.cc:440] Registered images: 81
+sparse/0/ I20261129 12:20:43.932465 254071832688832 model.cc:442] Points: 6122
+sparse/0/ I20261129 12:20:43.932471 254071832688832 model.cc:445] Mean track length: 4.260862
+sparse/0/ I20261129 12:20:43.932481 254071832688832 model.cc:450] Mean reprojection error: 0.786830px

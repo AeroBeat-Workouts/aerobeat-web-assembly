@@ -1,0 +1,60 @@
+{
+ "model": "FLUX.1-schnell (Apache-2.0); transformer city96/FLUX.1-schnell-gguf Q5_K_S, unsloth diffusers mirror for T5/CLIP/VAE",
+ "steps": 4,
+ "guidance": 0.0,
+ "size": "1024x1024",
+ "prompts": {
+  "G": "A lush bushy cluster of bright green fern fronds and small leafy plants rising tall from a hilly mound of thick green moss, the mound fills a low white glossy ceramic ring that sits on a thick round cushion of moss, no glass, no jar, isolated object on plain pure white background, product photo, side view at eye level, slightly from above, photorealistic, sharp detail",
+  "H": "Product photograph, eye-level three-quarter view: a miniature moss garden with a dense bouquet of feathery green ferns and round-leaved seedlings growing out of a rolling moss hill, the hill sits in a white ceramic ring resting on a plump moss cushion base, no glass, centered on a seamless white studio background, soft light, crisp high detail, photorealistic"
+ },
+ "images": [
+  {
+   "file": "concept_G_s0.png",
+   "prompt_key": "G",
+   "seed": 0,
+   "secs": 12.5
+  },
+  {
+   "file": "concept_G_s1.png",
+   "prompt_key": "G",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_G_s2.png",
+   "prompt_key": "G",
+   "seed": 2,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_G_s3.png",
+   "prompt_key": "G",
+   "seed": 3,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_H_s0.png",
+   "prompt_key": "H",
+   "seed": 0,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_H_s1.png",
+   "prompt_key": "H",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_H_s2.png",
+   "prompt_key": "H",
+   "seed": 2,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_H_s3.png",
+   "prompt_key": "H",
+   "seed": 3,
+   "secs": 11.8
+  }
+ ]
+}

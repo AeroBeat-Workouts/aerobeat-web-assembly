@@ -1,0 +1,48 @@
+{
+ "model": "MV-Adapter i2mv SDXL (Apache-2.0) on SDXL base 1.0 (CreativeML Open RAIL++-M) + sdxl-vae-fp16-fix (MIT)",
+ "camera": "orthographic, upstream convention: azimuth passed to get_orthogonal_camera is az-90, z-up",
+ "views": [
+  {
+   "file": "view_az000.png",
+   "azimuth_deg": 0,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  },
+  {
+   "file": "view_az045.png",
+   "azimuth_deg": 45,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  },
+  {
+   "file": "view_az090.png",
+   "azimuth_deg": 90,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  },
+  {
+   "file": "view_az180.png",
+   "azimuth_deg": 180,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  },
+  {
+   "file": "view_az270.png",
+   "azimuth_deg": 270,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  },
+  {
+   "file": "view_az315.png",
+   "azimuth_deg": 315,
+   "elevation_deg": 0,
+   "ortho_half_extent": 0.55,
+   "distance": 1.8
+  }
+ ]
+}

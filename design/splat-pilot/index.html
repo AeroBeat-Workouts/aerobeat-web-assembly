@@ -1,0 +1,204 @@
+<!doctype html><html><head><meta charset="utf-8"><title>AeroBeat splat pilot: terrarium contents as a Gaussian splat</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#bfe3ff}canvas{width:100%;height:100%;display:block}
+#tag{position:fixed;left:16px;bottom:12px;font:13px/1.3 system-ui,sans-serif;color:#24507a;opacity:.8}
+#ui{position:fixed;right:16px;top:12px;font:13px system-ui,sans-serif;display:flex;gap:6px}
+#ui button{border:1px solid #7fb2dd;background:#ffffffcc;color:#1d4b75;border-radius:14px;padding:4px 12px;cursor:pointer}
+#ui button.on{background:#2f7fc4;color:#fff}</style></head>
+<body><canvas id="c"></canvas><div id="tag"></div><div id="ui"></div>
+<script type="module">
+// Splat pilot viewer. A Gaussian splat (gsplat-trained from AI multi-view images) of the terrarium contents, inside a
+// shader glass globe, under the same bright sky as the asset pilot, with the pilot-1 TRELLIS.2 mesh for comparison.
+//   ?splat=<file>        splat to load (.ply, .compressed.ply or .sog; default terrarium.compressed.ply)
+//   ?mode=splat|mesh|side   what to show (default side: splat left, mesh right)
+//   ?angle=<deg>         freeze the turntable;  ?dist=<x> camera distance multiplier;  ?elev=<deg> camera elevation
+//   ?glass=0             hide the glass globe;  ?ped=0 hide the plinth
+import * as pc from '../style-comps/_shared/playcanvas.min.mjs';
+
+const q = new URLSearchParams(location.search);
+const SPLAT = q.get('splat') || 'terrarium.compressed.ply';
+const MESH = q.get('glb') || '../asset-pilot/terrarium_clean.glb';
+let MODE = q.get('mode') || 'side';
+const FIXED = q.has('angle') ? parseFloat(q.get('angle')) : null;
+const DIST = parseFloat(q.get('dist') || '1');
+const ELEV = parseFloat(q.get('elev') || '14');
+const GLASS = q.get('glass') !== '0';
+const tag = document.getElementById('tag');
+
+const canvas = document.getElementById('c');
+const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: true } });
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW); app.setCanvasResolution(pc.RESOLUTION_AUTO);
+window.addEventListener('resize', () => app.resizeCanvas());
+const device = app.graphicsDevice;
+
+// ---- bright sky (same procedural sky as ../asset-pilot): blue zenith, white horizon haze, sun, two studio panels
+const SUN = new pc.Vec3(0.45, 0.62, 0.64).normalize();
+const sm = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+function sky(x, y, z) {
+  const up = Math.max(y, 0);
+  let r = 0.78 - 0.62 * sm(0, 0.5, up), g = 0.90 - 0.44 * sm(0, 0.5, up), b = 1.0;
+  const haze = 1 - sm(0, 0.06, Math.abs(y)); r += 0.2 * haze; g += 0.1 * haze;
+  if (y < 0) { const d = sm(0, 0.25, -y); r = r * (1 - d) + 0.62 * d; g = g * (1 - d) + 0.80 * d; b = b * (1 - d) + 0.95 * d; }
+  const s = Math.max(x * SUN.x + y * SUN.y + z * SUN.z, 0);
+  const sun = Math.pow(s, 900) * 60 + Math.pow(s, 12) * 0.35;
+  const cl = 0.25 * sm(0.02, 0.12, up) * (1 - sm(0.25, 0.5, up)) * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 7 + y * 30));
+  const az = Math.atan2(x, z), el = Math.asin(Math.max(-1, Math.min(1, y)));
+  const panel = (a0, e0, w, h) => sm(w, w * 0.6, Math.abs(az - a0)) * sm(h, h * 0.6, Math.abs(el - e0));
+  const win = 7.0 * panel(-0.6, 0.45, 0.30, 0.22) + 5.0 * panel(0.9, 0.15, 0.10, 0.45);
+  return [r + sun + cl + win, g + sun * 0.96 + cl + win, b + sun * 0.88 + cl + win];
+}
+const EW = 512, EH = 256, data = new Uint16Array(EW * EH * 4), h2 = pc.FloatPacking.float2Half;
+for (let j = 0; j < EH; j++) {
+  const el = (0.5 - (j + 0.5) / EH) * Math.PI;
+  for (let i = 0; i < EW; i++) {
+    const phi = ((i + 0.5) / EW - 0.5) * 2 * Math.PI;
+    const [r, g, b] = sky(Math.sin(phi) * Math.cos(el), Math.sin(el), Math.cos(phi) * Math.cos(el));
+    const o = (j * EW + i) * 4; data[o] = h2(r); data[o + 1] = h2(g); data[o + 2] = h2(b); data[o + 3] = h2(1);
+  }
+}
+const envTex = new pc.Texture(device, { width: EW, height: EH, format: pc.PIXELFORMAT_RGBA16F, projection: pc.TEXTUREPROJECTION_EQUIRECT,
+  mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [data] });
+app.scene.envAtlas = pc.EnvLighting.generateAtlas(pc.EnvLighting.generateLightingSource(envTex));
+app.scene.skybox = pc.EnvLighting.generateSkyboxCubemap(envTex);
+app.scene.skyboxMip = 0; app.scene.exposure = 1.0;
+
+// ---- draw order for glass around a splat.
+// The unified gsplat renderer draws ALL splats of a layer as one premultiplied-alpha mesh instance with depthWrite off,
+// sorted per splat on the CPU (WebGL) or GPU (WebGPU). Two transparent objects at the same centre (globe and splat) have
+// no stable order inside one layer, so the globe is split across two extra layers:
+//   GlassBack (back faces, before World)  ->  World (plinth, mesh, splat)  ->  GlassFront (front faces, after World)
+const layers = app.scene.layers;
+const world = layers.getLayerByName('World');
+const glassBack = new pc.Layer({ name: 'GlassBack' }), glassFront = new pc.Layer({ name: 'GlassFront' });
+const wi = layers.getTransparentIndex(world);
+layers.insertOpaque(glassBack, layers.getOpaqueIndex(world)); layers.insertTransparent(glassBack, layers.getTransparentIndex(world));
+layers.insertOpaque(glassFront, layers.getOpaqueIndex(world) + 1); layers.insertTransparent(glassFront, layers.getTransparentIndex(world) + 1);
+
+const cam = new pc.Entity('cam');
+cam.addComponent('camera', { fov: 32, nearClip: 0.01, farClip: 50, toneMapping: pc.TONEMAP_NEUTRAL, gammaCorrection: pc.GAMMA_SRGB,
+  layers: [layers.getLayerByName('Skybox').id, glassBack.id, world.id, glassFront.id, layers.getLayerByName('Immediate').id, layers.getLayerByName('UI').id].filter((x) => x !== undefined) });
+app.root.addChild(cam);
+const sun = new pc.Entity('sun');
+sun.addComponent('light', { type: 'directional', color: new pc.Color(1, 0.97, 0.9), intensity: 1.6, castShadows: true,
+  shadowDistance: 3, shadowResolution: 2048, shadowType: pc.SHADOW_PCF3, shadowBias: 0.05, normalOffsetBias: 0.03 });
+sun.lookAt(-SUN.x, -SUN.y, -SUN.z); app.root.addChild(sun);
+
+// ---- glass: thin clear shell; fresnel-weighted env reflection, tiny body tint, no refraction (no grab pass needed)
+function glassMat(cull) {
+  const m = new pc.StandardMaterial();
+  m.diffuse = new pc.Color(0.85, 0.93, 1); m.useMetalness = false; m.specular = new pc.Color(0.6, 0.65, 0.7); m.gloss = 0.97;
+  m.fresnelModel = pc.FRESNEL_SCHLICK; m.blendType = pc.BLEND_NORMAL; m.opacity = cull === pc.CULLFACE_FRONT ? 0.05 : 0.10;
+  m.opacityFadesSpecular = false; m.depthWrite = false; m.cull = cull; m.useFog = false; m.update(); return m;
+}
+const sphereMesh = pc.Mesh.fromGeometry(device, new pc.SphereGeometry({ radius: 0.5, latitudeBands: 48, longitudeBands: 96 }));
+function makeGlobe() {
+  const e = new pc.Entity('globe');
+  const back = new pc.Entity('globe-back'); back.addComponent('render', { meshInstances: [new pc.MeshInstance(sphereMesh, glassMat(pc.CULLFACE_FRONT))], layers: [glassBack.id], castShadows: false });
+  const front = new pc.Entity('globe-front'); front.addComponent('render', { meshInstances: [new pc.MeshInstance(sphereMesh, glassMat(pc.CULLFACE_BACK))], layers: [glassFront.id], castShadows: false });
+  e.addChild(back); e.addChild(front); return e;
+}
+
+// ---- white glossy plinth
+const pedMesh = pc.Mesh.fromGeometry(device, new pc.CylinderGeometry({ radius: 0.5, height: 1, heightSegments: 1, capSegments: 96 }));
+const pedMat = new pc.StandardMaterial(); pedMat.diffuse = new pc.Color(0.96, 0.98, 1); pedMat.useMetalness = true; pedMat.metalness = 0; pedMat.gloss = 0.85; pedMat.update();
+function makePlinth(r, hgt) {
+  const p = new pc.Entity('plinth'); p.addComponent('render', { meshInstances: [new pc.MeshInstance(pedMesh, pedMat)], castShadows: false, receiveShadows: true });
+  p.setLocalScale(r * 2, hgt, r * 2); p.setLocalPosition(0, -hgt / 2, 0); if (q.get('ped') === '0') p.enabled = false; return p;
+}
+
+// Both assets are normalised to the same footprint: base on y = 0, diameter 0.30 m (pilot-1 globe size), centred.
+const SIZE = 0.30;
+const slots = { splat: new pc.Entity('splat-slot'), mesh: new pc.Entity('mesh-slot') };
+for (const s of Object.values(slots)) app.root.addChild(s);
+const spin = { splat: new pc.Entity('splat-spin'), mesh: new pc.Entity('mesh-spin') };
+slots.splat.addChild(spin.splat); slots.mesh.addChild(spin.mesh);
+
+// count each asset once (guards against a load callback firing twice)
+const got = new Set(); const info = {}; window.__info = info;
+function done(k) { if (got.has(k)) return; got.add(k); if (got.size === 2) start(); }
+
+// ---- splat
+// load the splat a few frames after start (after the env atlas is generated)
+let _f = 0; app.on('frameend', function kick() { if (++_f !== 5) return; app.off('frameend', kick); loadSplat(); });
+function loadSplat() {
+  // .sog also loads (the format is supported), but on the test machine's AMD iGPU (ANGLE/Vulkan) rendering it lost the
+  // WebGL context; see README. The default is the .compressed.ply export.
+  const splatAsset = new pc.Asset('splat', 'gsplat', { url: SPLAT });
+  app.assets.add(splatAsset);
+  const onSplat = (err, asset) => {
+  if (got.has('splat')) { info.splatCallbacks = (info.splatCallbacks || 1) + 1; return; }
+  if (err) { console.error('splat failed', err, err && err.stack); tag.textContent = 'SPLAT FAILED: ' + err; info.splatError = String(err); done('splat'); return; }
+  const holder = new pc.Entity('splat-holder');
+  holder.addComponent('gsplat', { asset });
+  const res = asset.resource;
+  const aabb = res.aabb ?? res.gsplatData?.calcAabb?.() ?? null;
+  info.splats = res.numSplats ?? res.gsplatData?.numSplats ?? null;
+  // fit: object footprint radius from AABB x/z; base at y=0
+  const he = aabb.halfExtents, c = aabb.center;
+  const k = SIZE / (2 * Math.max(he.x, he.z));
+  holder.setLocalScale(k, k, k); holder.setLocalPosition(-c.x * k, -(c.y - he.y) * k, -c.z * k);
+  spin.splat.addChild(holder);
+  info.splatHeight = 2 * he.y * k;
+  slots.splat.addChild(makePlinth(SIZE * 0.62, 0.04));
+  if (GLASS) {
+    // the globe encloses the fern crown and seats on the white ceramic ring (tuned by eye on the turntable)
+    const g = makeGlobe(); const R = SIZE * 0.47; g.setLocalScale(2 * R, 2 * R, 2 * R);
+    g.setLocalPosition(0, info.splatHeight - R * 0.98, 0); slots.splat.addChild(g);
+  }
+  done('splat');
+};
+  splatAsset.once('load', (a) => onSplat(null, a)); splatAsset.once('error', (e) => onSplat(e, null)); app.assets.load(splatAsset);
+}
+
+// ---- pilot-1 mesh (TRELLIS.2 + Blender), already carries its own glass sphere
+app.assets.loadFromUrl(MESH, 'container', (err, asset) => {
+  if (err) { console.error('glb failed', err); info.meshError = String(err); done('mesh'); return; }
+  const ent = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+  const aabb = new pc.BoundingBox(); let first = true, tris = 0;
+  for (const r of ent.findComponents('render')) for (const mi of r.meshInstances) {
+    const m = mi.material;
+    if (m && /glass/i.test(m.name)) {
+      m.refraction = 0; m.useDynamicRefraction = false; m.glossInvert = false; m.glossMap = null;
+      m.diffuse = new pc.Color(0.85, 0.93, 1); m.useMetalness = false; m.specular = new pc.Color(0.6, 0.65, 0.7); m.fresnelModel = pc.FRESNEL_SCHLICK; m.gloss = 0.97;
+      m.blendType = pc.BLEND_NORMAL; m.opacity = 0.10; m.opacityFadesSpecular = false; m.depthWrite = false; m.cull = pc.CULLFACE_BACK; m.update();
+      mi.castShadow = false; r.layers = [glassFront.id]; if (!GLASS) r.enabled = false;
+    }
+    tris += mi.mesh.primitive[0].count / 3;
+    if (first) { aabb.copy(mi.aabb); first = false; } else aabb.add(mi.aabb);
+  }
+  info.tris = Math.round(tris);
+  const he = aabb.halfExtents, c = aabb.center, k = SIZE / (2 * Math.max(he.x, he.z));
+  const holder = new pc.Entity('mesh-holder'); holder.addChild(ent);
+  holder.setLocalScale(k, k, k); holder.setLocalPosition(-c.x * k, -(c.y - he.y) * k, -c.z * k);
+  spin.mesh.addChild(holder); slots.mesh.addChild(makePlinth(SIZE * 0.62, 0.04));
+  done('mesh');
+});
+
+const ui = document.getElementById('ui');
+for (const m of ['splat', 'mesh', 'side']) {
+  const b = document.createElement('button'); b.textContent = m === 'side' ? 'side by side' : m === 'splat' ? 'splat (pilot 2)' : 'mesh (pilot 1)';
+  b.onclick = () => { MODE = m; layout(); }; b.dataset.m = m; ui.appendChild(b);
+}
+function layout() {
+  for (const b of ui.children) b.classList.toggle('on', b.dataset.m === MODE);
+  slots.splat.enabled = MODE !== 'mesh'; slots.mesh.enabled = MODE !== 'splat';
+  const gap = SIZE * 0.85;
+  slots.splat.setLocalPosition(MODE === 'side' ? -gap : 0, 0, 0); slots.mesh.setLocalPosition(MODE === 'side' ? gap : 0, 0, 0);
+  const halfW = MODE === 'side' ? gap + SIZE * 0.7 : SIZE * 0.75, hgt = 0.36;
+  const tanH = Math.tan((32 / 2) * Math.PI / 180), aspect = device.width / device.height;
+  const d = Math.max(hgt * 0.62 / tanH, halfW / (tanH * aspect)) * 1.1 * DIST;
+  const el = ELEV * Math.PI / 180, ty = hgt * 0.45;
+  cam.setPosition(0, ty + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, ty, 0);
+  sun.light.shadowDistance = d * 3;
+  tag.textContent = `${MODE === 'mesh' ? '' : SPLAT + ` (${info.splats ?? '?'} splats)`}${MODE === 'side' ? '  |  ' : ''}${MODE === 'splat' ? '' : 'pilot 1 TRELLIS.2 mesh (' + (info.tris ?? '?') + ' tris)'}  -  PlayCanvas ${pc.version}`;
+}
+function start() {
+  layout(); window.__info = info; window.__app = app;
+  let frames = 0, ang = 0;
+  app.on('update', (dt) => {
+    ang += dt * 12; const a = FIXED !== null ? FIXED : ang;
+    spin.splat.setEulerAngles(0, a, 0); spin.mesh.setEulerAngles(0, a, 0);
+    if (++frames === 30) window.__compReady = true;
+  });
+}
+app.start();
+</script></body></html>

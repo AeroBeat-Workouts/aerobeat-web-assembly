@@ -1,0 +1,18 @@
+{
+ "psnr_train": 22.628012606972142,
+ "psnr_test": 21.49457550048828,
+ "n": 250000,
+ "args": {
+  "data": "out/ds_combo",
+  "out": "out/train_combo",
+  "iters": 25000,
+  "cap": 250000,
+  "sh": 3,
+  "init": 50000,
+  "radius": 0.35,
+  "alpha_w": 0.5,
+  "pose_opt": false,
+  "holdout": 8,
+  "bg": "1,1,1"
+ }
+}

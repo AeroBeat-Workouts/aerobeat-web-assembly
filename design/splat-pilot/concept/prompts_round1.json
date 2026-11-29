@@ -1,0 +1,67 @@
+{
+ "model": "FLUX.1-schnell (Apache-2.0); transformer city96/FLUX.1-schnell-gguf Q5_K_S, unsloth diffusers mirror for T5/CLIP/VAE",
+ "steps": 4,
+ "guidance": 0.0,
+ "size": "1024x1024",
+ "prompts": {
+  "D": "A mound of lush green moss with small ferns and little leafy plants growing on it, the mound sits in a white glossy ceramic ring which rests on a thick round cushion of moss, terrarium contents only, no glass, no jar, no container, single isolated object centered on a plain pure white seamless background, product photography, front three-quarter view, slightly above eye level, the whole object fully visible, soft even studio lighting, sharp focus, high detail, photorealistic, fresh bright clean",
+  "E": "A mound of lush green moss with a few delicate fern fronds, a small round-leaved plant and tiny sprigs growing on it, the mound sits in a white glossy ceramic ring which rests on a thick round cushion of moss, terrarium contents only, no glass, no jar, no container, single isolated object centered on a plain pure white seamless background, product photography, front three-quarter view, slightly above eye level, the whole object fully visible, soft even studio lighting, sharp focus, high detail, photorealistic, fresh bright clean",
+  "F": "Photorealistic product photo of a miniature moss garden: a dome of vivid green cushion moss with three small ferns and a few leafy seedlings, set into a white ceramic ring on a round moss cushion base, no glass, isolated on plain white background, centered, three-quarter view from slightly above, soft diffuse studio light, crisp detail, 8k"
+ },
+ "images": [
+  {
+   "file": "concept_D_s0.png",
+   "prompt_key": "D",
+   "seed": 0,
+   "secs": 12.5
+  },
+  {
+   "file": "concept_D_s1.png",
+   "prompt_key": "D",
+   "seed": 1,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_D_s2.png",
+   "prompt_key": "D",
+   "seed": 2,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_E_s0.png",
+   "prompt_key": "E",
+   "seed": 0,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_E_s1.png",
+   "prompt_key": "E",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_E_s2.png",
+   "prompt_key": "E",
+   "seed": 2,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_F_s0.png",
+   "prompt_key": "F",
+   "seed": 0,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_F_s1.png",
+   "prompt_key": "F",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_F_s2.png",
+   "prompt_key": "F",
+   "seed": 2,
+   "secs": 11.7
+  }
+ ]
+}
