@@ -1,0 +1,47 @@
+2026-11-29T00:25:05-05:00 STAGE 0 start pilot
+2026-11-29T00:25:26-05:00 STAGE 1 pull nvcr.io/nvidia/pytorch:26.01-py3
+2026-11-29T00:30:48-05:00 STAGE 1b blender: no official linux-arm64 tarball; building container from ubuntu24.04 apt blender
+2026-11-29T00:38:03-05:00 STAGE 2a FLUX: switch transformer to city96 GGUF Q8_0 (bandwidth ~14MB/s total)
+2026-11-29T00:43:05-05:00 STAGE 1c restart trellis dl skipping encoders/tex512 (not needed for inference)
+2026-11-29T00:49:11-05:00 STAGE 1d paused HF downloads (SIGSTOP) to give NGC pull the WiFi
+2026-11-29T00:49:54-05:00 STAGE 1d resumed HF downloads (pull alone only 5MB/s; link is the limit)
+2026-11-29T01:14:17-05:00 STAGE 1e restart dl (accidentally deleted an active partial); FLUX GGUF -> Q5_K_S
+2026-11-29T01:37:51-05:00 STAGE 1f cancel NGC pull (16/82 layers after 70min, retries). Use local public image lmsysorg/sglang:nightly-dev-cu13-20260918 (torch 2.13+cu130, sm_121 ok) + host /usr/local/cuda-13.0 nvcc mounted
+2026-11-29T06:38:17+00:00 STAGE build start
+2026-11-29T06:38:19+00:00 STAGE build basic
+2026-11-29T06:38:20+00:00 STAGE build basic rc=0
+2026-11-29T06:38:20+00:00 STAGE build ext nvdiffrast begin
+2026-11-29T06:38:21+00:00 STAGE build ext nvdiffrast rc=1
+2026-11-29T06:38:21+00:00 STAGE build ext nvdiffrec begin
+2026-11-29T06:38:21+00:00 STAGE build ext nvdiffrec rc=1
+2026-11-29T06:38:21+00:00 STAGE build ext CuMesh begin
+2026-11-29T06:38:22+00:00 STAGE build ext CuMesh rc=1
+2026-11-29T06:38:22+00:00 STAGE build ext FlexGEMM begin
+2026-11-29T06:38:23+00:00 STAGE build ext FlexGEMM rc=1
+2026-11-29T06:38:23+00:00 STAGE build ext TRELLIS.2/o-voxel begin
+2026-11-29T06:38:23+00:00 STAGE build ext TRELLIS.2/o-voxel rc=1
+2026-11-29T06:38:23+00:00 STAGE build done
+2026-11-29T06:39:13+00:00 STAGE build start
+2026-11-29T06:39:15+00:00 STAGE build basic
+2026-11-29T06:39:40+00:00 STAGE build basic rc=0
+2026-11-29T06:39:40+00:00 STAGE build ext nvdiffrast begin
+2026-11-29T06:40:05+00:00 STAGE build ext nvdiffrast rc=0
+2026-11-29T06:40:05+00:00 STAGE build ext nvdiffrec begin
+2026-11-29T06:40:26+00:00 STAGE build ext nvdiffrec rc=0
+2026-11-29T06:40:26+00:00 STAGE build ext CuMesh begin
+2026-11-29T01:41:42-05:00 STAGE 2b FLUX concept generation start
+2026-11-29T06:41:58+00:00 STAGE build ext CuMesh rc=0
+2026-11-29T06:41:58+00:00 STAGE build ext FlexGEMM begin
+2026-11-29T06:42:27+00:00 STAGE build ext FlexGEMM rc=0
+2026-11-29T06:42:27+00:00 STAGE build ext TRELLIS.2/o-voxel begin
+2026-11-29T06:42:58+00:00 STAGE build ext TRELLIS.2/o-voxel rc=0
+2026-11-29T06:43:02+00:00 STAGE build done
+2026-11-29T01:44:07-05:00 STAGE 1g committed aerobeat-pilot-trellis:local
+2026-11-29T01:45:58-05:00 STAGE 2c FLUX done
+2026-11-29T01:47:09-05:00 STAGE 3a TRELLIS.2 run on concept_B_s1 (1024_cascade)
+2026-11-29T01:56:11-05:00 STAGE 3b patches: BiRefNet fp32, DINOv3 layer path (transformers 5.12)
+2026-11-29T02:16:12-05:00 STAGE 3c TRELLIS done: generate 814s, simplify ~100s, to_glb 39s, peak 38.6GB; raw glb 24MB
+2026-11-29T02:16:12-05:00 STAGE 4a blender render raw
+2026-11-29T02:22:25-05:00 STAGE 4b blender cleanup attempt 1 (shell removal)
+2026-11-29T02:25:21-05:00 STAGE 4c blender cleanup attempt 2 (soil cup matte, soil_line -0.30, junk 6, full export)
+2026-11-29T02:27:23-05:00 STAGE 4d blender cleanup attempt 3 (layered substrate texture on soil cup)

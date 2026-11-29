@@ -1,0 +1,67 @@
+{
+ "model": "FLUX.1-schnell (Apache-2.0) transformer city96/FLUX.1-schnell-gguf Q5_K_S, unsloth diffusers mirror for T5/CLIP/VAE",
+ "steps": 4,
+ "guidance": 0.0,
+ "size": "1024x1024",
+ "prompts": {
+  "A": "A single realistic glass terrarium sphere resting on a round mossy base, clear thin glass globe with soft reflections and specular highlights, filled with lush green moss, tiny ferns and small leafy plants, product photography, front three-quarter view, slightly above eye level, the whole object fully visible and centered, plain pure white seamless studio background, soft even studio lighting, subtle soft shadow, sharp focus, high detail, photorealistic, Frutiger Aero aesthetic, fresh bright clean",
+  "B": "A single realistic glass terrarium sphere sitting on a thick round cushion of moss with a white ceramic ring, clear thin glass globe with soft reflections and specular highlights, filled with lush green moss, tiny ferns and small leafy plants, product photography, front three-quarter view, slightly above eye level, the whole object fully visible and centered, plain pure white seamless studio background, soft even studio lighting, subtle soft shadow, sharp focus, high detail, photorealistic, Frutiger Aero aesthetic, fresh bright clean",
+  "C": "Photorealistic studio photo of one spherical glass terrarium, crystal clear glass ball with a circular opening on top, inside a miniature landscape of vivid green moss, small ferns and a pebble, the sphere sits on a low round base covered in moss, isolated object, centered, three-quarter front view, plain light grey background, softbox lighting, glossy reflections, 8k product shot"
+ },
+ "images": [
+  {
+   "file": "concept_A_s0.png",
+   "prompt_key": "A",
+   "seed": 0,
+   "secs": 13.2
+  },
+  {
+   "file": "concept_A_s1.png",
+   "prompt_key": "A",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_A_s2.png",
+   "prompt_key": "A",
+   "seed": 2,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_B_s0.png",
+   "prompt_key": "B",
+   "seed": 0,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_B_s1.png",
+   "prompt_key": "B",
+   "seed": 1,
+   "secs": 11.7
+  },
+  {
+   "file": "concept_B_s2.png",
+   "prompt_key": "B",
+   "seed": 2,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_C_s0.png",
+   "prompt_key": "C",
+   "seed": 0,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_C_s1.png",
+   "prompt_key": "C",
+   "seed": 1,
+   "secs": 11.8
+  },
+  {
+   "file": "concept_C_s2.png",
+   "prompt_key": "C",
+   "seed": 2,
+   "secs": 11.8
+  }
+ ]
+}

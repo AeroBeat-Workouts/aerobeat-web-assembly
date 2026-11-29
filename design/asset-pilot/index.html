@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><title>AeroBeat asset pilot: glass terrarium</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#bfe3ff}canvas{width:100%;height:100%;display:block}
+#tag{position:fixed;left:16px;bottom:12px;font:13px/1.3 system-ui,sans-serif;color:#24507a;opacity:.75}</style></head>
+<body><canvas id="c"></canvas><div id="tag"></div>
+<script type="module">
+// Asset pilot viewer: loads the cleaned TRELLIS.2 terrarium GLB in PlayCanvas under a bright procedural sky.
+//   ?glb=<file>   which GLB to show (default terrarium_clean.glb; terrarium_raw.glb shows the untouched output)
+//   ?angle=<deg>  freeze the turntable at a fixed angle (for repeatable screenshots)
+import * as pc from '../style-comps/_shared/playcanvas.min.mjs';
+
+const q = new URLSearchParams(location.search);
+const GLB = q.get('glb') || 'terrarium_clean.glb';
+const FIXED = q.has('angle') ? parseFloat(q.get('angle')) : null;
+document.getElementById('tag').textContent = `${GLB} - TRELLIS.2 + Blender cleanup - PlayCanvas ${pc.version}`;
+
+const canvas = document.getElementById('c');
+const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: true } });
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW); app.setCanvasResolution(pc.RESOLUTION_AUTO);
+window.addEventListener('resize', () => app.resizeCanvas());
+const device = app.graphicsDevice;
+
+// ---- bright "future that was promised" sky: deep blue zenith, white haze at the horizon, warm sun, green ground bounce
+const SUN = new pc.Vec3(0.45, 0.62, 0.64).normalize();
+const sm = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+function sky(x, y, z) {
+  const up = Math.max(y, 0);
+  let r = 0.78 - 0.62 * sm(0, 0.5, up), g = 0.90 - 0.44 * sm(0, 0.5, up), b = 1.0;
+  const haze = 1 - sm(0, 0.06, Math.abs(y)); r += 0.2 * haze; g += 0.1 * haze;
+  if (y < 0) { const d = sm(0, 0.25, -y); r = r * (1 - d) + 0.62 * d; g = g * (1 - d) + 0.80 * d; b = b * (1 - d) + 0.95 * d; }
+  const s = Math.max(x * SUN.x + y * SUN.y + z * SUN.z, 0);
+  const sun = Math.pow(s, 900) * 60 + Math.pow(s, 12) * 0.35;
+  // soft clouds near the horizon
+  const cl = 0.25 * sm(0.02, 0.12, up) * (1 - sm(0.25, 0.5, up)) * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 7 + y * 30));
+  // two soft "studio window" panels behind the camera (+z): never seen in the background, but they paint the
+  // long glossy highlights on the glass globe that make it read as glass
+  const az = Math.atan2(x, z), el = Math.asin(Math.max(-1, Math.min(1, y)));
+  const panel = (a0, e0, w, h) => sm(w, w * 0.6, Math.abs(az - a0)) * sm(h, h * 0.6, Math.abs(el - e0));
+  const win = 7.0 * panel(-0.6, 0.45, 0.30, 0.22) + 5.0 * panel(0.9, 0.15, 0.10, 0.45);
+  return [r + sun + cl + win, g + sun * 0.96 + cl + win, b + sun * 0.88 + cl + win];
+}
+const EW = 512, EH = 256, data = new Uint16Array(EW * EH * 4), h = pc.FloatPacking.float2Half;
+for (let j = 0; j < EH; j++) {
+  const el = (0.5 - (j + 0.5) / EH) * Math.PI;
+  for (let i = 0; i < EW; i++) {
+    const phi = ((i + 0.5) / EW - 0.5) * 2 * Math.PI;
+    const [r, g, b] = sky(Math.sin(phi) * Math.cos(el), Math.sin(el), Math.cos(phi) * Math.cos(el));
+    const o = (j * EW + i) * 4; data[o] = h(r); data[o + 1] = h(g); data[o + 2] = h(b); data[o + 3] = h(1);
+  }
+}
+const envTex = new pc.Texture(device, { width: EW, height: EH, format: pc.PIXELFORMAT_RGBA16F, projection: pc.TEXTUREPROJECTION_EQUIRECT,
+  mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [data] });
+app.scene.envAtlas = pc.EnvLighting.generateAtlas(pc.EnvLighting.generateLightingSource(envTex));
+app.scene.skybox = pc.EnvLighting.generateSkyboxCubemap(envTex);
+app.scene.skyboxMip = 0; app.scene.exposure = 1.0; app.scene.skyboxIntensity = 1.0;
+
+// ---- camera + sun
+const cam = new pc.Entity('cam');
+cam.addComponent('camera', { fov: 32, nearClip: 0.01, farClip: 50, toneMapping: pc.TONEMAP_NEUTRAL, gammaCorrection: pc.GAMMA_SRGB });
+app.root.addChild(cam);
+const sun = new pc.Entity('sun');
+sun.addComponent('light', { type: 'directional', color: new pc.Color(1, 0.97, 0.9), intensity: 1.6, castShadows: true,
+  shadowDistance: 3, shadowResolution: 2048, shadowType: pc.SHADOW_PCF3, shadowBias: 0.05, normalOffsetBias: 0.03 });
+sun.lookAt(-SUN.x, -SUN.y, -SUN.z); app.root.addChild(sun);
+
+// ---- white glossy pedestal (the Frutiger Aero plinth)
+const ped = new pc.Entity('pedestal');
+ped.addComponent('render', { meshInstances: [new pc.MeshInstance(pc.Mesh.fromGeometry(device, new pc.CylinderGeometry({ radius: 0.5, height: 1, heightSegments: 1, capSegments: 96 })), new pc.StandardMaterial())], castShadows: false, receiveShadows: true });
+const pm = new pc.StandardMaterial(); pm.diffuse = new pc.Color(0.96, 0.98, 1); pm.useMetalness = true; pm.metalness = 0; pm.gloss = 0.85; pm.update();
+ped.render.meshInstances[0].material = pm; app.root.addChild(ped);
+
+const turntable = new pc.Entity('turntable'); app.root.addChild(turntable);
+
+function tuneGlass(mat) {
+  // The cleanup step names the rebuilt shell's material "Glass". glTF transmission imports as refraction, which
+  // needs a scene grab pass and otherwise renders as a flat tinted disc; use cheap thin glass instead:
+  // nearly clear body, strong env reflections, brighter at grazing angles (fresnel).
+  mat.refraction = 0; mat.useDynamicRefraction = false;
+  mat.glossInvert = false; mat.glossMap = null; // glTF import sets glossInvert (roughness workflow): gloss 0.97 would mean rough
+  mat.diffuse = new pc.Color(0.85, 0.93, 1); mat.useMetalness = false; mat.specular = new pc.Color(0.6, 0.65, 0.7); mat.fresnelModel = pc.FRESNEL_SCHLICK; mat.gloss = 0.97;
+  mat.blendType = pc.BLEND_NORMAL; mat.opacity = 0.10; mat.opacityFadesSpecular = false; mat.depthWrite = false;
+  mat.cull = pc.CULLFACE_BACK;  // front wall only: inner-wall reflections of the studio panels read as blocky mat.specularityFactor = 1; mat.reflectivity = 1;
+  mat.useFog = false;
+  mat.update();
+}
+
+app.assets.loadFromUrl(GLB, 'container', (err, asset) => {
+  if (err) { console.error('glb failed', err); document.getElementById('tag').textContent = 'FAILED: ' + err; window.__compReady = true; return; }
+  const ent = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+  turntable.addChild(ent);
+  let tris = 0; const aabb = new pc.BoundingBox(); let first = true;
+  for (const r of ent.findComponents('render')) for (const mi of r.meshInstances) {
+    const m = mi.material;
+    if (m && /glass/i.test(m.name)) { tuneGlass(m); mi.castShadow = false; }
+    tris += mi.mesh.primitive[0].count / 3;
+    if (first) { aabb.copy(mi.aabb); first = false; } else aabb.add(mi.aabb);
+  }
+  window.__tris = Math.round(tris);
+  const c = aabb.center, he = aabb.halfExtents, rad = he.length();
+  ped.setLocalScale(rad * 1.5, rad * 0.18, rad * 1.5); ped.setPosition(c.x, aabb.getMin().y - rad * 0.09, c.z);
+  turntable.setPosition(0, 0, 0);
+  const dist = rad / Math.tan((32 / 2) * Math.PI / 180) * 1.25;
+  cam.setPosition(c.x, c.y + dist * 0.22, c.z + dist); cam.lookAt(c.x, c.y - rad * 0.12, c.z);
+  sun.light.shadowDistance = dist * 3;
+  let frames = 0, ang = 0;
+  app.on('update', (dt) => {
+    ang += dt * 12; turntable.setEulerAngles(0, FIXED !== null ? FIXED : ang, 0);
+    if (++frames === 10) window.__compReady = true;
+  });
+});
+app.start();
+</script></body></html>
