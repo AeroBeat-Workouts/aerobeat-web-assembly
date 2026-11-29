@@ -1160,7 +1160,8 @@ function topSongs(data, n = 3) {
   bg.setLocalPosition(0, 0, -1);
   app.on('update', () => {
     const a = (device.clientRect.width || DW) / (device.clientRect.height || DH);
-    bg.setLocalScale(2 * TAN * a * 1.04, 2 * TAN * 1.04, 1);
+    const t = Math.tan(cam.camera.fov / 2 * DEG);   // follows fitView's widened FOV
+    bg.setLocalScale(2 * t * a * 1.04, 2 * t * 1.04, 1);
   });
 
   // content textures
