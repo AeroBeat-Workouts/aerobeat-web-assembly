@@ -3,18 +3,18 @@
 // (@aerobeat/web-contracts/menu-theme-contracts). The shared menu runtime owns screens,
 // targets, input rules and alignment; this module only draws and animates.
 //
-// First ported from aerobeat-web-assembly design/style-comps/frutiger-aero (see DESIGN.md there).
 // It is a 360-degree place (contract v2 environment): a generated equirect panorama is the sky
 // and far world, the meadow and lagoon are ray-cast on a near ground disc that matches the
-// panorama at the horizon, and grass, daisies, fish, a waterfall, balloons and bubbles are real
-// geometry around the athlete. The one motion: what leaves lifts off into the sky, what arrives
-// drifts down and lands with a sparkle burst.
-import { C, FONT } from './palette.js';
-import { makeShaders } from './shaders.js';
-import { quadXZ, sphereMesh, groundDisc, makeNoiseTexture } from './geometry.js';
-import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, podLabelCanvas } from './art.js';
-import { reseed, rnd, paintBalloon, plantsCanvas, glassGlowCanvas, atlasCanvas, placeOf, CARD_IDS } from './scenery.js';
-import { loadSplat, buildSplat, splatStatus } from './splat.js';
+// panorama at the horizon, and grass, daisies, fish, a cliff with its waterfall and balloons are
+// real geometry around the athlete. The menu is a set of floating frosted-glass panels (Vista /
+// Aero widgets) on a gentle arc in front of the athlete, with soap bubbles drifting around them
+// that pop when touched. The one motion: arriving panels drift in and settle, leaving ones rise
+// and fade; hold progress is a band of light running round the panel's rim.
+import { C } from './palette.js';
+import { makeShaders, NB } from './shaders.js';
+import { quadXZ, groundDisc, makeNoiseTexture } from './geometry.js';
+import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, actionCanvas, PANEL, probeOn } from './art.js';
+import { reseed, rnd, paintBalloon, atlasCanvas, placeOf, CARD_IDS } from './scenery.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
 /**
@@ -33,26 +33,17 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 const easeIn = (x) => Math.pow(clamp01(x), 2.4);
 const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
-const easeOutBack = (x) => { x = clamp01(x); const c = 1.4; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const easeOutBack = (x) => { x = clamp01(x); const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
-// Layout (design px on the 1600x1000 frame). Every screen uses the same pieces: the orb (hero /
-// centre object), recommendation bubbles, four content bubbles, and four pods.
-const ORB = { R: 245, ground: 645, discD: 336, discLift: 22, home: [430, 400], center: [800, 400] };
-const REC = [[930, 330], [1195, 300], [1460, 330]].map(([cx, cy]) => ({ cx, cy, R: 100, ground: 600 }));
-const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, R: 100, ground: 660 }));
-const POD_L = { cx: 330, cy: 860, rx: 200, ry: 100, ground: 962 }, POD_R = { cx: 1370, cy: 868, rx: 180, ry: 92, ground: 962 };
-const DISC_D = 172;   // the white content disc inside every bubble (0.86 of a 200 px bubble)
-// Manual draw order, back to front.
-const ORDER = { ground: 1, balloon: 3, cliff: 6, fall: 7, mist: 8, fish: 11, ripple: 12, refl: 13,
-  shadow: 14, decor: 16, bgBubble: 18, rec: 30, orb: 40, pod: 50, bubble: 60, star: 110, wrist: 200 };
-// secondary targets by index: library, more, back
-const SECONDARY = [{ spec: POD_L, order: ORDER.pod }, { spec: POD_R, order: ORDER.pod + 2 }, { spec: POD_L, order: ORDER.pod }];
+// Manual draw order, back to front. Panels sort among themselves by distance (far first) each frame.
+const ORDER = { ground: 1, balloon: 3, cliff: 6, fall: 7, mist: 8, fish: 11, ripple: 12, decor: 16, bgBubble: 18,
+  panel: 30, fgBubble: 90, pop: 95, wrist: 200 };
 const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the real hit disc
 
 // Theme-wide state, created in load().
-const S = { SH: null, noiseTex: null, cards: {}, splat: null, uTime: null, SPHERE: null, FLAT: null,
-  RIGHT: null, UP: null, FWD: null, camInv: null, pano: null, mask: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
-  decor: { balloons: [], fish: [], bgBubbles: [], mist: [] }, tmp: null, tmpV: null, tmpW: null };
+const S = { SH: null, noiseTex: null, cards: {}, uTime: null, uBub: null, FLAT: null, camInv: null, mask: null, blank: null,
+  ripples: [], rippleNext: 0, panels: [], bubbles: [], drops: [], rings: [], probe: null, ctx: null,
+  decor: { balloons: [], fish: [], mist: [] }, tmp: null, tmpV: null, tmpW: null };
 
 let fontsReady = null;
 
@@ -111,201 +102,312 @@ function texFrom(ctx, source) {
   t.setSource(source);
   return t;
 }
-/** A camera-facing textured plate of w x h design px at camera depth d. */
-function plate(ctx, name, canvasEl, w, h, d, order, parent, fs = S.SH.FS_TEX, key = 'tex', params = {}) {
-  const e = ctx.entity(name, parent);
-  const m = material(ctx, key, fs, { params: { uTex: canvasEl ? texFrom(ctx, canvasEl) : null, ...params } });
-  ctx.addRender(e, ctx.quad, m, order);
-  const px = ctx.pxAt(d);
-  e.setLocalScale(w * px, h * px, 1);
-  return { e, m };
-}
-// ---------------------------------------------------------------------------
-// Effects: sparkles and ripples
-// ---------------------------------------------------------------------------
-function star(p, v, size, life = 0.9, warm = 0) {
-  const s = S.stars[S.starNext]; S.starNext = (S.starNext + 1) % S.stars.length;
-  s.p.copy(p); s.v.copy(v); s.size = size; s.life = life; s.max = life;
-  s.m.setParameter('uWarm', warm);
-  s.e.enabled = true;
-}
-/** World point on a target's silhouette at angle a (0 = right, counter-clockwise), pulled toward the camera. */
-function rimPoint(ctx, o, a, k = 1) {
-  const v = o.view, p = o.root.getPosition(), sc = v.vis.getLocalScale().x;
-  const out = new ctx.pc.Vec3().copy(p);
-  out.add(S.tmpV.copy(S.RIGHT).mulScalar(Math.cos(a) * v.rx * o.px * sc * k));
-  out.add(S.tmpV.copy(S.UP).mulScalar(Math.sin(a) * v.ry * o.px * sc * k));
-  out.add(S.tmpV.copy(S.FWD).mulScalar(-v.R * o.px));
-  return out;
-}
-/** A burst of sparkles around a target's silhouette. */
-function burst(ctx, o, n, warm = 0) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const p = rimPoint(ctx, o, a, 0.95 + Math.random() * 0.15);
-    const sp = o.px * (60 + Math.random() * 120);
-    const v = new ctx.pc.Vec3().copy(S.RIGHT).mulScalar(Math.cos(a) * sp).add(S.tmpW.copy(S.UP).mulScalar(Math.sin(a) * sp + o.px * 40));
-    star(p, v, o.px * (22 + Math.random() * 30), 0.6 + Math.random() * 0.5, warm);
-  }
-}
 function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05) {
   const r = S.ripples[S.rippleNext]; S.rippleNext = (S.rippleNext + 1) % S.ripples.length;
   Object.assign(r, { age: 0, life, r0, r1, s, w });
   r.e.enabled = true;
   r.e.setPosition(x, 0.004, z);
 }
+// ---------------------------------------------------------------------------
+// Target visuals: floating frosted-glass panels (the concept aerobeat-web-assembly
+// design/theme-concepts/frutiger-aero-panels, approved). Every target is one quad with FS_PANEL:
+// the hero (playlist of the day / playlist info), portrait recommendation cards, landscape song
+// cards, pill bars for Library, More and Back, and the cobalt gel Play. The hit rectangle is the
+// panel itself; the panel floats at its ctx.menuPlace depth (no ground or water contact).
+// ---------------------------------------------------------------------------
+/** Quad margin around a panel (design px), for its contact shadow and select glow. */
+const MARGIN = 60;
+/** How far a panel turns toward the eye: 35% sideways, 20% up/down (approved; 1 = fully). */
+const TURN_YAW = 0.35, TURN_PITCH = 0.2;
 
-// ---------------------------------------------------------------------------
-// Target visuals: the terrarium orb (hero), iridescent soap bubbles (recommendations and
-// song items), glass pods on the meadow (secondary) and the cobalt gel pod (Play)
-// ---------------------------------------------------------------------------
-function glassMat(ctx, look, base) {
-  return material(ctx, 'glass', S.SH.FS_GLASS, {
-    depthWrite: true, cull: ctx.pc.CULLFACE_BACK,
-    params: { uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uLook: look, uBase: base, uAlpha: 1 },
+function panelMat(ctx, spec, accent) {
+  const short = Math.min(spec.w, spec.h);
+  return material(ctx, 'panel', S.SH.FS_PANEL, {
+    params: {
+      uTex: S.blank, uSize: [spec.w, spec.h], uMargin: MARGIN, uRadius: short * (spec.bar ? 0.27 : 0.13),
+      uAlpha: 1, uHover: 0, uProg: 0, uHead: 0, uBand: 1, uGlow: 0, uAccent: accent ? 1 : 0, uCAlpha: 1, uCOff: 0,
+    },
   });
 }
-// `floor` is the target's own ground height (ctx.menuPlace): where its reflection and shadow lie.
-function reflMat(ctx, look, px, fade, floor) {
-  return material(ctx, 'refl', S.SH.FS_REFL, { params: { uProg: 0, uHover: 0, uLook: look, uWob: px * 3.0, uFade: px * fade, uFloor: floor } });
-}
-function shadowFor(ctx, name, rx, rz) {
-  const e = ctx.entity(name + '-shadow');
-  const m = material(ctx, 'shadow', S.SH.FS_SHADOW, {});
-  ctx.addRender(e, S.FLAT, m, ORDER.shadow);
-  return { e, m, rx, rz };
-}
-function view(o, kind, extra) {
-  Object.assign(o.view, { kind, starT: 0, phase: Math.random() * 6.28, low: true, discAlpha: 1 }, extra);
+/** Builds one panel target: spec { cx, cy, w, h, ground, bar?, center? } in design px. */
+function buildPanel(ctx, o, spec, order, accent = false) {
+  const { depth: d, px } = ctx.menuPlace(spec.cx, spec.ground);
+  const vis = ctx.entity('panel', o.root);
+  const m = panelMat(ctx, spec, accent);
+  ctx.addRender(vis, ctx.quad, m, order);
+  vis.setLocalScale((spec.w + 2 * MARGIN) * px, (spec.h + 2 * MARGIN) * px, 1);
+  Object.assign(o.view, { vis, m, spec, px, order, phase: (o.index * 1.7 + spec.cx * 0.013) % 6.283, selT: -1, tex: null });
+  S.panels.push(o);
+  return { depth: d, position: [spec.cx, spec.cy], center: spec.center, hit: { width: spec.w, height: spec.h } };
 }
 
-function buildOrb(ctx, o) {
-  const { depth: d, px, floor } = ctx.menuPlace(ORB.home[0], ORB.ground);
-  const vis = ctx.entity('vis', o.root);
-  const plants = plate(ctx, 'orb-plants', plantsCanvas(ORB.R * 2, S.cards[12]), ORB.R * 2, ORB.R * 2, d, ORDER.orb, vis);
-  plants.e.setLocalPosition(0, 0, -0.25 * ORB.R * px);
-  const disc = plate(ctx, 'orb-disc', null, ORB.discD, ORB.discD, d, ORDER.orb + 1, vis);
-  disc.e.setLocalPosition(0, ORB.discLift * px, 0.05 * ORB.R * px);
-  const ball = ctx.entity('ball', vis);
-  ball.setLocalScale(ORB.R * px, ORB.R * px, ORB.R * px);
-  const gm = glassMat(ctx, 0, 0.06);
-  ctx.addRender(ball, S.SPHERE, gm, ORDER.orb + 2);
-  const refl = ctx.entity('orb-refl');
-  const rm = reflMat(ctx, 0, px, 120, floor);
-  ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
-  // the live splat interior: stands between the interior plate and the content disc; once it has
-  // loaded, the plate keeps only the soft glow on the inside of the glass
-  const splat = buildSplat(ctx, S.splat, vis, ORB.R * px, ORDER.orb + 0.5, () => {
-    plants.m.setParameter('uTex', texFrom(ctx, glassGlowCanvas(ORB.R * 2)));
+const tmpQ = { a: null, b: null };
+/** Per-frame: arrive / leave, idle bob, hover lift, press, hold band, select glow, content swap. */
+function updatePanel(ctx, o, dt) {
+  const v = o.view, s = o.show, time = ctx.time, P = ctx.cameraPosition;
+  const pin = S.probe?.pins[o.name];
+  if (v.selT >= 0) { v.selT += dt; if (v.selT > 1.2) v.selT = -1; }
+  const sel = v.selT >= 0 ? v.selT : o.dipT >= 0 ? o.dipT : -1;
+  const press = sel >= 0 ? Math.sin(Math.min(1, sel / 0.22) * Math.PI) * Math.max(0, 1 - sel * 0.5) : 0;
+  const glow = pin ? pin.glow ?? 0 : Math.max(o.flash, v.selT >= 0 ? Math.exp(-v.selT * 2.2) * Math.min(1, v.selT / 0.06) : 0);
+  const hover = pin ? pin.hover ?? 0 : Math.max(o.hoverAmt, o.armSm);
+  const frozen = ctx.reduced || S.probe?.frozen;
+  // place the root where the runtime wants it (it glides the hero); the hit plane is its child
+  o.root.setPosition(o.base);
+  // the visual: along the ray from the eye; arriving panels drift in from further away and below,
+  // leaving ones rise and fade; hover lifts it toward the eye, a press pushes it back a little
+  const bob = frozen ? 0 : Math.sin(time * 2 * Math.PI * 0.2 + v.phase) * 0.015;
+  const back = o.visible ? (1 - Math.min(1, s)) * 0.25 : 0;
+  const rise = o.visible ? -(1 - Math.min(1, s)) * 0.06 : (1 - s) * 0.12;
+  const lift = hover * 0.06 - press * 0.035 - back;
+  const toEye = S.tmpV.copy(P).sub(o.base);
+  const dist = toEye.length(); toEye.mulScalar(1 / dist);
+  const pos = S.tmp.copy(o.base).add(S.tmpW.copy(toEye).mulScalar(lift));
+  pos.y += bob + rise + hover * 0.01;
+  v.vis.setPosition(pos);
+  // turn partly toward the athlete (upright, no roll): the quad's front is its local +Z
+  const n = S.tmpW.set(toEye.x * TURN_YAW, toEye.y * TURN_PITCH, toEye.z).normalize();
+  v.vis.lookAt(S.tmpV.copy(pos).sub(n));
+  const k = (1 - press * 0.03) * lerp(0.92, 1, clamp01(s));
+  v.vis.setLocalScale((v.spec.w + 2 * MARGIN) * v.px * k, (v.spec.h + 2 * MARGIN) * v.px * k, 1);
+  // content: the hero's swap drifts its content up and out, the new content comes up from below
+  let cAlpha = 1, cOff = 0;
+  if (S.probe?.locks[o.name]) { /* probe: content held still */ } else if (o.swap?.phase === 'out') { cAlpha = 1 - easeIn(o.swap.k); cOff = easeIn(o.swap.k) * 40; }
+  else if (o.swap?.phase === 'in') { cAlpha = easeOut(o.swap.k); cOff = -(1 - easeOut(o.swap.k)) * 30; }
+  const m = v.m;
+  m.setParameter('uAlpha', clamp01(s / 0.6));
+  m.setParameter('uHover', hover + glow * 0.5);
+  m.setParameter('uProg', pin ? pin.progress ?? 0 : o.progress);
+  m.setParameter('uHead', pin ? 0 : o.head);
+  m.setParameter('uBand', pin ? 1 : o.band);
+  m.setParameter('uGlow', glow);
+  m.setParameter('uCAlpha', cAlpha);
+  m.setParameter('uCOff', cOff);
+}
+function setPanelContent(ctx, o, tex) {
+  if (S.probe?.locks[o.name] && tex !== o.view.tex) return;
+  o.view.tex = tex;
+  o.view.m.setParameter('uTex', S.probe?.bg ? S.probe.bgFor(ctx, tex) : tex);
+}
+/** Select feedback for targets that change the screen (a press, then a short aqua-white glow). */
+const selectPanel = (ctx, o) => { o.view.selT = 0; };
+const panelVisual = (build) => ({ build, update: updatePanel, setContent: setPanelContent, select: selectPanel });
+
+// Layout on the 1600x1000 design frame (the concept's spots; hit sizes and gaps pass tools/shots.mjs).
+// `ground` is the design row handed to ctx.menuPlace, which sets each tier's depth: the bars and Play
+// nearest (1.5 m), then the hero, the song cards, and the recommendations furthest.
+const HERO = { cx: 430, cy: 400, ...PANEL.info, ground: 700, center: [800, 400] };
+const RECS = [920, 1180, 1440].map((cx) => ({ cx, cy: 330, ...PANEL.recommendation, ground: 600 }));
+const SONGS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, ...PANEL.song, ground: 610 }));
+const BAR_L = { cx: 340, cy: 856, ...PANEL.action, ground: 940, bar: true }, BAR_R = { ...BAR_L, cx: 1340 };
+
+// ---------------------------------------------------------------------------
+// Ambient soap bubbles that pop. Most drift up behind the panels (and show through the glass as
+// soft pale arcs); a few float in front, and fade away while they would cover a panel. More rise
+// all around the athlete. The runtime owns the input (ctx.addPoppable: a click, a webcam wrist, or
+// a VR trigger/pinch); the theme draws the pop: the film tears to a crescent, thins to a sliver,
+// bursts into a ring of droplets, a faint ring expands and nearby bubbles get a small push. The
+// bubble grows back after 2.5 s.
+// ---------------------------------------------------------------------------
+const POP = { tear: 0.06, sliver: 0.12, regrow: 2.5 };
+const DROP_COLOURS = [[1, 1, 1], [0.7, 0.98, 1], [0.78, 1, 0.7], [0.85, 0.95, 1]];
+function placeOnRay(ctx, b, sx, sy) {
+  const p = ctx.worldAt(sx, sy, b.depth);
+  b.x = p.x; b.y = p.y; b.z = p.z;
+}
+function spawnBubble(ctx, b, first = false) {
+  if (b.around) {
+    b.bearing = rnd() * 360; const [x, , z] = dirAt(b.bearing);
+    b.x = x * b.dist; b.z = z * b.dist; b.y = first ? 0.3 + rnd() * 4 : 0.2;
+  } else {
+    const sx = b.front ? (rnd() < 0.5 ? 50 : 1555) + (rnd() - 0.5) * 30 : rnd() * DW;
+    placeOnRay(ctx, b, sx, first ? rnd() * DH : DH * 1.05);
+  }
+  b.fade = first ? 1 : 0;
+}
+function buildBubbles(ctx) {
+  reseed(7);
+  const list = [];
+  for (let i = 0; i < 34; i++) {
+    const front = i < 4, around = i >= NB;
+    const b = { front, around, depth: front ? 1.15 + rnd() * 0.25 : 2.2 + rnd() * 2.6, dist: 2.5 + rnd() * 5,
+      R: front ? 0.028 + rnd() * 0.022 : around ? 0.06 + rnd() * 0.08 : 0.05 + rnd() * 0.09,
+      speed: 0.05 + rnd() * 0.1, wob: rnd() * 6.28, popT: -1, alive: true, respawn: 0, fade: 1, cover: 0, x: 0, y: 0, z: 0, dir: [1, 0] };
+    b.m = material(ctx, 'bubble', S.SH.FS_BUBBLE, { params: { uSeed: rnd(), uPopT: -1, uPopDir: [1, 0] } });
+    b.e = ctx.entity('bubble');
+    b.mi = ctx.addRender(b.e, ctx.quad, b.m, front ? ORDER.fgBubble : ORDER.bgBubble);
+    spawnBubble(ctx, b, true);
+    if (typeof ctx.addPoppable === 'function') b.handle = ctx.addPoppable(b.e, { radius: b.R * 1.1, onPop: ({ point }) => popBubble(ctx, b, point) });
+    list.push(b);
+  }
+  S.bubbles = list;
+  S.drops = Array.from({ length: 140 }, () => {
+    const m = material(ctx, 'drop', S.SH.FS_DROP, { depthTest: false, params: { uColor: [1, 1, 1] } });
+    const e = ctx.entity('drop'); const mi = ctx.addRender(e, ctx.quad, m, ORDER.pop); e.enabled = false;
+    return { e, m, mi, age: 1, life: 1, p: new ctx.pc.Vec3(), v: new ctx.pc.Vec3(), size: 0.01 };
   });
-  view(o, 'orb', { vis, glass: gm, refl, reflMat: rm, disc, plants, splat, R: ORB.R, rx: ORB.R, ry: ORB.R,
-    sx: ORB.R * px, sy: ORB.R * px, liftPx: 260, groundPx: ORB.ground - ORB.home[1],
-    shadow: shadowFor(ctx, 'orb', ORB.R * px * 0.80, ORB.R * px * 0.55), floor });
-  // hit: the orb's sphere bounds (plants, halo, shadow and reflection are not part of it)
-  return { depth: d, position: ORB.home, center: ORB.center, hit: { width: ORB.R * 2, height: ORB.R * 2 } };
+  S.rings = Array.from({ length: 6 }, () => {
+    const m = material(ctx, 'ring', S.SH.FS_RING, { depthTest: false });
+    const e = ctx.entity('pop-ring'); const mi = ctx.addRender(e, ctx.quad, m, ORDER.pop); e.enabled = false;
+    return { e, m, mi, age: 1, R: 0.1, p: new ctx.pc.Vec3() };
+  });
+}
+/** The pop: the tear opens from the hit point (in the bubble's own plane), faint ring, small push. */
+function popBubble(ctx, b, point) {
+  if (b.popT >= 0 || !b.alive) return;
+  const c = b.e.getPosition();
+  let dx = -0.6, dy = 0.4;
+  if (point) { const h = S.tmp.copy(point).sub(c); dx = h.dot(b.e.right); dy = h.dot(b.e.up); }
+  const l = Math.hypot(dx, dy) || 1;
+  b.dir = [dx / l, dy / l];
+  b.m.setParameter('uPopDir', b.dir);
+  b.popT = 0;
+  if (b.handle) b.handle.enabled = false;
+  const ring = S.rings.find((r) => r.age >= 1);
+  if (ring) { ring.age = 0; ring.R = b.R; ring.p.copy(c); ring.e.enabled = true; ring.mi.drawOrder = b.mi.drawOrder + 0.5; }
+  for (const o of S.bubbles) if (o !== b && o.alive) {
+    const d = S.tmpV.set(o.x - b.x, o.y - b.y, o.z - b.z), L = d.length();
+    if (L < b.R * 6 && L > 1e-6) { d.mulScalar(o.R * 0.04 / L); o.x += d.x; o.y += d.y; o.z += d.z; }
+  }
+}
+function spawnDroplets(ctx, b) {
+  const c = b.e.getPosition(), right = b.e.right, up = b.e.up, n = 30;
+  let k = 0;
+  for (const d of S.drops) {
+    if (d.age < 1) continue;
+    const a = (k / n) * Math.PI * 2 + Math.random() * 0.2, r = b.R * (1 + (Math.random() - 0.5) * 0.12);
+    d.p.copy(c).add(S.tmpV.copy(right).mulScalar(Math.cos(a) * r)).add(S.tmpW.copy(up).mulScalar(Math.sin(a) * r));
+    d.v.copy(right).mulScalar(Math.cos(a)).add(S.tmpW.copy(up).mulScalar(Math.sin(a))).mulScalar(b.R * (0.25 + Math.random() * 0.25));
+    d.size = b.R * 2 * (0.03 + Math.random() * 0.05 + (Math.random() < 0.15 ? 0.04 : 0));
+    d.age = 0; d.life = 0.42 + Math.random() * 0.22; d.e.enabled = true;
+    d.mi.drawOrder = b.mi.drawOrder + 0.5;
+    d.m.setParameter('uColor', DROP_COLOURS[k % DROP_COLOURS.length]);
+    if (++k >= n) break;
+  }
+}
+/** Design-frame rectangles of the panels on screen now (to keep front bubbles off them, and to stop
+ * a click on a panel popping a bubble behind it). */
+function panelRects() {
+  const out = [];
+  for (const o of S.panels) if (o.visible && o.show > 0.3) {
+    const sp = o.view.spec, c = toDesign(S.ctx, o.base);
+    if (c) out.push([c[0] - sp.w / 2, c[1] - sp.h / 2, c[0] + sp.w / 2, c[1] + sp.h / 2]);
+  }
+  return out;
+}
+const bubArr = new Float32Array(NB * 4);
+function updateBubbles(ctx, frameDt, step = 0) {
+  // the probe can freeze everything and step the pop by hand (tools/env-shots.mjs pop frames)
+  const dt = S.probe?.frozen ? step : frameDt;
+  const amb = ctx.reduced || S.probe?.frozen ? 0 : 1, t = ctx.time, rects = panelRects();
+  for (let i = 0; i < S.bubbles.length; i++) {
+    const b = S.bubbles[i];
+    if (b.popT >= 0) {
+      const prev = b.popT; b.popT += dt;
+      if (prev < POP.sliver && b.popT >= POP.sliver) spawnDroplets(ctx, b);
+      b.m.setParameter('uPopT', b.popT);
+      if (b.popT > POP.sliver) { b.alive = false; b.popT = -1; b.respawn = POP.regrow; b.m.setParameter('uPopT', -1); }
+    }
+    if (!b.alive) { b.respawn -= dt; if (b.respawn <= 0) { b.alive = true; spawnBubble(ctx, b); } }
+    b.y += b.speed * dt * amb;
+    b.x += Math.sin(t * 0.5 + b.wob) * 0.012 * dt * amb;
+    const top = b.around ? 6 : ctx.cameraPosition.y + b.depth * Math.tan(20 * DEG) * 1.15;
+    if (b.y > top + b.R) spawnBubble(ctx, b);
+    b.fade = Math.min(1, b.fade + dt * 0.8);
+    b.e.enabled = b.alive;
+    b.e.setPosition(b.x, b.y, b.z);
+    face(ctx, b.e);
+    const s = b.R * 2 * 1.12 * (b.popT >= POP.tear ? 1.03 : 1);
+    b.e.setLocalScale(s, s, 1);
+    // behind a panel: drawn under the glass (and shown through it by FS_PANEL), and not poppable
+    // there, so a click on the panel never pops it; in front: fades away while it would cover one
+    let over = false;
+    if (!b.around) {
+      const q = toDesign(ctx, b.e.getPosition()), r = b.R / ctx.pxAt(b.depth);
+      over = Boolean(q) && rects.some(([l, tp, rt, bt]) => q[0] > l - r && q[0] < rt + r && q[1] > tp - r && q[1] < bt + r);
+    }
+    b.cover = b.front ? clamp01(b.cover + (over ? 1 : -1) * dt * 4) : 0;
+    const alpha = b.fade * (1 - b.cover);
+    b.m.setParameter('uAlpha', alpha);
+    if (b.handle && b.popT < 0) b.handle.enabled = b.alive && b.fade > 0.5 && !(over && (!b.front || b.cover > 0.5));
+    if (i < NB) bubArr.set(b.alive && b.popT < 0 ? [b.x, b.y, b.z, b.R * b.fade] : [0, 0, 0, 0], i * 4);
+  }
+  S.uBub.setValue(bubArr);
+  for (const d of S.drops) {
+    if (d.age >= 1) continue;
+    d.age += dt / d.life;
+    if (d.age >= 1) { d.e.enabled = false; continue; }
+    d.v.y -= 0.12 * dt;
+    d.p.add(S.tmpV.copy(d.v).mulScalar(dt));
+    const k = 1 - easeOut(d.age), sz = d.size * (0.4 + 0.6 * k) * 2;
+    d.e.setPosition(d.p); face(ctx, d.e); d.e.setLocalScale(sz, sz, 1);
+    d.m.setParameter('uAlpha', k);
+  }
+  for (const r of S.rings) {
+    if (r.age >= 1) continue;
+    r.age += dt / 0.2;
+    if (r.age >= 1) { r.e.enabled = false; continue; }
+    const s = r.R * 2 * lerp(1.0, 1.3, easeOut(r.age)) / 0.9;
+    r.e.setPosition(r.p); face(ctx, r.e); r.e.setLocalScale(s, s, 1);
+    r.m.setParameter('uAlpha', 0.3 * (1 - r.age));
+  }
 }
 
-function buildBubble(ctx, o, s, order) {
-  const { depth: d, px, floor } = ctx.menuPlace(s.cx, s.ground);
-  const vis = ctx.entity('vis', o.root);
-  const disc = plate(ctx, o.name + '-disc', null, DISC_D, DISC_D, d, order, vis);
-  disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
-  const ball = ctx.entity('ball', vis);
-  ball.setLocalScale(s.R * px, s.R * px, s.R * px);
-  const gm = glassMat(ctx, 1, 0.03);
-  ctx.addRender(ball, S.SPHERE, gm, order + 1);
-  const refl = ctx.entity(o.name + '-refl');
-  const rm = reflMat(ctx, 1, px, 80, floor);
-  ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
-  view(o, 'bubble', { vis, glass: gm, refl, reflMat: rm, disc, R: s.R, rx: s.R, ry: s.R, sx: s.R * px, sy: s.R * px, liftPx: 210, floor });
-  return { depth: d, position: [s.cx, s.cy], hit: { width: s.R * 2, height: s.R * 2 } };
+// ---------------------------------------------------------------------------
+// Probe (?probe=1, used by tools/contrast.mjs and tools/env-shots.mjs): window.__faProbe can pin a
+// panel's hover / hold / glow, freeze the idle motion, swap every panel's content for the same
+// drawing without its text, list every text line's box on screen (canvas CSS px) with its colour,
+// and pop an ambient bubble and step its pop frame by frame.
+// ---------------------------------------------------------------------------
+function installProbe(ctx) {
+  const bgCache = new Map();
+  S.probe = {
+    pins: {}, locks: {}, frozen: false, bg: false,
+    bgFor(c, tex) {
+      if (!bgCache.has(tex)) { const src = tex.getSource?.(); bgCache.set(tex, src?.__bg ? c.texture(src.__bg) : tex); }
+      return bgCache.get(tex);
+    },
+  };
+  const P = S.probe, pc = ctx.pc;
+  globalThis.__faProbe = {
+    pin(name, state) { if (state) P.pins[name] = state; else delete P.pins[name]; },
+    freeze(on) { P.frozen = on; },
+    /** Holds a panel's current content (no swaps, no fades) until released. */
+    lock(name, on) { if (on) P.locks[name] = true; else delete P.locks[name]; },
+    /** Ambient bubbles: bubble i's screen centre and radius (canvas CSS px). */
+    bubble(i) {
+      const b = S.bubbles[i], cam = ctx.camera.camera, c = cam.worldToScreen(b.e.getPosition()), e = cam.worldToScreen(b.e.getPosition().clone().add(b.e.right.clone().mulScalar(b.R)));
+      return { x: c.x, y: c.y, r: Math.abs(e.x - c.x), front: b.front, alive: b.alive };
+    },
+    /** Pops bubble i as if struck at (dx, dy) of its radius from its centre (in its own plane). */
+    pop(i, dx = -0.7, dy = 0.35) {
+      const b = S.bubbles[i], c = b.e.getPosition();
+      popBubble(ctx, b, c.clone().add(b.e.right.clone().mulScalar(dx * b.R)).add(b.e.up.clone().mulScalar(dy * b.R)));
+    },
+    /** While frozen: advances the bubbles, pops, droplets and rings by dt seconds (in n steps). */
+    step(dt, n = 1) { for (let k = 0; k < n; k++) updateBubbles(ctx, 0, dt / n); },
+    background(on) { P.bg = on; for (const o of S.panels) if (o.view.tex) setPanelContent(ctx, o, o.view.tex); },
+    /** Every text line of every visible panel: { target, label, text, color, size, weight, rect } (canvas CSS px). */
+    texts() {
+      const out = [], cam = ctx.camera.camera, w = new pc.Vec3(), sp = new pc.Vec3();
+      for (const o of S.panels) {
+        if (!o.visible || o.show < 0.99 || !o.view.tex) continue;
+        const src = o.view.tex.getSource?.(), v = o.view, W = v.spec.w, H = v.spec.h;
+        const M = v.vis.getWorldTransform();
+        for (const t of src?.__texts ?? []) {
+          let l = Infinity, r = -Infinity, tp = Infinity, b = -Infinity;
+          for (const [x, y] of [[t.x, t.y], [t.x + t.w, t.y], [t.x, t.y + t.h], [t.x + t.w, t.y + t.h]]) {
+            M.transformPoint(w.set((x - W / 2) / (W + 2 * MARGIN), (H / 2 - y) / (H + 2 * MARGIN), 0), w);
+            cam.worldToScreen(w, sp);
+            l = Math.min(l, sp.x); r = Math.max(r, sp.x); tp = Math.min(tp, sp.y); b = Math.max(b, sp.y);
+          }
+          out.push({ target: o.name, label: t.label, text: t.text, color: t.color, size: t.size, weight: t.weight, rect: { left: l, top: tp, right: r, bottom: b } });
+        }
+      }
+      return out;
+    },
+  };
 }
-
-function buildPod(ctx, o, spec, order, gel = false) {
-  const { depth: d, px, floor } = ctx.menuPlace(spec.cx, spec.ground);
-  const vis = ctx.entity('vis', o.root);
-  const label = plate(ctx, o.name + '-label', null, spec.rx * 2, spec.ry * 2, d, gel ? order + 1 : order, vis);
-  label.e.setLocalPosition(0, 0, (gel ? 1.02 : 0.2) * spec.ry * px);
-  const ball = ctx.entity('pod', vis);
-  ball.setLocalScale(spec.rx * px, spec.ry * px, spec.ry * px);
-  const gm = glassMat(ctx, gel ? 2 : 0, 0.16);
-  ctx.addRender(ball, S.SPHERE, gm, gel ? order : order + 1);
-  view(o, 'pod', { vis, glass: gm, disc: label, R: spec.ry, rx: spec.rx, ry: spec.ry, sx: spec.rx * px, sy: spec.ry * px,
-    liftPx: 150, groundPx: spec.ground - spec.cy, shadow: shadowFor(ctx, o.name, spec.rx * px * 1.0, spec.ry * px * 0.6), floor });
-  return { depth: d, position: [spec.cx, spec.cy], hit: { width: spec.rx * 2, height: spec.ry * 2 } };
-}
-
-/** Per-frame: lift-off / landing, bob, hover and arming lift, sparkles, light band, reflection, shadow. */
-function updateTarget(ctx, o, dt) {
-  const v = o.view, s = o.show, time = ctx.time, { pc } = ctx;
-  // On screens a target's own ground line (menuPlace floor) projects exactly onto the real ground
-  // behind it, so its reflection and shadow read as lying there. In VR (true scale, stereo) that line
-  // floats in front of the ground, so they are not drawn.
-  if (v.refl) v.refl.enabled = o.enabled && !ctx.xr;
-  if (v.shadow) v.shadow.e.enabled = o.enabled && !ctx.xr;
-  let bob = 0;
-  if (!ctx.reduced) {
-    if (v.kind === 'bubble') bob = Math.sin(time * 1.2 + v.phase) * 5;
-    else if (v.kind === 'orb' && o.at === 'center') bob = Math.sin(time * 0.9 + v.phase) * 3;
-  }
-  const dip = o.dipT >= 0 ? -Math.sin(clamp01(o.dipT / 0.6) * Math.PI) * 16 * Math.exp(-o.dipT * 1.5) : 0;
-  const liftMax = v.kind === 'orb' ? 30 : v.kind === 'pod' ? 26 : 22;
-  // lift-off: up and away (show -> 0); landing overshoots below rest (show > 1) and settles
-  const off = (1 - s) * v.liftPx + bob + o.hoverAmt * 10 + o.armSm * liftMax + dip;
-  o.root.setPosition(o.base.x, o.base.y + off * o.px, o.base.z);
-  const k = lerp(0.84, 1, clamp01(s));
-  v.vis.setLocalScale(k, k, k);
-  const alpha = clamp01(s / 0.7);
-
-  // land: a burst of sparkles when it settles
-  if (s < 0.4) v.low = true;
-  if (v.low && s > 0.97 && o.visible) { v.low = false; if (time - ctx.readyAt > 0.2) burst(ctx, o, v.kind === 'orb' ? 22 : 12); }
-
-  // hover and arming: sparkles lift off the rim
-  v.starT -= dt;
-  if (((o.hover && o.live) || o.arm > 0 || o.beat) && v.starT <= 0) {
-    const a = Math.random() * Math.PI * 2;
-    star(rimPoint(ctx, o, a, 1.0), new pc.Vec3().copy(S.UP).mulScalar(o.px * (50 + Math.random() * 50)), o.px * (18 + Math.random() * 22), 0.8, o.arm > 0 ? 1 : 0);
-    v.starT = o.arm > 0 || o.beat ? 0.06 : 0.22;
-  }
-
-  // glass: a band of sunlight travelling around the silhouette as progress, hover rim, flash
-  v.glass.setParameter('uBand', o.band);
-  v.glass.setParameter('uProg', o.progress); v.glass.setParameter('uHover', o.hoverAmt);
-  v.glass.setParameter('uHead', o.head);
-  v.glass.setParameter('uFlash', o.flash);
-  v.glass.setParameter('uAlpha', alpha);
-  if (v.plants) v.plants.m.setParameter('uAlpha', alpha);
-  if (v.splat) v.splat.update(alpha, dt, ctx.reduced);
-  if (v.refl) {
-    v.reflMat.setParameter('uProg', o.progress); v.reflMat.setParameter('uHover', o.hoverAmt);
-    v.reflMat.setParameter('uAlpha', alpha);
-    const p = o.root.getPosition();
-    v.refl.setPosition(p.x, 2 * v.floor - p.y, p.z);
-    v.refl.setRotation(ctx.cameraRotation);
-    v.refl.setLocalScale(v.sx * k, -v.sy * k, v.sy * k);
-  }
-  if (v.shadow) {
-    // contact shadow at the target's resting foot (the point on the ground under its silhouette)
-    const foot = S.tmp.copy(o.base).sub(S.tmpW.copy(S.UP).mulScalar(v.groundPx * o.px));
-    const lift = Math.max(0, o.root.getPosition().y - o.base.y) / o.px;
-    v.shadow.e.setPosition(foot.x, v.floor + 0.6 * o.px, foot.z);
-    const sk = 1 + lift / 600;
-    v.shadow.e.setLocalScale(v.shadow.rx * sk * k, 1, v.shadow.rz * sk * k);
-    v.shadow.m.setParameter('uAlpha', alpha * clamp01(1 - lift / 220));
-  }
-
-  // orb only: the disc lifts up inside the glass and fades; the new content drifts down into place
-  if (v.kind === 'orb') {
-    let discOff = 0; v.discAlpha = 1;
-    if (o.swap?.phase === 'out') { discOff = easeIn(o.swap.k) * 70; v.discAlpha = 1 - o.swap.k; }
-    else if (o.swap?.phase === 'in') { discOff = (1 - easeOutBack(o.swap.k)) * 70; v.discAlpha = clamp01(o.swap.k * 2.5); }
-    v.disc.e.setLocalPosition(0, (ORB.discLift + discOff) * o.px, 0.05 * ORB.R * o.px);
-  }
-  v.disc.m.setParameter('uAlpha', alpha * v.discAlpha);
-}
-const setContent = (ctx, o, tex) => o.view.disc.m.setParameter('uTex', tex);
-const visual = (build, n) => ({ build, update: updateTarget, setContent, select: (ctx, o) => burst(ctx, o, n, 1) });
 
 // ---------------------------------------------------------------------------
 // The 360-degree place: the panorama sky (far world), the ray-cast meadow and lagoon on a near
@@ -542,18 +644,9 @@ function buildEnvironment(ctx) {
     d.fish.push({ e, m, cx: x * dist, cz: z * dist, r, w, a });
   }
 
-  // small soap bubbles rising all around (bearing, distance m, size m, period s)
-  reseed(31);
-  for (let i = 0; i < 14; i++) {
-    const bearing = i * 360 / 14 + rnd() * 18, dist = 3 + rnd() * 12, size = 0.12 + rnd() * 0.22;
-    const m = material(ctx, 'decob', SH.FS_DECOB, { params: { uSeed: i * 0.37 } });
-    const e = billboard(ctx, 'bg-bubble', m, size, size, ORDER.bgBubble);
-    d.bgBubbles.push({ e, m, bearing, dist, period: 14 + rnd() * 9, ph: i, t: rnd() * 20, rise: 5 + rnd() * 4 });
-  }
-
   // Daisies, buttercups and grass tufts on the meadow all round, and bigger grass clumps close by:
   // one merged mesh of quads that face the athlete, kept off the water and clear of the targets.
-  const keep = [[185, 155, 675, 675], [130, 760, 530, 1000], [1190, 776, 1550, 1000], [830, 200, 1560, 720]];
+  const keep = [[150, 150, 710, 650], [130, 750, 550, 1000], [1130, 750, 1550, 1000], [800, 170, 1560, 650]];
   const inKeep = (s, m) => s && keep.some(([a, b, c, dd]) => s[0] > a - m && s[0] < c + m && s[1] > b - m && s[1] < dd + m);
   const P = [], N = [], U = [], I = [], items = [];
   reseed(77);
@@ -580,7 +673,7 @@ function buildEnvironment(ctx) {
   ctx.addRender(ctx.entity('meadow-decor'), ctx.mesh(P, N, U, I), material(ctx, 'tex', SH.FS_TEX, { params: { uTex: texFrom(ctx, atlasCanvas(cards[11])) } }), ORDER.decor);
 }
 
-/** Ambient life: balloons drift, fish swim, soap bubbles rise. */
+/** Ambient life: balloons drift, fish swim, mist puffs; the ambient bubbles (updateBubbles). */
 function updateEnvironment(ctx, dt) {
   const amb = ctx.reduced ? 0 : 1, time = ctx.time, d = S.decor;
   for (const b of d.balloons) {
@@ -601,14 +694,6 @@ function updateEnvironment(ctx, dt) {
     face(ctx, m.e);
     m.m.setParameter('uAlpha', 0.42 + 0.12 * k);
   }
-  for (const b of d.bgBubbles) {
-    b.t += dt * amb;
-    const k = (b.t % b.period) / b.period;
-    const [x, , z] = dirAt(b.bearing + Math.sin(b.t * 0.13 + b.ph) * 4);
-    b.e.setPosition(x * b.dist, 0.3 + k * b.rise, z * b.dist);
-    face(ctx, b.e);
-    b.m.setParameter('uAlpha', Math.sin(k * Math.PI) * 0.9);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -620,57 +705,54 @@ export const frutigerAero = {
   version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
-  themeVersion: '0.1.0',
+  themeVersion: '0.2.0',
   palette: { cobalt: C.cobalt, lagoon: C.lagoon, meadow: C.meadow, cloud: C.cloud, ink: C.ink, accent: C.sun },
   typeface: 'Selawik',
   // The comp labels its horizon row 520, but its pitch formula has the opposite sign to the
   // contract's, so the camera it actually renders puts the horizon at row 480.
   view: { eyeHeight: 1.6, horizonY: 480, clearColor: '#4F9BF0', farClip: 800 },
   motion: {
-    hide: { duration: 0.5, ease: easeIn },           // lift off into the sky
-    show: { duration: 0.7, ease: easeOutBack },      // drift down and land with a slight overshoot
-    showDelay: 0.55, hideStagger: 0.05, showStagger: 0.07,
-    glide: { delay: 0.38, duration: 0.9 },
-    swap: { out: 0.22, in: 0.40 },
+    hide: { duration: 0.4, ease: easeIn },           // rise a little and fade
+    show: { duration: 0.6, ease: easeOutBack },      // drift in from further away and settle
+    showDelay: 0.45, hideStagger: 0.04, showStagger: 0.06,
+    glide: { delay: 0.3, duration: 0.8 },
+    swap: { out: 0.2, in: 0.35 },
   },
 
   async load(ctx) {
     const { pc, device } = ctx;
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
-    S.decor = { balloons: [], fish: [], bgBubbles: [], mist: [] };
-    S.starNext = 0; S.rippleNext = 0;
+    S.decor = { balloons: [], fish: [], mist: [] };
+    S.rippleNext = 0; S.panels = []; S.bubbles = []; S.drops = []; S.rings = []; S.probe = null; S.ctx = ctx;
     const [cards, pano] = await Promise.all([loadCards(), ctx.loadImage(asset(PANORAMA))]);
     S.cards = cards;
     if (!pano) throw new Error('frutiger-aero: sky panorama failed to load: ' + PANORAMA);
-    S.splat = loadSplat(ctx);       // not awaited: the painted interior shows until it arrives
-    const rot = ctx.cameraRotation;
-    S.FWD = rot.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
-    S.RIGHT = rot.transformVector(new pc.Vec3(1, 0, 0), new pc.Vec3());
-    S.UP = rot.transformVector(new pc.Vec3(0, 1, 0), new pc.Vec3());
-    S.camInv = rot.clone().invert();
+    S.camInv = ctx.cameraRotation.clone().invert();
     const [sx, sy, sz] = dirAt(SUN.bearing, SUN.elev);
     S.SH = makeShaders({ SUNDIR: { x: sx, y: sy, z: sz } });
     S.uTime = device.scope.resolve('uTime');
-    // the panorama and its water mask, for every shader (sky, ground, reflections, fish, shadows)
+    S.uBub = device.scope.resolve('uBub[0]');
+    // the panorama and its water mask, for every shader (sky, ground, fish, ripples)
     S.mask = waterMask(pano);
     const P = ctx.cameraPosition;
     // the painted cliff is cut out of the panorama: it stands as 3D rock (buildCliff)
     S.cliffCut = cliffCanvas(pano);
-    device.scope.resolve('uPano').setValue(ctx.texture(panoWithoutCliff(pano, S.cliffCut), { repeat: true, mips: false }));
+    const panoClean = panoWithoutCliff(pano, S.cliffCut);
+    device.scope.resolve('uPano').setValue(ctx.texture(panoClean, { repeat: true, mips: false }));
+    // the frosted glass: the panorama blurred once (about 1.8 degrees), sampled along the view ray by
+    // FS_PANEL (no screen-space blur). Drawn three times side by side so the blur wraps the seam.
+    const blur = makeCanvas(1024, 512, (g) => {
+      g.filter = 'blur(5px) saturate(1.1)';
+      for (const x of [-1024, 0, 1024]) g.drawImage(panoClean, x, 0, 1024, 512);
+    }, 1);
+    device.scope.resolve('uBlur').setValue(ctx.texture(blur, { repeat: true, mips: false }));
     device.scope.resolve('uMask').setValue(ctx.texture(S.mask.canvas, { repeat: true, mips: false }));
     device.scope.resolve('uEye0').setValue([P.x, P.y, P.z]);
     device.scope.resolve('uPool').setValue(POOL);
     S.tmp = new pc.Vec3(); S.tmpV = new pc.Vec3(); S.tmpW = new pc.Vec3();
     S.noiseTex = makeNoiseTexture(pc, device);
-    S.SPHERE = sphereMesh(ctx.mesh);
     S.FLAT = quadXZ(ctx.mesh, 1);
-    S.stars = Array.from({ length: 90 }, () => {
-      const e = ctx.entity('star');
-      const m = material(ctx, 'star', S.SH.FS_STAR, { depthTest: false, params: { uWarm: 0 } });
-      ctx.addRender(e, ctx.quad, m, ORDER.star);
-      e.enabled = false;
-      return { e, m, life: 0, max: 1, p: new pc.Vec3(), v: new pc.Vec3(), size: 0.1 };
-    });
+    S.blank = ctx.texture(makeCanvas(4, 4, () => {}, 1), { mips: false });
     S.ripples = Array.from({ length: 24 }, () => {
       const e = ctx.entity('ripple');
       const m = material(ctx, 'ripple', S.SH.FS_RIPPLE, { params: { uW: 0.05 } });
@@ -678,10 +760,12 @@ export const frutigerAero = {
       e.enabled = false;
       return { e, m, age: 1, life: 1, r0: 0, r1: 0, s: 1, w: 0.05 };
     });
+    buildBubbles(ctx);
+    if (probeOn()) installProbe(ctx);
     fontsReady ??= (async () => {   // once per page, however many menus load this theme
       for (const [file, weight] of [['selawk.woff2', '400'], ['selawksb.woff2', '600'], ['selawkb.woff2', '700']]) {
         const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
-        const f = new FontFace(FONT, buf, { weight });
+        const f = new FontFace('Selawik', buf, { weight });
         await f.load();
         document.fonts.add(f);
       }
@@ -696,22 +780,19 @@ export const frutigerAero = {
   },
 
   art: {
-    info: ({ art, title, lines, cue }) => infoCanvas(art, title, lines, cue),
-    recommendation: ({ art, title }) => recCanvas(art, title),
-    song: ({ art, title }) => songCanvas(art, title),
-    label: ({ title, sub }) => labelCanvas(title, sub),
-    action: ({ id, title, sub, icon }) => {
-      const pod = id === 'library' || id === 'back' ? POD_L : POD_R;
-      return podLabelCanvas(pod.rx * 2, pod.ry * 2, title, sub, icon, id === 'play');
-    },
+    info: (spec) => infoCanvas(spec),
+    recommendation: (spec) => recCanvas(spec),
+    song: (spec) => songCanvas(spec),
+    label: (spec) => labelCanvas(spec),
+    action: (spec) => actionCanvas(spec),
   },
 
   targets: {
-    hero: visual(buildOrb, 30),
-    recommendation: visual((ctx, o) => buildBubble(ctx, o, REC[o.index], ORDER.rec + o.index * 2), 18),
-    songItem: visual((ctx, o) => buildBubble(ctx, o, SLOTS[o.index], ORDER.bubble + o.index * 2), 18),
-    secondary: visual((ctx, o) => buildPod(ctx, o, SECONDARY[o.index].spec, SECONDARY[o.index].order), 18),
-    primaryAction: visual((ctx, o) => buildPod(ctx, o, POD_R, ORDER.pod + 2, true), 18),
+    hero: panelVisual((ctx, o) => buildPanel(ctx, o, HERO, ORDER.panel)),
+    recommendation: panelVisual((ctx, o) => buildPanel(ctx, o, RECS[o.index], ORDER.panel)),
+    songItem: panelVisual((ctx, o) => buildPanel(ctx, o, SONGS[o.index], ORDER.panel)),
+    secondary: panelVisual((ctx, o) => buildPanel(ctx, o, o.index === 1 ? BAR_R : BAR_L, ORDER.panel)),
+    primaryAction: panelVisual((ctx, o) => buildPanel(ctx, o, BAR_R, ORDER.panel, true)),
   },
 
   // The wrist marker is a round dew drop; its ink rim (radius 0.62 of the quad) is the hit disc.
@@ -739,21 +820,13 @@ export const frutigerAero = {
 
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
-    const tmp = S.tmp;
     S.uTime.setValue(ctx.time);
+    updateBubbles(ctx, dt);
     if (!ready) return;
-    for (const s of S.stars) {
-      if (s.life <= 0) continue;
-      s.life -= dt;
-      if (s.life <= 0) { s.e.enabled = false; continue; }
-      s.v.mulScalar(Math.pow(0.15, dt));
-      s.p.add(tmp.copy(s.v).mulScalar(dt));
-      const k = s.life / s.max;
-      s.e.setPosition(s.p); s.e.setRotation(ctx.cameraRotation);
-      const sz = s.size * (0.4 + 0.6 * Math.sin(k * Math.PI));
-      s.e.setLocalScale(sz, sz, 1);
-      s.m.setParameter('uAlpha', Math.sin(k * Math.PI));
-    }
+    // panels draw far to near, after the background bubbles and before the front ones
+    const P = ctx.headPosition;
+    const vis = S.panels.filter((o) => o.enabled).map((o) => [o, o.view.vis.getPosition().distance(P)]);
+    vis.sort((a, b) => b[1] - a[1]).forEach(([o], i) => { o.view.vis.render.meshInstances[0].drawOrder = ORDER.panel + i; });
     for (const r of S.ripples) {
       if (!r.e.enabled) continue;
       r.age += dt;
@@ -768,16 +841,15 @@ export const frutigerAero = {
 
   // Draw every material once (nearly transparent) so no shader compiles mid-hold.
   warmUp(ctx, { targets, wrists }, on) {
-    const warm = [...S.ripples.slice(0, 2), ...S.stars.slice(0, 2), ...wrists.map((w) => ({ e: w.entity, m: w.m }))];
+    const warm = [...S.ripples.slice(0, 2), S.drops[0], S.rings[0], ...wrists.map((w) => ({ e: w.entity, m: w.m }))];
     if (on) {
-      for (const o of targets) { o.view.glass.setParameter('uProg', 0.5); o.view.glass.setParameter('uAlpha', 0.001); }
+      for (const o of targets) { o.view.m.setParameter('uProg', 0.5); o.view.m.setParameter('uAlpha', 0.001); }
       for (const w of warm) { w.e.enabled = true; w.e.setPosition(ctx.worldAt(800, 700, 5)); w.e.setRotation(ctx.cameraRotation); w.e.setLocalScale(0.1, 0.1, 0.1); w.m.setParameter('uAlpha', 0); }
     } else {
       for (const w of warm) { w.e.enabled = false; w.m.setParameter('uAlpha', 1); }
-      for (const o of targets) o.view.glass.setParameter('uProg', 0);
+      for (const o of targets) o.view.m.setParameter('uProg', 0);
     }
   },
 };
 
-export { splatStatus };
 export default frutigerAero;

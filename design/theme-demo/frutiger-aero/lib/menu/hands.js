@@ -279,6 +279,8 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
       return Object.fromEntries((state.rects ?? []).map(([t, r]) => [t.name, r]));
     },
     get targets() { return targets; },
+    /** Whether wrists come from a camera (setWrists) rather than the mouse. */
+    get tracking() { return Boolean(state.tracked); },
     /** Removes every listener this module added (canvas events, the app update, state subscribers). */
     destroy() {
       canvas.removeEventListener('pointermove', onMove);

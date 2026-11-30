@@ -5,7 +5,7 @@
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
-import theme, { splatStatus } from '@aerobeat/theme-frutiger-aero';
+import theme from '@aerobeat/theme-frutiger-aero';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -31,6 +31,7 @@ if (mediapipe) {
 // Hooks for the probes in tools/ (alignment, flow, capture, xr).
 window.__menu = menu;
 window.__hands = menu.hands;
-window.__splat = splatStatus;      // terrarium splat: off | loading | ready | failed
+// The terrarium splat was retired with the orb (theme 0.2.0, glass panels); kept as 'off' for older probes.
+window.__splat = { state: 'off', splats: 0, error: null };
 Object.defineProperty(window, '__screen', { get: () => menu.screen.id });
 window.__compReady = true;

@@ -1,6 +1,32 @@
-// Content drawings (canvas 2D), copied unchanged from the comp: every cover and label sits
-// on a white mat in deep ink; pods get a white pill mat, the Play gel gets white type. Type is Selawik.
+// Content drawings (canvas 2D) for the frosted-glass panels. Every canvas is exactly its panel's
+// design size (drawn at 2x); its transparent parts show the glass (FS_PANEL), so a panel's content
+// is only cover art, text and small chips. Type is Selawik, white on the deep Aero-blue glass
+// (WCAG-checked by tools/contrast.mjs; see README "Text contrast").
+//
+// Every text line drawn here is recorded on its canvas (canvas.__texts: box in canvas design px,
+// colour, size, weight), and in probe mode (?probe=1) each canvas also gets a copy
+// drawn without any text (canvas.__bg), so the probe can photograph the real background under
+// every line.
 import { C, FONT } from './palette.js';
+
+/** Panel sizes (design px) per content kind; index.js lays the panels out with the same numbers. */
+export const PANEL = {
+  info: { w: 520, h: 460 },          // the hero: playlist of the day at home, playlist info at the centre
+  recommendation: { w: 196, h: 280 },
+  song: { w: 360, h: 200 },          // song items and text-only items (label)
+  action: { w: 380, h: 184 },        // Library, More, Back bars and the Play gel (>= 170 px tall: the hit-size rule)
+};
+const INK_ON_WHITE = '#0A4FB8';      // chip and icon ink on white (8:1 on white)
+const SHADOW = 'rgba(0,28,96,0.42)'; // the faint blue text shadow (approved); the probe ignores it
+
+let probeMode = null;
+/** Probe mode (tools/contrast.mjs, tools/env-shots.mjs): ?probe=1. */
+export function probeOn() {
+  if (probeMode === null) {
+    probeMode = globalThis.location ? new URLSearchParams(globalThis.location.search).get('probe') === '1' : false;
+  }
+  return probeMode;
+}
 
 export function makeCanvas(w, h, draw, S = 2) {
   const c = document.createElement('canvas');
@@ -11,148 +37,202 @@ export function makeCanvas(w, h, draw, S = 2) {
   return c;
 }
 
-// --- content art (every piece sits on a white mat) --------------------------
-export function drawArt(ctx, imgs, cx, cy, artR) {
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.clip();
-  const cover = (img, x, y, w, h) => {
-    if (!img) { ctx.fillStyle = C.lagoon; ctx.fillRect(x, y, w, h); return; }
-    const s = Math.max(w / img.width, h / img.height);
-    const iw = img.width * s, ih = img.height * s;
-    ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-  };
-  const x0 = cx - artR, y0 = cy - artR, size = artR * 2;
-  if (imgs.length === 1) cover(imgs[0], x0, y0, size, size);
-  else {
-    const g = 3, h = (size - g) / 2;
-    imgs.slice(0, 4).forEach((img, i) => cover(img, x0 + (i % 2) * (h + g), y0 + Math.floor(i / 2) * (h + g), h, h));
-  }
-  ctx.restore();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(11,52,112,0.30)';
-  ctx.beginPath(); ctx.arc(cx, cy, artR, 0, Math.PI * 2); ctx.stroke();
+/**
+ * A panel content canvas: `paint(p)` draws through a small painter whose text() records every line.
+ * In probe mode the same painting runs again with text switched off, into canvas.__bg.
+ */
+function panelCanvas(w, h, paint) {
+  const texts = [];
+  const c = makeCanvas(w, h, (g) => paint(painter(g, texts, true)));
+  c.__texts = texts;
+  c.__size = [w, h];
+  if (probeOn()) c.__bg = makeCanvas(w, h, (g) => paint(painter(g, [], false)));
+  return c;
 }
-export function drawMat(ctx, r) {
-  const g = ctx.createLinearGradient(0, 0, 0, r * 2);
-  g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#EEF6FC');
-  ctx.beginPath(); ctx.arc(r, r, r - 1.5, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
-  ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,52,112,0.45)';
-  ctx.beginPath(); ctx.arc(r, r, r - 2, 0, Math.PI * 2); ctx.stroke();
+
+function font(g, size, weight) { g.font = `${weight} ${size}px ${FONT}`; }
+/** Shortens s with an ellipsis until it fits maxW at the current font. */
+function fit(g, s, maxW) {
+  if (g.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s.trimEnd() + '…';
 }
-export function wrap(ctx, text, maxW, maxLines) {
-  const words = text.trim().split(/\s+/), lines = [];
+/** Word-wraps s into at most `lines` lines of maxW (the last one ellipsised) at the current font. */
+export function wrap(g, s, maxW, lines) {
+  const words = s.trim().split(/\s+/), out = [];
   let cur = '';
-  for (const w of words) {
-    const t = cur ? cur + ' ' + w : w;
-    if (!cur || ctx.measureText(t).width <= maxW) cur = t; else { lines.push(cur); cur = w; }
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (!cur || g.measureText(t).width <= maxW) cur = t; else { out.push(cur); cur = w; } }
+  if (cur) out.push(cur);
+  const cut = out.length > lines;
+  out.length = Math.min(out.length, lines);
+  return out.map((l, i) => (cut && i === out.length - 1 ? fit(g, l + '…', maxW) : fit(g, l, maxW)));
+}
+
+function painter(g, texts, showText) {
+  const p = {
+    g,
+    /**
+     * One line of text. align left|center|right; y is the baseline. Returns its width.
+     * colour is opaque (no alpha), so the glyph colour on screen is exactly this colour.
+     */
+    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, shadow = true, label = s } = {}) {
+      font(g, size, weight);
+      const t = fit(g, s, max), m = g.measureText(t), w = m.width;
+      const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      texts.push({ label, text: t, x: left, y: y - (m.actualBoundingBoxAscent || size * 0.72), w, h: (m.actualBoundingBoxAscent || size * 0.72) + (m.actualBoundingBoxDescent || size * 0.2), color, size, weight });
+      if (!showText) return w;
+      g.save();
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
+      if (shadow) { g.shadowColor = SHADOW; g.shadowBlur = 6; g.shadowOffsetY = 1.5; }
+      g.fillText(t, left, y);
+      g.restore();
+      return w;
+    },
+    measure(s, size, weight) { font(g, size, weight); return g.measureText(s).width; },
+    wrap(s, maxW, lines, size, weight) { font(g, size, weight); return wrap(g, s, maxW, lines); },
+  };
+  return p;
+}
+
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+/** Cover art in a rounded square with a soft shadow and an Aero lens on top. imgs: 1 cover or up to 4. */
+function cover(g, imgs, x, y, s, r) {
+  g.save();
+  g.shadowColor = 'rgba(0,24,80,0.45)'; g.shadowBlur = 14; g.shadowOffsetY = 4;
+  rr(g, x, y, s, s, r); g.fillStyle = '#1F63CF'; g.fill();
+  g.shadowColor = 'transparent';
+  rr(g, x, y, s, s, r); g.clip();
+  const draw = (img, X, Y, W, H) => {
+    if (!img) { g.fillStyle = C.lagoon; g.fillRect(X, Y, W, H); return; }
+    const k = Math.max(W / img.width, H / img.height), iw = img.width * k, ih = img.height * k;
+    g.drawImage(img, X + (W - iw) / 2, Y + (H - ih) / 2, iw, ih);
+  };
+  const list = (Array.isArray(imgs) ? imgs : [imgs]).filter((v) => v !== undefined);
+  if (list.length <= 1) draw(list[0] ?? null, x, y, s, s);
+  else { const h = s / 2; list.slice(0, 4).forEach((im, i) => draw(im, x + (i % 2) * h, y + Math.floor(i / 2) * h, h, h)); }
+  const lg = g.createLinearGradient(0, y, 0, y + s * 0.5);
+  lg.addColorStop(0, 'rgba(255,255,255,0.30)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg; g.fillRect(x, y, s, s * 0.5);
+  g.restore();
+  rr(g, x + 0.75, y + 0.75, s - 1.5, s - 1.5, r); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.5; g.stroke();
+}
+/** A white pill with blue ink text (the reference's "selected" chip), or the sun-gold cue pill. */
+function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
+  const { g } = p, w = p.measure(s, size, 700) + size * 1.2, h = Math.round(size * 1.7);
+  const left = align === 'center' ? x - w / 2 : x;
+  rr(g, left, y, w, h, h / 2);
+  g.fillStyle = gold ? C.sun : '#FFFFFF'; g.fill();
+  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', shadow: false });
+  return w;
+}
+
+/** The round icon disc on a bar: glassy white ring, white glyph; on the Play gel a white disc with a cobalt glyph. */
+function icon(g, kind, cx, cy, R, accent) {
+  g.save();
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
+  if (accent) {
+    g.fillStyle = '#FFFFFF'; g.shadowColor = 'rgba(0,30,120,0.45)'; g.shadowBlur = 10; g.fill(); g.shadowColor = 'transparent';
+  } else {
+    const rg = g.createLinearGradient(0, cy - R, 0, cy + R);
+    rg.addColorStop(0, 'rgba(255,255,255,0.34)'); rg.addColorStop(1, 'rgba(255,255,255,0.08)');
+    g.fillStyle = rg; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2; g.stroke();
   }
-  if (cur) lines.push(cur);
-  const cut = lines.length > maxLines;
-  lines.length = Math.min(lines.length, maxLines);
-  return lines.map((l, i) => {
-    const needDots = cut && i === lines.length - 1;
-    if (!needDots && ctx.measureText(l).width <= maxW) return l;
-    while (l.length > 1 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1);
-    return l.trimEnd() + '…';
+  const ink = accent ? '#0A5BE0' : '#FFFFFF';
+  g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = R * 0.14; g.lineCap = 'round'; g.lineJoin = 'round';
+  const u = R * 0.42;
+  if (kind === 'library') {
+    for (let i = 0; i < 3; i++) { rr(g, cx - u + i * u * 0.72, cy - u, u * 0.5, u * 2, u * 0.12); g.fill(); }
+  } else if (kind === 'more') {
+    for (let i = -1; i <= 1; i++) { g.beginPath(); g.arc(cx + i * u * 0.85, cy, u * 0.22, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'back') {
+    g.beginPath(); g.moveTo(cx + u, cy); g.lineTo(cx - u, cy); g.moveTo(cx - u * 0.1, cy - u * 0.9); g.lineTo(cx - u, cy); g.lineTo(cx - u * 0.1, cy + u * 0.9); g.stroke();
+  } else if (kind === 'play') {
+    g.beginPath(); g.moveTo(cx - u * 0.6, cy - u); g.lineTo(cx + u * 1.05, cy); g.lineTo(cx - u * 0.6, cy + u); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+
+/**
+ * The hero / centre panel (520 x 460). With art: cover on top, title, the info lines (the cue line on
+ * a sun-gold pill). With `songs` (optional, when the runtime passes them): cover and title side by
+ * side and an "Up next" strip of the first songs. Without art (Library, More): a big title.
+ */
+export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = null }) {
+  const { w: W, h: H } = PANEL.info;
+  return panelCanvas(W, H, (p) => {
+    const lineAt = (s, x, y, i, align) => (i === cue
+      ? chip(p, s, x, y - 26, { size: 22, align, gold: true })
+      : p.text(s, x, y, { size: 22, weight: 600, align, max: align === 'center' ? W - 64 : W - x - 30 }));
+    if (art && songs?.length) {
+      cover(p.g, art, 30, 30, 196, 24);
+      const tl = p.wrap(title, W - 280, 2, 40, 700);
+      tl.forEach((l, i) => p.text(l, 252, 72 + i * 44, { size: 40 }));
+      let y = 72 + tl.length * 44 - 2;
+      if (owner) { p.text('by ' + owner, 252, y, { size: 20, weight: 600, max: W - 280 }); y += 34; }
+      lines.forEach((l, i) => { lineAt(l, 252, y, i, 'left'); y += 36; });
+      p.text('UP NEXT', 32, 268, { size: 17, weight: 700 });
+      songs.slice(0, 3).forEach((s, i) => {
+        const y0 = 282 + i * 56;
+        cover(p.g, s.art ?? null, 32, y0, 46, 10);
+        p.text(s.title, 92, y0 + 31, { size: 21, weight: 600, max: W - 124 });
+      });
+    } else if (art) {
+      cover(p.g, art, W / 2 - 104, 30, 208, 26);
+      const tl = p.wrap(title, W - 64, 1, 42, 700);
+      p.text(tl[0], W / 2, 298, { size: 42, align: 'center', max: W - 64 });
+      lines.forEach((l, i) => lineAt(l, W / 2, 346 + i * 40, i, 'center'));
+    } else {
+      const tl = p.wrap(title, W - 80, 2, 60, 700);
+      const y0 = 190 - (tl.length - 1) * 32;
+      tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 64, { size: 60, align: 'center' }));
+      lines.forEach((l, i) => lineAt(l, W / 2, y0 + (tl.length - 1) * 64 + 64 + i * 38, i, 'center'));
+    }
   });
 }
-export function fitFont(ctx, text, weight, size, maxW) {
-  for (; size > 20; size -= 2) { ctx.font = `${weight} ${size}px ${FONT}`; if (ctx.measureText(text).width <= maxW) break; }
-  return size;
+/** A recommendation card (196 x 280): cover, name, and the song count when the runtime passes it. */
+export function recCanvas({ art, title, songCount = null }) {
+  const { w: W, h: H } = PANEL.recommendation;
+  return panelCanvas(W, H, (p) => {
+    cover(p.g, art, 24, 22, 148, 20);
+    const tl = p.wrap(title, W - 28, 2, 26, 700);
+    const y0 = (songCount ? 204 : 218) - (tl.length - 1) * 14;
+    tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 28, { size: 26, align: 'center' }));
+    if (songCount) p.text(`${songCount} songs`, W / 2, 252, { size: 20, weight: 600, align: 'center' });
+  });
 }
-/** The orb's disc: cover, name and two info lines on one mat. cueLine is drawn on a sun-gold pill. */
-export function infoCanvas(imgs, title, lines, cueLine = -1) {
-  const D = 350, r = D / 2;
-  return makeCanvas(D, D, (ctx) => {
-    drawMat(ctx, r);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    const line = (text, y, i) => {
-      ctx.font = `${i === cueLine ? 700 : 400} 31px ${FONT}`;
-      if (i === cueLine) {
-        const w = ctx.measureText(text).width + 36;
-        ctx.fillStyle = C.sun; ctx.beginPath(); ctx.roundRect(r - w / 2, y - 32, w, 44, 22); ctx.fill();
-      }
-      ctx.fillStyle = C.ink; ctx.fillText(text, r, y);
-    };
-    if (imgs) {
-      drawArt(ctx, imgs, r, 104, 80);
-      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 46, 292); ctx.fillText(title, r, 238);
-      lines.forEach((l, i) => line(l, 279 + i * 38, i));
-    } else {
-      ctx.fillStyle = C.ink; fitFont(ctx, title, 700, 62, 292); ctx.fillText(title, r, 168);
-      lines.forEach((l, i) => line(l, 220 + i * 38, i));
-    }
-  }, 2);
+/** A song card (360 x 200): cover and title. */
+export function songCanvas({ art, title }) {
+  const { w: W, h: H } = PANEL.song;
+  return panelCanvas(W, H, (p) => {
+    cover(p.g, art ?? null, 24, 32, 136, 20);
+    // 27 px on up to two lines; a longer title steps down to 24 px (three lines at most)
+    let size = 27, tl = p.wrap(title, W - 206, 3, size, 700);
+    if (tl.length > 2) { size = 24; tl = p.wrap(title, W - 206, 3, size, 700); }
+    const lh = size + 5, y0 = H / 2 + size * 0.36 - (tl.length - 1) * lh / 2;
+    tl.forEach((l, i) => p.text(l, 182, y0 + i * lh, { size, max: W - 206 }));
+  });
 }
-export function songCanvas(img, name) {
-  const D = 172, r = D / 2;
-  return makeCanvas(D, D, (ctx) => {
-    drawMat(ctx, r);
-    ctx.textAlign = 'center';
-    let size = 28, lines;
-    for (; size >= 25; size--) { ctx.font = `700 ${size}px ${FONT}`; lines = wrap(ctx, name, size === 28 ? 148 : 152, 3); if (lines.length <= 2) break; }
-    if (lines.length <= 2) {
-      drawArt(ctx, [img], r, 46, 30);
-      ctx.fillStyle = C.ink; ctx.font = `700 ${Math.max(size, 25)}px ${FONT}`;
-      lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 121 : 109) + i * 29));
-    } else {
-      drawArt(ctx, [img], r, 34, 22);
-      ctx.fillStyle = C.ink; ctx.font = `700 25px ${FONT}`;
-      lines = wrap(ctx, name, 146, 3);
-      lines.forEach((l, i) => ctx.fillText(l, r, 88 + i * 27));
-    }
-  }, 2);
+/** A text-only item on a song card ("+17 / more songs", "Settings"). */
+export function labelCanvas({ title, sub = null }) {
+  const { w: W, h: H } = PANEL.song;
+  return panelCanvas(W, H, (p) => {
+    const tl = p.wrap(title, W - 60, 2, 40, 700);
+    const y0 = H / 2 + 14 - (tl.length - 1) * 22 - (sub ? 16 : 0);
+    tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 44, { size: 40, align: 'center' }));
+    if (sub) p.text(sub, W / 2, y0 + (tl.length - 1) * 44 + 38, { size: 22, weight: 600, align: 'center' });
+  });
 }
-export function recCanvas(imgs, name) {
-  const D = 172, r = D / 2;
-  return makeCanvas(D, D, (ctx) => {
-    drawMat(ctx, r);
-    drawArt(ctx, imgs, r, 50, 37);
-    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 29px ${FONT}`;
-    const lines = wrap(ctx, name, 142, 2);
-    lines.forEach((l, i) => ctx.fillText(l, r, (lines.length === 1 ? 131 : 117) + i * 30));
-  }, 2);
-}
-export function labelCanvas(title, sub = null) {
-  const D = 172, r = D / 2;
-  return makeCanvas(D, D, (ctx) => {
-    drawMat(ctx, r);
-    ctx.textAlign = 'center'; ctx.fillStyle = C.ink; ctx.font = `700 30px ${FONT}`;
-    const lines = wrap(ctx, title, 128, 2);
-    const y0 = r + 10 - (lines.length - 1) * 16 - (sub ? 16 : 0);
-    lines.forEach((l, i) => ctx.fillText(l, r, y0 + i * 32));
-    if (sub) { ctx.font = `400 28px ${FONT}`; ctx.fillText(sub, r, y0 + (lines.length - 1) * 32 + 34); }
-  }, 2);
-}
-/** Pod label: a white pill mat with a bold title and optional sub-line; the gel pod gets white type instead. */
-export function podLabelCanvas(w, h, title, sub, icon = null, gel = false) {
-  return makeCanvas(w, h, (ctx) => {
-    const mw = w * 0.80, mh = h * 0.64;
-    if (!gel) {
-      const g = ctx.createLinearGradient(0, (h - mh) / 2, 0, (h + mh) / 2);
-      g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#EDF5FB');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect((w - mw) / 2, (h - mh) / 2, mw, mh, mh / 2); ctx.fill();
-      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(11,52,112,0.42)'; ctx.stroke();
-    }
-    const fg = gel ? '#FFFFFF' : C.ink;
-    if (gel) { ctx.shadowColor = 'rgba(4,24,90,0.55)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; }
-    ctx.fillStyle = fg; ctx.strokeStyle = fg; ctx.textBaseline = 'alphabetic';
-    const size = h >= 196 ? 46 : 44;
-    const ty = sub ? h / 2 + 4 : h / 2 + 15;
-    ctx.font = `700 ${size}px ${FONT}`;
-    const tw = ctx.measureText(title).width, iw = icon ? 28 : 0, gap = icon ? 14 : 0;
-    const x0 = (w - tw - iw - gap) / 2;
-    if (icon === 'play') {
-      ctx.beginPath(); ctx.moveTo(x0 + 2, ty - 32); ctx.lineTo(x0 + 28, ty - 16); ctx.lineTo(x0 + 2, ty); ctx.closePath(); ctx.fill();
-    } else if (icon === 'back') {
-      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(x0 + 22, ty - 31); ctx.lineTo(x0 + 6, ty - 15); ctx.lineTo(x0 + 22, ty + 1); ctx.stroke();
-    }
-    ctx.textAlign = 'left'; ctx.fillText(title, x0 + iw + gap, ty);
+/** A bar (370 x 160): icon disc, title and sub-line. Play is the cobalt gel with a white icon disc. */
+export function actionCanvas({ id, title, sub }) {
+  const { w: W, h: H } = PANEL.action;
+  const play = id === 'play';
+  return panelCanvas(W, H, (p) => {
+    icon(p.g, id, 84, H / 2, 50, play);
+    const x = 158;
+    p.text(title, x, H / 2 + 8, { size: play ? 52 : 46, max: W - x - 22 });
     if (sub) {
-      ctx.textAlign = 'center';
-      fitFont(ctx, sub, gel ? 600 : 400, 28, mw * 0.86);
-      ctx.globalAlpha = gel ? 0.95 : 1;
-      ctx.fillText(sub, w / 2, ty + 36);
+      let size = 22; while (size > 19 && p.measure(sub, size, 600) > W - x - 24) size--;
+      p.text(sub, x + 2, H / 2 + 44, { size, weight: 600, max: W - x - 24 });
     }
   });
 }

@@ -34,14 +34,30 @@ The runtime is AeroBeat product composition: screen flow, input policy and conte
 import * as pc from 'playcanvas';                       // 2.21.x
 import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
 import theme from '@aerobeat/theme-helvetica-aqua';
-const menu = await createMenu({ pc, canvas, theme, content, coverUrl });
+const menu = await createMenu({ pc, canvas, theme, content, coverUrl, onPlay });
 menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
 mountVrButton(menu);  // "Enter VR" / "Exit VR", shown only where immersive VR is available
-menu.xr;              // { supported, available, active, hit, enter(), exit(), onChange(fn) }
+menu.xr;              // { supported, available, active, hit, enter(), exit(), end({ restoreFlat }), runAfterSelect(fn), onChange(fn) }
 menu.addTarget(name, entity, { onSelect });  // a host-owned hand target (for example a theme picker)
 menu.destroy();       // removes every listener, destroys the app and releases the WebGL context
 ```
+
+**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that ends the hold, which the Quest browser treats as a user activation. A WebXR session belongs to one WebGL context, so a host that plays in its own renderer ends the menu's session there and starts its own in the same task:
+
+```js
+onPlay: (item) => {
+  if (!item.xr) return game.play(item.playlist);
+  menu.xr.end({ restoreFlat: false });   // the menu's camera stays as it was; no flat view flashes
+  game.playInVr(item.playlist);          // starts gameplay's own XR session
+}
+```
+
+`menu.xr.end()` (or `exit()`) later restores the flat design view.
+
+**Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
+
+**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. Wiring the menu into `<aero-game>` is a separate decision.
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
 
@@ -140,7 +156,7 @@ Each target visual has:
 
 ## Environments
 
-**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it floats in front of the ground, so draw such contact effects only when `ctx.xr` is false, and scale any physics by `scale` (helvetica-aqua does both). Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
+**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it would float in front of the ground. Either draw such contact effects only when `ctx.xr` is false (frutiger-aero), or, while `ctx.xr` is true, scale the target root by `1 / scale` about `ctx.cameraPosition`: it then stands on the real ground at the same angular size, and the runtime's hit areas still match because they are measured from the design eye (helvetica-aqua does this, see its `applyMode`). Scale any physics by the target's world size. Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
 
 A theme is a place. The athlete stands fixed at the origin, facing north: forward is -Z, up is +Y, east is +X (`menuWorldAxes`), and the design camera is at (0, `view.eyeHeight`, 0). A very wide or tall screen sees far to the sides and above and below, and a VR viewer turns all the way round, so the place must make sense in every direction.
 

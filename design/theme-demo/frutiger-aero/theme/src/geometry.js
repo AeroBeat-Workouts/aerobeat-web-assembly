@@ -5,24 +5,6 @@ export function quadXZ(mesh, s) {
   return mesh([-s, 0, s, s, 0, s, s, 0, -s, -s, 0, -s], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
     [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
 }
-/** Unit UV sphere (orb, bubbles and, scaled into an ellipsoid, the pods). */
-export function sphereMesh(mesh, lat = 40, lon = 64) {
-  const p = [], n = [], uv = [], idx = [];
-  for (let i = 0; i <= lat; i++) {
-    const th = i / lat * Math.PI, st = Math.sin(th), ct = Math.cos(th);
-    for (let j = 0; j <= lon; j++) {
-      const ph = j / lon * Math.PI * 2;
-      const x = st * Math.cos(ph), y = ct, z = st * Math.sin(ph);
-      p.push(x, y, z); n.push(x, y, z); uv.push(j / lon, i / lat);
-    }
-  }
-  for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
-    const a = i * (lon + 1) + j, b = a + lon + 1;
-    idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  return mesh(p, n, uv, idx);
-}
-
 /** Tileable data: RG wave slope, B caustic web, A sparkle flecks. Built once from periodic sines. */
 export function makeNoiseTexture(pc, device) {
   const N = 256;

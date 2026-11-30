@@ -33,7 +33,8 @@
  * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => XrPointerHit | null} o.rayToDesign
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
- * @param {() => void} o.onEnd Called when it ends.
+ * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
+ *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
  */
 export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
   const xr = app.xr;
@@ -47,14 +48,44 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
   let space = pc.XRSPACE_LOCALFLOOR;
   const listeners = new Set();
+  let restoreFlat = true;     // false while ending with end({ restoreFlat: false })
+  let flatPending = false;    // the flat view was not restored after such an end
+  /** @type {(() => void)[]} */
+  let afterSelect = [];
+  /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => void>} */
+  const pressListeners = new Set();       // run inside the next XR "select" event (see runAfterSelect)
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
   const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
+  // PlayCanvas drops its input sources when a session ends, but the browser can still deliver a
+  // select/selectend for them afterwards (for example after end({ restoreFlat: false }) inside a
+  // select event). PlayCanvas's own session listener then looks the source up, gets null and throws.
+  // Its listeners are registered before any of ours, so the lookup itself answers an unknown source
+  // with an inert stand-in; our own handlers ignore it.
+  const INERT = /** @type {import("playcanvas").XrInputSource} */ (/** @type {unknown} */ ({ update() {}, fire() {}, _selecting: false }));
+  // (_addInputSource uses the same lookup to skip duplicates, so it keeps the plain one.)
+  const input = /** @type {{_getByInputSource?: (s: unknown) => unknown, _addInputSource?: (s: unknown) => void}} */ (/** @type {unknown} */ (xr?.input));
+  if (input && typeof input._getByInputSource === "function" && typeof input._addInputSource === "function") {
+    const lookup = input._getByInputSource, add = input._addInputSource;
+    input._getByInputSource = (s) => lookup.call(input, s) ?? INERT;
+    input._addInputSource = (s) => { input._getByInputSource = lookup; try { add.call(input, s); } finally { input._getByInputSource = (x) => lookup.call(input, x) ?? INERT; } };
+  }
   const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
-  const onXrEnd = () => { presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); onEnd(); emit(); };
+  const onXrEnd = () => {
+    presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
+  };
+  // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
+  // runAfterSelect runs here, so it may start another XR session or play audio.
+  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => { if (src === INERT || !presenting) return; const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
   /** @param {import("playcanvas").XrInputSource} src */
-  const onSelectStart = (src) => { primary = src; selects++; };
+  const onSelectStart = (src) => {
+    if (src === INERT) return;
+    primary = src; selects++;
+    const ray = rays.get(src);
+    if (ray) for (const fn of pressListeners) fn(ray.o, ray.d);
+  };
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
@@ -85,6 +116,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     xr.on("start", onXrStart);
     xr.on("end", onXrEnd);
     xr.input.on("selectstart", onSelectStart);
+    xr.input.on("select", onSelect);
     xr.input.on("remove", onRemove);
   }
 
@@ -143,13 +175,42 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         start(pc.XRSPACE_LOCALFLOOR, () => start(pc.XRSPACE_LOCAL, fail));
       });
     },
-    /** Leaves VR. @returns {Promise<void>} */
-    exit() {
-      return new Promise((ok) => { if (!presenting) { ok(); return; } xr.end(() => ok()); });
+    /** Leaves VR and returns to the flat design view. @returns {Promise<void>} */
+    exit() { return this.end(); },
+    /**
+     * Ends the VR session. With `restoreFlat: false` the camera is not switched back to the flat
+     * design view (the host takes over, for example gameplay starting its own VR session); a later
+     * `end()` (or `exit()`) restores it. Calling it while not presenting with restoreFlat true
+     * restores a view left unrestored.
+     * @param {{restoreFlat?: boolean}} [options]
+     * @returns {Promise<void>}
+     */
+    end({ restoreFlat: restore = true } = {}) {
+      return new Promise((ok) => {
+        if (!presenting) {
+          if (restore && flatPending) { flatPending = false; onEnd(true); emit(); }
+          ok(); return;
+        }
+        restoreFlat = restore;
+        xr.end(() => ok());
+      });
     },
+    /**
+     * Runs fn inside the next WebXR "select" event while presenting (the trigger or pinch is
+     * released: a user activation, so fn may request a new XR session), else right away.
+     * Pending calls are dropped if the session ends first.
+     * @param {() => void} fn
+     */
+    runAfterSelect(fn) { if (presenting) afterSelect.push(fn); else fn(); },
+    /**
+     * Calls fn with the world ray of a controller or hand when its trigger or pinch is pressed.
+     * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => void} fn
+     */
+    onPress(fn) { pressListeners.add(fn); return () => pressListeners.delete(fn); },
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     destroy() {
+      afterSelect = [];
       if (presenting) xr.end();
       if (supported) {
         xr.off("update", onXrUpdate);
@@ -157,9 +218,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         xr.off("start", onXrStart);
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
+        xr.input.off("select", onSelect);
         xr.input.off("remove", onRemove);
       }
       listeners.clear();
+      pressListeners.clear();
     }
   };
 }

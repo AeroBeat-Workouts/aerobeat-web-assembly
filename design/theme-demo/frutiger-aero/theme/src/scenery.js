@@ -1,5 +1,5 @@
-// Canvas art for the frutiger-aero environment and hero, first painted for the style comp:
-// the hot-air balloon, the terrarium interior and the meadow billboard atlas. Every painter
+// Canvas art for the frutiger-aero environment, first painted for the style comp:
+// the hot-air balloon and the meadow billboard atlas. Every painter
 // reseeds the shared generator, so the art is stable. (The far shore, monorail, cliff and clouds
 // are in the 360-degree sky panorama now, assets/sky/.)
 //
@@ -17,16 +17,15 @@ export const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 /**
  * Card sizes for the items the environment and hero use:
  *  9 balloon: h is the procedural balloon's height in its 76 px reference (scales the balloon)
- * 11 grass: the meadow atlas's grass-tuft cell; 12 terrarium: inside the hero orb (h, base: share of D)
+ * 11 grass: the meadow atlas's grass-tuft cell
  * 18 fish: textured onto the under-water fish quads (len in metres)
  */
 export const CARD_PLACE = {
   9: { h: 76 },
-  12: { h: 0.62, base: 1.02 },
   18: { len: 0.2 },
 };
 /** The card ids the theme uses (other cards in a manifest are not loaded). */
-export const CARD_IDS = ['9', '11', '12', '18'];
+export const CARD_IDS = ['9', '11', '18'];
 /**
  * Per-variant tuning on top of CARD_PLACE, keyed by concept label (e.g. '3b'), for picks whose
  * shape differs from the item's placeholder. Only the keys given change.
@@ -60,79 +59,6 @@ export function paintBalloon() {
     ctx.beginPath(); ctx.moveTo(cx - 13, 86); ctx.lineTo(cx - 6, 98); ctx.moveTo(cx + 13, 86); ctx.lineTo(cx + 6, 98); ctx.stroke();
     ctx.fillStyle = '#9A6A3A'; ctx.beginPath(); ctx.roundRect(cx - 7, 97, 14, 11, 2); ctx.fill();
   }, 1.5);
-}
-/** Terrarium interior: moss mound, soil and pebbles, ferns climbing the glass sides (490 px orb). With a card: the card, standing on the orb's floor. */
-export function plantsCanvas(D, card) {
-  return makeCanvas(D, D, (ctx) => {
-    const r = D / 2;
-    ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.clip();
-    if (card) {
-      const P = placeOf(12, card);
-      drawCard(ctx, card, r, D * P.base, D * P.h);
-      const g = ctx.createRadialGradient(r, r, r * 0.7, r, r, r);
-      g.addColorStop(0, 'rgba(180,240,255,0)'); g.addColorStop(1, 'rgba(180,240,255,0.25)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
-      return;
-    }
-    rseed = 17;
-    // soil and pebbles
-    let g = ctx.createLinearGradient(0, D * 0.86, 0, D); g.addColorStop(0, '#7A5531'); g.addColorStop(1, '#3E2A18');
-    ctx.fillStyle = g; ctx.fillRect(0, D * 0.86, D, D * 0.14);
-    for (let i = 0; i < 60; i++) {
-      const x = rnd() * D, y = D * (0.87 + rnd() * 0.12), rr = 3 + rnd() * 6;
-      ctx.fillStyle = ['#D9CDB5', '#A9AAB2', '#E9E3D3', '#8E8676'][i % 4];
-      ctx.beginPath(); ctx.ellipse(x, y, rr * 1.3, rr, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    // ferns climbing the sides
-    const frond = (x, y, ang, len, curl) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      for (let i = 0; i < 18; i++) {
-        const t = i / 18, px = Math.sin(t * curl) * len * 0.12, py = -t * len, s = (1 - t) * 15 + 3;
-        for (const side of [-1, 1]) {
-          const lg = ctx.createLinearGradient(px, py, px + side * s * 1.6, py - s * 0.4);
-          lg.addColorStop(0, '#2E9A3E'); lg.addColorStop(1, '#8FE064');
-          ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(px + side * s * 0.8, py - s * 0.25, s * 0.9, s * 0.32, side * -0.5, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      ctx.strokeStyle = '#2B7F36'; ctx.lineWidth = 2.4; ctx.beginPath();
-      for (let i = 0; i <= 18; i++) { const t = i / 18; ctx.lineTo(Math.sin(t * curl) * len * 0.12, -t * len); } ctx.stroke();
-      ctx.restore();
-    };
-    frond(D * 0.13, D * 0.86, -0.15, D * 0.50, 1.6); frond(D * 0.20, D * 0.88, 0.10, D * 0.38, -1.2);
-    frond(D * 0.86, D * 0.86, 0.18, D * 0.48, -1.6); frond(D * 0.79, D * 0.88, -0.12, D * 0.34, 1.2);
-    // moss mound
-    const top = (x) => D * 0.80 - 10 * Math.sin(x * 0.04) - 26 * bell(x, D * 0.22, 60) - 30 * bell(x, D * 0.78, 60);
-    ctx.beginPath(); ctx.moveTo(0, D); for (let x = 0; x <= D; x += 4) ctx.lineTo(x, top(x)); ctx.lineTo(D, D); ctx.closePath();
-    g = ctx.createLinearGradient(0, D * 0.72, 0, D * 0.92); g.addColorStop(0, '#93E35F'); g.addColorStop(1, '#2F8F3B');
-    ctx.fillStyle = g; ctx.fill();
-    ctx.save(); ctx.clip();
-    for (let i = 0; i < 260; i++) {
-      const x = rnd() * D, y = top(x) + rnd() * D * 0.16, rr = 1.5 + rnd() * 3;
-      ctx.fillStyle = rnd() < 0.5 ? 'rgba(200,255,150,0.55)' : 'rgba(20,90,30,0.45)';
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-    // tiny daisies on the moss
-    for (const [x, s] of [[D * 0.30, 6], [D * 0.41, 5], [D * 0.62, 6], [D * 0.70, 5], [D * 0.52, 4]]) {
-      const y = top(x) + 6;
-      ctx.fillStyle = '#FFFFFF';
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * s, y + Math.sin(a) * s * 0.6, s * 0.6, s * 0.28, a, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = C.sun; ctx.beginPath(); ctx.arc(x, y, s * 0.45, 0, Math.PI * 2); ctx.fill();
-    }
-    // a soft aqua glow on the inside of the glass
-    g = ctx.createRadialGradient(r, r, r * 0.7, r, r, r);
-    g.addColorStop(0, 'rgba(180,240,255,0)'); g.addColorStop(1, 'rgba(180,240,255,0.25)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
-  }, 1.25);
-}
-/** Only the soft aqua glow on the inside of the terrarium glass (behind the live splat interior). */
-export function glassGlowCanvas(D) {
-  return makeCanvas(D, D, (ctx) => {
-    const r = D / 2;
-    const g = ctx.createRadialGradient(r, r, r * 0.55, r, r, r * 0.965);
-    g.addColorStop(0, 'rgba(180,240,255,0.05)'); g.addColorStop(1, 'rgba(180,240,255,0.30)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.fill();
-  }, 1);
 }
 /** Atlas for billboards on the meadow: daisy, buttercup, mossy rock, grass tuft (256 px cells). A grass card replaces the tuft. */
 export function atlasCanvas(grass) {

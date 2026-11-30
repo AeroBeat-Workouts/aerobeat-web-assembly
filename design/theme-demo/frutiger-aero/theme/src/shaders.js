@@ -5,6 +5,10 @@
 // so the shaders are built once in load().
 import { C, glv } from './palette.js';
 
+/** How many ambient bubbles the glass panels know about (uBub). */
+export const NB = 24;
+/** The panel frost (sRGB): tint at the top and bottom, and how much of it covers the blurred sky. */
+export const PANEL_TOP = '#0552CC', PANEL_BOTTOM = '#065DC4', PANEL_TINT = 0.72;
 const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
 
 /**
@@ -125,91 +129,166 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col, 1.0);
   }`;
 
-  const FS_GLASS = COMMON + `
-  uniform float uProg; uniform float uHead; uniform float uHover; uniform float uFlash; uniform float uBand;
-  uniform float uAlpha; uniform float uLook; uniform float uBase;
-  varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
+
+
+  // A frosted-glass panel (the menu targets; see the concept aerobeat-web-assembly
+  // design/theme-concepts/frutiger-aero-panels). One quad covers the panel plus a margin (its contact
+  // shadow and glow); p = position in design px from the panel centre, y up. The glass shows the
+  // panorama pre-blurred on the CPU (uBlur, sampled along the view ray: no screen-space blur) under a
+  // deep Aero-blue tint, deep enough that white type passes WCAG AA (tools/contrast.mjs); ambient
+  // bubbles behind it show as soft pale arcs (uBub). A gloss over the top, a 1 px rim (brighter on
+  // top, on hover and off-axis), the content (cover art and text, uTex), a light band running
+  // clockwise around the rim as hold progress (uProg; uHead = the bright lap head), and the select
+  // glow (uGlow). uAccent = 1 is the Play gel: a cobalt-to-aqua bar with a glossy lens.
+  const FS_PANEL = COMMON + `
+  uniform sampler2D uBlur; uniform sampler2D uTex;
+  uniform vec2 uSize; uniform float uMargin; uniform float uRadius;
+  uniform float uAlpha, uHover, uProg, uHead, uBand, uGlow, uAccent, uCAlpha, uCOff;
+  uniform vec4 uBub[${NB}];
+  varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormal;
+  float sdRR(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+  // 0..1 position along the rim, clockwise from the top centre (by arc length: the band runs evenly)
+  float perim(vec2 p, vec2 h, float r, out float L){
+    float a = h.x - r, b = h.y - r, Qq = a + 1.5707963 * r + b; L = 4.0 * Qq;
+    vec2 q = abs(p); float sq;
+    if (q.x <= a) sq = q.x;
+    else if (q.y <= b) sq = a + 1.5707963 * r + (b - q.y);
+    else sq = a + r * (1.5707963 - atan(q.y - b, q.x - a));
+    float s;
+    if (p.x >= 0.0) s = p.y >= 0.0 ? sq : 2.0 * Qq - sq;
+    else s = p.y < 0.0 ? 2.0 * Qq + sq : 4.0 * Qq - sq;
+    return s / L;
+  }
   void main(){
-    vec3 N = normalize(vNormal);
-    vec3 V = normalize(uCamPos - vWorld);
-    float ndv = clamp(dot(N, V), 0.0, 1.0);
-    float rim = 1.0 - ndv;
-    float fr = 0.05 + 0.95 * pow(rim, 3.0);
-    vec3 R = reflect(-V, N);
-    vec3 T = normalize(-V - (N - ndv * V) * 1.3);
-    vec3 col; float a; float gloss;
-    if (uLook < 0.5) {                       // terrarium glass
-      col = mix(env(T) * vec3(0.92, 1.0, 1.0), env(R), fr);
-      a = mix(uBase, 1.0, smoothstep(0.25, 0.95, rim));
-      gloss = 0.40;
-    } else if (uLook < 1.5) {                // soap film
-      float th = rim * 2.3 + vLocal.y * 0.55 + sin(vLocal.x * 4.0 + uTime * 0.8) * 0.22 + uTime * 0.06;
-      vec3 film = 0.58 + 0.42 * cos(6.2831 * (th + vec3(0.0, 0.33, 0.67)));
-      film = mix(film, film * film * 1.25, 0.5);
-      col = mix(env(R) * 0.85, film, 0.72);
-      a = mix(uBase, 0.96, smoothstep(0.26, 0.93, rim));
-      gloss = 0.30;
-    } else {                                 // cobalt gel (Play)
-      vec3 deepc = COBALT * 0.62;
-      vec3 lightc = vec3(0.30, 0.78, 1.0);
-      col = mix(lightc, deepc, smoothstep(-0.95, 0.35, vLocal.y));
-      col = mix(col, COBALT * 0.40, smoothstep(0.55, 0.98, rim));
-      col += env(R) * fr * 0.35;
-      a = 0.97;
-      gloss = 0.85;
+    vec2 full = uSize + 2.0 * uMargin;
+    vec2 p = (vUv - 0.5) * full;
+    vec2 h = uSize * 0.5;
+    float d = sdRR(p, h, uRadius);
+    float inside = 1.0 - smoothstep(-0.7, 0.7, d);
+    float ty = clamp(0.5 - p.y / uSize.y, 0.0, 1.0);             // 0 top .. 1 bottom
+    vec3 V = normalize(vWorld - uCamPos);
+    float tFrag = length(vWorld - uCamPos);
+    vec3 bg = texture2D(uBlur, panoUv(V)).rgb;
+    float bub = 0.0;
+    for (int i = 0; i < ${NB}; i++) {
+      vec4 B = uBub[i];
+      if (B.w <= 0.0) continue;
+      vec3 w = B.xyz - uCamPos; float t = dot(w, V);
+      if (t < tFrag + 0.03) continue;
+      float rel = length(w - V * t) / B.w;
+      float soft = 0.16 + 0.05 * (t - tFrag);
+      bub += exp(-pow((rel - 0.93) / soft, 2.0)) * 0.5 + (1.0 - smoothstep(0.7, 1.0, rel)) * 0.12;
     }
-    // the gel highlight: a bright ellipse across the upper half
-    vec2 hq = (vLocal.xy - vec2(0.0, 0.50)) / vec2(0.78, 0.42);
-    float edge = uLook > 1.5 ? 0.90 : 0.62;
-    float hl = (1.0 - smoothstep(edge, 1.0, length(hq))) * mix(0.25, 1.0, smoothstep(0.12, 0.85, vLocal.y)) * step(0.0, vLocal.z);
-    col = mix(col, vec3(1.0), hl * gloss);
-    a = max(a, hl * gloss * 0.85);
+    bg += vec3(0.75, 0.95, 1.0) * min(bub, 1.0) * 0.22;
+    float lum = dot(bg, vec3(0.3, 0.59, 0.11));
+    // the deep Aero-blue frost: bright backdrops (clouds) and grass are pulled further toward the tint
+    vec3 tint = mix(${glv(PANEL_TOP)}, ${glv(PANEL_BOTTOM)}, ty);
+    float green = clamp((bg.g - max(bg.r, bg.b)) * 3.0, 0.0, 1.0);
+    // a clearer border (no type sits within 24 px of the edge): the sky shows through as real glass
+    float edge = smoothstep(-22.0, -4.0, d) * (1.0 - uAccent);
+    vec3 g = mix(bg, tint, clamp(${PANEL_TINT.toFixed(3)} + smoothstep(0.35, 0.95, lum) * 0.30 + green * 0.6 - edge * 0.38, 0.0, 1.0));
+    g += edge * vec3(0.10, 0.16, 0.20);
+    // Aero gloss: a lens over the top of the panel, brightest at the very top (clear of the type)
+    float sheenLine = h.y * 0.62 - (p.x * p.x) / (h.x * h.x) * h.y * 0.10;
+    float sheen = smoothstep(-2.0, 2.0, p.y - sheenLine) * mix(0.03, 0.15, smoothstep(sheenLine, h.y, p.y));
+    sheen += exp(-(h.y - p.y) / 5.0) * 0.12 * (1.0 - uAccent);
+    g += sheen * vec3(0.85, 0.95, 1.0);
+    // Play: the one accent, a cobalt/aqua gel, mostly opaque, glossy top lens and a cyan glow at its foot
+    vec3 top = vec3(0.30, 0.78, 1.0), mid = vec3(0.02, 0.42, 0.95), bot = vec3(0.0, 0.22, 0.72);
+    vec3 gel = ty < 0.5 ? mix(top, mid, ty * 2.0) : mix(mid, bot, (ty - 0.5) * 2.0);
+    gel = mix(gel, bg, 0.06);
+    gel += vec3(0.20, 0.85, 1.0) * smoothstep(0.70, 1.0, ty) * 0.40 * (1.0 - pow(abs(p.x) / h.x, 2.0));
+    float lens = sdRR(p - vec2(0.0, h.y * 0.60), vec2(h.x - 14.0, h.y * 0.30), uRadius * 0.7);
+    gel += (1.0 - smoothstep(-1.0, 1.0, lens)) * mix(0.06, 0.42, smoothstep(h.y * 0.3, h.y * 0.9, p.y));
+    g = mix(g, gel, uAccent);
+    // inner edge light (brighter on hover), then a 1 px rim: brighter on top, on hover and off-axis
+    float fres = 1.0 - abs(dot(V, normalize(vNormal)));
+    g += exp(d / 9.0) * (0.10 + 0.16 * uHover + 0.08 * uAccent) * vec3(0.85, 0.96, 1.0);
+    float rimA = mix(0.32, 0.65, smoothstep(-h.y, h.y, p.y)) + 0.35 * uHover + fres * 0.25;
+    g = mix(g, vec3(1.0), clamp(exp(-pow((d + 0.9) / 0.9, 2.0)) * rimA, 0.0, 1.0));
+    // content: cover art and text (canvas 2D), which can drift and fade while the hero swaps it
+    vec2 cuv = (p + h - vec2(0.0, uCOff)) / uSize;
+    vec4 c = texture2D(uTex, vec2(cuv.x, 1.0 - cuv.y));
+    c.a *= uCAlpha * step(0.0, cuv.y) * step(cuv.y, 1.0);
+    g = mix(g, c.rgb, c.a);
 
-    // progress: a band of sunlight travelling around the glass silhouette
-    float ang = atan(vLocal.x, vLocal.y);
-    float a01 = fract(ang / 6.2831853 + 1.0);
-    float mask = smoothstep(0.30, 0.42, rim) * (1.0 - smoothstep(0.62, 0.80, rim));
-    float on = step(0.0001, uProg) * uBand;
-    float lit = on * (1.0 - smoothstep(uProg - 0.004, uProg + 0.004, a01));
-    float head = on * step(uProg, 0.985) * exp(-sq((a01 - uProg) * 28.0)) * step(a01, uProg + 0.03);
-    float lap = step(0.0001, uHead) * exp(-sq((a01 - uHead) * 14.0));
-    vec3 sunlit = SUNC * 1.08 + col * 0.12;
-    col = mix(col, sunlit, lit * mask);
-    col += SUNC * 0.16 * lit * (1.0 - mask);
-    col += vec3(1.0, 0.98, 0.88) * (head * 1.3 + lap) * mask;
-    col = mix(col, INK, on * (1.0 - lit) * mask * 0.12);              // the track still to fill
-    a = max(a, max(lit * 0.94, on * 0.32) * mask);
-    a = max(a, min(head + lap, 1.0) * mask);
-
-    col += vec3(0.32, 0.36, 0.30) * uHover * smoothstep(0.30, 0.9, rim);
-    a = max(a, uHover * 0.6 * smoothstep(0.5, 0.95, rim));
-    col = mix(col, vec3(1.0, 0.98, 0.9), uFlash * 0.6);
-    float sd = max(dot(R, SUNDIR), 0.0);
-    float spec = pow(sd, 260.0) * 2.4 + pow(sd, 24.0) * 0.16;
-    a *= uAlpha;
-    gl_FragColor = vec4(col * a + vec3(spec) * uAlpha, a);
+    // compose, premultiplied: contact shadow, glass, then light (hold band, select glow)
+    float sd = sdRR(p + vec2(0.0, 16.0), h - 6.0, uRadius);
+    float sh = (1.0 - smoothstep(-uRadius * 0.5, uRadius * 1.3, sd)) * 0.16 * (1.0 - inside);
+    vec4 o = vec4(vec3(0.0, 0.08, 0.26) * sh, sh);
+    float ga = inside * 0.985;
+    o = vec4(g, 1.0) * ga + o * (1.0 - ga);
+    float L; float s = perim(p, h, uRadius, L);
+    float on = step(0.001, uProg) * uBand * (1.0 - smoothstep(uProg - 0.0005, uProg + 0.002, s));
+    float core = exp(-pow((d + 2.0) / 3.2, 2.0));
+    float halo = exp(-max(-(d + 2.0), 0.0) / 3.0 - max(d + 2.0, 0.0) / 12.0);   // sharp inside, soft glow outside
+    float head = exp(-max(uProg - s, 0.0) * L / 60.0) * on * step(uProg, 0.995);
+    float lap = step(0.001, uHead) * exp(-pow((s - uHead) * L / 50.0, 2.0)) * uBand;
+    float track = step(0.001, uProg) * uBand * core * 0.22;
+    float band = on * (core * 1.2 + halo * 0.55) + (head + lap) * (core * 1.2 + halo * 1.3) + track;
+    o.rgb += mix(vec3(0.45, 0.95, 1.0), vec3(1.0), core) * band;
+    o.a = max(o.a, clamp(band, 0.0, 1.0));
+    // select: a soft aqua-white glow around the panel and along its inner edge (never under the type)
+    float glow = uGlow * (exp(-max(d, 0.0) / 24.0) * (1.0 - inside) * 0.85 + inside * exp(d / 5.0) * 0.5);
+    o.rgb += vec3(0.6, 0.97, 1.0) * glow;
+    o.a = max(o.a, clamp(glow, 0.0, 1.0));
+    gl_FragColor = o * uAlpha;
   }`;
 
-  // Reflections on the lagoon only (discarded over grass): a rim of light and the progress band.
-  const FS_REFL = COMMON + `
-  uniform float uProg; uniform float uHover; uniform float uFade; uniform float uAlpha; uniform float uLook; uniform float uFloor;
-  varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
+  // An ambient soap bubble on a camera-facing quad: clear centre, iridescent rim, one specular dot
+  // near the bottom and a soft window highlight (as in the reference). uPopT >= 0 runs the pop tear:
+  // the film opens from the hit point (uPopDir) and the far side stays as a bright crescent that thins
+  // to a sliver (0-60 ms tear, 60-120 ms sliver).
+  const FS_BUBBLE = `
+  uniform float uTime; uniform float uAlpha, uSeed, uPopT; uniform vec2 uPopDir;
+  varying vec2 vUv;
   void main(){
-    float wy = vWorld.y - uFloor;     // below the target's own contact plane (menuPlace floor)
-    if (wy > 0.0 || uAlpha <= 0.0) discard;
-    if (wetSeen(vWorld) < 0.5) discard;
-    float fade = exp(wy / uFade);
-    vec3 N = normalize(vNormal);
-    vec3 V = normalize(uCamPos - vWorld);
-    float rim = 1.0 - abs(dot(N, V));
-    float ang = atan(vLocal.x, vLocal.y);
-    float a01 = fract(ang / 6.2831853 + 1.0);
-    float lit = step(0.0001, uProg) * (1.0 - step(uProg, a01));
-    float band = smoothstep(0.3, 0.5, rim);
-    vec3 film = 0.6 + 0.4 * cos(6.2831 * (rim * 2.0 + vec3(0.0, 0.33, 0.67)));
-    vec3 col = mix(mix(vec3(0.85, 0.98, 1.0), film, uLook), SUNC, lit * band);
-    float a = (smoothstep(0.2, 0.95, rim) * (0.55 + 0.35 * uHover) + lit * band * 0.28) * 0.40 * fade * uAlpha;
-    gl_FragColor = vec4(col * a, a);
+    vec2 q = (vUv - 0.5) * 2.0 * 1.12; float r = length(q);
+    if (r > 1.06) discard;
+    float disc = 1.0 - smoothstep(0.985, 1.0, r);
+    float ang = atan(q.y, q.x);
+    float hue = uSeed + ang * 0.16 + r * 1.3 + uTime * 0.05 + q.y * 0.5;
+    vec3 iri = 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.33, 0.67)));
+    iri = mix(vec3(0.72, 0.97, 1.0), iri, 0.42);
+    iri = mix(iri, vec3(0.55, 1.0, 0.75), smoothstep(0.2, 1.0, (q.x - q.y) * 0.6) * 0.35);
+    float film = mix(0.035, 0.5, pow(r, 7.0));
+    float rim = exp(-pow((r - 0.955) / 0.035, 2.0)) * 0.55;
+    float win = smoothstep(0.55, 0.75, r) * (1.0 - smoothstep(0.82, 0.93, r)) * smoothstep(0.55, 0.95, dot(normalize(q), normalize(vec2(-0.7, 0.7))));
+    float spec = exp(-pow(length(q - vec2(0.2, -0.66)) / 0.06, 2.0));
+    vec3 col = iri * (film + rim) + vec3(1.0) * (win * 0.32 + spec * 1.1);
+    float a = clamp(film * 0.9 + rim + win * 0.3 + spec, 0.0, 1.0);
+    if (uPopT >= 0.0) {
+      float k = clamp(uPopT / 0.06, 0.0, 1.0);
+      float cut = 0.4 + k * 2.2;
+      float from = acos(clamp(dot(q / max(r, 1e-4), uPopDir), -1.0, 1.0));
+      float keep = smoothstep(cut - 0.08, cut + 0.08, from);
+      float edge = exp(-pow((from - cut) / 0.22, 2.0));
+      float thin = 1.0 - clamp((uPopT - 0.06) / 0.06, 0.0, 1.0);
+      float band = exp(-pow((r - 0.93) / (0.05 + 0.07 * thin), 2.0));
+      float shell = mix(band, 1.0, 0.25 * (1.0 - k));
+      col = (iri * (0.5 + rim) * shell + vec3(1.0) * (edge * band * 1.2 + spec)) * keep * thin;
+      a = clamp(shell * (0.45 + rim) + edge * band, 0.0, 1.0) * keep * thin;
+      if (uPopT > 0.12) discard;
+    }
+    gl_FragColor = vec4(col, a) * disc * uAlpha;
+  }`;
+  // A pop droplet (cyan, lime or white, white core) and the faint expanding ring.
+  const FS_DROP = `
+  uniform float uAlpha; uniform vec3 uColor;
+  varying vec2 vUv;
+  void main(){
+    float r = length(vUv - 0.5) * 2.0; if (r > 1.0) discard;
+    float a = (1.0 - smoothstep(0.35, 1.0, r)) * uAlpha;
+    vec3 c = mix(uColor, vec3(1.0), 1.0 - smoothstep(0.0, 0.5, r));
+    gl_FragColor = vec4(c * a, a);
+  }`;
+  const FS_RING = `
+  uniform float uAlpha;
+  varying vec2 vUv;
+  void main(){
+    float r = length(vUv - 0.5) * 2.0;
+    float a = exp(-pow((r - 0.9) / 0.025, 2.0)) * uAlpha;
+    gl_FragColor = vec4(vec3(1.0) * a, a);
   }`;
 
   const FS_TEX = `
@@ -306,17 +385,6 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a * 0.55, a * 0.55);
   }`;
 
-  const FS_SHADOW = COMMON + `
-  uniform float uAlpha;
-  varying vec3 vLocal; varying vec3 vWorld;
-  void main(){
-    float d = length(vLocal.xz);
-    if (d > 1.0) discard;
-    float onGrass = 1.0 - step(0.5, wetSeen(vWorld));
-    float a = (1.0 - smoothstep(0.10, 1.0, d)) * uAlpha * mix(0.22, 0.55, onGrass);
-    vec3 col = mix(vec3(0.02, 0.30, 0.38), vec3(0.04, 0.22, 0.06), onGrass);
-    gl_FragColor = vec4(col * a, a);
-  }`;
 
   const FS_RIPPLE = `
   uniform float uW; uniform float uAlpha;
@@ -329,34 +397,7 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(vec3(1.0) * ring * a * 0.9, ring * 0.7 * a);
   }`;
 
-  // A four-point sparkle star with a soft core.
-  const FS_STAR = `
-  uniform float uAlpha; uniform float uWarm;
-  varying vec2 vUv;
-  void main(){
-    vec2 q = vUv * 2.0 - 1.0;
-    float s = exp(-abs(q.x) * 16.0) * exp(-abs(q.y) * 2.2) + exp(-abs(q.y) * 16.0) * exp(-abs(q.x) * 2.2);
-    s += exp(-dot(q, q) * 22.0) * 1.2;
-    float a = clamp(s, 0.0, 1.0) * uAlpha;
-    vec3 col = mix(vec3(0.9, 1.0, 1.0), vec3(1.0, 0.94, 0.70), uWarm);
-    gl_FragColor = vec4(col * a, a);
-  }`;
 
-  // Small background soap bubbles: rainbow rim, window highlight, otherwise clear.
-  const FS_DECOB = `
-  uniform float uAlpha; uniform float uTime; uniform float uSeed;
-  varying vec2 vUv;
-  void main(){
-    vec2 q = vUv * 2.0 - 1.0;
-    float d = length(q);
-    if (d > 1.0) discard;
-    float rim = smoothstep(0.62, 0.96, d) * (1.0 - smoothstep(0.96, 1.0, d));
-    vec3 film = 0.6 + 0.4 * cos(6.2831 * (atan(q.y, q.x) * 0.16 + d * 1.6 + uTime * 0.1 + uSeed + vec3(0.0, 0.33, 0.67)));
-    float hl = 1.0 - smoothstep(0.0, 0.22, length((q - vec2(-0.38, 0.42)) * vec2(1.0, 1.6)));
-    float a = (rim * 0.65 + hl * 0.85 + 0.03) * uAlpha;
-    vec3 col = mix(film, vec3(1.0), hl);
-    gl_FragColor = vec4(col * a, a);
-  }`;
 
   const FS_WRIST = COMMON + `
   uniform float uActive; uniform float uAlpha; uniform float uRim;
@@ -384,5 +425,5 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
+  return { VS, FS_BG, FS_PANEL, FS_BUBBLE, FS_DROP, FS_RING, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_FISH, FS_FISHTEX, FS_RIPPLE, FS_WRIST };
 }
