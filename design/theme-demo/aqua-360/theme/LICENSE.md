@@ -19,3 +19,4 @@ Everything else is procedural and built in code: torus and sphere meshes, the wa
 
 - Playlist names, song names and covers are content supplied by the game at runtime (the demo uses the prototype BeatSaver playlists from `aerobeat-web-assembly/design/hand-ui/assets`).
 - PlayCanvas (MIT) is a development dependency; the menu runtime passes it to the theme.
+- `iwer` (Immersive Web Emulation Runtime, Meta, MIT) is a test-only development dependency used by `tools/xr.mjs` to emulate a Quest 3; it is injected into the test page and never shipped.

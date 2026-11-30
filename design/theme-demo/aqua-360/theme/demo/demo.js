@@ -21,6 +21,16 @@ const menu = await createMenu({
 });
 // Enter VR (shown only where immersive VR is available, e.g. the Quest browser over HTTPS).
 mountVrButton(menu);
+// "Use camera" (webcam wrists from the real AeroBeat CV service), only in review copies made with
+// tools/review-copy.mjs --camera, which add the MediaPipe files and this meta tag.
+const mediapipe = document.querySelector('meta[name="aerobeat-mediapipe"]')?.content;
+if (mediapipe) {
+  const { mountCameraButton } = await import('@aerobeat/menu/webcam');
+  const at = (f) => new URL(mediapipe + f, location.href).href;
+  window.__camera = mountCameraButton(menu, {
+    modelUrl: at('pose_landmarker_lite.task'), wasmRootUrl: at('wasm'), tasksVisionScriptUrl: at('vision_bundle.js'),
+  });
+}
 // Hooks for the probes in tools/ (alignment, flow, capture, xr).
 window.__menu = menu;
 window.__hands = menu.hands;

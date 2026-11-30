@@ -38,3 +38,4 @@ public/models/
 design/attract-flow/vendor/mediapipe/*.task
 design/attract-flow/vendor/mediapipe/*.wasm
 design/attract-flow/vendor/mediapipe/*.txt
+design/theme-demo/*/lib/mediapipe/
