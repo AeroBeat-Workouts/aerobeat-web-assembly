@@ -154,3 +154,50 @@ test("headset becomes the nose anchor for obstacles", () => {
   assert.equal(isGameplayEvidenceSnapshot(frame.input.latestEvidence), true);
   assert.ok(nose && Math.abs(nose.x - 0.5) < 1e-9 && Math.abs(nose.y - (2.5 - 1.625) / 3) < 1e-9, JSON.stringify(nose));
 });
+
+// VR slice 4: camera-free XR Play scores the real 3D saber/glove at measured depth.
+function playXr(mode, event, grips) {
+  const coordinator = createAeroGameplaySessionCoordinator({ sessionId: `xr-play-${mode}-${event.eventId}`, instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
+  const selectedVariant = variant(mode);
+  coordinator.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: [`source-${event.eventId}`], ...event }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, ...(mode === "flow" ? { flowColliderSettings: defaultFlowColliderSettings } : { boxingColliderSettings: defaultBoxingColliderSettings }) });
+  coordinator.setLeaseSnapshot(AUDIO_ONLY_LEASE);
+  coordinator.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
+  let frameSequence = 0; let wallMs = WALL_OFFSET_MS + 10;
+  const step = (songMs, playing) => {
+    wallMs += FRAME_MS; const frameTimeMs = wallMs;
+    const frame = xrEquipmentFrame({ mode, grips: grips(songMs), depth: true, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++frameSequence, timestampMs: frameTimeMs, sourceIdentity: "xr-play:1", calibrationId: "xr-play-calibration:1" } });
+    coordinator.advance({ timestampMs: frameTimeMs, clock: { contextTimeSeconds: frameTimeMs / 1000, positionSeconds: songMs / 1000, playing }, input: frame.input, equipmentPoses: frame.equipmentPoses, lease: AUDIO_ONLY_LEASE });
+    return coordinator.getSnapshot().session.state;
+  };
+  step(0, false);
+  assert.equal(coordinator.getSnapshot().session.state, "calibrating");
+  coordinator.requestStart(wallMs + 1); wallMs += 1;
+  for (let i = 0; i < 20 && coordinator.getSnapshot().session.state !== "playing"; i += 1) step(0, false);
+  assert.equal(coordinator.getSnapshot().session.state, "playing", "XR Play reaches playing after its countdown");
+  for (let songMs = 500; songMs <= 2100; songMs += FRAME_MS) step(songMs, true);
+  const result = { judgements: coordinator.getJudgements().map((entry) => ({ eventId: entry.eventId, result: entry.result })), offsets: coordinator.getJudgements().map((entry) => entry.timingOffsetMs), partitions: coordinator.getSnapshot().scorePartitions.map((p) => p.partitionId) };
+  coordinator.destroy();
+  return result;
+}
+/** Left saber swings down through column 1 at `forwardM` in front of the body (blade pitched down the swing). */
+const flowSwingAt = (forwardM) => (songMs) => { const p = (songMs - 880) / 240; return { left: { position: metres(1, lerp(2.2, -0.2, p), forwardM), orientation: pitch(lerp(110, 30, p)) }, right: { position: metres(3.4, -0.4, 0.2), orientation: pitch(-60) } }; };
+/** Left glove punches straight at column 1 / row 1, reaching `reachM` in front of the body at the beat. */
+const punchTo = (reachM) => (songMs) => { const out = songMs < 990 ? (songMs - 900) / 90 : songMs < 1060 ? 1 : 1 - (songMs - 1060) / 90; return { left: { position: metres(lerp(1.4, 1, out), lerp(-0.4, 1, out), lerp(0.15, reachM, out)), orientation: IDENTITY }, right: { position: metres(1.6, 0.2, 0.2), orientation: IDENTITY } }; };
+
+test("VR Play (input xr): a saber swing at the hit plane scores in 3D, into an XR partition", () => {
+  const { judgements, partitions } = playXr("flow", FLOW_NOTE, flowSwingAt(0.45));
+  assert.deepEqual(judgements, [{ eventId: "flow-down", result: "hit" }]);
+  assert.ok(partitions.length === 1 && partitions[0].endsWith("|input:xr"), partitions.join());
+});
+test("VR Play: the same swing 1.4 m behind the hit plane misses (depth counts, unlike the flattened webcam test)", () => {
+  assert.deepEqual(playXr("flow", FLOW_NOTE, flowSwingAt(-0.95)).judgements.map((entry) => entry.result), ["miss"]);
+});
+/** Left glove simply held in the lane at `forwardM` (no punch). */
+const heldAt = (forwardM) => () => ({ left: { position: metres(1, 1, forwardM), orientation: IDENTITY }, right: { position: metres(1.6, -0.4, 0.2), orientation: IDENTITY } });
+test("VR Play: reach counts - a punch reaching the hit plane meets the target on the beat; a glove held back meets it late", () => {
+  const reached = playXr("boxing", PUNCH, punchTo(0.6)), heldBack = playXr("boxing", PUNCH, heldAt(-0.3));
+  assert.deepEqual(reached.judgements.map((entry) => entry.result), ["hit"]);
+  assert.ok(Math.abs(reached.offsets[0]) < 120, `reaching punch is on time: ${reached.offsets[0]} ms`);
+  assert.deepEqual(heldBack.judgements.map((entry) => entry.result), ["hit"], "the target keeps flying toward the athlete and meets the glove");
+  assert.ok(heldBack.offsets[0] > 200, `glove 30 cm behind the body meets it ${heldBack.offsets[0]} ms late (depth is real)`);
+});

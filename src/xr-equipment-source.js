@@ -134,6 +134,7 @@ function judgeGrip(mode, grip, calibration) {
  *   configIdentity: import("@aerobeat/web-contracts").AeroEquipmentConfigIdentity,
  *   scale?: number,
  *   head?: unknown,
+ *   depth?: boolean,
  *   readiness?: "countdown"|"ready"
  * }>} options
  */
@@ -164,7 +165,9 @@ export function xrEquipmentFrame(options) {
     mode,
     // The unchanged judge requires Z = 0 and an anchor equal to the measured
     // wrist; real reach depth (xrPointToJudge z) is a later rules slice.
-    anchor: { x: anchors[index].x * 4 - 0.5, y: 2.5 - anchors[index].y * 3, z: 0 },
+    // VR rules (Play with input "xr") score the measured depth: punch reach and
+    // the 3D saber count. Webcam-style rules keep the anchor on the hit plane.
+    anchor: { x: anchors[index].x * 4 - 0.5, y: 2.5 - anchors[index].y * 3, z: options.depth === true ? Math.max(-4, Math.min(4, hands[index].point.z)) : 0 },
     scale,
     orientation,
     geometryIdentity: mode === "flow" ? saberCapsuleGeometry.identity : gloveObbGeometry.identity,

@@ -2437,7 +2437,7 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frame = xrEquipmentFrame({ mode, grips, head, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity });
+    const frame = xrEquipmentFrame({ mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity });
     if (presentation.playCalibrationId === null) {
       this.xrEquipment = frame ? { frame, renderPoses: xrRenderEquipmentPoses(frame), scored: false } : null;
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
