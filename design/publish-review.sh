@@ -15,13 +15,14 @@ node theme-demo/mediapipe-assets.mjs >/dev/null
 
 "$AWS" "${P[@]}" s3 sync theme-demo "$B/theme-demo" --delete --cache-control no-cache --exclude "*-shots/*" --exclude "*probe*.mjs" --exclude "mediapipe-assets.mjs"
 "$AWS" "${P[@]}" s3 sync hand-ui/assets "$B/hand-ui/assets" --delete --cache-control no-cache
+"$AWS" "${P[@]}" s3 sync vr-visual-test "$B/vr-visual-test" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 cp index.html "$B/index.html" --cache-control no-cache
 
 # S3 guesses these content types wrong; wasm streaming refuses the wrong type.
 for e in wasm:application/wasm task:application/octet-stream glb:model/gltf-binary ply:application/octet-stream; do
-  find theme-demo -name "*.${e%%:*}" -printf '%P\n' | while read -r f; do
-    "$AWS" "${P[@]}" s3 cp "$B/theme-demo/$f" "$B/theme-demo/$f" --content-type "${e#*:}" --metadata-directive REPLACE --cache-control no-cache >/dev/null
-  done
+  for d in theme-demo vr-visual-test; do find "$d" -name "*.${e%%:*}" -printf '%P\n' | while read -r f; do
+    "$AWS" "${P[@]}" s3 cp "$B/$d/$f" "$B/$d/$f" --content-type "${e#*:}" --metadata-directive REPLACE --cache-control no-cache >/dev/null
+  done; done
 done
 
 "$AWS" "${P[@]}" cloudfront create-invalidation --distribution-id "$DIST" --paths "/review/*" >/dev/null

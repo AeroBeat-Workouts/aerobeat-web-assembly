@@ -271,3 +271,58 @@ No sibling repo changed. `npm run check` passed.
 - One `runDisplayFrame` per `XRFrame`, with frame-callback time as `timestampMs`, not `predictedDisplayTime`.
 - Use a `local-floor` reference space.
 - The gameplay graph is created with `reprojectEquipmentPose: xrIdentityEquipmentProjector` while XR is the source.
+
+## Slices 1 and 2 status (2026-11-30, VR Task Lead) — done in the emulator, headset review pending
+
+Beads `aerobeat-web-assembly-m5ix.2` (slice 1) and `m5ix.3` (slice 2).
+Commits: renderer `eed6288`; assembly `58d681f`, `ffbee2e` and `c96323a`, plus the review page commit.
+
+**Slice 1: renderer VR mode** (`aerobeat-web-renderer/src/renderer-facade.js`)
+- `startXrPresentation({rig, onFrame, onEnd})` hands the frame loop to PlayCanvas: the session's `requestAnimationFrame` drives it.
+  - `onFrame` runs once per XRFrame, before the render.
+  - Render calls made inside it only stage the scene; they do not tick the app.
+- The camera sits under a rig entity: world = position + R_y(yaw) · (metres × scale).
+- Reference space is `local-floor`, with `local` as a fallback.
+- Suspended while presenting: nose parallax, the fixed camera pose, the responsive field of view and manual canvas sizing. The clear colour is opaque.
+- `endXrPresentation()` restores the flat camera, the canvas size and window-driven ticking.
+- New: `getXrGripPoses()`, `getXrViewerPose()` and `pulseXrHaptics(hand, intensity, ms)`.
+
+**Assembly** (`src/index.js`, `src/xr-equipment-source.js`)
+- An Enter VR button appears only in Visual Test, and only where immersive VR is available.
+- While presenting, the window loop stops. `runDisplayFrame` runs once per XRFrame, stamped with frame-callback time.
+- `xrRendererRig(calibration)` puts the world at 1/cellMetres: 2.5 WU per metre by default.
+- On the first headset pose the view recentres with `xrCalibrationFromHead`: shoulders 25 cm below the eyes, facing the head's yaw.
+
+**Slice 2: controllers**
+- Live grip poses feed `xrEquipmentFrame`, which replaces the pointer source in the Visual Test production path.
+- Gameplay uses `xrIdentityEquipmentProjector`, so the real controller rotation is interpolated between samples.
+- Equipment renders at the measured depth (`xrRenderEquipmentPoses`). Scoring still uses Z = 0 until slice 4.
+- Automatic feedback turns off while presenting and is restored on exit.
+- The hand that scored a hit gets a 60 ms haptic pulse (1.0 for great, 0.7 otherwise).
+
+**Proof**
+- `scripts/validate-vr-visual-test-browser.js` runs IWER's emulated Quest 3 on the real `<aero-game>` page. It checks Flow by default and Boxing with `AEROBEAT_VR_MODE=boxing`.
+- Passing checks:
+  - Enter VR starts a `local-floor` session.
+  - The XR session drives the frames.
+  - The rig scale is 2.5.
+  - The head sits 25 cm above row 1, and the hit plane is 45 cm ahead.
+  - Head tracking turns the view.
+  - Both sabers and both gloves follow the grips.
+  - A controller swing scores a real Flow hit, and a straight punch scores a real Boxing hit.
+  - The haptic pulse fires on the hitting hand.
+  - Exit VR restores the flat camera, canvas size and window loop.
+  - No page errors.
+- `npm run check` and `npm run test:unit` pass: 10 XR unit tests, including the rig mapping, the head recentre and render depth.
+- Renderer `npm run check` passes.
+- Screenshots go to `.tmp/vr-shots/`.
+
+**Review page:** `design/vr-visual-test/` is a static friend-game build with `--base ./`, built from a clean worktree of HEAD. MediaPipe is dropped because Test needs no camera. It is published by `design/publish-review.sh` and linked from `design/index.html`.
+
+To use it on the Quest: Music → BeatSaver → import a song → Test → Enter VR.
+
+**Known gaps:**
+- Still deferred to slice 4: forward-held sabers are judged flattened, and Boxing reach depth is ignored.
+- The DOM HUD is invisible in VR.
+- No real-headset run yet. Quest performance has not been measured.
+- Controller loss shows no equipment. Scoring keeps the last valid pair, as webcam freeze does.
