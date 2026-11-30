@@ -99,7 +99,7 @@ try {
     await sleep(300);
     const eq = await game.evaluate((element) => ({ poses: element.currentEquipmentPoses.map((p) => ({ role: p.role, mode: p.mode, x: +p.anchor.x.toFixed(3), y: +p.anchor.y.toFixed(3) })), staged: element.graph.renderer.describe().equipment }));
     const L = eq.poses.find((p) => p.role === 'left_wrist'), R = eq.poses.find((p) => p.role === 'right_wrist');
-    ok(Boolean(L && R) && Math.abs(L.x - 1) < 0.02 && Math.abs(R.x - 2) < 0.02 && Math.abs(L.y - 1) < 0.02, 'both sabers follow the controller grips (judge columns 1 and 2, row 1)', JSON.stringify(eq.poses));
+    ok(Boolean(L && R) && Math.abs(L.x - 1) < 0.06 && Math.abs(R.x - 2) < 0.06 && Math.abs(L.y - 1) < 0.06 && Math.abs(R.y - 1) < 0.06, "both sabers follow the controller grips (judge columns 1 and 2, row 1; within 2.4 cm grip-space offset)", JSON.stringify(eq.poses));
     ok(eq.staged.instanceCount === 2 && eq.staged.modes.every((m) => m.endsWith(':flow')), 'two Flow sabers staged in VR', JSON.stringify(eq.staged.modes));
     await shot('vr-4-sabers.png');
     // Swing the left saber down through the 6 s note (column 1, row 1) and check a real scored hit + haptics.

@@ -70,7 +70,7 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
-import { createXrCalibration, xrCalibrationFromHead, xrRendererRig } from "./xr-equipment-source.js";
+import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrRendererRig } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -182,8 +182,10 @@ export class AeroGame extends HTMLElement {
     this.unsubscribe = [];
     this.frameTimer = 0;
     this.frameLoop = null;
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean}|null} */
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean}|null} */
     this.xrPresentation = null;
+    /** Latest controller frame while presenting (slice 2). @type {{frame:ReturnType<typeof xrEquipmentFrame>,renderPoses:ReadonlyArray<unknown>}|null} */
+    this.xrEquipment = null;
     /** @type {HTMLButtonElement|null} */
     this.vrButton = null;
     this.visibilityGeneration = 0;
@@ -2168,7 +2170,7 @@ export class AeroGame extends HTMLElement {
         const awaitingAudioFreeze = ["calibrating", "paused_tracking", "countdown"].includes(beforeAdvance.state) && (this.audioSyncPending || !audioClockAlignedWithGameplay(beforeAdvance, audioClock));
         let frameEquipmentPoses = null;
         if (!awaitingAudioStart && !awaitingAudioFreeze) {
-          const sampledTestFrame = visualTest ? this.visualTestProductionFrame(beforeAdvance, audioClock, frameNow) : null;
+          const sampledTestFrame = visualTest ? (this.xrPresentation ? this.xrTestProductionFrame(graph, beforeAdvance, audioClock, frameNow) : this.visualTestProductionFrame(beforeAdvance, audioClock, frameNow)) : null;
           // Sampling affects the visible Test webcam even when feedback is synthetic.
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
@@ -2191,11 +2193,14 @@ export class AeroGame extends HTMLElement {
           // Equipment resolution above updates the current shoulder pivots.
           // Reuse the pure Flow field only inside this synchronous advance;
           // never carry a projected orientation into the next frame or run.
-          this.scoringFrameEquipmentProjector = createFrameSplineEquipmentProjector(this.equipmentConfig,
+          // XR keeps the real controller rotation between samples (slerp), never the webcam angle field.
+          this.scoringFrameEquipmentProjector = visualTest && this.xrPresentation ? xrIdentityEquipmentProjector : createFrameSplineEquipmentProjector(this.equipmentConfig,
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
+          const judgementsBefore = this.xrPresentation ? graph.gameplay.getJudgements().length : 0;
           try {
             graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
+          if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
           if (!visualTest) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
@@ -2268,8 +2273,10 @@ export class AeroGame extends HTMLElement {
   async enterVr() {
     const graph = this.graph; if (!graph || this.xrPresentation || !this.vrEligible() || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
-    const presentation = { generation, calibration: createXrCalibration(), recentred: false };
+    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled };
     this.xrPresentation = presentation;
+    // Controllers score for real in VR: automatic feedback off (restored on exit).
+    if (this.testAutomaticFeedbackEnabled !== false) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = false; }
     const windowLoopActive = this.frameTimer !== 0;
     try {
       await graph.renderer.startXrPresentation({
@@ -2277,6 +2284,9 @@ export class AeroGame extends HTMLElement {
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
           if (this.xrPresentation === presentation) this.xrPresentation = null;
+          this.xrEquipment = null;
+          if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
+          if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
           if (this.isCurrent(generation, graph) && running && !document.hidden) this.startFrameLoop();
@@ -2285,11 +2295,45 @@ export class AeroGame extends HTMLElement {
       });
       // The window loop yields to the XR session; frameTimer keeps meaning "gameplay frames are running".
       const loop = this.frameLoop; this.frameLoop = null; loop?.stop(); this.frameTimer = windowLoopActive ? 1 : 0;
-    } catch (error) { if (this.xrPresentation === presentation) this.xrPresentation = null; throw error; }
+    } catch (error) { if (this.xrPresentation === presentation) { this.xrPresentation = null; this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; } throw error; }
     finally { this.syncVrButton(); }
   }
 
   exitVr() { return typeof this.graph?.renderer.endXrPresentation === "function" ? this.graph.renderer.endXrPresentation() : Promise.resolve(); }
+
+  /**
+   * Visual Test production frame from live controller grips (slice 2): the same
+   * {timestampMs,input,interaction,preview} shape as the pointer path, stamped
+   * at the XR frame-callback time.
+   */
+  xrTestProductionFrame(graph, session, audioClock, frameNow) {
+    const presentation = this.xrPresentation;
+    const mode = this.equipmentModeForSession(session);
+    const active = presentation && session?.purpose === "visual_test" && session?.state === "playing" && audioClock?.playing === true && mode !== null && this.equipmentConfigIdentity !== null && !this.menuOpen;
+    if (!active) { this.xrEquipment = null; return null; }
+    if (this.visualTestInteractionActivationMs === null) this.visualTestInteractionActivationMs = Number.isFinite(audioClock.positionMs) ? Number(audioClock.positionMs) : Number(audioClock.positionSeconds) * 1000;
+    const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
+    const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
+    const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
+    const frame = xrEquipmentFrame({ mode, grips: graph.renderer.getXrGripPoses(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
+    if (!frame) { this.xrEquipment = null; return null; }
+    this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
+    this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame) };
+    const interaction = Object.freeze({ schema:"aerobeat/visual_test_interaction", version:1, mode:"production_judgement", epoch:this.visualTestInteractionEpoch, activationTimelineMs:this.visualTestInteractionActivationMs });
+    return Object.freeze({ timestampMs, input: frame.input, interaction, preview: null });
+  }
+
+  /** Haptic pulse on the hand that scored each new hit this frame. */
+  pulseXrHits(graph, judgementsBefore) {
+    const judgements = graph.gameplay.getJudgements();
+    for (let index = judgementsBefore; index < judgements.length; index += 1) {
+      const judgement = judgements[index];
+      if (judgement.shadow || judgement.result === "miss" || judgement.result === "ignored") continue;
+      const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
+      const hand = event?.authoredBeat?.hand;
+      for (const side of hand === "left" || hand === "right" ? [hand] : ["left", "right"]) graph.renderer.pulseXrHaptics(side, judgement.result === "great" ? 1 : 0.7, 60);
+    }
+  }
 
   /** One display frame per XRFrame (frame-callback time, never predictedDisplayTime). */
   runXrFrame(graph, presentation) {
@@ -2646,6 +2690,7 @@ export class AeroGame extends HTMLElement {
 
   resolveEquipmentPoses(graph, session, equipmentInput, frame) {
     if (this.recordedTestPlayback && session?.purpose === "visual_test") return this.recordedTestFrame?.equipmentPoses ?? Object.freeze([]);
+    if (this.xrPresentation && session?.purpose === "visual_test") return this.xrEquipment?.frame?.equipmentPoses ?? Object.freeze([]);
     const equipmentMode = this.equipmentModeForSession(session);
     if (equipmentMode === null || this.equipmentConfigIdentity === null) return Object.freeze([]);
     const visualTest = session?.purpose === "visual_test";
@@ -2721,7 +2766,8 @@ export class AeroGame extends HTMLElement {
       frame.kneePreviewJoints=TEST_KNEE_PREVIEW_JOINTS;
     }
     const fallbackInput = this.recordedTestPlayback ? this.recordedTestFrame?.input : visualTest ? (session?.state === "playing" && this.testWebcamFps > 0 && this.sampledTestEquipmentPreview ? this.sampledTestEquipmentPreview : testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : graph.input.getSnapshot();
-    const resolved = equipmentOverride ?? this.resolveEquipmentPoses(graph, session, fallbackInput, frame);
+    const xrRender = visualTest && this.xrPresentation && this.xrEquipment?.renderPoses.length === 2 ? this.xrEquipment.renderPoses : null;
+    const resolved = xrRender ?? equipmentOverride ?? this.resolveEquipmentPoses(graph, session, fallbackInput, frame);
     const equipment = visualTest && !this.testEquipmentVisible ? Object.freeze([]) : resolved;
     this.currentEquipmentPoses = resolved;
     // Do not make measured wrist bomb visualization depend on equipment meshes.
