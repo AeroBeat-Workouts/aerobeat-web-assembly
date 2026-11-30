@@ -18,7 +18,10 @@ function emitter() {
 }
 
 function fakeXr() {
-  const input = Object.assign(emitter(), { inputSources: [] });
+  /** @type {{inputSource: unknown}[]} */
+  const sources = [];
+  const input = Object.assign(emitter(), { inputSources: sources, _getByInputSource: (/** @type {unknown} */ s) => sources.find((x) => x.inputSource === s) ?? null,
+    _addInputSource(/** @type {unknown} */ s) { if (!input._getByInputSource(s)) sources.push({ inputSource: s }); } });
   const session = new EventTarget();
   const xr = Object.assign(emitter(), {
     supported: true, input, session,
@@ -73,20 +76,18 @@ test("runAfterSelect runs inside the next XR select event while presenting, else
   assert.deepEqual(log, ["flat", "vr"], "dropped when the session ends first");
 });
 
-test("a select or selectend delivered after the session ended never reaches PlayCanvas", () => {
-  const { xr, api, session } = fakeXr();
+test("a select or selectend for a source PlayCanvas no longer knows does not throw", () => {
+  const { xr, api } = fakeXr();
   xr.fire("start");
+  // PlayCanvas's own session handler: look the source up, update it, fire it on xr.input
+  const lookup = /** @type {{_getByInputSource: (s: unknown) => {update: (f: unknown) => void, fire: (n: string) => void}}} */ (/** @type {unknown} */ (xr.input))._getByInputSource;
+  const pcHandler = (/** @type {unknown} */ src) => { const s = lookup(src); s.update({}); s.fire("selectend"); xr.input.fire("select", s, {}); };
   /** @type {string[]} */
-  const seen = [];
-  session.addEventListener("selectend", () => seen.push("playcanvas"));   // PlayCanvas's own handler
-  const live = { inputSource: {} };
-  /** @type {{inputSource: unknown}[]} */ (/** @type {unknown} */ (xr.input.inputSources)).push(live);
-  const evt = (/** @type {unknown} */ src) => Object.assign(new Event("selectend"), { inputSource: src });
-  session.dispatchEvent(evt(live.inputSource));
-  assert.deepEqual(seen, ["playcanvas"], "a known source passes");
-  session.dispatchEvent(evt({}));
-  assert.deepEqual(seen, ["playcanvas"], "an unknown source is stopped");
+  const log = [];
+  api.runAfterSelect(() => log.push("ran"));
   api.end({ restoreFlat: false });
-  session.dispatchEvent(evt(live.inputSource));
-  assert.deepEqual(seen, ["playcanvas"], "nothing passes once the session has ended");
+  assert.doesNotThrow(() => pcHandler({}), "an unknown source after the session ended is inert");
+  assert.deepEqual(log, [], "and runs nothing");
+  xr.input._addInputSource({});
+  assert.equal(xr.input.inputSources.length, 1, "new input sources are still added");
 });
