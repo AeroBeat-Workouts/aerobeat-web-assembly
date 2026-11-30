@@ -22,6 +22,14 @@ import { prepareMenuContent } from "./content.js";
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTargetRole} MenuTargetRole */
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuThemeContext} MenuThemeContext */
 /** @typedef {import("./content.js").MenuContentData} MenuContentData */
+/**
+ * What Play started, passed to `createMenu({ onPlay })`.
+ * @typedef {Object} MenuPlayItem
+ * @property {number} index 0 = playlist of the day, 1-3 = the recommended playlists.
+ * @property {import("./content.js").MenuPlaylistData} playlist That playlist exactly as given in `content` (ids, maps).
+ * @property {string} name Its display name.
+ * @property {boolean} xr Whether Play was selected in VR (then onPlay runs inside the XR select event).
+ */
 
 // Timing shared by every theme (seconds).
 const BEAT = 0.30;            // hero only: the "keep holding" lap after the hold completes
@@ -71,8 +79,12 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {(item: MenuPlayItem) => void} [options.onPlay] Called once each time Play is selected on a
+ *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
+ *   that follows the hold (a user activation), so it may end the menu's session with
+ *   `menu.xr.end({ restoreFlat: false })` and start gameplay's own VR session.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   const lists = prepareMenuContent(content, coverUrl);
@@ -478,6 +490,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (o === play && screen.id === "preview") {
       playT = 0; o.dipT = 0; o.flashRaw = 1; playCount++;
       heroSwap = { tex: PL[screen.index].playCue, t0: ctx.time, swapped: false };
+      if (onPlay) {
+        const index = screen.index, inXr = Boolean(xr?.active);
+        const item = { index, playlist: index === 0 ? content.playlistOfTheDay : content.recommended[index - 1], name: lists[index].name, xr: inXr };
+        if (inXr && xr) xr.runAfterSelect(() => onPlay(item)); else onPlay(item);
+      }
       return;
     }
     // song items: a song or placeholder entry whose screen does not exist yet
@@ -681,11 +698,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       rig.setPosition(space === pc.XRSPACE_LOCALFLOOR ? new pc.Vec3(CAM_POS.x, 0, CAM_POS.z) : CAM_POS);
       ctx.xr = true;
     },
-    onEnd: () => {
+    onEnd: (/** @type {boolean} */ restoreFlat) => {
+      ctx.xr = false;
+      if (!restoreFlat) return;          // the host took over (end({ restoreFlat: false }))
       rig.setPosition(CAM_POS);
       cam.setLocalPosition(0, 0, 0);
       cam.setLocalEulerAngles(PITCH, 0, 0);
-      ctx.xr = false;
       fitView();
     }
   });

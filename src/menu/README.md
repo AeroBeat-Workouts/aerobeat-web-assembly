@@ -34,14 +34,26 @@ The runtime is AeroBeat product composition: screen flow, input policy and conte
 import * as pc from 'playcanvas';                       // 2.21.x
 import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
 import theme from '@aerobeat/theme-helvetica-aqua';
-const menu = await createMenu({ pc, canvas, theme, content, coverUrl });
+const menu = await createMenu({ pc, canvas, theme, content, coverUrl, onPlay });
 menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
 mountVrButton(menu);  // "Enter VR" / "Exit VR", shown only where immersive VR is available
-menu.xr;              // { supported, available, active, hit, enter(), exit(), onChange(fn) }
+menu.xr;              // { supported, available, active, hit, enter(), exit(), end({ restoreFlat }), runAfterSelect(fn), onChange(fn) }
 menu.addTarget(name, entity, { onSelect });  // a host-owned hand target (for example a theme picker)
 menu.destroy();       // removes every listener, destroys the app and releases the WebGL context
 ```
+
+**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that ends the hold, which the Quest browser treats as a user activation. A WebXR session belongs to one WebGL context, so a host that plays in its own renderer ends the menu's session there and starts its own in the same task:
+
+```js
+onPlay: (item) => {
+  if (!item.xr) return game.play(item.playlist);
+  menu.xr.end({ restoreFlat: false });   // the menu's camera stays as it was; no flat view flashes
+  game.playInVr(item.playlist);          // starts gameplay's own XR session
+}
+```
+
+`menu.xr.end()` (or `exit()`) later restores the flat design view. Wiring the menu into `<aero-game>` is a separate decision.
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
 
