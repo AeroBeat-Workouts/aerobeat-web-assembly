@@ -13,7 +13,7 @@ Licence pending. Do not publish or redistribute this theme as a released package
 
 TeX Gyre Heros was chosen over Nimbus Sans because the GUST licence is a plain font licence, while Nimbus Sans is AGPL with a font exception.
 
-Everything else is procedural and built in code: torus and sphere meshes, the water texture, ripples, droplets and the wrist marker.
+Everything else is procedural and built in code: torus, sphere and polyhedron meshes (the glass shapes around the athlete), the water texture, ripples, droplets, bubbles and their pop, and the wrist marker. No new assets were added for the surroundings.
 
 ## Not included here
 

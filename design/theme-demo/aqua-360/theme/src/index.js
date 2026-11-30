@@ -12,6 +12,7 @@
 import { C, FONT } from './palette.js';
 import { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_RIPPLE, FS_DROP, FS_WRIST } from './shaders.js';
 import { quadXZ, torusMesh, sphereMesh, makeNoiseTexture, waterDisc } from './geometry.js';
+import * as surroundings from './surroundings.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, domeLabelCanvas } from './art.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
@@ -334,7 +335,10 @@ export const helveticaAqua = {
     build(ctx) {
       const e = ctx.entity('near-water');
       ctx.addRender(e, waterDisc(ctx.mesh), material(ctx, 'water', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } }), ORDER.water);
+      // Trapper Keeper glass shapes all round, and bubbles rising out of the sea that pop (src/surroundings.js)
+      surroundings.build(ctx, { material, ripple });
     },
+    update: (ctx, dt) => surroundings.update(ctx, dt),
   },
 
   art: {
@@ -407,6 +411,7 @@ export const helveticaAqua = {
 
   // Draw every material once (submerged, so invisible) so no shader compiles mid-hold.
   warmUp(ctx, { targets, wrists }, on) {
+    surroundings.warmUp(ctx, on);
     const warm = [...S.ripples.slice(0, 2), ...S.drops.slice(0, 2), ...wrists.map((w) => ({ e: w.entity, m: w.m }))];
     if (on) {
       for (const o of targets) { placeRoot(ctx, o, -o.view.sinkPx * o.px * 0.3); o.view.glass.setParameter('uProg', 0.5); }
@@ -419,3 +424,5 @@ export const helveticaAqua = {
 };
 
 export default helveticaAqua;
+/** Probe hook for tools (bubble positions, and a pop without input): see src/surroundings.js. */
+export const surroundingsProbe = surroundings.probe;

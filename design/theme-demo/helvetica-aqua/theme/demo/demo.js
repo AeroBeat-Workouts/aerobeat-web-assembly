@@ -5,7 +5,7 @@
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
-import theme from '@aerobeat/theme-helvetica-aqua';
+import theme, { surroundingsProbe } from '@aerobeat/theme-helvetica-aqua';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -15,6 +15,9 @@ const menu = await createMenu({
   content: window.AEROBEAT_PROTOTYPE,
   coverUrl: (path) => new URL(path, coversBase).href,
   nativePixelRatio: location.search.includes('dpr=native'),
+  // Play: the host's hook (gameplay would start here). Logged for the probes; in VR it runs inside
+  // the XR select event, so a host may end this session and start its own.
+  onPlay: (item) => { (window.__plays ??= []).push({ index: item.index, name: item.name, xr: item.xr, id: item.playlist.id, active: menu.xr.active }); },
 });
 // Enter VR (shown only where immersive VR is available, e.g. the Quest browser over HTTPS).
 mountVrButton(menu);
@@ -32,4 +35,7 @@ if (mediapipe) {
 window.__menu = menu;
 window.__hands = menu.hands;
 Object.defineProperty(window, '__screen', { get: () => menu.screen.id });
+// Ambient bubbles: where they are, and a pop without input (bubble i, optional world hit point).
+window.__aquaBubbles = () => surroundingsProbe.bubbles();
+window.__aquaPop = (i = 0, point = null) => surroundingsProbe.pop(menu.context, i, point && new pc.Vec3(point.x, point.y, point.z));
 window.__compReady = true;

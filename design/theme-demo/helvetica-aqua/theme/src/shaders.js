@@ -226,3 +226,112 @@ void main(){
   a *= uAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
+
+// ---------------------------------------------------------------------------
+// What surrounds the athlete (src/surroundings.js): Trapper Keeper glass shapes and ambient bubbles
+// ---------------------------------------------------------------------------
+// The theme's glass with a pastel tint (white = clear); tinted glass is a little more opaque.
+export const FS_GLASS_TINT = FS_GLASS.replace('void main(){', 'uniform vec3 uTint;\nvoid main(){')
+  .replace('a *= uAlpha;', 'col *= uTint; a = min(1.0, a * mix(1.0, 1.6, step(dot(uTint, vec3(1.0)), 2.95))); a *= uAlpha;');
+
+// Saturated neon edge rods (and their reflection in the sea, uRefl = 1).
+export const FS_EDGE = `
+uniform vec3 view_position; uniform vec3 uColor; uniform float uRefl; uniform float uAlpha;
+varying vec3 vWorld; varying vec3 vNormal;
+void main(){
+  float wy = vWorld.y;
+  if (uRefl > 0.5 && wy > 0.0) discard;
+  vec3 V = normalize(view_position - vWorld);
+  float ndv = abs(dot(normalize(vNormal), V));
+  vec3 col = mix(uColor, vec3(1.0), 0.35 * pow(ndv, 4.0));   // saturated tube, a hot white core facing you
+  float a = uAlpha;
+  if (uRefl > 0.5) a *= 0.45 * exp(wy / 3.0);
+  else if (wy < 0.0) a *= 0.35 * exp(wy * 1.5);                // under the sea
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+// An ambient bubble: a clear film with a faint aqua iridescence, a bright rim and the sun's glint.
+// Under the sea it fades out (it rises out of the water). uPopT >= 0 runs the pop: the film tears
+// open from the hit side (uPopDir, world space, across the view), the far side stays as a bright
+// crescent with a whitened cut edge (0-0.06 s), then thins to a sliver and is gone (0.12 s).
+export const FS_BUBBLE = COMMON + `
+uniform float uAlpha; uniform float uPopT; uniform vec3 uPopDir; uniform float uSeed;
+varying vec3 vWorld; varying vec3 vNormal;
+void main(){
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCamPos - vWorld);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float r = sqrt(1.0 - ndv * ndv);                       // radius across the disc you see, 0..1
+  vec3 R = reflect(-V, N);
+  float hue = uSeed + r * 1.3 + N.y * 0.35 + uTime * 0.05;
+  vec3 iri = 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.33, 0.67)));
+  iri = mix(vec3(0.75, 1.0, 1.0), iri, 0.38);
+  vec3 film = mix(env(R), iri, 0.5);
+  float f = mix(0.04, 0.55, pow(r, 7.0));
+  float rim = exp(-pow((r - 0.96) / 0.04, 2.0)) * 0.5;
+  float sd = max(dot(R, SUNDIR), 0.0);
+  float spec = pow(sd, 220.0) * 2.2 + pow(sd, 18.0) * 0.10;
+  vec3 col = film * (f + rim) + vec3(spec);
+  float a = clamp(f * 0.9 + rim + spec, 0.0, 1.0);
+  if (uPopT >= 0.0) {
+    float k = clamp(uPopT / 0.06, 0.0, 1.0);
+    float cut = 0.4 + k * 2.2;
+    vec3 Np = N - V * dot(N, V);                          // the normal across the view
+    float from = acos(clamp(dot(Np / max(length(Np), 1e-4), uPopDir), -1.0, 1.0));
+    float keep = smoothstep(cut - 0.08, cut + 0.08, from);
+    float edge = exp(-pow((from - cut) / 0.22, 2.0));
+    float thin = 1.0 - clamp((uPopT - 0.06) / 0.06, 0.0, 1.0);
+    float band = exp(-pow((r - 0.93) / (0.05 + 0.07 * thin), 2.0));
+    float shell = mix(band, 1.0, 0.25 * (1.0 - k));
+    col = (iri * (0.5 + rim) * shell + vec3(1.0) * (edge * band * 1.2 + spec)) * keep * thin;
+    a = clamp(shell * (0.45 + rim) + edge * band, 0.0, 1.0) * keep * thin;
+    if (uPopT > 0.12) discard;
+  }
+  float wet = vWorld.y < 0.0 ? 0.3 * exp(vWorld.y * 6.0) : 1.0;
+  gl_FragColor = vec4(col, a) * uAlpha * wet;
+}`;
+
+// A bubble's pop burst in one draw call: a ring of droplets laid out on the bubble's former outline
+// drifts outward, sags a little, shrinks and fades; plus a faint expanding ring. Every quad is
+// placed here from uT (seconds since the pop), so the CPU only sets a few uniforms per frame.
+// Per quad: aPosition = (angle, start radius / R, size / diameter), aNormal = (colour, life, ring?),
+// aUv0 = the quad corner. uRight/uUp span the plane facing the athlete.
+export const VS_BURST = `
+attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
+uniform mat4 matrix_viewProjection;
+uniform vec3 uCentre; uniform vec3 uRight; uniform vec3 uUp; uniform float uR; uniform float uT;
+varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vKind;
+void main(){
+  vUv = aUv0; vKind = aNormal.z;
+  vec2 q = aUv0 * 2.0 - 1.0;
+  vec3 w;
+  if (aNormal.z > 0.5) {
+    float k = clamp(uT / 0.22, 0.0, 1.0);
+    float s = uR * mix(1.0, 1.3, 1.0 - pow(1.0 - k, 3.0)) / 0.9;
+    w = uCentre + (uRight * q.x + uUp * q.y) * s;
+    vA = 0.35 * (1.0 - k); vCol = vec3(1.0);
+  } else {
+    float ang = aPosition.x, td = uT - 0.12;
+    float age = clamp(td / aNormal.y, 0.0, 1.0);
+    float k = pow(1.0 - age, 3.0);
+    float sp = 0.25 + 0.25 * fract(sin(ang * 91.7) * 43758.5);
+    float t = max(td, 0.0);
+    vec3 c = uCentre + (uRight * cos(ang) + uUp * sin(ang)) * uR * (aPosition.y + sp * t);
+    c.y -= 0.4 * uR * t * t;
+    w = c + (uRight * q.x + uUp * q.y) * uR * 2.0 * aPosition.z * (0.4 + 0.6 * k);
+    vA = k * step(0.0, td) * step(age, 0.999);
+    float ci = aNormal.x;
+    vCol = ci < 0.5 ? vec3(1.0) : ci < 1.5 ? vec3(0.70, 0.98, 1.0) : ci < 2.5 ? vec3(0.62, 1.0, 0.88) : vec3(0.85, 0.95, 1.0);
+  }
+  gl_Position = matrix_viewProjection * vec4(w, 1.0);
+}`;
+export const FS_BURST = `
+varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vKind;
+void main(){
+  float r = length(vUv * 2.0 - 1.0);
+  if (r > 1.0 || vA <= 0.0) discard;
+  float a; vec3 c;
+  if (vKind > 0.5) { a = exp(-pow((r - 0.9) / 0.03, 2.0)) * vA; c = vec3(1.0); }
+  else { a = (1.0 - smoothstep(0.35, 1.0, r)) * vA; c = mix(vCol, vec3(1.0), 1.0 - smoothstep(0.0, 0.5, r)); }
+  gl_FragColor = vec4(c * a, a);
+}`;
