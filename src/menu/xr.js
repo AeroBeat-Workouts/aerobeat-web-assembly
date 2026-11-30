@@ -51,7 +51,9 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let restoreFlat = true;     // false while ending with end({ restoreFlat: false })
   let flatPending = false;    // the flat view was not restored after such an end
   /** @type {(() => void)[]} */
-  let afterSelect = [];       // run inside the next XR "select" event (see runAfterSelect)
+  let afterSelect = [];
+  /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => void>} */
+  const pressListeners = new Set();       // run inside the next XR "select" event (see runAfterSelect)
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
@@ -65,7 +67,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   // runAfterSelect runs here, so it may start another XR session or play audio.
   const onSelect = () => { const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
   /** @param {import("playcanvas").XrInputSource} src */
-  const onSelectStart = (src) => { primary = src; selects++; };
+  const onSelectStart = (src) => {
+    primary = src; selects++;
+    const ray = rays.get(src);
+    if (ray) for (const fn of pressListeners) fn(ray.o, ray.d);
+  };
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
@@ -182,6 +188,11 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
      * @param {() => void} fn
      */
     runAfterSelect(fn) { if (presenting) afterSelect.push(fn); else fn(); },
+    /**
+     * Calls fn with the world ray of a controller or hand when its trigger or pinch is pressed.
+     * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => void} fn
+     */
+    onPress(fn) { pressListeners.add(fn); return () => pressListeners.delete(fn); },
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     destroy() {
@@ -197,6 +208,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         xr.input.off("remove", onRemove);
       }
       listeners.clear();
+      pressListeners.clear();
     }
   };
 }

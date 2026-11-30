@@ -53,7 +53,11 @@ onPlay: (item) => {
 }
 ```
 
-`menu.xr.end()` (or `exit()`) later restores the flat design view. Wiring the menu into `<aero-game>` is a separate decision.
+`menu.xr.end()` (or `exit()`) later restores the flat design view.
+
+**Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
+
+**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. Wiring the menu into `<aero-game>` is a separate decision.
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
 

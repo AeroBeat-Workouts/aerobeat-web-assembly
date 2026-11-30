@@ -294,8 +294,76 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     addRender: /** @type {MenuThemeContext["addRender"]} */ (addRender),
     mesh, quad: QUAD,
     texture: /** @type {MenuThemeContext["texture"]} */ (texture),
-    loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage)
+    loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage),
+    addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => addPoppable(e, o)
   };
+
+  // -------------------------------------------------------------------------
+  // Poppables: ambient things (bubbles) a theme draws and the athlete can pop. Input is the
+  // runtime's: a click or tap on one, a webcam wrist passing over it, or a VR controller/hand ray
+  // pressing (trigger or pinch) while aimed at it. The theme only draws the pop (onPop).
+  // -------------------------------------------------------------------------
+  /** @typedef {{entity: import("playcanvas").Entity, radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void, enabled: boolean, removed: boolean}} Poppable */
+  /** @type {Poppable[]} */
+  const poppables = [];
+  /**
+   * @param {import("playcanvas").Entity} entity World position = the bubble's centre.
+   * @param {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} options radius in metres
+   */
+  function addPoppable(entity, { radius, onPop }) {
+    /** @type {Poppable} */
+    const p = { entity, radius, onPop, enabled: true, removed: false };
+    poppables.push(p);
+    return {
+      get enabled() { return p.enabled; },
+      set enabled(v) { p.enabled = Boolean(v); },
+      remove() { p.removed = true; const i = poppables.indexOf(p); if (i >= 0) poppables.splice(i, 1); }
+    };
+  }
+  const popC = new pc.Vec3(), popT = new pc.Vec3();
+  /**
+   * The nearest enabled poppable a ray passes through, and where.
+   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d unit direction
+   */
+  function poppableOnRay(o, d) {
+    /** @type {{p: Poppable, t: number} | null} */
+    let best = null;
+    for (const p of poppables) {
+      if (!p.enabled || !p.entity.enabled) continue;
+      popC.sub2(p.entity.getPosition(), o);
+      const t = popC.dot(d);
+      if (t <= 0) continue;
+      const miss2 = popC.lengthSq() - t * t, r = p.radius;
+      if (miss2 > r * r) continue;
+      const tHit = t - Math.sqrt(r * r - miss2);
+      if (!best || tHit < best.t) best = { p, t: tHit };
+    }
+    return best;
+  }
+  /** @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d */
+  function popAlong(o, d) {
+    const hit = poppableOnRay(o, d);
+    if (!hit) return false;
+    hit.p.enabled = false;
+    hit.p.onPop({ point: popT.copy(d).mulScalar(hit.t).add(o).clone() });
+    return true;
+  }
+  const popO = new pc.Vec3(), popD = new pc.Vec3();
+  /** The camera ray through a canvas point (CSS px). @param {number} x @param {number} y */
+  function screenRay(x, y) {
+    cam.getPosition(popO);
+    camera.screenToWorld(x, y, 1, popD);
+    popD.sub(popO).normalize();
+    return [popO, popD];
+  }
+  // a click or tap pops what is under it
+  const onPopClick = (/** @type {MouseEvent} */ e) => {
+    if (destroyed || xr?.active) return;
+    const r = canvas.getBoundingClientRect();
+    const [o, d] = screenRay(e.clientX - r.left, e.clientY - r.top);
+    popAlong(o, d);
+  };
+  canvas.addEventListener("click", onPopClick);
 
   // -------------------------------------------------------------------------
   // Targets and screen state
@@ -601,6 +669,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
 
     theme.update(ctx, dt, true);
     placeWrists(dt);
+    // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
+    if (poppables.length && hands.tracking && !xr?.active) for (const w of wrists) if (w) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
+    updateExitVr();
   });
 
   const rayTmp = new pc.Vec3(), fwd = new pc.Vec3();
@@ -707,6 +778,53 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       fitView();
     }
   });
+
+  xr.onPress((o, d) => { popAlong(o, d); });
+
+  // -------------------------------------------------------------------------
+  // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
+  // design frame (look down a little), centred, clear of every theme's targets, and leaves VR on
+  // the same hold rule as the menu (aim and hold the trigger or pinch).
+  // -------------------------------------------------------------------------
+  const EXIT_VR = { x: DW / 2, y: DH + 110, w: 340, h: 120, depth: 1.5 };
+  const exitVr = entity("exit-vr");
+  {
+    const c = document.createElement("canvas");
+    c.width = 520; c.height = 192;
+    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+    const r = 96;
+    g.beginPath(); g.roundRect(4, 4, 512, 184, r - 4);
+    g.fillStyle = "rgba(255,255,255,0.92)"; g.fill();
+    g.lineWidth = 6; g.strokeStyle = "#0B4566"; g.stroke();
+    g.fillStyle = "#0B4566"; g.font = "700 68px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("Exit VR", 260, 100);
+    const m = new pc.StandardMaterial();
+    m.useLighting = false; m.useSkybox = false; m.useFog = false; m.useTonemap = false;
+    m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = texture(c, { mips: false });
+    m.diffuse = new pc.Color(0, 0, 0); m.opacityMap = m.emissiveMap; m.opacityMapChannel = "a";
+    m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.update();
+    const vis = entity("exit-vr-visual", exitVr);
+    addRender(vis, QUAD, m, 190);
+    const px = pxAt(EXIT_VR.depth);
+    exitVr.setPosition(worldAt(EXIT_VR.x, EXIT_VR.y, EXIT_VR.depth));
+    exitVr.setRotation(CAM_ROT);
+    exitVr.setLocalScale(EXIT_VR.w * px, EXIT_VR.h * px, 1);
+  }
+  exitVr.enabled = false;
+  const exitVrState = { hover: false, arm: 0 };
+  const exitVrTarget = hands.register("exit-vr", exitVr, {
+    onHover: (/** @type {boolean} */ on) => { exitVrState.hover = on; },
+    onArm: (/** @type {number} */ p) => { exitVrState.arm = p; },
+    onSelect: () => { if (xr?.active) xr.exit().catch(() => {}); }
+  });
+  exitVrTarget.disabled = true;
+  function updateExitVr() {
+    const on = Boolean(xr?.active);
+    exitVr.enabled = on;
+    exitVrTarget.disabled = !on;
+    if (on) { const k = 1 + 0.06 * (exitVrState.hover ? 1 : 0) + 0.08 * exitVrState.arm; exitVr.children[0].setLocalScale(k, k, 1); }
+  }
 
   // -------------------------------------------------------------------------
   // Boot
@@ -863,6 +981,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       removeEventListener("orientationchange", onOrientation);
       visualViewport?.removeEventListener("resize", fitView);
       window.removeEventListener("click", onClickCapture, true);
+      canvas.removeEventListener("click", onPopClick);
+      poppables.length = 0;
       clearTimeout(orientTimer);
       hands.destroy();
       calls.length = 0;
@@ -878,6 +998,10 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     get destroyed() { return destroyed; },
     /** The current screen: { id: "home" | "preview" | "library" | "more", index? }. */
     get screen() { return screen; },
+    /** The in-VR "Exit VR" control (entity; shown and selectable only while in VR). */
+    exitVr,
+    /** Ambient poppables a theme registered with ctx.addPoppable (probe hook: entity, radius, enabled). */
+    get poppables() { return poppables.map((p) => ({ entity: p.entity, radius: p.radius, enabled: p.enabled })); },
     /** How many times Play has fired. */
     get playCount() { return playCount; },
     /** Whether a screen change, glide or reward beat is running (input is locked). */
