@@ -35,3 +35,36 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 | Equipment replay (real wrist motion) | done: saber worst, glove/orb hide lag, whip smooths but drifts; also see video-raw.webm, video-smooth.webm | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/equipment-replay/index.html` |
 | Attract / loading flow | done: all 3 phases with real MediaPipe; 18 headless scenarios; needs your real webcam to confirm | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/attract-flow/index.html` |
 | Corner Pause check | done | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/corner-check/RESULTS.md` |
+
+## VR Visual Test: end-to-end journey test
+
+`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER):
+
+1. Opens the page.
+2. Searches BeatSaver for "Bad Hatter" over the real network, picks map 1dcf4, clicks Download, waits until the song is selected in the library, and chooses Easy.
+3. Chooses Flow, clicks Test, then clicks Enter VR.
+4. Swings the emulated controller through real upcoming notes of that song until one scores a hit. It then checks that the score is above zero and that a haptic pulse fired on that hand.
+5. Clicks Exit VR and checks that the flat view comes back.
+6. Takes screenshots and compares them with goldens.
+
+It prints PASS or FAIL for each step, then a final `ORACLE` line. It exits 1 on any failure.
+
+```sh
+# Local static server for design/ under /review/ with the fixed public CSP (BeatSaver allowed)
+node scripts/e2e-vr-visual-test.mjs
+# Same server with the pre-fix public CSP: fails at the BeatSaver search (Derrick's "Failed to fetch")
+node scripts/e2e-vr-visual-test.mjs --csp=current
+# The published page
+node scripts/e2e-vr-visual-test.mjs https://www.aerobeat-workouts.com/review/vr-visual-test/index.html
+```
+
+Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens. `--headed` shows the browser.
+
+**Goldens:** they live in `design/vr-visual-test-goldens/`. `manifest.json` lists each state with its viewport, build, date and status. Every run compares each screenshot with `accepted/<state>.png` when that exists, otherwise with `candidates/<state>.png`. A pixel counts as different when a colour channel changes by more than 25 of 255. A state fails when more than 5% of pixels differ. Diff images and `metrics.json` go to `.tmp/vr-e2e/<run>/`.
+
+- `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
+- `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`: loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count.
+
+**Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.
+
+All goldens are **candidates** until Derrick approves them. To accept one, copy it to `accepted/` and set its status in the manifest.
