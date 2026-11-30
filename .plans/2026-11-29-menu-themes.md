@@ -104,3 +104,159 @@ Order:
    - Placement numbers (16:10 design frame): helvetica-aqua's hero ring is 1.80 m from the eye and 0.64 m across. Its bubbles are 1.76–1.94 m away and 0.25 m across, and its domes 1.65–1.69 m away and 0.40–0.44 m across. Frutiger-aero's orb is 1.78 m away and 0.62 m across. Its bubbles are 1.82–2.01 m away, and its pods 1.63–1.67 m away. Every target keeps its design pixels, so angular sizes and gaps are unchanged (test:flow min gap 69 px). The flat view is unchanged except helvetica-aqua's horizon, which now comes from a 1.6 m eye instead of 1.5 m (horizonY is the same, so it is the same picture).
    - Proof: both themes pass `npm test`: check; alignment 0.00 px at 1600×1000, 1715×1032, 844×390 and 390×844, DPR 1 and 2; flow; and `test:xr`. `test:xr` now asserts no viewer scale, `local-floor`, the eye at 1.600 m, the hero 1.5–2 m away and 0.55–0.85 m across, and every target 1.4–2.1 m away. It also checks the plane looking down: it stays at y = 0 with the head at 1.6 m and at 0.2 m, and with the head at -0.3 m the view is an underwater tint. The aqua `test:xr` also passes on the picker page over HTTPS. `node design/theme-demo/probe.mjs` passes on the HTTPS picker page: 35 checks, wrist alignment 0.00 px. `npm run check` and `npm run test:unit` (51 pass) pass. Real-GPU screenshots (ANGLE/Vulkan, Radeon 780M) of 16:10, 32:9, portrait phone and VR N/W/down for both themes, plus the picker page with its buttons, were looked at: `design/theme-demo/truescale-shots/`.
    - Gaps: not yet re-tried on a real Quest. In VR, a target's own reflection and splash ripples are hidden: at true scale its waterline floats in front of the real sea, so they would look wrong (helvetica-aqua droplets still fall to that line). A theme switch on the picker page ends a running VR session or camera, so enter again. IWER always grants `local-floor`, so the `local` fallback is untested.
+
+## Frutiger-aero element review (Derrick approves one by one)
+
+Derrick approves every visible element of the frutiger-aero menu theme, one at a time, in the order below (Bead `aerobeat-web-assembly-ot2b`). The list follows what the code in `aerobeat-theme-frutiger-aero` actually draws today. Every element starts **pending**; it becomes **approved**, **tweak** (with a note) or **replace** (with the chosen option) as Derrick answers.
+
+How to look: the live 360° copy is https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html (works on the Quest). Each element below names one existing screenshot. Screenshots from the theme repo's git-ignored `shots/` folder are copied as JPEGs into `design/theme-review/frutiger-aero/`. The default page uses no scenery cards, so balloons, grass and fish are the procedural paintings; cards 9, 11 and 18 are options, not the current look.
+
+Menu targets (elements 10–14) may move to a frosted-glass panel system instead of bubbles and pods. That concept is pending (Bead `aerobeat-web-assembly-hdov`, reference study in `design/theme-concepts/frutiger-aero-panels/`), so "switch to frosted panels" is a standing option for each of them.
+
+| # | Element | Status |
+|---|---|---|
+| 1 | Background panorama (sky and far world) | pending (A recommended) |
+| 2 | Cliff and waterfall (west) | pending |
+| 3 | Near meadow (ground) | pending |
+| 4 | Lagoon water | pending |
+| 5 | Near decor: daisies, buttercups, grass tufts and clumps | pending |
+| 6 | Fish | pending |
+| 7 | Hot-air balloons | pending |
+| 8 | Ambient soap bubbles | pending |
+| 9 | Target reflections, contact shadows and wrist ripples | pending |
+| 10 | Hero terrarium orb and its splat | pending |
+| 11 | Recommendation and song bubbles | pending |
+| 12 | Glass pods (Library, More, Back) | pending |
+| 13 | Play gel pod | pending |
+| 14 | Content art and typography | pending |
+| 15 | Wrist marker (mouse, touch, webcam) | pending |
+| 16 | VR ray cursor | pending |
+| 17 | Show/hide motion (lift-off and landing) | pending |
+| 18 | Hold-progress band and "Keep holding" cue | pending |
+| 19 | Sparkles | pending |
+
+### 1. Background panorama
+
+- **Now:** one generated 360° photo (candidate A) is the sky and everything far away: sun, clouds, glass tower, ribbed domes, mountains, the monorail bridge to the east. It is one path, `PANORAMA` in the theme's `src/index.js`.
+- **Options** (full verdicts in `design/theme-concepts/frutiger-aero-360/README.md`; drag-to-look viewer at https://pico.tail613fcb.ts.net:8460/theme-concepts/frutiger-aero-360/index.html):
+  - **A (recommended, wired in):** best overall; bright sun, big clouds, clean zenith. Weak: one tower rather than a skyline, faint haze at the north-east and north-west joins, soft near ground.
+  - **B:** strongest clouds and cliff; adds a Ferris wheel (not in the brief) and a pale grass patch.
+  - **C:** A's horizon with a calmer sky and the cleanest seam; invented ponds with grey rims, lumpy meadow.
+  - **D:** pleasant sky and city; a beige footpath and dark cliff shadow make it read as a park.
+  - **E:** cleanest ground; city and monorail are small and far, so north looks empty.
+  - **F:** weakest; blue streaks and yellow patches in the grass. Comparison only.
+  - **Regenerate** with a new brief (for example a fuller skyline); about 15 GPU minutes on a Spark.
+  - Note: any pick other than A needs the sun, cliff and pool positions (`SUN`, `CLIFF`, `POOL`) re-measured, because the 3D cliff is cut from A's pixels.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-concepts/frutiger-aero-360/contact-sheet.jpg`
+
+### 2. Cliff and waterfall (west)
+
+- **Now:** the panorama's painted cliff is cut out and stands as real 3D rock about 40 m away at bearing −110°, textured with the panorama's own cliff. An animated waterfall shader runs down its face, with mist puffs and a pool at the foot.
+- **Options:** keep; tweak (waterfall width or brightness, more or less mist); replace the rock texture with concept card 7a/7b/7c; or drop the 3D rock and leave the cliff flat in the panorama (simpler, but no depth in VR).
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/truescale-shots/aero-gpu-xr-W.jpg`
+
+### 3. Near meadow (ground)
+
+- **Now:** the grass out to about 45 m is drawn by a shader on the ground plane (patches, blade streaks, sun glints) and fades into the panorama's own ground by 110 m. Straight down it is an even green with a soft streak texture.
+- **Options:** keep; tweak (more contrast, colour variation or mowing stripes); add a ground texture from a photo or a generated tile; or add a small platform or path under the athlete.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/truescale-shots/aero-gpu-xr-down.jpg`
+
+### 4. Lagoon water
+
+- **Now:** wherever the panorama shows water, a shader draws an animated turquoise lagoon (ripples, reflections of the panorama, caustics, glints, a foam line). Which ground is water comes from a colour mask of the panorama, so the shoreline follows the picture and is a little irregular.
+- **Options:** keep; tweak (calmer or livelier ripples, colour, foam line); smooth or hand-draw the shoreline mask; or straighten the near shore into a clean curve.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/env-xr-E.jpg`
+
+### 5. Near decor: daisies, buttercups, grass tufts and clumps
+
+- **Now:** about 360 small flat pictures (daisy, buttercup, grass tuft) stand on the meadow all round, facing the athlete, with bigger grass clumps close by. They are canvas paintings in `src/scenery.js` and read as clip-art next to the photo panorama.
+- **Options:** keep; use concept card 11a, 11b or 11c for the tufts (contact sheet `design/theme-concepts/frutiger-aero/contact-sheet-batch2.png`); real 3D grass (many thin blades that sway); fewer, larger clumps; or remove them.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/env-xr-S.jpg`
+
+### 6. Fish
+
+- **Now:** five small procedural fish swim slow loops in the near lagoon, north-west and north-east, just under the surface.
+- **Options:** keep; use concept card 18a, 18b or 18c (batch 2 contact sheet); make them larger or more visible; or remove them.
+- **Screenshot:** TODO (needs capture: real-GPU close view of the north-west lagoon with the fish visible, about 7 m from the athlete)
+
+### 7. Hot-air balloons
+
+- **Now:** three procedural striped balloons (blue, white, green, yellow) drift slowly in the north-east, east and west-north-west sky. The panorama also has its own painted red-and-yellow balloon in the south-west.
+- **Options:** keep; use concept card 9a, 9b or 9c (batch 2 contact sheet); fewer or more; or remove (the painted panorama balloon stays).
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/env-xr-E.jpg`
+
+### 8. Ambient soap bubbles
+
+- **Now:** 14 small iridescent bubbles rise and fade all round the athlete, 3–15 m away. They are thin rainbow rings with a highlight.
+- **Options:** keep; tweak (more, bigger, fuller film colour); remove; or later make them poppable (see the polish line below).
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/env-xr-E.jpg`
+
+### 9. Target reflections, contact shadows and wrist ripples
+
+- **Now:** on flat screens each bubble and the orb mirror into the water, and the pods and orb cast a soft shadow on the grass. A wrist over the lagoon leaves small rings. In VR the reflections and shadows are hidden, because at true scale they would float in front of the real water.
+- **Options:** keep; tweak strength; or remove them everywhere for one consistent look on screens and in VR.
+- **Screenshot:** TODO (needs capture: flat 16:10 real-GPU view with a target over the lagoon showing its reflection, and a wrist over water showing ripples)
+
+### 10. Hero terrarium orb and its splat
+
+- **Now:** the hero is a large glass sphere with a live 3D moss-and-fern terrarium inside (a Gaussian splat), and a white content disc in front. The disc covers most of the splat (open call from slice 4). Without a GPU, a painted interior shows instead.
+- **Options:** keep; shrink the disc; enlarge or lower the splat so more shows; use the painted interior or concept card 12a/12b/12c instead of the splat; or switch to a frosted panel.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/splat-1-home.jpg`
+
+### 11. Recommendation and song bubbles
+
+- **Now:** recommendations (three across the top on Home) and songs (four round the hero on a preview) are iridescent soap bubbles, each with a white disc holding the cover and title. They bob gently.
+- **Options:** keep; tweak (thinner rainbow rim, clearer glass, smaller disc); or switch to frosted panels.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/splat-3-preview.jpg`
+
+### 12. Glass pods (Library, More, Back)
+
+- **Now:** wide, low, clear green-tinted glass ovals resting on the grass, with a white pill label inside.
+- **Options:** keep; tweak (tint, thickness, label size); a different shape (flatter dome, rounded slab); or switch to frosted panels.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/nav-final-9-library.jpg`
+
+### 13. Play gel pod
+
+- **Now:** the one cobalt-blue glossy gel pod, with white "▶ Play" type and the playlist name. It is the only solid-coloured target.
+- **Options:** keep; tweak (colour, gloss, size); make it match the other pods with only a coloured label; or switch to a frosted panel with a coloured accent.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/nav-final-11-play.jpg`
+
+### 14. Content art and typography
+
+- **Now:** every cover and title sits on a white mat in deep navy ink, set in Selawik (an open Segoe UI look-alike). Covers are round on the orb and bubbles; cues such as "Keep holding" sit on a sun-gold pill.
+- **Options:** keep; another typeface (for example Segoe-like Open Sans or Frutiger-like Hind); lighter or bolder weights; square covers; or no white mat (type straight on the glass).
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/nav-final-4-hero-preview.jpg`
+
+### 15. Wrist marker (mouse, touch, webcam)
+
+- **Now:** each wrist is a round dew drop with a navy rim and a centre dot; the rim is the real hit area. The rim turns sun gold while a hold runs.
+- **Options:** keep; tweak (smaller, softer rim, no dot); a different symbol (glowing orb, small hand icon); or a ring only.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/shot-selected.jpg`
+
+### 16. VR ray cursor
+
+- **Now:** in VR the controller or hand draws a thin white ray, and the same dew drop marks where it meets the menu.
+- **Options:** keep; tweak (ray colour or fade, larger cursor); show the ray only while it points at a target; or a glowing tip instead of the drop.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/xr-6-hand-hover-back.jpg`
+
+### 17. Show/hide motion (lift-off and landing)
+
+- **Now:** the one motion: leaving targets float up into the sky, shrinking and fading; arriving targets drift down, land with a small bounce and a burst of sparkles. The selected bubble glides to the centre.
+- **Options:** keep; tweak (faster, slower, less bounce); or a different motion (a bubble pop and re-form, a fade).
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/splat-2-liftoff.jpg` (one frame; the live page shows the motion better)
+
+### 18. Hold-progress band and "Keep holding" cue
+
+- **Now:** while both wrists hold a target, a band of sunlight travels round the glass as progress, and the target rises slightly. On the hero a gold "Keep holding" pill appears on the disc.
+- **Options:** keep; tweak (thinner band, softer gold); a filling ring instead of a moving band; or no text cue.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/nav-final-2-hero-arming.jpg`
+
+### 19. Sparkles
+
+- **Now:** small four-point stars rise off a target's rim on hover and while arming (gold while arming), and burst out when a target lands or is selected.
+- **Options:** keep; fewer or smaller; white only; or remove.
+- **Screenshot:** `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-review/frutiger-aero/shot-selected.jpg`
+
+### Later polish (not part of this review)
+
+- Pop the ambient bubbles: let a wrist, cursor or VR ray pop the small background bubbles (with a tiny pop and sparkles), in both frutiger-aero and helvetica-aqua.
