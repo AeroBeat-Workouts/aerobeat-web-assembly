@@ -60,31 +60,28 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
   // PlayCanvas drops its input sources when a session ends, but the browser can still deliver a
   // select/selectend for them afterwards (for example after end({ restoreFlat: false }) inside a
-  // select event); PlayCanvas then throws on the unknown source. A capture listener on the session
-  // runs first and stops such stray events.
-  /** @type {XRSession | null} */
-  let session = null;
-  /** @param {Event} evt */
-  const guard = (evt) => {
-    const src = /** @type {XRInputSourceEvent} */ (evt).inputSource;
-    if (!presenting || !xr.input.inputSources.some((s) => s.inputSource === src)) evt.stopImmediatePropagation();
-  };
-  const GUARDED = ["select", "selectstart", "selectend", "squeeze", "squeezestart", "squeezeend"];
-  const onXrStart = () => {
-    presenting = true; primary = null;
-    session = /** @type {{session?: XRSession}} */ (/** @type {unknown} */ (xr)).session ?? null;
-    for (const t of GUARDED) session?.addEventListener(t, guard, { capture: true });
-    onStart(space); emit();
-  };
+  // select event). PlayCanvas's own session listener then looks the source up, gets null and throws.
+  // Its listeners are registered before any of ours, so the lookup itself answers an unknown source
+  // with an inert stand-in; our own handlers ignore it.
+  const INERT = /** @type {import("playcanvas").XrInputSource} */ (/** @type {unknown} */ ({ update() {}, fire() {}, _selecting: false }));
+  // (_addInputSource uses the same lookup to skip duplicates, so it keeps the plain one.)
+  const input = /** @type {{_getByInputSource?: (s: unknown) => unknown, _addInputSource?: (s: unknown) => void}} */ (/** @type {unknown} */ (xr?.input));
+  if (input && typeof input._getByInputSource === "function" && typeof input._addInputSource === "function") {
+    const lookup = input._getByInputSource, add = input._addInputSource;
+    input._getByInputSource = (s) => lookup.call(input, s) ?? INERT;
+    input._addInputSource = (s) => { input._getByInputSource = lookup; try { add.call(input, s); } finally { input._getByInputSource = (x) => lookup.call(input, x) ?? INERT; } };
+  }
+  const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
   const onXrEnd = () => {
     presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
   };
   // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
   // runAfterSelect runs here, so it may start another XR session or play audio.
-  const onSelect = () => { const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
+  const onSelect = (/** @type {import("playcanvas").XrInputSource} */ src) => { if (src === INERT || !presenting) return; const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => {
+    if (src === INERT) return;
     primary = src; selects++;
     const ray = rays.get(src);
     if (ray) for (const fn of pressListeners) fn(ray.o, ray.d);

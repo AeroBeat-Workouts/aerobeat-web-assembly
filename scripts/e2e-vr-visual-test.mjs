@@ -134,7 +134,7 @@ const STATES = {
   'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' },
   'vr-hands-equipment': { compare: 'loose', masks: LANE, what: 'Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)' },
   'vr-hands-after-hit': { compare: 'loose', masks: LANE, what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
-  'handoff-menu-vr': { compare: 'loose', masks: [], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
+  'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
   'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
@@ -236,7 +236,7 @@ async function openJourney(journey) {
   const game = page.locator('aero-game');
   const shot = async (state) => {
     let buf = Buffer.alloc(0);
-    for (let i = 0; i < 8; i++) { buf = await page.screenshot(); if (buf.length > 15000) break; await sleep(100); }
+    for (let i = 0; i < 20; i++) { buf = await page.screenshot(); if (buf.length > 15000) break; await sleep(150); }
     writeFileSync(path.join(outDir, `${state}.png`), buf);
     captures.push({ state, buf });
   };
