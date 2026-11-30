@@ -49,6 +49,15 @@ export const xrGloveForwardOffsetM = 0.06;
 /** Blade along the grip's forward (-Z) axis: maps the saber's local +X onto -Z. */
 const SABER_GRIP_OFFSET = equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 });
 const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
+/** Beat Saber-like saber in VR: the blade tip ~1 m from the grip, the hilt centred in the hand. */
+export const xrSaberTipFromGripM = 1.0;
+/** The saber model and collider share one canonical 0.75-unit shape; its hilt is the first 0.18/0.75. */
+const SABER_HILT_FRACTION = 0.18 / 0.75;
+/** Saber length (m, hilt + blade) and how far its root sits behind the grip, for the tip distance above. */
+const SABER_TOTAL_M = xrSaberTipFromGripM / (1 - SABER_HILT_FRACTION / 2);
+const SABER_ROOT_BEHIND_GRIP_M = SABER_TOTAL_M * SABER_HILT_FRACTION / 2;
+/** Uniform pose scale that makes the saber SABER_TOTAL_M long at this calibration (model = collider). @param {Readonly<XrCalibration>} calibration */
+export function xrSaberScale(calibration) { return SABER_TOTAL_M / calibration.cellMetres / 0.75; }
 
 /** Identity projector for gameplay: keep the stored controller orientation between samples. */
 export const xrIdentityEquipmentProjector = (/** @type {import("@aerobeat/web-contracts").AeroResolvedEquipmentPose} */ pose) => pose;
@@ -114,7 +123,8 @@ function isGripPose(grip) {
  */
 function judgeGrip(mode, grip, calibration) {
   const orientation = normalizeEquipmentQuaternion(grip.orientation);
-  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: -xrGloveForwardOffsetM }) : { x: 0, y: 0, z: 0 };
+  // Glove: knuckles ahead of the grip. Saber: its root behind the grip so the hilt sits in the hand.
+  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: -xrGloveForwardOffsetM }) : rotate(orientation, { x: 0, y: 0, z: SABER_ROOT_BEHIND_GRIP_M });
   const point = xrPointToJudge(calibration, { x: grip.position.x + forward.x, y: grip.position.y + forward.y, z: grip.position.z + forward.z });
   const judgeOrientation = xrOrientationToJudge(calibration, orientation);
   return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, SABER_GRIP_OFFSET) : judgeOrientation });
@@ -143,7 +153,7 @@ export function xrEquipmentFrame(options) {
   if (mode !== "flow" && mode !== "boxing") throw new TypeError("xr_mode_invalid");
   if (!identity || !Number.isSafeInteger(identity.frameSequence) || identity.frameSequence < 1 || !finite(identity.timestampMs) || identity.timestampMs < 0 || typeof identity.sourceIdentity !== "string" || typeof identity.calibrationId !== "string") throw new TypeError("xr_evidence_identity_invalid");
   const calibration = options.calibration ?? createXrCalibration();
-  const scale = options.scale ?? DEFAULT_SCALE[mode];
+  const scale = options.scale ?? (mode === "flow" ? xrSaberScale(calibration) : DEFAULT_SCALE[mode]);
   if (!isGripPose(grips?.left) || !isGripPose(grips?.right)) return null;
   const hands = /** @type {const} */ (["left", "right"]).map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
   const anchors = Object.freeze(hands.map(({ role, point }) => {

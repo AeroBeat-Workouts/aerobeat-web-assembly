@@ -192,7 +192,7 @@ export class AeroGame extends HTMLElement {
     this.xrHudKey = "";
     /** @type {string|null} */
     this.xrLoadingLabel = null;
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,fadeInFromMs:number|null}|null} */
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
@@ -2327,7 +2327,7 @@ export class AeroGame extends HTMLElement {
   async enterVr(options = {}) {
     const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? (options.anySong === true || this.downloadedPlayable()) : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
-    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
+    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
     this.xrHudKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
@@ -2419,11 +2419,16 @@ export class AeroGame extends HTMLElement {
     return { left: merged.left, right: merged.right };
   }
 
-  /** B / Y pauses, A / X resumes (edge-triggered). */
+  /**
+   * In-VR controls (edge-triggered): B / Y pauses; on the pause panel A / X resumes and
+   * B / Y leaves VR. Holding the menu button for 1 s leaves VR at any time.
+   */
   pollXrButtons(graph, presentation) {
     const buttons = graph.renderer.getXrButtons?.(); if (!buttons) return;
-    const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary);
-    const session = graph.gameplay.getSnapshot().session;
+    const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary), menu = Boolean(buttons.left?.menu || buttons.right?.menu);
+    const session = graph.gameplay.getSnapshot().session, now = performance.now();
+    if (menu) { presentation.menuSinceMs ??= now; if (now - presentation.menuSinceMs >= 1000 && !presentation.exiting) { presentation.exiting = true; void this.exitVr(); } } else presentation.menuSinceMs = null;
+    if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; void this.exitVr(); }
     if (pause && !presentation.pausePressed && (session.state === "playing" || session.state === "countdown") && this.vrEligible()) void this.pause("xr_controller").catch((error) => this.handleError(error));
     if (resume && !presentation.resumePressed && session.state === "paused_manual" && this.vrEligible()) void this.resume().catch((error) => this.handleError(error));
     presentation.pausePressed = pause; presentation.resumePressed = resume;
@@ -2440,10 +2445,10 @@ export class AeroGame extends HTMLElement {
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
-      else if (session.state === "paused_manual") hud = { lines: ["Paused", score, "A / X: resume"] };
+      else if (session.state === "paused_manual") hud = { lines: ["Paused", score, "A / X: resume", "B / Y: exit VR"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
-    } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = { lines: [`Test  ${score}`] };
+    } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: ["Paused", `Test  ${score}`, "A / X: resume", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
     const key = JSON.stringify(hud);
     if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
   }

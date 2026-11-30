@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrTposeCalibration } from "../src/xr-equipment-source.js";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrSaberScale, xrSaberTipFromGripM, xrTposeCalibration } from "../src/xr-equipment-source.js";
 
 const HASH = "a".repeat(64);
 const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
@@ -80,7 +80,8 @@ test("source emits strict evidence and real controller orientation", () => {
   assert.equal(isGameplayEvidenceSnapshot(frame.input.latestEvidence), true);
   assert.deepEqual(Object.keys(frame.input), ["sourceIdentity", "calibration", "tracking", "countdownFrozen", "latestEvidence", "straightQualifications"]);
   const [left, right] = frame.equipmentPoses;
-  assert.ok(Math.abs(left.anchor.x - 1) < 1e-9 && Math.abs(left.anchor.y - 1) < 1e-9 && left.anchor.z === 0);
+  // The saber root sits just behind the grip along the blade (hilt in the hand): pitched 60 deg up, it is slightly below row 1.
+  assert.ok(Math.abs(left.anchor.x - 1) < 1e-9 && left.anchor.y < 1 && left.anchor.y > 0.6 && left.anchor.z === 0, JSON.stringify(left.anchor));
   // Blade follows the grip's forward axis: pitched 60 deg up => (0, sin60, -cos60); flat forward => (0, 0, -1).
   const leftAxis = resolveSaberCapsule(left).axis; const rightAxis = resolveSaberCapsule(right).axis;
   assert.ok(Math.abs(leftAxis.x) < 1e-9 && Math.abs(leftAxis.y - Math.sin(Math.PI / 3)) < 1e-9 && Math.abs(leftAxis.z + 0.5) < 1e-9, JSON.stringify(leftAxis));
@@ -207,4 +208,15 @@ test("hand input: controllers win, tracked hands fill in, missing stays missing"
   assert.deepEqual(xrMergeHandInput({ left: null, right: grip }, { left: hand, right: hand }), { left: hand, right: grip, sources: { left: "hand", right: "controller" } });
   assert.deepEqual(xrMergeHandInput({ left: null, right: null }, { left: null, right: hand }).sources, { left: null, right: "hand" });
   assert.deepEqual(xrMergeHandInput({ left: null, right: null }, null), { left: null, right: null, sources: { left: null, right: null } });
+});
+
+test("VR saber: tip 1 m from the grip, hilt centred in the hand, collider = model length", () => {
+  const frame = xrEquipmentFrame({ mode: "flow", grips: { left: { position: metres(1, 1, 0.45), orientation: IDENTITY }, right: { position: metres(2, 1, 0.45), orientation: IDENTITY } }, depth: true, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } });
+  const capsule = resolveSaberCapsule(frame.equipmentPoses[0]);
+  const gripJudge = xrPointToJudge(calibration, metres(1, 1, 0.45));
+  const tipFromGripM = Math.hypot(capsule.end.x - gripJudge.x, capsule.end.y - gripJudge.y, capsule.end.z - gripJudge.z) * cell;
+  assert.ok(Math.abs(tipFromGripM - xrSaberTipFromGripM) < 1e-6, `tip ${tipFromGripM} m from the grip`);
+  const rootBehindM = Math.hypot(capsule.start.x - gripJudge.x, capsule.start.y - gripJudge.y, capsule.start.z - gripJudge.z) * cell;
+  assert.ok(rootBehindM > 0.1 && rootBehindM < 0.16 && capsule.start.z > gripJudge.z, `hilt root ${rootBehindM} m behind the grip`);
+  assert.equal(frame.equipmentPoses[0].scale, xrSaberScale(calibration));
 });
