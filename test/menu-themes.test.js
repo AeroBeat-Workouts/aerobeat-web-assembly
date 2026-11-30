@@ -11,11 +11,11 @@ function fakeTheme(id) {
   const step = { duration: 0.3, ease: (/** @type {number} */ k) => k };
   const visual = { build: () => ({ depth: 1, position: [0, 0], center: [0, 0], hit: { width: 1, height: 1 } }), update: noop, setContent: noop };
   return /** @type {MenuTheme} */ ({
-    schema: "aerobeat/menu_theme", version: 1, id, name: id.toUpperCase(), themeVersion: "0.1.0",
+    schema: "aerobeat/menu_theme", version: 2, id, name: id.toUpperCase(), themeVersion: "0.1.0",
     palette: { ink: "#112233" }, typeface: "Sans",
     view: { eyeHeight: 1, horizonY: 500, clearColor: "#000000", farClip: 100 },
     motion: { hide: step, show: step, showDelay: 0, hideStagger: 0, showStagger: 0, glide: { delay: 0, duration: 1 }, swap: { out: 0.1, in: 0.1 } },
-    load: async () => {}, backdrop: () => null, update: noop, warmUp: noop,
+    load: async () => {}, environment: { sky: { kind: "equirect", url: "sky.jpg" } }, update: noop, warmUp: noop,
     art: { info: noop, recommendation: noop, song: noop, label: noop, action: noop },
     targets: { hero: visual, recommendation: visual, songItem: visual, secondary: visual, primaryAction: visual },
     wrist: { build: () => ({ entity: null, rim: 1 }), update: noop }

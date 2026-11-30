@@ -3,4 +3,5 @@
 export { createMenu } from "./runtime.js";
 export { prepareMenuContent, topSongs } from "./content.js";
 export { createHands, HOLD_MS, WRIST_DIAMETER, WRIST_SPREAD } from "./hands.js";
+export { createXr, mountVrButton } from "./xr.js";
 export { createThemeRegistry, createThemeSwitcher, THEME_STORAGE_KEY } from "./themes.js";
