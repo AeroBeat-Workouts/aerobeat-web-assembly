@@ -732,3 +732,20 @@ npm run test:live-catalyst
 ```
 
 Chromium validation covers direct embedding, exact parent sizing, stable surfaces, child fullscreen, all six gameplay identities, resource-aware lease transfer, hidden policy, reconnect/teardown, canonical atlas pixels and stale-upload suppression, exact real-judgement feedback boundaries, immediate audio-only unscored Test with alternating synthetic outcomes, Test menu resume, generation-safe cross-song Test→Play restart, legacy/exact host start routing, strict cross-origin handshake/origin/source validation, unsafe payload rejection, and zero unexpected console warnings/errors. Completed Visual Test and completed Play additionally drive held physical pointerdown/dwell/pointerup/change timing while playback truth continues publishing: song, downloaded Difficulty, Gameplay, and Conversion intents must reach the same connected native control, retain drawer scroll through the hold, and commit the exact selected package/ruleset/recipe without playback-only full-menu reconstruction. The normal network-independent gate also drives an independently hard-coded v4 provider-hash golden through the actual vendor, authoring, persistence, library, and selection path; rejects tampered v4 bytes; and preserves v2/v3 local ZIP imports. The optional live gate fetches exact current map/version `53F26` / `addd9d6f8e7340ad6f5633947136d8475a7a99b5`, persists and selects all five authored variants without requesting camera, verifies bounded public data, then deletes its ephemeral package. A final physical Chromium/Android secure-context camera/calibration/playability handoff remains part of the cross-repo QA task.
+
+## License
+
+The code is [MIT](LICENSE), Copyright (c) 2026 Gambit Games LLC.
+
+Art made for AeroBeat (gameplay models, favicon, design mockups and renders) is [CC BY-NC 4.0](LICENSE-ASSETS.md); that file lists the folders it covers and the ones it does not.
+
+Third-party files keep their own licenses:
+
+- PlayCanvas (MIT).
+- the MediaPipe runtime and Pose Landmarker model (Apache 2.0, Google).
+- fonts under `design/` (SIL OFL 1.1 or GUST Font License, text beside each font).
+- the Poly Haven sky in `design/style-comps/helvetica-aqua/` (CC0).
+- BeatSaver song covers and playlist data (their community authors).
+- the `frontend-design` skill in `design/style-comps/_shared/` (Apache 2.0).
+
+AeroBeat, the AeroBeat logo and AeroBeat art are trademarks of Gambit Games LLC. The open-source license covers the code only and grants no right to use the AeroBeat name or branding; forks must use a different name.

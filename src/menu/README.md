@@ -206,4 +206,4 @@ A theme is ready when all of these pass, with results recorded in the plan and a
 - Record every third-party file in `LICENSE.md`: file, what it is, source URL, author, licence. Ship the licence text next to fonts.
 - Prefer CC0 or public-domain art and plain font licences (OFL, GUST). Avoid AGPL and non-commercial terms.
 - Procedural code needs no asset licence; say so in `LICENSE.md`.
-- The theme code licence waits on the AeroBeat web licence decision. Until then mark it "licence pending" and do not publish the package.
+- Theme code is MIT (Copyright (c) 2026 Gambit Games LLC); AeroBeat-made theme art is CC BY-NC 4.0. Third-party files keep their own licences.

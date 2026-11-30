@@ -51,8 +51,8 @@ const currentGameplayPaths = [...JSON.parse(readFileSync("assets/gameplay/0.0.13
 assert.equal(currentGameplayPaths.length, 23, "additive knee gameplay release inventory drifted");
 const ids = environmentAssetCatalog.map((entry) => entry.descriptor.id);
 const rendererRoot = resolve(root, "../aerobeat-web-renderer");
-const rendererCommit = "b5a1e77efc2bcf53ce3c5c9f6f6fe4a1bb9fe473";
-const rendererTree = "55a758670ccfe7af3d0adee059f7840f5aca2738";
+const rendererCommit = "6d437fe8fd191794d46f05c6ad34cae183c85996";
+const rendererTree = "b938ebf74ceb75e6d68c8c580e6306b7994f719b";
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD"]), rendererCommit, "linked renderer commit drifted");
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD^{tree}"]), rendererTree, "linked renderer tree drifted");
 validateReleaseDependencyStatus(gitRaw(rendererRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]), "linked renderer");
@@ -207,7 +207,7 @@ assert.equal(packedPaths.some((path) => forbiddenPackageRoots.some((prefix) => p
 // scripts/validate-favicon-provenance.js).
 assert.equal(packedPaths.some((path) => path.startsWith("assets/favicon/") && !path.endsWith("favicon.ico")), false, "npm package contains unexpected favicon payload");
 assert.equal(packedPaths.filter((path) => path.startsWith("assets/favicon/")).length, 1, "npm package must contain exactly one favicon asset");
-assert.equal(packedPaths.every((path) => ["assets/environments/", "assets/gameplay/0.0.11/", "assets/gameplay/0.0.12/", "assets/gameplay/0.0.13/", "assets/favicon/", "scripts/", "src/"].some((prefix) => path.startsWith(prefix)) || ["index.html", "vite.config.js", "README.md", "LICENSE.md", "package.json"].includes(path)), true, "npm package escaped exact runtime/tooling roots");
+assert.equal(packedPaths.every((path) => ["assets/environments/", "assets/gameplay/0.0.11/", "assets/gameplay/0.0.12/", "assets/gameplay/0.0.13/", "assets/favicon/", "scripts/", "src/"].some((prefix) => path.startsWith(prefix)) || ["index.html", "vite.config.js", "README.md", "LICENSE", "LICENSE-ASSETS.md", "package.json"].includes(path)), true, "npm package escaped exact runtime/tooling roots");
 const fingerprintEnvironment = listReleaseFingerprintInputs(root).map((path) => relative(root, path)).filter((path) => path.startsWith("assets/environments/")).sort();
 assert.deepEqual(fingerprintEnvironment, expectedPaths);
 assert.equal(expectedPaths.some((path) => /(?:\.ply$|(?:^|\/)(?:pos|neg)_[xyz]\.png$|\.ya?ml$)/iu.test(path)), false);

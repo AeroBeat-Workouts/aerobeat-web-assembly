@@ -1,6 +1,7 @@
 {
   "name": "@aerobeat/web-assembly",
   "version": "0.0.158",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {
