@@ -11,9 +11,9 @@ export const releaseDependencyPins = Object.freeze([
   Object.freeze({ name: "@aerobeat/web-content-authoring", directory: "aerobeat-web-content-authoring", commit: "c3aa161040359be9fac77dee34a5ceaf3e83f4f2", tree: "e40c48c623a8bc0d8e5307b358378988f7bbe9be" }),
   Object.freeze({ name: "@aerobeat/web-content", directory: "aerobeat-web-content", commit: "6de40f9734da771dfb7287f046480e705a7b942d", tree: "7c7232102a345cf7b86c86aa730187f3ff36ac44" }),
   Object.freeze({ name: "@aerobeat/web-audio", directory: "aerobeat-web-audio", commit: "c74fcb0c1fa31074cf764d807e9398a0de997b38", tree: "8d2e8b0359d7e6eb4162f67ab5bd68ebd1f63592" }),
-  Object.freeze({ name: "@aerobeat/web-contracts", directory: "aerobeat-web-contracts", commit: "8afe79b860a5abf41fd8ab6d76ae5b500d990026", tree: "85defe763ebaed93f98857fa8c5acc011b7d216c" }),
-  Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "a36a0c3a902385cb1fa32f033a3ae9a4dfad9921", tree: "6d449caff6cbfdfea92c8fb5589c55faf81b027c" }),
-  Object.freeze({ name: "@aerobeat/web-gameplay", directory: "aerobeat-web-gameplay", commit: "d4479fef8d12386667a14729b3b426bf1fb2eeda", tree: "5e8b3b9f90c3676e2929dc591611e860277ce93c" }),
+  Object.freeze({ name: "@aerobeat/web-contracts", directory: "aerobeat-web-contracts", commit: "73ef3eb5bb94bf9549bf982d20aa6e606bb171f1", tree: "2d52092bcf28489b6e9039d642dbb4f7e40811ad" }),
+  Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "ed2c418486b5a1c328e0a9e66015429429ab3017", tree: "da49f9b3e5ec8e33a6f41937f4e1a8eb88341c3f" }),
+  Object.freeze({ name: "@aerobeat/web-gameplay", directory: "aerobeat-web-gameplay", commit: "b87d72c112234d4542498a6ecb3fa63cfdf19cd7", tree: "99e19ca03ec72f6292daf6b9d2b8f46ea79d0ee4" }),
   Object.freeze({ name: "@aerobeat/web-input", directory: "aerobeat-web-input", commit: "77f52d3ae7f9fb8e0a7ef41cb0278b8b4548d9ba", tree: "b44c5a2bddcd5e6db708395ef10ab7368a1a99ed" }),
   Object.freeze({ name: "@aerobeat/web-ui", directory: "aerobeat-web-ui", commit: "31401017c77c6c640059170634c7be5cd2d75572", tree: "9477cc3298500e70b763128d334f2177648f2417" })
 ]);

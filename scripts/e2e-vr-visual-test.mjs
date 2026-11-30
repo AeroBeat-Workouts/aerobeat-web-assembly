@@ -468,8 +468,10 @@ async function testThenEnterVr({ page, game, sleep, shot, j }, modeLabel, captur
 /** Exit VR (the button element: while presenting, IWER shows the emulated headset view by moving the
  * canvas into a full-page overlay in <body>, so a pointer click at the button's spot lands on that
  * overlay; on Quest the system button ends the session through the same onEnd path) -> flat view back. */
-async function exitVrRestoresFlat({ page, game, sleep, j }, flat, vrButton, label) {
-  await vrButton.dispatchEvent('click');
+async function exitVrRestoresFlat({ page, game, sleep, j }, flat, vrButton, label, viaMenuHold = false) {
+  // In-VR exit (Derrick's Quest playtest): holding the controller menu button 1 s leaves VR.
+  if (viaMenuHold) { await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.left.updateButtonValue('menu', 1)); await sleep(1400); await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.left.updateButtonValue('menu', 0)); }
+  else await vrButton.dispatchEvent('click');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
   await sleep(600);
   const exited = await game.evaluate((g) => { const c = g.canvasElement(), cam = g.graph.renderer.cameraEntity; return { presenting: g.graph.renderer.describe().xr.presenting, w: c.width, h: c.height, loop: Boolean(g.frameLoop), parent: cam.parent?.name ?? null, label: g.shadowRoot.querySelector('[data-role="vr-button"]').textContent, feedback: g.testAutomaticFeedbackEnabled }; });
@@ -503,7 +505,7 @@ async function journeyTest(J) {
 
   // 5. Exit VR.
   await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
-  await exitVrRestoresFlat(J, flat, vrButton, '5');
+  await exitVrRestoresFlat(J, flat, vrButton, '5 (hold menu 1 s in VR)', true);
   await shot('flat-after-exit');
 }
 
@@ -628,12 +630,19 @@ async function journeyPlay(J, captureMenu) {
   must(`${j} 6b A button resumes (countdown or playing)`, s.state === 'countdown' || s.state === 'playing', JSON.stringify({ state: s.state, hud: s.hud }));
   await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 6000 }).catch(() => {});
 
-  // 7. Exit VR (button element; see the Test journey for why) pauses the run.
-  await game.locator('[data-role="vr-button"]').dispatchEvent('click');
+  // 6c. Saber length (Derrick's Quest playtest): blade tip ~1 m from the grip, like Beat Saber.
+  const saber = await game.evaluate((element) => { const pose = element.currentEquipmentPoses.find((p) => p.role === 'right_wrist'); const cal = element.xrPresentation.calibration; return { lengthM: 0.75 * pose.scale * cal.cellMetres }; });
+  must(`${j} 6c VR saber is Beat Saber length (tip ~1 m from the grip; saber 1.05-1.25 m)`, saber.lengthM > 1.05 && saber.lengthM < 1.25, JSON.stringify(saber));
+
+  // 7. In-VR exit (Derrick's Quest playtest): B pauses, the pause panel offers "B / Y: exit VR", B again leaves VR.
+  await press('right', 'b-button'); await sleep(300);
+  s = await playState();
+  must(`${j} 7a pause panel offers exit VR`, s.state === 'paused_manual' && s.hud.includes('B / Y: exit VR'), JSON.stringify({ state: s.state, hud: s.hud }));
+  await press('right', 'b-button');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
   await sleep(500);
   s = await playState();
-  must(`${j} 7 Exit VR: presentation ends and Play is paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
+  must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
 // ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------

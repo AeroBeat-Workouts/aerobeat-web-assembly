@@ -2257,7 +2257,8 @@ export class AeroGame extends HTMLElement {
       this.syncAbDownloadButton(graph.gameplay.getSnapshot());
       this.displayFrameCount += 1; this.cadenceLatestFrameAtMs = frameNow;
       if (this.container.devicePixelRatio !== currentDpr()) this.measureContainer();
-      this.renderRuntimePresentation();
+      // The DOM is invisible while presenting VR: refresh it at ~4 Hz, not every frame.
+      if (!this.xrPresentation || frameNow - (this.xrDomRefreshAtMs ?? 0) >= 250) { this.xrDomRefreshAtMs = frameNow; this.renderRuntimePresentation(); }
     } catch (error) { this.handleError(error); }
   }
 
