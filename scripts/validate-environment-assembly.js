@@ -51,8 +51,8 @@ const currentGameplayPaths = [...JSON.parse(readFileSync("assets/gameplay/0.0.13
 assert.equal(currentGameplayPaths.length, 23, "additive knee gameplay release inventory drifted");
 const ids = environmentAssetCatalog.map((entry) => entry.descriptor.id);
 const rendererRoot = resolve(root, "../aerobeat-web-renderer");
-const rendererCommit = "ea07b37d9cc827a079ee13dc409fe7467e15f422";
-const rendererTree = "830055ca23ef94f13a36e8de6119bb2c4b2969e1";
+const rendererCommit = "526dc935d89eae61fbf9a8625455286d219613b4";
+const rendererTree = "eb330b08e98ad44713c54dabc5c75b0f60388fbf";
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD"]), rendererCommit, "linked renderer commit drifted");
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD^{tree}"]), rendererTree, "linked renderer tree drifted");
 validateReleaseDependencyStatus(gitRaw(rendererRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]), "linked renderer");

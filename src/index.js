@@ -190,7 +190,7 @@ export class AeroGame extends HTMLElement {
     /** Gameplay input for the current run: the webcam, or VR controllers (camera-free Play). @type {"camera"|"xr"} */
     this.sessionInputKind = "camera";
     this.xrHudKey = "";
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean}|null} */
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
@@ -2293,12 +2293,20 @@ export class AeroGame extends HTMLElement {
     if (this.vrPlayButton) this.vrPlayButton.hidden = !(available && !this.xrPresentation && this.menuOpen && this.downloadedPlayable() && this.lifecycle === "connected");
   }
 
-  /** Camera-free VR Play (slice 3): enter VR from the click, then start Play driven by the controllers. */
-  async playInVr() {
+  /**
+   * Camera-free VR Play (slice 3): enter VR from the user gesture, then start Play driven by the
+   * controllers or hands. Slice 6: a VR menu hands over here with `{collectionId, packageId}`
+   * (call it inside the menu's XR select so the new session keeps the user activation); the song
+   * is selected after the session starts, since requestSession must run first in the gesture.
+   * @param {{collectionId?:string,packageId?:string}} [selection]
+   */
+  async playInVr(selection = {}) {
     const graph = this.graph; if (!graph || this.xrPresentation) return;
     const generation = this.connectedGeneration;
+    const wanted = typeof selection?.collectionId === "string" ? selection : null;
     try {
-      await this.enterVr({ play: true });
+      await this.enterVr({ play: true, anySong: wanted !== null, fadeIn: wanted !== null });
+      if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
       if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
       await this.startSession("play", { requireDownloaded: true, input: "xr" });
       if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
@@ -2307,9 +2315,9 @@ export class AeroGame extends HTMLElement {
 
   /** Enter immersive VR for the running Visual Test. Call from a user gesture. */
   async enterVr(options = {}) {
-    const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? this.downloadedPlayable() : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
+    const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? (options.anySong === true || this.downloadedPlayable()) : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
-    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false };
+    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
     this.xrHudKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
@@ -2383,6 +2391,11 @@ export class AeroGame extends HTMLElement {
       if (head) { presentation.calibration = xrCalibrationFromHead(head); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     }
     this.pollXrButtons(graph, presentation);
+    // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
+    if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
+      const now = performance.now(); if (presentation.fadeInFromMs < 0) presentation.fadeInFromMs = now;
+      const alpha = 1 - (now - presentation.fadeInFromMs) / 600; graph.renderer.setXrFade(Math.max(0, alpha)); if (alpha <= 0) presentation.fadeInFromMs = null;
+    }
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph, this.currentEquipmentPoses); }
     this.syncXrHud(graph);
   }
