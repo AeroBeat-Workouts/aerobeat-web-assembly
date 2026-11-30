@@ -372,3 +372,22 @@ The VR rules apply only to runs started with `input: "xr"`. Webcam scoring is un
 **Open:**
 - Not yet tried on a real Quest; no performance measurement yet.
 - Slice 5 (hand tracking) and slice 6 (one session from the menu into the game) are not started.
+
+## Slices 5 and 6 status (2026-11-30, VR Task Lead)
+
+**Slice 5, hand tracking: done in the emulator.**
+- Commits: renderer `ea07b37`, assembly `0c32c3f`; E2E `71d1c56`; review page `1dfe36f`.
+- When no controller is held for a hand, the tracked hand drives that hand's equipment.
+  - The palm centre (middle-finger metacarpal joint) gives the position. The wrist joint gives the orientation: −Z runs along the fingers, the same frame as the grip.
+  - `xrMergeHandInput` lets a held controller win over the tracked hand.
+- The E2E `--journey=hands` passes on the Boxing variant: a bare-hand hook scores a hit. The Flow fallback also passes.
+- All three journeys pass locally: 67/67.
+
+**Slice 6, VR menu → song in one session: in progress.**
+- The menu hook comes from the menu themes Lead (`15aa712`): `createMenu({ onPlay })`, fired inside the XR select event, and `menu.xr.end({ restoreFlat: false })`.
+- Gameplay side:
+  - `playInVr(selection)` accepts `{collectionId, packageId}` or a menu playlist `{maps:[{id}]}` (`7ebcd4b`, `41447c2`).
+  - It enters VR first, while still inside the gesture, and fades in from black. Renderer `setXrFade` (`526dc93`).
+  - Inside VR it imports the playlist's first BeatSaver map with an in-world "Loading song" panel, then runs camera-free Play.
+- Derrick has not yet decided whether the menu goes into the live game, so slice 6 ships as a review page only: `design/vr-menu-handoff/`, with an E2E journey. A worker is building both.
+- Open risk: the Quest may refuse the second `requestSession` if user activation does not carry over. That can only be checked on the headset.
