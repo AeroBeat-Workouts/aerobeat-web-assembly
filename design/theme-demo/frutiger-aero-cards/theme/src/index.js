@@ -13,7 +13,7 @@ import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, podLabelCan
 import {
   sceneCanvas, reseed, rnd, shoreY, PANO, PANO_SHORE, paintPano, MID, paintMid, paintTrain, deckRow, deckTh,
   CLIFF, paintCliff, paintCloud, paintBalloon, LEAVES_L, LEAVES_R, paintLeavesL, paintLeavesR, BLADES, paintBlades,
-  plantsCanvas, glassGlowCanvas, atlasCanvas, CARD_PLACE, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
+  plantsCanvas, glassGlowCanvas, atlasCanvas, placeOf, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
 } from './scenery.js';
 import { loadSplat, buildSplat, splatStatus } from './splat.js';
 import { buildMonorail, meshMode } from './monorail.js';
@@ -50,10 +50,11 @@ const S = { SH: null, noiseTex: null, cards: {}, splat: null, uTime: null, uCamP
 let fontsReady = null;
 
 /**
- * Which scenery cards to use (assets/cards/manifest.json, written by tools/make-cards.mjs).
+ * Which scenery cards to use (written by tools/make-cards.mjs).
  * Page query ?cards=... or <meta name="aerobeat-cards" content="...">:
- *   approved (default)  use the manifest unless it is marked provisional
- *   provisional         use it even when provisional (placeholder review)
+ *   approved (default)  assets/cards/manifest.json, unless it is marked provisional
+ *   provisional         assets/cards/ even when provisional (placeholder review)
+ *   recommended         assets/cards-recommended/: a recommended set pending Derrick's approval
  *   off                 no cards: everything procedural
  */
 function cardMode() {
@@ -64,16 +65,17 @@ function cardMode() {
 async function loadCards() {
   const mode = cardMode();
   if (mode === 'off') return {};
-  const res = await fetch(asset('assets/cards/manifest.json'));
+  const dir = mode === 'recommended' ? 'assets/cards-recommended/' : 'assets/cards/';
+  const res = await fetch(asset(dir + 'manifest.json'));
   if (!res.ok) return {};
   const manifest = await res.json();
   if (manifest.provisional && mode !== 'provisional') return {};
   const out = {};
   await Promise.all(Object.entries(manifest.cards).map(async ([id, c]) => {
     const img = new Image();
-    img.src = asset('assets/cards/' + c.file);
+    img.src = asset(dir + c.file);
     await img.decode();
-    out[id] = { img, width: c.width, height: c.height, anchor: c.anchor };
+    out[id] = { img, width: c.width, height: c.height, anchor: c.anchor, variant: c.variant };
   }));
   return out;
 }
@@ -325,8 +327,9 @@ function buildScenery(ctx) {
     d.clouds.push({ e: p.e, x0: x, y, d: depth, ph: seed });
   }
   for (const [x, y, s, depth, ph] of [[1268, 70, 1, 120, 0], [772, 214, 0.5, 160, 2]]) {
+    const bh = cards[9] && placeOf(9, cards[9]).h * s;
     const p = cards[9]
-      ? plate(ctx, 'balloon', cards[9].img, 76 * s * cards[9].width / cards[9].height, 76 * s, depth, ORDER.balloon)
+      ? plate(ctx, 'balloon', cards[9].img, bh * cards[9].width / cards[9].height, bh, depth, ORDER.balloon)
       : plate(ctx, 'balloon', paintBalloon(), 54 * s, 76 * s, depth, ORDER.balloon);
     p.e.setRotation(ctx.cameraRotation);
     d.balloons.push({ e: p.e, x, y, d: depth, ph });
@@ -340,7 +343,7 @@ function buildScenery(ctx) {
     scenePlate(ctx, 'mist', [(x0 + x1 - mw) / 2, y1 - mw * 0.55, (x0 + x1 + mw) / 2, y1 + mw * 0.2], null, dCliff * 0.985, ORDER.fall + 0.5, SH.FS_MIST, 'mist');
   };
   if (cards[7]) {
-    const P = CARD_PLACE[7], F = P.fall, w = P.h * cards[7].width / cards[7].height;
+    const P = placeOf(7, cards[7]), F = P.fall, w = P.h * cards[7].width / cards[7].height;
     const left = P.x - cards[7].anchor[0] * w, top = P.base - cards[7].anchor[1] * P.h;
     cardPlate(ctx, 'cliff', cards[7], P.x, P.base, P.h, dCliff, ORDER.cliff);
     const cx = left + F.u * w, hw = F.w * w / 2;
@@ -356,7 +359,7 @@ function buildScenery(ctx) {
       mat: (key, fs, params, opts) => material(ctx, key, fs, { ...opts, params }),
     });
   } else if (cards[6]) {         // bridge and train in one card, with a faint reflection in the lagoon
-    const P = CARD_PLACE[6];
+    const P = placeOf(6, cards[6]);
     cardPlate(ctx, 'monorail', cards[6], P.x, P.base, P.h, dMid, ORDER.mid, SH.FS_TEXSHORE, 'texshore');
     const r = cardPlate(ctx, 'monorail-refl', cards[6], P.x, P.base, P.h, dMid, ORDER.mid - 1, SH.FS_TEXSHORE, 'texshore', { uAlpha: 0.26 });
     r.e.setPosition(ctx.worldAt(P.x + (0.5 - cards[6].anchor[0]) * r.w, P.base + (cards[6].anchor[1] - 0.5) * P.h, dMid));
@@ -384,7 +387,8 @@ function buildScenery(ctx) {
       ? material(ctx, 'fishtex', SH.FS_FISHTEX, { params: { uWig: 0, uTex: texFrom(ctx, cards[18].img) } })
       : material(ctx, 'fish', SH.FS_FISH, { params: { uWig: 0 } });
     ctx.addRender(e, S.FLAT, m, ORDER.fish);
-    e.setLocalScale(0.2, 1, cards[18] ? 0.2 * cards[18].height / cards[18].width : 0.2);
+    const fl = cards[18] ? placeOf(18, cards[18]).len : 0.2;
+    e.setLocalScale(fl, 1, cards[18] ? fl * cards[18].height / cards[18].width : 0.2);
     d.fish.push({ e, m, cx: p.x, cz: p.z, r, w, a });
   }
   for (const [x0, y0, size, depth, period, ph] of [[760, 640, 34, 30, 16, 0], [1560, 560, 26, 40, 19, 1], [640, 520, 18, 60, 22, 2], [1100, 640, 22, 34, 14, 3], [120, 700, 30, 14, 18, 4], [1590, 760, 20, 12, 21, 5]]) {
@@ -463,7 +467,7 @@ function updateDecor(ctx, dt) {
 /** @type {import('@aerobeat/web-contracts/menu-theme-contracts').MenuTheme} */
 export const frutigerAero = {
   schema: 'aerobeat/menu_theme',
-  version: 1,
+  version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
   themeVersion: '0.1.0',
@@ -523,10 +527,14 @@ export const frutigerAero = {
     await fontsReady;
   },
 
-  /** The scenery plates, plus one camera-pinned quad that draws sky, lagoon and meadow. */
-  backdrop(ctx) {
-    buildScenery(ctx);
-    return material(ctx, 'bg', S.SH.FS_BG, { blend: false, depthTest: false, depthWrite: false });
+  // Contract v2 compatibility shim (plan slice 6.3 replaces it with a real 360-degree place):
+  // the comp's flat scene is kept. Its sky/lagoon/meadow shader, which used to fill a quad pinned
+  // to the camera, now fills the runtime's sky sphere; it is computed from the design camera, so it
+  // looks as before in front, and behind the athlete it shows a mirrored copy of the front scene.
+  // The scenery plates are built as near geometry; past 16:10 their edges can show at the sides.
+  environment: {
+    sky: { kind: 'shader', material: (ctx) => material(ctx, 'bg', S.SH.FS_BG, { blend: false, depthTest: false, depthWrite: false }) },
+    build: (ctx) => buildScenery(ctx),
   },
 
   art: {

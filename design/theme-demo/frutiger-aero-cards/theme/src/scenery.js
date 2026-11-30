@@ -69,9 +69,21 @@ export const CARD_PLACE = {
   // fall: the card's own waterfall, in card units (u across, v down from the top), for the
   // animated water strip laid over it: centre u, lip v, foot v, width at the foot, top/foot width
   7: { x: 92, base: 612, h: 352, fall: { u: 0.488, top: 0.10, foot: 0.90, w: 0.085, topW: 0.45 } },
+  9: { h: 76 },
   10: { x: -40, y: -40, len: 440, angle: -42 },
   12: { h: 0.62, base: 1.02 },
+  18: { len: 0.2 },
 };
+/**
+ * Per-variant tuning on top of CARD_PLACE, keyed by concept label (e.g. '3b'), for picks whose
+ * shape differs from the item's placeholder. Only the keys given change.
+ */
+export const VARIANT_PLACE = {
+  '9b': { h: 92 },       // a pair in one card: a little taller so each envelope reads like the single 9a
+  '18b': { len: 0.27 },  // a school of three in one quad: longer so each fish keeps the single-fish size
+};
+/** Placement for a card: CARD_PLACE[item] with the card's variant tuning applied. */
+export const placeOf = (id, card) => ({ ...CARD_PLACE[id], ...(card && VARIANT_PLACE[card.variant]) });
 /** Draws a card with its anchor at (x, base), h design px tall, through an optional canvas filter. */
 export function drawCard(ctx, card, x, base, h, filter) {
   const w = h * card.width / card.height;
@@ -100,7 +112,7 @@ export function paintPano(ctx, cards = {}) {
     - 70 * bell(x, 300, 230) - 30 * bell(x, 690, 110) - 22 * bell(x, 880, 90) + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.17);
   let g;
   if (cards[3]) {
-    const P = CARD_PLACE[3];
+    const P = placeOf(3, cards[3]);
     drawStrip(ctx, cards[3], PANO[0], PANO[2], P.x, P.base, P.h, P.haze);
   } else {
     g = ctx.createLinearGradient(0, 400, 0, PANO_SHORE);
@@ -124,9 +136,9 @@ export function paintPano(ctx, cards = {}) {
     ridgePath(ctx, PANO[0], PANO[2], near, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
   }
   // the glass city: slim towers, the tallest in the gaps between the recommendation bubbles
-  if (cards[4]) { const P = CARD_PLACE[4]; drawCard(ctx, cards[4], P.x, P.base, P.h, P.haze); } else paintCity(ctx);
+  if (cards[4]) { const P = placeOf(4, cards[4]); drawCard(ctx, cards[4], P.x, P.base, P.h, P.haze); } else paintCity(ctx);
   paintPavilion(ctx);
-  if (cards[5]) { const P = CARD_PLACE[5]; drawCard(ctx, cards[5], P.x, P.base, P.h, P.haze); } else paintDomes(ctx);
+  if (cards[5]) { const P = placeOf(5, cards[5]); drawCard(ctx, cards[5], P.x, P.base, P.h, P.haze); } else paintDomes(ctx);
   paintShoreGreenery(ctx);
 }
 function paintCity(ctx) {
@@ -348,7 +360,7 @@ export function paintLeavesR(ctx) {
 /** Leaves card hung from the top-left corner (the right side uses the same painter, mirrored). */
 export const LEAVES_CARD_L = [-80, -80, 560, 480], LEAVES_CARD_R = [1040, -80, 1680, 480];
 export function paintLeavesCard(ctx, card, mirrored) {
-  const P = CARD_PLACE[10];
+  const P = placeOf(10, card);
   if (mirrored) { ctx.translate(1600, 0); ctx.scale(-1, 1); }
   ctx.translate(P.x, P.y); ctx.rotate(P.angle * DEG);
   drawCard(ctx, card, 0, 0, P.len);
@@ -371,7 +383,7 @@ export function plantsCanvas(D, card) {
     const r = D / 2;
     ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.clip();
     if (card) {
-      const P = CARD_PLACE[12];
+      const P = placeOf(12, card);
       drawCard(ctx, card, r, D * P.base, D * P.h);
       const g = ctx.createRadialGradient(r, r, r * 0.7, r, r, r);
       g.addColorStop(0, 'rgba(180,240,255,0)'); g.addColorStop(1, 'rgba(180,240,255,0.25)');

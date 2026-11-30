@@ -467,7 +467,7 @@ function updateDecor(ctx, dt) {
 /** @type {import('@aerobeat/web-contracts/menu-theme-contracts').MenuTheme} */
 export const frutigerAero = {
   schema: 'aerobeat/menu_theme',
-  version: 1,
+  version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
   themeVersion: '0.1.0',
@@ -527,10 +527,14 @@ export const frutigerAero = {
     await fontsReady;
   },
 
-  /** The scenery plates, plus one camera-pinned quad that draws sky, lagoon and meadow. */
-  backdrop(ctx) {
-    buildScenery(ctx);
-    return material(ctx, 'bg', S.SH.FS_BG, { blend: false, depthTest: false, depthWrite: false });
+  // Contract v2 compatibility shim (plan slice 6.3 replaces it with a real 360-degree place):
+  // the comp's flat scene is kept. Its sky/lagoon/meadow shader, which used to fill a quad pinned
+  // to the camera, now fills the runtime's sky sphere; it is computed from the design camera, so it
+  // looks as before in front, and behind the athlete it shows a mirrored copy of the front scene.
+  // The scenery plates are built as near geometry; past 16:10 their edges can show at the sides.
+  environment: {
+    sky: { kind: 'shader', material: (ctx) => material(ctx, 'bg', S.SH.FS_BG, { blend: false, depthTest: false, depthWrite: false }) },
+    build: (ctx) => buildScenery(ctx),
   },
 
   art: {

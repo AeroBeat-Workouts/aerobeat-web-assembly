@@ -1,6 +1,10 @@
 // GLSL for the helvetica-aqua theme, copied unchanged from
 // aerobeat-web-assembly design/style-comps/helvetica-aqua/index.html.
 // All unlit and cheap: sky photo + analytic sea, glass, reflections, ripples, drops, wrist droplets.
+//
+// 360 degrees (menu theme contract v2): every view direction comes from the eye that renders it
+// (PlayCanvas's per-eye view_position, so VR stereo is right), and the sky photo is mapped once
+// around the full circle (one sun), from the horizon to the zenith.
 import { C, glv } from './palette.js';
 
 export const VS = `
@@ -16,12 +20,14 @@ void main(){
   gl_Position = matrix_viewProjection * w;
 }`;
 
-export const SKY_S = '2.0'; // angular magnification of the panorama: keeps the cumulus big and sharp
+// The sky photo is the upper half of an equirectangular panorama: u = 0..1 is one full turn,
+// v = 0 the zenith and v = 1 the horizon. uYaw turns it (and slowly drifts the clouds).
 export const COMMON = `
-uniform float uTime; uniform vec3 uCamPos; uniform sampler2D uSky; uniform sampler2D uSkyLo; uniform float uYaw;
+uniform float uTime; uniform vec3 view_position; uniform sampler2D uSky; uniform sampler2D uSkyLo; uniform float uYaw;
+#define uCamPos view_position
 const vec3 LAGOON = ${glv(C.lagoon)}; const vec3 SHALLOW = ${glv(C.shallow)};
 const vec3 INK = ${glv(C.ink)}; const vec3 SUNC = ${glv(C.sun)}; const vec3 DEEP = ${glv(C.deep)};
-const vec3 SUNDIR = vec3(-0.46, 0.56, 0.69);
+const vec3 SUNDIR = vec3(-0.389, 0.719, 0.576);   // the photo's sun: 46 deg up, behind-left (south-west)
 vec3 grade(vec3 c){
   c = pow(c, vec3(1.18));
   float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -31,8 +37,8 @@ vec3 grade(vec3 c){
 vec3 skyTexS(sampler2D tex, vec3 d){
   float az = atan(d.x, -d.z);
   float el = asin(clamp(d.y, 0.0, 1.0));
-  float u = az * (${SKY_S} / 6.2831853) + uYaw;
-  float v = clamp(1.0 - el * (${SKY_S} * 2.0 / 3.14159265), 0.003, 0.997);
+  float u = az / 6.2831853 + uYaw;
+  float v = clamp(1.0 - el * (2.0 / 3.14159265), 0.003, 0.997);
   return grade(texture2D(tex, vec2(u, v)).rgb);
 }
 vec3 skyTex(vec3 d){ return skyTexS(uSky, d); }
@@ -46,6 +52,8 @@ vec3 env(vec3 d){
 }
 `;
 
+// The sea and sky in every direction from the eye. Drawn on the runtime's sky sphere (behind
+// everything) and on the near water mesh (the same shading, so they meet seamlessly).
 export const FS_BG = COMMON + `
 uniform sampler2D uNoise;
 varying vec3 vWorld;

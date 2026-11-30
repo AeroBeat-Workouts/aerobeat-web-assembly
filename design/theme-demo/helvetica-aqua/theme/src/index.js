@@ -5,9 +5,13 @@
 //
 // Ported from aerobeat-web-assembly design/style-comps/helvetica-aqua (see DESIGN.md there).
 // The one motion: what leaves sinks into the sea, what arrives bubbles up out of it.
+//
+// 360 degrees (contract v2): the athlete stands in the shallow sea facing north. The sky photo
+// wraps the full circle once (one sun, behind-left), the sea runs to the horizon in every
+// direction, and the near water is a real disc of geometry around the athlete.
 import { C, FONT } from './palette.js';
 import { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_RIPPLE, FS_DROP, FS_WRIST } from './shaders.js';
-import { quadXZ, torusMesh, sphereMesh, makeNoiseTexture } from './geometry.js';
+import { quadXZ, torusMesh, sphereMesh, makeNoiseTexture, waterDisc } from './geometry.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, domeLabelCanvas } from './art.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
@@ -24,15 +28,15 @@ const REC = [928, 1194, 1460].map((cx) => ({ cx, cy: 380, R: 100, water: 620 }))
 const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, R: 100, water: 660 }));
 const DOME_L = { cx: 330, water: 930, R: 200 }, DOME_R = { cx: 1370, water: 930, R: 180 };
 const DISC_D = 172;   // the white content disc inside every bubble (0.86 of a 200 px sphere)
-const SKY_YAW = 0.80; // which slice of the panorama faces the athlete
-// Draw order (manual sort): ripples < reflections < rec spheres < ring < domes < preview bubbles < drops < wrists
-const ORDER = { ripple: 10, refl: 15, rec: 30, ring: 40, dome: 50, bubble: 60, drop: 120, wrist: 200 };
+const SKY_YAW = 0.0046;   // turns the panorama so the photo's sun sits at SUNDIR (behind-left, 46 deg up)
+// Draw order (manual sort): near water < ripples < reflections < rec spheres < ring < domes < preview bubbles < drops < wrists
+const ORDER = { water: 1, ripple: 10, refl: 15, rec: 30, ring: 40, dome: 50, bubble: 60, drop: 120, wrist: 200 };
 // secondary targets by index: library, more, back
 const SECONDARY = [{ spec: DOME_L, order: ORDER.dome }, { spec: DOME_R, order: ORDER.dome + 2 }, { spec: DOME_L, order: ORDER.dome }];
 
 // Theme-wide state, created in load().
 let fontsReady = null;
-const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uCamPos: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
+const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uYaw: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
 
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
   const { pc } = ctx;
@@ -43,7 +47,6 @@ function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = 
   m.setParameter('uWob', 0);
   m.setParameter('uAlpha', 1);
   m.setParameter('uSink', 1000);
-  m.setParameter('uYaw', SKY_YAW);
   if (S.skyTex) { m.setParameter('uSky', S.skyTex); m.setParameter('uSkyLo', S.skyLoTex); }
   for (const [k, v] of Object.entries(params)) m.setParameter(k, v);
   m.update();
@@ -232,7 +235,7 @@ const visual = (build, splashN, splashH) => ({ build, update: updateTarget, setC
 /** @type {import('@aerobeat/web-contracts/menu-theme-contracts').MenuTheme} */
 export const helveticaAqua = {
   schema: 'aerobeat/menu_theme',
-  version: 1,
+  version: 2,
   id: 'helvetica-aqua',
   name: 'Helvetica aqua',
   themeVersion: '0.1.0',
@@ -252,7 +255,8 @@ export const helveticaAqua = {
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
     S.skyTex = null; S.skyLoTex = null; S.rippleNext = 0; S.dropNext = 0;
     S.uTime = device.scope.resolve('uTime');
-    S.uCamPos = device.scope.resolve('uCamPos');
+    S.uYaw = device.scope.resolve('uYaw');
+    S.uYaw.setValue(SKY_YAW);
     S.tmp = new pc.Vec3();
     fontsReady ??= (async () => {   // once per page, however many menus load this theme
       for (const [file, weight] of [['texgyreheros-regular.otf', '400'], ['texgyreheros-bold.otf', '700']]) {
@@ -284,9 +288,15 @@ export const helveticaAqua = {
     });
   },
 
-  /** One camera-pinned quad that draws sky (photo) and shallow sea (procedural). */
-  backdrop(ctx) {
-    return material(ctx, 'bg', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } });
+  // The place: sky photo and sea in every direction (a procedural sky shader on the runtime's sky
+  // sphere) and a real near-water disc around the athlete. The water's motion (waves, caustics,
+  // glints) runs on uTime, set in update().
+  environment: {
+    sky: { kind: 'shader', material: (ctx) => material(ctx, 'bg', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } }) },
+    build(ctx) {
+      const e = ctx.entity('near-water');
+      ctx.addRender(e, waterDisc(ctx.mesh), material(ctx, 'water', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } }), ORDER.water);
+    },
   },
 
   art: {
@@ -329,9 +339,7 @@ export const helveticaAqua = {
 
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
-    const P = ctx.cameraPosition;
     S.uTime.setValue(ctx.time);
-    S.uCamPos.setValue([P.x, P.y, P.z]);
     if (!ready) return;
     const tmp = S.tmp;
     for (const dr of S.drops) {

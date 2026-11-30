@@ -13,12 +13,18 @@ import { isFiniteNumber, isNonEmptyString, isRecord } from "./contract-guards.js
  * - input lockout while targets move,
  * - flat, camera-facing hit planes registered from each visual's declared hit rectangle,
  * - wrist-to-screen alignment (wrist markers are placed by the runtime on the camera ray),
- * - resize/rotation fitting of the 1600x1000 design frame and the backdrop quad,
+ * - fitting any window shape (32:9 to tall portrait): the 1600x1000 design frame stays fully
+ *   visible and the rest of the screen shows more of the same 360-degree world, never a crop,
+ * - WebXR: entering VR, head tracking, and controller/hand rays as one more pointer input on the
+ *   same target rules (aim to hover, hold trigger or pinch to select),
+ * - drawing the sky around the viewer (the sky layer is drawn first, before everything else),
  * - content loading (playlists, covers, songs) and all menu copy.
  *
  * A theme only changes how things look and move. It supplies:
  * - `view`: camera height and horizon row (how the design frame sits in its world),
- * - `backdrop`: the material of one camera-pinned quad, plus any scenery it builds,
+ * - `environment`: the 360-degree place around the athlete: a sky covering every direction
+ *   (equirectangular image, cubemap, or a procedural shader), optional near geometry (ground,
+ *   water) and optional per-frame motion,
  * - one visual per target role (`targets`), including hover, arming progress and selected states,
  * - the one show/hide motion (`motion`), including the hero content swap,
  * - `art`: how content (covers, names, labels) is drawn onto canvases,
@@ -29,6 +35,14 @@ import { isFiniteNumber, isNonEmptyString, isRecord } from "./contract-guards.js
  * objects (PlayCanvas entities, materials, textures) cross the boundary as
  * `unknown`; this contract stays free of PlayCanvas and browser imports.
  *
+ * World axes: the athlete stands fixed at the origin facing north. North (forward) is -Z, up is
+ * +Y, east (right) is +X; the design camera sits at (0, view.eyeHeight, 0). A theme must look
+ * sensible in every direction (look behind, up and down), because VR viewers turn around and
+ * very wide or tall screens see far to the sides, above and below.
+ *
+ * Version 2 replaced version 1's camera-pinned `backdrop` quad with `environment`. Version 1
+ * themes are rejected with a message that says so.
+ *
  * The hero reward beat (a 0.3 s "keep holding" lap after the hold completes) is
  * timed by the runtime; the theme renders it from `MenuTargetState.progress/head/band`.
  */
@@ -36,12 +50,13 @@ import { isFiniteNumber, isNonEmptyString, isRecord } from "./contract-guards.js
 /** Schema ID every menu theme declares. */
 export const menuThemeSchema = "aerobeat/menu_theme";
 /** Current menu theme contract version. */
-export const menuThemeVersion = 1;
+export const menuThemeVersion = 2;
 
 /**
  * The design frame: layouts are authored in design pixels on this frame, which the
  * runtime keeps fully visible at any aspect ratio (it widens the vertical field of view
- * on narrow screens).
+ * on narrow screens). In VR the frame is a band of world space in front of the athlete, seen
+ * from the design camera position.
  * @type {Readonly<{width: 1600, height: 1000, fovDegrees: 40}>}
  */
 export const menuDesignFrame = Object.freeze({ width: 1600, height: 1000, fovDegrees: 40 });
@@ -49,6 +64,19 @@ export const menuDesignFrame = Object.freeze({ width: 1600, height: 1000, fovDeg
 /**
  * @typedef {"hero" | "recommendation" | "songItem" | "secondary" | "primaryAction"} MenuTargetRole
  */
+
+/**
+ * World axes shared by every theme: the athlete faces north.
+ * @type {Readonly<{forward: readonly [0, 0, -1], up: readonly [0, 1, 0], right: readonly [1, 0, 0]}>}
+ */
+export const menuWorldAxes = Object.freeze({
+  forward: /** @type {const} */ (Object.freeze([0, 0, -1])),
+  up: /** @type {const} */ (Object.freeze([0, 1, 0])),
+  right: /** @type {const} */ (Object.freeze([1, 0, 0]))
+});
+
+/** Sky kinds an environment can use. @type {readonly ("equirect" | "cubemap" | "shader")[]} */
+export const menuSkyKinds = Object.freeze(["equirect", "cubemap", "shader"]);
 
 /** Target roles a theme must provide a visual for. @type {readonly MenuTargetRole[]} */
 export const menuTargetRoles = Object.freeze(["hero", "recommendation", "songItem", "secondary", "primaryAction"]);
@@ -74,7 +102,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @typedef {Object} MenuThemeView
  * @property {number} eyeHeight Camera height above the ground/water plane (y = 0), in metres.
  * @property {number} horizonY Screen row of the horizon in design pixels (0..1000).
- * @property {string} clearColor `#RRGGBB` clear colour behind the backdrop.
+ * @property {string} clearColor `#RRGGBB` clear colour (seen only where the sky draws nothing).
  * @property {number} farClip Camera far clip distance in metres.
  */
 
@@ -86,9 +114,11 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {unknown} pc The PlayCanvas module (use it instead of importing PlayCanvas, so menu and theme share one engine).
  * @property {unknown} app The PlayCanvas application.
  * @property {unknown} device Its graphics device.
- * @property {unknown} camera Camera entity (fixed position and rotation; only its field of view changes on resize).
- * @property {unknown} cameraPosition World camera position (Vec3).
- * @property {unknown} cameraRotation World camera rotation (Quat); camera-facing visuals use it.
+ * @property {unknown} camera Camera entity. On screens it stays at the design camera (only its field of view changes on resize); in VR it follows the head.
+ * @property {unknown} cameraPosition Design camera position (Vec3, fixed at (0, eyeHeight, 0)); targets are laid out from it.
+ * @property {unknown} cameraRotation Design camera rotation (Quat, fixed); camera-facing visuals use it.
+ * @property {unknown} headPosition Live viewer position (Vec3): the design camera on screens, the tracked head in VR. Shaders can use PlayCanvas's per-eye `view_position` uniform instead.
+ * @property {boolean} xr Whether a VR session is presenting.
  * @property {unknown} worldLayer The rendered layer; transparent draw order is manual (`meshInstance.drawOrder`).
  * @property {boolean} reduced `prefers-reduced-motion` is set: skip ambient motion.
  * @property {boolean} software Software rasteriser detected (rendering is paced to 20 fps there).
@@ -195,18 +225,38 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  */
 
 /**
+ * The sky: covers every direction around the viewer. The runtime draws it on its own sky layer,
+ * before everything else, centred on the viewer (depth test and depth write off), so it always
+ * looks infinitely far away.
+ * - `equirect`: one 2:1 equirectangular image; its centre column faces north (-Z), east is to the right.
+ * - `cubemap`: six images in PlayCanvas cubemap order +X, -X, +Y, -Y, +Z, -Z.
+ * - `shader`: `material(ctx)` returns a material for the sky sphere; compute the view direction as
+ *   `normalize(vWorld - view_position)` so it is right for both eyes in VR.
+ * @typedef {{kind: "equirect", url: string} | {kind: "cubemap", urls: readonly [string, string, string, string, string, string]} | {kind: "shader", material: (ctx: MenuThemeContext) => unknown}} MenuThemeSky
+ */
+
+/**
+ * The 360-degree place around the athlete. Layers by distance: the sky (and far world baked into
+ * it), near geometry built in world space (ground, water surface), and motion animated on top.
+ * @typedef {Object} MenuThemeEnvironment
+ * @property {MenuThemeSky} sky Sky in every direction.
+ * @property {(ctx: MenuThemeContext) => void} [build] Builds near geometry in world space (create entities with `ctx.entity`); runs once after `load`.
+ * @property {(ctx: MenuThemeContext, dt: number) => void} [update] Per-frame motion of the environment; runs every frame.
+ */
+
+/**
  * The wrist marker visual. The runtime places its entity on the camera ray through the
  * wrist, scaled so that a circle of radius `rim` (in quad half-size units) is exactly
  * the wrist's hit disc.
  * @typedef {Object} MenuThemeWrist
  * @property {(ctx: MenuThemeContext, index: number) => {entity: unknown, rim: number}} build Creates marker `index` (0 left, 1 right) on a unit quad.
- * @property {(ctx: MenuThemeContext, marker: {entity: unknown, rim: number}, state: {active: boolean, x: number, y: number, dir: unknown, forward: unknown, dt: number}) => void} update Per-frame styling (active = a hold is running); dir/forward are world vectors.
+ * @property {(ctx: MenuThemeContext, marker: {entity: unknown, rim: number}, state: {active: boolean, x: number, y: number, dir: unknown, forward: unknown, dt: number, xr: boolean}) => void} update Per-frame styling (active = a hold is running); dir/forward are world vectors from the design camera. In VR (`xr`) the marker is the cursor where a controller or hand ray meets the menu band, and x/y are its position on the design frame scaled to the canvas.
  */
 
 /**
  * @typedef {Object} MenuTheme
  * @property {"aerobeat/menu_theme"} schema Schema ID.
- * @property {1} version Contract version.
+ * @property {2} version Contract version.
  * @property {string} id Stable kebab-case theme ID.
  * @property {string} name Human name.
  * @property {string} themeVersion Theme version.
@@ -215,15 +265,15 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {MenuThemeView} view Camera framing.
  * @property {MenuThemeMotion} motion The one show/hide motion.
  * @property {(ctx: MenuThemeContext) => Promise<void>} load Loads fonts and textures and builds shared pools (effects).
- * @property {(ctx: MenuThemeContext) => unknown} backdrop Builds scenery; returns the material for the camera-pinned backdrop quad.
+ * @property {MenuThemeEnvironment} environment The 360-degree place around the athlete.
  * @property {MenuThemeArt} art Content drawings.
  * @property {Readonly<Record<MenuTargetRole, MenuTargetVisual>>} targets One visual per role.
- * @property {MenuThemeWrist} wrist Wrist marker.
+ * @property {MenuThemeWrist} wrist Wrist marker (also the VR ray cursor).
  * @property {(ctx: MenuThemeContext, dt: number, ready: boolean) => void} update Per-frame global work (uniforms, effects); runs every frame.
  * @property {(ctx: MenuThemeContext, scene: {targets: readonly MenuTargetState[], wrists: readonly {entity: unknown, rim: number}[]}, on: boolean) => void} warmUp Draws every material once, invisibly, before the menu is ready (on), then restores (off).
  */
 
-const themeKeys = /** @type {const} */ (["schema", "version", "id", "name", "themeVersion", "palette", "typeface", "view", "motion", "load", "backdrop", "art", "targets", "wrist", "update", "warmUp"]);
+const themeKeys = /** @type {const} */ (["schema", "version", "id", "name", "themeVersion", "palette", "typeface", "view", "motion", "load", "environment", "art", "targets", "wrist", "update", "warmUp"]);
 const visualRequired = /** @type {const} */ (["build", "update", "setContent"]);
 
 /**
@@ -252,10 +302,11 @@ export function menuThemeProblems(value) {
   }
   const theme = /** @type {Record<string, unknown>} */ (value);
   for (const key of Object.keys(theme)) {
-    if (!themeKeys.includes(/** @type {typeof themeKeys[number]} */ (key))) problems.push(`unknown key ${key}`);
+    if (key !== "backdrop" && !themeKeys.includes(/** @type {typeof themeKeys[number]} */ (key))) problems.push(`unknown key ${key}`);
   }
   if (theme.schema !== menuThemeSchema) problems.push(`schema must be "${menuThemeSchema}"`);
-  if (theme.version !== menuThemeVersion) problems.push(`version must be ${menuThemeVersion}`);
+  if (theme.version === 1) problems.push(`version 1 themes are no longer supported: contract v${menuThemeVersion} replaced the camera-pinned backdrop with a 360-degree environment (see environment)`);
+  else if (theme.version !== menuThemeVersion) problems.push(`version must be ${menuThemeVersion}`);
   if (!(typeof theme.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(theme.id))) problems.push("id must be kebab-case");
   if (!isNonEmptyString(theme.name)) problems.push("name must be a non-empty string");
   if (!isNonEmptyString(theme.themeVersion)) problems.push("themeVersion must be a non-empty string");
@@ -297,9 +348,12 @@ export function menuThemeProblems(value) {
     if (!isRecord(swap) || !isPositive(swap.out) || !isPositive(swap.in)) problems.push("motion.swap must be {out > 0, in > 0}");
   }
 
-  for (const fn of ["load", "backdrop", "update", "warmUp"]) {
+  for (const fn of ["load", "update", "warmUp"]) {
     if (typeof theme[fn] !== "function") problems.push(`${fn} must be a function`);
   }
+
+  if (theme.backdrop !== undefined) problems.push("backdrop was removed in contract v2: draw the sky with environment.sky and scenery with environment.build");
+  problems.push(...menuEnvironmentProblems(theme.environment));
 
   const art = theme.art;
   if (!isRecord(art)) {
@@ -326,6 +380,34 @@ export function menuThemeProblems(value) {
   const wrist = theme.wrist;
   if (!isRecord(wrist) || typeof wrist.build !== "function" || typeof wrist.update !== "function") problems.push("wrist must be {build(), update()}");
 
+  return problems;
+}
+
+/**
+ * Lists every problem with a theme's `environment` slot.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function menuEnvironmentProblems(value) {
+  if (!isRecord(value)) return ["environment must be an object with a sky"];
+  /** @type {string[]} */
+  const problems = [];
+  for (const key of Object.keys(value)) {
+    if (!["sky", "build", "update"].includes(key)) problems.push(`unknown key environment.${key}`);
+  }
+  const sky = value.sky;
+  if (!isRecord(sky) || !menuSkyKinds.includes(/** @type {"shader"} */ (sky.kind))) {
+    problems.push(`environment.sky must be {kind: ${menuSkyKinds.map((k) => `"${k}"`).join(" | ")}, ...}`);
+  } else if (sky.kind === "equirect") {
+    if (!isNonEmptyString(sky.url)) problems.push("environment.sky.url must be the equirectangular image URL");
+  } else if (sky.kind === "cubemap") {
+    if (!Array.isArray(sky.urls) || sky.urls.length !== 6 || !sky.urls.every(isNonEmptyString)) problems.push("environment.sky.urls must be six image URLs (+X, -X, +Y, -Y, +Z, -Z)");
+  } else if (typeof sky.material !== "function") {
+    problems.push("environment.sky.material must be a function returning the sky material");
+  }
+  for (const fn of ["build", "update"]) {
+    if (value[fn] !== undefined && typeof value[fn] !== "function") problems.push(`environment.${fn} must be a function when present`);
+  }
   return problems;
 }
 

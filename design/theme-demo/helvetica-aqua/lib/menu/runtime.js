@@ -4,8 +4,10 @@
 // Owns everything every menu theme shares: screen flow (home, playlist preview,
 // library, more, back, play), target registration with flat hit planes, the
 // two-wrist overlap-and-hold rule (hands.js), the resting-wrist safety gate, input
-// lockout while things move, wrist-to-screen alignment, resize/rotation fitting and
-// content loading. A theme (see @aerobeat/web-contracts/menu-theme-contracts) only
+// lockout while things move, wrist-to-screen alignment, fitting any window shape (a wider
+// or taller screen shows more of the same 360-degree world), the sky around the viewer,
+// WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules)
+// and content loading. A theme (see @aerobeat/web-contracts/menu-theme-contracts) only
 // draws and animates; the runtime calls it through that contract and nothing else.
 //
 // Extracted from design/style-comps/helvetica-aqua (and frutiger-aero, which copied
@@ -13,6 +15,7 @@
 
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
+import { createXr } from "./xr.js";
 import { prepareMenuContent } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
@@ -31,6 +34,7 @@ const GLIDE_RISE = 0.62;      // arrivals wait until the glide is this far along
 const DIP_END = 1.2;          // in-place selection feedback window
 const SETTLE = 0.05;
 const WRIST_DEPTH = 0.6;      // camera-space depth of the wrist markers (m)
+const SKY_RADIUS = 50;        // sky sphere radius in view units (inside any near/far clip)
 
 /** @param {string} h */
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
@@ -62,8 +66,11 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
+ * @param {number} [options.xrMenuDistance] In VR, how far away the menu band is, in metres (default 1.75). The
+ *   viewer is scaled up around the design eye so the hero (the centre object) sits this far away; each eye keeps the screen
+ *   layout's angles, so target sizes and the ray rules match the screen. 0 keeps the world at true scale.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, xrMenuDistance = 1.75 }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   const lists = prepareMenuContent(content, coverUrl);
@@ -86,19 +93,26 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const PITCH = -Math.atan((DH / 2 - horizonY) / FOCAL) / DEG;
   const CAM_POS = new pc.Vec3(0, eyeHeight, 0);
 
+  // The rig is the athlete: fixed at the design eye. The camera is its child: pitched to the design
+  // view on screens, driven by head tracking in VR.
+  /** @type {ReturnType<typeof createXr> | null} */
+  let xr = null;           // WebXR, created once targets exist (see below)
+  const rig = new pc.Entity("athlete");
+  rig.setPosition(CAM_POS);
+  app.root.addChild(rig);
   const cam = new pc.Entity("camera");
   const [cr, cg, cb] = hex(clearColor);
   cam.addComponent("camera", {
     clearColor: new pc.Color(cr, cg, cb), fov: FOV, nearClip: 0.05, farClip,
     gammaCorrection: pc.GAMMA_NONE, toneMapping: pc.TONEMAP_LINEAR
   });
-  cam.setPosition(CAM_POS);
-  cam.setEulerAngles(PITCH, 0, 0);
-  app.root.addChild(cam);
+  cam.setLocalEulerAngles(PITCH, 0, 0);
+  rig.addChild(cam);
   const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
   // Keep the whole design frame visible at any aspect ratio, and follow window resizes
   // and phone rotation (PlayCanvas does not resize the canvas on its own).
   function fitView() {
+    if (xr?.active) return;
     app.resizeCanvas();
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     const aspect = w / Math.max(1, h);
@@ -120,8 +134,25 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const groundDepth = (sx, sy) => -eyeHeight / rayAt(sx, sy).y;
   /** @param {number} d */
   const pxAt = (d) => 2 * d * TAN / DH;
+  const CAM_ROT_INV = CAM_ROT.clone().invert();
+  const FWD = CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
+  const projTmp = new pc.Vec3();
+  /**
+   * Design-camera projection onto the 1600x1000 design frame (design px; z = camera depth).
+   * In VR, hit areas and rays are measured here, so targets keep their design sizes.
+   * @param {import("playcanvas").Vec3} p @param {import("playcanvas").Vec3} out
+   */
+  const designProject = (p, out) => {
+    CAM_ROT_INV.transformVector(projTmp.sub2(p, CAM_POS), projTmp);
+    const z = -projTmp.z;
+    return out.set(DW / 2 + projTmp.x / z * FOCAL, DH / 2 - projTmp.y / z * FOCAL, z);
+  };
 
   const worldLayer = /** @type {import("playcanvas").Layer} */ (app.scene.layers.getLayerByName("World"));
+  // The sky is drawn first, on its own layer, centred on the viewer.
+  const skyLayer = new pc.Layer({ name: "Sky" });
+  app.scene.layers.insert(skyLayer, 0);
+  camera.layers = [skyLayer.id, ...camera.layers];
   worldLayer.transparentSortMode = pc.SORTMODE_MANUAL;
   // Hit planes live on a layer no camera renders: they exist only for hands.js.
   const hitLayer = new pc.Layer({ name: "Hit" });
@@ -172,9 +203,63 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     });
   }
 
+  /** Unit sphere seen from inside (normals inward), for the sky. */
+  function sphereMesh() {
+    /** @type {number[]} */ const p = [], n = [], uv = [], idx = [];
+    const R = 24, C = 48;
+    for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) {
+      const th = i / R * Math.PI, ph = j / C * Math.PI * 2;
+      const x = Math.sin(th) * Math.sin(ph), y = Math.cos(th), z = -Math.sin(th) * Math.cos(ph);
+      p.push(x, y, z); n.push(-x, -y, -z); uv.push(j / C, 1 - i / R);
+    }
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      const a = i * (C + 1) + j, b = a + C + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    return mesh(p, n, uv, idx);
+  }
+  const SKY_VS = `
+attribute vec3 aPosition;
+uniform mat4 matrix_model; uniform mat4 matrix_viewProjection;
+varying vec3 vWorld;
+void main(){ vec4 w = matrix_model * vec4(aPosition, 1.0); vWorld = w.xyz; gl_Position = matrix_viewProjection * w; }`;
+  /** The theme's sky as a material: an equirectangular image, a cubemap, or the theme's own shader. */
+  async function skyMaterial() {
+    const spec = theme.environment.sky;
+    /** @type {import("playcanvas").Material} */
+    let m;
+    if (spec.kind === "shader") {
+      m = /** @type {import("playcanvas").Material} */ (spec.material(ctx));
+    } else if (spec.kind === "equirect") {
+      const img = await loadImage(spec.url);
+      m = new pc.ShaderMaterial({ uniqueName: "menu-sky-equirect", vertexGLSL: SKY_VS, attributes: { aPosition: pc.SEMANTIC_POSITION }, fragmentGLSL: `
+uniform sampler2D uSky; uniform vec3 view_position; varying vec3 vWorld;
+void main(){
+  vec3 d = normalize(vWorld - view_position);
+  vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+  gl_FragColor = vec4(texture2D(uSky, uv).rgb, 1.0);
+}` });
+      if (img) { const t = texture(img, { repeat: true, mips: false }); m.setParameter("uSky", t); }
+    } else {
+      const imgs = await Promise.all(spec.urls.map(loadImage));
+      m = new pc.ShaderMaterial({ uniqueName: "menu-sky-cubemap", vertexGLSL: SKY_VS, attributes: { aPosition: pc.SEMANTIC_POSITION }, fragmentGLSL: `
+uniform samplerCube uSky; uniform vec3 view_position; varying vec3 vWorld;
+void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(textureCube(uSky, vec3(-d.x, d.y, d.z)).rgb, 1.0); }` });
+      if (imgs.every(Boolean)) {
+        const t = new pc.Texture(device, { cubemap: true, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR });
+        t.setSource(/** @type {HTMLImageElement[]} */ (imgs));
+        m.setParameter("uSky", t);
+      }
+    }
+    m.depthTest = false; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.update();
+    return m;
+  }
+
   /** @type {MenuThemeContext & {time: number, readyAt: number}} */
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
+    headPosition: CAM_POS.clone(), xr: false,
     reduced: REDUCED, software: SOFTWARE, time: 0, readyAt: -1,
     rayAt, worldAt, groundDepth, pxAt,
     entity: /** @type {MenuThemeContext["entity"]} */ (entity),
@@ -231,7 +316,11 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     show0: 0, segs: [], key: null, glide: null, blocked: false, flashRaw: 0
   });
 
-  const hands = createHands(pc, app, cam);
+  // Hit areas are measured with the scene camera on screens (wrist alignment 0 px) and with the
+  // fixed design camera in VR, where the scene camera follows the head.
+  const hands = createHands(pc, app, cam, {
+    project: (p, out) => (xr?.active ? designProject(p, out) : camera.worldToScreen(p, out))
+  });
   /** @type {({x: number, y: number} | null)[]} */
   let wrists = [null, null];
   /** @type {string | null} */
@@ -275,6 +364,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
    */
   /** @type {ExtraTarget[]} */
   const extras = [];
+  /** @type {(() => void)[]} */
+  const onDestroy = [];
   /** @param {number} t @param {() => void} fn */
   const callAt = (t, fn) => calls.push({ t, fn });
   const busy = () => ctx.time < busyUntil || beatT >= 0;
@@ -382,7 +473,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   // -------------------------------------------------------------------------
   let last = performance.now() / 1000;
   /** @type {import("playcanvas").Entity | null} */
-  let bg = null;
+  let sky = null;
   /** @type {{entity: import("playcanvas").Entity, rim: number}[]} */
   let marks = [];
 
@@ -392,12 +483,11 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     const dt = Math.min(0.1, now - last); last = now;
     ctx.time += dt;
     const time = ctx.time;
-    if (bg) {
-      const a = (device.clientRect.width || DW) / (device.clientRect.height || DH);
-      const t = Math.tan(camera.fov / 2 * DEG);   // follows fitView's widened FOV
-      bg.setLocalScale(2 * t * a * 1.04, 2 * t * 1.04, 1);
-    }
+    cam.getPosition(ctx.headPosition);
+    sky?.setPosition(ctx.headPosition);
+    if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
+    xr?.update();
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
@@ -489,6 +579,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
    * @param {number} dt
    */
   function placeWrists(dt) {
+    if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
     const tanNow = Math.tan(camera.fov / 2 * DEG);                       // follows fitView on narrow screens
@@ -503,9 +594,88 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
       mk.entity.setPosition(CAM_POS.x + dir.x * dist, CAM_POS.y + dir.y * dist, CAM_POS.z + dir.z * dist);
       mk.entity.setRotation(CAM_ROT);
       mk.entity.setLocalScale(size, size, 1);
-      theme.wrist.update(ctx, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt });
+      theme.wrist.update(ctx, mk, { active: Boolean(armingName), x: w.x, y: w.y, dir, forward: fwd, dt, xr: false });
     });
   }
+
+  /**
+   * VR: wrist marker 0 is the cursor where the active controller or hand ray meets the menu, at that
+   * target's depth, sized so its rim is the ray's hit disc (WRIST_DIAMETER design px). Marker 1 is hidden.
+   * @param {number} dt
+   */
+  function placeRayCursor(dt) {
+    const hit = xr?.hit;
+    marks[1].entity.enabled = false;
+    const mk = marks[0];
+    if (!hit || !wrists[0]) { mk.entity.enabled = false; return; }
+    mk.entity.enabled = true;
+    const size = (WRIST_DIAMETER / mk.rim) * pxAt(hit.depth);
+    mk.entity.setPosition(hit.point);
+    mk.entity.setRotation(CAM_ROT);
+    mk.entity.setLocalScale(size, size, 1);
+    const dir = new pc.Vec3().sub2(hit.point, CAM_POS).normalize();
+    theme.wrist.update(ctx, mk, { active: Boolean(armingName), x: hit.x, y: hit.y, dir, forward: FWD, dt, xr: true });
+  }
+
+  // -------------------------------------------------------------------------
+  // WebXR: the head starts at the design eye facing north. The viewer (rig) is scaled up around
+  // that eye so the menu band sits xrMenuDistance metres away while every angle stays as on a
+  // screen. Controller and hand rays become one more pointer for hands.js (see xr.js).
+  // -------------------------------------------------------------------------
+  /** @type {number[]} */
+  const targetDepths = [];
+  let rigScale = 1;
+  const rayO = new pc.Vec3(), rayP = new pc.Vec3(), rayS = new pc.Vec3();
+  /**
+   * Where a world ray meets the menu: the nearest target whose plane (at its own camera depth,
+   * facing the design camera) it crosses inside the target's hit rectangle plus the wrist radius;
+   * else the median target plane. Returns the point and its design-frame position.
+   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d
+   */
+  function rayToDesign(o, d) {
+    const dn = d.dot(FWD);
+    if (dn <= 1e-4) return null;
+    const o0 = rayO.sub2(o, CAM_POS).dot(FWD);
+    const rects = hands.targetsOnScreen();
+    const r = WRIST_DIAMETER / 2;
+    /** @type {{t: number, depth: number} | null} */
+    let best = null;
+    for (const t of hands.targets) {
+      const rect = rects[t.name];
+      if (t.disabled || !rect) continue;
+      const depth = rayP.sub2(t.entity.getPosition(), CAM_POS).dot(FWD);
+      const k = (depth - o0) / dn;
+      if (k <= 0) continue;
+      rayP.copy(d).mulScalar(k).add(o);
+      designProject(rayP, rayS);
+      if (rayS.x >= rect.left - r && rayS.x <= rect.right + r && rayS.y >= rect.top - r && rayS.y <= rect.bottom + r && (!best || k < best.t)) best = { t: k, depth };
+    }
+    const depth = best ? best.depth : targetDepths[targetDepths.length >> 1];
+    const k = best ? best.t : (depth - o0) / dn;
+    if (k <= 0) return null;
+    const point = new pc.Vec3().copy(d).mulScalar(k).add(o);
+    designProject(point, rayS);
+    return { point, x: rayS.x, y: rayS.y, depth };
+  }
+  xr = createXr({
+    pc, app, cam, rig, hands, rayToDesign,
+    onStart: () => {
+      // the hero (centre object of every screen) stands xrMenuDistance away
+      rigScale = xrMenuDistance > 0 ? hero.base.distance(CAM_POS) / xrMenuDistance : 1;
+      rig.setLocalScale(rigScale, rigScale, rigScale);
+      sky?.setLocalScale(SKY_RADIUS * rigScale, SKY_RADIUS * rigScale, SKY_RADIUS * rigScale);
+      ctx.xr = true;
+    },
+    onEnd: () => {
+      rigScale = 1;
+      rig.setLocalScale(1, 1, 1);
+      sky?.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
+      cam.setLocalPosition(0, 0, 0);
+      cam.setLocalEulerAngles(PITCH, 0, 0);
+      ctx.xr = false;
+      fitView();
+    }
+  });
 
   // -------------------------------------------------------------------------
   // Boot
@@ -530,9 +700,11 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   ]);
   marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(ctx, i)));
   for (const mk of marks) mk.entity.enabled = false;
-  bg = entity("bg", cam);
-  addRender(bg, QUAD, /** @type {import("playcanvas").Material} */ (theme.backdrop(ctx)), 0);
-  bg.setLocalPosition(0, 0, -1);
+  sky = entity("sky");
+  sky.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
+  const skyMi = addRender(sky, sphereMesh(), await skyMaterial(), 0, skyLayer);
+  skyMi.cull = false;
+  theme.environment.build?.(ctx);
 
   // content textures, drawn by the theme
   const { art } = theme;
@@ -567,6 +739,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     if (problems.length) throw new TypeError(`theme ${theme.id} target ${t.name}: ${problems.join("; ")}`);
     const { depth, position, center, hit } = placement;
     t.px = pxAt(depth);
+    targetDepths.push(depth); targetDepths.sort((a, b) => a - b);
     const pos = worldAt(position[0], position[1], depth);
     t.root.setPosition(pos);
     t.root.setRotation(CAM_ROT);
@@ -611,6 +784,15 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
 
   return {
     app, hands, theme, targets: objs, goTo,
+    /** WebXR: { supported, available, active, hit, enter(), exit(), onChange(fn) }. See xr.js and mountVrButton. */
+    xr,
+    /** Runs fn when the menu is destroyed (for host-owned DOM such as the VR button). @param {() => void} fn */
+    onDestroy(fn) { onDestroy.push(fn); },
+    /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
+    designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },
+    /** The viewer scale in VR (1 on screens): the menu band sits xrMenuDistance metres away. */
+    get xrScale() { return rigScale; },
+
     /** The theme context (design-space helpers such as worldAt, pxAt, entity, addRender). */
     context: ctx,
     /**
@@ -646,6 +828,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      xr?.destroy();
+      for (const fn of onDestroy.splice(0)) fn();
       removeEventListener("resize", fitView);
       removeEventListener("orientationchange", onOrientation);
       visualViewport?.removeEventListener("resize", fitView);
