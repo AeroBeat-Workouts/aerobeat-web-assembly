@@ -70,7 +70,7 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrRendererRig } from "./xr-equipment-source.js";
+import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -86,6 +86,11 @@ const AERO_BACKGROUND_PROJECTION = Object.freeze({ kind: "linear-gradient", colo
 const CAMERA_BACKGROUND_PROJECTION = Object.freeze({ kind: "solid", colors: Object.freeze(["#00000000"]), angleDeg: 180 });
 const PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play" });
 const VISUAL_TEST_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "visual_test" });
+const XR_PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
+/** Hold the controller T-pose this long to calibrate camera-free VR Play. */
+const XR_TPOSE_HOLD_MS = 1000;
+/** Controllers missing this long pause VR Play for a fresh T-pose. */
+const XR_LOSS_PAUSE_MS = 300;
 // T16 (0.0.75): per-mode camera defaults from Derrick's 0.0.74 playtest.
 // Flow: height 1, depth(Z) 5, pitch 0, yaw 0 (same as the shared default).
 // Boxing: height 2, depth(Z) 5, pitch -5, yaw 0.
@@ -182,12 +187,17 @@ export class AeroGame extends HTMLElement {
     this.unsubscribe = [];
     this.frameTimer = 0;
     this.frameLoop = null;
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean}|null} */
+    /** Gameplay input for the current run: the webcam, or VR controllers (camera-free Play). @type {"camera"|"xr"} */
+    this.sessionInputKind = "camera";
+    this.xrHudKey = "";
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean}|null} */
     this.xrPresentation = null;
-    /** Latest controller frame while presenting (slice 2). @type {{frame:ReturnType<typeof xrEquipmentFrame>,renderPoses:ReadonlyArray<unknown>}|null} */
+    /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
     /** @type {HTMLButtonElement|null} */
     this.vrButton = null;
+    /** @type {HTMLButtonElement|null} */
+    this.vrPlayButton = null;
     this.visibilityGeneration = 0;
     this.audioSyncPending = false;
     this.latestPoseTimestampMs = -1;
@@ -518,8 +528,9 @@ export class AeroGame extends HTMLElement {
     this.testEquipmentTouchPointerId = null;
   }
 
-  /** Start or restart one exact purpose from song time zero. Every accepted call owns one serialized action ordinal and one fresh gameplay generation. @param {"play"|"visual_test"} purpose @param {{requireDownloaded?:boolean,transportAlreadySerialized?:boolean}} [options] */
+  /** Start or restart one exact purpose from song time zero. Every accepted call owns one serialized action ordinal and one fresh gameplay generation. @param {"play"|"visual_test"} purpose @param {{requireDownloaded?:boolean,transportAlreadySerialized?:boolean,input?:"camera"|"xr"}} [options] */
   async startSession(purpose, options = {}) {
+    const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
@@ -580,13 +591,13 @@ export class AeroGame extends HTMLElement {
         this.invalidateVisualTestInteraction();
         if (contentPlayable) this.configureGameplayFromContent(false, purpose,true);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
-        const resources = purpose === "visual_test" ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
+        const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
         const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
         const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, resources);
         mediaLeaseGeneration = leaseAfter.generation; mediaLeaseAcquired = leaseAfter.generation !== leaseBefore.generation;
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
-        if (purpose === "play") {
+        if (purpose === "play" && !xrInput) {
           retainedCameraBefore = graph.video.getRetainedCameraStream();
           if (!retainedCameraBefore) {
             cameraAcquisitionAttempted = true;
@@ -611,16 +622,18 @@ export class AeroGame extends HTMLElement {
         if (this.lifecycle !== "connected" || this.graph !== graph) { ownershipBailed = true; return this.getSnapshot(); }
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
+        this.sessionInputKind = xrInput ? "xr" : "camera";
+        if (this.xrPresentation) { this.xrPresentation.playCalibrationId = null; this.xrPresentation.tposeSinceMs = null; this.xrPresentation.lostSinceMs = null; }
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
         if (purpose === "visual_test" && this.recordedTestPrepared) this.beginRecordedTestPlayback(graph);
-        else graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : PLAY_START_REQUEST);
+        else graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
-        if (purpose === "play") this.beginPlayMovementRecording(graph);
+        if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);
         else { this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; }
         this.startFrameLoop(); this.syncContentPlayback();
         this.publish("session_changed");
@@ -696,16 +709,16 @@ export class AeroGame extends HTMLElement {
     this.assertConnected();
     if (this.recordedTestPlayback) { await this.resumeRecordedTest(); return this.getSnapshot(); }
     const connectionGeneration = this.connectedGeneration; const sessionGeneration = this.sessionGeneration; const graph = this.graph; const participant = this.leaseParticipant;
-    const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test"; const retainedCameraBefore = graph.video.getRetainedCameraStream();
+    const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test"; const xrInput = !visualTest && this.sessionInputKind === "xr"; const retainedCameraBefore = graph.video.getRetainedCameraStream();
     if (visualTest) this.invalidateVisualTestInteraction();
     let mediaLeaseGeneration = null; let mediaLeaseAcquired = false; let mediaActivated = false; let gameplayResumed = false; let resumeCommitted = false; let operationError = null;
     try {
       const leaseBefore = aeroGameMediaLeaseCoordinator.snapshot();
-      const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, visualTest ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]));
+      const leaseAfter = await aeroGameMediaLeaseCoordinator.requestActionResources(participant, visualTest || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]));
       mediaLeaseGeneration = leaseAfter.generation; mediaLeaseAcquired = leaseAfter.generation !== leaseBefore.generation;
       if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
       graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
-      if (!visualTest) {
+      if (!visualTest && !xrInput) {
         if (retainedCameraBefore) { this.attachRetainedCamera(); mediaActivated = true; await graph.video.play(this.videoElement()); }
         if (!this.isSessionCurrent(sessionGeneration, connectionGeneration, graph) || document.hidden) return this.getSnapshot();
         mediaActivated = true; await this.startCv();
@@ -2143,9 +2156,10 @@ export class AeroGame extends HTMLElement {
       if (this.recordedTestPlayback && this.activeSessionAction === "test" && graph.gameplay.getSnapshot().session.purpose === "visual_test") { this.runRecordedTestFrame(graph, frameNow); return; }
       this.syncKneeCalibrationRequirement(graph);
       const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test";
+      const xrPlay = !visualTest && this.sessionInputKind === "xr";
       let freshPlayPose = false;
       let movementSurface = null;
-      if (!visualTest) {
+      if (!visualTest && !xrPlay) {
         const surface = graph.video.describeSurface(this.videoElement()); this.updateCameraIdentity(surface); movementSurface = surface; this.playMovementCameraSurface = surface;
         const frame = graph.cv.getLatestPoseFrame();
         if (frame && frame.timestampMs !== this.latestPoseTimestampMs) {
@@ -2174,7 +2188,8 @@ export class AeroGame extends HTMLElement {
           // Sampling affects the visible Test webcam even when feedback is synthetic.
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
-          const input = visualTest ? productionTestFrame?.input : graph.input.getSnapshot();
+          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow) : null;
+          const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : graph.input.getSnapshot();
           const poseInput = visualTest ? (sampledTestFrame?.preview ?? testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : input;
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
           const advanceTimestampMs = Math.max(frameNow, measuredTimestampMs, Number(productionTestFrame?.timestampMs ?? 0), Number(beforeAdvance.timestampMs ?? 0));
@@ -2194,14 +2209,14 @@ export class AeroGame extends HTMLElement {
           // Reuse the pure Flow field only inside this synchronous advance;
           // never carry a projected orientation into the next frame or run.
           // XR keeps the real controller rotation between samples (slerp), never the webcam angle field.
-          this.scoringFrameEquipmentProjector = visualTest && this.xrPresentation ? xrIdentityEquipmentProjector : createFrameSplineEquipmentProjector(this.equipmentConfig,
+          this.scoringFrameEquipmentProjector = (visualTest || xrPlay) && this.xrPresentation ? xrIdentityEquipmentProjector : createFrameSplineEquipmentProjector(this.equipmentConfig,
             visualTest ? { left: null, right: null } : this.lastKnownShoulderPivot);
           const judgementsBefore = this.xrPresentation ? graph.gameplay.getJudgements().length : 0;
           try {
-            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
+            graph.gameplay.advance({ timestampMs:advanceTimestampMs, clock:audioClock, ...(visualTest ? (productionTestFrame === null ? {} : {input:productionTestFrame.input,interaction:productionTestFrame.interaction}) : xrPlay ? (input ? {input} : {}) : {input}), ...(equipmentMode === null || advanceEquipmentPoses === null ? {} : {equipmentPoses:advanceEquipmentPoses}), lease:this.leaseSnapshotForGameplay() });
           } finally { this.scoringFrameEquipmentProjector = null; }
           if (this.xrPresentation) this.pulseXrHits(graph, judgementsBefore);
-          if (!visualTest) {
+          if (!visualTest && !xrPlay) {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
@@ -2219,7 +2234,7 @@ export class AeroGame extends HTMLElement {
             graph.gameplay.requestStart(advanceTimestampMs);
             // requestStart is not an advance. Snapshot the exact first-ready
             // input/model/settings now; ticks begin with the next actual advance.
-            const initial = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
+            const initial = xrPlay ? null : this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (initial) this.playMovementRecorder.observe(initial);
           }
         }
@@ -2247,7 +2262,8 @@ export class AeroGame extends HTMLElement {
   /** VR is offered for Visual Test only (camera-free); Play needs slice 3. */
   vrEligible() {
     const session = this.graph?.gameplay.getSnapshot().session;
-    return Boolean(this.graph && this.lifecycle === "connected" && this.sessionStartRequested && this.activeSessionAction === "test" && session?.purpose === "visual_test" && !this.recordedTestPlayback);
+    if (!this.graph || this.lifecycle !== "connected" || !this.sessionStartRequested || this.recordedTestPlayback) return false;
+    return (this.activeSessionAction === "test" && session?.purpose === "visual_test") || (this.activeSessionAction === "start" && session?.purpose === "play" && this.sessionInputKind === "xr");
   }
 
   /** @param {number} generation @param {ReturnType<typeof createAeroGameServiceGraph>} graph */
@@ -2258,6 +2274,13 @@ export class AeroGame extends HTMLElement {
     button.type = "button"; button.className = "vr-button"; button.dataset.role = "vr-button"; button.hidden = true; button.textContent = "Enter VR";
     button.addEventListener("click", (event) => { event.stopPropagation(); if (!this.isCurrent(generation, graph)) return; (this.xrPresentation ? this.exitVr() : this.enterVr()).catch((error) => console.warn("VR:", error instanceof Error ? error.message : String(error))); });
     root.append(button); this.vrButton = button;
+    this.vrPlayButton?.remove();
+    const play = document.createElement("button");
+    play.type = "button"; play.className = "vr-button vr-play-button"; play.dataset.role = "vr-play-button"; play.hidden = true; play.textContent = "Play in VR";
+    play.addEventListener("click", (event) => { event.stopPropagation(); if (this.isCurrent(generation, graph)) void this.playInVr(); });
+    const actions = root.querySelector("aero-session-actions");
+    if (actions) actions.after(play); else root.append(play);
+    this.vrPlayButton = play;
     if (typeof graph.renderer.onXrAvailabilityChange === "function") this.unsubscribe.push(graph.renderer.onXrAvailabilityChange(() => this.syncVrButton()));
     this.syncVrButton();
   }
@@ -2267,13 +2290,27 @@ export class AeroGame extends HTMLElement {
     const available = typeof this.graph?.renderer.isXrAvailable === "function" && this.graph.renderer.isXrAvailable();
     button.hidden = !this.xrPresentation && !(available && this.vrEligible() && !this.menuOpen);
     button.textContent = this.xrPresentation ? "Exit VR" : "Enter VR";
+    if (this.vrPlayButton) this.vrPlayButton.hidden = !(available && !this.xrPresentation && this.menuOpen && this.downloadedPlayable() && this.lifecycle === "connected");
+  }
+
+  /** Camera-free VR Play (slice 3): enter VR from the click, then start Play driven by the controllers. */
+  async playInVr() {
+    const graph = this.graph; if (!graph || this.xrPresentation) return;
+    const generation = this.connectedGeneration;
+    try {
+      await this.enterVr({ play: true });
+      if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
+      await this.startSession("play", { requireDownloaded: true, input: "xr" });
+      if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
+    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); await this.exitVr(); } }
   }
 
   /** Enter immersive VR for the running Visual Test. Call from a user gesture. */
-  async enterVr() {
-    const graph = this.graph; if (!graph || this.xrPresentation || !this.vrEligible() || typeof graph.renderer.startXrPresentation !== "function") return;
+  async enterVr(options = {}) {
+    const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? this.downloadedPlayable() : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
-    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled };
+    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false };
+    this.xrHudKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
     if (this.testAutomaticFeedbackEnabled !== false) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = false; }
@@ -2284,7 +2321,10 @@ export class AeroGame extends HTMLElement {
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
           if (this.xrPresentation === presentation) this.xrPresentation = null;
-          this.xrEquipment = null;
+          this.xrEquipment = null; this.xrHudKey = "";
+          // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
+          const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
+          if (ended && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
@@ -2315,7 +2355,7 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frame = xrEquipmentFrame({ mode, grips: graph.renderer.getXrGripPoses(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
+    const frame = xrEquipmentFrame({ mode, grips: graph.renderer.getXrGripPoses(), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
     if (!frame) { this.xrEquipment = null; return null; }
     this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
     this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame) };
@@ -2342,7 +2382,77 @@ export class AeroGame extends HTMLElement {
       const head = graph.renderer.getXrViewerPose?.();
       if (head) { presentation.calibration = xrCalibrationFromHead(head); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     }
+    this.pollXrButtons(graph, presentation);
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph, this.currentEquipmentPoses); }
+    this.syncXrHud(graph);
+  }
+
+  /** B / Y pauses, A / X resumes (edge-triggered). */
+  pollXrButtons(graph, presentation) {
+    const buttons = graph.renderer.getXrButtons?.(); if (!buttons) return;
+    const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary);
+    const session = graph.gameplay.getSnapshot().session;
+    if (pause && !presentation.pausePressed && (session.state === "playing" || session.state === "countdown") && this.vrEligible()) void this.pause("xr_controller").catch((error) => this.handleError(error));
+    if (resume && !presentation.resumePressed && session.state === "paused_manual" && this.vrEligible()) void this.resume().catch((error) => this.handleError(error));
+    presentation.pausePressed = pause; presentation.resumePressed = resume;
+  }
+
+  /** The in-world HUD: DOM is invisible in immersive VR. */
+  syncXrHud(graph) {
+    if (typeof graph.renderer.setXrHud !== "function") return;
+    const gameplay = graph.gameplay.getSnapshot(), session = gameplay.session, partition = Array.isArray(gameplay.scorePartitions) ? gameplay.scorePartitions[0] : null;
+    const score = `Score ${partition?.score ?? 0}`, combo = Number(partition?.combo ?? 0);
+    /** @type {{lines:string[],emphasis?:"normal"|"countdown"}|null} */
+    let hud = null;
+    if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
+      if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
+      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
+      else if (session.state === "paused_manual") hud = { lines: ["Paused", score, "A / X: resume"] };
+      else if (session.state === "completed") hud = { lines: ["Song complete", score] };
+      else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
+    } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = { lines: [`Test  ${score}`] };
+    const key = JSON.stringify(hud);
+    if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
+  }
+
+  /**
+   * Camera-free Play input from the controllers (slice 3). Until a controller
+   * T-pose is held for a second the run stays calibrating; controller loss for
+   * longer than 300 ms pauses it for a fresh T-pose, like webcam tracking loss.
+   */
+  xrPlayFrame(graph, session, frameNow) {
+    const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
+    if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
+    const grips = graph.renderer.getXrGripPoses(), head = graph.renderer.getXrViewerPose();
+    const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
+    const empty = Object.freeze([]);
+    if (presentation.playCalibrationId === null) {
+      const tpose = xrTposeCalibration(grips, head);
+      if (!tpose) presentation.tposeSinceMs = null;
+      else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
+      else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
+        presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
+        presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+        graph.renderer.setXrRig(xrRendererRig(tpose));
+      }
+    }
+    const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
+    const frame = xrEquipmentFrame({ mode, grips, head, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity });
+    if (presentation.playCalibrationId === null) {
+      this.xrEquipment = frame ? { frame, renderPoses: xrRenderEquipmentPoses(frame), scored: false } : null;
+      return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
+    }
+    if (!frame) {
+      if (presentation.lostSinceMs === null) presentation.lostSinceMs = frameNow;
+      if (frameNow - presentation.lostSinceMs < XR_LOSS_PAUSE_MS) return { input: null };
+      const lostCalibrationId = presentation.playCalibrationId;
+      presentation.playCalibrationId = null; presentation.lostSinceMs = null; this.xrEquipment = null;
+      return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lostCalibrationId, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
+    }
+    presentation.lostSinceMs = null;
+    this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
+    this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame), scored: true };
+    return { input: frame.input };
   }
 
   stopFrameLoop() { this.stopPrivatePlayEquipmentCounts(); this.stopFpsCounter(); const loop = this.frameLoop; this.frameLoop = null; this.frameTimer = 0; loop?.stop();if(typeof this.graph?.renderer?.resetProductionCameraParallax==="function")this.graph.renderer.resetProductionCameraParallax(); }
@@ -2690,7 +2800,7 @@ export class AeroGame extends HTMLElement {
 
   resolveEquipmentPoses(graph, session, equipmentInput, frame) {
     if (this.recordedTestPlayback && session?.purpose === "visual_test") return this.recordedTestFrame?.equipmentPoses ?? Object.freeze([]);
-    if (this.xrPresentation && session?.purpose === "visual_test") return this.xrEquipment?.frame?.equipmentPoses ?? Object.freeze([]);
+    if (this.xrPresentation && (session?.purpose === "visual_test" || this.sessionInputKind === "xr")) return this.xrEquipment && this.xrEquipment.scored !== false ? this.xrEquipment.frame.equipmentPoses : Object.freeze([]);
     const equipmentMode = this.equipmentModeForSession(session);
     if (equipmentMode === null || this.equipmentConfigIdentity === null) return Object.freeze([]);
     const visualTest = session?.purpose === "visual_test";
@@ -2766,13 +2876,14 @@ export class AeroGame extends HTMLElement {
       frame.kneePreviewJoints=TEST_KNEE_PREVIEW_JOINTS;
     }
     const fallbackInput = this.recordedTestPlayback ? this.recordedTestFrame?.input : visualTest ? (session?.state === "playing" && this.testWebcamFps > 0 && this.sampledTestEquipmentPreview ? this.sampledTestEquipmentPreview : testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : graph.input.getSnapshot();
-    const xrRender = visualTest && this.xrPresentation && this.xrEquipment?.renderPoses.length === 2 ? this.xrEquipment.renderPoses : null;
+    const xrPlaySession = !visualTest && this.sessionInputKind === "xr";
+    const xrRender = (visualTest || xrPlaySession) && this.xrPresentation && this.xrEquipment?.renderPoses.length === 2 ? this.xrEquipment.renderPoses : null;
     const resolved = xrRender ?? equipmentOverride ?? this.resolveEquipmentPoses(graph, session, fallbackInput, frame);
     const equipment = visualTest && !this.testEquipmentVisible ? Object.freeze([]) : resolved;
     this.currentEquipmentPoses = resolved;
     // Do not make measured wrist bomb visualization depend on equipment meshes.
     // The frame owns the centers even when Visual Test hides the model layer.
-    const measuredInput = visualTest ? fallbackInput : graph.input.getSnapshot();
+    const measuredInput = visualTest ? fallbackInput : xrPlaySession ? (this.xrEquipment?.frame?.input ?? null) : graph.input.getSnapshot();
     // Debug Flow volume consumes the exact visible equipment poses, never a
     // separate wrist-only box or a synthetic hand position on tracking loss.
     if (frame.presentation === "flow") frame.equipmentColliderPoses = equipment.filter((pose) => pose.mode === "flow");
@@ -4427,7 +4538,7 @@ function playCalibrationChecklistTemplate() {
 function template() { return `<style>
 :host{box-sizing:border-box;display:block;inline-size:100%;block-size:100%;min-inline-size:0;min-block-size:0;overflow:hidden;contain:layout paint style;color:var(--aero-color-ink,#eaf9ff);background:#06141f;font-family:var(--aero-font-family,system-ui,sans-serif)}
 *,*::before,*::after{box-sizing:border-box}[hidden]{display:none!important}.game{position:relative;inline-size:100%;block-size:100%;overflow:hidden}.environment,.media,.renderer{position:absolute;inset:0;inline-size:100%;block-size:100%}.environment{z-index:0}.media{z-index:1;object-fit:cover;transform:scaleX(-1);opacity:0;visibility:hidden}.media[data-preview-visible="true"]{opacity:1;visibility:visible}.renderer{z-index:2}.hud{position:absolute;z-index:10;inset:0;pointer-events:none}.hud>*{pointer-events:auto}.status{position:absolute;z-index:24;inset-inline-start:max(8px,env(safe-area-inset-left));inset-block-end:max(8px,env(safe-area-inset-bottom));max-inline-size:calc(100% - 72px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.72);border-radius:999px;padding:7px 11px;font:700 12px system-ui}.menu-button{min-inline-size:44px;min-block-size:44px;border:1px solid rgba(255,255,255,.34);border-radius:12px;background:rgba(3,19,31,.92);color:inherit;font:700 16px system-ui;touch-action:manipulation}.start-action{display:block}.menu-button{position:absolute;z-index:60;inset-inline-end:max(8px,env(safe-area-inset-right));inset-block-start:max(8px,env(safe-area-inset-top));inline-size:48px;block-size:48px;background:#03131f;color:#fff;font-size:0}.menu-icon{display:block;inline-size:24px;block-size:20px;position:absolute;inset:0;margin:auto}.menu-icon::before,.menu-icon::after,.menu-icon-line{background:#fff;border-radius:999px;content:"";display:block;inline-size:24px;block-size:4px;position:absolute;inset-inline-start:0;transform-origin:center}.menu-icon::before{inset-block-start:0}.menu-icon-line{inset-block-start:8px}.menu-icon::after{inset-block-start:16px}.menu-button[data-menu-state="open"] .menu-icon::before{inset-block-start:8px;transform:rotate(45deg)}.menu-button[data-menu-state="open"] .menu-icon::after{inset-block-start:8px;transform:rotate(-45deg)}.menu-button[data-menu-state="open"] .menu-icon-line{opacity:0}.backdrop{position:absolute;z-index:30;inset:0;border:0;background:rgba(0,8,15,.58)}.drawer{position:absolute;z-index:50;inset-block:0;inset-inline-end:0;inline-size:min(420px,calc(100% - 24px));overflow:auto;overscroll-behavior:contain;background:transparent;padding:max(68px,calc(env(safe-area-inset-top) + 60px)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) 12px}.drawer-surface{--aero-color-ink:#08202c;--aero-color-focus:#00677f;background:#f3f8fa;border:1px solid #9bb8c5;border-radius:16px;box-shadow:-12px 0 32px rgba(0,0,0,.42);color:#08202c;display:grid;gap:10px;padding:14px}.drawer-version-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}.drawer-version{margin:0;color:#5b7c8c;font:600 11px system-ui}.drawer-version-action{flex:0 0 auto;border:1px solid #3d6b80;border-radius:6px;background:#123141;color:#bfe6f2;font:700 11px/1 system-ui;padding:6px 9px;cursor:pointer}.drawer-version-action:hover:not(:disabled){background:#1a4356;color:#e6faff}.drawer-version-action:disabled{opacity:.45;cursor:default}.start-action{inline-size:100%;margin:0}.drawer-content{display:grid;gap:8px}.drawer-content>*{min-inline-size:0}@media(min-width:800px){.drawer{inline-size:min(400px,42%)}.menu-button{inset-inline-end:12px;inset-block-start:12px}}
-.drawer-section{display:grid;gap:8px;border-block-start:1px solid rgba(8,32,44,.22);padding-block-start:12px}.drawer-section:first-child{border-block-start:0;padding-block-start:0}.drawer-section>h2{margin:0;font:800 18px system-ui}.environment-choice{border:0;display:grid;gap:4px;margin:0;min-inline-size:0;padding:0}.environment-choice legend{font:700 13px system-ui;padding:0}.environment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.environment-option{align-items:center;border:1px solid rgba(8,32,44,.28);border-radius:10px;display:flex;font:700 14px system-ui;gap:8px;min-block-size:42px;padding:6px 9px}.environment-option:has(input:checked){background:#d5f3fb;border-color:#00677f}.environment-option input[type=checkbox]{accent-color:#00677f;block-size:20px;inline-size:20px;margin:0}.game-setup-select-row,.game-setup-number-row{display:grid;gap:5px;font:700 14px system-ui;min-inline-size:0}.game-setup-select-row select,.game-setup-number-row input[type=number]{appearance:auto;block-size:44px;inline-size:min(100%,12ch);min-inline-size:8ch;border:1px solid rgba(8,32,44,.4);border-radius:8px;background:#fff;color:#06141f;font:600 16px system-ui;padding-inline:8px}.game-setup-select-row select{inline-size:100%}.game-setup-select-row :focus-visible,.game-setup-number-row :focus-visible{outline:3px solid var(--aero-color-focus,#72dcff);outline-offset:2px}.game-setup-number-row small{min-block-size:1.2em;color:#8b1b1b;font:600 12px system-ui}.drawer-section:focus{outline:2px solid var(--aero-color-focus,#72dcff);outline-offset:3px}.drawer-action{margin:0;padding:9px 11px;border-radius:10px;background:#fff0cf;color:#4a3000;font-weight:700}.hud-presenter{display:none!important}.flow-hud{display:flex!important;position:absolute;inset-inline-start:12px;inset-block-start:12px;pointer-events:none;z-index:24}.vr-button{position:absolute;z-index:30;inset-inline-end:16px;inset-block-end:96px;padding:12px 20px;font:600 16px system-ui,sans-serif;color:#0B4566;background:rgba(255,255,255,.92);border:2px solid #0B4566;border-radius:24px;cursor:pointer}.vr-button[hidden]{display:none}.fps-counter{position:absolute;z-index:23;inset-inline-start:280px;inset-block-start:12px;pointer-events:none;background:rgba(3,19,31,.72);border:1px solid rgba(255,255,255,.24);border-radius:6px;padding:3px 8px;font:700 12px/1.4 system-ui;color:#d9f8ff;opacity:.92;user-select:none;-webkit-user-select:none}.transient-cue{position:absolute;z-index:25;inset-inline:0;inset-block-start:18%;margin:auto;inline-size:max-content;max-inline-size:calc(100% - 32px);background:#03131f;border:1px solid rgba(255,255,255,.34);border-radius:12px;color:#fff;font:900 clamp(24px,8vw,52px)/1 system-ui;padding:8px 10px;text-align:center;text-shadow:0 2px 8px #000}.status{position:absolute!important;block-size:1px!important;inline-size:1px!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;overflow:hidden!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important;background:transparent!important}.debug-camera-controls{position:absolute;z-index:26;inset-inline-start:max(8px,env(safe-area-inset-left));inset-block-start:max(8px,env(safe-area-inset-top));inline-size:min(420px,70vw,calc(100% - max(72px,calc(env(safe-area-inset-right) + 64px))));max-inline-size:calc(100% - max(72px,calc(env(safe-area-inset-right) + 64px)));display:grid;gap:4px;border:1px solid rgba(255,255,255,.34);border-radius:12px;background:rgba(3,19,31,.88);padding:6px;color:#fff;pointer-events:auto}.debug-camera-grid{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px}.debug-camera-actions{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px}.debug-camera-grid button,.debug-camera-actions button{display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;border:1px solid rgba(255,255,255,.34);border-radius:9px;background:#0d2a3b;color:#fff;font:900 16px/1 system-ui;touch-action:none;user-select:none;-webkit-user-select:none}.debug-camera-grid button:focus-visible,.debug-camera-actions button:focus-visible{outline:3px solid var(--aero-color-focus,#72dcff);outline-offset:1px}.debug-camera-grid button[aria-pressed="true"],.debug-camera-grid button[data-active="true"]{background:#08728a;border-color:#9ff1ff}.debug-camera-grid button:disabled,.debug-camera-actions button:disabled{opacity:.46}.debug-camera-controls output{display:block;min-block-size:20px;text-align:center;color:#d9f8ff;font:800 12px/20px system-ui;white-space:nowrap}.debug-camera-controls[data-capture-mode="pointer"] output,.debug-camera-controls[data-capture-mode="fallback"] output,.debug-camera-controls[data-capture-mode="touch"] output{color:#9ff1ff}@media(max-height:300px){.debug-camera-controls{padding:4px}.debug-camera-grid{gap:2px}.debug-camera-grid button{min-block-size:44px}}
+.drawer-section{display:grid;gap:8px;border-block-start:1px solid rgba(8,32,44,.22);padding-block-start:12px}.drawer-section:first-child{border-block-start:0;padding-block-start:0}.drawer-section>h2{margin:0;font:800 18px system-ui}.environment-choice{border:0;display:grid;gap:4px;margin:0;min-inline-size:0;padding:0}.environment-choice legend{font:700 13px system-ui;padding:0}.environment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.environment-option{align-items:center;border:1px solid rgba(8,32,44,.28);border-radius:10px;display:flex;font:700 14px system-ui;gap:8px;min-block-size:42px;padding:6px 9px}.environment-option:has(input:checked){background:#d5f3fb;border-color:#00677f}.environment-option input[type=checkbox]{accent-color:#00677f;block-size:20px;inline-size:20px;margin:0}.game-setup-select-row,.game-setup-number-row{display:grid;gap:5px;font:700 14px system-ui;min-inline-size:0}.game-setup-select-row select,.game-setup-number-row input[type=number]{appearance:auto;block-size:44px;inline-size:min(100%,12ch);min-inline-size:8ch;border:1px solid rgba(8,32,44,.4);border-radius:8px;background:#fff;color:#06141f;font:600 16px system-ui;padding-inline:8px}.game-setup-select-row select{inline-size:100%}.game-setup-select-row :focus-visible,.game-setup-number-row :focus-visible{outline:3px solid var(--aero-color-focus,#72dcff);outline-offset:2px}.game-setup-number-row small{min-block-size:1.2em;color:#8b1b1b;font:600 12px system-ui}.drawer-section:focus{outline:2px solid var(--aero-color-focus,#72dcff);outline-offset:3px}.drawer-action{margin:0;padding:9px 11px;border-radius:10px;background:#fff0cf;color:#4a3000;font-weight:700}.hud-presenter{display:none!important}.flow-hud{display:flex!important;position:absolute;inset-inline-start:12px;inset-block-start:12px;pointer-events:none;z-index:24}.vr-button{position:absolute;z-index:30;inset-inline-end:16px;inset-block-end:96px;padding:12px 20px;font:600 16px system-ui,sans-serif;color:#0B4566;background:rgba(255,255,255,.92);border:2px solid #0B4566;border-radius:24px;cursor:pointer}.vr-button[hidden]{display:none}.vr-play-button{position:static;display:block;inline-size:100%;margin-block-start:8px}.fps-counter{position:absolute;z-index:23;inset-inline-start:280px;inset-block-start:12px;pointer-events:none;background:rgba(3,19,31,.72);border:1px solid rgba(255,255,255,.24);border-radius:6px;padding:3px 8px;font:700 12px/1.4 system-ui;color:#d9f8ff;opacity:.92;user-select:none;-webkit-user-select:none}.transient-cue{position:absolute;z-index:25;inset-inline:0;inset-block-start:18%;margin:auto;inline-size:max-content;max-inline-size:calc(100% - 32px);background:#03131f;border:1px solid rgba(255,255,255,.34);border-radius:12px;color:#fff;font:900 clamp(24px,8vw,52px)/1 system-ui;padding:8px 10px;text-align:center;text-shadow:0 2px 8px #000}.status{position:absolute!important;block-size:1px!important;inline-size:1px!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;overflow:hidden!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important;background:transparent!important}.debug-camera-controls{position:absolute;z-index:26;inset-inline-start:max(8px,env(safe-area-inset-left));inset-block-start:max(8px,env(safe-area-inset-top));inline-size:min(420px,70vw,calc(100% - max(72px,calc(env(safe-area-inset-right) + 64px))));max-inline-size:calc(100% - max(72px,calc(env(safe-area-inset-right) + 64px)));display:grid;gap:4px;border:1px solid rgba(255,255,255,.34);border-radius:12px;background:rgba(3,19,31,.88);padding:6px;color:#fff;pointer-events:auto}.debug-camera-grid{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px}.debug-camera-actions{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px}.debug-camera-grid button,.debug-camera-actions button{display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;border:1px solid rgba(255,255,255,.34);border-radius:9px;background:#0d2a3b;color:#fff;font:900 16px/1 system-ui;touch-action:none;user-select:none;-webkit-user-select:none}.debug-camera-grid button:focus-visible,.debug-camera-actions button:focus-visible{outline:3px solid var(--aero-color-focus,#72dcff);outline-offset:1px}.debug-camera-grid button[aria-pressed="true"],.debug-camera-grid button[data-active="true"]{background:#08728a;border-color:#9ff1ff}.debug-camera-grid button:disabled,.debug-camera-actions button:disabled{opacity:.46}.debug-camera-controls output{display:block;min-block-size:20px;text-align:center;color:#d9f8ff;font:800 12px/20px system-ui;white-space:nowrap}.debug-camera-controls[data-capture-mode="pointer"] output,.debug-camera-controls[data-capture-mode="fallback"] output,.debug-camera-controls[data-capture-mode="touch"] output{color:#9ff1ff}@media(max-height:300px){.debug-camera-controls{padding:4px}.debug-camera-grid{gap:2px}.debug-camera-grid button{min-block-size:44px}}
 .debug-controls-collapse{min-inline-size:44px;min-block-size:44px;justify-self:start;font-size:24px}.visual-test-authoring-body{display:grid;gap:8px;max-block-size:min(58vh,620px);overflow:auto;overscroll-behavior:contain;padding-inline-end:2px}.environment-authoring,.environment-fields,.test-presentation-authoring{display:grid;gap:6px}.environment-authoring,.test-presentation-authoring{border-block-start:1px solid rgba(255,255,255,.25);padding-block-start:8px}.test-presentation-authoring{min-inline-size:0;margin:0}.test-presentation-authoring p,.test-presentation-authoring small{margin:0;font:600 11px system-ui}.test-presentation-authoring label{font:700 12px system-ui}.environment-authoring select,.environment-authoring button,.environment-authoring input[type=number],.test-presentation-authoring select,.test-presentation-authoring button,.test-presentation-authoring input,.equipment-authoring select,.equipment-authoring input[type=number],.equipment-authoring button{min-block-size:44px;touch-action:manipulation}.environment-authoring select,.environment-authoring input[type=number],.test-presentation-authoring select,.test-presentation-authoring input,.equipment-authoring select,.equipment-authoring input[type=number]{inline-size:100%;font:inherit}.equipment-authoring{min-inline-size:0;margin:0;border-block-start:1px solid rgba(255,255,255,.25);padding-block-start:8px;display:grid;gap:8px}.equipment-authoring>legend,.equipment-authoring>p{margin:0;font:600 11px system-ui}.equipment-preview-toggle{display:flex;align-items:center;gap:8px;min-block-size:44px;font:700 12px system-ui}.equipment-preview-toggle input{inline-size:20px;block-size:20px;margin:0}.equipment-mouse-hand{min-inline-size:0;margin:0;padding:7px;border:1px solid rgba(255,255,255,.25);border-radius:7px}.equipment-mouse-hand legend{font:800 12px system-ui;padding:0 4px}.equipment-mouse-hand>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.equipment-mouse-hand label{display:flex;align-items:center;gap:5px;min-block-size:44px;font:700 12px system-ui}.equipment-mouse-hand input{inline-size:20px;block-size:20px;margin:0}.equipment-control-group{min-inline-size:0;margin:0;padding:7px;border:1px solid rgba(255,255,255,.25);border-radius:7px}.equipment-control-group legend{font:800 12px system-ui;padding:0 4px}.equipment-fields{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(92px,.75fr);gap:6px 8px;align-items:center}.equipment-fields label{font:700 11px system-ui}.equipment-fields input,.equipment-fields select{min-inline-size:0;padding-inline:6px;background:#fff;color:#06141f;border:1px solid rgba(8,32,44,.4);border-radius:6px}.equipment-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.equipment-actions button{inline-size:100%;padding-inline:6px;font:700 12px system-ui;white-space:nowrap}.equipment-authoring output{font:700 11px system-ui;overflow-wrap:anywhere}.environment-fields{grid-template-columns:minmax(62px,1fr) minmax(64px,1fr) minmax(0,auto);align-items:center}.environment-fields label{font:700 12px system-ui;min-inline-size:0}.environment-fields input{min-inline-size:0}.environment-fields input[type=range]{min-block-size:44px;touch-action:manipulation}.environment-value{align-items:center;display:inline-flex;justify-self:end;max-inline-size:100%;min-inline-size:0;white-space:nowrap}.environment-value output{overflow-wrap:normal}.environment-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.environment-authoring output{font:700 11px system-ui;overflow-wrap:anywhere}.environment-authoring [data-error=true],.test-presentation-authoring [data-error=true]{color:#ffb4b4}.debug-camera-controls :focus-visible{outline:3px solid var(--aero-color-focus,#72dcff);outline-offset:2px}
 /* B2.4: DOM-only UI scale — scales menus/panels/HUD for the glasses-off
    distance test. Applied to the DOM UI layers only, never the .renderer 3D

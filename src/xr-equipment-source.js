@@ -132,7 +132,9 @@ function judgeGrip(mode, grip, calibration) {
  *   calibration?: Readonly<XrCalibration>,
  *   identity: Readonly<{frameSequence:number,timestampMs:number,sourceIdentity:string,calibrationId:string}>,
  *   configIdentity: import("@aerobeat/web-contracts").AeroEquipmentConfigIdentity,
- *   scale?: number
+ *   scale?: number,
+ *   head?: unknown,
+ *   readiness?: "countdown"|"ready"
  * }>} options
  */
 export function xrEquipmentFrame(options) {
@@ -150,8 +152,13 @@ export function xrEquipmentFrame(options) {
     const subColumn = Math.min(7, Math.floor(x * 8)); const subRow = Math.min(5, Math.floor(y * 6));
     return Object.freeze({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: role, calibrationId: identity.calibrationId, measurementTimestampMs: identity.timestampMs, valid: true, confidence: 1, rawX: x, rawY: y, x, y, cell: onGrid ? row * 4 + column : null, subcell: onGrid ? subRow * 8 + subColumn : null });
   }));
-  const evidence = Object.freeze({ schema: "aerobeat/gameplay_evidence_snapshot", version: 1, calibrationId: identity.calibrationId, measuredSourceFrameId: `${identity.sourceIdentity}:frame:${identity.frameSequence}`, measurementTimestampMs: identity.timestampMs, provenance: "measured", activeBoxingActions: Object.freeze([]), anchors, entries: Object.freeze([]) });
-  const input = Object.freeze({ sourceIdentity: identity.sourceIdentity, calibration: Object.freeze({ calibrationId: identity.calibrationId, readiness: "countdown" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: false }), countdownFrozen: false, latestEvidence: evidence, straightQualifications: Object.freeze([]) });
+  // The headset stands in for the webcam nose (obstacles, squat and weave), when given.
+  const headPose = /** @type {{position?: XrVector3}|undefined} */ (options.head);
+  const nose = headPose?.position && [headPose.position.x, headPose.position.y, headPose.position.z].every(finite) ? xrPointToJudge(calibration, headPose.position) : null;
+  const noseX = nose ? Math.min(1, Math.max(0, (nose.x + 0.5) / 4)) : 0; const noseY = nose ? Math.min(1, Math.max(0, (2.5 - nose.y) / 3)) : 0;
+  const allAnchors = nose ? Object.freeze([...anchors, Object.freeze({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: "nose", calibrationId: identity.calibrationId, measurementTimestampMs: identity.timestampMs, valid: true, confidence: 1, rawX: noseX, rawY: noseY, x: noseX, y: noseY, cell: Math.min(2, Math.floor(noseY * 3)) * 4 + Math.min(3, Math.floor(noseX * 4)), subcell: Math.min(5, Math.floor(noseY * 6)) * 8 + Math.min(7, Math.floor(noseX * 8)) })]) : anchors;
+  const evidence = Object.freeze({ schema: "aerobeat/gameplay_evidence_snapshot", version: 1, calibrationId: identity.calibrationId, measuredSourceFrameId: `${identity.sourceIdentity}:frame:${identity.frameSequence}`, measurementTimestampMs: identity.timestampMs, provenance: "measured", activeBoxingActions: Object.freeze([]), anchors: allAnchors, entries: Object.freeze([]) });
+  const input = Object.freeze({ sourceIdentity: identity.sourceIdentity, calibration: Object.freeze({ calibrationId: identity.calibrationId, readiness: options.readiness ?? "countdown" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: false }), countdownFrozen: false, latestEvidence: evidence, straightQualifications: Object.freeze([]) });
   const equipmentPoses = Object.freeze(hands.map(({ role, point, orientation }, index) => createResolvedEquipmentPose({
     role,
     mode,
@@ -216,4 +223,25 @@ export function xrRenderEquipmentPoses(frame) {
   if (!frame) return Object.freeze([]);
   const depth = /** @type {Record<string, number>} */ ({ left_wrist: frame.judgeDepth.left, right_wrist: frame.judgeDepth.right });
   return Object.freeze(frame.equipmentPoses.map((pose) => createResolvedEquipmentPose({ role: pose.role, mode: pose.mode, anchor: { x: pose.anchor.x, y: pose.anchor.y, z: depth[pose.role] }, scale: pose.scale, orientation: pose.orientation, geometryIdentity: pose.geometryIdentity, configIdentity: pose.configIdentity })));
+}
+
+/**
+ * Controller T-pose calibration (VR slice 3). Both controllers held out to the
+ * sides at shoulder height: roughly level, at least 1 m apart and below the eyes.
+ * Returns the calibration it implies, or null when the pose is not a T-pose.
+ * Facing is perpendicular to the left-to-right controller line; the body centre
+ * is their midpoint.
+ * @param {Readonly<{left: unknown, right: unknown}>} grips
+ * @param {Readonly<{position: XrVector3}>|null} head
+ */
+export function xrTposeCalibration(grips, head) {
+  if (!isGripPose(grips?.left) || !isGripPose(grips?.right)) return null;
+  const l = /** @type {XrGripPose} */ (grips.left).position; const r = /** @type {XrGripPose} */ (grips.right).position;
+  const dx = r.x - l.x; const dz = r.z - l.z; const span = Math.hypot(dx, dz);
+  const shoulder = (l.y + r.y) / 2;
+  if (span < 1 || Math.abs(l.y - r.y) > 0.15) return null;
+  if (head && (shoulder > head.position.y + 0.05 || shoulder < head.position.y - 0.6)) return null;
+  // right axis = (dx, dz)/span = (cos yaw, -sin yaw)
+  const facingYawRad = Math.atan2(-dz, dx);
+  return createXrCalibration({ shoulderHeightM: shoulder, armSpanM: span, facingYawRad, bodyCentreM: { x: (l.x + r.x) / 2, z: (l.z + r.z) / 2 } });
 }

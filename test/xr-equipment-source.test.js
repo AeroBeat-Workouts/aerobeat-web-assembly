@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrRendererRig } from "../src/xr-equipment-source.js";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrRendererRig, xrTposeCalibration } from "../src/xr-equipment-source.js";
 
 const HASH = "a".repeat(64);
 const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
@@ -137,4 +137,20 @@ test("render poses keep the measured depth; scored poses stay at Z = 0", () => {
   assert.deepEqual(frame.equipmentPoses.map((pose) => pose.anchor.z), [0, 0]);
   assert.deepEqual(render.map((pose) => pose.anchor.z), [frame.judgeDepth.left, frame.judgeDepth.right]);
   assert.ok(render[0].anchor.z !== render[1].anchor.z);
+});
+test("controller T-pose: span, shoulder height, facing and centre; non-T-poses rejected", () => {
+  const head = { position: { x: 0.1, y: 1.65, z: 0.2 } };
+  const cal = xrTposeCalibration({ left: { position: { x: -0.7, y: 1.4, z: 0.2 }, orientation: IDENTITY }, right: { position: { x: 0.9, y: 1.42, z: 0.2 }, orientation: IDENTITY } }, head);
+  assert.ok(cal && Math.abs(cal.armSpanM - 1.6) < 1e-9 && Math.abs(cal.shoulderHeightM - 1.41) < 1e-9 && Math.abs(cal.facingYawRad) < 1e-9 && Math.abs(cal.bodyCentreM.x - 0.1) < 1e-9);
+  const turned = xrTposeCalibration({ left: { position: { x: 0, y: 1.4, z: 0.8 }, orientation: IDENTITY }, right: { position: { x: 0, y: 1.4, z: -0.8 }, orientation: IDENTITY } }, null);
+  assert.ok(turned && Math.abs(turned.facingYawRad - Math.PI / 2) < 1e-9, "left-to-right along -Z means facing -X (turned 90 deg left)");
+  assert.equal(xrTposeCalibration({ left: { position: { x: -0.3, y: 1.4, z: 0 }, orientation: IDENTITY }, right: { position: { x: 0.3, y: 1.4, z: 0 }, orientation: IDENTITY } }, head), null, "hands together");
+  assert.equal(xrTposeCalibration({ left: { position: { x: -0.8, y: 1.0, z: 0 }, orientation: IDENTITY }, right: { position: { x: 0.8, y: 1.4, z: 0 }, orientation: IDENTITY } }, head), null, "not level");
+  assert.equal(xrTposeCalibration({ left: null, right: { position: { x: 0.8, y: 1.4, z: 0 }, orientation: IDENTITY } }, head), null);
+});
+test("headset becomes the nose anchor for obstacles", () => {
+  const frame = xrEquipmentFrame({ mode: "flow", grips: { left: { position: metres(1, 1, 0.45), orientation: IDENTITY }, right: { position: metres(2, 1, 0.45), orientation: IDENTITY } }, head: { position: metres(1.5, 1.625, 0) }, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } });
+  const nose = frame.input.latestEvidence.anchors.find((anchor) => anchor.anchor === "nose");
+  assert.equal(isGameplayEvidenceSnapshot(frame.input.latestEvidence), true);
+  assert.ok(nose && Math.abs(nose.x - 0.5) < 1e-9 && Math.abs(nose.y - (2.5 - 1.625) / 3) < 1e-9, JSON.stringify(nose));
 });
