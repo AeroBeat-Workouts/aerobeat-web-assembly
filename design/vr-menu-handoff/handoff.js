@@ -31,14 +31,13 @@ const menu = await createMenu({
 mountVrButton(menu);
 
 /** While the game's VR session runs, hide the menu; when it ends (or never started), bring the menu back flat. */
-let watching = 0;
 function handOff(started) {
   document.getElementById('c').style.visibility = 'hidden';
-  clearInterval(watching);
   let seen = false;
-  const back = () => { clearInterval(watching); watching = 0; document.getElementById('c').style.visibility = ''; void menu.xr.end(); };
-  // <aero-game> has no public "VR ended" event yet; its xrPresentation field is set while it presents.
-  watching = setInterval(() => { if (game.xrPresentation) seen = true; else if (seen) back(); }, 200);
+  const back = () => { document.getElementById('c').style.visibility = ''; void menu.xr.end(); };
+  // <aero-game> fires "aerobeat-xr-change" when its VR session starts and ends.
+  const onChange = (event) => { if (event.detail?.presenting) seen = true; else if (seen) { game.removeEventListener('aerobeat-xr-change', onChange); back(); } };
+  game.addEventListener('aerobeat-xr-change', onChange);
   Promise.resolve(started).then(() => { if (!game.xrPresentation) back(); }, (error) => { say(`Could not start VR play: ${error?.message ?? error}`); back(); });
 }
 
