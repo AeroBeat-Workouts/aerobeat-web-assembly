@@ -5,7 +5,7 @@
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu } from '@aerobeat/menu';
-import theme from '@aerobeat/theme-frutiger-aero';
+import theme, { splatStatus } from '@aerobeat/theme-frutiger-aero';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -19,5 +19,6 @@ const menu = await createMenu({
 // Hooks for the probes in tools/ (alignment, flow, capture).
 window.__menu = menu;
 window.__hands = menu.hands;
+window.__splat = splatStatus;      // terrarium splat: off | loading | ready | failed
 Object.defineProperty(window, '__screen', { get: () => menu.screen.id });
 window.__compReady = true;

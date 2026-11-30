@@ -13,8 +13,9 @@ import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, podLabelCan
 import {
   sceneCanvas, reseed, rnd, shoreY, PANO, PANO_SHORE, paintPano, MID, paintMid, paintTrain, deckRow, deckTh,
   CLIFF, paintCliff, paintCloud, paintBalloon, LEAVES_L, LEAVES_R, paintLeavesL, paintLeavesR, BLADES, paintBlades,
-  plantsCanvas, atlasCanvas, CARD_PLACE, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
+  plantsCanvas, glassGlowCanvas, atlasCanvas, CARD_PLACE, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
 } from './scenery.js';
+import { loadSplat, buildSplat, splatStatus } from './splat.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
 const DEG = Math.PI / 180;
@@ -41,7 +42,7 @@ const SECONDARY = [{ spec: POD_L, order: ORDER.pod }, { spec: POD_R, order: ORDE
 const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the real hit disc
 
 // Theme-wide state, created in load().
-const S = { SH: null, noiseTex: null, cards: {}, uTime: null, uCamPos: null, SPHERE: null, FLAT: null,
+const S = { SH: null, noiseTex: null, cards: {}, splat: null, uTime: null, uCamPos: null, SPHERE: null, FLAT: null,
   RIGHT: null, UP: null, FWD: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
   decor: { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null }, tmp: null, tmpV: null, tmpW: null };
 
@@ -198,7 +199,12 @@ function buildOrb(ctx, o) {
   const refl = ctx.entity('orb-refl');
   const rm = reflMat(ctx, 0, px, 120);
   ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
-  view(o, 'orb', { vis, glass: gm, refl, reflMat: rm, disc, plants, R: ORB.R, rx: ORB.R, ry: ORB.R,
+  // the live splat interior: stands between the interior plate and the content disc; once it has
+  // loaded, the plate keeps only the soft glow on the inside of the glass
+  const splat = buildSplat(ctx, S.splat, vis, ORB.R * px, ORDER.orb + 0.5, () => {
+    plants.m.setParameter('uTex', texFrom(ctx, glassGlowCanvas(ORB.R * 2)));
+  });
+  view(o, 'orb', { vis, glass: gm, refl, reflMat: rm, disc, plants, splat, R: ORB.R, rx: ORB.R, ry: ORB.R,
     sx: ORB.R * px, sy: ORB.R * px, liftPx: 260, groundPx: ORB.ground - ORB.home[1],
     shadow: shadowFor(ctx, 'orb', ORB.R * px * 0.80, ORB.R * px * 0.55) });
   // hit: the orb's sphere bounds (plants, halo, shadow and reflection are not part of it)
@@ -273,6 +279,7 @@ function updateTarget(ctx, o, dt) {
   v.glass.setParameter('uFlash', o.flash);
   v.glass.setParameter('uAlpha', alpha);
   if (v.plants) v.plants.m.setParameter('uAlpha', alpha);
+  if (v.splat) v.splat.update(alpha, dt, ctx.reduced);
   if (v.refl) {
     v.reflMat.setParameter('uProg', o.progress); v.reflMat.setParameter('uHover', o.hoverAmt);
     v.reflMat.setParameter('uAlpha', alpha);
@@ -462,6 +469,7 @@ export const frutigerAero = {
     S.decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null };
     S.starNext = 0; S.rippleNext = 0;
     S.cards = await loadCards();
+    S.splat = loadSplat(ctx);       // not awaited: the painted interior shows until it arrives
     const rot = ctx.cameraRotation;
     S.FWD = rot.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
     S.RIGHT = rot.transformVector(new pc.Vec3(1, 0, 0), new pc.Vec3());
@@ -593,4 +601,5 @@ export const frutigerAero = {
   },
 };
 
+export { splatStatus };
 export default frutigerAero;

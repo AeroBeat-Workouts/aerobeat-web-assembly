@@ -427,6 +427,15 @@ export function plantsCanvas(D, card) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
   }, 1.25);
 }
+/** Only the soft aqua glow on the inside of the terrarium glass (behind the live splat interior). */
+export function glassGlowCanvas(D) {
+  return makeCanvas(D, D, (ctx) => {
+    const r = D / 2;
+    const g = ctx.createRadialGradient(r, r, r * 0.55, r, r, r * 0.965);
+    g.addColorStop(0, 'rgba(180,240,255,0.05)'); g.addColorStop(1, 'rgba(180,240,255,0.30)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.fill();
+  }, 1);
+}
 /** Atlas for billboards on the meadow: daisy, buttercup, mossy rock, grass tuft (256 px cells). A grass card replaces the tuft. */
 export function atlasCanvas(grass) {
   return makeCanvas(1024, 256, (ctx) => {
