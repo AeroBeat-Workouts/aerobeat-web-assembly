@@ -16,6 +16,7 @@ import {
   plantsCanvas, glassGlowCanvas, atlasCanvas, CARD_PLACE, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
 } from './scenery.js';
 import { loadSplat, buildSplat, splatStatus } from './splat.js';
+import { buildMonorail, meshMode } from './monorail.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
 const DEG = Math.PI / 180;
@@ -44,7 +45,7 @@ const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the 
 // Theme-wide state, created in load().
 const S = { SH: null, noiseTex: null, cards: {}, splat: null, uTime: null, uCamPos: null, SPHERE: null, FLAT: null,
   RIGHT: null, UP: null, FWD: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
-  decor: { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null }, tmp: null, tmpV: null, tmpW: null };
+  decor: { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null, monorail: null }, tmp: null, tmpV: null, tmpW: null };
 
 let fontsReady = null;
 
@@ -331,15 +332,30 @@ function buildScenery(ctx) {
     d.balloons.push({ e: p.e, x, y, d: depth, ph });
   }
   const dCliff = ctx.groundDepth(120, 600);
-  if (cards[7]) {         // the card has its own waterfall
-    const P = CARD_PLACE[7];
+  // The waterfall: an animated water strip over the cliff's falls and a mist billow at its foot.
+  // On the cliff card it lies over the painted falls, a little translucent so the painting shows.
+  const fall = (rect, topW, body) => {
+    scenePlate(ctx, 'fall', rect, null, dCliff * 0.99, ORDER.fall, SH.FS_FALL, 'fall', { uTop: topW, uBody: body });
+    const [x0, , x1, y1] = rect, mw = (x1 - x0) * 3.2 + 40;
+    scenePlate(ctx, 'mist', [(x0 + x1 - mw) / 2, y1 - mw * 0.55, (x0 + x1 + mw) / 2, y1 + mw * 0.2], null, dCliff * 0.985, ORDER.fall + 0.5, SH.FS_MIST, 'mist');
+  };
+  if (cards[7]) {
+    const P = CARD_PLACE[7], F = P.fall, w = P.h * cards[7].width / cards[7].height;
+    const left = P.x - cards[7].anchor[0] * w, top = P.base - cards[7].anchor[1] * P.h;
     cardPlate(ctx, 'cliff', cards[7], P.x, P.base, P.h, dCliff, ORDER.cliff);
+    const cx = left + F.u * w, hw = F.w * w / 2;
+    fall([cx - hw, top + F.top * P.h, cx + hw, top + F.foot * P.h], F.topW, 0.8);
   } else {
     scenePlate(ctx, 'cliff', CLIFF, sceneCanvas(CLIFF, paintCliff), dCliff, ORDER.cliff);
-    scenePlate(ctx, 'fall', [100, 334, 152, 600], null, dCliff * 0.99, ORDER.fall, SH.FS_FALL, 'fall');
+    fall([100, 334, 152, 600], 0.8, 1);
   }
   const dMid = ctx.groundDepth(1100, 600);
-  if (cards[6]) {         // bridge and train in one card, with a faint reflection in the lagoon
+  if (meshMode() !== 'off') {     // the low-poly mesh monorail (src/monorail.js); ?mesh=off keeps the card or painting
+    d.monorail = buildMonorail(ctx, {
+      FS: SH.FS_SOLID, order: { refl: ORDER.mid - 1, deck: ORDER.mid, train: ORDER.train },
+      mat: (key, fs, params, opts) => material(ctx, key, fs, { ...opts, params }),
+    });
+  } else if (cards[6]) {         // bridge and train in one card, with a faint reflection in the lagoon
     const P = CARD_PLACE[6];
     cardPlate(ctx, 'monorail', cards[6], P.x, P.base, P.h, dMid, ORDER.mid, SH.FS_TEXSHORE, 'texshore');
     const r = cardPlate(ctx, 'monorail-refl', cards[6], P.x, P.base, P.h, dMid, ORDER.mid - 1, SH.FS_TEXSHORE, 'texshore', { uAlpha: 0.26 });
@@ -415,6 +431,7 @@ function updateDecor(ctx, dt) {
   const amb = ctx.reduced ? 0 : 1, time = ctx.time, d = S.decor;
   for (const c of d.clouds) c.e.setPosition(ctx.worldAt(c.x0 + Math.sin(time * 0.02 + c.ph) * 40 * amb, c.y, c.d));
   for (const b of d.balloons) b.e.setPosition(ctx.worldAt(b.x + Math.sin(time * 0.05 + b.ph) * 30 * amb, b.y + Math.sin(time * 0.31 + b.ph) * 6 * amb, b.d));
+  if (d.monorail) d.monorail(time, amb);
   const tr = d.train;
   if (tr) {
     const u = ((time * amb + 6) % 30) / 30;
@@ -466,7 +483,7 @@ export const frutigerAero = {
   async load(ctx) {
     const { pc, device } = ctx;
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
-    S.decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null };
+    S.decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null, monorail: null };
     S.starNext = 0; S.rippleNext = 0;
     S.cards = await loadCards();
     S.splat = loadSplat(ctx);       // not awaited: the painted interior shows until it arrives

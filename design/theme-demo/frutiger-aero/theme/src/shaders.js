@@ -283,21 +283,92 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     if (a < 0.01) discard;
     gl_FragColor = vec4(mix(t.rgb, LAGOON, 0.35) * a, a);
   }`;
+  // The waterfall: a strip that narrows toward the lip (uTop = width at the top / at the foot),
+  // long streaks streaming down (two noise layers, the lower water faster), churning foam at the
+  // foot. uBody < 1 lets a painted waterfall (cliff card) show through the streaks.
   const FS_FALL = `
-  uniform sampler2D uNoise; uniform float uTime;
+  uniform sampler2D uNoise; uniform float uTime; uniform float uTop; uniform float uBody;
   varying vec2 vUv;
   void main(){
     float x = vUv.x, y = vUv.y;                       // y: 0 bottom, 1 top
-    float edge = smoothstep(0.0, 0.22, x) * smoothstep(1.0, 0.78, x);
-    float s1 = texture2D(uNoise, vec2(x * 1.3, y * 0.8 + uTime * 0.55)).b;
-    float s2 = texture2D(uNoise, vec2(x * 2.1 + 0.3, y * 1.4 + uTime * 0.9)).r;
-    float streak = 0.55 + 0.45 * smoothstep(0.2, 0.8, s1 * 0.7 + s2 * 0.5);
-    vec3 col = mix(vec3(0.55, 0.88, 0.95), vec3(1.0), streak);
-    float foam = smoothstep(0.16, 0.0, y);
-    float a = edge * (0.62 + 0.30 * streak) * smoothstep(1.0, 0.95, y);
-    a = max(a, foam * 0.9 * smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x));
+    float hw = 0.5 * mix(1.0, uTop, y);
+    float dx = abs(x - 0.5) / hw;
+    if (dx >= 1.0) discard;
+    float edge = 1.0 - smoothstep(0.45, 1.0, dx);
+    float u = (x - 0.5) / hw;                         // -1..1 across the water at this height
+    float drop = 1.0 - y;                             // how far the water has fallen
+    float s1 = texture2D(uNoise, vec2(u * 0.55, y * 0.22 + uTime * 0.38 + drop * drop * 0.25)).b;
+    float s2 = texture2D(uNoise, vec2(u * 0.9 + 0.37, y * 0.45 + uTime * 0.72 + drop * drop * 0.4)).r;
+    float streak = smoothstep(0.30, 0.85, s1 * 0.65 + s2 * 0.55);
+    vec3 col = mix(vec3(0.52, 0.84, 0.94), vec3(1.0), 0.30 + 0.70 * streak);
+    float a = edge * mix(0.30, 0.92, streak) * uBody * smoothstep(1.0, 0.97, y);
+    float churn = texture2D(uNoise, vec2(u * 0.7 + uTime * 0.05, y * 0.9 - uTime * 0.35)).b;
+    float foam = smoothstep(0.20, 0.0, y) * (0.65 + 0.35 * churn) * (1.0 - smoothstep(0.6, 1.0, dx));
     col = mix(col, vec3(1.0), foam);
+    a = max(a, foam * 0.95);
     gl_FragColor = vec4(col * a, a);
+  }`;
+
+  // The monorail mesh (src/monorail.js): glossy white, sunlit from the theme's sun, sky in its
+  // fresnel. uStripe: the deck's cobalt side line; uTrain: the train's aqua window band and nose
+  // glass. uRefl: the mirror image under the water (fainter, tinted, fading with depth). Both are
+  // cut off below the shoreline, so the meadow stays in front, like the painted bridge.
+  const FS_SOLID = COMMON + `
+  uniform vec3 uColor; uniform float uGloss; uniform float uAlpha; uniform float uRefl;
+  uniform float uStripe; uniform float uTrain;
+  varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal; varying vec2 vUv;
+  void main(){
+    vec2 s = toScreen(vWorld);
+    if (s.y > shoreY(s.x) - 1.0) discard;
+    vec3 N = normalize(vNormal);
+    vec3 P = vWorld;
+    if (uRefl > 0.5) { P.y = -P.y; N.y = -N.y; }
+    vec3 V = normalize(uCamPos - P);
+    if (dot(N, V) < 0.0) N = -N;
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+    float lam = max(dot(N, SUNDIR), 0.0);
+    // white plastic in bright daylight: mostly ambient sky, a little sun, cool shade underneath
+    vec3 col = uColor * (0.86 + 0.16 * lam) + vec3(0.08, 0.12, 0.16) * min(N.y, 0.0);
+    if (uStripe > 0.5) {
+      float band = smoothstep(0.50, 0.53, vUv.y) * (1.0 - smoothstep(0.66, 0.69, vUv.y));
+      col = mix(col, vec3(0.30, 0.60, 0.91), band);
+    }
+    if (uTrain > 0.5) {
+      float h = vLocal.y / 0.15;                       // 0 floor .. 1 roof
+      float win = smoothstep(0.50, 0.53, h) * (1.0 - smoothstep(0.80, 0.83, h));
+      vec3 glass = mix(vec3(0.06, 0.42, 0.62), vec3(0.45, 0.88, 0.98), smoothstep(0.5, 0.82, h));
+      col = mix(col, glass, win);
+      float stripe = smoothstep(0.30, 0.32, h) * (1.0 - smoothstep(0.38, 0.40, h));
+      col = mix(col, vec3(0.17, 0.47, 0.85), stripe);
+      col = mix(col, vec3(0.62, 0.80, 0.90), (1.0 - smoothstep(0.08, 0.20, h)) * 0.5);   // underside shade
+    }
+    vec3 R = reflect(-V, N);
+    float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+    col = mix(col, env(R), fr * uGloss * 0.5);
+    float sd = max(dot(R, SUNDIR), 0.0);
+    col += vec3(1.0, 0.98, 0.90) * (pow(sd, 80.0) * 1.2 + pow(sd, 12.0) * 0.10) * uGloss;
+    float a = uAlpha;
+    if (uRefl > 0.5) {
+      col = mix(col, LAGOON, 0.40);
+      a *= 0.30 * exp(vWorld.y / 0.5);
+    }
+    gl_FragColor = vec4(col * a, a);
+  }`;
+
+  // Mist at the waterfall's foot: a soft white billow that drifts up and outward.
+  const FS_MIST = `
+  uniform sampler2D uNoise; uniform float uTime; uniform float uAlpha;
+  varying vec2 vUv;
+  void main(){
+    vec2 q = vUv * 2.0 - 1.0;                         // y: -1 bottom, 1 top
+    float r = length(vec2(q.x, (q.y + 0.35) * 1.45));
+    float body = 1.0 - smoothstep(0.15, 1.0, r);
+    if (body <= 0.0) discard;
+    float n1 = texture2D(uNoise, vec2(q.x * 0.35 + sign(q.x) * uTime * 0.02, q.y * 0.30 - uTime * 0.06)).b;
+    float n2 = texture2D(uNoise, vec2(q.x * 0.60 + 0.5 - uTime * 0.015, q.y * 0.55 - uTime * 0.11)).r;
+    float puff = smoothstep(0.15, 0.85, n1 * 0.7 + n2 * 0.55);
+    float a = body * (0.35 + 0.65 * puff) * 0.85 * uAlpha;
+    gl_FragColor = vec4(vec3(1.0) * a, a);
   }`;
 
   const FS_FISH = COMMON + `
@@ -395,5 +466,5 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_TEXSHORE, FS_PANO, FS_FALL, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
+  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_TEXSHORE, FS_PANO, FS_FALL, FS_MIST, FS_SOLID, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
 }

@@ -66,7 +66,9 @@ export const CARD_PLACE = {
   4: { x: 1205, base: PANO_SHORE + 2, h: 240, haze: 'saturate(0.9) brightness(1.06) contrast(0.92)' },
   5: { x: 1480, base: PANO_SHORE + 2, h: 104, haze: 'saturate(0.9) brightness(1.05) contrast(0.95)' },
   6: { x: 1300, base: 566, h: 92 },
-  7: { x: 92, base: 612, h: 352 },
+  // fall: the card's own waterfall, in card units (u across, v down from the top), for the
+  // animated water strip laid over it: centre u, lip v, foot v, width at the foot, top/foot width
+  7: { x: 92, base: 612, h: 352, fall: { u: 0.488, top: 0.10, foot: 0.90, w: 0.085, topW: 0.45 } },
   10: { x: -40, y: -40, len: 440, angle: -42 },
   12: { h: 0.62, base: 1.02 },
 };
@@ -179,8 +181,8 @@ export const MID = [560, 470, 1680, 720];
 export const railU = (x) => clamp01((x - 600) / 1080);
 export const deckRow = (x) => { const u = railU(x); return 522 + 116 * Math.pow(1 - u, 1.7) - 12 * Math.sin(u * Math.PI); };
 export const deckTh = (x) => 3 + 10 * Math.pow(1 - railU(x), 1.3);
-const pierH = (x) => 7 + 46 * Math.pow(1 - railU(x), 1.5);
-const waterRow = (x) => deckRow(x) + deckTh(x) + pierH(x);
+export const pierH = (x) => 7 + 46 * Math.pow(1 - railU(x), 1.5);
+export const waterRow = (x) => deckRow(x) + deckTh(x) + pierH(x);
 export function paintMid(ctx) {
   const draw = (refl) => {
     const Y = (x, y) => refl ? 2 * waterRow(x) - y : y;
