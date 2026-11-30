@@ -26,6 +26,8 @@ const PANORAMA = 'assets/sky/frutiger-aero-360-A.jpg';
 /** The panorama's sun: bearing (degrees clockwise from north) and elevation, measured on the image. */
 const SUN = { bearing: 7, elev: 48 };
 const DEG = Math.PI / 180;
+/** The pool at the cliff's foot, joined to the lagoon: centre x, z and radii x, z in metres (floor water the panorama hides). */
+const POOL = [-33, 12, 7, 9];
 const DW = 1600, DH = 1000, FOCAL = DH / 2 / Math.tan(20 * DEG);   // the contract's design frame (40 deg FOV)
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -41,7 +43,7 @@ const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) 
 const POD_L = { cx: 330, cy: 860, rx: 200, ry: 100, ground: 962 }, POD_R = { cx: 1370, cy: 868, rx: 180, ry: 92, ground: 962 };
 const DISC_D = 172;   // the white content disc inside every bubble (0.86 of a 200 px bubble)
 // Manual draw order, back to front.
-const ORDER = { ground: 1, balloon: 3, fall: 7, fish: 11, ripple: 12, refl: 13,
+const ORDER = { ground: 1, balloon: 3, cliff: 6, fall: 7, mist: 8, fish: 11, ripple: 12, refl: 13,
   shadow: 14, decor: 16, bgBubble: 18, rec: 30, orb: 40, pod: 50, bubble: 60, star: 110, wrist: 200 };
 // secondary targets by index: library, more, back
 const SECONDARY = [{ spec: POD_L, order: ORDER.pod }, { spec: POD_R, order: ORDER.pod + 2 }, { spec: POD_L, order: ORDER.pod }];
@@ -50,7 +52,7 @@ const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the 
 // Theme-wide state, created in load().
 const S = { SH: null, noiseTex: null, cards: {}, splat: null, uTime: null, SPHERE: null, FLAT: null,
   RIGHT: null, UP: null, FWD: null, camInv: null, pano: null, mask: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
-  decor: { balloons: [], fish: [], bgBubbles: [] }, tmp: null, tmpV: null, tmpW: null };
+  decor: { balloons: [], fish: [], bgBubbles: [], mist: [] }, tmp: null, tmpV: null, tmpW: null };
 
 let fontsReady = null;
 
@@ -314,30 +316,46 @@ function placeAt(ctx, bearing, elev, d) {
   return new ctx.pc.Vec3(P.x + x * d, P.y + y * d, P.z + z * d);
 }
 /**
- * The lagoon mask: 1 where the panorama shows water below the horizon, 0 elsewhere (1024x512,
- * softened). Uploaded for the shaders (uMask) and kept for CPU lookups (wetAt).
+ * The floor mask: 1 where the floor is lagoon water, 0 where it is grass (1024x512, softened), for
+ * the ground below the horizon. Each panorama pixel is classified by colour: turquoise/blue is
+ * water, green is grass, and anything else (rock, sand, bridge piers, buildings) takes the class of
+ * the nearest classified ground just below it in the picture (nearer the athlete), so a pier
+ * standing in the lagoon stays water and a beach or cliff foot on the meadow becomes grass.
+ * Uploaded for the shaders (uMask) and kept for CPU lookups (wetAt).
  */
 function waterMask(img) {
   const W = 1024, H = 512;
   const raw = makeCanvas(W, H, (c) => c.drawImage(img, 0, 0, W, H), 1);
   const src = raw.getContext('2d').getImageData(0, 0, W, H);
-  const d = src.data;
-  for (let i = 0; i < W * H; i++) {
+  const d = src.data, cls = new Uint8Array(W * H);    // 0 sky, 1 water, 2 grass, 3 other
+  for (let i = W * H / 2; i < W * H; i++) {
     const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
-    const v = i >= W * H / 2 && b > r + 50 && g > r + 30 && b > 120 ? 255 : 0;
+    cls[i] = b > r + 50 && g > r + 30 && b > 120 ? 1 : g > r + 10 && g > b + 10 ? 2 : 3;
+  }
+  for (let x = 0; x < W; x++) {
+    let below = 2;
+    for (let y = H - 1; y >= H / 2; y--) {
+      const i = y * W + x;
+      if (cls[i] === 3) cls[i] = below; else below = cls[i];
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const v = cls[i] === 1 ? 255 : 0;
     d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
   }
   raw.getContext('2d').putImageData(src, 0, 0);
   const soft = makeCanvas(W, H, (c) => { c.filter = 'blur(1.5px)'; c.drawImage(raw, 0, 0); }, 1);
   return { canvas: soft, data: soft.getContext('2d').getImageData(0, 0, W, H).data, W, H };
 }
+/** 0..1 water in the pool at the cliff's foot (as poolAt in the shaders). */
+const poolAt = (x, z) => 1 - Math.min(1, Math.max(0, (Math.hypot((x - POOL[0]) / POOL[2], (z - POOL[1]) / POOL[3]) - 0.75) / 0.25));
 /** 0..1 water at ground point (x, z), as the panorama shows it from the design eye. */
 function wetAt(ctx, x, z) {
   const M = S.mask, P = ctx.cameraPosition;
   const dx = x - P.x, dz = z - P.z, dy = -P.y, r = Math.hypot(dx, dy, dz);
   const u = Math.atan2(dx, -dz) / (2 * Math.PI) + 0.5, v = Math.acos(dy / r) / Math.PI;
   const i = Math.min(M.W - 1, Math.floor(u * M.W)), j = Math.min(M.H - 1, Math.floor(v * M.H));
-  return M.data[(j * M.W + i) * 4] / 255;
+  return Math.max(M.data[(j * M.W + i) * 4] / 255, poolAt(x, z));
 }
 /** Design-frame position of a world point (to keep near decor clear of the targets). */
 function toDesign(ctx, p) {
@@ -353,18 +371,150 @@ function billboard(ctx, name, m, w, h, order) {
 }
 const face = (ctx, e) => e.lookAt(ctx.headPosition);
 
+/**
+ * The panorama's cliff and waterfall (west), measured on A in panorama pixels (4096x2048): the
+ * window that holds the cliff, and the painted falls from its lip to its foot. Re-measure for a
+ * different panorama.
+ */
+const CLIFF = { x0: 560, x1: 1010, y0: 640, y1: 1050, edge: 0.08, R: 40, fallTop: [782, 745], fallFoot: [808, 1034], fallW: 1.8 };
+const pxBearing = (x) => (x / 4096 - 0.5) * 360, pxElev = (y) => 90 - y / 2048 * 180;
+/** The cliff's distance (horizontal metres from the design eye) at window point s (0 left .. 1 right), t (0 foot .. 1 top). */
+function cliffR(s, t) {
+  return CLIFF.R + 7 * Math.pow(t, 1.4) - 6 * Math.sin(Math.PI * s) * (1 - 0.5 * t)
+    + 1.2 * Math.sin(s * 23 + t * 7) * Math.sin(t * 17 + 1.3) + 0.8 * Math.sin(s * 41 - t * 13);
+}
+/** A point on the cliff: on the ray from the design eye through panorama pixel (x, y) at horizontal distance R; the foot row sits on the ground. */
+function cliffPoint(ctx, x, y, R, foot) {
+  const P = ctx.cameraPosition, b = pxBearing(x) * DEG;
+  const e = foot ? -Math.atan(P.y / R) : pxElev(y) * DEG;
+  return [P.x + Math.sin(b) * R, foot ? 0 : P.y + Math.tan(e) * R, P.z - Math.cos(b) * R];
+}
+/**
+ * The cliff texture: the panorama window with its sky cut away (blue or pale pixels connected to
+ * the window's top and sides), so the painted falls inside the rock stay.
+ */
+function cliffCanvas(img) {
+  const k = img.naturalWidth / 4096, W = Math.round((CLIFF.x1 - CLIFF.x0) * k), H = Math.round((CLIFF.y1 - CLIFF.y0) * k);
+  const c = makeCanvas(W, H, (g) => g.drawImage(img, CLIFF.x0 * k, CLIFF.y0 * k, W, H, 0, 0, W, H), 1);
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, W, H), d = im.data;
+  const isSky = (i) => { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    return (b > r + 35 && b > gg - 5 && b > 110) || (r > 165 && gg > 175 && b > 185 && mx - mn < 60); };
+  const seen = new Uint8Array(W * H), stack = [];   // sky; turned into the rock mask below
+  const push = (x, y) => { const i = y * W + x; if (!seen[i] && isSky(i)) { seen[i] = 1; stack.push(i); } };
+  for (let x = 0; x < W; x++) push(x, 0);
+  for (let y = 0; y < H * 0.85; y++) { push(0, y); push(W - 1, y); }
+  while (stack.length) {
+    const i = stack.pop(), x = i % W, y = (i - x) / W;
+    if (x > 0) push(x - 1, y); if (x < W - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < H - 1) push(x, y + 1);
+  }
+  const mask = makeCanvas(W, H, () => {}, 1), mg = mask.getContext('2d'), mi = mg.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { mi.data[i * 4 + 3] = seen[i] ? 0 : 255; seen[i] = seen[i] ? 0 : 1; }
+  mg.putImageData(mi, 0, 0);
+  g.globalCompositeOperation = 'destination-in'; g.filter = 'blur(1px)'; g.drawImage(mask, 0, 0); g.filter = 'none';
+  return { canvas: c, rock: seen, W, H };
+}
+/**
+ * The panorama with its painted cliff taken out, so only the 3D cliff stands there. The rock
+ * pixels (grown by 4 px) are filled smoothly from the sky and land around them ("push-pull": the
+ * holed picture, shrunk and scaled back up at coarser and coarser sizes, is drawn under itself).
+ */
+function panoWithoutCliff(img, cut) {
+  const k = img.naturalWidth / 4096, X0 = Math.round(CLIFF.x0 * k), Y0 = Math.round(CLIFF.y0 * k), M = 64;
+  const { W, H, rock } = cut, w = W + 2 * M, h = H + 2 * M;
+  const holed = makeCanvas(w, h, (g) => g.drawImage(img, X0 - M, Y0 - M, w, h, 0, 0, w, h), 1);
+  const hg = holed.getContext('2d'), im = hg.getImageData(0, 0, w, h);
+  const grow = 4;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!rock[y * W + x]) continue;
+    for (let dy = -grow; dy <= grow; dy++) for (let dx = -grow; dx <= grow; dx++) im.data[((y + M + dy) * w + x + M + dx) * 4 + 3] = 0;
+  }
+  hg.putImageData(im, 0, 0);
+  const fill = makeCanvas(w, h, (g) => {
+    g.drawImage(holed, 0, 0);
+    g.globalCompositeOperation = 'destination-over';
+    for (let s = 2; s <= 128; s *= 2) {
+      const small = makeCanvas(Math.ceil(w / s), Math.ceil(h / s), (sg) => { sg.imageSmoothingQuality = 'high'; sg.drawImage(holed, 0, 0, w / s, h / s); }, 1);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(small, 0, 0, small.width, small.height, 0, 0, small.width * s, small.height * s);
+    }
+  }, 1);
+  // cross-fade at the window's left and right ends, as the 3D cliff fades there (FS_CLIFF uEdge)
+  const ramp = makeCanvas(W, H, (g) => {
+    g.drawImage(fill, M, M, W, H, 0, 0, W, H);
+    const lg = g.createLinearGradient(0, 0, W, 0);
+    lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(CLIFF.edge, 'rgba(0,0,0,1)');
+    lg.addColorStop(1 - CLIFF.edge, 'rgba(0,0,0,1)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  }, 1);
+  return makeCanvas(img.naturalWidth, img.naturalHeight, (g) => {
+    g.drawImage(img, 0, 0);
+    g.drawImage(ramp, X0, Y0);
+  }, 1);
+}
+/**
+ * The cliff as real 3D rock (about 40 m west, low-poly: 24x12 quads): a curved, bulging sheet whose
+ * every vertex lies on the ray from the design eye through its panorama pixel, so from where the
+ * athlete stands it covers the painted cliff exactly (no double cliff), and in VR it has depth.
+ * The waterfall shader runs down its face and mist rises at its foot in the pool.
+ */
+function buildCliff(ctx) {
+  const SH = S.SH, NX = 24, NY = 12, P = [], U = [], I = [];
+  const u0 = CLIFF.x0 / 4096, du = (CLIFF.x1 - CLIFF.x0) / 4096, v0 = CLIFF.y0 / 2048, dv = (CLIFF.y1 - CLIFF.y0) / 2048, E = ctx.cameraPosition;
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const s = i / NX, t = j / NY, R = cliffR(s, t);
+    const p = cliffPoint(ctx, lerp(CLIFF.x0, CLIFF.x1, s), lerp(CLIFF.y1, CLIFF.y0, t), R, j === 0);
+    P.push(...p);
+    // texture coordinates: where the design eye sees this vertex in the panorama window
+    const dx = p[0] - E.x, dy = p[1] - E.y, dz = p[2] - E.z, r = Math.hypot(dx, dy, dz);
+    U.push((Math.atan2(dx, -dz) / (2 * Math.PI) + 0.5 - u0) / du, (Math.acos(dy / r) / Math.PI - v0) / dv);
+  }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const a = j * (NX + 1) + i, b = a + NX + 1;
+    I.push(a, a + 1, b + 1, a, b + 1, b);
+  }
+  const N = new Array(P.length).fill(0);
+  for (let f = 0; f < I.length; f += 3) {
+    const [a, b, c] = [I[f] * 3, I[f + 1] * 3, I[f + 2] * 3];
+    const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    for (const v of [a, b, c]) { N[v] += n[0]; N[v + 1] += n[1]; N[v + 2] += n[2]; }
+  }
+  for (let v = 0; v < N.length; v += 3) {
+    // face the athlete: flip normals that point away from the design eye
+    const toE = [E.x - P[v], E.y - P[v + 1], E.z - P[v + 2]], sg = Math.sign(N[v] * toE[0] + N[v + 1] * toE[1] + N[v + 2] * toE[2]) || 1, l = Math.hypot(N[v], N[v + 1], N[v + 2]) * sg || 1;
+    N[v] /= l; N[v + 1] /= l; N[v + 2] /= l;
+  }
+  ctx.addRender(ctx.entity('cliff'), ctx.mesh(P, N, U, I), material(ctx, 'cliff', SH.FS_CLIFF, { depthWrite: true, params: { uEdge: CLIFF.edge, uCliff: texFrom(ctx, S.cliffCut.canvas) } }), ORDER.cliff);
+
+  // the waterfall: a strip just in front of the cliff face, from the painted lip to the pool
+  const fs = (x) => (x - CLIFF.x0) / (CLIFF.x1 - CLIFF.x0), ft = (y) => (CLIFF.y1 - y) / (CLIFF.y1 - CLIFF.y0);
+  const top = cliffPoint(ctx, CLIFF.fallTop[0], CLIFF.fallTop[1], cliffR(fs(CLIFF.fallTop[0]), ft(CLIFF.fallTop[1])) - 0.8, false);
+  const footR = cliffR(fs(CLIFF.fallFoot[0]), 0) - 0.8, foot = cliffPoint(ctx, CLIFF.fallFoot[0], CLIFF.fallFoot[1], footR, true);
+  // a straight strip from the lip to the pool, leaning back with the cliff face (the lip is further away)
+  const h = top[1] - foot[1], run = Math.hypot(top[0] - foot[0], top[2] - foot[2]);
+  const fall = billboard(ctx, 'fall', material(ctx, 'fall', SH.FS_FALL, { params: { uTop: 0.45, uBody: 0.85 } }), CLIFF.fallW, Math.hypot(h, run), ORDER.fall);
+  fall.setPosition((top[0] + foot[0]) / 2, h / 2, (top[2] + foot[2]) / 2);
+  fall.lookAt(E.x, h / 2, E.z);
+  fall.rotateLocal(Math.atan2(run, h) / DEG, 0, 0);
+
+  // mist at the foot, in the pool
+  reseed(53);
+  for (let i = 0; i < 4; i++) {
+    const m = material(ctx, 'mist', SH.FS_MIST, { params: { uSeed: i * 0.29, uAlpha: 0.5 } });
+    const size = 3 + rnd() * 2.5;
+    const e = billboard(ctx, 'mist', m, size, size * 0.7, ORDER.mist + i * 0.1);
+    const [x, , z] = cliffPoint(ctx, CLIFF.fallFoot[0] + (rnd() - 0.5) * 30, 0, footR - 1.5 - rnd() * 2.5, true);
+    d_mist(e, m, x, size * 0.25 + rnd() * 0.8, z, i);
+  }
+}
+const d_mist = (e, m, x, y, z, i) => S.decor.mist.push({ e, m, x, y, z, ph: i * 1.7 });
+
 function buildEnvironment(ctx) {
   const SH = S.SH, d = S.decor, cards = S.cards;
   // the near ground: an 80 m disc with the sky's shader, so meadow and lagoon have real depth in VR
   ctx.addRender(ctx.entity('ground'), groundDisc(ctx.mesh), material(ctx, 'bg', SH.FS_BG, { blend: false, depthTest: false }), ORDER.ground);
 
-  // The waterfall over the panorama's cliff (west, bearing -110): an animated strip, a little
-  // translucent so the painted falls show through, facing the athlete.
-  const FALL = { bearing: -109.6, foot: -0.4, top: 25.5, d: 150, w: 4.4, topW: 0.35 };
-  const foot = placeAt(ctx, FALL.bearing, FALL.foot, FALL.d), top = placeAt(ctx, FALL.bearing, FALL.top, FALL.d / Math.cos(FALL.top * DEG));
-  const fall = billboard(ctx, 'fall', material(ctx, 'fall', SH.FS_FALL, { params: { uTop: FALL.topW, uBody: 0.8 } }), FALL.w, top.y - foot.y, ORDER.fall);
-  fall.setPosition(foot.x, (foot.y + top.y) / 2, foot.z);
-  fall.lookAt(ctx.cameraPosition.x, (foot.y + top.y) / 2, ctx.cameraPosition.z);
+  buildCliff(ctx);
 
   // hot-air balloons drifting in the sky (bearing, elevation, distance m, height m)
   for (const [bearing, elev, dist, h, ph] of [[34, 13, 170, 15, 0], [118, 9, 210, 13, 2], [-58, 19, 190, 11, 4]]) {
@@ -441,6 +591,12 @@ function updateEnvironment(ctx, dt) {
     f.e.setEulerAngles(0, Math.atan2(-hz, hx) / DEG, 0);
     f.m.setParameter('uWig', time * 7 + f.a * 3);
   }
+  for (const m of d.mist) {
+    const k = Math.sin(time * 0.7 + m.ph) * amb;
+    m.e.setPosition(m.x, m.y + k * 0.25, m.z);
+    face(ctx, m.e);
+    m.m.setParameter('uAlpha', 0.42 + 0.12 * k);
+  }
   for (const b of d.bgBubbles) {
     b.t += dt * amb;
     const k = (b.t % b.period) / b.period;
@@ -477,7 +633,7 @@ export const frutigerAero = {
   async load(ctx) {
     const { pc, device } = ctx;
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
-    S.decor = { balloons: [], fish: [], bgBubbles: [] };
+    S.decor = { balloons: [], fish: [], bgBubbles: [], mist: [] };
     S.starNext = 0; S.rippleNext = 0;
     const [cards, pano] = await Promise.all([loadCards(), ctx.loadImage(asset(PANORAMA))]);
     S.cards = cards;
@@ -494,9 +650,12 @@ export const frutigerAero = {
     // the panorama and its water mask, for every shader (sky, ground, reflections, fish, shadows)
     S.mask = waterMask(pano);
     const P = ctx.cameraPosition;
-    device.scope.resolve('uPano').setValue(ctx.texture(pano, { repeat: true, mips: false }));
+    // the painted cliff is cut out of the panorama: it stands as 3D rock (buildCliff)
+    S.cliffCut = cliffCanvas(pano);
+    device.scope.resolve('uPano').setValue(ctx.texture(panoWithoutCliff(pano, S.cliffCut), { repeat: true, mips: false }));
     device.scope.resolve('uMask').setValue(ctx.texture(S.mask.canvas, { repeat: true, mips: false }));
     device.scope.resolve('uEye0').setValue([P.x, P.y, P.z]);
+    device.scope.resolve('uPool').setValue(POOL);
     S.tmp = new pc.Vec3(); S.tmpV = new pc.Vec3(); S.tmpW = new pc.Vec3();
     S.noiseTex = makeNoiseTexture(pc, device);
     S.SPHERE = sphereMesh(ctx.mesh);

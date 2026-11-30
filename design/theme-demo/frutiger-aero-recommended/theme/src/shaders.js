@@ -38,8 +38,11 @@ export function makeShaders({ SUNDIR }) {
   vec2 panoUv(vec3 d){ return vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
   /** Ground point -> its panorama texel, seen from the design eye, so the ground is pinned in the world. */
   vec2 groundUv(vec3 w){ return panoUv(normalize(vec3(w.x, 0.0, w.z) - uEye0)); }
-  /** 1 where the panorama shows lagoon water at this ground point, 0 on grass. */
-  float wetAt(vec3 w){ return texture2D(uMask, groundUv(w)).r; }
+  /** The pool at the cliff's foot (centre x, z; radii x, z in metres): water the panorama hides behind its rocks. */
+  uniform vec4 uPool;
+  float poolAt(vec3 w){ return 1.0 - smoothstep(0.75, 1.0, length((w.xz - uPool.xy) / uPool.zw)); }
+  /** 1 where the floor is lagoon water at this ground point, 0 on grass. */
+  float wetAt(vec3 w){ return max(texture2D(uMask, groundUv(w)).r, poolAt(w)); }
   vec3 skyCol(vec3 d){
     float h = max(d.y, 0.0);
     vec3 c = mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h));
@@ -58,33 +61,41 @@ export function makeShaders({ SUNDIR }) {
   `;
 
   // The 360-degree place: the panorama above the horizon; below it the ground is ray-cast onto the
-  // y = 0 plane and coloured from the panorama as seen from the design eye (so it stays put in VR),
-  // with grass detail near the athlete and the animated lagoon wherever the panorama shows water.
-  // Used by both the sky sphere and the near ground disc, so they meet without a seam.
+  // y = 0 plane (so it stays put in VR). The floor is only grass and water: a procedural meadow and
+  // the animated lagoon, split by the water mask (water where the panorama shows lagoon, grass
+  // everywhere else, so rocks, beaches and the monorail's feet are never smeared onto the floor).
+  // Toward the horizon (45-110 m) the floor fades into the panorama's own pixels, so far things
+  // that are not floor stay only in the panorama. Used by both the sky sphere and the near ground
+  // disc, so they meet without a seam.
   const FS_BG = COMMON + `
   uniform sampler2D uNoise;
   varying vec3 vWorld;
+  const vec3 GRASS = vec3(0.42, 0.62, 0.18); const vec3 GRASSD = vec3(0.30, 0.52, 0.13); const vec3 GRASSL = vec3(0.52, 0.66, 0.16);
+  const vec3 WATERN = vec3(0.15, 0.70, 0.67); const vec3 WATERF = vec3(0.48, 0.81, 0.86);
   void main(){
     vec3 d = normalize(vWorld - uCamPos);
     if (d.y >= 0.0) { gl_FragColor = vec4(texture2D(uPano, panoUv(d)).rgb, 1.0); return; }
     float t = -uCamPos.y / min(d.y, -1e-4);
     vec3 P = vec3(uCamPos.x + d.x * t, 0.0, uCamPos.z + d.z * t);
     vec2 uv = groundUv(P);
-    vec3 base = texture2D(uPano, uv).rgb;
-    float wet = texture2D(uMask, uv).r;
+    vec3 pano = texture2D(uPano, uv).rgb;
+    float wet = wetAt(P);
     vec2 p = P.xz;
     float near = 1.0 - smoothstep(20.0, 80.0, t);
-    // meadow: the panorama's grass with world-space light patches and blades near the athlete
-    vec4 m1 = texture2D(uNoise, p * 0.021), m2 = texture2D(uNoise, p * 0.071 + 0.31);
+    // meadow: procedural grass, darker and lighter patches in world space, blades near the athlete
+    vec4 m1 = texture2D(uNoise, p * 0.021), m2 = texture2D(uNoise, p * 0.071 + 0.31), m3 = texture2D(uNoise, p * 0.006 + 0.7);
+    vec3 base = mix(GRASSD, GRASS, smoothstep(0.15, 0.85, m3.b * 0.7 + m2.r * 0.3));
+    base = mix(base, GRASSL, smoothstep(0.55, 0.95, m3.r) * 0.6 + smoothstep(15.0, 60.0, t) * 0.3);
     float lt = (m1.r - 0.5) * 0.32 + (m2.g - 0.5) * 0.16;
     vec3 gr = base * (1.0 + lt * near);
     float bl = texture2D(uNoise, p * 1.9).r * 0.6 + texture2D(uNoise, p * 4.3 + 0.5).g * 0.4;
     gr *= 1.0 + (bl - 0.5) * 0.22 * (1.0 - smoothstep(2.0, 10.0, t));
     vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
     gr += vec3(0.50, 0.70, 0.18) * pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0) * 0.35 * near;
-    // lagoon: the panorama's water colour, rippled, mirroring the panorama, with caustics and glints
-    vec3 w = base;
+    // lagoon: turquoise water, rippled, mirroring the panorama, with caustics and glints
+    vec3 w = mix(WATERN, WATERF, smoothstep(8.0, 70.0, t));
     if (wet > 0.01) {
+      vec3 base = w;
       vec4 n1 = texture2D(uNoise, p * 0.085 + vec2(0.010, 0.006) * uTime);
       vec4 n2 = texture2D(uNoise, p * 0.19 + vec2(-0.008, 0.012) * uTime);
       float fade = 1.0 / (1.0 + t * 0.07);
@@ -100,10 +111,9 @@ export function makeShaders({ SUNDIR }) {
       float tw = 0.45 + 0.55 * sin(uTime * 5.5 + dot(floor(p * 23.0), vec2(12.9898, 78.233)));
       w += vec3(1.0) * sp * max(tw, 0.0) * 1.6 * (0.45 + 0.55 * fade);
       w = mix(w, vec3(1.0), exp(-sq((wet - 0.32) / 0.07)) * 0.45 * near);    // a lapping foam line
-      w = mix(base, w, 1.0 - smoothstep(60.0, 220.0, t));
     }
     vec3 col = mix(gr, w, smoothstep(0.30, 0.60, wet));
-    col = mix(col, base, smoothstep(120.0, 400.0, t));     // far away: exactly the panorama
+    col = mix(col, pano, smoothstep(45.0, 110.0, t));      // toward the horizon: exactly the panorama
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -242,6 +252,36 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
+  // The cliff: a real rock mesh about 40 m west (built in index.js), textured with a cutout of the
+  // panorama's own cliff (uCliff). Its UVs are laid out so that from the design eye it lines up with
+  // the painted cliff, and covers it; in VR it is solid rock with depth. Lit a little by the sun for
+  // relief; it fades at the left and right ends (uEdge), cross-fading with the panorama's land, and at its foot.
+  const FS_CLIFF = COMMON + `
+  uniform sampler2D uCliff; uniform float uEdge;
+  varying vec2 vUv; varying vec3 vNormal;
+  void main(){
+    if (vUv.y > 1.0) discard;
+    vec4 t = texture2D(uCliff, vUv);
+    float a = t.a * smoothstep(0.0, uEdge, vUv.x) * (1.0 - smoothstep(1.0 - uEdge, 1.0, vUv.x)) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
+    if (a < 0.02) discard;
+    vec3 N = normalize(vNormal);
+    vec3 col = t.rgb * (0.88 + 0.24 * max(dot(N, SUNDIR), 0.0));
+    gl_FragColor = vec4(col * a, a);
+  }`;
+
+  // Spray at the waterfall's foot: a soft white puff, churning slowly.
+  const FS_MIST = `
+  uniform sampler2D uNoise; uniform float uTime; uniform float uAlpha; uniform float uSeed;
+  varying vec2 vUv;
+  void main(){
+    vec2 q = vUv * 2.0 - 1.0;
+    float d = length(q);
+    if (d > 1.0) discard;
+    float n = texture2D(uNoise, vUv * 0.6 + vec2(uSeed, uTime * 0.05)).b * 0.6 + texture2D(uNoise, vUv * 1.3 - vec2(uTime * 0.03, uSeed)).r * 0.4;
+    float a = (1.0 - smoothstep(0.2, 1.0, d)) * (0.55 + 0.45 * n) * uAlpha;
+    gl_FragColor = vec4(vec3(0.97, 1.0, 1.0) * a, a);
+  }`;
+
   const FS_FISH = COMMON + `
   uniform float uAlpha; uniform float uWig;
   varying vec3 vLocal; varying vec3 vWorld;
@@ -335,5 +375,5 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_FALL, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
+  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
 }
