@@ -23,6 +23,7 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 |---|---|---|
 | Helvetica aqua on the shared menu runtime | done: plan slice 1; same look and behaviour as the comp, now a theme on `aerobeat/menu_theme` | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/helvetica-aqua/index.html` |
 | Frutiger aero on the shared menu runtime | done: plan slice 2; same look and behaviour as the comp (current procedural art), second theme on `aerobeat/menu_theme` with no runtime or contract change | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/frutiger-aero/index.html` |
+| Theme picker (both themes, one runtime) | done: plan slice 5; hold, click or tap the THEME pill to switch; choice remembered across reloads. Review only: not in the live game | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/index.html` |
 
 ## Other explorations
 
