@@ -183,6 +183,28 @@ async function enterVr(p, label) {
   await head(p, 1.6, 0, 0);
   await p.waitForTimeout(600);
 }
+// The in-VR "Exit VR" control (shared runtime, every theme): aim the controller at it and hold the
+// trigger; VR ends and the flat design view returns.
+async function exitVrInVr(p, label) {
+  ok(await p.evaluate(() => Boolean(window.__menu.exitVr?.enabled)), `${label}: in-VR Exit VR control shown`);
+  await p.evaluate(() => {
+    const m = window.__menu, dev = window.__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition(), hd = dev.position;
+    c.position.set(hd.x + 0.18, hd.y - 0.35, hd.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    const t = m.exitVr.getPosition();
+    let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z };
+    const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
+    let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn);
+    c.quaternion.set(q[0], q[1], q[2], q[3]);
+  });
+  await p.waitForTimeout(400);
+  ok(await p.evaluate(() => window.__menu.hands.targets.find((t) => t.name === 'exit-vr')?.hovered === true), `${label}: controller ray hovers Exit VR`);
+  await trigger(p, 1);
+  const left = await until(p, () => !window.__menu.xr.active, null, 4000);
+  await trigger(p, 0);
+  const after = await p.evaluate(() => { const m = window.__menu, c = m.context.camera.getPosition(), P = m.context.cameraPosition; return { off: Math.hypot(c.x - P.x, c.y - P.y, c.z - P.z), label: document.querySelector('button.aerobeat-vr-button').textContent }; });
+  ok(left && after.label === 'Enter VR' && after.off < 1e-6, `${label}: holding the trigger on Exit VR leaves VR; flat view back`, JSON.stringify(after));
+}
 async function exitVr(p, label) {
   // While presenting the emulator's view covers the page (as a headset does): press the button
   // through its own click handler, as the browser's DOM overlay or system menu would.
@@ -314,7 +336,7 @@ const AERO = page('theme-demo/aero-360/index.html');
   }
   await head(p, 1.6, 0, 0); await p.waitForTimeout(400);
   await selectRec1(p, 'aero VR');
-  await exitVr(p, 'aero VR');
+  await exitVrInVr(p, 'aero VR');
   ok(errors.length === 0, 'aero VR: no page errors', errors.join(' | '));
   await ctx.close();
 }
