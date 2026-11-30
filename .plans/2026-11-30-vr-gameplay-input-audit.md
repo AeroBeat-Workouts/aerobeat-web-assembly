@@ -238,3 +238,36 @@ For VR this matters in two ways: the headset pose must replace parallax entirely
 3. Leaderboards: if we add one, VR vs webcam separation only matters for athlete-vs-athlete comparison; no decision needed for cumulative/group scoring.
 
 Context: VR collision and gameplay follow established VR rhythm/boxing games (Beat Saber and VR boxing titles). The work unique to AeroBeat, webcam Flow and webcam Boxing, is largely done; VR reuses known patterns.
+
+## Slice 0 status (2026-11-30, Pico) — done
+
+Bead `aerobeat-web-assembly-m5ix.1` (child of epic `m5ix`). Commit `0cacae6`.
+
+**What landed:** `src/xr-equipment-source.js` in web-assembly, the owner the audit recommends. It is one small module with no new abstraction layer. It turns two WebXR grip poses into the same `{input, equipmentPoses}` pair that the Visual Test pointer builds (`test-equipment-authoring.js`), and the unchanged coordinator judges them.
+
+- `createXrCalibration({shoulderHeightM, armSpanM, facingYawRad, hitPlaneDistanceM, bodyCentreM})`. Defaults: 1.4 m shoulders, 1.6 m span, facing −Z, hit plane 0.45 m ahead, body at the origin. `cellMetres = armSpanM / 4` (0.4 m per WU by default).
+- `xrPointToJudge(calibration, p)`: `right` and `forward` are the facing-yaw axes on the floor. Judge `x = 1.5 + right/cell`, `y = 1 + (p.y − shoulderHeight)/cell`, `z = (hitPlane − forward)/cell` (+Z points toward the athlete, so it is 0 on the hit plane). It assumes `local-floor` metres.
+- `xrEquipmentFrame({mode, grips, calibration, identity, configIdentity})` builds strict measured evidence and two `AeroResolvedEquipmentPose`s. It returns `null` if either grip is missing.
+  - The orientation is the **real controller rotation** expressed in judge axes. Flow adds one fixed offset so the blade lies along the grip's forward (−Z) axis. Boxing uses the grip rotation directly, with the anchor 6 cm forward at the knuckles.
+  - It does **not** use the wrist-vs-shoulder saber field or the chart-predicted glove state.
+- `xrIdentityEquipmentProjector`: pass this as the gameplay `reprojectEquipmentPose`. The swept judge then slerps the stored controller rotation instead of re-deriving it from position.
+- Anchor Z stays pinned to 0 because the unchanged judge requires it. Measured depth is returned separately as `judgeDepth` for the later rules slice.
+
+**Proof:** `test/xr-equipment-source.test.js` is now part of `npm run test:unit`. It feeds synthetic 90 Hz swings, stamped at XR frame-callback time (offset from song time), through the unchanged `createAeroGameplaySessionCoordinator` in `visual_test` purpose with an audio-only lease.
+- Flow: a downward left swing through a down note is a hit.
+- Flow miss cases: the same swing in the wrong column is a miss with `wrong_collider`. An upward swing is a miss with `wrong_direction`.
+- Boxing: a straight left punch to placement 5 is a hit. The same punch to the wrong lane is a miss.
+- Calibration mapping is checked for the T-pose edges and for a turned, offset body.
+
+No sibling repo changed. `npm run check` passed.
+
+**Known limits, deferred by design to slice 4 (Decisions 1 and 2):**
+- Flow still flattens the saber onto XY. A forward-held saber is a stub to the judge; the test swing pitches the blade through the note.
+- The Boxing cylinder axis is still world Z, and reach depth is ignored.
+- Controller-loss handling and calibration capture from a live T-pose belong to slices 2 and 3.
+
+**What slice 1 (renderer VR mode) needs from this:**
+- The world root is scaled by `calibration.cellMetres` and offset so judge (1.5, 1, 0) sits at `bodyCentre + facing × hitPlaneDistance`, at shoulder height. The renderer presentation X is judge X − 1.5.
+- One `runDisplayFrame` per `XRFrame`, with frame-callback time as `timestampMs`, not `predictedDisplayTime`.
+- Use a `local-floor` reference space.
+- The gameplay graph is created with `reprojectEquipmentPose: xrIdentityEquipmentProjector` while XR is the source.
