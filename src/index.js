@@ -190,6 +190,8 @@ export class AeroGame extends HTMLElement {
     /** Gameplay input for the current run: the webcam, or VR controllers (camera-free Play). @type {"camera"|"xr"} */
     this.sessionInputKind = "camera";
     this.xrHudKey = "";
+    /** @type {string|null} */
+    this.xrLoadingLabel = null;
     /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
@@ -2298,15 +2300,23 @@ export class AeroGame extends HTMLElement {
    * controllers or hands. Slice 6: a VR menu hands over here with `{collectionId, packageId}`
    * (call it inside the menu's XR select so the new session keeps the user activation); the song
    * is selected after the session starts, since requestSession must run first in the gesture.
-   * @param {{collectionId?:string,packageId?:string}} [selection]
+   * A menu playlist (`{maps:[{id}]}`, BeatSaver map ids) imports its first map inside VR,
+   * with an in-world "Loading" panel, and plays it.
+   * @param {{collectionId?:string,packageId?:string,maps?:ReadonlyArray<{id?:string,name?:string}>}} [selection]
    */
   async playInVr(selection = {}) {
     const graph = this.graph; if (!graph || this.xrPresentation) return;
     const generation = this.connectedGeneration;
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
+    const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     try {
-      await this.enterVr({ play: true, anySong: wanted !== null, fadeIn: wanted !== null });
+      await this.enterVr({ play: true, anySong: wanted !== null || map !== null, fadeIn: wanted !== null || map !== null });
       if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
+      if (map && this.xrPresentation && this.isCurrent(generation, graph)) {
+        this.xrLoadingLabel = String(map.name ?? map.id).slice(0, 48);
+        try { await this.importBeatSaverById(map.id); if (this.pendingLibrarySelection) await this.pendingLibrarySelection; }
+        finally { this.xrLoadingLabel = null; }
+      }
       if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
       await this.startSession("play", { requireDownloaded: true, input: "xr" });
       if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
@@ -2424,7 +2434,8 @@ export class AeroGame extends HTMLElement {
     const score = `Score ${partition?.score ?? 0}`, combo = Number(partition?.combo ?? 0);
     /** @type {{lines:string[],emphasis?:"normal"|"countdown"}|null} */
     let hud = null;
-    if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
+    if (this.xrLoadingLabel) hud = { lines: ["Loading song", this.xrLoadingLabel] };
+    else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
       else if (session.state === "paused_manual") hud = { lines: ["Paused", score, "A / X: resume"] };
