@@ -1,0 +1,167 @@
+// @ts-check
+
+import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, gloveObbGeometry, multiplyEquipmentQuaternions, normalizeEquipmentQuaternion, saberCapsuleGeometry } from "@aerobeat/web-contracts";
+
+/**
+ * XR controller equipment source (VR slice 0, headless).
+ *
+ * Converts WebXR grip poses (metres, `local-floor` reference space: +X right,
+ * +Y up, -Z forward) into the same `{input, equipmentPoses}` pair that the
+ * Visual Test pointer path builds (`test-equipment-authoring.js`), so the
+ * unchanged gameplay coordinator judges real 6DoF controller poses.
+ *
+ * Judge space is body-relative: 1 WU = a quarter of the T-pose wrist span,
+ * column centres X = 0..3 with the body centre at X = 1.5, shoulder height at
+ * Y = 1, and +Z pointing back toward the athlete (notes arrive from -Z).
+ *
+ * Orientation is the real controller rotation. Unlike the webcam path, no
+ * wrist-vs-shoulder saber angle field and no chart-predicted glove state are
+ * applied. Gameplay must therefore be created with an identity
+ * `reprojectEquipmentPose` (or none) so interpolation slerps the stored
+ * controller orientation instead of re-deriving it from position.
+ */
+
+/** @typedef {Readonly<{x:number,y:number,z:number}>} XrVector3 */
+/** @typedef {Readonly<{x:number,y:number,z:number,w:number}>} XrQuaternion */
+/** @typedef {Readonly<{position: XrVector3, orientation: XrQuaternion}>} XrGripPose */
+/**
+ * @typedef {Object} XrCalibration
+ * @property {number} shoulderHeightM Shoulder height above the floor; judge Y = 1.
+ * @property {number} armSpanM T-pose wrist-to-wrist span; the grid width.
+ * @property {number} facingYawRad Player facing, rotation about +Y from the reference -Z forward (positive turns left).
+ * @property {number} hitPlaneDistanceM Hit plane distance in front of the body centre; judge Z = 0.
+ * @property {Readonly<{x:number,z:number}>} bodyCentreM Floor position of the body centre.
+ * @property {number} cellMetres Derived: metres per judge world unit (armSpanM / 4).
+ */
+
+/** Sensible adult defaults until a controller T-pose calibration is captured. */
+export const defaultXrCalibration = Object.freeze({
+  shoulderHeightM: 1.4,
+  armSpanM: 1.6,
+  facingYawRad: 0,
+  hitPlaneDistanceM: 0.45,
+  bodyCentreM: Object.freeze({ x: 0, z: 0 })
+});
+
+/** Glove anchor sits this far along the grip's forward (-Z) axis, at the knuckles. */
+export const xrGloveForwardOffsetM = 0.06;
+
+/** Blade along the grip's forward (-Z) axis: maps the saber's local +X onto -Z. */
+const SABER_GRIP_OFFSET = equipmentEulerDegreesToQuaternion({ x: 0, y: 90, z: 0 });
+const DEFAULT_SCALE = Object.freeze({ flow: 2, boxing: 0.75 });
+
+/** Identity projector for gameplay: keep the stored controller orientation between samples. */
+export const xrIdentityEquipmentProjector = (/** @type {import("@aerobeat/web-contracts").AeroResolvedEquipmentPose} */ pose) => pose;
+
+/** @param {unknown} value @returns {value is number} */
+const finite = (value) => typeof value === "number" && Number.isFinite(value);
+
+/**
+ * Validate a calibration record, filling omitted fields from the defaults.
+ * @param {Partial<Omit<XrCalibration,"cellMetres">>} [partial]
+ * @returns {Readonly<XrCalibration>}
+ */
+export function createXrCalibration(partial = {}) {
+  const merged = { ...defaultXrCalibration, ...partial };
+  const centre = merged.bodyCentreM;
+  if (!finite(merged.shoulderHeightM) || merged.shoulderHeightM <= 0 || !finite(merged.armSpanM) || merged.armSpanM <= 0 || !finite(merged.facingYawRad) || !finite(merged.hitPlaneDistanceM) || merged.hitPlaneDistanceM < 0 || !centre || !finite(centre.x) || !finite(centre.z)) throw new TypeError("xr_calibration_invalid");
+  return Object.freeze({ shoulderHeightM: merged.shoulderHeightM, armSpanM: merged.armSpanM, facingYawRad: merged.facingYawRad, hitPlaneDistanceM: merged.hitPlaneDistanceM, bodyCentreM: Object.freeze({ x: centre.x, z: centre.z }), cellMetres: merged.armSpanM / 4 });
+}
+
+/**
+ * Map one reference-space point (metres) into judge WU. Z is measured depth
+ * relative to the hit plane (+Z toward the athlete); the source currently
+ * pins equipment anchors to Z = 0 because the unchanged judge requires it.
+ * @param {Readonly<XrCalibration>} calibration @param {XrVector3} point
+ * @returns {XrVector3}
+ */
+export function xrPointToJudge(calibration, point) {
+  const cos = Math.cos(calibration.facingYawRad); const sin = Math.sin(calibration.facingYawRad);
+  const dx = point.x - calibration.bodyCentreM.x; const dz = point.z - calibration.bodyCentreM.z;
+  const right = dx * cos - dz * sin; // right = (cos, 0, -sin)
+  const forward = -dx * sin - dz * cos; // forward = (-sin, 0, -cos)
+  return Object.freeze({ x: 1.5 + right / calibration.cellMetres, y: 1 + (point.y - calibration.shoulderHeightM) / calibration.cellMetres, z: (calibration.hitPlaneDistanceM - forward) / calibration.cellMetres });
+}
+
+/**
+ * Express a reference-space orientation in judge axes (judge = reference
+ * rotated by the facing yaw), so the rotation stays real 6DoF.
+ * @param {Readonly<XrCalibration>} calibration @param {XrQuaternion} orientation
+ * @returns {XrQuaternion}
+ */
+export function xrOrientationToJudge(calibration, orientation) {
+  const half = calibration.facingYawRad / 2;
+  const inverseYaw = Object.freeze({ x: 0, y: -Math.sin(half), z: 0, w: Math.cos(half) });
+  return multiplyEquipmentQuaternions(inverseYaw, normalizeEquipmentQuaternion(orientation));
+}
+
+/** @param {XrQuaternion} q @param {XrVector3} v @returns {XrVector3} */
+function rotate(q, v) {
+  const tx = 2 * (q.y * v.z - q.z * v.y); const ty = 2 * (q.z * v.x - q.x * v.z); const tz = 2 * (q.x * v.y - q.y * v.x);
+  return Object.freeze({ x: v.x + q.w * tx + (q.y * tz - q.z * ty), y: v.y + q.w * ty + (q.z * tx - q.x * tz), z: v.z + q.w * tz + (q.x * ty - q.y * tx) });
+}
+
+/** @param {unknown} grip @returns {grip is XrGripPose} */
+function isGripPose(grip) {
+  if (!grip || typeof grip !== "object") return false;
+  const { position, orientation } = /** @type {Record<string, Record<string, unknown>>} */ (grip);
+  return Boolean(position && orientation) && [position.x, position.y, position.z, orientation.x, orientation.y, orientation.z, orientation.w].every(finite);
+}
+
+/**
+ * Judge-space equipment point and orientation for one grip.
+ * @param {"flow"|"boxing"} mode @param {XrGripPose} grip @param {Readonly<XrCalibration>} calibration
+ */
+function judgeGrip(mode, grip, calibration) {
+  const orientation = normalizeEquipmentQuaternion(grip.orientation);
+  const forward = mode === "boxing" ? rotate(orientation, { x: 0, y: 0, z: -xrGloveForwardOffsetM }) : { x: 0, y: 0, z: 0 };
+  const point = xrPointToJudge(calibration, { x: grip.position.x + forward.x, y: grip.position.y + forward.y, z: grip.position.z + forward.z });
+  const judgeOrientation = xrOrientationToJudge(calibration, orientation);
+  return Object.freeze({ point, orientation: mode === "flow" ? multiplyEquipmentQuaternions(judgeOrientation, SABER_GRIP_OFFSET) : judgeOrientation });
+}
+
+/**
+ * Build one strict `{input, equipmentPoses}` frame from both controller grips.
+ * Returns null when either grip is missing or invalid (controller loss
+ * handling is a later slice). Stamp `timestampMs` with the XR frame callback
+ * time, never `predictedDisplayTime`.
+ *
+ * @param {Readonly<{
+ *   mode: "flow"|"boxing",
+ *   grips: Readonly<{left: unknown, right: unknown}>,
+ *   calibration?: Readonly<XrCalibration>,
+ *   identity: Readonly<{frameSequence:number,timestampMs:number,sourceIdentity:string,calibrationId:string}>,
+ *   configIdentity: import("@aerobeat/web-contracts").AeroEquipmentConfigIdentity,
+ *   scale?: number
+ * }>} options
+ */
+export function xrEquipmentFrame(options) {
+  const { mode, grips, identity, configIdentity } = options;
+  if (mode !== "flow" && mode !== "boxing") throw new TypeError("xr_mode_invalid");
+  if (!identity || !Number.isSafeInteger(identity.frameSequence) || identity.frameSequence < 1 || !finite(identity.timestampMs) || identity.timestampMs < 0 || typeof identity.sourceIdentity !== "string" || typeof identity.calibrationId !== "string") throw new TypeError("xr_evidence_identity_invalid");
+  const calibration = options.calibration ?? createXrCalibration();
+  const scale = options.scale ?? DEFAULT_SCALE[mode];
+  if (!isGripPose(grips?.left) || !isGripPose(grips?.right)) return null;
+  const hands = /** @type {const} */ (["left", "right"]).map((hand) => Object.freeze({ role: /** @type {"left_wrist"|"right_wrist"} */ (`${hand}_wrist`), ...judgeGrip(mode, /** @type {XrGripPose} */ (grips[hand]), calibration) }));
+  const anchors = Object.freeze(hands.map(({ role, point }) => {
+    const x = (point.x + 0.5) / 4; const y = (2.5 - point.y) / 3;
+    const onGrid = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    const column = Math.min(3, Math.floor(x * 4)); const row = Math.min(2, Math.floor(y * 3));
+    const subColumn = Math.min(7, Math.floor(x * 8)); const subRow = Math.min(5, Math.floor(y * 6));
+    return Object.freeze({ schema: "aerobeat/body_grid_anchor_snapshot", version: 1, anchor: role, calibrationId: identity.calibrationId, measurementTimestampMs: identity.timestampMs, valid: true, confidence: 1, rawX: x, rawY: y, x, y, cell: onGrid ? row * 4 + column : null, subcell: onGrid ? subRow * 8 + subColumn : null });
+  }));
+  const evidence = Object.freeze({ schema: "aerobeat/gameplay_evidence_snapshot", version: 1, calibrationId: identity.calibrationId, measuredSourceFrameId: `${identity.sourceIdentity}:frame:${identity.frameSequence}`, measurementTimestampMs: identity.timestampMs, provenance: "measured", activeBoxingActions: Object.freeze([]), anchors, entries: Object.freeze([]) });
+  const input = Object.freeze({ sourceIdentity: identity.sourceIdentity, calibration: Object.freeze({ calibrationId: identity.calibrationId, readiness: "countdown" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: false }), countdownFrozen: false, latestEvidence: evidence, straightQualifications: Object.freeze([]) });
+  const equipmentPoses = Object.freeze(hands.map(({ role, point, orientation }, index) => createResolvedEquipmentPose({
+    role,
+    mode,
+    // The unchanged judge requires Z = 0 and an anchor equal to the measured
+    // wrist; real reach depth (xrPointToJudge z) is a later rules slice.
+    anchor: { x: anchors[index].x * 4 - 0.5, y: 2.5 - anchors[index].y * 3, z: 0 },
+    scale,
+    orientation,
+    geometryIdentity: mode === "flow" ? saberCapsuleGeometry.identity : gloveObbGeometry.identity,
+    configIdentity
+  })));
+  return Object.freeze({ input, equipmentPoses, judgeDepth: Object.freeze({ left: hands[0].point.z, right: hands[1].point.z }) });
+}

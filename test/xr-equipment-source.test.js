@@ -1,0 +1,113 @@
+// @ts-check
+// VR slice 0: synthetic XR controller swings (90 Hz, stamped at frame time)
+// drive the UNCHANGED gameplay coordinator through the Visual Test purpose.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
+import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
+import { createXrCalibration, defaultXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge } from "../src/xr-equipment-source.js";
+
+const HASH = "a".repeat(64);
+const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
+const INSTANCE = "xr-slice-0";
+const AUDIO_ONLY_LEASE = Object.freeze({ schema: "aerobeat/media_lease_snapshot", version: 1, ownerInstanceId: INSTANCE, generation: 1, state: "owned", resources: ["audio"] });
+const FRAME_MS = 1000 / 90;
+const WALL_OFFSET_MS = 12_345; // XR frame callback time differs from song time.
+const calibration = createXrCalibration(); // defaults: shoulder 1.4 m, span 1.6 m => 0.4 m per WU
+const cell = calibration.cellMetres;
+
+/** Axis-angle quaternion about +X (pitch up from the grip's -Z forward). */
+const pitch = (degrees) => { const half = degrees * Math.PI / 360; return Object.freeze({ x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) }); };
+const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+/** Reference-space metres for a judge-space XY point (facing -Z, body centre at origin). */
+const metres = (jx, jy, forwardM) => Object.freeze({ x: (jx - 1.5) * cell, y: calibration.shoulderHeightM + (jy - 1) * cell, z: -forwardM });
+const lerp = (a, b, p) => a + (b - a) * Math.max(0, Math.min(1, p));
+
+function variant(mode) {
+  return { variantId: `xr-${mode}`, chartId: `xr-${mode}-chart`, mode, rulesetId: mode === "flow" ? "flow_colliders_v1" : "boxing_collider_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } };
+}
+
+/**
+ * Run one Visual Test session where `grips(songMs)` returns both controller
+ * grip poses. Every XR frame is one advance at 90 Hz.
+ */
+function play(mode, event, grips) {
+  const coordinator = createAeroGameplaySessionCoordinator({ sessionId: `xr-${mode}-${event.eventId}`, instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
+  const selectedVariant = variant(mode);
+  coordinator.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: [`source-${event.eventId}`], ...event }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, ...(mode === "flow" ? { flowColliderSettings: defaultFlowColliderSettings } : { boxingColliderSettings: defaultBoxingColliderSettings }) }, { purpose: "visual_test" });
+  assert.equal(coordinator.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "visual_test" }).accepted, true);
+  const interaction = Object.freeze({ schema: "aerobeat/visual_test_interaction", version: 1, mode: "production_judgement", epoch: 1, activationTimelineMs: 500 });
+  let frameSequence = 0;
+  for (let songMs = 500; songMs <= 2100; songMs += FRAME_MS) {
+    const frameTimeMs = WALL_OFFSET_MS + songMs;
+    const frame = xrEquipmentFrame({ mode, grips: grips(songMs), calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++frameSequence, timestampMs: frameTimeMs, sourceIdentity: "xr-controllers:1", calibrationId: "xr-calibration:1" } });
+    assert.ok(frame, "both grips present");
+    coordinator.advance({ timestampMs: frameTimeMs, clock: { contextTimeSeconds: frameTimeMs / 1000, positionSeconds: songMs / 1000, playing: true }, input: frame.input, equipmentPoses: frame.equipmentPoses, interaction, lease: AUDIO_ONLY_LEASE });
+  }
+  const judgements = coordinator.getJudgements().map((entry) => ({ eventId: entry.eventId, result: entry.result, diagnostics: [...entry.diagnostics] }));
+  coordinator.destroy();
+  return judgements;
+}
+
+/** Flow: left saber swings down through column `jx`, wrist rotating from 110 deg to 30 deg pitch; right hand rests low. */
+const flowSwing = (jx) => (songMs) => {
+  const p = (songMs - 880) / 200;
+  return { left: { position: metres(jx, lerp(2.25, -0.75, p), 0.45), orientation: pitch(lerp(110, 30, p)) }, right: { position: metres(3.4, -0.4, 0.2), orientation: pitch(-60) } };
+};
+/** Boxing: left glove punches from a low guard to judge (jx, 1) and retracts; right stays in guard. */
+const boxingPunch = (jx) => (songMs) => {
+  const out = songMs < 990 ? (songMs - 900) / 90 : songMs < 1060 ? 1 : 1 - (songMs - 1060) / 90;
+  return { left: { position: metres(lerp(1.9, jx, out), lerp(0.2, 1, out), lerp(0.2, 0.6, out)), orientation: IDENTITY }, right: { position: metres(1.6, 0.2, 0.2), orientation: IDENTITY } };
+};
+const FLOW_NOTE = Object.freeze({ eventId: "flow-down", centerTimestampMs: 1000, type: "note", hand: "left", placement: 5, direction: "down" });
+const PUNCH = Object.freeze({ eventId: "straight-left", centerTimestampMs: 1000, type: "straight_left", spatialTarget: Object.freeze({ targetCell: 5, acceptedSubcells: Object.freeze([]), sourceCell: -1 }) });
+
+test("calibration maps local-floor metres into judge WU", () => {
+  assert.equal(cell, defaultXrCalibration.armSpanM / 4);
+  const tLeft = xrPointToJudge(calibration, { x: -0.8, y: 1.4, z: -0.45 });
+  const tRight = xrPointToJudge(calibration, { x: 0.8, y: 1.4, z: -0.45 });
+  assert.deepEqual([tLeft.x, tLeft.y, tLeft.z, tRight.x, tRight.y], [-0.5, 1, 0, 3.5, 1], "T-pose wrists span the grid edges at shoulder row, on the hit plane");
+  // Facing +X (yaw -90 deg) with the body at (2, 3): a point 0.4 m to the athlete's right is one column right.
+  const turned = createXrCalibration({ facingYawRad: -Math.PI / 2, bodyCentreM: { x: 2, z: 3 } });
+  const right = xrPointToJudge(turned, { x: 2.45, y: 1.4, z: 3.4 });
+  assert.ok(Math.abs(right.x - 2.5) < 1e-9 && Math.abs(right.y - 1) < 1e-9 && Math.abs(right.z) < 1e-9);
+  assert.throws(() => createXrCalibration({ armSpanM: 0 }), /xr_calibration_invalid/u);
+});
+
+test("source emits strict evidence and real controller orientation", () => {
+  const frame = xrEquipmentFrame({ mode: "flow", grips: { left: { position: metres(1, 1, 0.45), orientation: pitch(60) }, right: { position: metres(2, 1, 0.45), orientation: IDENTITY } }, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } });
+  assert.ok(frame);
+  assert.equal(isGameplayEvidenceSnapshot(frame.input.latestEvidence), true);
+  assert.deepEqual(Object.keys(frame.input), ["sourceIdentity", "calibration", "tracking", "countdownFrozen", "latestEvidence", "straightQualifications"]);
+  const [left, right] = frame.equipmentPoses;
+  assert.ok(Math.abs(left.anchor.x - 1) < 1e-9 && Math.abs(left.anchor.y - 1) < 1e-9 && left.anchor.z === 0);
+  // Blade follows the grip's forward axis: pitched 60 deg up => (0, sin60, -cos60); flat forward => (0, 0, -1).
+  const leftAxis = resolveSaberCapsule(left).axis; const rightAxis = resolveSaberCapsule(right).axis;
+  assert.ok(Math.abs(leftAxis.x) < 1e-9 && Math.abs(leftAxis.y - Math.sin(Math.PI / 3)) < 1e-9 && Math.abs(leftAxis.z + 0.5) < 1e-9, JSON.stringify(leftAxis));
+  assert.ok(Math.abs(rightAxis.y) < 1e-9 && Math.abs(rightAxis.z + 1) < 1e-9, "forward-held saber points down the track (no wrist-vs-shoulder angle field)");
+  assert.equal(xrEquipmentFrame({ mode: "flow", grips: { left: null, right: { position: metres(2, 1, 0), orientation: IDENTITY } }, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 2, timestampMs: 11, sourceIdentity: "xr:1", calibrationId: "cal:1" } }), null, "a lost controller yields no frame");
+});
+
+test("Flow: downward controller swing through the note is a real hit", () => {
+  assert.deepEqual(play("flow", FLOW_NOTE, flowSwing(1)), [{ eventId: "flow-down", result: "hit", diagnostics: [] }]);
+});
+
+test("Flow: the same swing in the wrong column misses", () => {
+  assert.deepEqual(play("flow", FLOW_NOTE, flowSwing(3)), [{ eventId: "flow-down", result: "miss", diagnostics: ["wrong_collider"] }]);
+});
+
+test("Flow: an upward swing through a down note misses on direction", () => {
+  const upward = (songMs) => flowSwing(1)(1880 - songMs);
+  const [judgement] = play("flow", FLOW_NOTE, upward);
+  assert.equal(judgement.result, "miss");
+  assert.deepEqual(judgement.diagnostics, ["wrong_direction"]);
+});
+
+test("Boxing: glove punch to the target is a real hit", () => {
+  assert.deepEqual(play("boxing", PUNCH, boxingPunch(1)), [{ eventId: "straight-left", result: "hit", diagnostics: [] }]);
+});
+
+test("Boxing: a punch to the wrong lane misses", () => {
+  const [judgement] = play("boxing", PUNCH, boxingPunch(3.2));
+  assert.equal(judgement.result, "miss");
+});
