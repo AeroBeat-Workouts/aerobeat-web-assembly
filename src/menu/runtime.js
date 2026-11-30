@@ -351,7 +351,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const popO = new pc.Vec3(), popD = new pc.Vec3();
   /** The camera ray through a canvas point (CSS px). @param {number} x @param {number} y */
   function screenRay(x, y) {
-    cam.getPosition(popO);
+    popO.copy(cam.getPosition());
     camera.screenToWorld(x, y, 1, popD);
     popD.sub(popO).normalize();
     return [popO, popD];
