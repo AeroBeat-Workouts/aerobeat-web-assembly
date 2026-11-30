@@ -71,3 +71,21 @@ export function makeNoiseTexture(pc, device) {
   t.unlock();
   return t;
 }
+
+/** The near ground: a flat disc of radius R metres around the athlete, rings denser near the centre. */
+export function groundDisc(mesh, R = 80, rings = 48, segs = 96) {
+  const p = [0, 0, 0], n = [0, 1, 0], uv = [0.5, 0.5], idx = [];
+  for (let i = 1; i <= rings; i++) {
+    const r = R * Math.pow(i / rings, 2);
+    for (let j = 0; j < segs; j++) {
+      const a = j / segs * Math.PI * 2;
+      p.push(Math.sin(a) * r, 0, -Math.cos(a) * r); n.push(0, 1, 0); uv.push(0.5 + Math.sin(a) * r / R / 2, 0.5 - Math.cos(a) * r / R / 2);
+    }
+  }
+  const at = (i, j) => (i === 0 ? 0 : 1 + (i - 1) * segs + (j % segs));
+  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
+    if (i === 0) { idx.push(0, at(1, j + 1), at(1, j)); continue; }
+    idx.push(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i + 1, j));
+  }
+  return mesh(p, n, uv, idx);
+}

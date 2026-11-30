@@ -1,16 +1,16 @@
-// GLSL for the frutiger-aero theme, copied unchanged from
-// aerobeat-web-assembly design/style-comps/frutiger-aero/index.html.
-// All unlit and cheap: procedural sky, lagoon and meadow, glass/soap/gel, scenery, effects.
-// Several constants are baked from the camera (sun direction, camera axes, focal length),
-// so the shaders are built once in load() from the runtime's camera.
+// GLSL for the frutiger-aero theme, first ported from aerobeat-web-assembly
+// design/style-comps/frutiger-aero/index.html. All unlit and cheap: the 360-degree panorama with
+// its ray-cast meadow and lagoon, glass/soap/gel, waterfall, effects. View directions use
+// PlayCanvas's per-eye view_position, so VR stereo is right. The sun direction is baked in,
+// so the shaders are built once in load().
 import { C, glv } from './palette.js';
 
 const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
 
 /**
- * @param {{SUNDIR: {x:number,y:number,z:number}, FWD: object, RIGHT: object, UP: object, FOCAL: number, SUN_S: number[]}} k
+ * @param {{SUNDIR: {x:number,y:number,z:number}}} k
  */
-export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
+export function makeShaders({ SUNDIR }) {
   const VS = `
   attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
   uniform mat4 matrix_model; uniform mat4 matrix_viewProjection; uniform mat3 matrix_normal;
@@ -25,22 +25,21 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
   }`;
 
   const COMMON = `
-  uniform float uTime; uniform vec3 uCamPos;
+  uniform float uTime; uniform vec3 view_position;
+  #define uCamPos view_position
+  uniform sampler2D uPano; uniform sampler2D uMask; uniform vec3 uEye0;
   const vec3 COBALT = ${glv(C.cobalt)}; const vec3 MIDSKY = ${glv(C.midsky)}; const vec3 HORIZ = ${glv(C.horizon)};
   const vec3 LAGOON = ${glv(C.lagoon)}; const vec3 DEEP = ${glv(C.deep)}; const vec3 MEADOW = ${glv(C.meadow)};
   const vec3 MEADOWD = ${glv(C.meadowDeep)}; const vec3 SAND = ${glv(C.sand)}; const vec3 INK = ${glv(C.ink)};
   const vec3 SUNC = ${glv(C.sun)}; const vec3 CLOUDW = ${glv(C.cloud)};
   const vec3 SUNDIR = ${gl3(SUNDIR)};
-  const vec3 FWDV = ${gl3(FWD)}; const vec3 RIGHTV = ${gl3(RIGHT)}; const vec3 UPV = ${gl3(UP)};
-  const float FOCALPX = ${FOCAL.toFixed(4)};
-  const vec2 SUN_S = vec2(${SUN_S[0].toFixed(1)}, ${SUN_S[1].toFixed(1)});
   float sq(float x){ return x * x; }
-  /** Design-pixel screen position of a world point (same frame as the layout). */
-  vec2 toScreen(vec3 w){
-    vec3 r = w - uCamPos; float fz = max(dot(r, FWDV), 1e-4);
-    return vec2(800.0 + dot(r, RIGHTV) / fz * FOCALPX, 500.0 - dot(r, UPV) / fz * FOCALPX);
-  }
-  float shoreY(float x){ return 598.0 + 42.0 * (x / 1600.0) + 230.0 * exp(-sq((x - 1000.0) / 260.0)) + 8.0 * sin(x * 0.013); }
+  /** Equirect lookup: north (-Z) at the image centre, east to the right, zenith at the top. */
+  vec2 panoUv(vec3 d){ return vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
+  /** Ground point -> its panorama texel, seen from the design eye, so the ground is pinned in the world. */
+  vec2 groundUv(vec3 w){ return panoUv(normalize(vec3(w.x, 0.0, w.z) - uEye0)); }
+  /** 1 where the panorama shows lagoon water at this ground point, 0 on grass. */
+  float wetAt(vec3 w){ return texture2D(uMask, groundUv(w)).r; }
   vec3 skyCol(vec3 d){
     float h = max(d.y, 0.0);
     vec3 c = mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h));
@@ -58,83 +57,53 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
   }
   `;
 
+  // The 360-degree place: the panorama above the horizon; below it the ground is ray-cast onto the
+  // y = 0 plane and coloured from the panorama as seen from the design eye (so it stays put in VR),
+  // with grass detail near the athlete and the animated lagoon wherever the panorama shows water.
+  // Used by both the sky sphere and the near ground disc, so they meet without a seam.
   const FS_BG = COMMON + `
   uniform sampler2D uNoise;
   varying vec3 vWorld;
-  vec3 ghost(vec2 s, float k, float rad, vec3 tint, float amt){
-    vec2 c = SUN_S + (vec2(800.0, 500.0) - SUN_S) * k;
-    float dd = length(s - c);
-    float disc = 1.0 - smoothstep(rad * 0.82, rad, dd);
-    float ring = exp(-sq((dd - rad) / (rad * 0.09 + 1.0)));
-    return tint * (disc * 0.14 + ring * 0.16) * amt;
-  }
   void main(){
     vec3 d = normalize(vWorld - uCamPos);
-    vec2 s = toScreen(uCamPos + d);
-    vec3 col;
-    if (d.y >= 0.0) {
-      col = skyCol(d);
-      vec2 q = s - SUN_S; float r = length(q); float ang = atan(q.y, q.x);
-      float rays = pow(0.5 + 0.5 * sin(ang * 11.0 + uTime * 0.035), 10.0) + 0.7 * pow(0.5 + 0.5 * sin(ang * 17.0 - uTime * 0.025 + 1.3), 14.0);
-      col += vec3(1.0, 0.97, 0.86) * rays * 0.24 * exp(-r / 520.0) * smoothstep(30.0, 110.0, r);
-      col += vec3(1.0, 0.96, 0.80) * exp(-r / 95.0) * 0.50;
-      col = mix(col, vec3(1.0, 1.0, 0.96), 1.0 - smoothstep(30.0, 46.0, r));
-    } else {
-      float t = -uCamPos.y / min(d.y, -1e-4);
-      vec2 p = uCamPos.xz + d.xz * t;
-      float sh = shoreY(s.x);
-      float dy = s.y - sh;                      // > 0 on the grass
+    if (d.y >= 0.0) { gl_FragColor = vec4(texture2D(uPano, panoUv(d)).rgb, 1.0); return; }
+    float t = -uCamPos.y / min(d.y, -1e-4);
+    vec3 P = vec3(uCamPos.x + d.x * t, 0.0, uCamPos.z + d.z * t);
+    vec2 uv = groundUv(P);
+    vec3 base = texture2D(uPano, uv).rgb;
+    float wet = texture2D(uMask, uv).r;
+    vec2 p = P.xz;
+    float near = 1.0 - smoothstep(20.0, 80.0, t);
+    // meadow: the panorama's grass with world-space light patches and blades near the athlete
+    vec4 m1 = texture2D(uNoise, p * 0.021), m2 = texture2D(uNoise, p * 0.071 + 0.31);
+    float lt = (m1.r - 0.5) * 0.32 + (m2.g - 0.5) * 0.16;
+    vec3 gr = base * (1.0 + lt * near);
+    float bl = texture2D(uNoise, p * 1.9).r * 0.6 + texture2D(uNoise, p * 4.3 + 0.5).g * 0.4;
+    gr *= 1.0 + (bl - 0.5) * 0.22 * (1.0 - smoothstep(2.0, 10.0, t));
+    vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
+    gr += vec3(0.50, 0.70, 0.18) * pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0) * 0.35 * near;
+    // lagoon: the panorama's water colour, rippled, mirroring the panorama, with caustics and glints
+    vec3 w = base;
+    if (wet > 0.01) {
+      vec4 n1 = texture2D(uNoise, p * 0.085 + vec2(0.010, 0.006) * uTime);
+      vec4 n2 = texture2D(uNoise, p * 0.19 + vec2(-0.008, 0.012) * uTime);
       float fade = 1.0 / (1.0 + t * 0.07);
-      vec3 w = vec3(0.0), gr = vec3(0.0);
-      if (dy < 1.0) {                           // lagoon
-        vec4 n1 = texture2D(uNoise, p * 0.085 + vec2(0.010, 0.006) * uTime);
-        vec4 n2 = texture2D(uNoise, p * 0.19 + vec2(-0.008, 0.012) * uTime);
-        vec2 g = (n1.rg - 0.5) * 0.9 + (n2.rg - 0.5) * 0.7;
-        vec3 N = normalize(vec3(g.x * 0.40 * fade, 1.0, g.y * 0.40 * fade));
-        vec3 R = reflect(d, N);
-        float ndv = max(dot(N, -d), 0.0);
-        float fr = min(0.03 + 0.97 * pow(1.0 - ndv, 5.0), 0.78);
-        float shallow = clamp((sh - s.y) / max(s.y - 512.0, 8.0), 0.0, 1.0);
-        vec3 body = mix(mix(SAND, LAGOON, 0.45) * 1.05, LAGOON, smoothstep(0.0, 0.40, shallow));
-        body = mix(body, DEEP, smoothstep(16.0, 90.0, t) * 0.8);
-        float caus = smoothstep(0.42, 0.85, n2.b * 0.55 + n1.b * 0.55);
-        body += vec3(0.80, 1.0, 0.92) * caus * 0.28 * (1.0 - smoothstep(0.25, 0.9, shallow)) * (1.0 - smoothstep(8.0, 30.0, t));
-        float h = max(R.y, 0.0);
-        vec3 sk = mix(mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h)), COBALT, smoothstep(0.10, 0.38, h));
-        w = mix(body, sk, fr);
-        float sp = smoothstep(0.45, 0.85, n2.a) * smoothstep(0.15, 0.6, n1.b + n1.a * 0.5);
-        float tw = 0.45 + 0.55 * sin(uTime * 5.5 + dot(floor(p * 23.0), vec2(12.9898, 78.233)));
-        w += vec3(1.0) * sp * max(tw, 0.0) * 2.0 * (0.45 + 0.55 * fade);
-        w = mix(w, vec3(1.0), exp(-sq((dy + 2.2) / 2.0)) * 0.75);              // a lapping foam line
-      }
-      if (dy > -1.0) {                          // meadow
-        vec4 m1 = texture2D(uNoise, p * 0.028);
-        float lt = 0.5 + (m1.r - 0.5) * 0.9 + (m1.b - 0.5) * 0.25;
-        gr = mix(MEADOWD, MEADOW * 1.08, smoothstep(0.12, 0.88, lt));
-        vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
-        float sh2 = pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0);
-        gr += vec3(0.50, 0.70, 0.18) * sh2 * 0.6;
-        gr = mix(gr, vec3(0.62, 0.86, 0.34), smoothstep(10.0, 40.0, t) * 0.55);
-        float bl = texture2D(uNoise, vec2(p.x * 2.6, s.y * 0.03)).r;
-        gr *= 0.90 + 0.20 * bl * (1.0 - smoothstep(5.0, 18.0, t));
-        float band = 3.0 + max(s.y - 520.0, 0.0) * 0.05;
-        gr = mix(gr, SAND, 1.0 - smoothstep(band, band + 2.0, dy));
-      }
-      col = mix(w, gr, smoothstep(-0.8, 0.8, dy));
-      col = mix(col, HORIZ, (1.0 - smoothstep(0.0, 12.0, s.y - 520.0)) * 0.5);
+      vec2 g = (n1.rg - 0.5) * 0.9 + (n2.rg - 0.5) * 0.7;
+      vec3 N = normalize(vec3(g.x * 0.40 * fade, 1.0, g.y * 0.40 * fade));
+      vec3 R = reflect(d, N); R.y = max(R.y, 0.01);
+      float fr = min(0.03 + 0.97 * pow(1.0 - max(dot(N, -d), 0.0), 5.0), 0.7);
+      vec3 body = mix(base, LAGOON, 0.25 * near);
+      float caus = smoothstep(0.42, 0.85, n2.b * 0.55 + n1.b * 0.55);
+      body += vec3(0.80, 1.0, 0.92) * caus * 0.22 * (1.0 - smoothstep(6.0, 25.0, t));
+      w = mix(body, texture2D(uPano, panoUv(normalize(R))).rgb, fr);
+      float sp = smoothstep(0.45, 0.85, n2.a) * smoothstep(0.15, 0.6, n1.b + n1.a * 0.5);
+      float tw = 0.45 + 0.55 * sin(uTime * 5.5 + dot(floor(p * 23.0), vec2(12.9898, 78.233)));
+      w += vec3(1.0) * sp * max(tw, 0.0) * 1.6 * (0.45 + 0.55 * fade);
+      w = mix(w, vec3(1.0), exp(-sq((wet - 0.32) / 0.07)) * 0.45 * near);    // a lapping foam line
+      w = mix(base, w, 1.0 - smoothstep(60.0, 220.0, t));
     }
-    // the lens: a horizontal streak through the sun, ghosts along its axis, bokeh near it
-    col += vec3(1.0, 0.95, 0.80) * exp(-abs(s.y - SUN_S.y) / 2.5) * exp(-abs(s.x - SUN_S.x) / 300.0) * 0.38;
-    col += ghost(s, 0.55, 24.0, vec3(0.6, 1.0, 0.7), 1.0);
-    col += ghost(s, 0.80, 12.0, vec3(1.0, 0.9, 0.5), 1.2);
-    col += ghost(s, 1.25, 40.0, vec3(0.5, 0.8, 1.0), 1.0);
-    col += ghost(s, 1.62, 66.0, vec3(0.8, 0.65, 1.0), 0.8);
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      vec2 bc = SUN_S + vec2(-150.0 + fi * 105.0, 34.0 + sin(fi * 2.1) * 46.0);
-      float br = 14.0 + fi * 5.0;
-      col += vec3(1.0, 0.96, 0.82) * (1.0 - smoothstep(br * 0.7, br, length(s - bc))) * 0.10;
-    }
+    vec3 col = mix(gr, w, smoothstep(0.30, 0.60, wet));
+    col = mix(col, base, smoothstep(120.0, 400.0, t));     // far away: exactly the panorama
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -209,8 +178,7 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
   varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
   void main(){
     if (vWorld.y > 0.0 || uAlpha <= 0.0) discard;
-    vec2 s = toScreen(vWorld);
-    if (s.y > shoreY(s.x) - 2.0) discard;
+    if (wetAt(vWorld) < 0.5) discard;
     float fade = exp(vWorld.y / uFade);
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uCamPos - vWorld);
@@ -235,47 +203,12 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(t.rgb * a, a);
   }`;
 
-  // Painted scenery standing in the lagoon: discarded below the shoreline so it never covers the meadow.
-  const FS_TEXSHORE = COMMON + `
-  uniform sampler2D uTex; uniform float uAlpha;
-  varying vec2 vUv; varying vec3 vWorld;
-  void main(){
-    vec2 s = toScreen(vWorld);
-    if (s.y > shoreY(s.x) - 1.0) discard;
-    vec4 t = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
-    float a = t.a * uAlpha;
-    if (a < 0.004) discard;
-    gl_FragColor = vec4(t.rgb * a, a);
-  }`;
-
-  // The far shore: painted panorama above its waterline, a wobbling mirror image below it.
-  const FS_PANO = COMMON + `
-  uniform sampler2D uTex; uniform float uShoreV; uniform float uRefLen;
-  varying vec2 vUv; varying vec3 vWorld;
-  void main(){
-    float v = 1.0 - vUv.y;
-    vec4 t; float a;
-    if (v <= uShoreV) { t = texture2D(uTex, vec2(vUv.x, v)); a = t.a; }
-    else {
-      vec2 s = toScreen(vWorld);
-      if (s.y > shoreY(s.x) - 2.0) discard;
-      float dv = v - uShoreV;
-      float wob = sin(s.y * 0.85 + uTime * 2.2) * 0.0025 + sin(s.x * 0.04 + s.y * 0.2 + uTime * 1.3) * 0.0012;
-      t = texture2D(uTex, vec2(vUv.x + wob, uShoreV - dv));
-      a = t.a * 0.42 * (1.0 - smoothstep(0.0, uRefLen, dv)) * (0.75 + 0.25 * sin(s.y * 1.7 + uTime * 3.0));
-      t.rgb = mix(t.rgb, LAGOON, 0.35);
-    }
-    if (a < 0.004) discard;
-    gl_FragColor = vec4(t.rgb * a, a);
-  }`;
-
   // Fish card (tools/make-cards.mjs) on the same under-water quad: nose +x, a small tail wiggle.
   const FS_FISHTEX = COMMON + `
   uniform sampler2D uTex; uniform float uAlpha; uniform float uWig;
   varying vec2 vUv; varying vec3 vWorld;
   void main(){
-    vec2 s = toScreen(vWorld);
-    if (s.y > shoreY(s.x) - 4.0) discard;
+    if (wetAt(vWorld) < 0.5) discard;
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
     uv.y += sin(uv.x * 6.0 + uWig) * 0.04 * (1.0 - uv.x);
     vec4 t = texture2D(uTex, uv);
@@ -309,75 +242,12 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  // The monorail mesh (src/monorail.js): glossy white, sunlit from the theme's sun, sky in its
-  // fresnel. uStripe: the deck's cobalt side line; uTrain: the train's aqua window band and nose
-  // glass. uRefl: the mirror image under the water (fainter, tinted, fading with depth). Both are
-  // cut off below the shoreline, so the meadow stays in front, like the painted bridge.
-  const FS_SOLID = COMMON + `
-  uniform vec3 uColor; uniform float uGloss; uniform float uAlpha; uniform float uRefl;
-  uniform float uStripe; uniform float uTrain;
-  varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal; varying vec2 vUv;
-  void main(){
-    vec2 s = toScreen(vWorld);
-    if (s.y > shoreY(s.x) - 1.0) discard;
-    vec3 N = normalize(vNormal);
-    vec3 P = vWorld;
-    if (uRefl > 0.5) { P.y = -P.y; N.y = -N.y; }
-    vec3 V = normalize(uCamPos - P);
-    if (dot(N, V) < 0.0) N = -N;
-    float ndv = clamp(dot(N, V), 0.0, 1.0);
-    float lam = max(dot(N, SUNDIR), 0.0);
-    // white plastic in bright daylight: mostly ambient sky, a little sun, cool shade underneath
-    vec3 col = uColor * (0.86 + 0.16 * lam) + vec3(0.08, 0.12, 0.16) * min(N.y, 0.0);
-    if (uStripe > 0.5) {
-      float band = smoothstep(0.50, 0.53, vUv.y) * (1.0 - smoothstep(0.66, 0.69, vUv.y));
-      col = mix(col, vec3(0.30, 0.60, 0.91), band);
-    }
-    if (uTrain > 0.5) {
-      float h = vLocal.y / 0.15;                       // 0 floor .. 1 roof
-      float win = smoothstep(0.50, 0.53, h) * (1.0 - smoothstep(0.80, 0.83, h));
-      vec3 glass = mix(vec3(0.06, 0.42, 0.62), vec3(0.45, 0.88, 0.98), smoothstep(0.5, 0.82, h));
-      col = mix(col, glass, win);
-      float stripe = smoothstep(0.30, 0.32, h) * (1.0 - smoothstep(0.38, 0.40, h));
-      col = mix(col, vec3(0.17, 0.47, 0.85), stripe);
-      col = mix(col, vec3(0.62, 0.80, 0.90), (1.0 - smoothstep(0.08, 0.20, h)) * 0.5);   // underside shade
-    }
-    vec3 R = reflect(-V, N);
-    float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
-    col = mix(col, env(R), fr * uGloss * 0.5);
-    float sd = max(dot(R, SUNDIR), 0.0);
-    col += vec3(1.0, 0.98, 0.90) * (pow(sd, 80.0) * 1.2 + pow(sd, 12.0) * 0.10) * uGloss;
-    float a = uAlpha;
-    if (uRefl > 0.5) {
-      col = mix(col, LAGOON, 0.40);
-      a *= 0.30 * exp(vWorld.y / 0.5);
-    }
-    gl_FragColor = vec4(col * a, a);
-  }`;
-
-  // Mist at the waterfall's foot: a soft white billow that drifts up and outward.
-  const FS_MIST = `
-  uniform sampler2D uNoise; uniform float uTime; uniform float uAlpha;
-  varying vec2 vUv;
-  void main(){
-    vec2 q = vUv * 2.0 - 1.0;                         // y: -1 bottom, 1 top
-    float r = length(vec2(q.x, (q.y + 0.35) * 1.45));
-    float body = 1.0 - smoothstep(0.15, 1.0, r);
-    if (body <= 0.0) discard;
-    float n1 = texture2D(uNoise, vec2(q.x * 0.35 + sign(q.x) * uTime * 0.02, q.y * 0.30 - uTime * 0.06)).b;
-    float n2 = texture2D(uNoise, vec2(q.x * 0.60 + 0.5 - uTime * 0.015, q.y * 0.55 - uTime * 0.11)).r;
-    float puff = smoothstep(0.15, 0.85, n1 * 0.7 + n2 * 0.55);
-    float a = body * (0.35 + 0.65 * puff) * 0.85 * uAlpha;
-    gl_FragColor = vec4(vec3(1.0) * a, a);
-  }`;
-
   const FS_FISH = COMMON + `
   uniform float uAlpha; uniform float uWig;
   varying vec3 vLocal; varying vec3 vWorld;
   void main(){
     vec2 q = vLocal.xz;                               // x: nose (+1) to tail (-1)
-    vec2 s = toScreen(vWorld);
-    if (s.y > shoreY(s.x) - 4.0) discard;
+    if (wetAt(vWorld) < 0.5) discard;
     q.y += sin(q.x * 3.0 + uWig) * 0.10 * (1.0 - q.x) * 0.5;
     float body = 1.0 - smoothstep(0.85, 1.0, length(vec2((q.x - 0.15) / 0.75, q.y / 0.26)));
     float tail = step(q.x, -0.55) * step(-1.0, q.x) * step(abs(q.y), (-0.55 - q.x) * 0.9 + 0.02);
@@ -393,8 +263,7 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
   void main(){
     float d = length(vLocal.xz);
     if (d > 1.0) discard;
-    vec2 s = toScreen(vWorld);
-    float onGrass = step(shoreY(s.x), s.y);
+    float onGrass = 1.0 - step(0.5, wetAt(vWorld));
     float a = (1.0 - smoothstep(0.10, 1.0, d)) * uAlpha * mix(0.22, 0.55, onGrass);
     vec3 col = mix(vec3(0.02, 0.30, 0.38), vec3(0.04, 0.22, 0.06), onGrass);
     gl_FragColor = vec4(col * a, a);
@@ -466,5 +335,5 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_TEXSHORE, FS_PANO, FS_FALL, FS_MIST, FS_SOLID, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
+  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_FALL, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
 }
