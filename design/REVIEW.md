@@ -36,34 +36,48 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 | Attract / loading flow | done: all 3 phases with real MediaPipe; 18 headless scenarios; needs your real webcam to confirm | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/attract-flow/index.html` |
 | Corner Pause check | done | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/corner-check/RESULTS.md` |
 
-## VR Visual Test: end-to-end journey test
+## VR review page: end-to-end journey tests
 
-`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER):
+`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER). It runs two journeys, each in a fresh browser with an empty library.
 
-1. Opens the page.
-2. Searches BeatSaver for "Bad Hatter" over the real network, picks map 1dcf4, clicks Download, waits until the song is selected in the library, and chooses Easy. It then checks that Start and Test become enabled (no camera needed). If they stay disabled, it prints why (playable state, pending library selection, library and content state), selects the song in the library as a person would, and checks again.
-3. Chooses Flow, clicks Test, then clicks Enter VR.
-4. Swings the emulated controller through real upcoming notes of that song until one scores a hit. It then checks that the score is above zero and that a haptic pulse fired on that hand.
-5. Clicks Exit VR and checks that the flat view comes back.
-6. Takes screenshots and compares them with goldens.
+Both journeys start the same way:
 
-It prints PASS or FAIL for each step, then a final `ORACLE` line. It exits 1 on any failure.
+1. Open the page.
+2. Search BeatSaver for "Bad Hatter" over the real network, pick map 1dcf4, click Download, wait until the song is selected in the library, and choose Easy. Then check that Start and Test become enabled (no camera needed). If they stay disabled, the test prints why, selects the song in the library as a person would, and checks again. Finally, choose Flow.
+
+**Visual Test in VR** (`--journey=test`):
+
+3. Click Test, then Enter VR.
+4. Swing the emulated controller through real upcoming notes until one scores a hit. Check that the score is above zero and a haptic pulse fired on that hand.
+5. Exit VR and check that the flat view comes back.
+
+**Camera-free Play in VR** (`--journey=play`):
+
+3. Click "Play in VR" in the menu. Check: a Play session from XR input, an audio-only media lease, no camera stream, the pose tracker (CV) not running, and a wait in calibrating with the in-world "Hold a T-pose" prompt.
+4. Hold the controllers out in a T-pose. Check: an in-world countdown numeral, then playing with the in-world Score HUD, and a calibration of about 1.6 m arm span with shoulders at 1.4 m.
+5. Hit a real note with that calibration. Check: score above zero in the XR score partition (`…|input:xr`), a haptic pulse, and the new score in the HUD.
+6. Press B: the run pauses and the HUD shows "Paused". Press A: it resumes.
+7. Exit VR: the presentation ends and Play stays paused.
+
+By default both journeys run. The test prints PASS or FAIL for each step, then a final `ORACLE` line, and exits 1 on any failure.
 
 ```sh
-# The published page (primary target)
+# Both journeys on the published page (primary target)
 node scripts/e2e-vr-visual-test.mjs
+# One journey
+node scripts/e2e-vr-visual-test.mjs --journey=play
 # Local static server for design/ under /review/ with the fixed public CSP (BeatSaver allowed)
 node scripts/e2e-vr-visual-test.mjs --local
 # Local server with the pre-fix public CSP: fails at the BeatSaver search (Derrick's "Failed to fetch")
 node scripts/e2e-vr-visual-test.mjs --csp=current
 ```
 
-Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens. `--headed` shows the browser.
+Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens: all of them, or only the states listed after `=`. `--update-reason="..."` records why in that state's `history` in the manifest. `--headed` shows the browser.
 
 **Goldens:** they live in `design/vr-visual-test-goldens/`. `manifest.json` lists each state with its viewport, build, date and status. Every run compares each screenshot with `accepted/<state>.png` when that exists, otherwise with `candidates/<state>.png`. A pixel counts as different when a colour channel changes by more than 25 of 255. A state fails when more than 5% of pixels differ. Diff images and `metrics.json` go to `.tmp/vr-e2e/<run>/`.
 
 - `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
-- `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`: loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. The three VR states also mask the near end of the track, where big notes pass the headset at times that depend on the song.
+- Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
 
 **Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.
 

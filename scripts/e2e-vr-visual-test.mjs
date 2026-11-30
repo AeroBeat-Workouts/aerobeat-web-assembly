@@ -1,24 +1,30 @@
 // @ts-check
-// End-to-end test of the real "VR Visual Test" review-page journey (Bead aerobeat-web-assembly-m5ix.3).
+// End-to-end tests of the real VR review-page journeys (Beads aerobeat-web-assembly-m5ix.3, -m5ix).
 // Binding rules: .plans/2026-11-30-aerobeat-verification-standard.md.
 //
-// What a human does, driven only through the page UI on the BUILT page (design/vr-visual-test):
-//   1. open the page;
-//   2. Music: search BeatSaver (real network, no mocks), pick a result, Download, wait for the
-//      import and the song selected in the library, choose an Easy difficulty;
-//   3. choose Flow, click Test, click Enter VR (emulated Meta Quest 3 via IWER);
-//   4. swing the emulated controller through real upcoming notes of the imported song until one
-//      scores a hit; check the score and the haptic pulse;
-//   5. Exit VR, check the flat view is restored;
-//   6. screenshots at stable states, compared with goldens (5% of pixels may differ).
-// Element state is read only for assertions and for aiming the swing; every action goes through the UI.
+// Two journeys a person does on the BUILT page (design/vr-visual-test), each in a fresh browser
+// context (empty library), driven only through the page UI and the emulated headset (IWER, Meta Quest 3):
+//   shared  1 open the page; 2a-2f Music: search BeatSaver (real network, no mocks), pick the map,
+//           Download, wait for the import and the song selected in the library, choose Easy,
+//           Start and Test become enabled (no camera).
+//   test    3 Flow, Test, Enter VR; 4 swing a controller through real upcoming notes until one
+//           scores a hit (score, haptics); 5 Exit VR restores the flat view.
+//   play    3 Flow, "Play in VR" from the menu: camera-free Play (audio-only lease, no camera/CV),
+//           waits for a controller T-pose; 4 T-pose -> countdown -> playing with the in-world HUD;
+//           5 hit a real note (XR score partition, haptics); 6 B pauses / A resumes;
+//           7 Exit VR pauses the run.
+//   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
+// Element state is read only for assertions and for aiming the swing.
 //
 // Usage:
-//   node scripts/e2e-vr-visual-test.mjs                       the published page (primary target)
+//   node scripts/e2e-vr-visual-test.mjs                       both journeys on the published page (primary target)
+//   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey (test | play | all)
 //   node scripts/e2e-vr-visual-test.mjs <url>                 any other deployment (or AEROBEAT_E2E_URL=<url>)
 //   node scripts/e2e-vr-visual-test.mjs --local               local static server for design/, fixed public CSP (BeatSaver allowed)
 //   node scripts/e2e-vr-visual-test.mjs --csp=current         local server with the pre-fix public CSP (reproduces "Failed to fetch")
-// Other options: --query="Bad Hatter" --map=1dcf4 --update-candidates (rewrite candidate goldens) --headed
+// Other options: --query="Bad Hatter" --map=1dcf4 --headed
+//   --update-candidates[=state,state] rewrite candidate goldens (all captured, or the listed states)
+//   --update-reason="..."            recorded in the manifest history of each rewritten candidate
 // Output: PASS/FAIL per step, a final ORACLE line, exit 1 on failure. Diffs + metrics: .tmp/vr-e2e/<run>/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -36,10 +42,15 @@ const local = flag('local') === true || flag('csp') !== undefined;
 const urlArg = local ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? PUBLIC_URL;
 const query = String(flag('query') ?? 'Bad Hatter');
 const mapId = String(flag('map') ?? '1dcf4').toLowerCase();
-const updateCandidates = flag('update-candidates') === true;
+const updateFlag = flag('update-candidates');
+const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
+const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
+const journeyFlag = String(flag('journey') ?? 'all');
+const journeys = journeyFlag === 'all' ? ['test', 'play'] : [journeyFlag];
+if (!journeys.every((j) => j === 'test' || j === 'play')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
-const BUILD = 'c96323a'; // HEAD commit that produced design/vr-visual-test (see design/REVIEW.md)
+const BUILD = '9907a5d'; // source commit design/vr-visual-test was built from (rebuild commit 3663ae9; see design/REVIEW.md)
 
 // The public /review/ header before the BeatSaver fix (2026-11-30, reproduces "Failed to fetch"), and the
 // header deployed after the fix (read from the live site 2026-11-30 15:29): BeatSaver API, CDNs and previews allowed.
@@ -74,13 +85,19 @@ async function startServer(csp) {
 //         song position blur out while layout, environment, track and HUD placement still count.
 // A pixel differs when any channel differs by > 25 (0..255). Fail when > 5% of compared pixels differ.
 const DIFF_THRESHOLD = 25, MAX_DIFF_RATIO = 0.05;
+const LANE = [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }];
+const FLAT_MASKS = [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass close to the camera at song-dependent times' }];
 const STATES = {
   'menu-search-results': { compare: 'strict', masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }], what: 'Menu open, Music section scrolled to the BeatSaver results for the query (UI only; results come from the live BeatSaver API, so a changed catalogue shows up as a diff)' },
-  'test-running-flat': { compare: 'loose', masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }], what: 'Visual Test running, menu closed, flat view: environment, track, HUD and the Enter VR button; notes move, so compared loosely' },
-  'vr-entered': { compare: 'loose', masks: [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }], what: 'Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)' },
-  'vr-sabers': { compare: 'loose', masks: [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }], what: 'Both controllers held in front of the shoulders: both sabers visible in the headset view' },
-  'vr-after-hit': { compare: 'loose', masks: [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }], what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
-  'flat-after-exit': { compare: 'loose', masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }], what: 'After Exit VR: flat camera and canvas restored, Enter VR button back' }
+  'test-running-flat': { compare: 'loose', masks: FLAT_MASKS, what: 'Visual Test running, menu closed, flat view: environment, track, HUD and the Enter VR button; notes move, so compared loosely' },
+  'vr-entered': { compare: 'loose', masks: LANE, what: 'Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)' },
+  'vr-sabers': { compare: 'loose', masks: LANE, what: 'Both controllers held in front of the shoulders: both sabers visible in the headset view' },
+  'vr-after-hit': { compare: 'loose', masks: LANE, what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
+  'flat-after-exit': { compare: 'loose', masks: FLAT_MASKS, what: 'After Exit VR: flat camera and canvas restored, Enter VR button back' },
+  'vr-play-tpose-prompt': { compare: 'loose', masks: LANE, what: 'Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides' },
+  'vr-play-countdown': { compare: 'loose', masks: LANE, optional: true, what: 'Play in VR: T-pose held, in-world countdown numeral (only captured when the run is still counting down)' },
+  'vr-play-playing-hud': { compare: 'loose', masks: LANE, what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
+  'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' }
 };
 
 async function compareImages(browser, actualPng, goldenPng, spec) {
@@ -123,17 +140,19 @@ const iwer = readFileSync(iwerPath, 'utf8');
 let server = null;
 let url = urlArg;
 if (!url) { const started = await startServer(cspMode === 'current' ? CURRENT_CSP : FIXED_CSP); server = started.server; url = started.url; }
-console.log(`target ${url}${server ? ` (local static server, CSP: ${cspMode === 'current' ? 'pre-fix public header (no BeatSaver)' : 'fixed public header (BeatSaver allowed)'})` : ''}`);
+console.log(`target ${url}${server ? ` (local static server, CSP: ${cspMode === 'current' ? 'pre-fix public header (no BeatSaver)' : 'fixed public header (BeatSaver allowed)'})` : ''}; journeys: ${journeys.join(', ')}`);
 
 const browser = await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const captures = [];
 const pageErrors = [], cspViolations = [];
 let releaseProof = null;
-try {
+
+/** One fresh browser context per journey (empty library, fresh emulated headset). */
+async function openJourney(journey) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  page.on('pageerror', (e) => pageErrors.push(e.message));
-  page.on('console', (m) => { const t = m.text(); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(t.slice(0, 300)); });
+  page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
+  page.on('console', (m) => { const t = m.text(); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
@@ -143,13 +162,18 @@ try {
     writeFileSync(path.join(outDir, `${state}.png`), buf);
     captures.push({ state, buf });
   };
+  return { context, page, game, sleep, shot, j: journey };
+}
 
+/** Steps 1 and 2a-2f: open the page, BeatSaver search -> import -> Easy -> Start/Test enabled. */
+async function openAndImport({ page, game, sleep, shot, j }, captureMenu) {
   // 1. Open the page.
   const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await game.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return Boolean(g?.graph && g.shadowRoot?.querySelector('aero-beatsaver-browser')); }, null, { timeout: 60000 });
   releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
-  must('1 open page', response?.ok() === true, `HTTP ${response?.status()} release-proof ${releaseProof}`);
+  const bundle = await page.locator('script[type="module"][src]').first().getAttribute('src').catch(() => null);
+  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} release-proof ${releaseProof} bundle ${bundle}`);
 
   // 2. Music: open the menu if needed, search BeatSaver, pick the map, Download, wait for the library.
   const menuButton = game.locator('[data-role="menu-button"]');
@@ -161,13 +185,13 @@ try {
   await page.waitForFunction(() => { const b = document.querySelector('aero-game')?.shadowRoot?.querySelector('aero-beatsaver-browser'); const s = b?.shadowRoot?.querySelector('p[role="status"]')?.textContent ?? ''; return !/Loading/u.test(s) && s !== '' && s !== 'Search or browse latest maps.'; }, null, { timeout: 30000 }).catch(() => {});
   const statusText = (await status.textContent())?.trim() ?? '';
   const resultCount = await beatsaver.locator("input[data-intent='beatsaver-select-map']").count();
-  must('2a BeatSaver search returns results', resultCount > 0, `"${query}": ${statusText}${cspViolations.length ? ` | CSP: ${cspViolations[0]}` : ''}`);
+  must(`${j} 2a BeatSaver search returns results`, resultCount > 0, `"${query}": ${statusText}${cspViolations.length ? ` | CSP: ${cspViolations[0]}` : ''}`);
   const resultCard = beatsaver.locator('label[part="result"]').filter({ hasText: new RegExp(`\\b${mapId}\\b`, 'iu') });
   const result = resultCard.locator("input[data-intent='beatsaver-select-map']");
-  must('2b map is in the results', (await result.count()) === 1, `map ${mapId}`);
+  must(`${j} 2b map is in the results`, (await result.count()) === 1, `map ${mapId}`);
   await resultCard.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await sleep(500);
-  await shot('menu-search-results');
+  if (captureMenu) await shot('menu-search-results');
   await result.check();
   const detail = beatsaver.locator('[part="detail"]');
   await detail.waitFor({ timeout: 15000 });
@@ -178,7 +202,7 @@ try {
   // Difficulty: the full presenter has a select; the compact menu imports every difficulty and the choice is made in the library.
   const difficultySelect = beatsaver.locator("select[data-intent='beatsaver-difficulty-select']");
   if (await difficultySelect.count()) await difficultySelect.selectOption('Easy').catch(() => difficultySelect.selectOption({ index: 0 }));
-  must('2c map selected with a version', detailName !== '' && detailName !== 'Selected map', `${detailName}; version ${await detail.locator('output[aria-label="Version"], select[aria-label="Version"]').first().evaluate((e) => /** @type {HTMLOutputElement} */ (e).value || e.textContent).catch(() => '?')}`);
+  must(`${j} 2c map selected with a version`, detailName !== '' && detailName !== 'Selected map', `${detailName}; version ${await detail.locator('output[aria-label="Version"], select[aria-label="Version"]').first().evaluate((e) => /** @type {HTMLOutputElement} */ (e).value || e.textContent).catch(() => '?')}`);
   const importStart = Date.now();
   await beatsaver.locator("button[data-intent='beatsaver-import']").click();
   const progress = game.locator('aero-content-import-progress');
@@ -189,7 +213,7 @@ try {
   }, null, { timeout: 120000 }).catch(() => {});
   const progressText = ((await progress.evaluate((e) => e.shadowRoot?.querySelector('section')?.textContent ?? '')) || '').replace(/\s+/gu, ' ').trim();
   const selectedSong = await library.locator("input[data-intent='library-select']:checked").getAttribute('aria-label').catch(() => null);
-  must('2d import completes and the song is selected in the library', /Complete/u.test(progressText) && selectedSong !== null, `${selectedSong} in ${((Date.now() - importStart) / 1000).toFixed(1)} s; progress "${progressText.slice(0, 80)}"`);
+  must(`${j} 2d import completes and the song is selected in the library`, /Complete/u.test(progressText) && selectedSong !== null, `${selectedSong} in ${((Date.now() - importStart) / 1000).toFixed(1)} s; progress "${progressText.slice(0, 80)}"`);
   const libDifficulty = library.locator("select[data-intent='library-difficulty-select']");
   if (await libDifficulty.count()) {
     const easy = await libDifficulty.locator('option').evaluateAll((options) => options.find((o) => /easy/iu.test(o.textContent ?? ''))?.getAttribute('value') ?? null);
@@ -197,67 +221,52 @@ try {
     await sleep(800);
   }
   const difficultyLabel = await library.locator('[part="difficulty-select"]').first().evaluate((e) => (e instanceof HTMLSelectElement ? e.selectedOptions[0]?.textContent : e.textContent) ?? '').catch(() => '');
-  step('2e Easy difficulty chosen', /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
+  step(`${j} 2e Easy difficulty chosen`, /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
 
   // 2f. Start and Test enable once the imported song is selected and playable (no camera needed).
   // Both stay disabled while !element.downloadedPlayable(); if they do, capture why, then select the
   // song in the library as a person would and check again.
-  const actionsEnabled = () => page.waitForFunction(() => { const r = document.querySelector('aero-game')?.shadowRoot?.querySelector('aero-session-actions')?.shadowRoot; const t = r?.querySelector("button[data-intent='session-test']"), st = r?.querySelector("button[data-intent='session-start']"); return t instanceof HTMLButtonElement && st instanceof HTMLButtonElement && !t.disabled && !st.disabled; }, null, { timeout: 20000 }).then(() => true, () => false);
-  const playableState = () => game.evaluate((g) => {
-    const c = g.graph.content.getSnapshot(), lv = g.libraryView, r = g.shadowRoot.querySelector('aero-session-actions').shadowRoot;
-    const btn = (i) => { const b = r.querySelector(`button[data-intent='${i}']`); return b ? { disabled: b.disabled, busy: b.getAttribute('aria-busy') } : null; };
-    return {
-      downloadedPlayable: g.downloadedPlayable(), selectedDownloadedContentPlayable: g.selectedDownloadedContentPlayable(), pendingLibrarySelection: Boolean(g.pendingLibrarySelection),
-      start: btn('session-start'), test: btn('session-test'), prerequisite: r.querySelector('#session-actions-prerequisite')?.textContent ?? null,
-      libraryView: { selectedCollectionId: lv.selectedCollectionId, selectedPackageId: lv.selectedPackageId, collections: (lv.collections ?? []).map((x) => ({ collectionId: x.collectionId, activePackageId: x.activePackageId, songName: x.songName, difficulties: (x.difficulties ?? []).map((d) => `${d.difficultyId}:${d.packageId}`) })), state: lv.state, error: lv.errorMessage ?? null },
-      content: { state: c.state, packageId: c.packageId, selectedVariant: c.selectedVariant ? { variantId: c.selectedVariant.variantId, mode: c.selectedVariant.mode, rulesetId: c.selectedVariant.rulesetId } : null, events: c.resolvedEvents?.length ?? 0, error: c.error ?? null },
-      libraryUi: (g.shadowRoot.querySelector('aero-content-library')?.shadowRoot?.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 240),
-      lastError: g.lastError?.message ?? null
-    };
-  });
-  let enabled = await actionsEnabled();
+  let enabled = await actionsEnabled(page);
   if (!enabled) {
-    const before = await playableState();
-    console.log(`  Start/Test still disabled 20 s after import; state: ${JSON.stringify(before)}`);
-    await shot('diagnostic-actions-disabled');
+    console.log(`  Start/Test still disabled 20 s after import; state: ${JSON.stringify(await playableState(game))}`);
+    await shot(`diagnostic-${j}-actions-disabled`);
     const songRadio = library.locator("input[data-intent='library-select']").first();
     if (await songRadio.count()) { await songRadio.check({ force: true }); await sleep(1500); }
-    enabled = await actionsEnabled();
-    console.log(`  after selecting the song in the library (Test ${enabled ? 'enabled' : 'still disabled'}): ${JSON.stringify(await playableState())}`);
+    enabled = await actionsEnabled(page);
+    console.log(`  after selecting the song in the library (Test ${enabled ? 'enabled' : 'still disabled'}): ${JSON.stringify(await playableState(game))}`);
   }
-  const ready = await playableState();
-  must('2f Start and Test enable after import (song playable, no camera)', enabled && ready.downloadedPlayable === true, JSON.stringify({ downloadedPlayable: ready.downloadedPlayable, pending: ready.pendingLibrarySelection, start: ready.start, test: ready.test, content: ready.content.state, package: ready.content.packageId, variant: ready.content.selectedVariant?.variantId }));
-
-  // 3. Flow mode, Test, Enter VR.
+  const ready = await playableState(game);
+  must(`${j} 2f Start and Test enable after import (song playable, no camera)`, enabled && ready.downloadedPlayable === true, JSON.stringify({ downloadedPlayable: ready.downloadedPlayable, pending: ready.pendingLibrarySelection, start: ready.start, test: ready.test, content: ready.content.state, package: ready.content.packageId, variant: ready.content.selectedVariant?.variantId }));
+  // Flow mode for both journeys.
   await game.locator("aero-prototype-selector input[data-intent='gameplay-mode-select'][value='flow_colliders_v1']").check();
-  const testButton = game.locator("aero-session-actions button[data-intent='session-test']");
-  const flowReady = await actionsEnabled();
-  must('3 Flow chosen; Test still enabled', flowReady, flowReady ? '' : JSON.stringify(await playableState()));
-  await testButton.click();
-  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const s = g?.graph?.gameplay.getSnapshot().session; return s?.purpose === 'visual_test' && s?.state === 'playing' && g.graph.audio.getClockSnapshot().playing === true; }, null, { timeout: 60000 }).catch(() => {});
-  const testState = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { purpose: s.session?.purpose, state: s.session?.state, mode: g.graph.content.getSnapshot().selectedVariant?.mode ?? null, events: g.graph.content.getSnapshot().resolvedEvents?.length ?? 0, clock: g.graph.audio.getClockSnapshot().positionSeconds, error: g.lastError?.message ?? null }; });
-  must('3a Test starts a Flow Visual Test with the imported song', testState.purpose === 'visual_test' && testState.state === 'playing' && testState.events > 0, JSON.stringify(testState));
-  const vrButton = game.locator('[data-role="vr-button"]');
-  await vrButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-  must('3b Enter VR button shown in Visual Test', await vrButton.isVisible(), (await vrButton.textContent()) ?? '');
-  await sleep(1500);
-  await shot('test-running-flat');
-  const flat = await game.evaluate((g) => { const c = g.canvasElement(), cam = g.graph.renderer.cameraEntity; return { w: c.width, h: c.height, loop: Boolean(g.frameLoop), parent: cam.parent?.name ?? null }; });
-  await vrButton.click();
-  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.xrPresentation?.recentred === true; }, null, { timeout: 15000 }).catch(() => {});
-  const xr = await game.evaluate((g) => ({ ...g.graph.renderer.describe().xr, feedback: g.testAutomaticFeedbackEnabled, calibration: g.xrPresentation?.calibration ?? null, label: g.shadowRoot.querySelector('[data-role="vr-button"]').textContent }));
-  must('3c Enter VR presents an immersive session (automatic feedback off)', xr.presenting === true && xr.feedback === false && xr.calibration !== null && xr.label === 'Exit VR', JSON.stringify({ presenting: xr.presenting, space: xr.space, feedback: xr.feedback, label: xr.label }));
-  await sleep(800);
-  await shot('vr-entered');
+  return { library };
+}
 
-  // 4. Hit a real note of the imported song with the emulated controllers.
-  // Judge space: column c centre x = c, row r centre y = 2 - r. Calibration maps metres:
-  // judge x = 1.5 + right / cellMetres, judge y = 1 + (height - shoulderHeightM) / cellMetres, hit plane at hitPlaneDistanceM ahead.
+const actionsEnabled = (page) => page.waitForFunction(() => { const r = document.querySelector('aero-game')?.shadowRoot?.querySelector('aero-session-actions')?.shadowRoot; const t = r?.querySelector("button[data-intent='session-test']"), st = r?.querySelector("button[data-intent='session-start']"); return t instanceof HTMLButtonElement && st instanceof HTMLButtonElement && !t.disabled && !st.disabled; }, null, { timeout: 20000 }).then(() => true, () => false);
+const playableState = (game) => game.evaluate((g) => {
+  const c = g.graph.content.getSnapshot(), lv = g.libraryView, r = g.shadowRoot.querySelector('aero-session-actions').shadowRoot;
+  const btn = (i) => { const b = r.querySelector(`button[data-intent='${i}']`); return b ? { disabled: b.disabled, busy: b.getAttribute('aria-busy') } : null; };
+  return {
+    downloadedPlayable: g.downloadedPlayable(), selectedDownloadedContentPlayable: g.selectedDownloadedContentPlayable(), pendingLibrarySelection: Boolean(g.pendingLibrarySelection),
+    start: btn('session-start'), test: btn('session-test'), prerequisite: r.querySelector('#session-actions-prerequisite')?.textContent ?? null,
+    libraryView: { selectedCollectionId: lv.selectedCollectionId, selectedPackageId: lv.selectedPackageId, collections: (lv.collections ?? []).map((x) => ({ collectionId: x.collectionId, activePackageId: x.activePackageId, songName: x.songName, difficulties: (x.difficulties ?? []).map((d) => `${d.difficultyId}:${d.packageId}`) })), state: lv.state, error: lv.errorMessage ?? null },
+    content: { state: c.state, packageId: c.packageId, selectedVariant: c.selectedVariant ? { variantId: c.selectedVariant.variantId, mode: c.selectedVariant.mode, rulesetId: c.selectedVariant.rulesetId } : null, events: c.resolvedEvents?.length ?? 0, error: c.error ?? null },
+    libraryUi: (g.shadowRoot.querySelector('aero-content-library')?.shadowRoot?.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 240),
+    lastError: g.lastError?.message ?? null
+  };
+});
+
+/**
+ * Page-side controller driver. Judge space: column c centre x = c, row r centre y = 2 - r. The live
+ * calibration (element.xrPresentation.calibration) maps metres: judge x = 1.5 + right / cellMetres,
+ * judge y = 1 + (height - shoulderHeightM) / cellMetres, hit plane hitPlaneDistanceM ahead of the body
+ * centre. A 4 ms timer follows the audio clock, so the swing needs no Node round trip.
+ */
+async function installSwingDriver(game) {
   await game.evaluate((g) => {
     const w = /** @type {any} */ (window);
     w.__pulses = []; const r = g.graph.renderer, original = r.pulseXrHaptics.bind(r);
     r.pulseXrHaptics = (hand, intensity, ms) => { w.__pulses.push({ hand, intensity, ms }); return original(hand, intensity, ms); };
-    // Page-side controller driver: poses follow the live audio clock every 4 ms (no Node round trip in the swing).
     const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-Math.SQRT1_2, Math.SQRT1_2], 'up-right': [Math.SQRT1_2, Math.SQRT1_2], 'down-left': [-Math.SQRT1_2, -Math.SQRT1_2], 'down-right': [Math.SQRT1_2, -Math.SQRT1_2] };
     const NAMES = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
     const yawQ = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
@@ -280,16 +289,13 @@ try {
       },
       aim(event) { const b = event.authoredBeat, col = b.placement % 4, row = Math.floor(b.placement / 4); this.plan = { eventId: event.eventId, hand: b.hand, jx: col, jy: 2 - row, dir: this.direction(b), atMs: event.centerTimestampMs, durationMs: 360, lengthCells: 2.4 }; this.tick(); return this.plan; }
     };
-    w.__swing.timer = setInterval(() => w.__swing.tick(), 4);
+    clearInterval(w.__swingTimer);
+    w.__swingTimer = setInterval(() => w.__swing.tick(), 4);
   });
-  // Both sabers in front of the shoulders, visible in the headset.
-  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
-  await sleep(600);
-  const held = await game.evaluate((g) => ({ poses: g.currentEquipmentPoses.map((p) => ({ role: p.role, mode: p.mode, x: +p.anchor.x.toFixed(2), y: +p.anchor.y.toFixed(2) })), staged: g.graph.renderer.describe().equipment }));
-  const L = held.poses.find((p) => p.role === 'left_wrist'), R = held.poses.find((p) => p.role === 'right_wrist');
-  step('4a both sabers follow the controllers in VR', Boolean(L && R) && Math.abs(L.x - 1) < 0.1 && Math.abs(R.x - 2) < 0.1 && held.staged.instanceCount === 2, JSON.stringify(held.poses));
-  await shot('vr-sabers');
+}
 
+/** Swing at successive clear upcoming notes of the imported song until one is a hit (12 tries / 90 s). */
+async function hitRealNote({ game, sleep }) {
   const deadline = Date.now() + 90000;
   const tried = new Set();
   let hit = null, attempts = 0;
@@ -298,73 +304,197 @@ try {
       const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
       const notes = g.graph.content.getSnapshot().resolvedEvents.filter((e) => e.authoredBeat?.type === 'note' && (e.authoredBeat.hand === 'left' || e.authoredBeat.hand === 'right') && Number.isInteger(e.authoredBeat.placement));
       // Next note at least 0.9 s ahead whose same-hand neighbours are >= 0.45 s away (room for one clean swing).
-      const pick = notes.find((e, i) => e.centerTimestampMs > now + 900 && !triedIds.includes(e.eventId) && !notes.some((o, j) => j !== i && o.authoredBeat.hand === e.authoredBeat.hand && Math.abs(o.centerTimestampMs - e.centerTimestampMs) < 450));
+      const pick = notes.find((e, i) => e.centerTimestampMs > now + 900 && !triedIds.includes(e.eventId) && !notes.some((o, k) => k !== i && o.authoredBeat.hand === e.authoredBeat.hand && Math.abs(o.centerTimestampMs - e.centerTimestampMs) < 450));
       if (!pick) return { now, pick: null };
       return { now, pick: { eventId: pick.eventId, centerTimestampMs: pick.centerTimestampMs, authoredBeat: pick.authoredBeat }, plan: /** @type {any} */ (window).__swing.aim(pick) };
     }, [...tried]);
     if (!next.pick) { await sleep(1000); attempts++; continue; }
     attempts++; tried.add(next.pick.eventId);
     const b = next.pick.authoredBeat;
-    const waitMs = next.pick.centerTimestampMs - next.now + 700;
-    await sleep(Math.max(0, waitMs));
-    const judgement = await game.evaluate((g, id) => g.graph.gameplay.getJudgements().find((j) => j.eventId === id && !j.shadow) ?? null, next.pick.eventId);
+    await sleep(Math.max(0, next.pick.centerTimestampMs - next.now + 700));
+    const judgement = await game.evaluate((g, id) => g.graph.gameplay.getJudgements().find((x) => x.eventId === id && !x.shadow) ?? null, next.pick.eventId);
     const result = judgement ? `${judgement.result}${judgement.diagnostics?.length ? ' ' + judgement.diagnostics.join(',') : ''}` : 'not judged yet';
     console.log(`  attempt ${attempts}: ${b.hand} note ${next.pick.eventId} at ${(next.pick.centerTimestampMs / 1000).toFixed(2)} s, placement ${b.placement} (col ${b.placement % 4}, row ${Math.floor(b.placement / 4)}), direction ${b.direction} -> ${result}`);
     if (judgement && judgement.result !== 'miss' && judgement.result !== 'ignored') hit = { ...judgement, hand: b.hand };
   }
-  await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; });
-  const after = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { partitions: s.scorePartitions, pulses: /** @type {any} */ (window).__pulses, judged: g.graph.gameplay.getJudgements().filter((j) => !j.shadow).map((j) => j.result) }; });
-  const score = after.partitions.reduce((sum, p) => sum + Number(p.score ?? 0), 0);
-  must('4b a controller swing scores a real hit on the imported song', hit !== null, hit ? `${hit.eventId} ${hit.result} after ${attempts} attempt(s)` : `no hit in ${attempts} attempts; judgements ${JSON.stringify(after.judged.slice(-12))}`);
+  await game.evaluate(() => { /** @type {any} */ (window).__swing.plan = null; });
+  const after = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { partitions: s.scorePartitions.map((p) => ({ partitionId: String(p.partitionId), score: Number(p.score ?? 0), combo: p.combo })), pulses: /** @type {any} */ (window).__pulses, judged: g.graph.gameplay.getJudgements().filter((x) => !x.shadow).map((x) => x.result) }; });
+  return { hit, attempts, after };
+}
+const partitionLabel = (p) => ({ partition: `${p.partitionId.split('|').slice(0, 4).join('|')}…${p.partitionId.split('|').pop()}`, score: p.score, combo: p.combo });
+
+// ---------- journey: Visual Test in VR ----------
+async function journeyTest(J) {
+  const { page, game, sleep, shot, j } = J;
+  await openAndImport(J, true);
+  // 3. Test, Enter VR.
+  const testButton = game.locator("aero-session-actions button[data-intent='session-test']");
+  must(`${j} 3 Flow chosen; Test still enabled`, await actionsEnabled(page), '');
+  await testButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const s = g?.graph?.gameplay.getSnapshot().session; return s?.purpose === 'visual_test' && s?.state === 'playing' && g.graph.audio.getClockSnapshot().playing === true; }, null, { timeout: 60000 }).catch(() => {});
+  const testState = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { purpose: s.session?.purpose, state: s.session?.state, mode: g.graph.content.getSnapshot().selectedVariant?.mode ?? null, events: g.graph.content.getSnapshot().resolvedEvents?.length ?? 0, clock: +g.graph.audio.getClockSnapshot().positionSeconds.toFixed(2), error: g.lastError?.message ?? null }; });
+  must(`${j} 3a Test starts a Flow Visual Test with the imported song`, testState.purpose === 'visual_test' && testState.state === 'playing' && testState.events > 0, JSON.stringify(testState));
+  const vrButton = game.locator('[data-role="vr-button"]');
+  await vrButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  must(`${j} 3b Enter VR button shown in Visual Test`, await vrButton.isVisible(), (await vrButton.textContent()) ?? '');
+  await sleep(1500);
+  await shot('test-running-flat');
+  const flat = await game.evaluate((g) => { const c = g.canvasElement(), cam = g.graph.renderer.cameraEntity; return { w: c.width, h: c.height, loop: Boolean(g.frameLoop), parent: cam.parent?.name ?? null }; });
+  await vrButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.xrPresentation?.recentred === true; }, null, { timeout: 15000 }).catch(() => {});
+  const xr = await game.evaluate((g) => ({ ...g.graph.renderer.describe().xr, feedback: g.testAutomaticFeedbackEnabled, calibration: g.xrPresentation?.calibration ?? null, label: g.shadowRoot.querySelector('[data-role="vr-button"]').textContent }));
+  must(`${j} 3c Enter VR presents an immersive session (automatic feedback off)`, xr.presenting === true && xr.feedback === false && xr.calibration !== null && xr.label === 'Exit VR', JSON.stringify({ presenting: xr.presenting, space: xr.space, feedback: xr.feedback, label: xr.label, hud: xr.hud?.lines }));
+  await sleep(800);
+  await shot('vr-entered');
+
+  // 4. Hit a real note of the imported song with the emulated controllers.
+  await installSwingDriver(game);
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  await sleep(600);
+  const held = await game.evaluate((g) => ({ poses: g.currentEquipmentPoses.map((p) => ({ role: p.role, mode: p.mode, x: +p.anchor.x.toFixed(2), y: +p.anchor.y.toFixed(2) })), staged: g.graph.renderer.describe().equipment }));
+  const L = held.poses.find((p) => p.role === 'left_wrist'), R = held.poses.find((p) => p.role === 'right_wrist');
+  step(`${j} 4a both sabers follow the controllers in VR`, Boolean(L && R) && Math.abs(L.x - 1) < 0.1 && Math.abs(R.x - 2) < 0.1 && held.staged.instanceCount === 2, JSON.stringify(held.poses));
+  await shot('vr-sabers');
+  const { hit, attempts, after } = await hitRealNote(J);
+  must(`${j} 4b a controller swing scores a real hit on the imported song`, hit !== null, hit ? `${hit.eventId} ${hit.result} after ${attempts} attempt(s)` : `no hit in ${attempts} attempts; judgements ${JSON.stringify(after.judged.slice(-12))}`);
   await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
   await sleep(500);
   await shot('vr-after-hit');
-  step('4c score partition score > 0', score > 0, JSON.stringify(after.partitions.map((p) => ({ partition: String(p.partitionId).split('|').slice(0, 4).join('|'), score: p.score, combo: p.combo }))));
-  step('4d haptic pulse requested on the hitting hand', after.pulses.some((p) => p.hand === hit?.hand && p.intensity > 0), JSON.stringify(after.pulses.slice(0, 6)));
+  step(`${j} 4c score partition score > 0`, after.partitions.some((p) => p.score > 0), JSON.stringify(after.partitions.map(partitionLabel)));
+  step(`${j} 4d haptic pulse requested on the hitting hand`, after.pulses.some((p) => p.hand === hit?.hand && p.intensity > 0), JSON.stringify(after.pulses.slice(0, 6)));
 
-  // 5. Exit VR.
+  // 5. Exit VR. The button element is clicked directly: while presenting, IWER shows the emulated
+  // headset view by moving the canvas into a full-page overlay in <body>, so a pointer click at the
+  // button's spot lands on that overlay (an emulator artifact; on Quest the system button ends the
+  // session through the same onEnd path checked below).
   await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
-  // Click the Exit VR button element. While presenting, IWER shows the emulated headset view by
-  // moving the canvas into a full-page overlay in <body>, so a pointer click at the button's spot
-  // lands on that overlay (an emulator artifact: on a desktop headset the page stays clickable; on
-  // Quest the system button ends the session through the same onEnd path checked below).
   await vrButton.dispatchEvent('click');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
   await sleep(600);
   const exited = await game.evaluate((g) => { const c = g.canvasElement(), cam = g.graph.renderer.cameraEntity; return { presenting: g.graph.renderer.describe().xr.presenting, w: c.width, h: c.height, loop: Boolean(g.frameLoop), parent: cam.parent?.name ?? null, label: g.shadowRoot.querySelector('[data-role="vr-button"]').textContent, feedback: g.testAutomaticFeedbackEnabled }; });
-  must('5 Exit VR restores the flat view', !exited.presenting && exited.label === 'Enter VR' && exited.loop === flat.loop && exited.parent === flat.parent && exited.w === flat.w && exited.h === flat.h, JSON.stringify({ exited, flat }));
+  must(`${j} 5 Exit VR restores the flat view`, !exited.presenting && exited.label === 'Enter VR' && exited.loop === flat.loop && exited.parent === flat.parent && exited.w === flat.w && exited.h === flat.h, JSON.stringify({ exited, flat }));
   await shot('flat-after-exit');
-  await game.evaluate(() => clearInterval(/** @type {any} */ (window).__swing.timer));
-} catch (error) {
-  if (!(error instanceof StepFailure)) step('unexpected error', false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));
+}
+
+// ---------- journey: camera-free Play in VR ----------
+async function journeyPlay(J, captureMenu) {
+  const { page, game, sleep, shot, j } = J;
+  await openAndImport(J, captureMenu);
+  const playState = () => game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe().xr; return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, countdown: s.countdown?.value ?? null, presenting: xr.presenting, hud: [...(xr.hud?.lines ?? [])], hudVisible: xr.hud?.visible ?? false }; });
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+
+  // 3. "Play in VR" from the open menu (right under Start / Test). Hands at the sides, not a T-pose.
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  const playCount = await playButton.count();
+  if (playCount === 0) console.log('  page has no [data-role="vr-play-button"]: this deployment predates VR slice 3 (pending publish)');
+  await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  must(`${j} 3 Play in VR shown in the menu once the song is ready`, playCount > 0 && await playButton.isVisible(), playCount ? ((await playButton.textContent()) ?? '') : 'button missing');
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.sessionStartRequested; }, null, { timeout: 15000 }).catch(() => {});
+  const media = await game.evaluate((g) => ({ purpose: g.graph.gameplay.getSnapshot().session?.purpose ?? null, input: g.sessionInputKind, lease: [...(g.leaseSnapshotForGameplay()?.resources ?? [])], camera: ((v) => v == null ? String(v) : `${v.constructor?.name ?? typeof v} active=${v.active}`)(g.graph.video.getRetainedCameraStream()), cv: g.graph.cv.running, presenting: g.graph.renderer.describe().xr.presenting }));
+  must(`${j} 3a Play in VR presents a Play session from XR input`, media.presenting === true && media.purpose === 'play' && media.input === 'xr', JSON.stringify({ presenting: media.presenting, purpose: media.purpose, input: media.input }));
+  must(`${j} 3b camera-free: audio-only lease, no camera stream, CV not running`, JSON.stringify(media.lease) === '["audio"]' && (media.camera === 'null' || media.camera === 'undefined') && media.cv === false, JSON.stringify({ lease: media.lease, retainedCameraStream: media.camera, cv: media.cv }));
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.length > 0; }, null, { timeout: 5000 }).catch(() => {});
+  await sleep(500);
+  let s = await playState();
+  must(`${j} 3c waits in calibrating with the in-world T-pose prompt`, s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify({ state: s.state, hud: s.hud, visible: s.hudVisible }));
+  await shot('vr-play-tpose-prompt');
+
+  // 4. Controller T-pose (IWER head at 1.6 m): arms out at 1.4 m, 1.6 m apart, held >= 1.3 s.
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  const tposeStart = Date.now();
+  let countdown = null;
+  while (Date.now() - tposeStart < 6000) {
+    s = await playState();
+    if (s.state === 'countdown' && !countdown) { countdown = { hud: s.hud, afterMs: Date.now() - tposeStart }; if (Date.now() - tposeStart >= 1300) break; }
+    if (s.state === 'playing') break;
+    await sleep(100);
+  }
+  if (countdown && s.state === 'countdown') await shot('vr-play-countdown');
+  must(`${j} 4a T-pose held: in-world countdown numeral`, countdown !== null && countdown.hud.length === 1 && /^\d+$/u.test(countdown.hud[0]), JSON.stringify(countdown ?? { state: s.state, hud: s.hud }));
+  await installSwingDriver(game);
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 10000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
+  const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
+  step(`${j} 4c calibration from the controller T-pose (span 1.6 m, shoulders 1.4 m)`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: cal.hitPlaneDistanceM, facingYawRad: +cal.facingYawRad.toFixed(3) }));
+
+  // 5. Hit a real note with that calibration.
+  const { hit, attempts, after } = await hitRealNote(J);
+  must(`${j} 5a a controller swing scores a real hit in VR Play`, hit !== null, hit ? `${hit.eventId} ${hit.result} after ${attempts} attempt(s)` : `no hit in ${attempts} attempts; judgements ${JSON.stringify(after.judged.slice(-12))}`);
+  step(`${j} 5b score > 0 in the XR partition (…|input:xr)`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0), JSON.stringify(after.partitions.map(partitionLabel)));
+  step(`${j} 5c haptic pulse on the hitting hand`, after.pulses.some((p) => p.hand === hit?.hand && p.intensity > 0), JSON.stringify(after.pulses.slice(0, 6)));
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  await sleep(500);
+  s = await playState();
+  await shot('vr-play-playing-hud');
+  step(`${j} 5d in-world HUD shows the new score`, s.state === 'playing' && /^Score\s+[1-9]/u.test(s.hud[0] ?? ''), JSON.stringify(s.hud));
+
+  // 6. B pauses, A resumes.
+  await press('right', 'b-button'); await sleep(300);
+  s = await playState();
+  must(`${j} 6a B button pauses: paused_manual, in-world "Paused"`, s.state === 'paused_manual' && s.hud[0] === 'Paused', JSON.stringify({ state: s.state, hud: s.hud }));
+  await shot('vr-play-paused');
+  await press('right', 'a-button');
+  await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 6000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 6b A button resumes (countdown or playing)`, s.state === 'countdown' || s.state === 'playing', JSON.stringify({ state: s.state, hud: s.hud }));
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 6000 }).catch(() => {});
+
+  // 7. Exit VR (button element; see the Test journey for why) pauses the run.
+  await game.locator('[data-role="vr-button"]').dispatchEvent('click');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  await sleep(500);
+  s = await playState();
+  must(`${j} 7 Exit VR: presentation ends and Play is paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
+}
+
+try {
+  for (const [index, journey] of journeys.entries()) {
+    console.log(`--- journey: ${journey === 'test' ? 'Visual Test in VR' : 'camera-free Play in VR'} ---`);
+    const J = await openJourney(journey);
+    try { if (journey === 'test') await journeyTest(J); else await journeyPlay(J, index === 0); }
+    catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
+    finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
+  }
 } finally {
-  // 6. Goldens: compare every capture (accepted golden if present, else candidate); first run writes candidates.
+  // Goldens: compare every capture with the accepted golden if present, else the candidate; write a
+  // candidate where none exists (or when --update-candidates names the state).
+  console.log('--- goldens ---');
   const manifestPath = path.join(goldensDir, 'manifest.json');
-  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { description: 'VR Visual Test review page journey goldens. Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (move to accepted/ and set status).', threshold: DIFF_THRESHOLD, maxDiffRatio: MAX_DIFF_RATIO, states: [] };
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { description: '', threshold: DIFF_THRESHOLD, maxDiffRatio: MAX_DIFF_RATIO, states: [] };
+  manifest.description = 'VR review page journey goldens (Visual Test in VR and camera-free Play in VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
   const metrics = [];
   let manifestChanged = false;
   for (const { state, buf } of captures) {
     const spec = STATES[state];
     if (!spec) { console.log(`  diagnostic screenshot .tmp/vr-e2e/${runLabel}/${state}.png (not a golden state)`); continue; }
     const accepted = path.join(goldensDir, 'accepted', `${state}.png`), candidate = path.join(goldensDir, 'candidates', `${state}.png`);
-    const golden = existsSync(accepted) ? accepted : existsSync(candidate) && !updateCandidates ? candidate : null;
-    const entry = { state, viewport: `${viewport.width}x${viewport.height}`, build: BUILD, releaseProof, date: new Date().toISOString().slice(0, 10), status: existsSync(accepted) ? 'accepted' : 'candidate', compare: spec.compare, masks: spec.masks, what: spec.what, source: runLabel };
+    const rewrite = updateCandidates(state);
+    const golden = existsSync(accepted) ? accepted : existsSync(candidate) && !rewrite ? candidate : null;
     if (!golden) {
       if (cspMode === 'fixed') {
+        const previous = manifest.states.find((x) => x.state === state);
+        const history = [...(previous?.history ?? [])];
+        if (previous) history.push({ date: new Date().toISOString().slice(0, 10), replacedBuild: previous.build, change: updateReason ?? 'candidate rewritten with --update-candidates' });
         writeFileSync(candidate, buf);
-        manifest.states = manifest.states.filter((s) => s.state !== state).concat(entry); manifestChanged = true;
-        step(`6 golden ${state}`, true, `new candidate written (${spec.compare}); no golden to compare yet`);
+        const entry = { state, viewport: `${viewport.width}x${viewport.height}`, build: BUILD, releaseProof, date: new Date().toISOString().slice(0, 10), status: existsSync(accepted) ? 'accepted' : 'candidate', compare: spec.compare, masks: spec.masks, what: spec.what, ...(spec.optional ? { optional: true } : {}), source: runLabel, ...(history.length ? { history } : {}) };
+        manifest.states = manifest.states.filter((x) => x.state !== state).concat(entry); manifestChanged = true;
+        step(`golden ${state}`, true, `${previous ? 'candidate rewritten' : 'new candidate written'} (${spec.compare}); nothing to compare yet`);
         metrics.push({ state, golden: null, ratio: null, note: 'candidate written' });
-      } else step(`6 golden ${state}`, true, 'no golden yet; not writing candidates from a --csp=current run');
+      } else step(`golden ${state}`, true, 'no golden yet; not writing candidates from a --csp=current run');
       continue;
     }
     const m = await compareImages(browser, buf, readFileSync(golden), spec);
     if (m.diffPng) writeFileSync(path.join(outDir, `${state}-diff.png`), Buffer.from(m.diffPng, 'base64'));
     metrics.push({ state, golden: path.relative(repo, golden), compare: spec.compare, ratio: +m.ratio.toFixed(4), differing: m.differing, compared: m.compared, note: m.note });
-    step(`6 golden ${state}`, m.ratio <= MAX_DIFF_RATIO, `${(m.ratio * 100).toFixed(2)}% differ (${m.differing}/${m.compared}, ${m.note}) vs ${path.relative(repo, golden)}; diff .tmp/vr-e2e/${runLabel}/${state}-diff.png`);
+    step(`golden ${state}`, m.ratio <= MAX_DIFF_RATIO, `${(m.ratio * 100).toFixed(2)}% differ (${m.differing}/${m.compared}, ${m.note}) vs ${path.relative(repo, golden)}; diff .tmp/vr-e2e/${runLabel}/${state}-diff.png`);
   }
   if (manifestChanged) { manifest.states.sort((a, b) => Object.keys(STATES).indexOf(a.state) - Object.keys(STATES).indexOf(b.state)); writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n'); }
-  writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify({ url, cspMode: server ? cspMode : 'target', date: new Date().toISOString(), metrics, pageErrors, cspViolations: cspViolations.slice(0, 10) }, null, 2));
+  writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify({ url, journeys, cspMode: server ? cspMode : 'target', date: new Date().toISOString(), metrics, pageErrors, cspViolations: cspViolations.slice(0, 10) }, null, 2));
   if (cspViolations.length) console.log(`  CSP violations (${cspViolations.length}): ${cspViolations[0]}`);
   if (pageErrors.length) console.log(`  page errors (${pageErrors.length}): ${pageErrors.slice(0, 3).join(' | ')}`);
   await browser.close();
@@ -372,5 +502,5 @@ try {
 }
 const failedSteps = results.filter((r) => !r.pass);
 const head = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo }).toString().trim(); } catch { return '?'; } })();
-console.log(`ORACLE vr-visual-test-e2e ${failedSteps.length === 0 && results.length > 0 ? 'PASS' : 'FAIL'} (${results.length - failedSteps.length}/${results.length} steps; target ${runLabel}; test @${head}${failedSteps.length ? `; failed: ${failedSteps.map((r) => r.name).join(', ')}` : ''})`);
+console.log(`ORACLE vr-visual-test-e2e ${failedSteps.length === 0 && results.length > 0 ? 'PASS' : 'FAIL'} (${results.length - failedSteps.length}/${results.length} steps; journeys ${journeys.join('+')}; target ${runLabel}; test @${head}${failedSteps.length ? `; failed: ${failedSteps.map((r) => r.name).join(', ')}` : ''})`);
 process.exit(failedSteps.length === 0 && results.length > 0 ? 0 : 1);
