@@ -357,9 +357,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return [popO, popD];
   }
   // a click or tap pops what is under it
+  /** Whether a canvas point (CSS px) is on a selectable menu target: then it selects, not pops. @param {number} x @param {number} y */
+  const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
   const onPopClick = (/** @type {MouseEvent} */ e) => {
     if (destroyed || xr?.active) return;
     const r = canvas.getBoundingClientRect();
+    if (onTarget(e.clientX - r.left, e.clientY - r.top)) return;
     const [o, d] = screenRay(e.clientX - r.left, e.clientY - r.top);
     popAlong(o, d);
   };
@@ -670,7 +673,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     theme.update(ctx, dt, true);
     placeWrists(dt);
     // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
-    if (poppables.length && hands.tracking && !xr?.active) for (const w of wrists) if (w) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
+    if (poppables.length && hands.tracking && !xr?.active) for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
     updateExitVr();
   });
 
@@ -779,7 +782,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
   });
 
-  xr.onPress((o, d) => { popAlong(o, d); });
+  // a press aimed at a menu target selects it; only a press on open space pops
+  xr.onPress((o, d) => { if (!hands.targets.some((t) => t.hovered && !t.disabled)) popAlong(o, d); });
 
   // -------------------------------------------------------------------------
   // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
@@ -863,16 +867,18 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const count = `${p.songCount} songs`;
     PL.push({
       key: i === 0 ? "hero" : "rec-" + i,
-      disc: T(art.recommendation({ art: artImgs[i], title: p.name })),
-      info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1 })),
-      playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0 })),
+      disc: T(art.recommendation({ art: artImgs[i], title: p.name, songCount: p.songCount })),
+      info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1,
+        owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
+      playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0, owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
       bubbles: [...p.songs.map((s, j) => T(art.song({ art: songImgs[i][j], title: s.title }))),
         T(art.label({ title: `+${p.songCount - p.songs.length}`, sub: "more songs" }))],
       play: T(art.action({ id: "play", title: "Play", sub: p.name, icon: "play" }))
     });
   });
   TEX.heroHome = PL[0].info;
-  TEX.heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0 }));
+  TEX.heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0,
+    owner: lists[0].owner, songCount: lists[0].songCount, songs: lists[0].songs.map((s, j) => ({ art: songImgs[0][j], title: s.title })) }));
   TEX.library = T(art.action({ id: "library", title: "Library", sub: "Search and playlists", icon: null }));
   TEX.more = T(art.action({ id: "more", title: "More", sub: "Settings and help", icon: null }));
   TEX.back = T(art.action({ id: "back", title: "Back", sub: "Home", icon: "back" }));
