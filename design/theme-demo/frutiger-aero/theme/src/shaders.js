@@ -269,6 +269,20 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(t.rgb * a, a);
   }`;
 
+  // Fish card (tools/make-cards.mjs) on the same under-water quad: nose +x, a small tail wiggle.
+  const FS_FISHTEX = COMMON + `
+  uniform sampler2D uTex; uniform float uAlpha; uniform float uWig;
+  varying vec2 vUv; varying vec3 vWorld;
+  void main(){
+    vec2 s = toScreen(vWorld);
+    if (s.y > shoreY(s.x) - 4.0) discard;
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    uv.y += sin(uv.x * 6.0 + uWig) * 0.04 * (1.0 - uv.x);
+    vec4 t = texture2D(uTex, uv);
+    float a = t.a * uAlpha * 0.7;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(mix(t.rgb, LAGOON, 0.35) * a, a);
+  }`;
   const FS_FALL = `
   uniform sampler2D uNoise; uniform float uTime;
   varying vec2 vUv;
@@ -381,5 +395,5 @@ export function makeShaders({ SUNDIR, FWD, RIGHT, UP, FOCAL, SUN_S }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_TEXSHORE, FS_PANO, FS_FALL, FS_FISH, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
+  return { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_TEXSHORE, FS_PANO, FS_FALL, FS_FISH, FS_FISHTEX, FS_SHADOW, FS_RIPPLE, FS_STAR, FS_DECOB, FS_WRIST };
 }

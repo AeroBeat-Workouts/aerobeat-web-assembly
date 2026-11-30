@@ -1,7 +1,12 @@
-// Scenery painting (canvas 2D), copied unchanged from the comp. Coordinates are design px on
-// the 1600x1000 frame: the far-shore panorama, monorail and train, the mossy cliff, clouds,
+// Scenery painting (canvas 2D), copied from the comp. Coordinates are design px on the
+// 1600x1000 frame: the far-shore panorama, monorail and train, the mossy cliff, clouds,
 // hot-air balloons, foreground leaves and grass blades, the terrarium interior and the
 // meadow billboard atlas. Every painter reseeds the shared generator, so the art is stable.
+//
+// Scenery cards (assets/cards, made by tools/make-cards.mjs from approved concept images)
+// replace single items. A card is { img, width, height, anchor: [u, v] }; the anchor is the
+// card point that sits on the item's scene position (CARD_PLACE). An item without a card is
+// painted procedurally as before.
 import { C } from './palette.js';
 import { makeCanvas } from './art.js';
 
@@ -43,28 +48,86 @@ export function treeBlob(ctx, x, y, r, dark) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
 export const PANO = [-60, 230, 1660, 660], PANO_SHORE = 534;
-export function paintPano(ctx) {
+
+/**
+ * Where each card goes, in design px: its anchor sits at (x, base) and it is h px tall (width
+ * follows the card's aspect). These match the procedural items they replace.
+ *  3 mountains: horizon strip in the panorama, tiled (alternately mirrored) to its full width
+ *  4 city, 5 domes: in the panorama, on the far shore
+ *  6 monorail (bridge and train in one card), 7 cliff (with its waterfall): own quads
+ *  9 balloon: h per balloon is the procedural balloon's height (76 px x its scale)
+ * 10 leaves: hung from each top corner (len = length along the spray), the right one mirrored
+ * 11 grass: the meadow atlas's grass-tuft cell; 12 terrarium: inside the hero orb (h, base: share of D)
+ * 18 fish: textured onto the existing under-water fish quads
+ * haze: canvas filter for distance (aerial perspective) on the far-shore cards
+ */
+export const CARD_PLACE = {
+  3: { x: 800, base: PANO_SHORE + 4, h: 160, haze: 'saturate(0.7) brightness(1.18) contrast(0.8)' },
+  4: { x: 1205, base: PANO_SHORE + 2, h: 240, haze: 'saturate(0.9) brightness(1.06) contrast(0.92)' },
+  5: { x: 1480, base: PANO_SHORE + 2, h: 104, haze: 'saturate(0.9) brightness(1.05) contrast(0.95)' },
+  6: { x: 1300, base: 566, h: 92 },
+  7: { x: 92, base: 612, h: 352 },
+  10: { x: -40, y: -40, len: 440, angle: -42 },
+  12: { h: 0.62, base: 1.02 },
+};
+/** Draws a card with its anchor at (x, base), h design px tall, through an optional canvas filter. */
+export function drawCard(ctx, card, x, base, h, filter) {
+  const w = h * card.width / card.height;
+  if (filter) { ctx.save(); ctx.filter = filter; }
+  ctx.drawImage(card.img, x - card.anchor[0] * w, base - card.anchor[1] * h, w, h);
+  if (filter) ctx.restore();
+}
+/** A horizon strip: the card h px tall, repeated (every other copy mirrored) across [x0, x1], centred on x. */
+function drawStrip(ctx, card, x0, x1, x, base, h, filter) {
+  const w = h * card.width / card.height;
+  if (filter) ctx.filter = filter;
+  const first = Math.ceil((x - w / 2 - x0) / w);
+  for (let i = -first, left = x - w / 2 - first * w; left < x1; i++, left += w) {
+    ctx.save();
+    if (i % 2) { ctx.translate(2 * left + w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(card.img, left, base - h, w, h);
+    ctx.restore();
+  }
+  ctx.filter = 'none';
+}
+
+/** The far shore. cards: optional { 3, 4, 5 } (mountains, city, domes) replacing those items. */
+export function paintPano(ctx, cards = {}) {
   // far mountains, hazy blue
   const far = (x) => 478 - 52 * bell(x, 1480, 120) - 40 * bell(x, 1270, 150) - 30 * bell(x, 1050, 120)
     - 70 * bell(x, 300, 230) - 30 * bell(x, 690, 110) - 22 * bell(x, 880, 90) + 5 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.17);
-  let g = ctx.createLinearGradient(0, 400, 0, PANO_SHORE);
-  g.addColorStop(0, '#93B3EE'); g.addColorStop(1, '#D8F0FC');
-  ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
-  // sunlit snow-light on the left faces of the peaks
-  ctx.save(); ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.clip();
-  for (const [px, w] of [[1480, 120], [1270, 150], [1050, 120], [300, 230], [690, 110]]) {
-    const pk = far(px);
-    const lg = ctx.createLinearGradient(px - w, pk, px, pk + 40);
-    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,0.45)');
-    ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(px, pk - 2); ctx.lineTo(px - w * 0.9, PANO_SHORE); ctx.lineTo(px - w * 0.15, PANO_SHORE); ctx.closePath(); ctx.fill();
+  let g;
+  if (cards[3]) {
+    const P = CARD_PLACE[3];
+    drawStrip(ctx, cards[3], PANO[0], PANO[2], P.x, P.base, P.h, P.haze);
+  } else {
+    g = ctx.createLinearGradient(0, 400, 0, PANO_SHORE);
+    g.addColorStop(0, '#93B3EE'); g.addColorStop(1, '#D8F0FC');
+    ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
+    // sunlit snow-light on the left faces of the peaks
+    ctx.save(); ridgePath(ctx, PANO[0], PANO[2], far, PANO_SHORE); ctx.clip();
+    for (const [px, w] of [[1480, 120], [1270, 150], [1050, 120], [300, 230], [690, 110]]) {
+      const pk = far(px);
+      const lg = ctx.createLinearGradient(px - w, pk, px, pk + 40);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,0.45)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(px, pk - 2); ctx.lineTo(px - w * 0.9, PANO_SHORE); ctx.lineTo(px - w * 0.15, PANO_SHORE); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
   }
-  ctx.restore();
-  // near hills, blue-green
-  const near = (x) => 512 - 10 * Math.sin(x * 0.007 + 1) - 7 * Math.sin(x * 0.019) - 16 * bell(x, 760, 80) - 10 * bell(x, 1180, 120);
-  g = ctx.createLinearGradient(0, 490, 0, PANO_SHORE);
-  g.addColorStop(0, '#6FC7A0'); g.addColorStop(1, '#A9E3C0');
-  ridgePath(ctx, PANO[0], PANO[2], near, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
+  // near hills, blue-green (part of the mountain range: a mountains card brings its own)
+  if (!cards[3]) {
+    const near = (x) => 512 - 10 * Math.sin(x * 0.007 + 1) - 7 * Math.sin(x * 0.019) - 16 * bell(x, 760, 80) - 10 * bell(x, 1180, 120);
+    g = ctx.createLinearGradient(0, 490, 0, PANO_SHORE);
+    g.addColorStop(0, '#6FC7A0'); g.addColorStop(1, '#A9E3C0');
+    ridgePath(ctx, PANO[0], PANO[2], near, PANO_SHORE); ctx.fillStyle = g; ctx.fill();
+  }
   // the glass city: slim towers, the tallest in the gaps between the recommendation bubbles
+  if (cards[4]) { const P = CARD_PLACE[4]; drawCard(ctx, cards[4], P.x, P.base, P.h, P.haze); } else paintCity(ctx);
+  paintPavilion(ctx);
+  if (cards[5]) { const P = CARD_PLACE[5]; drawCard(ctx, cards[5], P.x, P.base, P.h, P.haze); } else paintDomes(ctx);
+  paintShoreGreenery(ctx);
+}
+function paintCity(ctx) {
   const towers = [[1022, 20, 448], [1046, 16, 420], [1063, 28, 296], [1094, 18, 372], [1118, 24, 430], [1142, 14, 455],
     [1168, 30, 446], [1206, 18, 452], [1232, 22, 410], [1258, 16, 440], [1286, 20, 392], [1316, 30, 300], [1350, 18, 352], [1372, 14, 430]];
   towers.forEach(([x, w, top], i) => glassTower(ctx, x, w, top, PANO_SHORE, i % 4 === 2));
@@ -73,6 +136,9 @@ export function paintPano(ctx) {
   for (const [x, w, top] of [[1063, 28, 296], [1316, 30, 300]]) {
     for (const yy of [top + 40, top + 90]) { ctx.beginPath(); ctx.ellipse(x + w / 2, yy, w * 0.85, 4, 0, 0, Math.PI * 2); ctx.stroke(); }
   }
+}
+function paintPavilion(ctx) {
+  let g;
   // white organic pavilion with a glass band
   ctx.fillStyle = '#7FD3F2';
   ctx.beginPath(); ctx.moveTo(852, PANO_SHORE); ctx.bezierCurveTo(860, 508, 900, 500, 940, 500); ctx.bezierCurveTo(985, 500, 1008, 512, 1012, PANO_SHORE); ctx.fill();
@@ -81,6 +147,8 @@ export function paintPano(ctx) {
   ctx.beginPath(); ctx.moveTo(838, 514); ctx.bezierCurveTo(870, 486, 930, 478, 972, 484); ctx.bezierCurveTo(1004, 488, 1024, 500, 1030, 512);
   ctx.bezierCurveTo(1000, 502, 960, 497, 930, 500); ctx.bezierCurveTo(890, 503, 860, 510, 838, 514); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(880, 503, 2, 30); ctx.fillRect(930, 501, 2, 32); ctx.fillRect(980, 503, 2, 30);
+}
+function paintDomes(ctx) {
   // the ribbed greenhouse dome (and a small sister dome)
   for (const [cx, r] of [[1500, 86], [1400, 40]]) {
     const dg = ctx.createRadialGradient(cx - r * 0.4, PANO_SHORE - r * 0.75, r * 0.1, cx, PANO_SHORE, r);
@@ -94,6 +162,8 @@ export function paintPano(ctx) {
     ctx.restore();
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = r > 60 ? 3 : 2; ctx.beginPath(); ctx.arc(cx, PANO_SHORE, r, Math.PI, 0); ctx.stroke();
   }
+}
+function paintShoreGreenery(ctx) {
   // far-shore greenery and a thin beach
   rseed = 21;
   for (let x = PANO[0]; x < PANO[2]; x += 7 + rnd() * 8) {
@@ -273,6 +343,14 @@ export function paintLeavesR(ctx) {
   leaf(ctx, -40, -40, 34 * DEG, 240, 90, 0.08, 4);
   leaf(ctx, -40, -40, 15 * DEG, 270, 76, 0.06, 2);
 }
+/** Leaves card hung from the top-left corner (the right side uses the same painter, mirrored). */
+export const LEAVES_CARD_L = [-80, -80, 560, 480], LEAVES_CARD_R = [1040, -80, 1680, 480];
+export function paintLeavesCard(ctx, card, mirrored) {
+  const P = CARD_PLACE[10];
+  if (mirrored) { ctx.translate(1600, 0); ctx.scale(-1, 1); }
+  ctx.translate(P.x, P.y); ctx.rotate(P.angle * DEG);
+  drawCard(ctx, card, 0, 0, P.len);
+}
 export const BLADES = [-80, 880, 1680, 1010];
 export function paintBlades(ctx) {
   rseed = 33; ctx.filter = 'blur(1.4px)';
@@ -285,11 +363,19 @@ export function paintBlades(ctx) {
     ctx.beginPath(); ctx.moveTo(x - w, 1010); ctx.quadraticCurveTo(x + lean * 0.4, 1010 - h * 0.6, x + lean, 1010 - h); ctx.quadraticCurveTo(x + lean * 0.4 + w * 0.3, 1010 - h * 0.6, x + w, 1010); ctx.fill();
   }
 }
-/** Terrarium interior: moss mound, soil and pebbles, ferns climbing the glass sides (490 px orb). */
-export function plantsCanvas(D) {
+/** Terrarium interior: moss mound, soil and pebbles, ferns climbing the glass sides (490 px orb). With a card: the card, standing on the orb's floor. */
+export function plantsCanvas(D, card) {
   return makeCanvas(D, D, (ctx) => {
     const r = D / 2;
     ctx.beginPath(); ctx.arc(r, r, r * 0.965, 0, Math.PI * 2); ctx.clip();
+    if (card) {
+      const P = CARD_PLACE[12];
+      drawCard(ctx, card, r, D * P.base, D * P.h);
+      const g = ctx.createRadialGradient(r, r, r * 0.7, r, r, r);
+      g.addColorStop(0, 'rgba(180,240,255,0)'); g.addColorStop(1, 'rgba(180,240,255,0.25)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
+      return;
+    }
     rseed = 17;
     // soil and pebbles
     let g = ctx.createLinearGradient(0, D * 0.86, 0, D); g.addColorStop(0, '#7A5531'); g.addColorStop(1, '#3E2A18');
@@ -341,8 +427,8 @@ export function plantsCanvas(D) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, D, D);
   }, 1.25);
 }
-/** Atlas for billboards on the meadow: daisy, buttercup, mossy rock, grass tuft (256 px cells). */
-export function atlasCanvas() {
+/** Atlas for billboards on the meadow: daisy, buttercup, mossy rock, grass tuft (256 px cells). A grass card replaces the tuft. */
+export function atlasCanvas(grass) {
   return makeCanvas(1024, 256, (ctx) => {
     // daisy (head seen at a low angle, with a short stem)
     ctx.save(); ctx.translate(128, 0);
@@ -375,6 +461,12 @@ export function atlasCanvas() {
     ctx.restore();
     // grass tuft
     ctx.save(); ctx.translate(768, 0);
+    if (grass) {
+      const k = Math.min(248 / grass.width, 252 / grass.height);
+      drawCard(ctx, grass, 128 + (grass.anchor[0] - 0.5) * grass.width * k, 256, grass.height * k);
+      ctx.restore();
+      return;
+    }
     rseed = 41;
     for (let i = 0; i < 26; i++) {
       const x = 40 + rnd() * 176, h = 90 + rnd() * 150, lean = (rnd() - 0.5) * 90, w = 5 + rnd() * 5;

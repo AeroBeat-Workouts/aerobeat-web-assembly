@@ -13,7 +13,7 @@ import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, podLabelCan
 import {
   sceneCanvas, reseed, rnd, shoreY, PANO, PANO_SHORE, paintPano, MID, paintMid, paintTrain, deckRow, deckTh,
   CLIFF, paintCliff, paintCloud, paintBalloon, LEAVES_L, LEAVES_R, paintLeavesL, paintLeavesR, BLADES, paintBlades,
-  plantsCanvas, atlasCanvas,
+  plantsCanvas, atlasCanvas, CARD_PLACE, LEAVES_CARD_L, LEAVES_CARD_R, paintLeavesCard,
 } from './scenery.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
@@ -41,11 +41,40 @@ const SECONDARY = [{ spec: POD_L, order: ORDER.pod }, { spec: POD_R, order: ORDE
 const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the real hit disc
 
 // Theme-wide state, created in load().
-const S = { SH: null, noiseTex: null, uTime: null, uCamPos: null, SPHERE: null, FLAT: null,
+const S = { SH: null, noiseTex: null, cards: {}, uTime: null, uCamPos: null, SPHERE: null, FLAT: null,
   RIGHT: null, UP: null, FWD: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
   decor: { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null }, tmp: null, tmpV: null, tmpW: null };
 
 let fontsReady = null;
+
+/**
+ * Which scenery cards to use (assets/cards/manifest.json, written by tools/make-cards.mjs).
+ * Page query ?cards=... or <meta name="aerobeat-cards" content="...">:
+ *   approved (default)  use the manifest unless it is marked provisional
+ *   provisional         use it even when provisional (placeholder review)
+ *   off                 no cards: everything procedural
+ */
+function cardMode() {
+  const q = globalThis.location ? new URLSearchParams(globalThis.location.search).get('cards') : null;
+  return q ?? globalThis.document?.querySelector('meta[name="aerobeat-cards"]')?.content ?? 'approved';
+}
+/** Loads the cards for this page: { [item]: { img, width, height, anchor } }; {} when none apply. */
+async function loadCards() {
+  const mode = cardMode();
+  if (mode === 'off') return {};
+  const res = await fetch(asset('assets/cards/manifest.json'));
+  if (!res.ok) return {};
+  const manifest = await res.json();
+  if (manifest.provisional && mode !== 'provisional') return {};
+  const out = {};
+  await Promise.all(Object.entries(manifest.cards).map(async ([id, c]) => {
+    const img = new Image();
+    img.src = asset('assets/cards/' + c.file);
+    await img.decode();
+    out[id] = { img, width: c.width, height: c.height, anchor: c.anchor };
+  }));
+  return out;
+}
 
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
   const { pc } = ctx;
@@ -79,6 +108,14 @@ function plate(ctx, name, canvasEl, w, h, d, order, parent, fs = S.SH.FS_TEX, ke
   const px = ctx.pxAt(d);
   e.setLocalScale(w * px, h * px, 1);
   return { e, m };
+}
+/** A camera-facing plate for a card: its anchor at design (x, base), h design px tall, at camera depth d. */
+function cardPlate(ctx, name, card, x, base, h, d, order, fs = S.SH.FS_TEX, key = 'tex', params = {}) {
+  const w = h * card.width / card.height;
+  const p = plate(ctx, name, card.img, w, h, d, order, undefined, fs, key, params);
+  p.e.setPosition(ctx.worldAt(x + (0.5 - card.anchor[0]) * w, base + (0.5 - card.anchor[1]) * h, d));
+  p.e.setRotation(ctx.cameraRotation);
+  return { ...p, w };
 }
 /** A scenery plate covering design rect [x0, y0, x1, y1] at camera depth d. */
 function scenePlate(ctx, name, rect, canvasEl, d, order, fs, key, params) {
@@ -150,7 +187,7 @@ function view(o, kind, extra) {
 function buildOrb(ctx, o) {
   const d = ctx.groundDepth(ORB.home[0], ORB.ground), px = ctx.pxAt(d);
   const vis = ctx.entity('vis', o.root);
-  const plants = plate(ctx, 'orb-plants', plantsCanvas(ORB.R * 2), ORB.R * 2, ORB.R * 2, d, ORDER.orb, vis);
+  const plants = plate(ctx, 'orb-plants', plantsCanvas(ORB.R * 2, S.cards[12]), ORB.R * 2, ORB.R * 2, d, ORDER.orb, vis);
   plants.e.setLocalPosition(0, 0, -0.25 * ORB.R * px);
   const disc = plate(ctx, 'orb-disc', null, ORB.discD, ORB.discD, d, ORDER.orb + 1, vis);
   disc.e.setLocalPosition(0, ORB.discLift * px, 0.05 * ORB.R * px);
@@ -270,9 +307,9 @@ const visual = (build, n) => ({ build, update: updateTarget, setContent, select:
 // Scenery (built once by backdrop) and its ambient life
 // ---------------------------------------------------------------------------
 function buildScenery(ctx) {
-  const SH = S.SH, d = S.decor;
+  const SH = S.SH, d = S.decor, cards = S.cards;
   const dPano = ctx.groundDepth(800, PANO_SHORE);
-  scenePlate(ctx, 'pano', PANO, sceneCanvas(PANO, paintPano), dPano, ORDER.pano, SH.FS_PANO, 'pano',
+  scenePlate(ctx, 'pano', PANO, sceneCanvas(PANO, (c) => paintPano(c, cards)), dPano, ORDER.pano, SH.FS_PANO, 'pano',
     { uShoreV: (PANO_SHORE - PANO[1]) / (PANO[3] - PANO[1]), uRefLen: 0.22 });
   for (const [x, y, w, h, seed, depth] of [[1130, 112, 560, 150, 4, 300], [470, 52, 300, 90, 8, 320], [1530, 168, 240, 80, 12, 310], [250, 440, 420, 90, 15, 220]]) {
     const p = plate(ctx, 'cloud', paintCloud(w, h, seed), w, h, depth, ORDER.cloud);
@@ -280,28 +317,51 @@ function buildScenery(ctx) {
     d.clouds.push({ e: p.e, x0: x, y, d: depth, ph: seed });
   }
   for (const [x, y, s, depth, ph] of [[1268, 70, 1, 120, 0], [772, 214, 0.5, 160, 2]]) {
-    const p = plate(ctx, 'balloon', paintBalloon(), 54 * s, 76 * s, depth, ORDER.balloon);
+    const p = cards[9]
+      ? plate(ctx, 'balloon', cards[9].img, 76 * s * cards[9].width / cards[9].height, 76 * s, depth, ORDER.balloon)
+      : plate(ctx, 'balloon', paintBalloon(), 54 * s, 76 * s, depth, ORDER.balloon);
     p.e.setRotation(ctx.cameraRotation);
     d.balloons.push({ e: p.e, x, y, d: depth, ph });
   }
   const dCliff = ctx.groundDepth(120, 600);
-  scenePlate(ctx, 'cliff', CLIFF, sceneCanvas(CLIFF, paintCliff), dCliff, ORDER.cliff);
-  scenePlate(ctx, 'fall', [100, 334, 152, 600], null, dCliff * 0.99, ORDER.fall, SH.FS_FALL, 'fall');
+  if (cards[7]) {         // the card has its own waterfall
+    const P = CARD_PLACE[7];
+    cardPlate(ctx, 'cliff', cards[7], P.x, P.base, P.h, dCliff, ORDER.cliff);
+  } else {
+    scenePlate(ctx, 'cliff', CLIFF, sceneCanvas(CLIFF, paintCliff), dCliff, ORDER.cliff);
+    scenePlate(ctx, 'fall', [100, 334, 152, 600], null, dCliff * 0.99, ORDER.fall, SH.FS_FALL, 'fall');
+  }
   const dMid = ctx.groundDepth(1100, 600);
-  scenePlate(ctx, 'monorail', MID, sceneCanvas(MID, paintMid), dMid, ORDER.mid, SH.FS_TEXSHORE, 'texshore');
-  const train = plate(ctx, 'train', makeCanvas(120, 22, paintTrain, 2), 120, 22, dMid * 0.995, ORDER.train);
-  train.e.setRotation(ctx.cameraRotation);
-  d.train = { e: train.e, m: train.m, d: dMid * 0.995, px: ctx.pxAt(dMid * 0.995) };
+  if (cards[6]) {         // bridge and train in one card, with a faint reflection in the lagoon
+    const P = CARD_PLACE[6];
+    cardPlate(ctx, 'monorail', cards[6], P.x, P.base, P.h, dMid, ORDER.mid, SH.FS_TEXSHORE, 'texshore');
+    const r = cardPlate(ctx, 'monorail-refl', cards[6], P.x, P.base, P.h, dMid, ORDER.mid - 1, SH.FS_TEXSHORE, 'texshore', { uAlpha: 0.26 });
+    r.e.setPosition(ctx.worldAt(P.x + (0.5 - cards[6].anchor[0]) * r.w, P.base + (cards[6].anchor[1] - 0.5) * P.h, dMid));
+    const sc = r.e.getLocalScale();
+    r.e.setLocalScale(sc.x, -sc.y, 1);
+  } else {
+    scenePlate(ctx, 'monorail', MID, sceneCanvas(MID, paintMid), dMid, ORDER.mid, SH.FS_TEXSHORE, 'texshore');
+    const train = plate(ctx, 'train', makeCanvas(120, 22, paintTrain, 2), 120, 22, dMid * 0.995, ORDER.train);
+    train.e.setRotation(ctx.cameraRotation);
+    d.train = { e: train.e, m: train.m, d: dMid * 0.995, px: ctx.pxAt(dMid * 0.995) };
+  }
   const dNear = 1.2;
-  scenePlate(ctx, 'leaves-l', LEAVES_L, sceneCanvas(LEAVES_L, paintLeavesL, 1.5), dNear, ORDER.leaves);
-  scenePlate(ctx, 'leaves-r', LEAVES_R, sceneCanvas(LEAVES_R, paintLeavesR, 1.5), dNear, ORDER.leaves + 1);
+  if (cards[10]) {
+    scenePlate(ctx, 'leaves-l', LEAVES_CARD_L, sceneCanvas(LEAVES_CARD_L, (c) => { c.filter = 'blur(1px)'; paintLeavesCard(c, cards[10], false); }, 1.5), dNear, ORDER.leaves);
+    scenePlate(ctx, 'leaves-r', LEAVES_CARD_R, sceneCanvas(LEAVES_CARD_R, (c) => { c.filter = 'blur(1px)'; paintLeavesCard(c, cards[10], true); }, 1.5), dNear, ORDER.leaves + 1);
+  } else {
+    scenePlate(ctx, 'leaves-l', LEAVES_L, sceneCanvas(LEAVES_L, paintLeavesL, 1.5), dNear, ORDER.leaves);
+    scenePlate(ctx, 'leaves-r', LEAVES_R, sceneCanvas(LEAVES_R, paintLeavesR, 1.5), dNear, ORDER.leaves + 1);
+  }
   scenePlate(ctx, 'blades', BLADES, sceneCanvas(BLADES, paintBlades, 1), dNear, ORDER.leaves + 2);
   for (const [sx, sy, r, w, a] of [[930, 770, 1.0, 0.35, 0], [1060, 800, 0.8, -0.28, 2], [1120, 720, 1.3, 0.22, 4], [980, 700, 1.6, -0.18, 1], [860, 760, 0.7, 0.4, 3]]) {
     const p = ctx.worldAt(sx, sy, ctx.groundDepth(sx, sy));
     const e = ctx.entity('fish');
-    const m = material(ctx, 'fish', SH.FS_FISH, { params: { uWig: 0 } });
+    const m = cards[18]
+      ? material(ctx, 'fishtex', SH.FS_FISHTEX, { params: { uWig: 0, uTex: texFrom(ctx, cards[18].img) } })
+      : material(ctx, 'fish', SH.FS_FISH, { params: { uWig: 0 } });
     ctx.addRender(e, S.FLAT, m, ORDER.fish);
-    e.setLocalScale(0.2, 1, 0.2);
+    e.setLocalScale(0.2, 1, cards[18] ? 0.2 * cards[18].height / cards[18].width : 0.2);
     d.fish.push({ e, m, cx: p.x, cz: p.z, r, w, a });
   }
   for (const [x0, y0, size, depth, period, ph] of [[760, 640, 34, 30, 16, 0], [1560, 560, 26, 40, 19, 1], [640, 520, 18, 60, 22, 2], [1100, 640, 22, 34, 14, 3], [120, 700, 30, 14, 18, 4], [1590, 760, 20, 12, 21, 5]]) {
@@ -340,7 +400,7 @@ function buildScenery(ctx) {
     add(sx, sy, cell, s, s * (cell === 3 ? 0.9 : 1.15));
   }
   const de = ctx.entity('meadow-decor');
-  ctx.addRender(de, ctx.mesh(P, N, U, I), material(ctx, 'tex', SH.FS_TEX, { params: { uTex: texFrom(ctx, atlasCanvas()) } }), ORDER.decor);
+  ctx.addRender(de, ctx.mesh(P, N, U, I), material(ctx, 'tex', SH.FS_TEX, { params: { uTex: texFrom(ctx, atlasCanvas(cards[11])) } }), ORDER.decor);
 }
 
 /** Ambient life: drifting clouds and balloons, the monorail train, fish, rising soap bubbles. */
@@ -401,6 +461,7 @@ export const frutigerAero = {
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
     S.decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null };
     S.starNext = 0; S.rippleNext = 0;
+    S.cards = await loadCards();
     const rot = ctx.cameraRotation;
     S.FWD = rot.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
     S.RIGHT = rot.transformVector(new pc.Vec3(1, 0, 0), new pc.Vec3());
