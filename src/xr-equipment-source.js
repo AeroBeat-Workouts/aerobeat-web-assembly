@@ -248,3 +248,17 @@ export function xrTposeCalibration(grips, head) {
   const facingYawRad = Math.atan2(-dz, dx);
   return createXrCalibration({ shoulderHeightM: shoulder, armSpanM: span, facingYawRad, bodyCentreM: { x: (l.x + r.x) / 2, z: (l.z + r.z) / 2 } });
 }
+
+/**
+ * Per-hand input for VR slice 5: a controller grip when one is held, else the
+ * tracked hand (palm centre, wrist orientation: the same -Z-forward frame), so
+ * the saber runs along the fingers and the glove sits at the knuckles.
+ * @param {Readonly<{left: unknown, right: unknown}>} grips
+ * @param {Readonly<{left: unknown, right: unknown}>|null|undefined} hands
+ * @returns {{left: unknown, right: unknown, sources: {left: "controller"|"hand"|null, right: "controller"|"hand"|null}}}
+ */
+export function xrMergeHandInput(grips, hands) {
+  const pick = (/** @type {"left"|"right"} */ side) => isGripPose(grips?.[side]) ? [grips[side], "controller"] : isGripPose(hands?.[side]) ? [hands?.[side], "hand"] : [null, null];
+  const [left, leftSource] = pick("left"); const [right, rightSource] = pick("right");
+  return { left, right, sources: { left: /** @type {"controller"|"hand"|null} */ (leftSource), right: /** @type {"controller"|"hand"|null} */ (rightSource) } };
+}

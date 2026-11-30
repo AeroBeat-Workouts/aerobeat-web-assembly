@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrRendererRig, xrTposeCalibration } from "../src/xr-equipment-source.js";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrTposeCalibration } from "../src/xr-equipment-source.js";
 
 const HASH = "a".repeat(64);
 const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
@@ -200,4 +200,11 @@ test("VR Play: reach counts - a punch reaching the hit plane meets the target on
   assert.ok(Math.abs(reached.offsets[0]) < 120, `reaching punch is on time: ${reached.offsets[0]} ms`);
   assert.deepEqual(heldBack.judgements.map((entry) => entry.result), ["hit"], "the target keeps flying toward the athlete and meets the glove");
   assert.ok(heldBack.offsets[0] > 200, `glove 30 cm behind the body meets it ${heldBack.offsets[0]} ms late (depth is real)`);
+});
+
+test("hand input: controllers win, tracked hands fill in, missing stays missing", () => {
+  const grip = { position: { x: 0.2, y: 1.3, z: -0.4 }, orientation: IDENTITY }, hand = { position: { x: -0.2, y: 1.3, z: -0.4 }, orientation: IDENTITY };
+  assert.deepEqual(xrMergeHandInput({ left: null, right: grip }, { left: hand, right: hand }), { left: hand, right: grip, sources: { left: "hand", right: "controller" } });
+  assert.deepEqual(xrMergeHandInput({ left: null, right: null }, { left: null, right: hand }).sources, { left: null, right: "hand" });
+  assert.deepEqual(xrMergeHandInput({ left: null, right: null }, null), { left: null, right: null, sources: { left: null, right: null } });
 });

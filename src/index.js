@@ -70,7 +70,7 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -2355,7 +2355,7 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frame = xrEquipmentFrame({ mode, grips: graph.renderer.getXrGripPoses(), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
+    const frame = xrEquipmentFrame({ mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
     if (!frame) { this.xrEquipment = null; return null; }
     this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
     this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame) };
@@ -2385,6 +2385,13 @@ export class AeroGame extends HTMLElement {
     this.pollXrButtons(graph, presentation);
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph, this.currentEquipmentPoses); }
     this.syncXrHud(graph);
+  }
+
+  /** Controllers first, tracked hands where no controller is held (slice 5). */
+  xrInputPoses(graph) {
+    const merged = xrMergeHandInput(graph.renderer.getXrGripPoses(), typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null);
+    this.xrHandSources = merged.sources;
+    return { left: merged.left, right: merged.right };
   }
 
   /** B / Y pauses, A / X resumes (edge-triggered). */
@@ -2423,7 +2430,7 @@ export class AeroGame extends HTMLElement {
   xrPlayFrame(graph, session, frameNow) {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
     if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
-    const grips = graph.renderer.getXrGripPoses(), head = graph.renderer.getXrViewerPose();
+    const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
     if (presentation.playCalibrationId === null) {
