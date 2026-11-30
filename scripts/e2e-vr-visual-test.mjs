@@ -16,12 +16,21 @@
 //   hands   3 Boxing when the imported map has a Boxing variant (else Flow), Test, Enter VR, switch
 //           the headset to tracked hands (no controllers); 4 both equipment pieces follow the hands;
 //           5 a bare hand punches / swings through a real upcoming note -> hit, score; 6 Exit VR.
+//   handoff (design/vr-menu-handoff: helvetica-aqua menu + the built game in one document)
+//           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
+//           day and hold the trigger (its preview opens); 4 aim at Play, hold 700 ms, release: inside
+//           the XR select event the menu ends its session and the game starts its own (no click);
+//           5 in-world "Loading song" while the playlist's first BeatSaver map imports (real network),
+//           then the T-pose prompt; 6 T-pose -> countdown -> playing; 7 an aimed swing scores in the
+//           XR partition; 8 Exit VR pauses the run and the menu is back in its flat view.
+//           Records whether navigator.xr.requestSession ran synchronously inside the select event.
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
 // Usage:
 //   node scripts/e2e-vr-visual-test.mjs                       all journeys on the published page (primary target)
-//   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey (test | play | hands | all)
+//   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey (test | play | hands | handoff | all)
+//                                                             (all includes handoff when <base>/vr-menu-handoff/index.html is reachable)
 //   node scripts/e2e-vr-visual-test.mjs <url>                 any other deployment (or AEROBEAT_E2E_URL=<url>)
 //   node scripts/e2e-vr-visual-test.mjs --local               local static server for design/, fixed public CSP (BeatSaver allowed)
 //   node scripts/e2e-vr-visual-test.mjs --csp=current         local server with the pre-fix public CSP (reproduces "Failed to fetch")
@@ -53,9 +62,9 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands' };
-const journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
-if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | all)`); process.exit(1); }
+const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', handoff: 'VR menu playlist -> Play in VR without leaving VR' };
+let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
+if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
 const head = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo }).toString().trim(); } catch { return '?'; } })();
@@ -63,6 +72,8 @@ const dirty = (() => { try { return execFileSync('git', ['status', '--porcelain'
 // Source the page was built from: design/vr-visual-test is built from 9907a5d (rebuild commit 3663ae9;
 // see design/REVIEW.md); --dev serves the working tree itself.
 const BUILD = dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '9907a5d';
+// design/vr-menu-handoff/game is a friend-game build (base ./) of 5ef8c72 (src as in 41447c2, VR slice 6).
+const HANDOFF_BUILD = '5ef8c72';
 
 // The public /review/ header before the BeatSaver fix (2026-11-30, reproduces "Failed to fetch"), and the
 // header deployed after the fix (read from the live site 2026-11-30 15:29): BeatSaver API, CDNs and previews allowed.
@@ -122,7 +133,11 @@ const STATES = {
   'vr-play-playing-hud': { compare: 'loose', masks: LANE, what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
   'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' },
   'vr-hands-equipment': { compare: 'loose', masks: LANE, what: 'Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)' },
-  'vr-hands-after-hit': { compare: 'loose', masks: LANE, what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' }
+  'vr-hands-after-hit': { compare: 'loose', masks: LANE, what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
+  'handoff-menu-vr': { compare: 'loose', masks: [], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
+  'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
+  'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
+  'handoff-playing': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
 };
 
 async function compareImages(browser, actualPng, goldenPng, spec) {
@@ -165,6 +180,12 @@ const iwer = readFileSync(iwerPath, 'utf8');
 let server = null;
 let url = urlArg;
 if (!url) { const started = dev ? await startDevServer() : await startServer(cspMode === 'current' ? CURRENT_CSP : FIXED_CSP); server = started.server; url = started.url; }
+// The handoff page sits next to the VR review page under the same /review/ base (not served by --dev).
+const handoffUrl = dev ? null : new URL('../vr-menu-handoff/index.html', url).href;
+if (journeyFlag === 'all') {
+  const reachable = handoffUrl ? await fetch(handoffUrl).then((r) => r.ok, () => false) : false;
+  if (!reachable) { journeys = journeys.filter((j) => j !== 'handoff'); console.log(`  handoff journey skipped: ${handoffUrl ?? '(--dev)'} not reachable`); }
+}
 console.log(`target ${url}${dev ? ` (Vite dev server, working tree @${head}${dirty ? ' with uncommitted src/' : ''}, no CSP)` : server ? ` (local static server, CSP: ${cspMode === 'current' ? 'pre-fix public header (no BeatSaver)' : 'fixed public header (BeatSaver allowed)'})` : ''}; journeys: ${journeys.join(', ')}`);
 
 const browser = await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -172,13 +193,45 @@ const captures = [];
 const pageErrors = [], cspViolations = [];
 let releaseProof = null;
 
+/**
+ * Test-only recorder (runs in the page right after IWER): wraps navigator.xr.requestSession and the
+ * dispatch of WebXR input "select" and session "end" events, to show whether a new session is
+ * requested synchronously inside the select event (Quest needs that user activation), plus every
+ * trusted (real) click on the page.
+ */
+function recordXrActivation() {
+  const rec = { selectDepth: 0, selects: 0, log: [], calls: [], clicks: [] };
+  /** @type {any} */ (window).__xrActivation = rec;
+  const dispatch = EventTarget.prototype.dispatchEvent;
+  EventTarget.prototype.dispatchEvent = function (event) {
+    const select = event?.type === 'select' && 'inputSource' in event, end = event?.type === 'end' && 'session' in event;
+    if (end) rec.log.push({ t: performance.now(), kind: 'session-end' });
+    if (!select && (event?.type === 'selectstart' || event?.type === 'selectend') && 'inputSource' in event) rec.log.push({ t: performance.now(), kind: event.type, sessionEnded: rec.log.some((x) => x.kind === 'session-end') });
+    if (!select) return dispatch.call(this, event);
+    rec.selects++; rec.selectDepth++; rec.log.push({ t: performance.now(), kind: 'select', hand: event.inputSource?.handedness ?? null });
+    try { return dispatch.call(this, event); } finally { rec.selectDepth--; }
+  };
+  const xr = navigator.xr;
+  if (xr) {
+    const request = xr.requestSession.bind(xr);
+    xr.requestSession = (mode, options) => {
+      const call = { t: performance.now(), mode, insideSelect: rec.selectDepth > 0, userActivationActive: navigator.userActivation?.isActive ?? null, requiredFeatures: [...(options?.requiredFeatures ?? [])], result: 'pending' };
+      rec.calls.push(call); rec.log.push({ t: call.t, kind: 'requestSession', insideSelect: call.insideSelect });
+      const promise = request(mode, options);
+      promise.then(() => { call.result = 'resolved'; }, (error) => { call.result = `rejected ${error?.name ?? ''}: ${error?.message ?? error}`; });
+      return promise;
+    };
+  }
+  window.addEventListener('click', (event) => { if (event.isTrusted) rec.clicks.push({ t: performance.now(), target: /** @type {Element} */ (event.target)?.tagName ?? null }); }, true);
+}
+
 /** One fresh browser context per journey (empty library, fresh emulated headset). */
 async function openJourney(journey) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
+  page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   page.on('console', (m) => { const t = m.text(); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
-  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrActivation.toString()})();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
   const shot = async (state) => {
@@ -583,11 +636,142 @@ async function journeyPlay(J, captureMenu) {
   must(`${j} 7 Exit VR: presentation ends and Play is paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
+// ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------
+async function journeyHandoff(J) {
+  const { page, game, sleep, shot, j } = J;
+  const playState = () => game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe().xr; return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: xr.presenting, hud: [...(xr.hud?.lines ?? [])] }; });
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const trigger = (v) => page.evaluate((val) => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('trigger', val), v);
+  const menuState = (name) => page.evaluate((n) => { const m = /** @type {any} */ (window).__menu, o = m.targets.find((x) => x.name === n); return { hover: o?.hover ?? null, arm: o?.arm ?? null, screen: m.screen, moving: m.moving, plays: m.playCount, active: m.xr.active }; }, name);
+  // Aim the right controller from hand height at a menu target's hit-plane centre (as the theme repo's tools/xr.mjs).
+  const aim = (name) => page.evaluate((n) => {
+    const m = /** @type {any} */ (window).__menu, dev = /** @type {any} */ (window).__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition(), h = dev.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z }, t = m.targets.find((x) => x.name === n).hit.getPosition();
+    let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
+    let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn); c.quaternion.set(q[0], q[1], q[2], q[3]);
+  }, name);
+
+  // 1. Open the page: the menu fills the screen; the built game is connected and full size behind it.
+  const response = await page.goto(handoffUrl, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 60000 }).catch(() => {});
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 60000 }).catch(() => {});
+  await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 20000 }).catch(() => {});
+  releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
+  const opened = await page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), r = g?.getBoundingClientRect(), c = document.getElementById('c')?.getBoundingClientRect(); return { menu: Boolean(/** @type {any} */ (window).__menu), screen: /** @type {any} */ (window).__menu?.screen?.id ?? null, game: { connected: Boolean(g?.isConnected), lifecycle: g?.lifecycle ?? null, w: Math.round(r?.width ?? 0), h: Math.round(r?.height ?? 0), pointerEvents: g ? getComputedStyle(g.parentElement).pointerEvents : null }, canvas: { w: Math.round(c?.width ?? 0), h: Math.round(c?.height ?? 0) }, bundle: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null }; });
+  must(`${j} 1 open the handoff page: menu home screen, game connected and full size behind it`, response?.ok() === true && opened.menu && opened.screen === 'home' && opened.game.connected && opened.game.lifecycle === 'connected' && opened.game.w === viewport.width && opened.game.h === viewport.height && opened.game.pointerEvents === 'none' && opened.canvas.w === viewport.width, `HTTP ${response?.status()} ${JSON.stringify(opened)}`);
+
+  // 2. Enter VR on the menu (the menu's own button: a real click, the user gesture for the menu session).
+  const enter = page.locator('button.aerobeat-vr-button');
+  await page.waitForFunction(() => /** @type {any} */ (window).__menu.xr.available, null, { timeout: 10000 }).catch(() => {});
+  await enter.click();
+  await page.waitForFunction(() => /** @type {any} */ (window).__menu.xr.active, null, { timeout: 10000 }).catch(() => {});
+  await sleep(600);
+  let m = await menuState('hero');
+  must(`${j} 2 Enter VR on the menu: the menu presents (the game does not)`, m.active === true && (await playState()).presenting === false, JSON.stringify({ active: m.active, label: await enter.textContent() }));
+
+  // 3. Playlist of the day: aim at the hero target, hold the trigger 700 ms, release -> its preview opens.
+  await aim('hero'); await sleep(400);
+  m = await menuState('hero');
+  step(`${j} 3a controller ray hovers the playlist of the day (hero)`, m.hover === true, JSON.stringify(m));
+  await trigger(1); await sleep(700); await trigger(0);
+  await page.waitForFunction(() => { const mm = /** @type {any} */ (window).__menu; return mm.screen.id === 'preview' && mm.screen.index === 0 && !mm.moving; }, null, { timeout: 10000 }).catch(() => {});
+  m = await menuState('play');
+  must(`${j} 3b playlist of the day preview opens`, m.screen.id === 'preview' && m.screen.index === 0, JSON.stringify(m.screen));
+
+  // 4. Aim at Play, hold the trigger 700 ms, release: inside that select event the menu ends its
+  //    session and the game requests its own. No click (or any other user gesture) in between.
+  await aim('play'); await sleep(400);
+  m = await menuState('play');
+  must(`${j} 4a controller ray hovers Play`, m.hover === true, JSON.stringify(m));
+  await shot('handoff-menu-vr');
+  const before = await page.evaluate(() => { const r = /** @type {any} */ (window).__xrActivation; return { calls: r.calls.length, clicks: r.clicks.length, selects: r.selects, t: performance.now() }; });
+  await trigger(1); await sleep(700); await trigger(0);
+  // Controllers down at the sides (not a T-pose) as soon as the trigger is released.
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  // Watch the in-world HUD from here: "Loading song" shows while the first map imports.
+  let loading = null, s = await playState();
+  const loadStart = Date.now();
+  while (Date.now() - loadStart < 120000) {
+    s = await playState();
+    // The golden waits until gameplay's 600 ms fade-in from black is over (fadeInFromMs back to null).
+    if (s.presenting && s.hud[0] === 'Loading song') {
+      if (!loading) loading = { hud: s.hud, afterMs: Date.now() - loadStart, shot: false };
+      if (!loading.shot && await game.evaluate((g) => g.xrPresentation?.fadeInFromMs === null)) { loading.shot = true; loading.shotAfterMs = Date.now() - loadStart; await shot('handoff-loading'); }
+    } else if (loading && !loading.endedAfterMs) loading.endedAfterMs = Date.now() - loadStart;
+    if (s.state === 'calibrating' && s.hud.join(' ').includes('T-pose')) break;
+    if (!loading && Date.now() - loadStart > 20000 && !s.presenting) break;
+    await sleep(100);
+  }
+  const act = await page.evaluate((b) => { const r = /** @type {any} */ (window).__xrActivation; return { calls: r.calls.slice(b.calls), clicksSincePlay: r.clicks.slice(b.clicks), selectsSincePlay: r.selects - b.selects, log: r.log.filter((x) => x.t >= b.t).map((x) => ({ ...x, t: Math.round(x.t - b.t) })), menuCall: r.calls[0] ?? null }; }, before);
+  const handed = await page.evaluate(() => { const w = /** @type {any} */ (window); return { menuActive: w.__menu.xr.active, plays: w.__plays ?? [], gamePresenting: w.__game.graph.renderer.describe().xr.presenting, menuCanvas: document.getElementById('c').style.visibility }; });
+  const gameCall = act.calls[0] ?? null;
+  must(`${j} 4b Play fired once in VR with the playlist of the day (first map ${handed.plays[0]?.firstMap})`, handed.plays.length === 1 && handed.plays[0].xr === true && handed.plays[0].index === 0, JSON.stringify(handed.plays));
+  must(`${j} 4c handoff: menu session ended, the game presents, no click in between`, handed.menuActive === false && handed.gamePresenting === true && act.clicksSincePlay.length === 0 && act.calls.length === 1 && gameCall?.result === 'resolved', JSON.stringify({ menuActive: handed.menuActive, gamePresenting: handed.gamePresenting, clicksSincePlay: act.clicksSincePlay.length, requestSessionCalls: act.calls.length, result: gameCall?.result ?? null }));
+  const activationNote = `gameplay requestSession insideSelect=${gameCall?.insideSelect} userActivation.isActive=${gameCall?.userActivationActive} (menu's own Enter VR request: insideSelect=${act.menuCall?.insideSelect}, userActivation.isActive=${act.menuCall?.userActivationActive}); event order after the trigger: ${act.log.map((x) => `${x.t}ms ${x.kind}${'insideSelect' in x ? `(insideSelect=${x.insideSelect})` : ''}`).join(', ')}`;
+  console.log(`  ACTIVATION ${activationNote}`);
+  must(`${j} 4d navigator.xr.requestSession for gameplay ran synchronously inside the WebXR select event (Quest needs this user activation)`, gameCall?.insideSelect === true, activationNote);
+
+  // 5. In-world "Loading song" while the playlist's first map imports, then the T-pose prompt.
+  const firstMap = String(handed.plays[0]?.firstMap ?? '');
+  must(`${j} 5a in-world HUD shows "Loading song" while the first map imports`, loading !== null && loading.hud.length >= 2, JSON.stringify(loading ?? { state: s.state, hud: s.hud, presenting: s.presenting }));
+  if (loading && !loading.shot) console.log('  handoff-loading not captured: the import finished before the fade-in did');
+  const lib = await game.evaluate(async (g, id) => {
+    const collections = g.libraryView.collections ?? [];
+    const sources = await Promise.all(collections.map(async (c) => { const src = await g.graph.authoring.getCollectionReimportSource(c.collectionId).catch(() => null); return { collectionId: c.collectionId, songName: c.songName, sourceId: src?.sourceId ?? null }; }));
+    return { sources, selected: g.libraryView.selectedCollectionId, has: sources.some((x) => String(x.sourceId).toLowerCase() === id.toLowerCase()), variant: g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null };
+  }, firstMap);
+  must(`${j} 5b the playlist's first BeatSaver map (${firstMap}) is in the library and selected`, lib.has && lib.sources.find((x) => String(x.sourceId).toLowerCase() === firstMap.toLowerCase())?.collectionId === lib.selected, JSON.stringify(lib));
+  s = await playState();
+  must(`${j} 5c then camera-free Play waits in calibrating with the in-world T-pose prompt`, s.presenting && s.purpose === 'play' && s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify(s));
+  await sleep(500);
+  await shot('handoff-tpose');
+
+  // 6. Controller T-pose -> countdown -> playing (as the play journey).
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  const tposeStart = Date.now();
+  let countdown = null;
+  while (Date.now() - tposeStart < 6000) {
+    s = await playState();
+    if (s.state === 'countdown' && !countdown) countdown = { hud: s.hud, afterMs: Date.now() - tposeStart };
+    if (s.state === 'playing') break;
+    if (countdown && Date.now() - tposeStart >= 1300) break;
+    await sleep(100);
+  }
+  must(`${j} 6a T-pose held: in-world countdown numeral`, countdown !== null && /^\d+$/u.test(countdown.hud[0] ?? ''), JSON.stringify(countdown ?? { state: s.state, hud: s.hud }));
+  await installSwingDriver(game);
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 10000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 6b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud, variant: lib.variant }));
+
+  // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.
+  const { hit, attempts, after } = await hitRealNote(J);
+  must(`${j} 7a a controller swing scores a real hit on the playlist's first map`, hit !== null, hit ? `${hit.eventId} ${hit.result} after ${attempts} attempt(s)` : `no hit in ${attempts} attempts; judgements ${JSON.stringify(after.judged.slice(-12))}`);
+  step(`${j} 7b score > 0 in the XR partition (…|input:xr)`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0), JSON.stringify(after.partitions.map(partitionLabel)));
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  await sleep(500);
+  await shot('handoff-playing');
+
+  // 8. Exit VR (the game's button element; see the Test journey for why): Play pauses and the menu
+  //    comes back in its flat design view.
+  await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
+  await game.locator('[data-role="vr-button"]').dispatchEvent('click');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => document.getElementById('c')?.style.visibility === '', null, { timeout: 5000 }).catch(() => {});
+  await sleep(600);
+  s = await playState();
+  const flat = await page.evaluate(() => { const mm = /** @type {any} */ (window).__menu, cam = mm.context.camera, p = cam.getPosition(), P = mm.context.cameraPosition, f = cam.forward; return { active: mm.xr.active, ctxXr: mm.context.xr ?? null, screen: mm.screen.id, canvas: document.getElementById('c').style.visibility || 'visible', dist: Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z), f: [f.x, f.y, f.z].map((v) => +v.toFixed(3)), enter: document.querySelector('button.aerobeat-vr-button')?.textContent ?? null }; });
+  must(`${j} 8a Exit VR: gameplay presentation ends and Play is paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
+  must(`${j} 8b the menu is back in its flat design view`, !flat.active && !flat.ctxXr && flat.canvas === 'visible' && flat.dist < 1e-6 && Math.abs(flat.f[0]) < 1e-3 && flat.enter === 'Enter VR', JSON.stringify(flat));
+  await shot('diagnostic-handoff-flat-after-exit');
+}
+
 try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }
@@ -597,7 +781,7 @@ try {
   console.log('--- goldens ---');
   const manifestPath = path.join(goldensDir, 'manifest.json');
   const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { description: '', threshold: DIFF_THRESHOLD, maxDiffRatio: MAX_DIFF_RATIO, states: [] };
-  manifest.description = 'VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
+  manifest.description = 'VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands; handoff-* states: design/vr-menu-handoff, pick a playlist in the VR menu and play it without leaving VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
   const metrics = [];
   let manifestChanged = false;
   for (const { state, buf } of captures) {
@@ -612,7 +796,7 @@ try {
         const history = [...(previous?.history ?? [])];
         if (previous) history.push({ date: new Date().toISOString().slice(0, 10), replacedBuild: previous.build, change: updateReason ?? 'candidate rewritten with --update-candidates' });
         writeFileSync(candidate, buf);
-        const entry = { state, viewport: `${viewport.width}x${viewport.height}`, build: BUILD, releaseProof, date: new Date().toISOString().slice(0, 10), status: existsSync(accepted) ? 'accepted' : 'candidate', compare: spec.compare, masks: spec.masks, what: spec.what, ...(spec.optional ? { optional: true } : {}), source: runLabel, ...(history.length ? { history } : {}) };
+        const entry = { state, viewport: `${viewport.width}x${viewport.height}`, build: spec.build ?? BUILD, releaseProof, date: new Date().toISOString().slice(0, 10), status: existsSync(accepted) ? 'accepted' : 'candidate', compare: spec.compare, masks: spec.masks, what: spec.what, ...(spec.optional ? { optional: true } : {}), source: runLabel, ...(history.length ? { history } : {}) };
         manifest.states = manifest.states.filter((x) => x.state !== state).concat(entry); manifestChanged = true;
         step(`golden ${state}`, true, `${previous ? 'candidate rewritten' : 'new candidate written'} (${spec.compare}); nothing to compare yet`);
         metrics.push({ state, golden: null, ratio: null, note: 'candidate written' });

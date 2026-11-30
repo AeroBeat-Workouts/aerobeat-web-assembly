@@ -1,0 +1,233 @@
+// @ts-check
+// WebXR for the shared menu (PlayCanvas 2.21.x XR): entering and leaving VR, head tracking,
+// and VR controllers or tracked hands as one more pointer on the same target rules.
+//
+// True scale (1 world unit = 1 m, the viewer is never scaled). The session asks for the
+// "local-floor" reference space: its origin is the real floor under the head, so the camera's
+// parent (the rig) stands on the ground/water plane y = 0 and the head starts at the athlete's
+// real height, facing north (-Z). Where local-floor is refused it falls back to "local" (origin at
+// the head) with the rig at the design eye, 1.6 m up. Head tracking moves the camera; targets,
+// hit planes and the world stay put.
+//
+// Each frame the active controller or hand ray is turned into a point on the design frame
+// (runtime.js `rayToDesign`; hit areas are measured from the design eye in VR, so target
+// sizes stay the design sizes) and handed to hands.js as `setRay({x, y, pressed})`: the ray hovers
+// like a wrist, and holding the trigger or pinch arms the target and selects it after HOLD_MS,
+// once per press. The active ray is the one that last pressed (else the right hand, else any).
+// No menu logic lives here or in themes.
+
+/**
+ * @typedef {Object} XrPointerHit
+ * @property {import("playcanvas").Vec3} point World point where the ray meets the menu band.
+ * @property {number} x Position on the 1600x1000 design frame (design px, as seen from the design eye).
+ * @property {number} y
+ * @property {number} depth Camera depth of the menu plane it met (metres).
+ */
+
+/**
+ * @param {Object} o
+ * @param {typeof import("playcanvas")} o.pc
+ * @param {import("playcanvas").AppBase} o.app
+ * @param {import("playcanvas").Entity} o.cam Camera entity (child of the rig).
+ * @param {ReturnType<typeof import("./hands.js").createHands>} o.hands
+ * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => XrPointerHit | null} o.rayToDesign
+ * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
+ * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
+ * @param {(restoreFlat: boolean) => void} o.onEnd Called when it ends; `restoreFlat` false when
+ *   ended with `end({ restoreFlat: false })` (the host takes over, for example to start gameplay in VR).
+ */
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
+  const xr = app.xr;
+  const supported = Boolean(xr?.supported);
+  let available = supported && xr.isAvailable(pc.XRTYPE_VR);
+  /** @type {import("playcanvas").XrInputSource | null} */
+  let primary = null;
+  /** @type {XrPointerHit | null} */
+  let hit = null;
+  let selects = 0;
+  let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
+  let space = pc.XRSPACE_LOCALFLOOR;
+  const listeners = new Set();
+  let restoreFlat = true;     // false while ending with end({ restoreFlat: false })
+  let flatPending = false;    // the flat view was not restored after such an end
+  /** @type {(() => void)[]} */
+  let afterSelect = [];       // run inside the next XR "select" event (see runAfterSelect)
+  const emit = () => { for (const fn of listeners) fn(); };
+
+  /** @param {string} type @param {boolean} ok */
+  const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
+  const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
+  const onXrEnd = () => {
+    presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
+    flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
+  };
+  // WebXR "select" (trigger or pinch released) is a user activation on Quest: work queued with
+  // runAfterSelect runs here, so it may start another XR session or play audio.
+  const onSelect = () => { const fns = afterSelect; afterSelect = []; for (const fn of fns) fn(); };
+  /** @param {import("playcanvas").XrInputSource} src */
+  const onSelectStart = (src) => { primary = src; selects++; };
+  /** @param {import("playcanvas").XrInputSource} src */
+  const onRemove = (src) => { if (primary === src) primary = null; };
+  // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
+  // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
+  // fingers, so it swings away from the target as the pinch closes).
+  /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3}>} */
+  const rays = new Map();
+  const lp = new pc.Vec3(), lq = new pc.Quat();
+  /** @param {XRFrame} frame */
+  const onXrUpdate = (frame) => {
+    const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
+    if (!space) return;
+    const m = rig.getWorldTransform();
+    for (const s of xr.input.inputSources) {
+      const pose = frame.getPose(s.inputSource.targetRaySpace, space);
+      if (!pose) { rays.delete(s); continue; }
+      const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3() };
+      const { position: p, orientation: q } = pose.transform;
+      m.transformPoint(lp.set(p.x, p.y, p.z), r.o);
+      lq.set(q.x, q.y, q.z, q.w).transformVector(r.d.set(0, 0, -1), r.d);
+      m.transformVector(r.d, r.d).normalize();
+      rays.set(s, r);
+    }
+  };
+  if (supported) {
+    xr.on("update", onXrUpdate);
+    xr.on("available", onAvailable);
+    xr.on("start", onXrStart);
+    xr.on("end", onXrEnd);
+    xr.input.on("selectstart", onSelectStart);
+    xr.input.on("select", onSelect);
+    xr.input.on("remove", onRemove);
+  }
+
+  const far = new pc.Vec3();
+  const ON = new pc.Color(1, 1, 1), OFF = new pc.Color(0.75, 0.82, 0.88);
+
+  /** Per frame while presenting: pick the active ray, map it onto the design frame, draw the rays. */
+  function update() {
+    hit = null;
+    if (!presenting) return;
+    const sources = xr.input.inputSources.filter((s) => s.targetRayMode === "tracked-pointer");
+    const src = primary && sources.includes(primary) ? primary
+      : (sources.find((s) => s.handedness === "right") ?? sources[0] ?? null);
+    for (const s of sources) {
+      const ray = rays.get(s);
+      if (!ray) continue;
+      const { o, d } = ray;
+      if (s === src) {
+        hit = rayToDesign(o, d);
+        hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: false });
+      }
+      far.copy(d).mulScalar(s === src && hit ? hit.point.distance(o) : o.distance(cam.getPosition()) * 4).add(o);
+      app.drawLine(o, far, s === src ? ON : OFF, false);
+    }
+    if (!src) hands.setRay(null);
+  }
+
+  return {
+    /** Whether WebXR is present at all (secure context and a WebXR browser). */
+    get supported() { return supported; },
+    /** Whether an immersive VR session can start (a headset is available). */
+    get available() { return available; },
+    /** The reference space type of the running (or last) session: "local-floor" or "local". */
+    get space() { return space; },
+    /** Whether a VR session is presenting. */
+    get active() { return presenting; },
+    /** Where the active ray meets the menu band this frame, or null. */
+    get hit() { return hit; },
+    /** How many trigger or pinch presses started (probe hook). */
+    get selects() { return selects; },
+    update,
+    /**
+     * Enters VR. Call from a user gesture (a button click).
+     * @returns {Promise<void>}
+     */
+    enter() {
+      return new Promise((ok, fail) => {
+        if (!available) { fail(new Error("immersive VR is not available here")); return; }
+        const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
+        /** @param {string} type @param {(err: Error) => void} onErr */
+        const start = (type, onErr) => {
+          space = type;
+          camera.startXr(pc.XRTYPE_VR, type, { callback: (/** @type {Error | null} */ err) => (err ? onErr(err) : ok()) });
+        };
+        // a real floor first; "local" (head at the design eye) where the browser refuses it
+        start(pc.XRSPACE_LOCALFLOOR, () => start(pc.XRSPACE_LOCAL, fail));
+      });
+    },
+    /** Leaves VR and returns to the flat design view. @returns {Promise<void>} */
+    exit() { return this.end(); },
+    /**
+     * Ends the VR session. With `restoreFlat: false` the camera is not switched back to the flat
+     * design view (the host takes over, for example gameplay starting its own VR session); a later
+     * `end()` (or `exit()`) restores it. Calling it while not presenting with restoreFlat true
+     * restores a view left unrestored.
+     * @param {{restoreFlat?: boolean}} [options]
+     * @returns {Promise<void>}
+     */
+    end({ restoreFlat: restore = true } = {}) {
+      return new Promise((ok) => {
+        if (!presenting) {
+          if (restore && flatPending) { flatPending = false; onEnd(true); emit(); }
+          ok(); return;
+        }
+        restoreFlat = restore;
+        xr.end(() => ok());
+      });
+    },
+    /**
+     * Runs fn inside the next WebXR "select" event while presenting (the trigger or pinch is
+     * released: a user activation, so fn may request a new XR session), else right away.
+     * Pending calls are dropped if the session ends first.
+     * @param {() => void} fn
+     */
+    runAfterSelect(fn) { if (presenting) afterSelect.push(fn); else fn(); },
+    /** @param {() => void} fn Called when availability or presenting changes. */
+    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    destroy() {
+      afterSelect = [];
+      if (presenting) xr.end();
+      if (supported) {
+        xr.off("update", onXrUpdate);
+        xr.off("available", onAvailable);
+        xr.off("start", onXrStart);
+        xr.off("end", onXrEnd);
+        xr.input.off("selectstart", onSelectStart);
+        xr.input.off("select", onSelect);
+        xr.input.off("remove", onRemove);
+      }
+      listeners.clear();
+    }
+  };
+}
+
+/**
+ * An "Enter VR" DOM button for a menu. Shown only where immersive VR is available; it toggles
+ * to "Exit VR" while presenting. Removed by `menu.destroy()`.
+ * @param {{xr: ReturnType<typeof createXr>, onDestroy: (fn: () => void) => void}} menu
+ * @param {HTMLElement} [parent]
+ * @returns {HTMLButtonElement}
+ */
+export function mountVrButton(menu, parent = document.body) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "aerobeat-vr-button";
+  Object.assign(button.style, {
+    position: "fixed", right: "16px", bottom: "16px", zIndex: "10", padding: "12px 20px",
+    font: "600 16px system-ui, sans-serif", color: "#0B4566", background: "rgba(255,255,255,0.9)",
+    border: "2px solid #0B4566", borderRadius: "24px", cursor: "pointer"
+  });
+  const sync = () => {
+    button.hidden = !menu.xr.available && !menu.xr.active;
+    button.textContent = menu.xr.active ? "Exit VR" : "Enter VR";
+  };
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    (menu.xr.active ? menu.xr.exit() : menu.xr.enter()).catch((err) => console.warn("VR:", err.message));
+  });
+  const off = menu.xr.onChange(sync);
+  sync();
+  parent.appendChild(button);
+  menu.onDestroy(() => { off(); button.remove(); });
+  return button;
+}
