@@ -62,3 +62,20 @@ AeroBeat menus support swappable themes. Every theme shares the same screens, ta
    - Proof: unit tests `test/menu-themes.test.js` (7 tests, in `test:unit`). `npm run check` and `npm run test:unit` pass. `node design/theme-demo/probe.mjs` against the served page passes: click, touch tap and two-wrist hold each switch theme; the picker that appears under resting wrists does not fire until left; 13 targets (12 + picker) register for each theme; one canvas and unchanged window/viewport listener counts after 5 switches; choice survives reload; unknown stored id falls back; no page errors; wrist alignment 0.00 px after switching at 1600×1000, 1715×1032, 844×390 and 390×844, DPR 1 and 2. Both theme repos' `test:align` (0.00 px) and `test:flow` still pass.
 
 Each slice ends with docs updated, work committed and pushed, and a link for Derrick.
+
+## Slice 6: 360° environments and real input (approved by Derrick 2026-11-30)
+
+Why: flat "wallpaper" themes cut off outside 16:10 and make no sense in VR. Every theme becomes a 360° place around a fixed athlete facing north.
+
+Decisions:
+- Layers by distance: sky and far world as a 360° skybox (panorama or cubemap); back and mid scenery as cards on rings at compass bearings, or baked into the skybox; near scenery (ground, water edge, grass, hero) as real geometry and shaders; motion (water, fish, balloons, bubbles) animated on top.
+- Any aspect ratio shows more or less of the same world; nothing is cropped. The menu stays in a band in front of the athlete.
+- The athlete stays fixed for now. Later polish: visiting parts of a theme per menu or during gameplay, with a smooth slide on flat screens and a fade in VR.
+- Menu logic and input (mouse, touch, webcam wrists, VR controllers/hands) live in real AeroBeat repos, never in theme code or one-off copies. Themes only supply visuals.
+- Reviews are served over HTTPS at a tailnet address Derrick can open on his Quest browser and enter VR.
+
+Order:
+1. Contract v2 "environment" slot + runtime support for any aspect ratio and WebXR (enter VR, head tracking, controller/hand ray pointers as a fourth input on the same target rules). Port helvetica-aqua as the first 360° theme. Serve for Quest review.
+2. Real webcam wrists in the review page through the existing AeroBeat CV service (not synthetic wrists).
+3. Frutiger-aero 360° pilot: a generated 360° panorama (on a Spark) plus near geometry; Derrick's concept picks become art direction rather than flat strips.
+4. Docs: update the create-a-theme guide for environments.
