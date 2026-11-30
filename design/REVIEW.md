@@ -38,12 +38,12 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 
 ## VR review page: end-to-end journey tests
 
-`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER). It runs two journeys, each in a fresh browser with an empty library.
+`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER). It runs three journeys, each in a fresh browser with an empty library.
 
-Both journeys start the same way:
+All journeys start the same way:
 
 1. Open the page.
-2. Search BeatSaver for "Bad Hatter" over the real network, pick map 1dcf4, click Download, wait until the song is selected in the library, and choose Easy. Then check that Start and Test become enabled (no camera needed). If they stay disabled, the test prints why, selects the song in the library as a person would, and checks again. Finally, choose Flow.
+2. Search BeatSaver for "Bad Hatter" over the real network, pick map 1dcf4, click Download, wait until the song is selected in the library, and choose Easy. Then check that Start and Test become enabled (no camera needed). If they stay disabled, the test prints why, selects the song in the library as a person would, and checks again. Finally, choose Flow (the hands journey picks Boxing when the map has a Boxing variant).
 
 **Visual Test in VR** (`--journey=test`):
 
@@ -59,7 +59,16 @@ Both journeys start the same way:
 6. Press B: the run pauses and the HUD shows "Paused". Press A: it resumes.
 7. Exit VR: the presentation ends and Play stays paused.
 
-By default both journeys run. The test prints PASS or FAIL for each step, then a final `ORACLE` line, and exits 1 on any failure.
+**Visual Test in VR with tracked hands** (`--journey=hands`):
+
+3. Choose Boxing in the mode radio (Bad Hatter has a Boxing variant; a map without one falls back to Flow). Click Test, then Enter VR. Switch the emulated headset to tracked hands (`primaryInputMode = 'hand'`, no controllers). Check that `xrHandSources` reports `{left: "hand", right: "hand"}`.
+4. Hold both hands in front of the shoulders. Check that the renderer's hand poses (`getXrHandPoses`, palm = middle-finger metacarpal joint) land where the emulated hand joints were placed, and that both gloves (or sabers) sit at the hands in judge space.
+5. Punch a real upcoming Boxing note with a bare hand (Flow: swing with the fingers pitched along the swing). Check for a hit judgement and a score above zero that rose with the hit. Haptics on hands do nothing.
+6. Exit VR and check that the flat view comes back.
+
+The emulated hands are placed with IWER's hand pin: the middle-finger metacarpal joint (the palm centre the renderer reads) goes to the target point, and the wrist gets the wanted rotation. `--hands-mode=flow` forces Flow in this journey to exercise the fallback; it captures no goldens.
+
+By default all three journeys run. The test prints PASS or FAIL for each step, then a final `ORACLE` line, and exits 1 on any failure.
 
 ```sh
 # Both journeys on the published page (primary target)
@@ -70,6 +79,9 @@ node scripts/e2e-vr-visual-test.mjs --journey=play
 node scripts/e2e-vr-visual-test.mjs --local
 # Local server with the pre-fix public CSP: fails at the BeatSaver search (Derrick's "Failed to fetch")
 node scripts/e2e-vr-visual-test.mjs --csp=current
+# Vite dev server on the working tree (unbuilt source, no CSP; BeatSaver is still the real network).
+# Use this when the static build in design/vr-visual-test predates the change, as it does for hand tracking.
+node scripts/e2e-vr-visual-test.mjs --dev --journey=hands
 ```
 
 Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens: all of them, or only the states listed after `=`. `--update-reason="..."` records why in that state's `history` in the manifest. `--headed` shows the browser.
@@ -77,7 +89,7 @@ Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--
 **Goldens:** they live in `design/vr-visual-test-goldens/`. `manifest.json` lists each state with its viewport, build, date and status. Every run compares each screenshot with `accepted/<state>.png` when that exists, otherwise with `candidates/<state>.png`. A pixel counts as different when a colour channel changes by more than 25 of 255. A state fails when more than 5% of pixels differ. Diff images and `metrics.json` go to `.tmp/vr-e2e/<run>/`.
 
 - `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
-- Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
+- Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. Hands journey (Boxing): `vr-hands-equipment`, `vr-hands-after-hit`; first written from the `--dev` run on the working tree. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
 
 **Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.
 
