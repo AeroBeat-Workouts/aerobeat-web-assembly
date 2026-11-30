@@ -137,7 +137,7 @@ const STATES = {
   'handoff-menu-vr': { compare: 'loose', masks: [], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
-  'handoff-playing': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
+  'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
 };
 
 async function compareImages(browser, actualPng, goldenPng, spec) {
@@ -759,7 +759,9 @@ async function journeyHandoff(J) {
   must(`${j} 7a a controller swing scores a real hit on the playlist's first map`, hit !== null, hit ? `${hit.eventId} ${hit.result} after ${attempts} attempt(s)` : `no hit in ${attempts} attempts; judgements ${JSON.stringify(after.judged.slice(-12))}`);
   step(`${j} 7b score > 0 in the XR partition (…|input:xr)`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0), JSON.stringify(after.partitions.map(partitionLabel)));
   await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
-  await sleep(500);
+  // Capture paused (B): a playing frame depends on where the song's notes happen to be.
+  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 1)); await sleep(250);
+  await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0)); await sleep(600);
   await shot('handoff-playing');
 
   // 8. Exit VR (the game's button element; see the Test journey for why): Play pauses and the menu
