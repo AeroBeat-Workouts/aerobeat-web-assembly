@@ -737,7 +737,7 @@ Chromium validation covers direct embedding, exact parent sizing, stable surface
 
 The code is [MIT](LICENSE), Copyright (c) 2026 Gambit Games LLC.
 
-Art made for AeroBeat (gameplay models, favicon, design mockups and renders) is [CC BY-NC 4.0](LICENSE-ASSETS.md); that file lists the folders it covers and the ones it does not.
+Art made for AeroBeat in this repo is [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), Copyright (c) 2026 Gambit Games LLC: the gameplay models in `assets/gameplay/`, the favicon in `assets/favicon/`, and the AeroBeat-made mockups, renders and screenshots in `design/`. The photospheres in `assets/environments/` were bought by AeroBeat; this license does not pass them on to anyone else.
 
 Third-party files keep their own licenses:
 
