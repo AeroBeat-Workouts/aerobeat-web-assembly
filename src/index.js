@@ -2340,6 +2340,7 @@ export class AeroGame extends HTMLElement {
         onEnd: () => {
           if (this.xrPresentation === presentation) this.xrPresentation = null;
           this.xrEquipment = null; this.xrHudKey = "";
+          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
           if (ended && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
@@ -2351,6 +2352,7 @@ export class AeroGame extends HTMLElement {
           this.measureContainer(); this.syncVrButton();
         }
       });
+      this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: true } }));
       // The window loop yields to the XR session; frameTimer keeps meaning "gameplay frames are running".
       const loop = this.frameLoop; this.frameLoop = null; loop?.stop(); this.frameTimer = windowLoopActive ? 1 : 0;
     } catch (error) { if (this.xrPresentation === presentation) { this.xrPresentation = null; this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; } throw error; }
