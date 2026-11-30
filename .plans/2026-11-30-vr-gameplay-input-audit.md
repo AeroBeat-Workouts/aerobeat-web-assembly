@@ -391,3 +391,23 @@ The VR rules apply only to runs started with `input: "xr"`. Webcam scoring is un
   - Inside VR it imports the playlist's first BeatSaver map with an in-world "Loading song" panel, then runs camera-free Play.
 - Derrick has not yet decided whether the menu goes into the live game, so slice 6 ships as a review page only: `design/vr-menu-handoff/`, with an E2E journey. A worker is building both.
 - Open risk: the Quest may refuse the second `requestSession` if user activation does not carry over. That can only be checked on the headset.
+
+## Final status (2026-11-30, VR Task Lead)
+
+Slices 0–6 and Derrick's first Quest playtest fixes are delivered. Everything so far is verified on an emulated Quest; Derrick's real headset is the next check.
+
+Playtest fixes:
+- Sabers are Beat Saber length: the tip sits about 1 m from the grip.
+- In-VR exit: on the pause panel, B / Y leaves VR.
+- Frame rate: scoring per frame dropped from p95 137 ms to 3.4 ms on the deterministic benchmark. Rendering in VR uses foveation, a 72 Hz target and no shadows.
+
+End-to-end test: `scripts/e2e-vr-visual-test.mjs` covers the test, play, hands and handoff journeys.
+- 91/91 passed against the public URL at 5235cdb.
+- 91/91 passed locally.
+
+Performance gate: `npm run perf:vr-judge` fails if scoring takes more than 8 ms per frame (p95).
+
+Open:
+- Derrick's approval of the 16 golden candidates.
+- Real-Quest frame rate and real-Quest user activation for the handoff.
+- The menu Lead's remaining "selectend" error in the menu code.
