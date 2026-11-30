@@ -16,6 +16,7 @@ node theme-demo/mediapipe-assets.mjs >/dev/null
 "$AWS" "${P[@]}" s3 sync theme-demo "$B/theme-demo" --delete --cache-control no-cache --exclude "*-shots/*" --exclude "*probe*.mjs" --exclude "mediapipe-assets.mjs" --exclude "review-e2e.mjs" --exclude "goldens/*" --exclude ".e2e-cache/*" --exclude ".gitignore"
 "$AWS" "${P[@]}" s3 sync hand-ui/assets "$B/hand-ui/assets" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 sync vr-visual-test "$B/vr-visual-test" --delete --cache-control no-cache
+for c in aqua-surroundings frutiger-aero-panels; do "$AWS" "${P[@]}" s3 sync "theme-concepts/$c" "$B/theme-concepts/$c" --delete --cache-control no-cache --exclude "shots.mjs" --exclude "sheets.py" --exclude "reference/*.mp4"; done
 "$AWS" "${P[@]}" s3 cp index.html "$B/index.html" --cache-control no-cache
 
 # S3 guesses these content types wrong; wasm streaming refuses the wrong type.
