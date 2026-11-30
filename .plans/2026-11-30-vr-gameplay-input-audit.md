@@ -326,3 +326,27 @@ To use it on the Quest: Music → BeatSaver → import a song → Test → Enter
 - The DOM HUD is invisible in VR.
 - No real-headset run yet. Quest performance has not been measured.
 - Controller loss shows no equipment. Scoring keeps the last valid pair, as webcam freeze does.
+
+## Slice 3 status (2026-11-30, VR Task Lead): camera-free Play in VR, done in the emulator
+
+Commits:
+- contracts `e361c9b`
+- gameplay `79c03ea` and `2fe98aa`
+- renderer `c1d3d85` (HUD) and `b43e90b` (buttons)
+- assembly `9907a5d`, plus the review page rebuild `3663ae9`
+
+What landed:
+- **Start request.** An optional `input: "xr"` field (contracts). Gameplay exempts XR runs from the camera lease and adds `|input:xr` to their score partition key, so XR scores never mix with webcam scores. Webcam Play is unchanged.
+- **Play in VR button.** It sits in the menu under Start and Test. It enters VR, then starts Play with an audio-only lease: no camera, no computer vision, no movement recording.
+- **Calibration.** The run stays in calibrating until a controller T-pose (`xrTposeCalibration`: arms level, at least 1 m apart, below the eyes) is held for 1 s. Then the normal countdown runs.
+- **Head as nose.** The headset becomes the "nose" anchor, so obstacles, squat and weave work.
+- **Controller loss.** Controllers missing for more than 300 ms pause the run for a fresh T-pose (`paused_tracking`).
+- **In-world HUD** (renderer `setXrHud`). It shows the T-pose prompt, the countdown numeral, score and combo, Paused and Song complete. Test shows its score.
+- **Buttons.** B or Y pauses; A or X resumes. Exiting VR mid-run pauses.
+
+Proof:
+- `scripts/validate-vr-play-browser.js` (emulated Quest 3): ORACLE PASS on every check.
+- Unit tests now number 12 XR tests, including the T-pose and head-as-nose tests. `npm run check` and `test:unit` pass.
+- The real-journey E2E (`scripts/e2e-vr-visual-test.mjs`) passes 22/22 against the rebuilt page. Its Play journey is in progress.
+
+Next: slice 4 (3D collider scoring for the saber and glove, and punch reach), behind a VR-only setting.
