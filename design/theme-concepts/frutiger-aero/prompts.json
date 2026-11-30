@@ -1,0 +1,366 @@
+{
+ "model": "FLUX.1-schnell Q5_K_S GGUF, 4 steps, guidance 0",
+ "style_suffix": "photorealistic professional photograph, bright midday sunlight from the upper left, crisp natural shadows falling to the lower right, vivid saturated clean colors, glossy fresh optimistic eco-futurist mood, real materials, high detail, sharp focus, not a cartoon, not an illustration",
+ "items": {
+  "3": {
+   "name": "Far mountains",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/3a.png",
+     "source_id": "3b_s409",
+     "round": "r1",
+     "seed": 409,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide panoramic photograph of distant tropical volcanic peaks covered in emerald rainforest, dramatic steep ridges like Kauai, light mist in the valleys, blue aerial perspective, no buildings, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "Kauai-style emerald ridges, valley mist"
+    },
+    "b": {
+     "file": "batch1/3b.png",
+     "source_id": "3c_s422",
+     "round": "r1",
+     "seed": 422,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide panoramic photograph of layered distant mountain ridges, near ridges vivid green, far ridges pale blue with a little snow on the highest peak, clean crisp air, no buildings, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "layered blue ridges, snow on far peaks"
+    },
+    "c": {
+     "file": "batch1/3c.png",
+     "source_id": "3a_s420",
+     "round": "r1",
+     "seed": 420,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide panoramic telephoto photograph of a distant range of lush green forested mountains fading into soft blue atmospheric haze, gentle peaks along the lower half of the frame, no buildings, no water, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "soft haze, gentle forested range"
+    }
+   }
+  },
+  "4": {
+   "name": "Glass city towers with ring decks",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/4a.png",
+     "source_id": "4a_s520",
+     "round": "r1",
+     "seed": 520,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide photograph of a futuristic eco city skyline of slim tall glass skyscrapers, each tower wrapped by circular white ring-shaped sky-garden decks with trees, white organic curved architecture, gleaming reflective blue-green glass, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "ring-deck towers with white lattice, palms"
+    },
+    "b": {
+     "file": "batch1/4b.png",
+     "source_id": "4a_s508",
+     "round": "r1",
+     "seed": 508,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide photograph of a futuristic eco city skyline of slim tall glass skyscrapers, each tower wrapped by circular white ring-shaped sky-garden decks with trees, white organic curved architecture, gleaming reflective blue-green glass, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "fat glass towers, stacked garden rings"
+    },
+    "c": {
+     "file": "batch1/4c.png",
+     "source_id": "4c_s510",
+     "round": "r1",
+     "seed": 510,
+     "width": 1536,
+     "height": 640,
+     "prompt": "Wide photograph of a cluster of elegant tapering white and aqua glass towers with rounded tops, horizontal circular balcony rings with hanging gardens, utopian 2000s concept architecture, against a plain clear cloudless saturated cobalt-to-cyan blue sky, nothing else in the frame",
+     "note": "stepped ring towers among palms"
+    }
+   }
+  },
+  "5": {
+   "name": "Ribbed greenhouse dome + sister dome",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/5a.png",
+     "source_id": "5d_s7801",
+     "round": "r2",
+     "seed": 7801,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: exterior three-quarter view from a low angle of a botanical glasshouse, a large ribbed glass greenhouse dome with slender white curved steel ribs and a smaller matching sister dome attached beside it, tall palm trees and tropical plants seen through clear glass, the entire building fully visible, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "ribbed dome + sister dome, real glasshouse (r2)"
+    },
+    "b": {
+     "file": "batch1/5b.png",
+     "source_id": "5a_s620",
+     "round": "r1",
+     "seed": 620,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Architectural photograph of a large ribbed glass greenhouse dome with slender white curved steel ribs, lush tropical palms and ferns visible through the clear glass, a smaller matching sister dome beside it, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "large dome + small pavilion dome"
+    },
+    "c": {
+     "file": "batch1/5c.png",
+     "source_id": "5d_s7802",
+     "round": "r2",
+     "seed": 7802,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: exterior three-quarter view from a low angle of a botanical glasshouse, a large ribbed glass greenhouse dome with slender white curved steel ribs and a smaller matching sister dome attached beside it, tall palm trees and tropical plants seen through clear glass, the entire building fully visible, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "dome with small lantern dome on top (r2)"
+    }
+   }
+  },
+  "6": {
+   "name": "Monorail bridge + train",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/6a.png",
+     "source_id": "6d_s7901",
+     "round": "r2",
+     "seed": 7901,
+     "width": 1536,
+     "height": 768,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: side view of one complete short section of an elegant white curved monorail viaduct on two slender tapered white pylons, both ends of the section ending inside the frame, a sleek glossy white monorail train with a continuous blue tinted window band riding on top, the whole train visible, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "clean side view, full span on two pylons (r2)"
+    },
+    "b": {
+     "file": "batch1/6b.png",
+     "source_id": "6b_s709",
+     "round": "r1",
+     "seed": 709,
+     "width": 1536,
+     "height": 768,
+     "prompt": "Photograph of an elegant white concrete monorail viaduct curving in a gentle S-shape on tall tapered white columns, a short rounded white and aqua glass monorail train on it, side view, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "curving viaduct, short aqua-glass train"
+    },
+    "c": {
+     "file": "batch1/6c.png",
+     "source_id": "6c_s722",
+     "round": "r1",
+     "seed": 722,
+     "width": 1536,
+     "height": 768,
+     "prompt": "Photograph of a graceful arching white monorail bridge span with organic flowing supports, a futuristic aerodynamic white train with a continuous glass window band, low side view, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "organic arch supports, long train"
+    }
+   }
+  },
+  "7": {
+   "name": "Mossy cliff + waterfall",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/7a.png",
+     "source_id": "7a_s820",
+     "round": "r1",
+     "seed": 820,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Nature photograph of a tall rocky cliff outcrop thickly covered in bright green moss and ferns, a white waterfall streaming down its face into a small pool at the base, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "mossy peak, waterfall to fern base"
+    },
+    "b": {
+     "file": "batch1/7b.png",
+     "source_id": "7a_s808",
+     "round": "r1",
+     "seed": 808,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Nature photograph of a tall rocky cliff outcrop thickly covered in bright green moss and ferns, a white waterfall streaming down its face into a small pool at the base, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "mossy boulder cliff, side waterfall"
+    },
+    "c": {
+     "file": "batch1/7c.png",
+     "source_id": "7c_s822",
+     "round": "r1",
+     "seed": 822,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Nature photograph of a steep mossy cliff with grey rock ledges, tufts of ferns and small tropical plants, a cascading multi-tier waterfall, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "overhanging ledges, tropical plants"
+    }
+   }
+  },
+  "12": {
+   "name": "Terrarium contents",
+   "batch": 1,
+   "variants": {
+    "a": {
+     "file": "batch1/12a.png",
+     "source_id": "12a_s1308",
+     "round": "r1",
+     "seed": 1308,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Product photograph, eye level three-quarter view: a lush bushy cluster of bright green fern fronds and small leafy plants rising from a hilly mound of thick green moss, the mound fills a low glossy white ceramic ring resting on a round moss cushion, no glass, no jar, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "fern fountain on moss mound, white bowl"
+    },
+    "b": {
+     "file": "batch1/12b.png",
+     "source_id": "12b_s1321",
+     "round": "r1",
+     "seed": 1321,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Product photograph slightly from above: a miniature moss garden with feathery ferns, tiny round-leaved seedlings and a small mossy stone, growing from rolling cushion moss inside a smooth glossy white ceramic ring, no glass, no container walls, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "moss garden, stones, seedlings (top view)"
+    },
+    "c": {
+     "file": "batch1/12c.png",
+     "source_id": "12c_s1322",
+     "round": "r1",
+     "seed": 1322,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Product photograph side view: a dome of velvety cushion moss topped with a fountain of fresh maidenhair and sword ferns, set in a thick glossy white ceramic ring like a donut, no glass dome, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "velvet moss dome, fern sprigs"
+    }
+   }
+  },
+  "9": {
+   "name": "Hot-air balloons",
+   "batch": 2,
+   "variants": {
+    "a": {
+     "file": "batch2/9a.png",
+     "source_id": "9e_s8203",
+     "round": "r2",
+     "seed": 8203,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: a real hot air balloon, turquoise and white nylon envelope with stitched seams and a soft sheen, small woven wicker basket, slightly from below, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "cream/teal nylon envelope, real basket (r2)"
+    },
+    "b": {
+     "file": "batch2/9b.png",
+     "source_id": "9f_s8208",
+     "round": "r2",
+     "seed": 8208,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: two real hot air balloons floating together, one cobalt blue and white, one lime green and white, nylon fabric with seams and wrinkles, wicker baskets with ropes, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "blue + lime pair, ropes visible (r2)"
+    },
+    "c": {
+     "file": "batch2/9c.png",
+     "source_id": "9f_s8206",
+     "round": "r2",
+     "seed": 8206,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: two real hot air balloons floating together, one cobalt blue and white, one lime green and white, nylon fabric with seams and wrinkles, wicker baskets with ropes, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "white/blue pair, chevron pattern (r2)"
+    }
+   }
+  },
+  "10": {
+   "name": "Foreground leaves (dewy, framing)",
+   "batch": 2,
+   "variants": {
+    "a": {
+     "file": "batch2/10a.png",
+     "source_id": "10a_s1108",
+     "round": "r1",
+     "seed": 1108,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Macro photograph of a spray of glossy bright green tropical leaves on a thin stem, covered in sparkling dew drops, translucent backlit edges, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "backlit dewy leaf spray"
+    },
+    "b": {
+     "file": "batch2/10b.png",
+     "source_id": "10c_s1122",
+     "round": "r1",
+     "seed": 1122,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Macro photograph of an arching fresh green fern frond and a few broad leaves with dew droplets, hanging branch shape for framing a picture corner, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "hanging fern branches for a corner"
+    },
+    "c": {
+     "file": "batch2/10c.png",
+     "source_id": "10b_s1109",
+     "round": "r1",
+     "seed": 1109,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Macro photograph of a single large glossy monstera leaf with water droplets beading on its surface, vivid green, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "glossy broad leaf with droplets"
+    }
+   }
+  },
+  "11": {
+   "name": "Meadow grass / daisy clumps",
+   "batch": 2,
+   "variants": {
+    "a": {
+     "file": "batch2/11a.png",
+     "source_id": "11b_s1221",
+     "round": "r1",
+     "seed": 1221,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Photograph of a tuft of tall bright green grass blades with a few white daisies and a tiny clover patch at the base, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "tall grass tuft, daisies, clover"
+    },
+    "b": {
+     "file": "batch2/11b.png",
+     "source_id": "11a_s1208",
+     "round": "r1",
+     "seed": 1208,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Photograph of a small clump of fresh lush green meadow grass with several white daisies with yellow centers, side view at ground level, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "round grass clump, big daisies"
+    },
+    "c": {
+     "file": "batch2/11c.png",
+     "source_id": "11b_s1209",
+     "round": "r1",
+     "seed": 1209,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Photograph of a tuft of tall bright green grass blades with a few white daisies and a tiny clover patch at the base, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "sparse tuft, small daisies"
+    }
+   }
+  },
+  "18": {
+   "name": "Small lagoon fish",
+   "batch": 2,
+   "variants": {
+    "a": {
+     "file": "batch2/18a.png",
+     "source_id": "18e_s9104",
+     "round": "r2",
+     "seed": 9104,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: scientific specimen studio photograph of a real small silvery baitfish with a turquoise lateral stripe and natural reflective scales, translucent fins, side view, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "silver baitfish, turquoise stripe (r2)"
+    },
+    "b": {
+     "file": "batch2/18b.png",
+     "source_id": "18f_s9108",
+     "round": "r2",
+     "seed": 9108,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: studio photograph of three real small silvery cyan chromis fish swimming together, natural scales and translucent fins, side view, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "three silver-cyan chromis (r2)"
+    },
+    "c": {
+     "file": "batch2/18c.png",
+     "source_id": "18d_s9100",
+     "round": "r2",
+     "seed": 9100,
+     "width": 1024,
+     "height": 1024,
+     "prompt": "Real DSLR photograph, not a 3D render, not CGI: scientific specimen studio photograph of a real small blue-green chromis fish (Chromis viridis), natural iridescent scales, translucent fins, side view, isolated single subject centered on a plain pure white seamless background, the whole object fully visible with margin around it, nothing cropped",
+     "note": "iridescent blue-green chromis (r2)"
+    }
+   }
+  }
+ }
+}
