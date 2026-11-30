@@ -89,7 +89,6 @@ test/
 **/*.png
 **/*.yaml
 **/*.yml
-design/
 
 # Design explorations, style comps and theme review copies: reviewed in place, never shipped.
 design/
