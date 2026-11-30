@@ -31,7 +31,8 @@ const ORDER = { ripple: 10, refl: 15, rec: 30, ring: 40, dome: 50, bubble: 60, d
 const SECONDARY = [{ spec: DOME_L, order: ORDER.dome }, { spec: DOME_R, order: ORDER.dome + 2 }, { spec: DOME_L, order: ORDER.dome }];
 
 // Theme-wide state, created in load().
-const S = { allMats: [], skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uCamPos: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
+let fontsReady = null;
+const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uCamPos: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
 
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
   const { pc } = ctx;
@@ -46,7 +47,6 @@ function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = 
   if (S.skyTex) { m.setParameter('uSky', S.skyTex); m.setParameter('uSkyLo', S.skyLoTex); }
   for (const [k, v] of Object.entries(params)) m.setParameter(k, v);
   m.update();
-  S.allMats.push(m);
   return m;
 }
 
@@ -249,20 +249,20 @@ export const helveticaAqua = {
 
   async load(ctx) {
     const { pc, device } = ctx;
+    // A theme can be loaded again into a new menu (runtime theme switching): start clean.
+    S.skyTex = null; S.skyLoTex = null; S.rippleNext = 0; S.dropNext = 0;
     S.uTime = device.scope.resolve('uTime');
     S.uCamPos = device.scope.resolve('uCamPos');
     S.tmp = new pc.Vec3();
-    const [skyImg] = await Promise.all([
-      ctx.loadImage(asset('assets/sky-kloofendal48-upper.jpg')),
-      (async () => {
-        for (const [file, weight] of [['texgyreheros-regular.otf', '400'], ['texgyreheros-bold.otf', '700']]) {
-          const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
-          const f = new FontFace(FONT, buf, { weight });
-          await f.load();
-          document.fonts.add(f);
-        }
-      })(),
-    ]);
+    fontsReady ??= (async () => {   // once per page, however many menus load this theme
+      for (const [file, weight] of [['texgyreheros-regular.otf', '400'], ['texgyreheros-bold.otf', '700']]) {
+        const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
+        const f = new FontFace(FONT, buf, { weight });
+        await f.load();
+        document.fonts.add(f);
+      }
+    })().catch((e) => { fontsReady = null; throw e; });
+    const [skyImg] = await Promise.all([ctx.loadImage(asset('assets/sky-kloofendal48-upper.jpg')), fontsReady]);
     S.skyTex = ctx.texture(skyImg, { repeat: true, mips: false });
     S.noiseTex = makeNoiseTexture(pc, device);
     S.skyLoTex = ctx.texture(makeCanvas(512, 128, (c2) => c2.drawImage(skyImg, 0, 0, 512, 128), 1), { repeat: true, mips: false });

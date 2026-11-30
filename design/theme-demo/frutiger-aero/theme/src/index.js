@@ -45,6 +45,8 @@ const S = { SH: null, noiseTex: null, uTime: null, uCamPos: null, SPHERE: null, 
   RIGHT: null, UP: null, FWD: null, stars: [], starNext: 0, ripples: [], rippleNext: 0,
   decor: { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null }, tmp: null, tmpV: null, tmpW: null };
 
+let fontsReady = null;
+
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
   const { pc } = ctx;
   const m = new pc.ShaderMaterial({ uniqueName: 'fa-' + name, vertexGLSL: S.SH.VS, fragmentGLSL: fs,
@@ -396,6 +398,9 @@ export const frutigerAero = {
 
   async load(ctx) {
     const { pc, device } = ctx;
+    // A theme can be loaded again into a new menu (runtime theme switching): start clean.
+    S.decor = { clouds: [], balloons: [], fish: [], bgBubbles: [], train: null };
+    S.starNext = 0; S.rippleNext = 0;
     const rot = ctx.cameraRotation;
     S.FWD = rot.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
     S.RIGHT = rot.transformVector(new pc.Vec3(1, 0, 0), new pc.Vec3());
@@ -421,12 +426,15 @@ export const frutigerAero = {
       e.enabled = false;
       return { e, m, age: 1, life: 1, r0: 0, r1: 0, s: 1, w: 0.05 };
     });
-    for (const [file, weight] of [['selawk.woff2', '400'], ['selawksb.woff2', '600'], ['selawkb.woff2', '700']]) {
-      const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
-      const f = new FontFace(FONT, buf, { weight });
-      await f.load();
-      document.fonts.add(f);
-    }
+    fontsReady ??= (async () => {   // once per page, however many menus load this theme
+      for (const [file, weight] of [['selawk.woff2', '400'], ['selawksb.woff2', '600'], ['selawkb.woff2', '700']]) {
+        const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
+        const f = new FontFace(FONT, buf, { weight });
+        await f.load();
+        document.fonts.add(f);
+      }
+    })().catch((e) => { fontsReady = null; throw e; });
+    await fontsReady;
   },
 
   /** The scenery plates, plus one camera-pinned quad that draws sky, lagoon and meadow. */

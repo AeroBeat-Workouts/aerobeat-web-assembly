@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat menu: choose a theme</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#6C9CC8}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}</style>
+<!-- Loads only files inside design/. The shared runtime and contract come from the helvetica-aqua
+     review copy (both review copies carry identical copies; regenerate both with the theme repos'
+     tools/review-copy.mjs). Each theme loads from its own review copy. -->
+<meta name="aerobeat-covers" content="../hand-ui/assets/">
+<script type="importmap">
+{ "imports": {
+  "playcanvas": "./helvetica-aqua/lib/playcanvas.min.mjs",
+  "@aerobeat/web-contracts/menu-theme-contracts": "./helvetica-aqua/lib/contracts/menu-theme-contracts.js",
+  "@aerobeat/menu": "./helvetica-aqua/lib/menu/index.js",
+  "@aerobeat/theme-helvetica-aqua": "./helvetica-aqua/theme/src/index.js",
+  "@aerobeat/theme-frutiger-aero": "./frutiger-aero/theme/src/index.js"
+} }
+</script>
+</head>
+<body>
+<script src="../hand-ui/assets/data.js"></script>
+<script type="module" src="./theme-demo.js"></script>
+</body>
+</html>

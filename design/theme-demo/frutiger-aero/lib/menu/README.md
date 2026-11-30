@@ -29,4 +29,4 @@ menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
 ```
 
-A running example and the behaviour probes (alignment, flow, capture) live in the theme repo `aerobeat-theme-helvetica-aqua` (`demo/`, `tools/`). Review copy: `design/theme-demo/helvetica-aqua/`.
+Two themes run on it unchanged: `aerobeat-theme-helvetica-aqua` and `aerobeat-theme-frutiger-aero`. Each theme repo has a running example and the behaviour probes (alignment, flow, capture) in `demo/` and `tools/`. Review copies: `design/theme-demo/helvetica-aqua/` and `design/theme-demo/frutiger-aero/`.
