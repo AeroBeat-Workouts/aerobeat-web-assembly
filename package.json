@@ -8,7 +8,8 @@
     "./iframe-bridge": "./src/iframe-bridge.js",
     "./media-lease": "./src/media-lease-coordinator.js",
     "./service-graph": "./src/service-graph.js",
-    "./menu": "./src/menu/index.js"
+    "./menu": "./src/menu/index.js",
+    "./menu/webcam": "./src/menu/webcam.js"
   },
   "scripts": {
     "check": "npm run check:jsdoc && npm run check:imports && npm run check:components && npm run check:console && npm run check:docs",
