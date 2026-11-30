@@ -17,10 +17,11 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - content textures, drawn by the theme's `art` functions.
 - `themes.js`: the theme registry and runtime theme switching (see [Choosing a theme](#choosing-a-theme)).
 - `hands.js`: the target rules for every input (moved from `design/style-comps/_shared/hands.mjs`; the comps keep their copy):
-  - **wrists** (mouse for now): two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. The mouse simulates both wrists until pose tracking drives `setPointer`;
+  - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
   - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
   - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
 - `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
+- `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
 
 ## Why here
@@ -56,6 +57,24 @@ menu.destroy();       // removes every listener, destroys the app and releases t
 The theme repo's `npm run test:xr` (`tools/xr.mjs`) proves this on an emulated Quest 3 (IWER, injected test-only): enter VR, look behind and up and down, controller hover and hold, Play fires once on a long hold, hand pinch, and exit.
 
 After `destroy()` the canvas cannot be reused (its WebGL context is released). Start the next menu on a fresh canvas; `createThemeSwitcher` does that for you.
+
+## Webcam wrists
+
+`webcam.js` connects the game's own camera and pose code to `hands.js`. It adds no CV code:
+
+1. `getUserMedia` with the game's `defaultLiveCameraConstraints` (`@aerobeat/web-video`).
+2. `createLockedVideoFrameSource` and `createLockedProductionCvService` (`src/production-cv-service.js`): the same 15 fps service the game runs, with the MediaPipe worker pose adapter (`@aerobeat/web-vendor-mediapipe`, CPU-WASM, Pose Landmarker Lite) and the locked thresholds from `production-cv-profile.js`.
+3. Each new pose's `left_wrist` and `right_wrist` (confidence 0.5 or more) are mapped onto the canvas with `markerCoverPosition` (`phone-cv-marker-window.js`): the camera picture is cover-fitted to the canvas and mirrored, so the athlete's left hand is on the screen's left.
+4. `hands.setWrists([left, right])`: two independent 56 px wrist discs on the same rules as the mouse wrists. A wrist that is not seen is null. If no new pose arrives for 500 ms, both wrists disappear instead of freezing.
+
+```js
+import { mountCameraButton } from '@aerobeat/web-assembly/menu/webcam';
+mountCameraButton(menu, { modelUrl, wasmRootUrl, tasksVisionScriptUrl });  // "Use camera" + mirrored corner preview
+```
+
+The MediaPipe files must come from the page's own origin (the worker refuses others). Clicks and taps still select while the camera is on. The review page `design/theme-demo/aqua-360` has the button. `design/theme-demo/aqua-360-camera-probe.mjs` proves it with a fake webcam that plays a recorded athlete.
+
+This maps the whole camera picture onto the screen, like the attract-flow prototype. The calibrated T-pose reach box is a later step.
 
 ## Choosing a theme
 
