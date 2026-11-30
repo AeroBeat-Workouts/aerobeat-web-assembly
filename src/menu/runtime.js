@@ -67,7 +67,7 @@ function detectSoftware() {
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
  * @param {number} [options.xrMenuDistance] In VR, how far away the menu band is, in metres (default 1.75). The
- *   viewer is scaled up around the design eye so the median target sits this far away; each eye keeps the screen
+ *   viewer is scaled up around the design eye so the hero (the centre object) sits this far away; each eye keeps the screen
  *   layout's angles, so target sizes and the ray rules match the screen. 0 keeps the world at true scale.
  */
 export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, xrMenuDistance = 1.75 }) {
@@ -95,6 +95,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
 
   // The rig is the athlete: fixed at the design eye. The camera is its child: pitched to the design
   // view on screens, driven by head tracking in VR.
+  /** @type {ReturnType<typeof createXr> | null} */
+  let xr = null;           // WebXR, created once targets exist (see below)
   const rig = new pc.Entity("athlete");
   rig.setPosition(CAM_POS);
   app.root.addChild(rig);
@@ -110,7 +112,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   // Keep the whole design frame visible at any aspect ratio, and follow window resizes
   // and phone rotation (PlayCanvas does not resize the canvas on its own).
   function fitView() {
-    if (app.xr?.active) return;
+    if (xr?.active) return;
     app.resizeCanvas();
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     const aspect = w / Math.max(1, h);
@@ -317,7 +319,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // Hit areas are measured with the scene camera on screens (wrist alignment 0 px) and with the
   // fixed design camera in VR, where the scene camera follows the head.
   const hands = createHands(pc, app, cam, {
-    project: (p, out) => (app.xr?.active ? designProject(p, out) : camera.worldToScreen(p, out))
+    project: (p, out) => (xr?.active ? designProject(p, out) : camera.worldToScreen(p, out))
   });
   /** @type {({x: number, y: number} | null)[]} */
   let wrists = [null, null];
@@ -485,7 +487,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     sky?.setPosition(ctx.headPosition);
     if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
-    xr.update();
+    xr?.update();
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
@@ -577,7 +579,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeWrists(dt) {
-    if (app.xr?.active) { placeRayCursor(dt); return; }
+    if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
     const tanNow = Math.tan(camera.fov / 2 * DEG);                       // follows fitView on narrow screens
@@ -602,7 +604,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeRayCursor(dt) {
-    const hit = xr.hit;
+    const hit = xr?.hit;
     marks[1].entity.enabled = false;
     const mk = marks[0];
     if (!hit || !wrists[0]) { mk.entity.enabled = false; return; }
@@ -655,12 +657,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     designProject(point, rayS);
     return { point, x: rayS.x, y: rayS.y, depth };
   }
-  const xr = createXr({
-    pc, app, cam, hands, rayToDesign,
-    // PlayCanvas applies the rig's position and rotation to rays but not its scale.
-    rayOrigin: (o, out) => out.sub2(o, CAM_POS).mulScalar(rigScale).add(CAM_POS),
+  xr = createXr({
+    pc, app, cam, rig, hands, rayToDesign,
     onStart: () => {
-      rigScale = xrMenuDistance > 0 && targetDepths.length ? targetDepths[targetDepths.length >> 1] / xrMenuDistance : 1;
+      // the hero (centre object of every screen) stands xrMenuDistance away
+      rigScale = xrMenuDistance > 0 ? hero.base.distance(CAM_POS) / xrMenuDistance : 1;
       rig.setLocalScale(rigScale, rigScale, rigScale);
       sky?.setLocalScale(SKY_RADIUS * rigScale, SKY_RADIUS * rigScale, SKY_RADIUS * rigScale);
       ctx.xr = true;
@@ -827,7 +828,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      xr.destroy();
+      xr?.destroy();
       for (const fn of onDestroy.splice(0)) fn();
       removeEventListener("resize", fitView);
       removeEventListener("orientationchange", onOrientation);

@@ -30,11 +30,11 @@
  * @param {import("playcanvas").Entity} o.cam Camera entity (child of the rig).
  * @param {ReturnType<typeof import("./hands.js").createHands>} o.hands
  * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => XrPointerHit | null} o.rayToDesign
- * @param {(o: import("playcanvas").Vec3, out: import("playcanvas").Vec3) => import("playcanvas").Vec3} o.rayOrigin Corrects a ray origin for the rig scale.
+ * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
  * @param {() => void} o.onStart Called when a session starts.
  * @param {() => void} o.onEnd Called when it ends.
  */
-export function createXr({ pc, app, cam, hands, rayToDesign, rayOrigin, onStart, onEnd }) {
+export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
   const xr = app.xr;
   const supported = Boolean(xr?.supported);
   let available = supported && xr.isAvailable(pc.XRTYPE_VR);
@@ -43,18 +43,42 @@ export function createXr({ pc, app, cam, hands, rayToDesign, rayOrigin, onStart,
   /** @type {XrPointerHit | null} */
   let hit = null;
   let selects = 0;
+  let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
   const listeners = new Set();
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
   const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
-  const onXrStart = () => { primary = null; onStart(); emit(); };
-  const onXrEnd = () => { primary = null; hit = null; hands.setRay(null); onEnd(); emit(); };
+  const onXrStart = () => { presenting = true; primary = null; onStart(); emit(); };
+  const onXrEnd = () => { presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); onEnd(); emit(); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => { primary = src; selects++; };
   /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { if (primary === src) primary = null; };
+  // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
+  // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
+  // fingers, so it swings away from the target as the pinch closes).
+  /** @type {Map<unknown, {o: import("playcanvas").Vec3, d: import("playcanvas").Vec3}>} */
+  const rays = new Map();
+  const lp = new pc.Vec3(), lq = new pc.Quat();
+  /** @param {XRFrame} frame */
+  const onXrUpdate = (frame) => {
+    const space = /** @type {{_referenceSpace?: XRReferenceSpace}} */ (/** @type {unknown} */ (xr))._referenceSpace;
+    if (!space) return;
+    const m = rig.getWorldTransform();
+    for (const s of xr.input.inputSources) {
+      const pose = frame.getPose(s.inputSource.targetRaySpace, space);
+      if (!pose) { rays.delete(s); continue; }
+      const r = rays.get(s) ?? { o: new pc.Vec3(), d: new pc.Vec3() };
+      const { position: p, orientation: q } = pose.transform;
+      m.transformPoint(lp.set(p.x, p.y, p.z), r.o);
+      lq.set(q.x, q.y, q.z, q.w).transformVector(r.d.set(0, 0, -1), r.d);
+      m.transformVector(r.d, r.d).normalize();
+      rays.set(s, r);
+    }
+  };
   if (supported) {
+    xr.on("update", onXrUpdate);
     xr.on("available", onAvailable);
     xr.on("start", onXrStart);
     xr.on("end", onXrEnd);
@@ -62,18 +86,20 @@ export function createXr({ pc, app, cam, hands, rayToDesign, rayOrigin, onStart,
     xr.input.on("remove", onRemove);
   }
 
-  const far = new pc.Vec3(), org = new pc.Vec3();
+  const far = new pc.Vec3();
   const ON = new pc.Color(1, 1, 1), OFF = new pc.Color(0.75, 0.82, 0.88);
 
   /** Per frame while presenting: pick the active ray, map it onto the design frame, draw the rays. */
   function update() {
     hit = null;
-    if (!xr?.active) return;
+    if (!presenting) return;
     const sources = xr.input.inputSources.filter((s) => s.targetRayMode === "tracked-pointer");
     const src = primary && sources.includes(primary) ? primary
       : (sources.find((s) => s.handedness === "right") ?? sources[0] ?? null);
     for (const s of sources) {
-      const o = rayOrigin(s.getOrigin(), org), d = s.getDirection();
+      const ray = rays.get(s);
+      if (!ray) continue;
+      const { o, d } = ray;
       if (s === src) {
         hit = rayToDesign(o, d);
         hands.setRay(hit ? { x: hit.x, y: hit.y, pressed: s.selecting } : { x: -1e5, y: -1e5, pressed: false });
@@ -90,7 +116,7 @@ export function createXr({ pc, app, cam, hands, rayToDesign, rayOrigin, onStart,
     /** Whether an immersive VR session can start (a headset is available). */
     get available() { return available; },
     /** Whether a VR session is presenting. */
-    get active() { return Boolean(xr?.active); },
+    get active() { return presenting; },
     /** Where the active ray meets the menu band this frame, or null. */
     get hit() { return hit; },
     /** How many trigger or pinch presses started (probe hook). */
@@ -110,13 +136,14 @@ export function createXr({ pc, app, cam, hands, rayToDesign, rayOrigin, onStart,
     },
     /** Leaves VR. @returns {Promise<void>} */
     exit() {
-      return new Promise((ok) => { if (!xr?.active) { ok(); return; } xr.end(() => ok()); });
+      return new Promise((ok) => { if (!presenting) { ok(); return; } xr.end(() => ok()); });
     },
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     destroy() {
-      if (xr?.active) xr.end();
+      if (presenting) xr.end();
       if (supported) {
+        xr.off("update", onXrUpdate);
         xr.off("available", onAvailable);
         xr.off("start", onXrStart);
         xr.off("end", onXrEnd);
