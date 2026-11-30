@@ -104,8 +104,10 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     const aspect = w / Math.max(1, h);
     camera.fov = aspect >= DW / DH ? FOV : 2 * Math.atan(TAN * (DW / DH) / aspect) / DEG;
   }
+  let orientTimer = 0;
+  const onOrientation = () => { clearTimeout(orientTimer); orientTimer = setTimeout(fitView, 150); };
   addEventListener("resize", fitView);
-  addEventListener("orientationchange", () => setTimeout(fitView, 150));
+  addEventListener("orientationchange", onOrientation);
   visualViewport?.addEventListener("resize", fitView);
   fitView();
   const CAM_ROT = cam.getRotation().clone();
@@ -236,7 +238,8 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   let armingName = null;
   hands.onState((s) => { wrists = s.wrists; armingName = s.arming?.target?.name ?? null; });
   let lastClick = -1e9;
-  window.addEventListener("click", () => { lastClick = performance.now(); }, true);   // runs before hands.js's own click handler
+  const onClickCapture = () => { lastClick = performance.now(); };
+  window.addEventListener("click", onClickCapture, true);   // runs before hands.js's own click handler
 
   /** @type {Target} */ let hero;
   /** @type {Target[]} */ let recs = [];
@@ -261,10 +264,17 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   let beatT = -1;                // hero only: the "keep holding" lap before it moves
   let playT = -1;                // Play confirmation
   let playCount = 0;
+  let destroyed = false;
   /** @type {{tex: unknown, t0: number, swapped: boolean} | null} */
   let heroSwap = null;           // the hero's content leaves and comes back with new content
   /** @type {{t: number, fn: () => void}[]} */
   const calls = [];
+  /**
+   * Extra targets added by the host (for example a theme picker); see addTarget.
+   * @typedef {{name: string, hover: boolean, arm: number, live: boolean, blocked: boolean}} ExtraTarget
+   */
+  /** @type {ExtraTarget[]} */
+  const extras = [];
   /** @param {number} t @param {() => void} fn */
   const callAt = (t, fn) => calls.push({ t, fn });
   const busy = () => ctx.time < busyUntil || beatT >= 0;
@@ -377,6 +387,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   let marks = [];
 
   app.on("update", () => {
+    if (destroyed) return;
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, now - last); last = now;
     ctx.time += dt;
@@ -457,6 +468,12 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     for (const o of objs) {
       theme.targets[o.role].update(ctx, o, dt);
       if (o.dipT > DIP_END) o.dipT = -1;
+    }
+
+    for (const x of extras) {
+      if (!moving && !x.live) x.blocked = x.hover;         // became live under a resting wrist: must be left once
+      x.live = !moving;
+      if (!x.live) x.arm = 0;
     }
 
     theme.update(ctx, dt, true);
@@ -594,6 +611,58 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
 
   return {
     app, hands, theme, targets: objs, goTo,
+    /** The theme context (design-space helpers such as worldAt, pxAt, entity, addRender). */
+    context: ctx,
+    /**
+     * Registers a host-owned hand target outside the theme's roles (for example a theme picker).
+     * It follows the same rules as menu targets: two-wrist hold or a click selects it, input is
+     * locked while things move, and a target that appears under resting wrists must be left once.
+     * The host builds and draws `entity`; every render component under it is the hit area.
+     * @param {string} name Stable target name (must not clash with menu target names).
+     * @param {import("playcanvas").Entity} entity Root entity of the visual.
+     * @param {{onSelect?: () => void}} [options]
+     * @returns {Readonly<ExtraTarget>} Live state (hover, arm 0..1, live, blocked) for drawing.
+     */
+    addTarget(name, entity, { onSelect } = {}) {
+      if (objs.some((o) => o.name === name) || extras.some((x) => x.name === name)) throw new TypeError(`menu target ${name} already exists`);
+      /** @type {ExtraTarget} */
+      const x = { name, hover: false, arm: 0, live: false, blocked: false };
+      hands.register(name, entity, {
+        onHover: (/** @type {boolean} */ on) => { x.hover = on; if (!on) x.blocked = false; },
+        onArm: (/** @type {number} */ p) => { x.arm = x.live && !x.blocked ? p : 0; },
+        onSelect: () => {
+          if (destroyed || !x.live || (x.blocked && performance.now() - lastClick > 80)) return;
+          onSelect?.();
+        }
+      });
+      extras.push(x);
+      return x;
+    },
+    /**
+     * Tears the menu down: removes its window, viewport and canvas listeners, destroys the
+     * PlayCanvas app (every entity, material and texture) and releases the WebGL context.
+     * The canvas cannot be reused afterwards; give the next menu a fresh one. Safe to call twice.
+     */
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      removeEventListener("resize", fitView);
+      removeEventListener("orientationchange", onOrientation);
+      visualViewport?.removeEventListener("resize", fitView);
+      window.removeEventListener("click", onClickCapture, true);
+      clearTimeout(orientTimer);
+      hands.destroy();
+      calls.length = 0;
+      extras.length = 0;
+      const gl = /** @type {{gl?: WebGLRenderingContext}} */ (/** @type {unknown} */ (device)).gl;
+      const release = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      app.destroy();
+      // Called from inside a frame (a wrist hold fires during update), PlayCanvas defers the
+      // destroy to the end of that frame; release the context after it.
+      if (app.root) setTimeout(release, 0); else release();
+    },
+    /** Whether destroy() has run. */
+    get destroyed() { return destroyed; },
     /** The current screen: { id: "home" | "preview" | "library" | "more", index? }. */
     get screen() { return screen; },
     /** How many times Play has fired. */

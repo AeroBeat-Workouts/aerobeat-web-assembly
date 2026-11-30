@@ -181,14 +181,17 @@ export function createHands(pc, app, cameraEntity) {
     return { x: event.clientX - r.left, y: event.clientY - r.top };
   }
 
-  canvas.addEventListener('pointermove', (e) => { state.pointer = pointerFromEvent(e); }, { passive: true });
-  canvas.addEventListener('pointerleave', () => { state.pointer = null; });
+  const onMove = (e) => { state.pointer = pointerFromEvent(e); };
+  const onLeave = () => { state.pointer = null; };
   // Mouse and touch stay a parallel path: a real click selects the target under it.
-  canvas.addEventListener('click', (e) => {
+  const onClick = (e) => {
     const p = pointerFromEvent(e);
     const hit = best(overlapped(p, state.rects ?? []));
     hit?.onSelect?.();
-  });
+  };
+  canvas.addEventListener('pointermove', onMove, { passive: true });
+  canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('click', onClick);
 
   app.on('update', update);
 
@@ -214,6 +217,16 @@ export function createHands(pc, app, cameraEntity) {
       return Object.fromEntries((state.rects ?? []).map(([t, r]) => [t.name, r]));
     },
     get targets() { return targets; },
+    /** Removes every listener this module added (canvas events, the app update, state subscribers). */
+    destroy() {
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('click', onClick);
+      app.off('update', update);
+      listeners.clear();
+      targets.length = 0;
+      state.rects = [];
+    },
   };
   return api;
 }
