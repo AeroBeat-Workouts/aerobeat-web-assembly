@@ -41,7 +41,7 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 `scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER):
 
 1. Opens the page.
-2. Searches BeatSaver for "Bad Hatter" over the real network, picks map 1dcf4, clicks Download, waits until the song is selected in the library, and chooses Easy.
+2. Searches BeatSaver for "Bad Hatter" over the real network, picks map 1dcf4, clicks Download, waits until the song is selected in the library, and chooses Easy. It then checks that Start and Test become enabled (no camera needed). If they stay disabled, it prints why (playable state, pending library selection, library and content state), selects the song in the library as a person would, and checks again.
 3. Chooses Flow, clicks Test, then clicks Enter VR.
 4. Swings the emulated controller through real upcoming notes of that song until one scores a hit. It then checks that the score is above zero and that a haptic pulse fired on that hand.
 5. Clicks Exit VR and checks that the flat view comes back.
@@ -50,20 +50,20 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 It prints PASS or FAIL for each step, then a final `ORACLE` line. It exits 1 on any failure.
 
 ```sh
-# Local static server for design/ under /review/ with the fixed public CSP (BeatSaver allowed)
+# The published page (primary target)
 node scripts/e2e-vr-visual-test.mjs
-# Same server with the pre-fix public CSP: fails at the BeatSaver search (Derrick's "Failed to fetch")
+# Local static server for design/ under /review/ with the fixed public CSP (BeatSaver allowed)
+node scripts/e2e-vr-visual-test.mjs --local
+# Local server with the pre-fix public CSP: fails at the BeatSaver search (Derrick's "Failed to fetch")
 node scripts/e2e-vr-visual-test.mjs --csp=current
-# The published page
-node scripts/e2e-vr-visual-test.mjs https://www.aerobeat-workouts.com/review/vr-visual-test/index.html
 ```
 
-Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens. `--headed` shows the browser.
+Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--query=...` and `--map=<id>` choose another song. `--update-candidates` rewrites the candidate goldens. `--headed` shows the browser.
 
 **Goldens:** they live in `design/vr-visual-test-goldens/`. `manifest.json` lists each state with its viewport, build, date and status. Every run compares each screenshot with `accepted/<state>.png` when that exists, otherwise with `candidates/<state>.png`. A pixel counts as different when a colour channel changes by more than 25 of 255. A state fails when more than 5% of pixels differ. Diff images and `metrics.json` go to `.tmp/vr-e2e/<run>/`.
 
 - `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
-- `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`: loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count.
+- `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`: loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. The three VR states also mask the near end of the track, where big notes pass the headset at times that depend on the song.
 
 **Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.
 
