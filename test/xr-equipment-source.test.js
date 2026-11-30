@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAeroGameplaySessionCoordinator, defaultBoxingColliderSettings, defaultFlowColliderSettings } from "@aerobeat/web-gameplay";
 import { isGameplayEvidenceSnapshot, resolveSaberCapsule } from "@aerobeat/web-contracts";
-import { createXrCalibration, defaultXrCalibration, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge } from "../src/xr-equipment-source.js";
+import { createXrCalibration, defaultXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrPointToJudge, xrRenderEquipmentPoses, xrRendererRig } from "../src/xr-equipment-source.js";
 
 const HASH = "a".repeat(64);
 const CONFIG_IDENTITY = Object.freeze({ schema: "aerobeat/equipment_config_identity", version: 1, algorithm: "sha256", value: "c".repeat(64) });
@@ -110,4 +110,31 @@ test("Boxing: glove punch to the target is a real hit", () => {
 test("Boxing: a punch to the wrong lane misses", () => {
   const [judgement] = play("boxing", PUNCH, boxingPunch(3.2));
   assert.equal(judgement.result, "miss");
+});
+
+// VR slice 1: the renderer rig places reference-space metres exactly where the judge puts them.
+const rigPoint = (rig, p) => { const r = rig.yawDegrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), x = p.x * rig.scale, y = p.y * rig.scale, z = p.z * rig.scale; return { x: rig.position.x + c * x + s * z, y: rig.position.y + y, z: rig.position.z - s * x + c * z }; };
+test("renderer rig maps reference metres onto presentation space = judge - (1.5, 0, 0)", () => {
+  for (const cal of [calibration, createXrCalibration({ facingYawRad: 0.7, bodyCentreM: { x: 0.4, z: -1.2 }, shoulderHeightM: 1.5, armSpanM: 1.8, hitPlaneDistanceM: 0.3 })]) {
+    const rig = xrRendererRig(cal);
+    assert.ok(Math.abs(rig.scale - 1 / cal.cellMetres) < 1e-12);
+    for (const p of [{ x: 0, y: 0, z: 0 }, { x: 0.3, y: 1.6, z: -0.5 }, { x: -1.1, y: 0.9, z: 2 }]) {
+      const judge = xrPointToJudge(cal, p), world = rigPoint(rig, p);
+      assert.ok(Math.abs(world.x - (judge.x - 1.5)) < 1e-9 && Math.abs(world.y - judge.y) < 1e-9 && Math.abs(world.z - judge.z) < 1e-9, JSON.stringify({ judge, world }));
+    }
+  }
+});
+test("head recentre: shoulders 25 cm below the eyes, facing the head yaw", () => {
+  const half = 0.5 * Math.PI / 4; // head turned 45 deg left
+  const cal = xrCalibrationFromHead({ position: { x: 0.2, y: 1.7, z: -0.3 }, orientation: { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) } });
+  assert.ok(Math.abs(cal.shoulderHeightM - 1.45) < 1e-12 && Math.abs(cal.facingYawRad - Math.PI / 4) < 1e-9 && cal.bodyCentreM.x === 0.2 && cal.bodyCentreM.z === -0.3);
+  const ahead = xrPointToJudge(cal, { x: 0.2 - Math.sin(Math.PI / 4) * cal.hitPlaneDistanceM, y: 1.45, z: -0.3 - Math.cos(Math.PI / 4) * cal.hitPlaneDistanceM });
+  assert.ok(Math.abs(ahead.x - 1.5) < 1e-9 && Math.abs(ahead.y - 1) < 1e-9 && Math.abs(ahead.z) < 1e-9, JSON.stringify(ahead));
+});
+test("render poses keep the measured depth; scored poses stay at Z = 0", () => {
+  const frame = xrEquipmentFrame({ mode: "boxing", grips: { left: { position: metres(1, 1, 0.9), orientation: IDENTITY }, right: { position: metres(2, 1, 0.2), orientation: IDENTITY } }, calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 10, sourceIdentity: "xr:1", calibrationId: "cal:1" } });
+  const render = xrRenderEquipmentPoses(frame);
+  assert.deepEqual(frame.equipmentPoses.map((pose) => pose.anchor.z), [0, 0]);
+  assert.deepEqual(render.map((pose) => pose.anchor.z), [frame.judgeDepth.left, frame.judgeDepth.right]);
+  assert.ok(render[0].anchor.z !== render[1].anchor.z);
 });

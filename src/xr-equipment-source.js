@@ -165,3 +165,55 @@ export function xrEquipmentFrame(options) {
   })));
   return Object.freeze({ input, equipmentPoses, judgeDepth: Object.freeze({ left: hands[0].point.z, right: hands[1].point.z }) });
 }
+
+/**
+ * Renderer VR rig for a calibration (VR slice 1). The gameplay renderer's
+ * presentation space is judge space shifted by X - 1.5 (WU). The rig maps
+ * reference-space metres into it: world = position + R_y(yawDegrees) * (p * scale),
+ * so that judge (1.5, 1, 0) lands at the body centre + facing * hitPlaneDistance,
+ * at shoulder height, and every reference-space point lands exactly where
+ * `xrPointToJudge` puts it (minus the 1.5 X shift).
+ * @param {Readonly<XrCalibration>} calibration
+ * @returns {Readonly<{position: XrVector3, yawDegrees: number, scale: number}>}
+ */
+export function xrRendererRig(calibration) {
+  const scale = 1 / calibration.cellMetres;
+  const yaw = -calibration.facingYawRad; // undo the facing so it points down presentation -Z
+  const cos = Math.cos(yaw); const sin = Math.sin(yaw);
+  const bx = calibration.bodyCentreM.x * scale; const bz = calibration.bodyCentreM.z * scale;
+  // R_y(yaw) * (bx, 0, bz) = (bx cos + bz sin, 0, -bx sin + bz cos)
+  return Object.freeze({
+    position: Object.freeze({ x: -(bx * cos + bz * sin), y: 1 - calibration.shoulderHeightM * scale, z: calibration.hitPlaneDistanceM * scale - (-bx * sin + bz * cos) }),
+    yawDegrees: yaw * 180 / Math.PI,
+    scale
+  });
+}
+
+/** Shoulders sit this far below the eyes when calibrating from the headset alone. */
+export const xrEyeToShoulderM = 0.25;
+
+/**
+ * A quick calibration from the headset pose alone (until the controller T-pose of
+ * slice 3): shoulders 25 cm below the eyes, body centre under the head, facing
+ * the head's yaw. Arm span keeps the given (default) value.
+ * @param {Readonly<{position: XrVector3, orientation: XrQuaternion}>} head Viewer pose in reference metres.
+ * @param {Partial<Omit<XrCalibration,"cellMetres">>} [base]
+ */
+export function xrCalibrationFromHead(head, base = {}) {
+  const q = normalizeEquipmentQuaternion(head.orientation);
+  const forward = rotate(q, { x: 0, y: 0, z: -1 });
+  const facingYawRad = Math.hypot(forward.x, forward.z) > 1e-6 ? Math.atan2(-forward.x, -forward.z) : 0;
+  return createXrCalibration({ ...base, shoulderHeightM: Math.max(0.6, head.position.y - xrEyeToShoulderM), facingYawRad, bodyCentreM: { x: head.position.x, z: head.position.z } });
+}
+
+/**
+ * Render poses for the VR view: the scored poses, but each anchor at its real
+ * measured depth so the equipment stays in the athlete's hand. Scoring still
+ * uses the Z = 0 poses until the VR rules slice.
+ * @param {ReturnType<typeof xrEquipmentFrame>} frame
+ */
+export function xrRenderEquipmentPoses(frame) {
+  if (!frame) return Object.freeze([]);
+  const depth = /** @type {Record<string, number>} */ ({ left_wrist: frame.judgeDepth.left, right_wrist: frame.judgeDepth.right });
+  return Object.freeze(frame.equipmentPoses.map((pose) => createResolvedEquipmentPose({ role: pose.role, mode: pose.mode, anchor: { x: pose.anchor.x, y: pose.anchor.y, z: depth[pose.role] }, scale: pose.scale, orientation: pose.orientation, geometryIdentity: pose.geometryIdentity, configIdentity: pose.configIdentity })));
+}
