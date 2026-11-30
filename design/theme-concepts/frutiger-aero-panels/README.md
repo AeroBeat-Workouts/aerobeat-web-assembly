@@ -1,8 +1,7 @@
 # Frutiger Aero: floating glass panels (concept)
 
-**Status:** concept for Derrick's approval. Bead `aerobeat-web-assembly-hdov`.
-This is a design study, not a theme and not the menu runtime. Nothing in the shipped
-`aerobeat-theme-frutiger-aero` changes until this is approved.
+**Status:** approved by Derrick with every proposed default (below). Built into `aerobeat-theme-frutiger-aero` 0.2.0. Bead `aerobeat-web-assembly-hdov`.
+This is a design study, not a theme and not the menu runtime.
 
 ## Why
 
@@ -59,7 +58,9 @@ Serve `aerobeat-web-assembly/design/` over HTTP, because ES modules need it. The
 
 - **Mouse:** hover a panel, hold the button down for 1 s to select, and click a bubble to pop it.
 - **Top bar:** Home / Preview, state toggles (Idle, Hover, Holding 50%, Selected), a 3/4 view
-  toggle, and "Pop a bubble".
+  toggle, "Pop a bubble", and **Enter VR** (shown only where immersive VR is available, for example
+  the Quest browser over HTTPS). In VR you stand at your real height (`local-floor`) with the panels
+  1.5–2 m in front; there is no controller input here, so use the real theme to try selecting.
 - **URL parameters:**
   - `?screen=home|preview`
   - `&state=idle|hover|hold|select`
@@ -123,7 +124,13 @@ The state machine is about 30 lines of local code, only to demonstrate the state
 4. **Bubble pop** as the theme's polish moment. The same timings could serve helvetica-aqua with
    that theme's colours.
 
-## Open questions
+## Open questions (decided)
+
+Derrick took every proposed default: (1) panels turn only partly toward the eye; (2) the hero keeps
+the owner, song count and "up next" strip; (3) the faint blue text shadow is fine; (4) the 3D cliff,
+waterfall and meadow decor stay behind the panels; (5) no real screen-space blur (the pre-blurred
+panorama); (6) the same bubble pop goes into helvetica-aqua with its own palette. The theme also
+deepened the frost so white type passes WCAG AA (see the theme README, "Text contrast").
 
 1. **Panel turn:** panels turn only partway toward the eye (35% sideways, 20% up/down). That keeps
    the front view clean and still shows depth from the side. Should they face the athlete fully

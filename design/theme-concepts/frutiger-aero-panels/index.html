@@ -14,6 +14,7 @@
   #bar button { font: 600 13px system-ui, sans-serif; color: #fff; border: 1px solid #ffffff70; border-radius: 10px; padding: 6px 11px;
     background: linear-gradient(#5fb8ffcc, #1673e6cc); text-shadow: 0 1px 2px #003a8a88; cursor: pointer; }
   #bar button.on { background: linear-gradient(#ffffff, #d9f2ff); color: #0b5fd4; text-shadow: none; }
+  #bar button[hidden] { display: none; }
   #bar .sep { width: 1px; background: #ffffff66; margin: 2px 2px; }
   #hint { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #fff; font: 500 12px system-ui, sans-serif;
     text-shadow: 0 1px 3px #00306099; opacity: .85; }
@@ -38,6 +39,8 @@
   <span class="sep"></span>
   <button data-view="side">3/4 view</button>
   <button data-action="pop">Pop a bubble</button>
+  <span class="sep"></span>
+  <button id="vr" hidden>Enter VR</button>
 </div>
 <div id="hint">Hover a panel · hold the mouse button to select · click a bubble to pop it</div>
 <div id="toast"></div>

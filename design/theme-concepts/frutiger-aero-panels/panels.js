@@ -248,6 +248,7 @@ const pxAt = (d) => 2 * d * TAN / DH;     // metres per design px at distance d 
 
 let view = Q.get('view') === 'side' ? 'side' : 'front';
 function fitView() {
+  if (app.xr?.active) return;
   app.resizeCanvas();
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, aspect = w / Math.max(1, h);
   if (view === 'side') {
@@ -261,6 +262,28 @@ function fitView() {
   }
 }
 addEventListener('resize', fitView);
+
+// ---------------------------------------------------------------------------------------------
+// Enter VR (minimal, for a look at true scale on a headset): immersive-vr with local-floor, so the
+// head is at its real height above y = 0 and the panels stand 1.5-2 m in front. The mouse states and
+// "Pop a bubble" still work from the page; there is no controller input in this concept.
+// ---------------------------------------------------------------------------------------------
+const vrButton = document.getElementById('vr');
+function updateVrButton(on) { vrButton.textContent = on ? 'Exit VR' : 'Enter VR'; }
+if (navigator.xr && app.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vrButton.hidden = !ok; }).catch(() => {});
+  vrButton.addEventListener('click', () => {
+    if (app.xr.active) { app.xr.end(); return; }
+    rig.setPosition(0, 0, 0);
+    cam.setLocalPosition(0, 0, 0); cam.setLocalEulerAngles(0, 0, 0);
+    cam.camera.startXr(pc.XRTYPE_VR, pc.XRSPACE_LOCALFLOOR, {
+      callback: (err) => { if (err) { toast('VR: ' + err.message); rig.setPosition(0, 0, 0); fitView(); } },
+    });
+  });
+  app.xr.on('start', () => updateVrButton(true));
+  // 'end' fires before app.xr.active clears: restore the design view on the next frame
+  app.xr.on('end', () => { updateVrButton(false); requestAnimationFrame(() => { rig.setPosition(0, 0, 0); fitView(); }); });
+}
 
 function mesh(p, uv, idx) {
   const m = new pc.Mesh(device);
@@ -738,6 +761,7 @@ document.getElementById('bar').addEventListener('click', (e) => {
 });
 
 window.__S = S;
+window.__app = app;
 window.__concept = {
   ready: false,
   setScreen: (s) => { setForced('idle'); showScreen(s, true); },
