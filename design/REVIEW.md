@@ -22,6 +22,7 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 | Item | Status | Open |
 |---|---|---|
 | Helvetica aqua on the shared menu runtime | done: plan slice 1; same look and behaviour as the comp, now a theme on `aerobeat/menu_theme` | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/helvetica-aqua/index.html` |
+| Frutiger aero on the shared menu runtime | done: plan slice 2; same look and behaviour as the comp (current procedural art), second theme on `aerobeat/menu_theme` with no runtime or contract change | `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/design/theme-demo/frutiger-aero/index.html` |
 
 ## Other explorations
 
