@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Publish the menu-theme review pages to https://www.aerobeat-workouts.com/review/
+# (public, so Derrick can open them on his Quest, which is not on the tailnet).
+# Hosting set up by the "AeroBeat bsgen" session: S3 bucket + CloudFront, AWS profile `aerobeat` on pico.
+# The app deploy (aerobeat-website/ops/deploy.sh) excludes review/*, so this never touches the game.
+set -euo pipefail
+cd "$(dirname "$0")"
+AWS=${AWS:-$HOME/.local/bin/aws}
+P=(--profile aerobeat)
+B=s3://aerobeat-site-843645575621/review
+DIST=E3OZ36G08CUEF8
+
+# MediaPipe runtime + model are git-ignored; put them in place first.
+node theme-demo/mediapipe-assets.mjs >/dev/null
+
+"$AWS" "${P[@]}" s3 sync theme-demo "$B/theme-demo" --delete --cache-control no-cache --exclude "*-shots/*" --exclude "*probe*.mjs" --exclude "mediapipe-assets.mjs"
+"$AWS" "${P[@]}" s3 sync hand-ui/assets "$B/hand-ui/assets" --delete --cache-control no-cache
+"$AWS" "${P[@]}" s3 cp index.html "$B/index.html" --cache-control no-cache
+
+# S3 guesses these content types wrong; wasm streaming refuses the wrong type.
+for e in wasm:application/wasm task:application/octet-stream glb:model/gltf-binary ply:application/octet-stream; do
+  find theme-demo -name "*.${e%%:*}" -printf '%P\n' | while read -r f; do
+    "$AWS" "${P[@]}" s3 cp "$B/theme-demo/$f" "$B/theme-demo/$f" --content-type "${e#*:}" --metadata-directive REPLACE --cache-control no-cache >/dev/null
+  done
+done
+
+"$AWS" "${P[@]}" cloudfront create-invalidation --distribution-id "$DIST" --paths "/review/*" >/dev/null
+echo "Published: https://www.aerobeat-workouts.com/review/"
