@@ -19,8 +19,9 @@ function emitter() {
 
 function fakeXr() {
   const input = Object.assign(emitter(), { inputSources: [] });
+  const session = new EventTarget();
   const xr = Object.assign(emitter(), {
-    supported: true, input,
+    supported: true, input, session,
     isAvailable: () => true,
     end(/** @type {(() => void) | undefined} */ cb) { xr.fire("end"); cb?.(); }
   });
@@ -34,7 +35,7 @@ function fakeXr() {
     hands, rayToDesign: () => null,
     onStart: () => {}, onEnd: (restoreFlat) => { ends.push(restoreFlat ? "flat" : "kept"); }
   });
-  return { xr, api, ends };
+  return { xr, api, ends, session };
 }
 
 test("end({ restoreFlat: false }) ends VR without restoring the flat view; a later end() restores it", async () => {
@@ -70,4 +71,22 @@ test("runAfterSelect runs inside the next XR select event while presenting, else
   xr.fire("end");
   xr.input.fire("select", {}, {});
   assert.deepEqual(log, ["flat", "vr"], "dropped when the session ends first");
+});
+
+test("a select or selectend delivered after the session ended never reaches PlayCanvas", () => {
+  const { xr, api, session } = fakeXr();
+  xr.fire("start");
+  /** @type {string[]} */
+  const seen = [];
+  session.addEventListener("selectend", () => seen.push("playcanvas"));   // PlayCanvas's own handler
+  const live = { inputSource: {} };
+  /** @type {{inputSource: unknown}[]} */ (/** @type {unknown} */ (xr.input.inputSources)).push(live);
+  const evt = (/** @type {unknown} */ src) => Object.assign(new Event("selectend"), { inputSource: src });
+  session.dispatchEvent(evt(live.inputSource));
+  assert.deepEqual(seen, ["playcanvas"], "a known source passes");
+  session.dispatchEvent(evt({}));
+  assert.deepEqual(seen, ["playcanvas"], "an unknown source is stopped");
+  api.end({ restoreFlat: false });
+  session.dispatchEvent(evt(live.inputSource));
+  assert.deepEqual(seen, ["playcanvas"], "nothing passes once the session has ended");
 });

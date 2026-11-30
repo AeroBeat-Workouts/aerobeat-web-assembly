@@ -58,7 +58,24 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
 
   /** @param {string} type @param {boolean} ok */
   const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
-  const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
+  // PlayCanvas drops its input sources when a session ends, but the browser can still deliver a
+  // select/selectend for them afterwards (for example after end({ restoreFlat: false }) inside a
+  // select event); PlayCanvas then throws on the unknown source. A capture listener on the session
+  // runs first and stops such stray events.
+  /** @type {XRSession | null} */
+  let session = null;
+  /** @param {Event} evt */
+  const guard = (evt) => {
+    const src = /** @type {XRInputSourceEvent} */ (evt).inputSource;
+    if (!presenting || !xr.input.inputSources.some((s) => s.inputSource === src)) evt.stopImmediatePropagation();
+  };
+  const GUARDED = ["select", "selectstart", "selectend", "squeeze", "squeezestart", "squeezeend"];
+  const onXrStart = () => {
+    presenting = true; primary = null;
+    session = /** @type {{session?: XRSession}} */ (/** @type {unknown} */ (xr)).session ?? null;
+    for (const t of GUARDED) session?.addEventListener(t, guard, { capture: true });
+    onStart(space); emit();
+  };
   const onXrEnd = () => {
     presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); afterSelect = [];
     flatPending = !restoreFlat; onEnd(restoreFlat); restoreFlat = true; emit();
