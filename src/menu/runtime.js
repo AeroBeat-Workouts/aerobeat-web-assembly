@@ -587,7 +587,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const dt = Math.min(0.1, now - last); last = now;
     ctx.time += dt;
     const time = ctx.time;
-    cam.getPosition(ctx.headPosition);
+    ctx.headPosition.copy(cam.getPosition());
     sky?.setPosition(ctx.headPosition);
     if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
