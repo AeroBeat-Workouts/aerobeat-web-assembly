@@ -1,0 +1,226 @@
+# VR gameplay input audit: can Quest controllers or hands drive Flow and Boxing?
+
+Date: 2026-11-30. Research only: no code was changed. Repo root: `~/.dsh/projects/aerobeat/`. Integration owner: `aerobeat-web-assembly` (v0.0.158).
+
+## Verdict
+
+**Not ready to play in VR today, but most of the gameplay core can be reused.** I estimate about 2–3 weeks of focused work to reach a first playable VR Play mode.
+
+- **The scoring core is reusable.** The contracts, the time-swept hit tests and scoring work on a 3D equipment pose: anchor position plus a quaternion orientation. Webcam landmarks are not part of that test. Gameplay coordinates are body-relative, and a VR calibration can map metres into them with one transform.
+- **There are two real blockers, and neither is in the scoring code:**
+  1. **Rendering.** The gameplay renderer drives PlayCanvas by hand from the window's animation loop. It never starts an XR session and has no head-tracked stereo camera. Its world units are not metres.
+  2. **Play start-up assumes a webcam.** Play mode requires a camera lease, a camera feed, the computer-vision pipeline and a webcam T-pose calibration.
+- **Smaller issues:**
+  - Flow judges the saber flattened onto the grid plane. A saber held pointing forward, the normal VR grip, would shrink to a short stub.
+  - Equipment anchors must sit at Z = 0, so Boxing ignores real reach depth.
+  - All HUD and calibration UI is DOM, and DOM does not show inside an immersive session.
+- **No input-source abstraction exists in the web stack.** The closest seam is the Visual Test "pointer" path. It already builds scoring evidence and equipment poses directly, without webcam or CV. A controller source can copy that pattern.
+
+**Recommended first slice:** make XR controllers drive the existing Visual Test production-evidence path, and add a minimal XR presentation mode to the renderer. Visual Test already needs no camera lease and no T-pose. Plan details are below.
+
+## Which repos are live
+
+- **Live web build:** `aerobeat-web-assembly` links 14 sibling packages through `file:` deps. They are web-audio, -content, -content-authoring, -contracts, -cv, -gameplay, -hash, -input, -renderer, -style, -ui, -vendor-beatsaver, -vendor-mediapipe and -video. `aerobeat-web-api` and `-vendor-cognito` exist but are not linked yet. The `aerobeat-web-assembly-*-candidate`, `-preview` and `-r149probe` folders are snapshot copies.
+- **Godot-era, reference only:** every `aerobeat-input-*`, `aerobeat-mode-*`, `aerobeat-spatial-ui-*`, `aerobeat-ui-shell-*`, `aerobeat-tool-*` and `aerobeat-vendor-godot-*` repo. No web code imports them. `aerobeat-docs/docs/architecture/repository-map.md` lists the input repos as "Dropped. Gameplay input is camera only."
+- **One build-time exception:** `scripts/sync-environment-assets.js` copies photosphere images from `aerobeat-environment-community` at a pinned commit. That is an asset copy, not code.
+- **Useful Godot references:**
+  - `aerobeat-input-core/src/interfaces/input_provider.gd` (`AeroInputProvider`): head and hand position, rotation, velocity and confidence, capability flags and haptics. It is a good shape to copy for a web input source.
+  - `aerobeat-input-xr` has **no code**, only README and `plugin.cfg` ("future support only").
+  - `aerobeat-spatial-ui-xr` is XR menu pointer logic, not gameplay.
+- **Docs agree with this audit:** `aerobeat-docs/docs/gdd/concept.md:35` says the 3D menu "can enter VR through WebXR. Gameplay is still designed for a flat screen and a camera." Line 41 puts controllers out of scope. The menu XR (`src/menu/`) "is not wired into the live game yet" (`src/menu/README.md`).
+
+## 1. How input flows today, and where the seams are
+
+### The pipeline
+
+| Step | Owner | Code | Output |
+|---|---|---|---|
+| Camera to frames | `aerobeat-web-video`, `aerobeat-web-cv` | `production-cv-service.js:56` `setInterval(estimate, 1000/targetFps)`, 15 fps | Video frames |
+| Frames to landmarks | `aerobeat-web-vendor-mediapipe` behind `AeroPoseAdapter` (`web-contracts/src/pose-adapter.js`) | `estimateNormalizedPoseFrame()` | `NormalizedPoseFrame`: named landmarks, camera-normalized 0..1 x/y, confidence (`pose-shapes.js`) |
+| Landmarks to calibrated evidence | `aerobeat-web-input` `createAeroBodyGridService()` | `processPoseSample()`, called from assembly `index.js:2143` `runDisplayFrame()` | Input snapshot: calibration, tracking safety flags, and `latestEvidence`, an `AeroGameplayEvidenceSnapshot` (`gameplay-contracts.js:382`) with anchors for nose and wrists in calibrated 0..1 athlete space |
+| Evidence to equipment poses | assembly | `resolveEquipmentPoses()` (`index.js:2577`) → `gameplayEquipmentRecords()` (`src/gameplay-equipment-records.js:28`) | Two `AeroResolvedEquipmentPose` records (`web-contracts/src/equipment-pose-contracts.js:30`): `{role, mode, anchor{x,y,z}, scale, orientation quaternion, geometryIdentity, configIdentity}` |
+| Poses to judgement | `aerobeat-web-gameplay` `session-coordinator.js` | `advance({timestampMs, clock, input, lease, equipmentPoses})` (`:443`) → `evaluateFlowColliderNotesAndBombs()` (`:1424`) / `evaluateBoxingColliderNotes()` (`:1695`) → `sweptSaberContactsFlowTarget()` / `sweptGloveObbContactsBoxingTarget()` (`equipment-pose-collision.js:328, :468`) | Judgements and score |
+| Poses to rendering | `aerobeat-web-renderer` | `renderGameplayFrameWithCursorsAndEquipment()` from `index.js:2669` | The same frozen pose objects are drawn ("what you see is what hits") |
+
+There is no separate orb or whip equipment. The contract defines exactly two geometries:
+- `aerobeat/saber_capsule_v1` (Flow);
+- `aerobeat/glove_obb_v1` (Boxing), scored as a cylinder.
+
+Bombs are scored against a small sphere at the measured wrist (`flow-collider-collision.js:194`). Obstacles, squat and weave are scored against the nose path (`flow-obstacle-collision.js`).
+
+### The seams, from most to least useful for XR
+
+1. **`AeroResolvedEquipmentPose` (contracts).** This is the real gameplay-facing equipment contract. It is already a 6DoF record: a 3D anchor plus a normalized quaternion. The swept judge interpolates it between samples (Hermite curve for position, slerp for rotation; `equipment-pose-collision.js:489–553`). A controller pose fits this shape directly.
+2. **`AeroGameplayEvidenceSnapshot` plus the input snapshot.** The coordinator also requires these. Each pose's anchor must match the measured wrist in the evidence to within 1e-6 judge units (WU), and its Z must be 0 (`session-coordinator.js:888`). Calibration readiness and tracking flags gate the session (`normalizeInputSnapshot` `:944`, `enforceSafety` `:1009`).
+3. **The Visual Test production path: the de facto alternate input source.** `src/test-equipment-authoring.js` builds strict measured evidence and resolved poses straight from a mouse pointer:
+   - `visualTestProductionInput()` builds the evidence; `standaloneTestEquipmentPoses()` builds the poses.
+   - Calibration and source IDs are synthetic, and there is no web-input, CV or camera.
+   - `index.js:2163–2189` feeds it to `gameplay.advance()` when automatic feedback is off.
+
+   This is exactly the plug-in point a controller source can copy.
+4. **`AeroPoseAdapter` (contracts).** This is the vendor-neutral boundary for 2D landmark estimators. It is the wrong seam for XR. It produces camera-normalized 2D landmarks, and pushing controllers through it would throw away depth and orientation and force a fake T-pose skeleton.
+5. **Coordinate-space helpers** (`coordinate-spaces.js`, `body-grid-contracts.js`). These are webcam-specific: camera preview → athlete mirroring, and grid cells.
+
+**Is there an input-source abstraction a controller could plug into?** Not as a named interface. Gameplay accepts "an input snapshot plus two equipment poses", and only the webcam chain and the Visual Test pointer produce that. A small `xr-equipment-source` modelled on `test-equipment-authoring.js` is the smallest honest seam. It should be a module in the assembly first, and could move to web-input later.
+
+## 2. Coordinate spaces and units
+
+Gameplay works in **judge space**, measured in **world units (WU)**. It is neither screen space nor metres. It is **body-relative and roughly metric**:
+
+- **Calibration** (`aerobeat-web-input/src/body-grid-service.js:1556` `calibratedGeometry()`): a 2-second T-pose hold sets the grid.
+  - The grid's width is exactly the wrist-to-wrist span, and padding defaults to 0.
+  - Its height is ¾ of the width, so the 4×3 cells are square.
+  - It is centred vertically on the shoulders.
+  - **So 1 WU = ¼ of the athlete's T-pose wrist span**, about 0.4 m for a typical adult.
+- **Mapping** (`flow-collider-collision.js:151`): `sx = 4x − 0.5`, `sy = 2.5 − 3y`.
+  - Column centres sit at X = 0, 1, 2, 3, and the body centre is X = 1.5.
+  - Shoulder height is Y = 1, the middle row.
+  - X increases to the athlete's right (`coordinate-spaces.js` mirrors camera x).
+- **Z is time, not depth.** Notes cross the Z = 0 hit plane at their beat time and move at 0.006 WU/ms (`equipment-pose-collision.js:27–29`). The webcam has no depth, so equipment anchors are pinned to Z = 0.
+- **Presentation space** is the renderer's world: X = judge X − 1.5 (`equipment-contracts.js:123`).
+  - The camera sits at (0.05, 1, 5) with a 48° vertical FOV, 5 WU in front of the hit plane at shoulder height (`gameplay-camera-pose.js`).
+  - The floor is at Y −0.72. Notes spawn 50 WU out by default on a 72 WU track.
+
+**What VR needs:**
+- **A VR calibration transform** from the XR reference space (metres) to judge WU. Four values from a short controller T-pose replace the webcam T-pose:
+  - shoulder height (head height minus an offset, or the controllers at T-pose);
+  - wrist span (distance between the controllers), giving `cellMetres = span / 4`;
+  - facing yaw;
+  - hit-plane distance in front of the chest.
+
+  Then `judge = ((p − bodyCentre) · {right, up, forward}) / cellMetres + (1.5, 1, 0)`. The judge rules, chart placement and scoring need no change.
+- **Use a `local-floor` reference space** so standing height is real. The menu uses `local` (`src/menu/xr.js:136`).
+- **Renderer world scale:** place the world under a root scaled by `cellMetres`, about 0.4–0.5 m per WU. The 4×3 grid then spans about 1.7 × 1.3 m at the player's own shoulder height. Note speed becomes about 2.4–3 m/s, which is comfortable but should be tuned in the headset.
+- **What carries over:** the athlete-left/right convention, handedness of notes, and the "shoulder = row 1" Boxing row anchoring (`boxingColliderRowY`, `gameplay-contracts.js:227`).
+- **What does not apply:** the webcam-only notions (mirroring, source aspect ratio, calibration `bounds`, nose-parallax camera headroom).
+
+## 3. Timing: what assumes webcam cadence
+
+**Good news: almost every gate is in milliseconds, and nearly all improve at 72–120 Hz.** The prediction modules are **not live**: `predictive-pose-routing-coordinator.js`, `pose-gameplay-source.js` and `serialized-pose-switch.js` are imported only by `scripts/validate-*`. Today's latency handling stamps each measured sample with the song time at which it was measured: `songTimeMs = timeline − age` (`flow-collider-collision.js:151`). Slow poses therefore arrive late but are judged at the right moment.
+
+| Gate | Where | Value | At 90 Hz |
+|---|---|---|---|
+| Judgement age limit | `maximumColliderJudgementAgeMs`, `flow-collider-collision.js:26` | 750 ms | Harmless |
+| Sample-gap and freshness checks (obstacles, bomb segments, direction history) | `flow-collider-collision.js:11–12`; `flow-obstacle-collision.js:6` | 150 ms | Harmless, always inside |
+| Swept pose history kept | `session-coordinator.js:1465` | 300×4 + 200 = 1400 ms | Works, but holds about 125 entries per hand. `pushPoseHistory` copies the array on every push, and sampling is 24 subdivisions per segment per candidate note. **Measure CPU on Quest**; an indexed ring buffer and fewer subdivisions for dense histories would help |
+| Interpolation between samples | `resolvePoseAt` / `overlapSampleTimes`, `equipment-pose-collision.js:489, :566` | Hermite curve + slerp, 24 steps per gap | Better: segments become nearly straight |
+| Direction check window | `directionSamplesAtContact` ±75 ms, `session-coordinator.js:1606`; min travel 0.05 WU | ms | Better |
+| Flow timing window | `defaultFlowColliderSettings.timingWindowMs` | 180 ms (50–300) | Unchanged |
+| Note miss deadline | `effectivePlayNoteAfterWindowMs`, `equipment-pose-collision.js:49` | centre + 1000 ms | Unchanged |
+| Tracking-loss latch | `trackingLossHysteresisConsecutiveFails = 3`, `trackingLossPauseMs = 750`, `recoveryHoldMs = 300` (`body-grid-contracts.js:159–189`) | **frames** + ms | Only the frame-count gate is cadence-bound, and it lives in web-input. An XR source that bypasses web-input defines its own loss rules (input source removed, pose null, `emulatedPosition`) |
+| No-new-pose tick | `index.js:2144` | 100 ms / 1000/15 | Webcam-only. Not needed for XR |
+| One pose consumed per render frame | `index.js:2140–2143` (`getLatestPoseFrame`) | — | Not a problem for XR. WebXR gives exactly one pose per `XRFrame`, so the sample rate equals the display rate (72/90/120 Hz) |
+| Timestamp checks | `measuredColliderSample` rejects negative age (`:142`); the coordinator resets history if `measurementTimestampMs` does not increase (`session-coordinator.js:1451`) | — | Stamp XR samples with the XR frame callback time, **not** `predictedDisplayTime`, which is in the future and would be rejected. Assembly already uses `max(frameNow, measured, …)` for the advance time (`index.js:2170`) |
+| Media lease | `hasRequiredLeaseSnapshot`, `session-coordinator.js:1043` | Requires `"camera"` unless `visual_test` | **Blocks camera-free Play** (see section 6) |
+
+One webcam-specific Flow detail matters for XR. During interpolation, the swept judge re-derives saber orientation from position through `reprojectEquipmentPose`, i.e. `createFrameSplineEquipmentProjector` (`spline-equipment-projection.js`), wired at `index.js:402` and `:2186`. For an XR source that would **overwrite the real controller rotation** between samples. The XR path must pass an identity projector, so the stored orientation is slerped instead.
+
+## 4. Rendering
+
+Today the gameplay camera is **fixed, with fit-to-aspect, and cannot present in XR**. The engine is the same as the menu (PlayCanvas ^2.21.4), so this is an integration job, not an engine swap.
+
+- **Fixed camera:** `defaultGameplayCameraPose` sits at (0.05, 1, 5), FOV 48°.
+  - `responsiveGameplayCameraFovDegrees()` widens the FOV to fit a 2.75 × 1.0 half-extent grid, so portrait reaches about 89°.
+  - "Nose parallax" (`renderer-facade.js` `updateProductionCameraParallax()`) shifts the camera's X/Y by up to 1.1/1.2 WU from the webcam nose. It is a pseudo head-tracking effect.
+- **Hard blocker: the frame loop.** `renderer-facade.js` `attach()` sets `this.app.requestAnimationFrame = () => {}`. Every frame is then pushed by `manualTick()` → `app.tick(performance.now())`, called from the assembly's window-rAF loop (`createAeroDisplayLoop`, `runtime-cadence.js:39`, started at `index.js:2059`).
+  - In an immersive session PlayCanvas must schedule `xr.session.requestAnimationFrame(tick)` and receive the `XRFrame` (`playcanvas/.../app-base.js:77–103, :466`).
+  - Window rAF is not guaranteed to fire while immersive; on Quest it stops ([MDN: XRSession.requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/XRSession/requestAnimationFrame)).
+  - So the headset would get no frames, and the gameplay loop itself would stall.
+- **Other renderer assumptions:**
+  - The camera pose and FOV are rewritten every frame (`applyCamera`), and the canvas is sized by hand (fixed resolution).
+  - The canvas is alpha-transparent for webcam compositing.
+  - The environment sky follows the camera (`syncEnvironmentAnchor`).
+  - Cursor sizing is in CSS pixels.
+- **Reusable from the menu** (`src/menu/xr.js`, `runtime.js`): `startXr(XRTYPE_VR, …)`, the rig-parent pattern (camera under a rig at eye height), availability and enter/exit handling, `mountVrButton`, and controller target-ray plumbing via `frame.getPose(…, referenceSpace)`.
+- **Needed for gameplay XR:**
+  1. An XR mode in the renderer that lets PlayCanvas own the loop while presenting. The assembly then runs one `runDisplayFrame()` per XR frame from an `app` / `xr` update hook instead of window rAF. The audio clock stays the gameplay time source.
+  2. A camera rig placed by the VR calibration; skip `applyCamera`, responsive FOV and parallax while presenting.
+  3. A world root scaled to `cellMetres` and lifted to standing height, with an opaque clear.
+  4. In-world replacements for the DOM HUD, countdown, pause and calibration checklist. DOM is invisible in immersive VR, and DOM Overlay is AR-only.
+- **Separate apps:** the menu and gameplay are separate `pc.Application`s, so moving from menu to song currently means exiting and re-entering VR. Sharing one app or one session is a later slice.
+
+## 5. Equipment mapping: pose landmarks today vs controllers and hands
+
+**Today (webcam):**
+- **Position:** the wrist landmark, mapped to judge XY with Z = 0 (`gameplay-equipment-records.js:62`).
+- **Flow saber orientation is not measured; it is inferred from where the wrist is.**
+  - `squareRadialSaberTarget()` (`saber-zone-direction.js`) blends authored per-edge headings (top/bottom/left/right) by wrist position relative to the shoulder pivot (`computeFlowQuaternionTargets`, `index.js:2540–2569`).
+  - The result is composed with a per-hand base rotation from the equipment config.
+  - The swept judge re-applies the same field at interpolated positions (`spline-equipment-projection.js`).
+- **Boxing glove orientation is not measured either; it is predicted from the chart.**
+  - `selectGloveState()` (`glove-rotation-states.js`) picks straight, uppercut, hook or guard from the next authored beat for that hand, with eased transitions.
+  - The scored cylinder's axis is fixed to world Z anyway (`resolveGloveCylinder`, `equipment-pose-contracts.js:392`), so glove rotation barely affects scoring.
+- **Flow scoring flattens the blade onto the XY plane.** `segmentContactsRectangle` uses only `start.x/y` and `end.x/y` (`equipment-pose-collision.js:175, :300`). The code comment says so: "out-of-plane tilt shortens it".
+
+**What controllers give:** a 6DoF grip pose per hand (`XRInputSource.gripSpace`) at display rate, with handedness, plus buttons and haptics.
+- Saber: anchor = grip position; orientation = grip rotation × a fixed "blade along the grip's forward axis" offset. Both feed `AeroResolvedEquipmentPose` unchanged.
+- Glove: anchor = grip position plus a small forward offset; orientation = grip rotation.
+- The zone field, glove-state selector and shoulder pivots are **not needed** and must be bypassed for XR.
+
+**What tracked hands give:** 25 joints per hand (`XRHand`).
+- Glove: anchor = the wrist or middle-knuckle joint; orientation from the wrist joint.
+- Saber: an imaginary hilt along the palm direction, derived from the wrist and middle-knuckle joints.
+- Hand tracking on Quest drops out during fast punches and in occlusion. Treat it as a second source after controllers, with loss handling like the webcam freeze.
+
+**Gameplay rule decisions needed for VR (they need Derrick):**
+- **Flow:** keep the flattened XY test, or score the saber in 3D?
+  - The flattened test makes a forward-pointing saber nearly useless.
+  - A 3D option already exists for Boxing: `cylinderContactsNoteRectangle` tests a tilted 3D cylinder against the note rectangle at its moving Z (`equipment-pose-collision.js:104`). A saber variant could reuse it.
+  - Either way, an XR Flow ruleset variant keeps webcam scoring byte-identical.
+- **Boxing:** allow a real anchor Z so punch reach matters?
+  - This needs the `|anchor.z| ≤ 1e-6` check (`session-coordinator.js:888`, `:919`) relaxed for XR sources only.
+  - It also needs the note-depth timing tuned so the hit plane sits at a comfortable punch distance.
+- **Ranking:** XR input is far more precise than webcam. XR plays should score into a separate partition or stay unranked at first. The variant and score identity already partition by ruleset and config identity.
+
+## 6. Recommended plan
+
+The principle: keep the webcam path byte-identical and add XR beside it. Prove each slice in a real headset (Quest Browser). A WebXR emulator (for example Meta's Immersive Web Emulator) can cover desktop Playwright screenshots.
+
+| # | Slice | Repos | Effort | Done when |
+|---|---|---|---|---|
+| 0 | **XR-to-judge mapping and source module, headless.** Pure `xrCalibration` (shoulder height, span, yaw, hit plane) and `xrGripToEquipmentPose()`. An `xr-equipment-source` that emits the same `{input, equipmentPoses}` shape as `visualTestProductionInput()` / `standaloneTestEquipmentPoses()`, with real controller orientation. Pass an identity `reprojectEquipmentPose` for XR | web-assembly (new module + node test) | 1–2 days | A node test feeds a synthetic controller swing trace through `gameplay.advance()` in `visual_test` purpose and gets a real Flow hit and a Boxing hit through the **unchanged** coordinator |
+| 1 | **Renderer XR presentation mode.** Hand the loop to PlayCanvas while presenting; camera rig; `local-floor`; world root scaled by `cellMetres`; skip fit-to-aspect and parallax; opaque clear. The assembly drives `runDisplayFrame()` from the XR update instead of window rAF | web-renderer, web-assembly | 3–5 days | Visual Test song plays in Quest with stereo, head tracking, notes at standing height and correct audio sync; the flat build is unchanged (existing pixel tests still pass) |
+| 2 | **Controllers play Visual Test in VR.** Slice 0 source wired to live `XRFrame` grip poses; Enter VR button in the Test UI; haptic pulse on hit | web-assembly | 1–2 days | In the headset, both sabers and both gloves follow the controllers and real hits register in Test with automatic feedback off |
+| 3 | **Camera-free Play.** An `xr` input kind: audio-only lease (`hasRequiredLeaseSnapshot` exemption like `visual_test`); a start path that skips `requestCamera` and CV (`index.js:575–590`); a controller T-pose calibration mapped onto the existing calibration readiness; tracking loss from controller loss; nose from head pose for obstacles, squat and weave; minimal in-world HUD, countdown and pause | web-gameplay (lease rule), web-contracts (input kind), web-assembly, web-renderer (in-world HUD) | 4–6 days | A full Flow and a full Boxing song are playable in Play mode in the headset, scores record into an XR or unranked partition, and webcam Play is unchanged |
+| 4 | **VR rule fidelity.** XR Flow variant with a 3D saber-vs-moving-note test; Boxing real-Z reach (relax the Z check for XR only); XR equipment defaults in metres; history ring buffer if Quest CPU needs it | web-gameplay, web-contracts | 3–4 days | Playtest feel sign-off; webcam golden and judgement tests unchanged |
+| 5 | **Hand tracking source.** Joint-based glove and saber poses, loss handling | web-assembly | 2–3 days | Boxing playable with bare hands at acceptable loss rates |
+| 6 | **Menu ↔ gameplay in one session** | web-assembly (menu + game) | 2–4 days | Pick a song in the VR menu and play it without leaving VR |
+
+**Order:** 0 → 1 → 2 gives a playable Test-mode VR demo in about 1–1.5 weeks. Slices 3–4 make it real Play, and 5–6 are polish. Slice 1 is the critical path and the largest risk; slice 0 can run in parallel with it.
+
+**The smallest first slice:** slice 0 plus slice 2's wiring, behind the Visual Test path. Concretely: "an XR controller source producing `AeroResolvedEquipmentPose` pairs and matching measured evidence through the existing contract, judged by the unchanged coordinator in a node test." It needs no renderer change and no headset to prove the seam. It answers the most important question cheaply: does the existing judge accept real 6DoF controller poses without touching scoring?
+
+### What can stay unchanged
+
+- **web-contracts:** `AeroResolvedEquipmentPose`, the equipment geometry, collider settings, chart and content shapes.
+- **web-gameplay:** the swept judge, Hermite and slerp interpolation, direction matching, bombs, scoring, combo and session lifecycle. Changes are limited to the lease rule and opt-in XR rule variants.
+- **Unrelated repos:** web-audio, content, BeatSaver import, hashing.
+- **The webcam path, end to end:** web-cv, vendor-mediapipe, web-input and web-video. XR bypasses them rather than changing them.
+
+### Risks
+
+1. **Frame-loop refactor (likely, high impact).** The renderer and assembly are tightly coupled to window rAF and `manualTick()`. An XR-owned loop is a structural change. Keep it additive behind an "XR presenting" branch and guard it with the existing flat pixel tests.
+2. **Flow feel in 3D (likely, medium).** The flattened XY scoring will feel wrong with forward-held sabers. Settle the 3D variant decision early (slice 4) with a headset playtest.
+3. **Quest performance (plausible, medium).** Stereo doubles draw cost, phone-tuned assets and shaders may not hold 72–90 fps, and the swept judge does O(history × 24) work per note per frame at 90 Hz. Profile in slice 1 and slice 2.
+4. **DOM UI invisible in VR (certain, medium).** HUD, calibration checklist, countdown, pause and transport all need in-world versions for Play.
+5. **Ranking fairness (certain if ranked).** Controllers are much more precise than webcam. Use a separate partition.
+6. **Platform:** WebXR runs in Quest Browser and desktop Chromium, not iOS Safari. XR is an extra mode, never the default.
+7. **Timestamps (unlikely if followed):** use frame time, not `predictedDisplayTime`, or samples are rejected as negative-age.
+
+## Evidence index (key files)
+
+- **Contracts:**
+  - `aerobeat-web-contracts/src/equipment-pose-contracts.js`: pose shape, saber and glove geometry, `resolveGloveCylinder`.
+  - `equipment-contracts.js`: judge vs presentation space, sizes.
+  - `coordinate-spaces.js`, `pose-shapes.js`, `input-shapes.js`, `pose-adapter.js`, `gameplay-contracts.js:349–394` (evidence), `body-grid-contracts.js:155–189`.
+- **Gameplay:**
+  - `aerobeat-web-gameplay/src/session-coordinator.js`: `advance` :443, `validateEquipmentPoseFrame` :851, `normalizeInputSnapshot` :944, lease :1043, Flow evaluation :1424, Boxing evaluation :1695.
+  - `equipment-pose-collision.js`: swept judge and interpolation.
+  - `flow-collider-collision.js`: `measuredColliderSample`, constants.
+- **Input:** `aerobeat-web-input/src/body-grid-service.js:1556` (`calibratedGeometry`) and its README (calibration and loss rules).
+- **Assembly:**
+  - `aerobeat-web-assembly/src/index.js`: `runDisplayFrame` :2129, `computeFlowQuaternionTargets` :2540, `resolveEquipmentPoses` :2577, Visual Test frame :2603, Play start lease and camera :575.
+  - `gameplay-equipment-records.js`, `test-equipment-authoring.js`, `spline-equipment-projection.js`, `saber-zone-direction.js`, `glove-rotation-states.js`, `runtime-cadence.js`.
+  - `menu/xr.js`, `menu/README.md`.
+- **Renderer:** `aerobeat-web-renderer/src/renderer-facade.js` (`attach`, `manualTick` :1067, `renderGameplayScene` :185), `gameplay-camera-pose.js`, `gameplay-scene-model.js`.
+- **Measured webcam cadence:** `aerobeat-web-assembly/design/equipment-replay/LATENCY.md` (14.7 Hz, 42.7 ms median latency, about 72 ms pose age on screen).
