@@ -100,7 +100,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
 
 /**
  * @typedef {Object} MenuThemeView
- * @property {number} eyeHeight Camera height above the ground/water plane (y = 0), in metres.
+ * @property {number} eyeHeight Camera height above the ground/water plane (y = 0), in metres (a standing athlete: 1.6). One world unit is one metre; in VR the head is at its real height ("local-floor") or here.
  * @property {number} horizonY Screen row of the horizon in design pixels (0..1000).
  * @property {string} clearColor `#RRGGBB` clear colour (seen only where the sky draws nothing).
  * @property {number} farClip Camera far clip distance in metres.
@@ -128,6 +128,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {(sx: number, sy: number, depth: number) => unknown} worldAt World point under a design pixel at a camera depth.
  * @property {(sx: number, sy: number) => number} groundDepth Camera depth at which the ray through a design pixel meets y = 0.
  * @property {(depth: number) => number} pxAt World size of one design pixel at a camera depth.
+ * @property {(sx: number, sy: number) => {depth: number, px: number, scale: number, floor: number, ground: number}} menuPlace Where a menu target that touches the ground at design pixel (sx, sy) stands at true scale: 1.5-2 m away (`depth`), `px` metres per design pixel, `scale` relative to standing on the ground at `ground` m, and its own contact plane at height `floor` (screens project it onto the real ground; in VR it floats in front of it).
  * @property {(name: string, parent?: unknown) => unknown} entity Creates an entity (under the scene root by default).
  * @property {(entity: unknown, mesh: unknown, material: unknown, order?: number) => unknown} addRender Adds one mesh instance on the world layer with a draw order.
  * @property {(positions: number[], normals: number[], uvs: number[], indices: number[]) => unknown} mesh Builds a mesh.

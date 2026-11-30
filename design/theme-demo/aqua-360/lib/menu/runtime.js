@@ -34,7 +34,12 @@ const GLIDE_RISE = 0.62;      // arrivals wait until the glide is this far along
 const DIP_END = 1.2;          // in-place selection feedback window
 const SETTLE = 0.05;
 const WRIST_DEPTH = 0.6;      // camera-space depth of the wrist markers (m)
-const SKY_RADIUS = 50;        // sky sphere radius in view units (inside any near/far clip)
+const SKY_RADIUS = 50;        // sky sphere radius in metres (inside any near/far clip)
+// True scale: 1 world unit = 1 metre, and the viewer is never scaled. The menu targets are
+// real-size objects standing MENU_DIST metres in front of the athlete (see menuPlace).
+const MENU_DIST = 1.75;       // the hero's distance from the eye (m)
+const MENU_NEAR = 1.5, MENU_FAR = 2.0;
+const MENU_REF = 15;          // ground depth (m) that maps to MENU_DIST
 
 /** @param {string} h */
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
@@ -66,11 +71,8 @@ function detectSoftware() {
  * @param {MenuContentData} options.content Playlist data.
  * @param {(path: string) => string} options.coverUrl Resolves content cover paths.
  * @param {boolean} [options.nativePixelRatio] Keep the real devicePixelRatio under software rendering (alignment probe).
- * @param {number} [options.xrMenuDistance] In VR, how far away the menu band is, in metres (default 1.75). The
- *   viewer is scaled up around the design eye so the hero (the centre object) sits this far away; each eye keeps the screen
- *   layout's angles, so target sizes and the ray rules match the screen. 0 keeps the world at true scale.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, xrMenuDistance = 1.75 }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
   const lists = prepareMenuContent(content, coverUrl);
@@ -134,6 +136,20 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   const groundDepth = (sx, sy) => -eyeHeight / rayAt(sx, sy).y;
   /** @param {number} d */
   const pxAt = (d) => 2 * d * TAN / DH;
+  /**
+   * Where a menu target stands. A target is laid out in design pixels and touches the ground or
+   * water at design pixel (sx, sy). Standing there for real it would be a giant 5-15 m away, so it
+   * is scaled toward the eye (scale = depth / ground depth) to a comfortable 1.5-2 m: the same
+   * design pixels, so screens look exactly as designed, but real size in VR. Its own contact plane
+   * (sink line, reflection, splash, shadow) moves with it to height `floor`.
+   * @param {number} sx @param {number} sy
+   */
+  const menuPlace = (sx, sy) => {
+    const ground = groundDepth(sx, sy);
+    const depth = Math.min(MENU_FAR, Math.max(MENU_NEAR, MENU_DIST * Math.pow(ground / MENU_REF, 0.15)));
+    const scale = depth / ground;
+    return { depth, px: pxAt(depth), scale, floor: eyeHeight * (1 - scale), ground };
+  };
   const CAM_ROT_INV = CAM_ROT.clone().invert();
   const FWD = CAM_ROT.transformVector(new pc.Vec3(0, 0, -1), new pc.Vec3());
   const projTmp = new pc.Vec3();
@@ -261,7 +277,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
     headPosition: CAM_POS.clone(), xr: false,
     reduced: REDUCED, software: SOFTWARE, time: 0, readyAt: -1,
-    rayAt, worldAt, groundDepth, pxAt,
+    rayAt, worldAt, groundDepth, pxAt, menuPlace,
     entity: /** @type {MenuThemeContext["entity"]} */ (entity),
     addRender: /** @type {MenuThemeContext["addRender"]} */ (addRender),
     mesh, quad: QUAD,
@@ -618,13 +634,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   }
 
   // -------------------------------------------------------------------------
-  // WebXR: the head starts at the design eye facing north. The viewer (rig) is scaled up around
-  // that eye so the menu band sits xrMenuDistance metres away while every angle stays as on a
-  // screen. Controller and hand rays become one more pointer for hands.js (see xr.js).
+  // WebXR at true scale: the athlete stands on the ground/water plane (y = 0) facing north, the
+  // head at its real height ("local-floor"; or the design eye with "local"). Controller and hand
+  // rays become one more pointer for hands.js (see xr.js).
   // -------------------------------------------------------------------------
   /** @type {number[]} */
   const targetDepths = [];
-  let rigScale = 1;
   const rayO = new pc.Vec3(), rayP = new pc.Vec3(), rayS = new pc.Vec3();
   /**
    * Where a world ray meets the menu: the nearest target whose plane (at its own camera depth,
@@ -659,17 +674,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   }
   xr = createXr({
     pc, app, cam, rig, hands, rayToDesign,
-    onStart: () => {
-      // the hero (centre object of every screen) stands xrMenuDistance away
-      rigScale = xrMenuDistance > 0 ? hero.base.distance(CAM_POS) / xrMenuDistance : 1;
-      rig.setLocalScale(rigScale, rigScale, rigScale);
-      sky?.setLocalScale(SKY_RADIUS * rigScale, SKY_RADIUS * rigScale, SKY_RADIUS * rigScale);
+    onStart: (/** @type {string} */ space) => {
+      // local-floor: the reference space origin is the real floor under the head, so the rig stands
+      // on y = 0 and the head is at its real height. local: the origin is the head itself, so the
+      // rig sits at the design eye (a standing 1.6 m athlete).
+      rig.setPosition(space === pc.XRSPACE_LOCALFLOOR ? new pc.Vec3(CAM_POS.x, 0, CAM_POS.z) : CAM_POS);
       ctx.xr = true;
     },
     onEnd: () => {
-      rigScale = 1;
-      rig.setLocalScale(1, 1, 1);
-      sky?.setLocalScale(SKY_RADIUS, SKY_RADIUS, SKY_RADIUS);
+      rig.setPosition(CAM_POS);
       cam.setLocalPosition(0, 0, 0);
       cam.setLocalEulerAngles(PITCH, 0, 0);
       ctx.xr = false;
@@ -790,8 +803,6 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     onDestroy(fn) { onDestroy.push(fn); },
     /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
     designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },
-    /** The viewer scale in VR (1 on screens): the menu band sits xrMenuDistance metres away. */
-    get xrScale() { return rigScale; },
 
     /** The theme context (design-space helpers such as worldAt, pxAt, entity, addRender). */
     context: ctx,

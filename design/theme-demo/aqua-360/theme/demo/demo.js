@@ -15,9 +15,6 @@ const menu = await createMenu({
   content: window.AEROBEAT_PROTOTYPE,
   coverUrl: (path) => new URL(path, coversBase).href,
   nativePixelRatio: location.search.includes('dpr=native'),
-  // ?xrscale=true: in VR, keep the world at true scale (the menu stands 5-14 m away in the sea)
-  // instead of scaling the viewer so the menu band is 1.75 m away.
-  xrMenuDistance: location.search.includes('xrscale=true') ? 0 : undefined,
 });
 // Enter VR (shown only where immersive VR is available, e.g. the Quest browser over HTTPS).
 mountVrButton(menu);

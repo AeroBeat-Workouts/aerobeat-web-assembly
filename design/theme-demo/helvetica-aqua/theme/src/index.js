@@ -36,7 +36,7 @@ const SECONDARY = [{ spec: DOME_L, order: ORDER.dome }, { spec: DOME_R, order: O
 
 // Theme-wide state, created in load().
 let fontsReady = null;
-const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uYaw: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
+const S = { xr: false, skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uYaw: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
 
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
   const { pc } = ctx;
@@ -47,6 +47,7 @@ function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = 
   m.setParameter('uWob', 0);
   m.setParameter('uAlpha', 1);
   m.setParameter('uSink', 1000);
+  m.setParameter('uFloor', 0);
   if (S.skyTex) { m.setParameter('uSky', S.skyTex); m.setParameter('uSkyLo', S.skyLoTex); }
   for (const [k, v] of Object.entries(params)) m.setParameter(k, v);
   m.update();
@@ -56,49 +57,53 @@ function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = 
 // ---------------------------------------------------------------------------
 // Effects: ripples on the water and glass droplets
 // ---------------------------------------------------------------------------
-function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05) {
+// `y` is the water height: 0 for the sea, a target's own floor for its splashes (see menuPlace).
+function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05, y = 0) {
+  if (S.xr && y !== 0) return;     // in VR a target's own water line has no sea under it (see placeReflection)
   const r = S.ripples[S.rippleNext]; S.rippleNext = (S.rippleNext + 1) % S.ripples.length;
   Object.assign(r, { age: 0, life, r0, r1, s, x, z, w });
   r.e.enabled = true;
-  r.e.setPosition(x, 0.004, z);
+  r.e.setPosition(x, y + 0.004, z);
 }
-function drop(p, v, size, rippleOnLand = true) {
+// `g` is gravity scaled with the target (menuPlace scale), so splashes look the same as at full size.
+function drop(p, v, size, rippleOnLand = true, floor = 0, g = 7.84) {
   const dr = S.drops[S.dropNext]; S.dropNext = (S.dropNext + 1) % S.drops.length;
-  dr.p.copy(p); dr.v.copy(v); dr.size = size; dr.life = 1.6; dr.ripple = rippleOnLand;
+  dr.p.copy(p); dr.v.copy(v); dr.size = size; dr.life = 1.6; dr.ripple = rippleOnLand; dr.floor = floor; dr.g = g;
   dr.e.enabled = true;
 }
 /** Splash where a target meets the water: droplets thrown up plus two ripple rings. */
 function splash(ctx, o, n, heightPx) {
   const { pc } = ctx;
-  const c = o.root.getPosition(), px = o.px, v = o.view;
-  const power = Math.sqrt(2 * 7.84 * heightPx * px);
+  const c = o.root.getPosition(), px = o.px, v = o.view, f = v.floor, g = 7.84 * v.scale;
+  const power = Math.sqrt(2 * g * heightPx * px);
   const halfW = (v.kind === 'ring' ? v.R * 0.75 : v.R * 0.8) * px;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
-    const p = new pc.Vec3(c.x + Math.cos(a) * halfW * Math.random(), 0.01, c.z + Math.sin(a) * halfW * 0.3);
+    const p = new pc.Vec3(c.x + Math.cos(a) * halfW * Math.random(), f + px, c.z + Math.sin(a) * halfW * 0.3);
     const sp = power * (0.5 + Math.random() * 0.7);
     drop(p, new pc.Vec3(Math.cos(a) * sp * 0.6, sp * (1.2 + Math.random()), Math.sin(a) * sp * 0.4 + sp * 0.2),
-      (7 + Math.random() * 9) * px, i % 4 === 0);
+      (7 + Math.random() * 9) * px, i % 4 === 0, f, g);
   }
-  ripple(c.x, c.z, halfW * 0.4, halfW * 2.2, 1.1, 1.2, 0.06);
-  ripple(c.x, c.z, halfW * 0.2, halfW * 1.5, 0.9, 1.0, 0.05);
+  ripple(c.x, c.z, halfW * 0.4, halfW * 2.2, 1.1, 1.2, 0.06, f);
+  ripple(c.x, c.z, halfW * 0.2, halfW * 1.5, 0.9, 1.0, 0.05, f);
 }
 
 // ---------------------------------------------------------------------------
 // Target visuals: a glass ring (hero), glass spheres (recommendations, song items),
 // glass domes (secondary actions and Play)
 // ---------------------------------------------------------------------------
-function glassMat(ctx, mode, base, px, extra = {}) {
-  if (extra.refl) return material(ctx, 'refl', FS_REFL, { params: { uProg: 0, uHover: 0, uMode: mode, uWob: px * 3.5, uFade: px * (extra.fade ?? 90) } });
+// `floor` is the target's own water height (ctx.menuPlace): its sink line, meniscus and reflection.
+function glassMat(ctx, mode, base, px, floor, extra = {}) {
+  if (extra.refl) return material(ctx, 'refl', FS_REFL, { params: { uProg: 0, uHover: 0, uMode: mode, uWob: px * 3.5, uFade: px * (extra.fade ?? 90), uFloor: floor } });
   return material(ctx, 'glass', FS_GLASS, {
     depthWrite: true, cull: ctx.pc.CULLFACE_BACK,
-    params: { uTube: extra.tube ?? 1, uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: 0, uBase: base, uPx: px, uSink: extra.sink, uAlpha: 1 },
+    params: { uTube: extra.tube ?? 1, uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: 0, uBase: base, uPx: px, uSink: extra.sink, uAlpha: 1, uFloor: floor },
   });
 }
 /** A camera-facing textured plate of w x h design px. */
-function plate(ctx, name, w, h, px, order, parent, { depthWrite = false, sink = 1000 } = {}) {
+function plate(ctx, name, w, h, px, order, parent, { depthWrite = false, sink = 1000, floor = 0 } = {}) {
   const e = ctx.entity(name, parent);
-  const m = material(ctx, 'tex', FS_TEX, { depthWrite, params: { uTex: null, uSink: sink } });
+  const m = material(ctx, 'tex', FS_TEX, { depthWrite, params: { uTex: null, uSink: sink, uFloor: floor } });
   ctx.addRender(e, ctx.quad, m, order);
   e.setLocalScale(w * px, h * px, 1);
   return { e, m };
@@ -108,61 +113,65 @@ function view(o, kind, R, extra) {
 }
 
 function buildRing(ctx, o) {
-  const d = ctx.groundDepth(RING.home[0], RING.water), px = ctx.pxAt(d);
+  const { depth: d, px, floor, scale } = ctx.menuPlace(RING.home[0], RING.water);
   const torus = torusMesh(ctx.mesh, (RING.R - RING.tube) * px, RING.tube * px);
   const ring = ctx.entity('ring', o.root);
   ring.setLocalRotation(new ctx.pc.Quat().setFromEulerAngles(0, 14, 0));
-  const gm = glassMat(ctx, 0, 0.45, px, { tube: RING.tube * px, sink: RING.R * 0.8 * px });
+  const gm = glassMat(ctx, 0, 0.45, px, floor, { tube: RING.tube * px, sink: RING.R * 0.8 * px });
   ctx.addRender(ring, torus, gm, ORDER.ring + 2);
   const refl = ctx.entity('ring-refl');
-  const rm = glassMat(ctx, 0, 0.62, px, { refl: true, fade: 110 });
+  const rm = glassMat(ctx, 0, 0.62, px, floor, { refl: true, fade: 110 });
   ctx.addRender(refl, torus, rm, ORDER.refl);
   // the content disc; it swaps content by sinking into the water inside the ring and bubbling up again
-  const disc = plate(ctx, 'ring-disc', RING.discD, RING.discD, px, ORDER.ring, o.root, { depthWrite: true, sink: RING.R * 0.12 * px });
+  const disc = plate(ctx, 'ring-disc', RING.discD, RING.discD, px, ORDER.ring, o.root, { depthWrite: true, sink: RING.R * 0.12 * px, floor });
   const top = RING.home[1] - RING.R, topAbove = RING.water - top;
-  view(o, 'ring', RING.R, { ring, glass: gm, refl, reflMat: rm, disc, topAbove, sinkPx: topAbove + RING.R * 0.8 });
+  view(o, 'ring', RING.R, { ring, glass: gm, refl, reflMat: rm, disc, topAbove, sinkPx: topAbove + RING.R * 0.8, floor, scale });
   // hit: the ring above the waterline only
   return { depth: d, position: RING.home, center: RING.center, hit: { width: RING.R * 2, height: topAbove, y: RING.home[1] - (top + RING.water) / 2 } };
 }
 
 function buildSphere(ctx, o, s, order) {
-  const d = ctx.groundDepth(s.cx, s.water), px = ctx.pxAt(d);
+  const { depth: d, px, floor, scale } = ctx.menuPlace(s.cx, s.water);
   const ball = ctx.entity('ball', o.root);
   ball.setLocalScale(s.R * px, s.R * px, s.R * px);
   const sink = s.R * 0.9 * px;
-  const gm = glassMat(ctx, 1, 0.07, px, { sink });
+  const gm = glassMat(ctx, 1, 0.07, px, floor, { sink });
   ctx.addRender(ball, S.SPHERE, gm, order + 1);
   const refl = ctx.entity(o.name + '-refl');
-  const rm = glassMat(ctx, 1, 0.07, px, { refl: true, fade: 70 });
+  const rm = glassMat(ctx, 1, 0.07, px, floor, { refl: true, fade: 70 });
   ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
-  const disc = plate(ctx, o.name + '-disc', DISC_D, DISC_D, px, order, o.root, { depthWrite: true, sink });
+  const disc = plate(ctx, o.name + '-disc', DISC_D, DISC_D, px, order, o.root, { depthWrite: true, sink, floor });
   disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
   const topAbove = s.water - (s.cy - s.R);
-  view(o, 'sphere', s.R, { ball, glass: gm, refl, reflMat: rm, disc, ballScale: s.R * px, topAbove, sinkPx: topAbove + s.R * 1.0 });
+  view(o, 'sphere', s.R, { ball, glass: gm, refl, reflMat: rm, disc, ballScale: s.R * px, topAbove, sinkPx: topAbove + s.R * 1.0, floor, scale });
   return { depth: d, position: [s.cx, s.cy], hit: { width: s.R * 2, height: s.R * 2 } };
 }
 
 function buildDome(ctx, o, spec, order) {
-  const d = ctx.groundDepth(spec.cx, spec.water), px = ctx.pxAt(d);
+  const { depth: d, px, floor, scale } = ctx.menuPlace(spec.cx, spec.water);
   const ball = ctx.entity('dome', o.root);
   ball.setLocalScale(spec.R * px, spec.R * px, spec.R * px);
   const sink = spec.R * 0.6 * px;
-  const gm = glassMat(ctx, 2, 0.20, px, { sink });
+  const gm = glassMat(ctx, 2, 0.20, px, floor, { sink });
   ctx.addRender(ball, S.SPHERE, gm, order + 1);
   const refl = ctx.entity(o.name + '-refl');
-  const rm = glassMat(ctx, 2, 0.10, px, { refl: true, fade: 60 });
+  const rm = glassMat(ctx, 2, 0.10, px, floor, { refl: true, fade: 60 });
   ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
   const lw = spec.R * 1.8, lh = spec.R * 0.9;
-  const label = plate(ctx, o.name + '-label', lw, lh, px, order, o.root, { sink });
+  const label = plate(ctx, o.name + '-label', lw, lh, px, order, o.root, { sink, floor });
   label.e.setLocalPosition(0, lh / 2 * px + 6 * px, 0.25 * spec.R * px);
-  view(o, 'dome', spec.R, { ball, glass: gm, refl, reflMat: rm, disc: label, ballScale: spec.R * px, topAbove: spec.R, sinkPx: spec.R * 1.8 });
+  view(o, 'dome', spec.R, { ball, glass: gm, refl, reflMat: rm, disc: label, ballScale: spec.R * px, topAbove: spec.R, sinkPx: spec.R * 1.8, floor, scale });
   // hit: the dome's visible cap
   return { depth: d, position: [spec.cx, spec.water], hit: { width: spec.R * 2, height: spec.R, y: spec.R / 2 } };
 }
 
+// On screens a target's own water line lines up exactly with the sea behind it, so its reflection
+// and ripples read as the sea's. In VR (stereo, true scale) that line floats at the target's height
+// with no sea under it, so the reflection and those ripples are not drawn there.
 function placeReflection(ctx, o) {
   const v = o.view, p = o.root.getPosition();
-  v.refl.setPosition(p.x, -p.y, p.z);
+  v.refl.enabled = o.enabled && !ctx.xr;
+  v.refl.setPosition(p.x, 2 * v.floor - p.y, p.z);   // mirrored in the target's own water
   if (v.kind === 'ring') { v.refl.setRotation(v.ring.getRotation()); v.refl.setLocalScale(1, -1, 1); }
   else { const s = v.ballScale; v.refl.setRotation(ctx.cameraRotation); v.refl.setLocalScale(s, -s, s); }
 }
@@ -170,7 +179,6 @@ function placeReflection(ctx, o) {
 /** Per-frame: sink/rise, bob, hover lift and ripples, arming lift and drips, light band, reflections. */
 function updateTarget(ctx, o, dt) {
   const v = o.view, s = o.show, time = ctx.time, { pc } = ctx;
-  v.refl.enabled = o.enabled;
   const bob = v.kind === 'sphere' && !ctx.reduced ? Math.sin(time * 1.3 + v.phase) * 4 : 0;
   const dip = o.dipT >= 0 ? -Math.sin(clamp01(o.dipT / 0.7) * Math.PI) * 20 * Math.exp(-o.dipT * 1.5) : 0;
   const liftMax = v.kind === 'ring' ? 34 : v.kind === 'dome' ? 40 : 26;
@@ -181,7 +189,7 @@ function updateTarget(ctx, o, dt) {
   const wet = off < -v.topAbove;
   if (wet !== v.wet) {
     const p = o.root.getPosition();
-    ripple(p.x, p.z, v.R * 0.3 * o.px, v.R * 1.9 * o.px, 1.2, 1, 0.05);
+    ripple(p.x, p.z, v.R * 0.3 * o.px, v.R * 1.9 * o.px, 1.2, 1, 0.05, v.floor);
     if (!wet && time - ctx.readyAt > 0.1) splash(ctx, o, v.kind === 'ring' ? 26 : 10, v.kind === 'ring' ? 120 : 70);
   }
   v.wet = wet;
@@ -190,9 +198,9 @@ function updateTarget(ctx, o, dt) {
   v.rippleT -= dt;
   if (((o.hover && o.live) || o.arm > 0) && v.rippleT <= 0) {
     const p = o.root.getPosition();
-    if (v.kind === 'dome') ripple(p.x, p.z, v.R * 1.0 * o.px, v.R * 1.7 * o.px, 1.2, 1, 0.035);
-    else if (v.kind === 'ring') ripple(p.x, p.z, v.R * 0.7 * o.px, v.R * 1.35 * o.px, 1.4, 1, 0.04);
-    else ripple(p.x, p.z, v.R * 0.3 * o.px, v.R * 1.8 * o.px, 1.3, 0.9, 0.045);
+    if (v.kind === 'dome') ripple(p.x, p.z, v.R * 1.0 * o.px, v.R * 1.7 * o.px, 1.2, 1, 0.035, v.floor);
+    else if (v.kind === 'ring') ripple(p.x, p.z, v.R * 0.7 * o.px, v.R * 1.35 * o.px, 1.4, 1, 0.04, v.floor);
+    else ripple(p.x, p.z, v.R * 0.3 * o.px, v.R * 1.8 * o.px, 1.3, 0.9, 0.045, v.floor);
     v.rippleT = o.arm > 0 ? 0.28 : 0.55;
   }
   // drips while lifting out of the water
@@ -204,7 +212,7 @@ function updateTarget(ctx, o, dt) {
       if (v.kind === 'ring') { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; x += Math.cos(a) * (v.R - 34) * px; y += Math.sin(a) * (v.R - 34) * px; }
       else if (v.kind === 'sphere') { x += (Math.random() - 0.5) * v.R * 0.6 * px; y -= v.R * 0.95 * px; }
       else { const a = Math.random() < 0.5 ? -1 : 1; x += a * v.R * (0.82 + Math.random() * 0.15) * px; y += v.R * 0.12 * px; }
-      if (y > 0.005) drop(new pc.Vec3(x, y, p.z + 0.05), new pc.Vec3(0, -0.1, 0), (9 + Math.random() * 6) * px);
+      if (y > v.floor + 5 * px) drop(new pc.Vec3(x, y, p.z + 5 * px), new pc.Vec3(0, -0.1 * v.scale, 0), (9 + Math.random() * 6) * px, true, v.floor, 7.84 * v.scale);
     }
     v.dripT = 0.07;
   }
@@ -241,7 +249,7 @@ export const helveticaAqua = {
   themeVersion: '0.1.0',
   palette: { zenith: C.zenith, cloud: C.cloud, lagoon: C.lagoon, shallow: C.shallow, ink: C.ink, accent: C.sun },
   typeface: 'TeX Gyre Heros',
-  view: { eyeHeight: 1.5, horizonY: 470, clearColor: '#8DBDE6', farClip: 600 },
+  view: { eyeHeight: 1.6, horizonY: 470, clearColor: '#8DBDE6', farClip: 600 },
   motion: {
     hide: { duration: 0.42, ease: easeIn },          // sink into the sea
     show: { duration: 0.62, ease: easeOutBack },     // bubble up with a slight overshoot
@@ -284,7 +292,7 @@ export const helveticaAqua = {
       const m = material(ctx, 'drop', FS_DROP, {});
       ctx.addRender(e, ctx.quad, m, ORDER.drop);
       e.enabled = false;
-      return { e, m, life: 0, p: new pc.Vec3(), v: new pc.Vec3(), size: 0.05, ripple: true };
+      return { e, m, life: 0, p: new pc.Vec3(), v: new pc.Vec3(), size: 0.05, ripple: true, floor: 0, g: 7.84 };
     });
   },
 
@@ -340,15 +348,16 @@ export const helveticaAqua = {
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
     S.uTime.setValue(ctx.time);
+    S.xr = ctx.xr;
     if (!ready) return;
     const tmp = S.tmp;
     for (const dr of S.drops) {
       if (dr.life <= 0) continue;
       dr.life -= dt;
-      dr.v.y -= 9.8 * dt * 0.8;
+      dr.v.y -= dr.g * dt;
       dr.p.add(tmp.copy(dr.v).mulScalar(dt));
-      if (dr.p.y <= 0 || dr.life <= 0) {
-        if (dr.ripple && dr.p.y <= 0) ripple(dr.p.x, dr.p.z, dr.size * 0.5, dr.size * 6, 0.7, 0.7, 0.07);
+      if (dr.p.y <= dr.floor || dr.life <= 0) {
+        if (dr.ripple && dr.p.y <= dr.floor) ripple(dr.p.x, dr.p.z, dr.size * 0.5, dr.size * 6, 0.7, 0.7, 0.07, dr.floor);
         dr.life = 0; dr.e.enabled = false; continue;
       }
       dr.e.setPosition(dr.p); dr.e.setRotation(ctx.cameraRotation);

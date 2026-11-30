@@ -2,11 +2,12 @@
 // WebXR for the shared menu (PlayCanvas 2.21.x XR): entering and leaving VR, head tracking,
 // and VR controllers or tracked hands as one more pointer on the same target rules.
 //
-// The athlete stays where the design camera is: the session uses the "local" reference space,
-// and the camera's parent (the rig) sits at the design camera position, so the head starts
-// exactly at the design eye, facing north (-Z). The rig is scaled so the menu band sits about
-// 1.75 m away (runtime option xrMenuDistance) with every angle as on a screen. Head tracking
-// moves the camera; targets, hit planes and the world stay put.
+// True scale (1 world unit = 1 m, the viewer is never scaled). The session asks for the
+// "local-floor" reference space: its origin is the real floor under the head, so the camera's
+// parent (the rig) stands on the ground/water plane y = 0 and the head starts at the athlete's
+// real height, facing north (-Z). Where local-floor is refused it falls back to "local" (origin at
+// the head) with the rig at the design eye, 1.6 m up. Head tracking moves the camera; targets,
+// hit planes and the world stay put.
 //
 // Each frame the active controller or hand ray is turned into a point on the design frame
 // (runtime.js `rayToDesign`; hit areas are measured from the design eye in VR, so target
@@ -31,7 +32,7 @@
  * @param {ReturnType<typeof import("./hands.js").createHands>} o.hands
  * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3) => XrPointerHit | null} o.rayToDesign
  * @param {import("playcanvas").Entity} o.rig The camera's parent (the athlete): reference space to world.
- * @param {() => void} o.onStart Called when a session starts.
+ * @param {(space: string) => void} o.onStart Called when a session starts, with its reference space type.
  * @param {() => void} o.onEnd Called when it ends.
  */
 export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd }) {
@@ -44,12 +45,13 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let hit = null;
   let selects = 0;
   let presenting = false;     // PlayCanvas fires "end" while xr.active is still true
+  let space = pc.XRSPACE_LOCALFLOOR;
   const listeners = new Set();
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
   const onAvailable = (type, ok) => { if (type === pc.XRTYPE_VR) { available = ok; emit(); } };
-  const onXrStart = () => { presenting = true; primary = null; onStart(); emit(); };
+  const onXrStart = () => { presenting = true; primary = null; onStart(space); emit(); };
   const onXrEnd = () => { presenting = false; rays.clear(); primary = null; hit = null; hands.setRay(null); onEnd(); emit(); };
   /** @param {import("playcanvas").XrInputSource} src */
   const onSelectStart = (src) => { primary = src; selects++; };
@@ -115,6 +117,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     get supported() { return supported; },
     /** Whether an immersive VR session can start (a headset is available). */
     get available() { return available; },
+    /** The reference space type of the running (or last) session: "local-floor" or "local". */
+    get space() { return space; },
     /** Whether a VR session is presenting. */
     get active() { return presenting; },
     /** Where the active ray meets the menu band this frame, or null. */
@@ -129,9 +133,14 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     enter() {
       return new Promise((ok, fail) => {
         if (!available) { fail(new Error("immersive VR is not available here")); return; }
-        /** @type {import("playcanvas").CameraComponent} */ (cam.camera).startXr(pc.XRTYPE_VR, pc.XRSPACE_LOCAL, {
-          callback: (/** @type {Error | null} */ err) => (err ? fail(err) : ok())
-        });
+        const camera = /** @type {import("playcanvas").CameraComponent} */ (cam.camera);
+        /** @param {string} type @param {(err: Error) => void} onErr */
+        const start = (type, onErr) => {
+          space = type;
+          camera.startXr(pc.XRTYPE_VR, type, { callback: (/** @type {Error | null} */ err) => (err ? onErr(err) : ok()) });
+        };
+        // a real floor first; "local" (head at the design eye) where the browser refuses it
+        start(pc.XRSPACE_LOCALFLOOR, () => start(pc.XRSPACE_LOCAL, fail));
       });
     },
     /** Leaves VR. @returns {Promise<void>} */

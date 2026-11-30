@@ -148,7 +148,8 @@ for (const [w, h] of [[1600, 1000], [1715, 1032], [844, 390], [390, 844]]) for (
   const id = await theme(page);
   await page.evaluate(() => { window.__hands.onState((s) => { window.__probeWrists = s.wrists.map((v) => v && { ...v }); }); });
   const rects = await page.evaluate(() => window.__hands.targetsOnScreen());
-  const pts = [[w / 2, h / 2], [30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30], ...Object.values(rects).map((r) => [(r.left + r.right) / 2, Math.min((r.top + r.bottom) / 2, h - 20)])];
+  // bottom corners: just above the Use camera / Enter VR buttons (DOM, 16 px from the corners)
+  const pts = [[w / 2, h / 2], [30, 30], [w - 30, 30], [30, h - 90], [w - 30, h - 90], ...Object.values(rects).map((r) => [(r.left + r.right) / 2, Math.min((r.top + r.bottom) / 2, h - 20)])];
   let vp = 0;
   for (const [x, y] of pts) {
     await page.mouse.move(x, y);

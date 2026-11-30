@@ -59,6 +59,14 @@ uniform sampler2D uNoise;
 varying vec3 vWorld;
 void main(){
   vec3 d = normalize(vWorld - uCamPos);
+  // The sea is the fixed plane y = 0, ray-cast from the eye that renders it. With the head under
+  // it (VR), the view is underwater: the bright surface above, the sea fading to deep below.
+  if (uCamPos.y < 0.0) {
+    float up = smoothstep(-0.5, 0.9, d.y);
+    vec3 uw = mix(DEEP * 0.55, LAGOON * 0.9, up);
+    uw += vec3(0.75, 1.0, 0.95) * pow(max(d.y, 0.0), 6.0) * 0.45;     // the light through the surface
+    gl_FragColor = vec4(uw, 1.0); return;
+  }
   if (d.y >= 0.0) { gl_FragColor = vec4(skyTex(d), 1.0); return; }
   float t = -uCamPos.y / min(d.y, -1e-4);
   vec2 p = uCamPos.xz + d.xz * t;
@@ -85,9 +93,11 @@ void main(){
 export const FS_GLASS = COMMON + `
 uniform float uProg; uniform float uHead; uniform float uHover; uniform float uFlash; uniform float uBand;
 uniform float uAlpha; uniform float uMode; uniform float uRefl; uniform float uBase; uniform float uPx; uniform float uTube; uniform float uSink;
+uniform float uFloor;   // the target's own water height (its contact plane, runtime menuPlace)
 varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
 void main(){
-  if (uRefl > 0.5 && vWorld.y > 0.0) discard;
+  float wy = vWorld.y - uFloor;
+  if (uRefl > 0.5 && wy > 0.0) discard;
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uCamPos - vWorld);
   float ndv = clamp(dot(N, V), 0.0, 1.0);
@@ -122,10 +132,10 @@ void main(){
   float sd = max(dot(R, SUNDIR), 0.0);
   float spec = (pow(sd, 260.0) * 2.4 + pow(sd, 24.0) * 0.18) * (uMode > 1.5 ? smoothstep(0.55, 0.75, vLocal.y) : 1.0);
 
-  float under = step(vWorld.y, 0.0) * (1.0 - uRefl);
+  float under = step(wy, 0.0) * (1.0 - uRefl);
   col = mix(col, mix(LAGOON * 1.06, col, 0.35), under);
-  a *= mix(1.0, 0.5 * clamp(1.0 + vWorld.y / uSink, 0.0, 1.0), under);   // deeper = gone
-  float men = (1.0 - uRefl) * exp(-pow(vWorld.y / (uPx * 2.2), 2.0));
+  a *= mix(1.0, 0.5 * clamp(1.0 + wy / uSink, 0.0, 1.0), under);   // deeper = gone
+  float men = (1.0 - uRefl) * exp(-pow(wy / (uPx * 2.2), 2.0));
   col = mix(col, vec3(1.0), men * 0.9); a = max(a, men * 0.85);
   if (uRefl > 0.5) col = mix(col, LAGOON, 0.22) * 0.94;
   a *= uAlpha;
@@ -134,11 +144,12 @@ void main(){
 
 // Reflections on the water: no environment lookups, just a rim of light and the progress band.
 export const FS_REFL = COMMON + `
-uniform float uProg; uniform float uMode; uniform float uHover; uniform float uFade; uniform float uAlpha;
+uniform float uProg; uniform float uMode; uniform float uHover; uniform float uFade; uniform float uAlpha; uniform float uFloor;
 varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
 void main(){
-  if (vWorld.y > 0.0 || uAlpha <= 0.0) discard;
-  float fade = exp(vWorld.y / uFade);
+  float wy = vWorld.y - uFloor;
+  if (wy > 0.0 || uAlpha <= 0.0) discard;
+  float fade = exp(wy / uFade);
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uCamPos - vWorld);
   float rim = 1.0 - abs(dot(N, V));
@@ -152,11 +163,11 @@ void main(){
 }`;
 
 export const FS_TEX = `
-uniform sampler2D uTex; uniform float uAlpha; uniform float uSink;
+uniform sampler2D uTex; uniform float uAlpha; uniform float uSink; uniform float uFloor;
 varying vec2 vUv; varying vec3 vWorld;
 void main(){
   vec4 t = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
-  float under = clamp(-vWorld.y / uSink, 0.0, 1.0);          // sinking into the sea
+  float under = clamp((uFloor - vWorld.y) / uSink, 0.0, 1.0);          // sinking into the sea
   vec3 c = mix(t.rgb, ${glv(C.lagoon)}, min(under * 4.0, 1.0) * 0.6);
   float a = t.a * uAlpha * (1.0 - under);
   if (a < 0.01) discard;

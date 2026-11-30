@@ -165,8 +165,9 @@ function glassMat(ctx, look, base) {
     params: { uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uLook: look, uBase: base, uAlpha: 1 },
   });
 }
-function reflMat(ctx, look, px, fade) {
-  return material(ctx, 'refl', S.SH.FS_REFL, { params: { uProg: 0, uHover: 0, uLook: look, uWob: px * 3.0, uFade: px * fade } });
+// `floor` is the target's own ground height (ctx.menuPlace): where its reflection and shadow lie.
+function reflMat(ctx, look, px, fade, floor) {
+  return material(ctx, 'refl', S.SH.FS_REFL, { params: { uProg: 0, uHover: 0, uLook: look, uWob: px * 3.0, uFade: px * fade, uFloor: floor } });
 }
 function shadowFor(ctx, name, rx, rz) {
   const e = ctx.entity(name + '-shadow');
@@ -179,7 +180,7 @@ function view(o, kind, extra) {
 }
 
 function buildOrb(ctx, o) {
-  const d = ctx.groundDepth(ORB.home[0], ORB.ground), px = ctx.pxAt(d);
+  const { depth: d, px, floor } = ctx.menuPlace(ORB.home[0], ORB.ground);
   const vis = ctx.entity('vis', o.root);
   const plants = plate(ctx, 'orb-plants', plantsCanvas(ORB.R * 2, S.cards[12]), ORB.R * 2, ORB.R * 2, d, ORDER.orb, vis);
   plants.e.setLocalPosition(0, 0, -0.25 * ORB.R * px);
@@ -190,7 +191,7 @@ function buildOrb(ctx, o) {
   const gm = glassMat(ctx, 0, 0.06);
   ctx.addRender(ball, S.SPHERE, gm, ORDER.orb + 2);
   const refl = ctx.entity('orb-refl');
-  const rm = reflMat(ctx, 0, px, 120);
+  const rm = reflMat(ctx, 0, px, 120, floor);
   ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
   // the live splat interior: stands between the interior plate and the content disc; once it has
   // loaded, the plate keeps only the soft glow on the inside of the glass
@@ -199,13 +200,13 @@ function buildOrb(ctx, o) {
   });
   view(o, 'orb', { vis, glass: gm, refl, reflMat: rm, disc, plants, splat, R: ORB.R, rx: ORB.R, ry: ORB.R,
     sx: ORB.R * px, sy: ORB.R * px, liftPx: 260, groundPx: ORB.ground - ORB.home[1],
-    shadow: shadowFor(ctx, 'orb', ORB.R * px * 0.80, ORB.R * px * 0.55) });
+    shadow: shadowFor(ctx, 'orb', ORB.R * px * 0.80, ORB.R * px * 0.55), floor });
   // hit: the orb's sphere bounds (plants, halo, shadow and reflection are not part of it)
   return { depth: d, position: ORB.home, center: ORB.center, hit: { width: ORB.R * 2, height: ORB.R * 2 } };
 }
 
 function buildBubble(ctx, o, s, order) {
-  const d = ctx.groundDepth(s.cx, s.ground), px = ctx.pxAt(d);
+  const { depth: d, px, floor } = ctx.menuPlace(s.cx, s.ground);
   const vis = ctx.entity('vis', o.root);
   const disc = plate(ctx, o.name + '-disc', null, DISC_D, DISC_D, d, order, vis);
   disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
@@ -214,14 +215,14 @@ function buildBubble(ctx, o, s, order) {
   const gm = glassMat(ctx, 1, 0.03);
   ctx.addRender(ball, S.SPHERE, gm, order + 1);
   const refl = ctx.entity(o.name + '-refl');
-  const rm = reflMat(ctx, 1, px, 80);
+  const rm = reflMat(ctx, 1, px, 80, floor);
   ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
-  view(o, 'bubble', { vis, glass: gm, refl, reflMat: rm, disc, R: s.R, rx: s.R, ry: s.R, sx: s.R * px, sy: s.R * px, liftPx: 210 });
+  view(o, 'bubble', { vis, glass: gm, refl, reflMat: rm, disc, R: s.R, rx: s.R, ry: s.R, sx: s.R * px, sy: s.R * px, liftPx: 210, floor });
   return { depth: d, position: [s.cx, s.cy], hit: { width: s.R * 2, height: s.R * 2 } };
 }
 
 function buildPod(ctx, o, spec, order, gel = false) {
-  const d = ctx.groundDepth(spec.cx, spec.ground), px = ctx.pxAt(d);
+  const { depth: d, px, floor } = ctx.menuPlace(spec.cx, spec.ground);
   const vis = ctx.entity('vis', o.root);
   const label = plate(ctx, o.name + '-label', null, spec.rx * 2, spec.ry * 2, d, gel ? order + 1 : order, vis);
   label.e.setLocalPosition(0, 0, (gel ? 1.02 : 0.2) * spec.ry * px);
@@ -230,15 +231,18 @@ function buildPod(ctx, o, spec, order, gel = false) {
   const gm = glassMat(ctx, gel ? 2 : 0, 0.16);
   ctx.addRender(ball, S.SPHERE, gm, gel ? order : order + 1);
   view(o, 'pod', { vis, glass: gm, disc: label, R: spec.ry, rx: spec.rx, ry: spec.ry, sx: spec.rx * px, sy: spec.ry * px,
-    liftPx: 150, groundPx: spec.ground - spec.cy, shadow: shadowFor(ctx, o.name, spec.rx * px * 1.0, spec.ry * px * 0.6) });
+    liftPx: 150, groundPx: spec.ground - spec.cy, shadow: shadowFor(ctx, o.name, spec.rx * px * 1.0, spec.ry * px * 0.6), floor });
   return { depth: d, position: [spec.cx, spec.cy], hit: { width: spec.rx * 2, height: spec.ry * 2 } };
 }
 
 /** Per-frame: lift-off / landing, bob, hover and arming lift, sparkles, light band, reflection, shadow. */
 function updateTarget(ctx, o, dt) {
   const v = o.view, s = o.show, time = ctx.time, { pc } = ctx;
-  if (v.refl) v.refl.enabled = o.enabled;
-  if (v.shadow) v.shadow.e.enabled = o.enabled;
+  // On screens a target's own ground line (menuPlace floor) projects exactly onto the real ground
+  // behind it, so its reflection and shadow read as lying there. In VR (true scale, stereo) that line
+  // floats in front of the ground, so they are not drawn.
+  if (v.refl) v.refl.enabled = o.enabled && !ctx.xr;
+  if (v.shadow) v.shadow.e.enabled = o.enabled && !ctx.xr;
   let bob = 0;
   if (!ctx.reduced) {
     if (v.kind === 'bubble') bob = Math.sin(time * 1.2 + v.phase) * 5;
@@ -277,7 +281,7 @@ function updateTarget(ctx, o, dt) {
     v.reflMat.setParameter('uProg', o.progress); v.reflMat.setParameter('uHover', o.hoverAmt);
     v.reflMat.setParameter('uAlpha', alpha);
     const p = o.root.getPosition();
-    v.refl.setPosition(p.x, -p.y, p.z);
+    v.refl.setPosition(p.x, 2 * v.floor - p.y, p.z);
     v.refl.setRotation(ctx.cameraRotation);
     v.refl.setLocalScale(v.sx * k, -v.sy * k, v.sy * k);
   }
@@ -285,7 +289,7 @@ function updateTarget(ctx, o, dt) {
     // contact shadow at the target's resting foot (the point on the ground under its silhouette)
     const foot = S.tmp.copy(o.base).sub(S.tmpW.copy(S.UP).mulScalar(v.groundPx * o.px));
     const lift = Math.max(0, o.root.getPosition().y - o.base.y) / o.px;
-    v.shadow.e.setPosition(foot.x, 0.006, foot.z);
+    v.shadow.e.setPosition(foot.x, v.floor + 0.6 * o.px, foot.z);
     const sk = 1 + lift / 600;
     v.shadow.e.setLocalScale(v.shadow.rx * sk * k, 1, v.shadow.rz * sk * k);
     v.shadow.m.setParameter('uAlpha', alpha * clamp01(1 - lift / 220));

@@ -11,10 +11,17 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - target registration with flat hit planes;
   - input lockout while things move, and the resting-wrist safety gate (a target that rises under a resting wrist must be left once before a hold can fire it);
   - wrist markers placed on the camera ray (`camera.screenToWorld`), so they line up at any aspect ratio and DPR;
-  - resize and rotation fitting (the 1600×1000 design frame stays fully visible, and the backdrop follows the field of view);
+  - any window shape, 32:9 to tall portrait: the 1600×1000 design frame stays fully visible and a wider or taller screen shows more of the same 360° world (nothing is cropped);
+  - the sky in every direction (the theme's `environment.sky`, drawn first, centred on the viewer);
+  - WebXR (`xr.js`): Enter VR, head tracking, and VR controller or hand rays as one more pointer on the same target rules;
   - content textures, drawn by the theme's `art` functions.
 - `themes.js`: the theme registry and runtime theme switching (see [Choosing a theme](#choosing-a-theme)).
-- `hands.js`: the two-wrist overlap-and-hold rule (moved from `design/style-comps/_shared/hands.mjs`; the comps keep their copy). Input is simulated from the mouse until pose tracking replaces `setPointer`.
+- `hands.js`: the target rules for every input (moved from `design/style-comps/_shared/hands.mjs`; the comps keep their copy):
+  - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
+  - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
+  - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
+- `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
+- `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
 
 ## Why here
@@ -25,18 +32,51 @@ The runtime is AeroBeat product composition: screen flow, input policy and conte
 
 ```js
 import * as pc from 'playcanvas';                       // 2.21.x
-import { createMenu } from '@aerobeat/web-assembly/menu';
+import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
 import theme from '@aerobeat/theme-helvetica-aqua';
 const menu = await createMenu({ pc, canvas, theme, content, coverUrl });
 menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
+mountVrButton(menu);  // "Enter VR" / "Exit VR", shown only where immersive VR is available
+menu.xr;              // { supported, available, active, hit, enter(), exit(), onChange(fn) }
 menu.addTarget(name, entity, { onSelect });  // a host-owned hand target (for example a theme picker)
 menu.destroy();       // removes every listener, destroys the app and releases the WebGL context
 ```
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
 
+## VR (WebXR)
+
+`mountVrButton(menu)` adds an "Enter VR" button. It appears only where `navigator.xr` reports immersive VR, which needs HTTPS (a secure context), for example the Quest browser. In VR:
+
+- **True scale.** One world unit is one metre everywhere, and the viewer is never scaled. The ground or water is the plane y = 0. The athlete faces north (-Z) with the menu in front.
+- **Where the athlete stands.** The session uses the `local-floor` reference space, so the head is at the athlete's real height above y = 0. If the browser refuses `local-floor`, it falls back to `local` with the head at the design eye (`view.eyeHeight`, 1.6 m for a standing athlete). `menu.xr.space` says which one is running. Head tracking turns and moves the camera; the menu and the world stay put, including when the head goes down to or below the water.
+- **Real-size targets.** Each target is a real object 1.5–2 m in front (the hero 1.75 m away, about 0.6 m across). See `ctx.menuPlace` below: it keeps the design-frame pixels, so a screen shows exactly the designed layout.
+- **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, hold the trigger or pinch to arm, select after 520 ms, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays.
+- **Hit areas** are measured from the design eye while in VR, so moving your head never changes what a ray hits.
+- **Leaving VR** returns the camera to the design view.
+
+The theme repo's `npm run test:xr` (`tools/xr.mjs`) proves this on an emulated Quest 3 (IWER, injected test-only): enter VR, look behind and up and down, controller hover and hold, Play fires once on a long hold, hand pinch, and exit.
+
 After `destroy()` the canvas cannot be reused (its WebGL context is released). Start the next menu on a fresh canvas; `createThemeSwitcher` does that for you.
+
+## Webcam wrists
+
+`webcam.js` connects the game's own camera and pose code to `hands.js`. It adds no CV code:
+
+1. `getUserMedia` with the game's `defaultLiveCameraConstraints` (`@aerobeat/web-video`).
+2. `createLockedVideoFrameSource` and `createLockedProductionCvService` (`src/production-cv-service.js`): the same 15 fps service the game runs, with the MediaPipe worker pose adapter (`@aerobeat/web-vendor-mediapipe`, CPU-WASM, Pose Landmarker Lite) and the locked thresholds from `production-cv-profile.js`.
+3. Each new pose's `left_wrist` and `right_wrist` (confidence 0.5 or more) are mapped onto the canvas with `markerCoverPosition` (`phone-cv-marker-window.js`): the camera picture is cover-fitted to the canvas and mirrored, so the athlete's left hand is on the screen's left.
+4. `hands.setWrists([left, right])`: two independent 56 px wrist discs on the same rules as the mouse wrists. A wrist that is not seen is null. If no new pose arrives for 500 ms, both wrists disappear instead of freezing.
+
+```js
+import { mountCameraButton } from '@aerobeat/web-assembly/menu/webcam';
+mountCameraButton(menu, { modelUrl, wasmRootUrl, tasksVisionScriptUrl });  // "Use camera" + mirrored corner preview
+```
+
+The MediaPipe files must come from the page's own origin (the worker refuses others). Clicks and taps still select while the camera is on. The review page `design/theme-demo/aqua-360` has the button. `design/theme-demo/aqua-360-camera-probe.mjs` proves it with a fake webcam that plays a recorded athlete.
+
+This maps the whole camera picture onto the screen, like the attract-flow prototype. The calibrated T-pose reach box is a later step.
 
 ## Choosing a theme
 
@@ -68,9 +108,9 @@ This is the one guide for theme authors. The two existing themes are working exa
 
 ## What a theme is
 
-Every AeroBeat menu has the same screens, the same twelve targets and the same interaction rules. A theme only changes how they look and move. The split is fixed by the menu theme contract, `aerobeat/menu_theme` v1, in `aerobeat-web-contracts/src/menu-theme-contracts.js` (rationale in that repo's `docs/decisions/menu-theme-contract.md`).
+Every AeroBeat menu has the same screens, the same twelve targets and the same interaction rules. A theme only changes how they look and move. The split is fixed by the menu theme contract, `aerobeat/menu_theme` v2, in `aerobeat-web-contracts/src/menu-theme-contracts.js` (rationale in that repo's `docs/decisions/menu-theme-contract.md`).
 
-- **The runtime owns behaviour** (this folder): screen flow, hit areas, the two-wrist overlap-and-hold rule, the resting-wrist gate, input lockout while things move, wrist-to-screen alignment, fitting to any window size or rotation, content loading and all menu text.
+- **The runtime owns behaviour** (this folder): screen flow, hit areas, every input (wrists, mouse, touch, VR controllers and hands) and its rules, the resting-wrist gate, input lockout while things move, wrist-to-screen alignment, fitting to any window size or rotation, entering VR, content loading and all menu text. Never put menu or input logic in a theme.
 - **The theme owns looks**: everything in the slots below.
 
 A theme is one JavaScript object. The runtime calls it only through the contract, so any theme that passes the contract check runs in any AeroBeat menu and can be switched in and out at runtime.
@@ -79,30 +119,52 @@ A theme is one JavaScript object. The runtime calls it only through the contract
 
 | Slot | What you provide |
 |---|---|
-| `schema`, `version`, `id`, `name`, `themeVersion` | `"aerobeat/menu_theme"`, `1`, a kebab-case id, a human name, your version |
+| `schema`, `version`, `id`, `name`, `themeVersion` | `"aerobeat/menu_theme"`, `2`, a kebab-case id, a human name, your version |
 | `palette`, `typeface` | Named `#RRGGBB` colours and the main font family (shown by theme pickers and docs) |
 | `view` | `eyeHeight` (metres above the ground plane y = 0), `horizonY` (horizon row on the 1600×1000 design frame), `clearColor`, `farClip` |
 | `load(ctx)` | Fetch fonts and textures, build shared pools (effects). Runs once per menu, so reset module state here and load fonts only once per page |
-| `backdrop(ctx)` | Build scenery; return the material for one camera-pinned quad behind everything |
+| `environment` | The 360° place around the athlete: `sky` (every direction), optional `build(ctx)` for near geometry, optional `update(ctx, dt)` for motion. See [Environments](#environments) |
 | `targets` | One visual per role: `hero`, `recommendation`, `songItem`, `secondary`, `primaryAction` (below) |
 | `motion` | The one show/hide motion: `hide` and `show` steps (duration, ease), `showDelay`, staggers, the hero `glide` between home and centre, the hero content `swap` |
 | `art` | `info`, `recommendation`, `song`, `label`, `action`: draw content onto canvases. The runtime supplies text and loaded cover images |
-| `wrist` | `build(ctx, i)` returns `{ entity, rim }` on a unit quad, where `rim` is the radius (quad units) that equals the real hit disc; `update` styles it each frame. The runtime places and sizes it |
+| `wrist` | `build(ctx, i)` returns `{ entity, rim }` on a unit quad, where `rim` is the radius (quad units) that equals the real hit disc; `update` styles it each frame. The runtime places and sizes it. In VR marker 0 is the ray cursor (`state.xr` is true) |
 | `update(ctx, dt, ready)` | Per-frame global work (uniforms, effects); runs before ready too |
 | `warmUp(ctx, scene, on)` | Draw every material once, invisibly, so no shader compiles in the middle of a hold |
 
 Each target visual has:
 
-- `build(ctx, target)`: create entities under `target.root` and return the placement: `depth` (metres), design-pixel `position`, the hero's `center`, and the `hit` rectangle. The runtime builds the flat hit plane from `hit`, so what you see is what the wrists hit.
+- `build(ctx, target)`: create entities under `target.root` and return the placement: `depth` (metres; use `ctx.menuPlace(sx, sy)` for it), design-pixel `position`, the hero's `center`, and the `hit` rectangle. The runtime builds the flat hit plane from `hit`, so what you see is what the wrists hit.
 - `update(ctx, target, dt)`: render the runtime's state every frame: `show` (0 hidden to 1 shown), `hoverAmt`, `progress` (the hold), `head` and `band` (the hero's "keep holding" lap), `flash`, `dipT`, `swap`. Position `target.root` from `target.base` plus your own offsets.
 - `setContent(ctx, target, texture)`: show a new content texture.
 - optional `select(ctx, target)`: a one-shot effect when the target fires.
 
-Rules:
+## Environments
+
+**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it floats in front of the ground, so draw such contact effects only when `ctx.xr` is false, and scale any physics by `scale` (helvetica-aqua does both). Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
+
+A theme is a place. The athlete stands fixed at the origin, facing north: forward is -Z, up is +Y, east is +X (`menuWorldAxes`), and the design camera is at (0, `view.eyeHeight`, 0). A very wide or tall screen sees far to the sides and above and below, and a VR viewer turns all the way round, so the place must make sense in every direction.
+
+Build it in layers by distance:
+
+1. **Sky and far world** (`environment.sky`), drawn first, behind everything, centred on the viewer so it is infinitely far away. Pick one:
+   - `{ kind: 'equirect', url }`: a 2:1 equirectangular panorama. Its centre column faces north and east is to the right.
+   - `{ kind: 'cubemap', urls }`: six images in the order +X, -X, +Y, -Y, +Z, -Z.
+   - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (helvetica-aqua draws its whole sea this way).
+   - Far scenery (mountains, skylines) can be baked into the panorama or put on cards on rings at compass bearings.
+2. **Near geometry** (`environment.build(ctx)`): ground, water's edge, grass and props as real meshes in world space, created with `ctx.entity`/`ctx.addRender`. These give depth in VR. helvetica-aqua adds an 80 m water disc around the athlete that uses the same shader as its sky.
+3. **Motion**: animate on top in `environment.update(ctx, dt)` or the theme's `update` (water, fish, balloons, bubbles). Skip ambient motion when `ctx.reduced` is set.
+
+Check: look behind, straight up and straight down in the theme's `test:xr` screenshots, and look at 32:9 and 390×844. Nothing should end, repeat obviously or show a seam.
+
+Camera context: `ctx.cameraPosition`/`ctx.cameraRotation` are the fixed design camera, which targets are laid out from. `ctx.headPosition` is the live viewer (the head in VR), and `ctx.xr` is true while presenting.
+
+## Rules
 
 - Use `ctx.pc`, never your own PlayCanvas import, so menu and theme share one engine.
 - Create entities with `ctx.entity` (under the menu's scene), so `menu.destroy()` removes them. Add no window or document listeners.
 - Keep target positions and hit sizes close to the existing themes'. The flow script requires every target to be at least 170–180 px on its short side, with 60 px gaps.
+- Use `view_position` (per eye), not `ctx.cameraPosition`, for view directions in shaders, so reflections and the sky stay right in VR.
+- No input handling and no DOM in themes: the runtime owns mouse, touch, wrists and VR rays, and the host owns the Enter VR button.
 
 ## Repo layout
 
@@ -114,15 +176,15 @@ Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerob
 | `src/art.js`, `src/shaders.js`, `src/geometry.js`, `src/palette.js` | Content drawings, GLSL, meshes, colours (split as you like) |
 | `assets/`, `fonts/` | Binary assets and fonts, each with its licence. Large binaries use the S3 mirror pattern |
 | `demo/` | `index.html` + `demo.js`: the shared runtime running this theme with the prototype playlists |
-| `tools/` | `check-theme.mjs`, `align.mjs`, `shots.mjs` (flow script), `capture.mjs`, `serve.mjs`, `review-copy.mjs` |
+| `tools/` | `check-theme.mjs`, `align.mjs`, `shots.mjs` (flow script), `xr.mjs` (VR probe), `capture.mjs`, `serve.mjs`, `review-copy.mjs` |
 | `shots/` | Screenshots from the tools (git-ignored) |
 | `LICENSE.md`, `README.md` | Licences of every file; what the theme looks like, with a link back to this guide |
 
-`package.json` scripts: `check`, `test:align`, `test:flow`, `capture`, `serve`, and `test` running the first three.
+`package.json` scripts: `check`, `test:align`, `test:flow`, `test:xr`, `capture`, `serve`, and `test` running the checks and probes. `test:xr` needs `iwer` (the Immersive Web Emulation Runtime, MIT) as a dev dependency.
 
 ## Review copies
 
-The design review server is rooted at `aerobeat-web-assembly/design/` and may only load files inside it. `node tools/review-copy.mjs` in a theme repo writes a self-contained copy to `design/theme-demo/<id>/`: the theme, the shared runtime (`lib/menu`), the contract (`lib/contracts`) and PlayCanvas, with content from `design/hand-ui/assets`. Never edit a review copy; change the source repos and regenerate.
+The design review server is rooted at `aerobeat-web-assembly/design/` and may only load files inside it. It is served over HTTPS on the tailnet at https://pico.tail613fcb.ts.net:8460/ (tailscale serve in front of a static server on 127.0.0.1:4230), so a Quest browser can open a review copy and enter VR. `node tools/review-copy.mjs` in a theme repo writes a self-contained copy to `design/theme-demo/<id>/`: the theme, the shared runtime (`lib/menu`), the contract (`lib/contracts`) and PlayCanvas, with content from `design/hand-ui/assets`. Never edit a review copy; change the source repos and regenerate.
 
 To add a theme to the picker page (`design/theme-demo/index.html`), add its import-map entry there and a `registry.register(...)` line in `design/theme-demo/theme-demo.js`. The page's probe, `node design/theme-demo/probe.mjs`, switches themes several times and checks targets, leaks, persistence and alignment.
 
@@ -135,12 +197,13 @@ A theme is ready when all of these pass, with results recorded in the plan and a
 1. **Contract check**: `npm run check` (`menuThemeProblems` is empty, every asset and licence file exists).
 2. **Alignment**: `npm run test:align`: wrist markers on the wrists at 1600×1000, 1715×1032, 844×390 and 390×844, DPR 1 and 2. Existing themes measure 0.00 px; the limit is 3 px.
 3. **Flow**: `npm run test:flow`: hero hold with keep-holding cue and reward lap, previews, back, library, more, Play fires once, resting-wrist gate, and target sizes and gaps on every screen.
-4. **Screenshots**: `npm run capture` (idle, arming, selected) plus the flow script's `shots/nav-*.png`, compared by eye with the approved comp. List the differences you accept (animation phase, random effects).
-5. **Switching**: the theme loads again in the same page without errors or leaks (add it to the picker page and run its probe).
+4. **VR**: `npm run test:xr`: Enter VR on an emulated Quest 3, look behind, up and down, controller ray hover and hold, Play fires once, hand pinch, exit VR.
+5. **Screenshots**: `npm run capture` (idle, arming, selected) plus the flow script's `shots/nav-*.png`, compared by eye with the approved comp; the VR probe's `shots/xr-*.png` (behind, up, down); and the window shapes 32:9, 16:10, 16:9, 844×390 and 390×844. List the differences you accept (animation phase, random effects).
+6. **Switching**: the theme loads again in the same page without errors or leaks (add it to the picker page and run its probe).
 
 ## Licences
 
 - Record every third-party file in `LICENSE.md`: file, what it is, source URL, author, licence. Ship the licence text next to fonts.
 - Prefer CC0 or public-domain art and plain font licences (OFL, GUST). Avoid AGPL and non-commercial terms.
 - Procedural code needs no asset licence; say so in `LICENSE.md`.
-- The theme code licence waits on the AeroBeat web licence decision. Until then mark it "licence pending" and do not publish the package.
+- Theme code is MIT (Copyright (c) 2026 Gambit Games LLC); AeroBeat-made theme art is CC BY-NC 4.0. Third-party files keep their own licences.

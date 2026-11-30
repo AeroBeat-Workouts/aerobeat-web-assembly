@@ -17,8 +17,10 @@
 // theme renders them and the target feedback, using the state passed to its callbacks.
 //
 // Inputs, all on the same targets and rules:
+//   - tracked wrists (webcam pose, see webcam.js): setWrists([left, right]) gives two independent
+//     wrist discs, each null when that wrist is not seen. While set, they replace the mouse wrists.
 //   - mouse: the pointer is the midpoint between two simulated wrists WRIST_SPREAD apart
-//     (hover, then hold); a click selects directly. Real pose tracking will drive setPointer().
+//     (hover, then hold); a click selects directly.
 //   - touch: a tap selects (click); touch never hovers or arms.
 //   - ray (VR controller or hand): setRay({x, y, pressed}) puts one wrist-sized disc where the
 //     ray meets the menu band. It hovers like a wrist; holding the trigger or pinch arms the
@@ -57,6 +59,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     enabled: true,
     pointer: null,            // {x, y} in canvas CSS pixels, or null when off-canvas
     ray: null,                // {x, y, pressed} from a VR controller or hand, or null
+    tracked: null,            // [{x, y} | null, {x, y} | null] from a camera, or null (mouse wrists)
     wrists: [null, null],     // [{x, y}, {x, y}] or nulls
     hover: [null, null],      // target per wrist
     arming: null,             // { target, startedAt }
@@ -95,6 +98,7 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   }
 
   function overlapped(wrist, rects) {
+    if (!wrist) return [];
     const disc = discRect(wrist.x, wrist.y);
     const hits = [];
     for (const [target, rect] of rects) {
@@ -139,16 +143,21 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     state.rects = rects;
 
     if (state.enabled && state.ray) { updateRay(now, rects); return; }
-    if (!state.enabled || !state.pointer) {
+    let left = null, right = null;
+    if (state.tracked) [left, right] = state.tracked;
+    else if (state.pointer) {
+      const { x, y } = state.pointer;
+      left = { x: x - WRIST_SPREAD / 2, y };
+      right = { x: x + WRIST_SPREAD / 2, y };
+    }
+    if (!state.enabled || (!left && !right)) {
       state.wrists = [null, null];
+      state.hover = [null, null];
       for (const t of targets) setHover(t, false);
       cancelArming();
       emit();
       return;
     }
-    const { x, y } = state.pointer;
-    const left = { x: x - WRIST_SPREAD / 2, y };
-    const right = { x: x + WRIST_SPREAD / 2, y };
     state.wrists = [left, right];
 
     const leftHits = overlapped(left, rects);
@@ -254,6 +263,15 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
     setEnabled(value) { state.enabled = value; },
     /** Drive the simulated wrists programmatically (used by the capture script). */
     setPointer(x, y) { state.pointer = x === null ? null : { x, y }; },
+    /**
+     * Drive two independent tracked wrists (webcam pose): canvas CSS px, each null when unseen.
+     * Same 56 px discs and two-wrist hold as the mouse wrists. null hands input back to the mouse.
+     * @param {[{x:number,y:number}|null, {x:number,y:number}|null] | null} wrists
+     */
+    setWrists(wrists) {
+      const copy = (w) => (w && Number.isFinite(w.x) && Number.isFinite(w.y) ? { x: w.x, y: w.y } : null);
+      state.tracked = wrists ? [copy(wrists[0]), copy(wrists[1])] : null;
+    },
     /** Drive the ray pointer (VR controller or hand): canvas CSS px on the design frame, and whether the trigger or pinch is held. null hands input back to the pointer. */
     setRay(ray) { state.ray = ray ? { x: ray.x, y: ray.y, pressed: Boolean(ray.pressed) } : null; },
     /** Screen rectangles of every registered target, keyed by name. */

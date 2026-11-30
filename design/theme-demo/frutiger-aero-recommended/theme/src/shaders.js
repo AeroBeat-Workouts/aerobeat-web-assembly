@@ -43,6 +43,8 @@ export function makeShaders({ SUNDIR }) {
   float poolAt(vec3 w){ return 1.0 - smoothstep(0.75, 1.0, length((w.xz - uPool.xy) / uPool.zw)); }
   /** 1 where the floor is lagoon water at this ground point, 0 on grass. */
   float wetAt(vec3 w){ return max(texture2D(uMask, groundUv(w)).r, poolAt(w)); }
+  /** wetAt for a point on a menu target's own contact plane: the ground point the design eye sees through it. */
+  float wetSeen(vec3 w){ return wetAt(uEye0 + (w - uEye0) * (uEye0.y / max(uEye0.y - w.y, 1e-3))); }
   vec3 skyCol(vec3 d){
     float h = max(d.y, 0.0);
     vec3 c = mix(HORIZ, MIDSKY, smoothstep(0.0, 0.13, h));
@@ -74,6 +76,12 @@ export function makeShaders({ SUNDIR }) {
   const vec3 WATERN = vec3(0.15, 0.70, 0.67); const vec3 WATERF = vec3(0.48, 0.81, 0.86);
   void main(){
     vec3 d = normalize(vWorld - uCamPos);
+    // The floor is the fixed plane y = 0, ray-cast from the eye that renders it. With the head
+    // under it (VR), the view is underwater (or in the ground): a dim lagoon tint, light above.
+    if (uCamPos.y < 0.0) {
+      vec3 uw = mix(DEEP * 0.5, LAGOON * 0.85, smoothstep(-0.5, 0.9, d.y));
+      gl_FragColor = vec4(uw + vec3(0.7, 1.0, 0.9) * pow(max(d.y, 0.0), 6.0) * 0.4, 1.0); return;
+    }
     if (d.y >= 0.0) { gl_FragColor = vec4(texture2D(uPano, panoUv(d)).rgb, 1.0); return; }
     float t = -uCamPos.y / min(d.y, -1e-4);
     vec3 P = vec3(uCamPos.x + d.x * t, 0.0, uCamPos.z + d.z * t);
@@ -184,12 +192,13 @@ export function makeShaders({ SUNDIR }) {
 
   // Reflections on the lagoon only (discarded over grass): a rim of light and the progress band.
   const FS_REFL = COMMON + `
-  uniform float uProg; uniform float uHover; uniform float uFade; uniform float uAlpha; uniform float uLook;
+  uniform float uProg; uniform float uHover; uniform float uFade; uniform float uAlpha; uniform float uLook; uniform float uFloor;
   varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;
   void main(){
-    if (vWorld.y > 0.0 || uAlpha <= 0.0) discard;
-    if (wetAt(vWorld) < 0.5) discard;
-    float fade = exp(vWorld.y / uFade);
+    float wy = vWorld.y - uFloor;     // below the target's own contact plane (menuPlace floor)
+    if (wy > 0.0 || uAlpha <= 0.0) discard;
+    if (wetSeen(vWorld) < 0.5) discard;
+    float fade = exp(wy / uFade);
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uCamPos - vWorld);
     float rim = 1.0 - abs(dot(N, V));
@@ -303,7 +312,7 @@ export function makeShaders({ SUNDIR }) {
   void main(){
     float d = length(vLocal.xz);
     if (d > 1.0) discard;
-    float onGrass = 1.0 - step(0.5, wetAt(vWorld));
+    float onGrass = 1.0 - step(0.5, wetSeen(vWorld));
     float a = (1.0 - smoothstep(0.10, 1.0, d)) * uAlpha * mix(0.22, 0.55, onGrass);
     vec3 col = mix(vec3(0.02, 0.30, 0.38), vec3(0.04, 0.22, 0.06), onGrass);
     gl_FragColor = vec4(col * a, a);

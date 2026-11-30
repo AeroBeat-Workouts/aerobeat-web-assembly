@@ -49,7 +49,9 @@ menu.destroy();       // removes every listener, destroys the app and releases t
 
 `mountVrButton(menu)` adds an "Enter VR" button. It appears only where `navigator.xr` reports immersive VR, which needs HTTPS (a secure context), for example the Quest browser. In VR:
 
-- **Where the athlete stands.** The head starts at the design eye, facing north (-Z), with the menu band in front. The viewer is scaled up around that eye so the hero stands `xrMenuDistance` metres away (a `createMenu` option, default 1.75; `0` keeps true scale, where the menu stands 5–14 m out). Every target keeps the angle it has on a screen, so sizes and gaps are the screen rules. Head tracking turns and moves the camera; the menu and world stay put.
+- **True scale.** One world unit is one metre everywhere, and the viewer is never scaled. The ground or water is the plane y = 0. The athlete faces north (-Z) with the menu in front.
+- **Where the athlete stands.** The session uses the `local-floor` reference space, so the head is at the athlete's real height above y = 0. If the browser refuses `local-floor`, it falls back to `local` with the head at the design eye (`view.eyeHeight`, 1.6 m for a standing athlete). `menu.xr.space` says which one is running. Head tracking turns and moves the camera; the menu and the world stay put, including when the head goes down to or below the water.
+- **Real-size targets.** Each target is a real object 1.5–2 m in front (the hero 1.75 m away, about 0.6 m across). See `ctx.menuPlace` below: it keeps the design-frame pixels, so a screen shows exactly the designed layout.
 - **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, hold the trigger or pinch to arm, select after 520 ms, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays.
 - **Hit areas** are measured from the design eye while in VR, so moving your head never changes what a ray hits.
 - **Leaving VR** returns the camera to the design view.
@@ -131,12 +133,14 @@ A theme is one JavaScript object. The runtime calls it only through the contract
 
 Each target visual has:
 
-- `build(ctx, target)`: create entities under `target.root` and return the placement: `depth` (metres), design-pixel `position`, the hero's `center`, and the `hit` rectangle. The runtime builds the flat hit plane from `hit`, so what you see is what the wrists hit.
+- `build(ctx, target)`: create entities under `target.root` and return the placement: `depth` (metres; use `ctx.menuPlace(sx, sy)` for it), design-pixel `position`, the hero's `center`, and the `hit` rectangle. The runtime builds the flat hit plane from `hit`, so what you see is what the wrists hit.
 - `update(ctx, target, dt)`: render the runtime's state every frame: `show` (0 hidden to 1 shown), `hoverAmt`, `progress` (the hold), `head` and `band` (the hero's "keep holding" lap), `flash`, `dipT`, `swap`. Position `target.root` from `target.base` plus your own offsets.
 - `setContent(ctx, target, texture)`: show a new content texture.
 - optional `select(ctx, target)`: a one-shot effect when the target fires.
 
 ## Environments
+
+**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it floats in front of the ground, so draw such contact effects only when `ctx.xr` is false, and scale any physics by `scale` (helvetica-aqua does both). Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
 
 A theme is a place. The athlete stands fixed at the origin, facing north: forward is -Z, up is +Y, east is +X (`menuWorldAxes`), and the design camera is at (0, `view.eyeHeight`, 0). A very wide or tall screen sees far to the sides and above and below, and a VR viewer turns all the way round, so the place must make sense in every direction.
 
@@ -202,4 +206,4 @@ A theme is ready when all of these pass, with results recorded in the plan and a
 - Record every third-party file in `LICENSE.md`: file, what it is, source URL, author, licence. Ship the licence text next to fonts.
 - Prefer CC0 or public-domain art and plain font licences (OFL, GUST). Avoid AGPL and non-commercial terms.
 - Procedural code needs no asset licence; say so in `LICENSE.md`.
-- The theme code licence waits on the AeroBeat web licence decision. Until then mark it "licence pending" and do not publish the package.
+- Theme code is MIT (Copyright (c) 2026 Gambit Games LLC); AeroBeat-made theme art is CC BY-NC 4.0. Third-party files keep their own licences.

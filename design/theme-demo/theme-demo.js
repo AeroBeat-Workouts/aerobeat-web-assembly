@@ -5,8 +5,12 @@
 // scene at the top centre of the design frame. Both wrists held on it (or a click/tap)
 // switches to the next theme. It follows the menu's rules: locked while things move, and a
 // picker that appears under resting wrists must be left once before it can fire again.
+//
+// "Enter VR" and "Use camera" are the shared runtime's buttons (xr.js, webcam.js), as on the
+// aqua-360 and aero-360 pages. Each theme switch builds a new menu, so both are mounted again; a
+// switch ends a running VR session or camera (enter again after the switch).
 import * as pc from 'playcanvas';
-import { createMenu, createThemeRegistry, createThemeSwitcher } from '@aerobeat/menu';
+import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from '@aerobeat/menu';
 import helveticaAqua from '@aerobeat/theme-helvetica-aqua';
 import frutigerAero from '@aerobeat/theme-frutiger-aero';
 
@@ -16,6 +20,9 @@ registry.register(frutigerAero);
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const nativePixelRatio = location.search.includes('dpr=native');
+// MediaPipe runtime and model for "Use camera" (placed by mediapipe-assets.mjs; git-ignored).
+const mediapipe = document.querySelector('meta[name="aerobeat-mediapipe"]')?.content;
+const at = (f) => new URL(mediapipe + f, location.href).href;
 
 // Pose tracking reports wrists continuously, so a fresh menu must know where they are at once.
 // With the mouse standing in for both wrists, carry the last pointer over to each new menu.
@@ -96,6 +103,13 @@ const switcher = createThemeSwitcher({
       coverUrl: (path) => new URL(path, coversBase).href,
     });
     picker = addPicker(menu);
+    mountVrButton(menu);
+    if (mediapipe) {
+      const { mountCameraButton } = await import('@aerobeat/menu/webcam');
+      window.__camera = mountCameraButton(menu, {
+        modelUrl: at('pose_landmarker_lite.task'), wasmRootUrl: at('wasm'), tasksVisionScriptUrl: at('vision_bundle.js'),
+      });
+    }
     if (pointer) menu.hands.setPointer(pointer.x, pointer.y);
     window.__themeReady = theme.id;
     return menu;
