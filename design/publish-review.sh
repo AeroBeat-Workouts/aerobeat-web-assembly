@@ -13,7 +13,7 @@ DIST=E3OZ36G08CUEF8
 # MediaPipe runtime + model are git-ignored; put them in place first.
 node theme-demo/mediapipe-assets.mjs >/dev/null
 
-"$AWS" "${P[@]}" s3 sync theme-demo "$B/theme-demo" --delete --cache-control no-cache --exclude "*-shots/*" --exclude "*probe*.mjs" --exclude "mediapipe-assets.mjs"
+"$AWS" "${P[@]}" s3 sync theme-demo "$B/theme-demo" --delete --cache-control no-cache --exclude "*-shots/*" --exclude "*probe*.mjs" --exclude "mediapipe-assets.mjs" --exclude "review-e2e.mjs" --exclude "goldens/*" --exclude ".e2e-cache/*" --exclude ".gitignore"
 "$AWS" "${P[@]}" s3 sync hand-ui/assets "$B/hand-ui/assets" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 sync vr-visual-test "$B/vr-visual-test" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 cp index.html "$B/index.html" --cache-control no-cache
