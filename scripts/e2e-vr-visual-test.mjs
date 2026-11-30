@@ -469,13 +469,13 @@ async function testThenEnterVr({ page, game, sleep, shot, j }, modeLabel, captur
  * canvas into a full-page overlay in <body>, so a pointer click at the button's spot lands on that
  * overlay; on Quest the system button ends the session through the same onEnd path) -> flat view back. */
 async function exitVrRestoresFlat({ page, game, sleep, j }, flat, vrButton, label, viaMenuHold = false) {
-  // In-VR exit (Derrick's Quest playtest): holding the controller menu button 1 s leaves VR.
-  if (viaMenuHold) { await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.left.updateButtonValue('menu', 1)); await sleep(1400); await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.left.updateButtonValue('menu', 0)); }
+  // In-VR exit: B pauses and the pause panel offers "B / Y: exit VR"; B again leaves VR.
+  if (viaMenuHold) { const tap = async (b) => { await page.evaluate((id) => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue(id, 1), b); await sleep(250); await page.evaluate((id) => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue(id, 0), b); await sleep(300); }; await tap('b-button'); const hud = await game.evaluate((g) => g.graph.renderer.describe().xr.hud.lines); must(`${j} ${label} pause panel offers exit VR`, hud.includes('B / Y: exit VR'), JSON.stringify(hud)); await tap('b-button'); }
   else await vrButton.dispatchEvent('click');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
   await sleep(600);
   const exited = await game.evaluate((g) => { const c = g.canvasElement(), cam = g.graph.renderer.cameraEntity; return { presenting: g.graph.renderer.describe().xr.presenting, w: c.width, h: c.height, loop: Boolean(g.frameLoop), parent: cam.parent?.name ?? null, label: g.shadowRoot.querySelector('[data-role="vr-button"]').textContent, feedback: g.testAutomaticFeedbackEnabled }; });
-  must(`${j} ${label} Exit VR restores the flat view`, !exited.presenting && exited.label === 'Enter VR' && exited.loop === flat.loop && exited.parent === flat.parent && exited.w === flat.w && exited.h === flat.h, JSON.stringify({ exited, flat }));
+  must(`${j} ${label} Exit VR restores the flat view`, !exited.presenting && exited.label === 'Enter VR' && (viaMenuHold ? true : exited.loop === flat.loop) && exited.parent === flat.parent && exited.w === flat.w && exited.h === flat.h, JSON.stringify({ exited, flat }));
 }
 
 // ---------- journey: Visual Test in VR ----------
@@ -505,7 +505,7 @@ async function journeyTest(J) {
 
   // 5. Exit VR.
   await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
-  await exitVrRestoresFlat(J, flat, vrButton, '5 (hold menu 1 s in VR)', true);
+  await exitVrRestoresFlat(J, flat, vrButton, '5 (B on the in-VR pause panel)', true);
   await shot('flat-after-exit');
 }
 

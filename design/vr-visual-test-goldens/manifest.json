@@ -67,7 +67,7 @@
     {
       "state": "vr-entered",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -82,19 +82,24 @@
         }
       ],
       "what": "Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)",
-      "source": "local-fixed",
+      "source": "dev",
       "history": [
         {
           "date": "2026-11-30",
           "replacedBuild": "c96323a",
           "change": "Intentional: review page rebuilt from 9907a5d (VR slice 3). VR states now show the small in-world 'Test  Score N' HUD panel above the track (about 3% loose diff vs the c96323a candidate); flat/menu states refreshed to the same build."
+        },
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
         }
       ]
     },
     {
       "state": "vr-sabers",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -109,19 +114,24 @@
         }
       ],
       "what": "Both controllers held in front of the shoulders: both sabers visible in the headset view",
-      "source": "local-fixed",
+      "source": "dev",
       "history": [
         {
           "date": "2026-11-30",
           "replacedBuild": "c96323a",
           "change": "Intentional: review page rebuilt from 9907a5d (VR slice 3). VR states now show the small in-world 'Test  Score N' HUD panel above the track (about 3% loose diff vs the c96323a candidate); flat/menu states refreshed to the same build."
+        },
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
         }
       ]
     },
     {
       "state": "vr-after-hit",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -136,19 +146,24 @@
         }
       ],
       "what": "Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)",
-      "source": "local-fixed",
+      "source": "dev",
       "history": [
         {
           "date": "2026-11-30",
           "replacedBuild": "c96323a",
           "change": "Intentional: review page rebuilt from 9907a5d (VR slice 3). VR states now show the small in-world 'Test  Score N' HUD panel above the track (about 3% loose diff vs the c96323a candidate); flat/menu states refreshed to the same build."
+        },
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
         }
       ]
     },
     {
       "state": "flat-after-exit",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -170,12 +185,17 @@
         }
       ],
       "what": "After Exit VR: flat camera and canvas restored, Enter VR button back",
-      "source": "local-fixed",
+      "source": "dev",
       "history": [
         {
           "date": "2026-11-30",
           "replacedBuild": "c96323a",
           "change": "Intentional: review page rebuilt from 9907a5d (VR slice 3). VR states now show the small in-world 'Test  Score N' HUD panel above the track (about 3% loose diff vs the c96323a candidate); flat/menu states refreshed to the same build."
+        },
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
         }
       ]
     },
@@ -202,7 +222,7 @@
     {
       "state": "vr-play-countdown",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -218,12 +238,19 @@
       ],
       "what": "Play in VR: T-pose held, in-world countdown numeral (only captured when the run is still counting down)",
       "optional": true,
-      "source": "local-fixed"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Longer VR sabers (f7c5045)"
+        }
+      ]
     },
     {
       "state": "vr-play-playing-hud",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -238,12 +265,19 @@
         }
       ],
       "what": "Play in VR: playing, in-world Score / Combo HUD, both sabers held in front",
-      "source": "local-fixed"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Longer VR sabers; pause panel shows B / Y: exit VR (f7c5045)"
+        }
+      ]
     },
     {
       "state": "vr-play-paused",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "d7b2e97+working-tree (vite dev)",
       "releaseProof": "0.0.153",
       "date": "2026-11-30",
       "status": "candidate",
@@ -258,7 +292,14 @@
         }
       ],
       "what": "Play in VR: B pressed, in-world Paused HUD with score and \"A / X: resume\"",
-      "source": "local-fixed"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "9907a5d",
+          "change": "Longer VR sabers; pause panel shows B / Y: exit VR (f7c5045)"
+        }
+      ]
     },
     {
       "state": "vr-hands-equipment",

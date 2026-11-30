@@ -2428,8 +2428,8 @@ export class AeroGame extends HTMLElement {
     const buttons = graph.renderer.getXrButtons?.(); if (!buttons) return;
     const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary), menu = Boolean(buttons.left?.menu || buttons.right?.menu);
     const session = graph.gameplay.getSnapshot().session, now = performance.now();
-    if (menu) { presentation.menuSinceMs ??= now; if (now - presentation.menuSinceMs >= 1000 && !presentation.exiting) { presentation.exiting = true; void this.exitVr(); } } else presentation.menuSinceMs = null;
-    if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; void this.exitVr(); }
+    if (menu) { presentation.menuSinceMs ??= now; if (now - presentation.menuSinceMs >= 1000 && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); } } else presentation.menuSinceMs = null;
+    if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); }
     if (pause && !presentation.pausePressed && (session.state === "playing" || session.state === "countdown") && this.vrEligible()) void this.pause("xr_controller").catch((error) => this.handleError(error));
     if (resume && !presentation.resumePressed && session.state === "paused_manual" && this.vrEligible()) void this.resume().catch((error) => this.handleError(error));
     presentation.pausePressed = pause; presentation.resumePressed = resume;

@@ -26,6 +26,7 @@
     "test:movement-storage": "node scripts/validate-movement-chunk-store-browser.js && node scripts/validate-movement-record-bound-browser.js",
     "test:disk-recording": "npm run test:movement-storage && npm run test:movement-replay",
     "test:playtest-bug-batch": "AEROBEAT_SIGNED_NJS_DIR=dist-friend-game node scripts/validate-sonic-heroes-import-browser.js && AEROBEAT_SIGNED_BOXING_DIR=dist-friend-game AEROBEAT_REPETITION_TEST=1 node scripts/validate-same-hand-reimport-browser.js && npm run test:movement-replay",
+    "perf:vr-judge": "node scripts/perf-vr-judge.mjs --seconds=20 --budget-p95-ms=8",
     "test:vite-fs-allowlist": "node scripts/validate-vite-fs-allowlist.js",
     "sync:environment-assets": "node scripts/sync-environment-assets.js sync",
     "verify:environment-assets": "node scripts/sync-environment-assets.js verify",
