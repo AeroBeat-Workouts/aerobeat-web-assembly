@@ -1,0 +1,26 @@
+{
+ "out": "~/aerobeat-pano/out/comp/c2",
+ "hfov": 104,
+ "backdrop": "~/aerobeat-pano/out/layout0.png",
+ "views": {
+  "N": {
+   "file": "~/aerobeat-pano/out/views/N_s3.png",
+   "horizon": 0.62
+  },
+  "W": {
+   "file": "~/aerobeat-pano/out/views/W_s4.png",
+   "horizon": 0.69
+  },
+  "E": {
+   "file": "~/aerobeat-pano/out/views/E_s3.png",
+   "horizon": 0.52
+  },
+  "S": {
+   "file": "~/aerobeat-pano/out/views/S_s4.png",
+   "horizon": 0.59
+  }
+ },
+ "sky_lat": 6,
+ "lat_lo": -22,
+ "ground_lat": -3
+}

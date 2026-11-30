@@ -1,0 +1,197 @@
+{
+ "output_size": "4096x2048 equirectangular JPEG, north = image centre (x = W/2), east = 3W/4, south = left/right edges, west = W/4",
+ "method": "Two-model composite. 1) FLUX.1-schnell renders one perspective photo per compass direction (N, E, S, W) at 1344x768. 2) Each photo is reprojected onto a 4096x2048 equirectangular canvas (104 degree horizontal field of view; the photo's horizon row is tilted onto the equator). 3) SDXL-360-Diffusion inpaints everything else at 2048x1024 (sky, ground, gaps between views) with horizontal circular padding in the UNet and VAE, so the left and right edges wrap seamlessly; a whole-frame pass at strength 0.3 then harmonises lighting. 4) Real-ESRGAN x2 upscales the fill to 4096x2048, and the sharp FLUX horizon band is pasted back with a soft mask. 5) Pole cleanup blurs rows near the zenith and nadir with a latitude-dependent width.",
+ "models": {
+  "flux": {
+   "id": "black-forest-labs/FLUX.1-schnell (Unsloth ungated mirror for text encoders and VAE; city96/FLUX.1-schnell-gguf Q5_K_S transformer)",
+   "licence": "Apache-2.0",
+   "settings": "4 steps, guidance 0, 1344x768"
+  },
+  "sdxl360": {
+   "id": "ProGamerGov/sdxl-360-diffusion (unet/diffusion_pytorch_model.safetensors, sha256 39953ed82528845eee0fc9be912ada2a92208a82bd278fd5d80d8a70cd4adfca)",
+   "licence": "MIT (stated in the model card citation and CITATION.cff); fine-tuned from stabilityai/stable-diffusion-xl-base-1.0, which is CreativeML Open RAIL++-M (commercial use allowed, use restrictions apply)",
+   "settings": "inpaint 40 steps, cfg 6, strength 0.99, then whole-frame harmonise strength 0.3; text encoders from SDXL base 1.0; VAE madebyollin sdxl-vae-fp16-fix (MIT)"
+  },
+  "upscaler": {
+   "id": "xinntao Real-ESRGAN RealESRGAN_x2plus.pth",
+   "licence": "BSD-3-Clause"
+  },
+  "loras": "none"
+ },
+ "rejected": {
+  "flux_dev_360_loras": "Flux360-LORA, Flux-LoRA-Equirectangular-v3 and DiT360 all need FLUX.1-dev, whose weights are non-commercial; not used.",
+  "sdxl360_text_to_image_alone": "Pure text-to-image with SDXL-360 gave clouds-only spheres or swirling interiors, with no horizon or lagoon (round r1).",
+  "sdxl360_img2img_from_painted_layout": "Following a painted colour layout produced flat cartoon output (round r1).",
+  "fill_prompt_with_trees_and_hills": "Round r6 fill prompt invented car parks and sports fields; discarded."
+ },
+ "flux_view_style": "Big white cumulus clouds in a deep clear blue sky. Bright midday sun, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, real materials, photorealistic professional photograph, sharp focus, high detail, not a cartoon, not an illustration.",
+ "flux_view_prompts": {
+  "N": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. In front, short bright green grass with white daisies runs down to the edge of a calm clear turquoise lagoon. Across the lagoon on the far shore stands a futuristic eco city: tall cylindrical blue glass towers wrapped in white ring-shaped garden balconies with trees, and large ribbed white-frame glass greenhouse domes beside them. Hazy layered blue mountains far behind the city. A few colorful hot-air balloons float in the sky.",
+  "W": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. A tall mossy rock cliff covered in bright green moss and ferns rises from the turquoise lagoon, with a slender white waterfall pouring down its face into the water. The calm turquoise lagoon fills the right half of the view; on the left, a green meadow with daisies and a few round leafy trees. A hot-air balloon in the sky.",
+  "E": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. A calm turquoise lagoon fills the left half of the view, with a long white sweeping elevated monorail bridge on slender white pillars curving across the water to the far shore, a sleek white monorail train on it. Green shoreline with trees and soft blue hills in the distance. On the right and in front, a green meadow with white daisies.",
+  "S": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. Gently rolling bright green meadow full of white daisies, scattered round leafy deciduous trees and a small grove, soft green hills in the distance. No water, no buildings. A colorful hot-air balloon in the sky."
+ },
+ "sdxl360_fill_prompt": "equirectangular 360 view, open sunny landscape, green grass meadow with white daisies, calm turquoise lagoon, clear deep blue sky with big white cumulus clouds, bright midday sun, photograph",
+ "sdxl360_fill_prompt_2": "photorealistic, bright midday sunlight, big white cumulus clouds, vivid clean saturated colors, sharp detail, Frutiger Aero eco-futurism",
+ "sdxl360_negative": "birds, leaves, petals, confetti, debris, floating objects, flying objects, insects, trees in the sky, buildings, towers, arches, pillars, poles, structures, objects in the sky, cartoon, illustration, painting, cgi, blurry, lowres, text, watermark, people, dark, night, fog, overcast, buildings in sky, floating island, seam, frame, border",
+ "ground_fix_A": {
+  "prompt": "equirectangular 360 view, sunny open green grass meadow, gentle rolling hills, a few round trees in the distance, bright midday sun, photograph",
+  "negative": "water, pond, river, cars, people, buildings, fences, roads, paths, objects, slab, cartoon, painting, blurry, lowres, text, watermark",
+  "seed": 3,
+  "boxes_bearing_lat": [
+   [
+    -180,
+    -95,
+    3,
+    -34
+   ],
+   [
+    140,
+    180,
+    3,
+    -34
+   ]
+  ],
+  "strength": 0.97
+ },
+ "candidates": [
+  {
+   "id": "A",
+   "title": "views N2 W1 E2 S2, fill seed 17, plus a ground fix (seed 3)",
+   "file": "A.jpg",
+   "flux_view_seeds": {
+    "N": 2,
+    "W": 1,
+    "E": 2,
+    "S": 2
+   },
+   "fill_seed": 17,
+   "recommended": true,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N2 E2 S2 W1, SDXL-360 fill seed 17",
+   "verdict": "Recommended. Best sky: a bright sun upper-left of north, big cumulus clouds, clean zenith. North shows a white ring-deck glass tower and two ribbed glass domes in front of hazy blue mountains; west has the mossy cliff and waterfall; east has the white monorail bridge. A stray grass slab over a pond at south-west was erased and re-inpainted. Weak points: the city is one tower rather than a skyline, the meadow is plain grass with no daisies, and the near ground is slightly softer than the horizon band.",
+   "crops": {
+    "N": "crops/A_N.jpg",
+    "E": "crops/A_E.jpg",
+    "S": "crops/A_S.jpg",
+    "W": "crops/A_W.jpg",
+    "UP": "crops/A_UP.jpg"
+   }
+  },
+  {
+   "id": "B",
+   "title": "views N1 W2 E1 S1, fill seed 17",
+   "file": "B.jpg",
+   "flux_view_seeds": {
+    "N": 1,
+    "W": 2,
+    "E": 1,
+    "S": 1
+   },
+   "fill_seed": 17,
+   "recommended": false,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N1 E1 S1 W2, SDXL-360 fill seed 17",
+   "verdict": "Good runner-up. Strong clouds and the biggest, most detailed cliff. North has two glass towers, a Ferris wheel (not in the brief) and a large dome. A pale, washed-out grass patch sits at south-west and there is a faint blend halo on the cliff's right edge.",
+   "crops": {
+    "N": "crops/B_N.jpg",
+    "E": "crops/B_E.jpg",
+    "S": "crops/B_S.jpg",
+    "W": "crops/B_W.jpg",
+    "UP": "crops/B_UP.jpg"
+   }
+  },
+  {
+   "id": "C",
+   "title": "views N2 W1 E2 S2, fill seed 8",
+   "file": "C.jpg",
+   "flux_view_seeds": {
+    "N": 2,
+    "W": 1,
+    "E": 2,
+    "S": 2
+   },
+   "fill_seed": 8,
+   "recommended": false,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N2 E2 S2 W1, SDXL-360 fill seed 8",
+   "verdict": "Same horizon as A with a calmer sky. Cleanest wrap seam of the set. The fill invented small inland ponds with a grey rim around the cliff, and the near meadow looks lumpy.",
+   "crops": {
+    "N": "crops/C_N.jpg",
+    "E": "crops/C_E.jpg",
+    "S": "crops/C_S.jpg",
+    "W": "crops/C_W.jpg",
+    "UP": "crops/C_UP.jpg"
+   }
+  },
+  {
+   "id": "D",
+   "title": "views N1 W2 E1 S1, fill seed 8",
+   "file": "D.jpg",
+   "flux_view_seeds": {
+    "N": 1,
+    "W": 2,
+    "E": 1,
+    "S": 1
+   },
+   "fill_seed": 8,
+   "recommended": false,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N1 E1 S1 W2, SDXL-360 fill seed 8",
+   "verdict": "Pleasant sky and city, but the fill added a beige footpath curling through the meadow and a dark shadow blob below the cliff. It reads more like a park or golf course than a wild meadow.",
+   "crops": {
+    "N": "crops/D_N.jpg",
+    "E": "crops/D_E.jpg",
+    "S": "crops/D_S.jpg",
+    "W": "crops/D_W.jpg",
+    "UP": "crops/D_UP.jpg"
+   }
+  },
+  {
+   "id": "E",
+   "title": "views N4 W2 E4 S4, fill seed 17",
+   "file": "E.jpg",
+   "flux_view_seeds": {
+    "N": 4,
+    "W": 2,
+    "E": 4,
+    "S": 4
+   },
+   "fill_seed": 17,
+   "recommended": false,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N4 E4 S4 W2, SDXL-360 fill seed 17",
+   "verdict": "The cleanest ground (one even meadow), but the city and monorail are small and far away, so north looks empty. Usable if the near scenery cards supply the city.",
+   "crops": {
+    "N": "crops/E_N.jpg",
+    "E": "crops/E_E.jpg",
+    "S": "crops/E_S.jpg",
+    "W": "crops/E_W.jpg",
+    "UP": "crops/E_UP.jpg"
+   }
+  },
+  {
+   "id": "F",
+   "title": "views N1 W4 E3 S2, fill seed 17",
+   "file": "F.jpg",
+   "flux_view_seeds": {
+    "N": 1,
+    "W": 4,
+    "E": 3,
+    "S": 2
+   },
+   "fill_seed": 17,
+   "recommended": false,
+   "method": "FLUX views + SDXL-360 fill",
+   "seed": "FLUX view seeds N1 E3 S2 W4, SDXL-360 fill seed 17",
+   "verdict": "Weakest. Blue water colour bleeds into the foreground grass as streaks and yellow patches. Its cliff and waterfall are good, but the cliff stands alone in open water. Kept only for comparison.",
+   "crops": {
+    "N": "crops/F_N.jpg",
+    "E": "crops/F_E.jpg",
+    "S": "crops/F_S.jpg",
+    "W": "crops/F_W.jpg",
+    "UP": "crops/F_UP.jpg"
+   }
+  }
+ ]
+}

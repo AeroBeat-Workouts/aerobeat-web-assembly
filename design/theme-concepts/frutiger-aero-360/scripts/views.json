@@ -1,0 +1,47 @@
+{
+ "w": 1344,
+ "h": 768,
+ "style": "Big white cumulus clouds in a deep clear blue sky. Bright midday sun, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, real materials, photorealistic professional photograph, sharp focus, high detail, not a cartoon, not an illustration.",
+ "views": [
+  {
+   "dir": "N",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "prompt": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. In front, short bright green grass with white daisies runs down to the edge of a calm clear turquoise lagoon. Across the lagoon on the far shore stands a futuristic eco city: tall cylindrical blue glass towers wrapped in white ring-shaped garden balconies with trees, and large ribbed white-frame glass greenhouse domes beside them. Hazy layered blue mountains far behind the city. A few colorful hot-air balloons float in the sky."
+  },
+  {
+   "dir": "W",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "prompt": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. A tall mossy rock cliff covered in bright green moss and ferns rises from the turquoise lagoon, with a slender white waterfall pouring down its face into the water. The calm turquoise lagoon fills the right half of the view; on the left, a green meadow with daisies and a few round leafy trees. A hot-air balloon in the sky."
+  },
+  {
+   "dir": "E",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "prompt": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. A calm turquoise lagoon fills the left half of the view, with a long white sweeping elevated monorail bridge on slender white pillars curving across the water to the far shore, a sleek white monorail train on it. Green shoreline with trees and soft blue hills in the distance. On the right and in front, a green meadow with white daisies."
+  },
+  {
+   "dir": "S",
+   "seeds": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "prompt": "Eye-level wide-angle landscape photograph taken standing on a sunny grassy meadow, camera level, the horizon line is exactly across the vertical middle of the frame. Gently rolling bright green meadow full of white daisies, scattered round leafy deciduous trees and a small grove, soft green hills in the distance. No water, no buildings. A colorful hot-air balloon in the sky."
+  }
+ ]
+}

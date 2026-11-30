@@ -1,0 +1,29 @@
+{
+ "prompt": "equirectangular 360 view, sunny open green grass meadow, gentle rolling hills, a few round trees in the distance, bright midday sun, photograph",
+ "prompt_2": "photorealistic, natural grass texture, vivid clean colors, sharp detail",
+ "negative": "water, pond, river, cars, people, buildings, fences, roads, paths, objects, slab, cartoon, painting, blurry, lowres, text, watermark",
+ "lat_lo": -10,
+ "strength": 0.97,
+ "items": [
+  {
+   "src": "/home/derrick/aerobeat-pano/out/pano_r5/c3_s17.png",
+   "out": "/home/derrick/aerobeat-pano/out/pano_g/A_fix_s3w.png",
+   "seed": 3,
+   "boxes": [
+    [
+     -180,
+     -95,
+     3,
+     -34
+    ],
+    [
+     140,
+     180,
+     3,
+     -34
+    ]
+   ],
+   "feather": 22
+  }
+ ]
+}
