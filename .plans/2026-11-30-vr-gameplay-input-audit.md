@@ -350,3 +350,25 @@ Proof:
 - The real-journey E2E (`scripts/e2e-vr-visual-test.mjs`) passes 22/22 against the rebuilt page. Its Play journey is in progress.
 
 Next: slice 4 (3D collider scoring for the saber and glove, and punch reach), behind a VR-only setting.
+
+## Slice 4 status (2026-11-30, VR Task Lead): VR rules, done in the emulator
+
+Commits: gameplay `d4479fe`; assembly `09779e4`, plus the review page rebuild `42b05e9`.
+
+The VR rules apply only to runs started with `input: "xr"`. Webcam scoring is unchanged: the gameplay `check`, `test:unit` and `test:integration` suites all pass.
+
+- **Flow:** the real 3D blade cylinder is tested against the note rectangle at the note's moving Z (Beat Saber style). It reuses `cylinderContactsNoteRectangle`, the test Boxing already used.
+- **Anchor depth:** the coordinator accepts the measured controller depth (|z| ≤ 4 WU) for XR runs. The XR source sends it (`depth: true`), so punch reach and saber depth count.
+- **Unit tests:**
+  - A swing at the hit plane scores. The same swing 1.4 m behind the plane misses.
+  - A punch that reaches the plane scores on time (−47 ms). A glove held 30 cm behind the body only meets the note 251 ms late.
+  - Scores go into a partition ending in `|input:xr`.
+
+**Verification standard** (`.plans/2026-11-30-aerobeat-verification-standard.md`):
+- `scripts/e2e-vr-visual-test.mjs` runs the real journey on the built page: BeatSaver search → import → Test → Enter VR → hit → score → Exit, plus the Play in VR journey (T-pose, countdown, hit, B/A pause, exit).
+- It passes 47/47 locally on `42b05e9` and 47/47 on the public URL (bundle `9907a5d`).
+- 10 golden candidates sit in `design/vr-visual-test-goldens/`; all diffs are under 5%. They are waiting for Derrick's approval.
+
+**Open:**
+- Not yet tried on a real Quest; no performance measurement yet.
+- Slice 5 (hand tracking) and slice 6 (one session from the menu into the game) are not started.
