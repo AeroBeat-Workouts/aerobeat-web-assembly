@@ -224,3 +224,9 @@ The principle: keep the webcam path byte-identical and add XR beside it. Prove e
   - `menu/xr.js`, `menu/README.md`.
 - **Renderer:** `aerobeat-web-renderer/src/renderer-facade.js` (`attach`, `manualTick` :1067, `renderGameplayScene` :185), `gameplay-camera-pose.js`, `gameplay-scene-model.js`.
 - **Measured webcam cadence:** `aerobeat-web-assembly/design/equipment-replay/LATENCY.md` (14.7 Hz, 42.7 ms median latency, about 72 ms pose age on screen).
+
+## Correction (2026-11-30, Pico)
+
+The gameplay camera is not completely fixed. Nose camera parallax (on by default, `noseCameraParallaxEnabled`) moves the camera horizontally and vertically within a small clamped range, following the webcam nose landmark. It is smoothed (120 ms), speed-limited, has a dead zone, and recentres when the nose is lost (`updateProductionCameraParallax` in `aerobeat-web-renderer/src/renderer-facade.js`). There is still no rotation, depth movement or stereo.
+
+For VR this matters in two ways: the headset pose must replace parallax entirely (parallax off during an XR session, or the two would fight), and the existing parallax path is a useful seam, because the renderer already accepts a per-frame camera offset from input.
