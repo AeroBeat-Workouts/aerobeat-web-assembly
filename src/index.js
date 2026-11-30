@@ -2330,7 +2330,7 @@ export class AeroGame extends HTMLElement {
       const judgement = judgements[index];
       if (judgement.shadow || judgement.result === "miss" || judgement.result === "ignored") continue;
       const event = Array.isArray(this.renderEventSource) ? this.renderEventSource.find((entry) => entry?.eventId === judgement.eventId) : null;
-      const hand = event?.authoredBeat?.hand;
+      const beat = event?.authoredBeat; const hand = beat?.hand ?? (/_(left|right)$/u.exec(String(beat?.type ?? ""))?.[1]);
       for (const side of hand === "left" || hand === "right" ? [hand] : ["left", "right"]) graph.renderer.pulseXrHaptics(side, judgement.result === "great" ? 1 : 0.7, 60);
     }
   }
