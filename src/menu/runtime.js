@@ -6,9 +6,10 @@
 // two-wrist overlap-and-hold rule (hands.js), the resting-wrist safety gate, input
 // lockout while things move, wrist-to-screen alignment, fitting any window shape (a wider
 // or taller screen shows more of the same 360-degree world), the sky around the viewer,
-// WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules)
-// and content loading. A theme (see @aerobeat/web-contracts/menu-theme-contracts) only
-// draws and animates; the runtime calls it through that contract and nothing else.
+// WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules),
+// interactable verbs in the scenery (verbs.js: pop, draw, launch) and content loading. A theme
+// (see @aerobeat/web-contracts/menu-theme-contracts) only draws and animates; the runtime calls
+// it through that contract and nothing else.
 //
 // Extracted from design/style-comps/helvetica-aqua (and frutiger-aero, which copied
 // its interaction system). Not wired into the live game yet.
@@ -16,6 +17,7 @@
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXr } from "./xr.js";
+import { createVerbs } from "./verbs.js";
 import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
@@ -297,7 +299,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return m;
   }
 
-  /** @type {MenuThemeContext & {time: number, readyAt: number}} */
+  // Interactable verbs (verbs.js): off while the menu is hidden or gameplay is active.
+  let destroyed = false;
+  /** @type {MenuScreen} */
+  let screen = { id: "boot" };
+  const verbs = createVerbs({ pc, paused: () => destroyed || screen.id === "hidden" });
+  /**
+   * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
+   *   supported: typeof verbs.supported, addPoppable: typeof verbs.addPoppable,
+   *   addDrawSurface: typeof verbs.addDrawSurface, addSkyLaunch: typeof verbs.addSkyLaunch}}}
+   */
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
     headPosition: CAM_POS.clone(), xr: false,
@@ -308,59 +319,24 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     mesh, quad: QUAD,
     texture: /** @type {MenuThemeContext["texture"]} */ (texture),
     loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage),
-    addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => addPoppable(e, o)
+    addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => verbs.addPoppable(e, o),
+    verbs: Object.freeze({
+      supported: verbs.supported, addPoppable: verbs.addPoppable, addSkyLaunch: verbs.addSkyLaunch,
+      /** @type {typeof verbs.addDrawSurface} */
+      addDrawSurface(entity, options) {
+        canvas.style.touchAction = "none";      // a touch drag draws instead of scrolling or zooming the page
+        return verbs.addDrawSurface(entity, options);
+      }
+    })
   };
 
   // -------------------------------------------------------------------------
-  // Poppables: ambient things (bubbles) a theme draws and the athlete can pop. Input is the
-  // runtime's: a click or tap on one, a webcam wrist passing over it, or a VR controller/hand ray
-  // pressing (trigger or pinch) while aimed at it. The theme only draws the pop (onPop).
+  // Verbs: toys in the scenery a theme registers with ctx.verbs (pop: ambient bubbles; draw: a
+  // surface to draw on; launch: open sky). The input is the runtime's, on every device: mouse and
+  // touch here, webcam wrists in the frame loop, VR rays below. Menu targets always win, and the
+  // menu band (every shown target plus a wrist radius) never reaches a verb. The theme only draws
+  // the result (onPop, onStroke, onLaunch).
   // -------------------------------------------------------------------------
-  /** @typedef {{entity: import("playcanvas").Entity, radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void, enabled: boolean, removed: boolean}} Poppable */
-  /** @type {Poppable[]} */
-  const poppables = [];
-  /**
-   * @param {import("playcanvas").Entity} entity World position = the bubble's centre.
-   * @param {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} options radius in metres
-   */
-  function addPoppable(entity, { radius, onPop }) {
-    /** @type {Poppable} */
-    const p = { entity, radius, onPop, enabled: true, removed: false };
-    poppables.push(p);
-    return {
-      get enabled() { return p.enabled; },
-      set enabled(v) { p.enabled = Boolean(v); },
-      remove() { p.removed = true; const i = poppables.indexOf(p); if (i >= 0) poppables.splice(i, 1); }
-    };
-  }
-  const popC = new pc.Vec3(), popT = new pc.Vec3();
-  /**
-   * The nearest enabled poppable a ray passes through, and where.
-   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d unit direction
-   */
-  function poppableOnRay(o, d) {
-    /** @type {{p: Poppable, t: number} | null} */
-    let best = null;
-    for (const p of poppables) {
-      if (!p.enabled || !p.entity.enabled) continue;
-      popC.sub2(p.entity.getPosition(), o);
-      const t = popC.dot(d);
-      if (t <= 0) continue;
-      const miss2 = popC.lengthSq() - t * t, r = p.radius;
-      if (miss2 > r * r) continue;
-      const tHit = t - Math.sqrt(r * r - miss2);
-      if (!best || tHit < best.t) best = { p, t: tHit };
-    }
-    return best;
-  }
-  /** @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d */
-  function popAlong(o, d) {
-    const hit = poppableOnRay(o, d);
-    if (!hit) return false;
-    hit.p.enabled = false;
-    hit.p.onPop({ point: popT.copy(d).mulScalar(hit.t).add(o).clone() });
-    return true;
-  }
   const popO = new pc.Vec3(), popD = new pc.Vec3();
   /** The camera ray through a canvas point (CSS px). @param {number} x @param {number} y */
   function screenRay(x, y) {
@@ -369,17 +345,48 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     popD.sub(popO).normalize();
     return [popO, popD];
   }
-  // a click or tap pops what is under it
+  /** @param {{left: number, right: number, top: number, bottom: number}} r @param {number} x @param {number} y @param {number} pad */
+  const inRect = (r, x, y, pad) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
   /** Whether a canvas point (CSS px) is on a selectable menu target: then it selects, not pops. @param {number} x @param {number} y */
-  const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
-  const onPopClick = (/** @type {MouseEvent} */ e) => {
-    if (destroyed || xr?.active || screen.id === "hidden") return;
-    const r = canvas.getBoundingClientRect();
-    if (onTarget(e.clientX - r.left, e.clientY - r.top)) return;
-    const [o, d] = screenRay(e.clientX - r.left, e.clientY - r.top);
-    popAlong(o, d);
+  const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => inRect(r, x, y, 0));
+  /** Whether a point (hands.js pixels) is inside the menu band: on or within a wrist radius of a shown target. @param {number} x @param {number} y */
+  const inBand = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => inRect(r, x, y, WRIST_DIAMETER / 2));
+  /**
+   * A verb pointer at a canvas point (CSS px): mouse, touch or a webcam wrist.
+   * @param {number} x @param {number} y @returns {import("./verbs.js").VerbPointer}
+   */
+  function screenPointer(x, y) {
+    const [o, d] = screenRay(x, y);
+    return { x, y, o: o.clone(), d: d.clone(), onTarget: onTarget(x, y), inBand: inBand(x, y) };
+  }
+  /** @param {PointerEvent | MouseEvent} e */
+  const canvasPoint = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const flatInput = () => !destroyed && !xr?.active && screen.id !== "hidden";
+  // a click or tap pops what is under it, else launches on open sky (a menu target under it selects instead)
+  const onVerbClick = (/** @type {MouseEvent} */ e) => {
+    if (!flatInput()) return;
+    const { x, y } = canvasPoint(e);
+    verbs.click(screenPointer(x, y));
   };
-  canvas.addEventListener("click", onPopClick);
+  // mouse press and drag, or touch and drag, draws on a draw surface
+  const onVerbDown = (/** @type {PointerEvent} */ e) => {
+    if (!flatInput() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const { x, y } = canvasPoint(e);
+    verbs.press("p" + e.pointerId, screenPointer(x, y));
+  };
+  const onVerbMove = (/** @type {PointerEvent} */ e) => {
+    const id = "p" + e.pointerId;
+    if (!verbs.pressed(id)) return;
+    if (!flatInput()) { verbs.release(id); return; }
+    const { x, y } = canvasPoint(e);
+    verbs.move(id, screenPointer(x, y));
+  };
+  const onVerbUp = (/** @type {PointerEvent} */ e) => verbs.release("p" + e.pointerId);
+  canvas.addEventListener("click", onVerbClick);
+  canvas.addEventListener("pointerdown", onVerbDown);
+  canvas.addEventListener("pointermove", onVerbMove);
+  window.addEventListener("pointerup", onVerbUp);
+  window.addEventListener("pointercancel", onVerbUp);
 
   // -------------------------------------------------------------------------
   // Targets and screen state
@@ -459,13 +466,10 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const TEX = {};
 
   /** @typedef {{id: string} | {id: "preview", index: number}} MenuScreen  boot, home, hidden, preview or a PLACE id */
-  /** @type {MenuScreen} */
-  let screen = { id: "boot" };
   let busyUntil = 0;             // no selection while objects are moving
   let beatT = -1;                // hero only: the "keep holding" lap before it moves
   let playT = -1;                // Play confirmation
   let playCount = 0;
-  let destroyed = false;
   /** @type {{tex: unknown, t0: number, swapped: boolean} | null} */
   let heroSwap = null;           // the hero's content leaves and comes back with new content
   /** @type {{t: number, fn: () => void}[]} */
@@ -716,8 +720,13 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     theme.update(ctx, dt, true);
     if (settleWaiters.length && settled()) { const w = settleWaiters; settleWaiters = []; for (const ok of w) ok(); }
     placeWrists(dt);
-    // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
-    if (poppables.length && hands.tracking && !xr?.active && screen.id !== "hidden") for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
+    // webcam wrists pop bubbles they pass over (the mouse pops with a click instead), and draw and launch
+    if (hands.tracking && !xr?.active && screen.id !== "hidden") {
+      for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); verbs.popAlong(o, d); }
+      verbs.wrists(wrists.map((w) => (w ? screenPointer(w.x, w.y) : null)));
+    } else verbs.wrists(null);
+    if (!verbs.active) verbs.stopAll();
+    updateVrStrokes();
     updateExitVr();
   });
 
@@ -827,18 +836,43 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
   });
 
-  // a press aimed at a menu target selects it; only a press on open space pops
-  // a press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it selects)
-  xr.onPress((o, d) => {
+  /**
+   * A verb pointer for a VR ray: its position on the design frame (where it meets the menu) decides
+   * the menu band; a ray on a hovered target, or nowhere near the menu, is judged the same way.
+   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d @returns {import("./verbs.js").VerbPointer}
+   */
+  function rayPointer(o, d) {
+    const menu = rayToDesign(o, d);
+    const hovered = hands.targets.some((t) => t.hovered && !t.disabled);
+    return { x: menu?.x ?? -1e5, y: menu?.y ?? -1e5, o: o.clone(), d: d.clone(), onTarget: Boolean(menu) && hovered, inBand: Boolean(menu) && inBand(menu.x, menu.y) };
+  }
+  // A press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it
+  // selects). Otherwise, off the menu, it starts a stroke on a draw surface or launches on open sky.
+  xr.onPress((o, d, source) => {
     if (screen.id === "hidden") return;
-    const hit = poppableOnRay(o, d);
-    if (!hit) return;
-    if (hands.targets.some((t) => t.hovered && !t.disabled)) {
-      const menu = rayToDesign(o, d);
-      if (menu && menu.point.distance(o) <= hit.t) return;
+    const hit = verbs.poppableOnRay(o, d);
+    if (hit) {
+      if (hands.targets.some((t) => t.hovered && !t.disabled)) {
+        const menu = rayToDesign(o, d);
+        if (menu && menu.point.distance(o) <= hit.t) return;
+      }
+      verbs.popAlong(o, d);
+      return;
     }
-    popAlong(o, d);
+    verbs.press(source, rayPointer(o, d), { launch: true });
+    if (verbs.pressed(source)) vrPresses.add(source);
   });
+  /** @type {Set<unknown>} */
+  const vrPresses = new Set();
+  /** Each frame: a held trigger or pinch draws along its ray; letting go (or leaving VR) ends the stroke. */
+  function updateVrStrokes() {
+    for (const s of vrPresses) {
+      const ray = xr?.ray(s);
+      if (!verbs.pressed(s)) vrPresses.delete(s);
+      else if (!ray || !ray.selecting) { verbs.release(s); vrPresses.delete(s); }
+      else verbs.move(s, rayPointer(ray.o, ray.d));
+    }
+  }
 
   // -------------------------------------------------------------------------
   // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
@@ -1158,8 +1192,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       removeEventListener("orientationchange", onOrientation);
       visualViewport?.removeEventListener("resize", fitView);
       window.removeEventListener("click", onClickCapture, true);
-      canvas.removeEventListener("click", onPopClick);
-      poppables.length = 0;
+      canvas.removeEventListener("click", onVerbClick);
+      canvas.removeEventListener("pointerdown", onVerbDown);
+      canvas.removeEventListener("pointermove", onVerbMove);
+      window.removeEventListener("pointerup", onVerbUp);
+      window.removeEventListener("pointercancel", onVerbUp);
+      verbs.destroy();
       clearTimeout(orientTimer);
       hands.destroy();
       calls.length = 0;
@@ -1178,8 +1216,21 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     get screen() { return screen; },
     /** The in-VR "Exit VR" control (entity; shown and selectable only while in VR). */
     exitVr,
-    /** Ambient poppables a theme registered with ctx.addPoppable (probe hook: entity, radius, enabled). */
-    get poppables() { return poppables.map((p) => ({ entity: p.entity, radius: p.radius, enabled: p.enabled })); },
+    /** Ambient poppables a theme registered with ctx.addPoppable or ctx.verbs.addPoppable (probe hook: entity, radius, enabled). */
+    get poppables() { return verbs.poppables; },
+    /**
+     * Interactable verbs (probe hooks and the gameplay switch): `supported` ({pop, draw, launch}
+     * versions), `active`, `gameplayActive`, `poppables`, `surfaces` (entity, enabled, drawing), `skies`.
+     */
+    get verbs() {
+      return { supported: verbs.supported, active: verbs.active, gameplayActive: verbs.gameplayActive, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies };
+    },
+    /**
+     * Turns every verb (pop, draw, launch) off while a song plays and back on afterwards; strokes in
+     * progress end. Verbs are also off while setHidden(true) is in effect.
+     * @param {boolean} on
+     */
+    setGameplayActive(on) { if (!destroyed) verbs.setGameplayActive(on); },
     /** How many times Play has fired. */
     get playCount() { return playCount; },
     /** Whether a screen change, glide or reward beat is running (input is locked). */
