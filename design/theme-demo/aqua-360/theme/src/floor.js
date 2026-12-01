@@ -1,15 +1,17 @@
 // The floor under the athlete: a still, clear-glass platform standing in the shallow sea, in the same
 // glass shader and style as the Trapper Keeper shapes (src/surroundings.js). It does not move or turn.
-//   - "disc" (chosen): a shallow glass disc, 1.2 m radius and 10 cm thick, its top just above the sea
-//     (y = 0.012), with a bright rim tube round its edge at the waterline.
-//   - "dome" (compared, not used): a low bubble dome (soap-film shader), 1.2 m radius at the sea and
+//   - "disc" (chosen): a shallow glass disc, 1.0 m radius and 10 cm thick, its top just above the sea
+//     (y = 0.012, about 0), with a bright rim tube round its edge at the waterline.
+//   - "dome" (compared, not used): a low bubble dome (soap-film shader), 1.0 m radius at the sea and
 //     12 cm high, with the same rim.
-// The playfield track joins it at north (-z), 1.2 m wide (provisional): FLOOR.join.
+// The playfield track meets it at north (-z), 1.2 m wide (FLOOR.join); the gameplay renderer ramps the
+// track onto the floor's edge, so the theme builds no join piece.
 // Flat screens never see it (it is 53 degrees or more below the design view); VR sees it underfoot.
 import { FS_GLASS, FS_BUBBLE, FS_EDGE } from './shaders.js';
 import { latheMesh, torusMesh } from './geometry.js';
 
-export const FLOOR = Object.freeze({ radius: 1.2, top: 0.012, join: Object.freeze({ bearing: 'north', width: 1.2, z: -1.2 }) });
+// Agreed numbers: radius >= 0.9 m (1.0), top at about the sea (0.012), track 1.2 m wide at north.
+export const FLOOR = Object.freeze({ radius: 1.0, top: 0.012, join: Object.freeze({ bearing: 'north', width: 1.2, z: -1.0 }) });
 export const FLOOR_STYLE = 'disc';
 const ORDER_FLOOR = 19;   // after the sea, ripples and reflections (1-15), before the glass shapes (20+)
 
