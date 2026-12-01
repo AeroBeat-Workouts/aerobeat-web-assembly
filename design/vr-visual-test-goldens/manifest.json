@@ -67,7 +67,7 @@
     {
       "state": "vr-entered",
       "viewport": "1280x720",
-      "build": "66a09fb+working-tree (vite dev)",
+      "build": "9907a5d",
       "releaseProof": "0.0.153",
       "date": "2026-12-01",
       "status": "candidate",
@@ -82,7 +82,7 @@
         }
       ],
       "what": "Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)",
-      "source": "dev",
+      "source": "local-fixed",
       "history": [
         {
           "date": "2026-11-30",
@@ -98,13 +98,18 @@
           "date": "2026-12-01",
           "replacedBuild": "d7b2e97+working-tree (vite dev)",
           "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "66a09fb+working-tree (vite dev)",
+          "change": "Quest 2 playtest: thin VR saber blade (half diameter), renderer 6bd1923+"
         }
       ]
     },
     {
       "state": "vr-sabers",
       "viewport": "1280x720",
-      "build": "66a09fb+working-tree (vite dev)",
+      "build": "9907a5d",
       "releaseProof": "0.0.153",
       "date": "2026-12-01",
       "status": "candidate",
@@ -119,7 +124,7 @@
         }
       ],
       "what": "Both controllers held in front of the shoulders: both sabers visible in the headset view",
-      "source": "dev",
+      "source": "local-fixed",
       "history": [
         {
           "date": "2026-11-30",
@@ -135,6 +140,11 @@
           "date": "2026-12-01",
           "replacedBuild": "d7b2e97+working-tree (vite dev)",
           "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "66a09fb+working-tree (vite dev)",
+          "change": "Quest 2 playtest: thin VR saber blade (half diameter), renderer 6bd1923+"
         }
       ]
     },
@@ -191,6 +201,11 @@
           "date": "2026-12-01",
           "replacedBuild": "66a09fb+working-tree (vite dev)",
           "change": "Masks for outer Beat Saber lanes passing the headset"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "9907a5d",
+          "change": "Quest 2 playtest: thin VR saber blade (half diameter), renderer 6bd1923+"
         }
       ]
     },
