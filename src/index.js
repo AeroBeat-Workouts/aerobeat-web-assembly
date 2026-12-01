@@ -580,7 +580,7 @@ export class AeroGame extends HTMLElement {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
             const preferred = !this.recordedTestPrepared && (selected.rulesetId === gameplayRulesetIds.boxingCollider || selected.rulesetId === gameplayRulesetIds.boxingColliderKnee)
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, this.desiredGameSetup.kneeStrikesEnabled) ?? selected
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled) ?? selected // VR controllers cannot strike knee targets
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
@@ -2296,7 +2296,9 @@ export class AeroGame extends HTMLElement {
     const available = typeof this.graph?.renderer.isXrAvailable === "function" && this.graph.renderer.isXrAvailable();
     button.hidden = !this.xrPresentation && !(available && this.vrEligible() && !this.menuOpen);
     button.textContent = this.xrPresentation ? "Exit VR" : "Enter VR";
-    if (this.vrPlayButton) this.vrPlayButton.hidden = !(available && !this.xrPresentation && this.menuOpen && this.downloadedPlayable() && this.lifecycle === "connected");
+    // Stays in place while a library selection settles (disabled, not hidden), so a quick tap never
+    // falls through to the camera Start button underneath; playInVr waits for the selection.
+    if (this.vrPlayButton) { const pending = Boolean(this.pendingLibrarySelection); this.vrPlayButton.hidden = !(available && !this.xrPresentation && this.menuOpen && (pending || this.downloadedPlayable()) && this.lifecycle === "connected"); this.vrPlayButton.disabled = false; this.vrPlayButton.setAttribute("aria-busy", pending ? "true" : "false"); }
   }
 
   /**
@@ -2315,7 +2317,10 @@ export class AeroGame extends HTMLElement {
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     try {
       // Hosted (one scene with the VR menu): no fade from black, the menu's world stays in view.
-      await this.enterVr({ play: true, anySong: wanted !== null || map !== null, fadeIn: !this.hostedVr && (wanted !== null || map !== null) });
+      const pendingSelection = this.pendingLibrarySelection;
+      await this.enterVr({ play: true, anySong: wanted !== null || map !== null || Boolean(pendingSelection), fadeIn: !this.hostedVr && (wanted !== null || map !== null) });
+      // A tap while the library selection was still settling: VR started in the gesture; wait for the song.
+      if (pendingSelection && this.xrPresentation && this.isCurrent(generation, graph)) { this.xrLoadingLabel = "Selecting song"; try { await pendingSelection.catch(() => null); } finally { this.xrLoadingLabel = null; } }
       if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
       if (map && this.xrPresentation && this.isCurrent(generation, graph)) {
         this.xrLoadingLabel = String(map.name ?? map.id).slice(0, 48);
@@ -2648,7 +2653,7 @@ export class AeroGame extends HTMLElement {
     const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
     const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
     const boxing = ruleset === gameplayRulesetIds.boxingCollider || ruleset === gameplayRulesetIds.boxingColliderKnee;
-    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled);
+    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
   }
 
   applyGameSetup(graph=this.graph,setup=this.desiredGameSetup) {

@@ -1,0 +1,379 @@
+# Athlete score: a rating that picks the difficulty for you
+
+Status: **APPROVED 2026-12-01 (all six decisions answered). Executing slice 0, then in
+order.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`. No code yet. Date: 2026-12-01.
+Owner: athlete-score Task Lead under the AeroBeat Coordinator (Pico, session-43415b9f).
+Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every slice.
+
+## Summary
+
+- **There is no difficulty menu.** Every song has all five generated charts (Easy to
+  ExpertPlus). The game picks the chart for you and changes it during the song.
+- **Each athlete has a rating, measured in the same "stars" the charts use.** A rating of
+  4.0 means "plays a 4-star chart comfortably". New athletes start at Easy (2 stars) with
+  a wide margin of doubt, so their first few songs move them quickly.
+- **The song is cut into 8-bar sections.** After each section the game compares how many
+  notes you hit with how many someone at your rating should hit. Better than expected
+  nudges the rating up; worse nudges it down. This is the Elo idea: the chart section is
+  the opponent, and its star rating is its strength.
+- **"In flow" means hitting about 85% of notes.** The game aims for the hardest chart
+  where you hit about that many. It steps up slowly (two good sections in a row). Early in
+  a session it steps down fast; late in a session it steps down slowly and counts misses
+  at half, because those misses are more likely tiredness than skill.
+- **Switching charts mid-song works because all five charts share one beat grid.** bsgen
+  detects the tempo once per song and every difficulty uses it. Only which beats carry
+  notes differs. The switch happens on an 8-bar boundary, in a short gap with no notes,
+  walls or arcs across it. Notes keep one speed for the whole song, so nothing on screen
+  jumps.
+- **Four ratings are kept: Flow and Boxing, each for webcam and VR.** The athlete sees one
+  number from 0 to 100, the **athlete score**: the four blended by how much you play
+  each. ExpertPlus is the top chart.
+- **Difficulty disappears as a concept**, including on the Test pages. Admin and developer
+  accounts get a **dev mode** setting that shows the hidden ratings, the level playing and
+  the controller's decisions. End-to-end tests run as a dev account.
+- **Guests** keep a rating for the browser session. **Free sign-up** keeps it. **Paid**
+  adds history and trends.
+- **Effort:** about 9 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
+  on real service-made songs before anything else is built.
+
+## What exists today (facts this plan builds on)
+
+| Fact | Where |
+|---|---|
+| bsgen makes 5 charts per song (stars 2, 3, 4, 5, 6 → Easy..ExpertPlus), seed 42, v3 format | `aerobeat-bsgen-service/src/local/compute-runner.js:59-75`, `src/domain/identity.js:85-102`, `gambit-bsgen/bsgen/export.py:10-48` |
+| Tempo is detected **once per song**; every difficulty uses the same tempo map and offset; one BPM is written | `gambit-bsgen/scripts/generate.py:430-465, 565-603`, `export.py:111` |
+| Each difficulty is a **separate model run**, so hit times differ, but all sit on the shared grid (48 ticks per beat) | `generate.py:566-569, 671-698`, `bsgen/tokens.py:3` |
+| Note speed (NJS ≈ 11→16) and reaction time (≈1340→750 ms) differ per difficulty | `export.py:11-29`, `aerobeat-web-content/src/spawn-timing.js:21-27` |
+| Walls can be long (seen: 20 beats ≈ 10 s on ExpertPlus); arcs span beats. Boxing caps walls at 3 s; Flow keeps them whole | `bsgen/tokens.py:18`, `aerobeat-web-content-authoring/src/converter.js:150-151, 466-547` |
+| Each difficulty is imported as its own package; the athlete picks one from a Difficulty select | `aerobeat-web-assembly/src/index.js:3701, 4232, 4905`, `aerobeat-web-ui/src/elements/aero-product-presenters.js:945, 1090` |
+| Judging: Flow hit = great, near miss = almost; Boxing early half = great, late half = good; 180 ms window; per-note records via `getJudgements()` | `aerobeat-web-gameplay/src/session-coordinator.js:238, 1524-1542, 2000-2009, 2574-2579` |
+| Score: great 100, good/almost 50, × combo multiplier up to ×8. **No accuracy %, no max score.** VR has its own score bucket | `session-coordinator.js:2044-2087, 2632` |
+| Future notes can be replaced (`applyFutureContent`), but **only while paused** and only within one package | `session-coordinator.js:659-681`, `aerobeat-web-content/src/content-runtime.js:185-196` |
+| The activity profile (`POST /v1/plays`, table `aerobeat-activity`) already stores mode, input, difficulty and `score {points, accuracy, combo}` per song play | `aerobeat-bsgen-service/src/domain/activity.js`, `src/api/handler.js:328-335`, `aerobeat-vendor-aws/src/index.js:553-589` |
+| The game sends nothing to the API yet; there is no results screen and no leaderboard | `aerobeat-web-assembly/src/index.js:2364-2370, 2521`, `aerobeat-web-api/src/index.js` |
+
+## 1. The rating model
+
+**Scale.** A rating `R` is in chart stars. Each chart section has a difficulty `D`, the
+star value of the chart it came from (2–6). Later, `D` can be the section's own measured
+stars (bsgen already rates maps); the whole-chart value is good enough to start.
+
+**Expected hit rate.** For an athlete at `R` playing a section at `D`:
+
+```
+expected(R, D) = 1 / (1 + exp((D − R) / 0.5 − ln(0.85/0.15)))
+```
+
+That is a logistic curve placed so that `R = D` gives 85%. One star below your rating
+gives about 97%; one star above gives about 43%.
+
+**Section result.** `S` = weighted hits ÷ notes in the section:
+great = 1, good and almost = 0.75, miss = 0. A bomb or wall contact counts as one miss.
+Sections with fewer than 6 notes are skipped (too noisy).
+
+**Update after each section** (Elo-style):
+
+```
+R ← R + K · (S − expected(R, D)) · min(1, notes / 16)
+```
+
+**Doubt (confidence).** Each rating carries `σ`, a margin of doubt in stars, in the
+spirit of Glicko but simpler:
+- new rating: `R = 2.0`, `σ = 1.5`;
+- `K = 0.15 + 0.6 · σ/1.5`, so a new athlete moves up to ~0.75 stars per section, a settled
+  one ~0.15;
+- each counted section shrinks `σ` by 2%, down to a floor of 0.25 (slice 1 tuning: 7%
+  settled doubt within ~2 songs, while strong athletes were still on Easy, and 5.8-star
+  athletes then needed ~30 songs to converge);
+- every 14 days without play adds 0.1 to `σ` (up to 1.0), so a returning athlete settles
+  quickly again.
+
+**Per song**, the rating change is just the sum of its section updates. A strong first song
+takes a new athlete from Easy to about Hard; that is intended.
+
+**What does not count:** Visual Test, mouse, touch and keyboard input, hands-mode, practice
+modifiers that remove notes (`no_obstacles` etc. still count; they don't change hits), and
+songs abandoned in their first minute.
+
+## 2. The difficulty controller
+
+Runs in the game, decides at each 8-bar boundary which chart plays the next section.
+
+- **Target:** the hardest chart whose `expected(R, D)` is at least 85%. With whole-star
+  charts this is `floor(R)` clamped to 2..6. While doubt is unsettled the target is
+  optimistic: `floor(R + σ − 0.25)` (slice 1 tuning). It equals `floor(R)` once σ
+  reaches its floor.
+- **Slice 1 simulation (8 seeds, 40 songs):** athletes at 2.5, 4.0 and 5.8 stars converge
+  within ±0.3 in at most 0, 0 and 3 songs; 0–0.35 chart switches per song at steady
+  state; a 1.5-star drop steps down at the next boundary; a 7-star athlete sits on
+  ExpertPlus with the rating below 7. Code: `aerobeat-web-gameplay/src/athlete-rating.js`
+  (21bdbf8).
+- **Step up (slow):** only when the target is above the current chart **and** the last two
+  counted sections both scored at least 85% with no combo break longer than 3 misses.
+  One step at a time.
+- **Step down:** at the next boundary when the last section scored below 70%. How fast
+  depends on how far into the session the athlete is (below). One step at a time.
+- **Settling:** after a step down, no step up for 2 sections. This stops flip-flopping.
+- **Start of song:** the chart for `floor(R)`. The **first song of a session starts one
+  step lower** as a warm-up (matching the playlist rule "warm-up first").
+- **Fatigue is asymmetric (Derrick, 2026-12-01).** A session clock starts at the first
+  song. Misses early in a session most likely mean the chart is too hard; misses late in
+  a session most likely mean the athlete is tired.
+  - **Early (first 20 minutes): step down fast.** Besides the 70% rule, 5 misses in the
+    last 10 notes step down at the next **4-bar** boundary, and two bad sections in a row
+    allow a second step at once. Full `K`.
+  - **Late (after 30 minutes): step down slowly, count misses at half.** A step down needs
+    two bad sections in a row; the 4-bar early trigger is off. Rating updates use half
+    `K`, so a tired evening doesn't erase a week's progress.
+  - **In between (20–30 minutes):** the normal rule above.
+  - **Step-ups after 20 minutes** need three good sections instead of two, and stop for
+    the rest of the song if the last 3 sections average 10 points below the athlete's
+    session best on the same chart.
+- **No "push me / take it easy" setting** (Derrick). The controller is the only input.
+
+## 3. Switching charts mid-song
+
+**Why it can work:** all five charts share one tempo map and offset, so beat 128 is the
+same millisecond in every chart. Slice 0 confirms this on real service-made songs before
+any splicing code is written (two known edge cases: bsgen's tempo-warp steps, which the
+converter flattens to one BPM anyway, and off-grid hits on detected sounds).
+
+**The splice.** The game loads all five difficulty packages of the song for the current
+mode at start (they're small JSON). A switch at time `T` means: notes from the old chart
+with hit time before `T`, notes from the new chart at or after `T`.
+
+**Choosing `T` (revised after slice 0, measured on 20 real songs).** Start at each 8-bar
+boundary (4-bar for a fast early step down). `T` may slide forward to any half beat up to
+8 beats past the boundary. Take the first `T` where:
+- no wall, arc or chain of either chart crosses `T`;
+- the spliced stream (old-chart notes and bombs before `T`, new-chart ones at or after it)
+  has a gap of at least 250 ms across `T` (Boxing: 360 ms);
+- Boxing: the first new punch doesn't use the same hand within 360 ms of the last old one.
+
+If none passes, wait for the next boundary. Slice 0 measured this rule: a usable seam
+exists for **95%** of adjacent switches; for 84% of boundaries every possible switch
+has one. The first rule in this plan (empty 250 ms on both sides of an exact downbeat)
+passed only 10%, because these charts usually put a note on the downbeat.
+Evidence: `.plans/evidence/2026-12-01-athlete-score-grid-check.md`.
+
+**Slice 0 result: the grid is shared (20/20 songs).** One BPM, offset 0, no tempo
+changes, and every note, wall and arc sits on one 1/48-beat grid, at the same per-song
+phase in all five charts. Only bomb sweeps are off-grid (2–4 bombs spread inside a beat);
+they are timed objects like notes and the gap rule covers them. Longest wall seen 16
+beats, longest arc 9. Script: `aerobeat-bsgen-service/scripts/grid-check.js` (54cca75).
+
+**Notes in flight.** New-chart notes appear at their normal lead time, so some spawn while
+old-chart notes are still approaching. That is fine as long as the gap rule holds.
+Old-chart notes spawned for times after `T` never exist, because the switch is decided
+one lead time (about 1.5 s) before `T`.
+
+**One note speed per song.** Today note speed is already constant; only spawn distance
+comes from each chart's reaction time. The song keeps the starting chart's spawn distance
+for its whole length, so a switch never changes how fast or from how far notes come.
+(This ignores bsgen's per-difficulty NJS. That is the price of smooth switches; the
+lower-density easy charts don't need the extra time.)
+
+**Visual cue.** The level lives on the current song's row in the themed gameplay panel
+(section 5). At each switch it gains or loses a step with a short glow, and the
+environment lighting brightens one notch on a step up. No level names, no pause, no menu.
+
+**Code change.** `applyFutureContent` today works only while paused and within one package.
+It gains a live mode for difficulty swaps across sibling packages of the same song and
+mode, with identical collider settings (they are, today: the windows are mode constants).
+Past judgements and combo carry over untouched.
+
+## 4. Scoring fairness
+
+- **The rating uses hit rate, not points.** Points depend on density and combo, which
+  differ by chart. Hit rate against an expected value is fair across difficulties.
+- **Song score stays points-based.** A song played half on Hard and half on Expert scores
+  the notes actually served. Harder sections have more notes, so they earn more; that is
+  the reward for climbing.
+- **Two numbers are added to every song result:**
+  - **accuracy** = weighted hits ÷ notes served (0–100%), and
+  - **average stars** = section stars weighted by notes.
+- **Leaderboards (later)** rank song scores **only within the same mode and input** (Flow
+  webcam vs Flow webcam, and so on; Derrick's VR decision 3). The rating itself is the
+  best athlete-vs-athlete number, because it already accounts for difficulty.
+- **Sandbagging** (missing on purpose to stay easy) only lowers your own score and rating,
+  so it needs no guard. Inflating via mouse or Visual Test is excluded by the input rule.
+- **Trust:** scores come from the client, as with every web rhythm game. The server
+  recomputes ratings from the section summary it receives and bounds each field; it does
+  not try to detect cheating in v1.
+
+## 5. Where it lives
+
+| Part | Repo | Change |
+|---|---|---|
+| Rating math and controller | `aerobeat-web-gameplay` | New pure module `athlete-rating.js`: `expected`, `updateRating`, `chooseChart`. No I/O, so the server can import the same file |
+| Live splice | `aerobeat-web-gameplay` (`session-coordinator.js`), `aerobeat-web-content` (`content-runtime.js`) | Load sibling difficulty packages; choose `T`; live `applyFutureContent` for difficulty swaps |
+| Wiring, HUD, results | `aerobeat-web-assembly`, `aerobeat-web-ui` | Remove the Difficulty select; level pips; end-of-song card; athlete score on the home menu; post plays |
+| API client | `aerobeat-web-api` | `postPlay()`, `getRating()`, `claimGuestRating()` (it has none of these yet) |
+| Server | `aerobeat-bsgen-service` (`activity.js`, `handler.js`), `aerobeat-vendor-aws` (store) | See below |
+
+**Server changes (extending the tiers-v2 activity profile):**
+- `song_play` events gain `ratingKey` (`flow-webcam`, `flow-vr`, `boxing-webcam`,
+  `boxing-vr`), `sections` (up to 64 entries of `{stars, notes, s}`), `accuracy`,
+  `avgStars`, and `rating {before, after}`. Schema version 2; version-1 events stay valid.
+- **Rating record** in the meta table: `rating#<athlete>` with the four `{R, σ, sections,
+  playSeconds30d, updatedAt}`. Written by `POST /v1/plays`, which recomputes it from the
+  sections with the shared module and returns it.
+- `GET /v1/rating` (signed in): the four ratings plus the blended athlete score.
+- `POST /v1/rating/claim` (signed in, once per account, only while the account has no
+  rating): adopts a guest's session rating, bounded to `R ≤ 6.5` and `σ ≥ 0.5`.
+- `GET /v1/rating/history?days=90` (paid): daily points from activity events. Free
+  athletes keep the current rating only on screen; their play events are still recorded,
+  as tiers v2 already does.
+- Guests: the four ratings live in `sessionStorage`; nothing is sent.
+
+**Two scales (Derrick, 2026-12-01).**
+- **Internal ratings** stay on the star scale, stored and shown in dev mode as `R × 100`
+  (Easy = 200, ExpertPlus = 600).
+- **The athlete score shown to athletes is 0–100.** Blend first: the four ratings weighted
+  by play time in the last 30 days (a rating with no play in 30 days drops out; with no
+  play at all, the most recent one). Then normalize:
+  `score = clamp(round((R_blend − 1.5) / 5 × 100), 0, 100)`.
+  A new athlete (2.0) shows **10**; comfortable on ExpertPlus (6.0) shows **90**; the top
+  10 points are for athletes who beat ExpertPlus easily (up to 6.5). This leaves visible
+  room to grow at both ends. Named ranks can be added later as a visual layer over the
+  same number.
+
+**Expert+ is the ceiling** (Derrick). No 7th chart. Ratings above 6 are allowed, so the
+top of the score still moves, but the chart never goes past ExpertPlus.
+
+**Dev mode (Derrick, 2026-12-01).** Difficulty is removed as a concept everywhere,
+including the Test and Visual Test pages. In its place:
+- **Account capability: already live** (bsgen Lead, session-6364dc40, 2026-12-01).
+  `GET /v1/me` returns `roles` (`admin`, `dev`) and `devMode` (true for admin or dev).
+  The game gates dev mode on `devMode`. Roles are set only by admins through
+  `POST /v1/admin/athletes/:idOrEmail/roles {roles, reason}`. `derrickbarra@gmail.com` is
+  admin. Verified live by `aerobeat-vendor-aws/ops/e2e-roles.sh` (6/6).
+- **Dev accounts: already live.** `dev1`–`dev3` are paid tier with the dev role, for the
+  Leads and the end-to-end tests. Their credentials are in Secrets Manager
+  `aerobeat-dev-accounts`. They sign in with a password through the separate Cognito app
+  client `aerobeat-dev-tests`; the game's own client still refuses password sign-in.
+  Never print the credentials.
+- **The dev mode setting:** visible in Settings only when `/v1/me` says `dev`. Off by
+  default, remembered per device. Turning it on shows a small overlay panel (DOM on
+  desktop; a world-space panel in VR) with:
+  - the four internal ratings `R × 100` and `σ`;
+  - the blended score, raw and normalized;
+  - the chart level now playing, and the next planned switch point;
+  - a rolling log of controller decisions ("bar 64: up to Hard, last two sections 91%,
+    88%"; "bar 96: switch delayed, wall crosses the boundary").
+- Dev mode only reads. It cannot set a rating or force a level; tests drive the game with
+  scripted input like an athlete does.
+
+**Game UI, no menus:**
+- **Home menu:** the athlete score badge, with a small arrow and change since last session.
+- **During a song: the themed gameplay panel (Derrick, 2026-12-01).** A world-space panel
+  built from the current theme's own parts (bubbles in aqua, frosted glass in aero; no
+  generic fallback). It is a shared runtime element that every theme styles.
+  - It lists the current playlist. The current song's row holds a progress timeline and
+    the current level indicator.
+  - Under the list: pause/resume, calibration and volume; in 2D also fullscreen; in VR,
+    Exit VR and recenter.
+  - **Layout first:** no mockups exist. I propose the layout with screenshots of both
+    themes, in 2D and VR, for Derrick's approval before building it out.
+  - **Owners:** this plan owns the layout and the part list. The theme kit Lead
+    (session-92c70166) adds the parts to the `aerobeat/theme_kit` schema (today a stub
+    `hud` object: panel, button, timeline, row, pips). The menu themes Lead (f68f86c2)
+    adds a theme-code hook for drawing each part (proposed `hudPart(role, state)` on
+    menu_theme v3). The menu integration Lead (session-4672642e) wires it into gameplay.
+  - Proposed parts: panel surface, list row, active row, progress track and fill, level
+    indicator, icon button, and an icon set (pause, resume, calibrate, volume, fullscreen,
+    Exit VR, recenter).
+- **End of song:** one card: score, accuracy, how far up the pips you climbed, athlete
+  score `47 (+2)`. Guests see "Sign up free to keep your score". Paid athletes get a "Trends"
+  link to a simple 90-day line chart.
+
+## 6. Test plan (verification standard)
+
+**Rule 1: end-to-end journeys on the real build** (the deployed review URL where one
+exists; real API and real package downloads, not mocked):
+1. **Guest climbs:** open as a guest, play the daily song in emulated VR with the scripted
+   controller from the VR slices hitting every note. Expect the level pips to step up at
+   least once mid-song and the end card's athlete score to rise. Reload: score kept within
+   the session; new browser session: back to 10.
+2. **Athlete struggles:** same song, scripted to miss 40% of notes after the first minute.
+   Expect a step down within one 8-bar boundary and a lower score.
+3. **Sign-up keeps it:** guest plays, signs up with a test account, `GET /v1/rating`
+   returns the claimed rating.
+4. **Plays recorded:** a signed-in test athlete plays; the `aerobeat-activity` row has the
+   sections, accuracy and rating fields; `rating#` item updated.
+5. **Paid trends:** a paid test athlete sees the trends chart; a free one does not.
+6. **Dev mode:** the E2E dev account sees the Dev mode setting and, with it on, the
+   overlay shows the four ratings, the level and a logged step-up during journey 1. A
+   free test account and a guest never see the setting, and `/v1/me` returns
+   `devMode: false` for the free account.
+7. **No difficulty anywhere:** the library, BeatSaver detail and Test pages show no
+   Difficulty select or difficulty name.
+
+All journeys run signed in as the E2E dev account with dev mode on, so their screenshots
+include the same hidden stats Derrick sees.
+
+**Simulated athletes (unit and simulation, `aerobeat-web-gameplay`):** a simulated
+athlete has a true skill θ; each note is hit with probability `expected(θ, D)` plus noise.
+Run 40 songs of 3–4 minutes from a fresh rating.
+- θ = 2.5, 4.0 and 5.8 each converge to within ±0.3 stars of θ within 6 songs.
+- At steady state, at most 3 chart switches per song on average (no flip-flopping).
+- A sudden drop of 1.5 stars in θ (simulated fatigue) causes a step down within one
+  boundary and a rating drop that recovers once θ recovers.
+- Asymmetric fatigue: the same burst of misses steps down within one 4-bar boundary at
+  minute 5, but needs two bad sections at minute 35; and the minute-35 burst costs about
+  half the rating.
+- θ = 7 (better than the hardest chart) settles at ExpertPlus without the rating running away
+  (it should rise slowly, bounded by the 97% ceiling).
+
+**Splice tests (real data):**
+- Slice 0 script: for 20 real service-made songs, all five charts have identical BPM,
+  offset and tempo map, and every note time is on the shared grid. Report any song that
+  is not.
+- For the same songs, every chosen `T` passes the gap, wall/arc and Boxing hand rules;
+  no note is lost or duplicated across the seam.
+
+**Rule 2: goldens** (candidates for Derrick's approval, 5% tolerance): the gameplay panel
+in both themes (desktop and VR), the level indicator at each level, its glow on a step, the end-of-song card (guest, free,
+paid), the home athlete-score badge, and the dev mode overlay (desktop and VR).
+
+## 7. Slices and effort
+
+| # | Slice | Repos | Effort |
+|---|---|---|---|
+| 0 | Shared-grid check on 20 real songs (script + report) | bsgen-service | 0.5 day |
+| 1 | Rating model and controller module, simulated-athlete tests | web-gameplay | 1 day |
+| 2 | Load all five charts, choose switch points, live splice | web-gameplay, web-content | 2 days |
+| 3 | Game wiring: remove difficulty everywhere (incl. Test pages); themed gameplay panel (layout proposal and screenshots for Derrick first, then build with the theme kit and menu integration Leads); end card, home badge, guest storage | web-assembly, web-ui, theme repos | 3 days |
+| 4 | API: event v2, rating record, `/v1/rating`, claim, paid history; API client | bsgen-service, vendor-aws, web-api | 1 day |
+| 4b | Dev mode setting and overlay, read from `/v1/me` `devMode` (the account roles and dev accounts are already live) | web-api, web-assembly | 0.5 day |
+| 5 | End-to-end journeys, goldens, docs (README, game API contract) | web-assembly | 1 day |
+
+About 9 days. Slices 1 and 4 can run in parallel with slice 2; the panel layout proposal
+can start alongside slice 1.
+
+## Decisions (Derrick, 2026-12-01, via the Coordinator)
+
+1. **Score display:** internal ratings stay on the star scale (`R × 100`); the athlete
+   sees a blended score normalized to **0–100**. Named ranks may come later as a visual
+   layer.
+3. **Fatigue is asymmetric:** late in a session, step down slowly and count misses at
+   half; early in a session, repeated misses step down faster (a skill gap).
+4. **Expert+ is the ceiling.**
+6. **Difficulty is removed everywhere**, including the Test pages. A **dev mode** setting,
+   visible only to admin and developer accounts, shows the hidden stats instead. Dev
+   accounts are created for the Leads and the end-to-end tests. The account capability is
+   agreed with the bsgen Lead.
+
+2. **Level during play:** not bare pips. A themed world-space gameplay panel shows the
+   playlist, the current song's progress and the level, with common buttons below.
+   Layout to be proposed with screenshots first (section 5).
+5. **8-bar sections are approved.**
+
+## Risks
+
+- **Grid not shared on some songs** (tempo warp, off-grid hits). Slice 0 finds out first.
+  Fallback: such songs don't switch mid-song; they pick one chart per song.
+- **Seam feel.** A legal splice can still feel abrupt in Flow (a hand swap or direction
+  change right after the gap). Playtests decide whether a longer gap (half a bar) is needed.
+- **Five charts per load** is about five times the chart download. They are small JSON, so
+  this should be fine; slice 2 measures it.
