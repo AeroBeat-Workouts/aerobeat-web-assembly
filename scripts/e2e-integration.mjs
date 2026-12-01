@@ -438,6 +438,9 @@ async function vr(J) {
     let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
     let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn); c.quaternion.set(q[0], q[1], q[2], q[3]);
   }, name);
+  // Hold the trigger until the menu acts (as a person holds until the target fires), then release:
+  // the release is the XR "select" event the menu runs its host callbacks in.
+  const holdUntil = async (done, arg) => { await trigger(1); await until(page, done, arg, 6000); await sleep(150); await trigger(0); await sleep(300); };
   const hovered = (name) => ev((n) => { const m = (/** @type {any} */ (window)).__integration.menu; return n === 'exit-vr' ? m.hands.targets.find((t) => t.name === 'exit-vr')?.hovered === true : m.targets.find((x) => x.name === n)?.hover === true; }, name);
   const playState = () => ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe().xr; return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: xr.presenting, hud: [...(xr.hud?.lines ?? [])], hosted: Boolean(g.hostedVr) }; });
 
@@ -453,13 +456,14 @@ async function vr(J) {
   // 3. Ray + trigger hold on rec-1 -> preview.
   await aim('rec-1'); await sleep(400);
   const hov = await hovered('rec-1');
-  await trigger(1); await sleep(800); await trigger(0);
+  await holdUntil(() => (/** @type {any} */ (window)).__integration.menu.screen.id === 'preview');
   must(`${J.j} 3 controller ray on rec-1 + trigger hold opens its preview in VR`, hov && await waitScreen(J, 'preview', 1, 10000), JSON.stringify({ hover: hov, screen: await screenOf(J) }));
   const map = await ev(() => { const p = (/** @type {any} */ (window)).__integration.content.recommended[0]; return { id: p.maps[0].id, song: p.maps[0].songName }; });
   // 4. Play: one scene, one session.
   await aim('play'); await sleep(400);
   const hovPlay = await hovered('play');
-  await trigger(1); await sleep(800); await trigger(0);
+  const playsBefore = await ev(() => (/** @type {any} */ (window)).__integration.menu.playCount);
+  await holdUntil((n) => (/** @type {any} */ (window)).__integration.menu.playCount > n, playsBefore);
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   let s = await playState(), loading = null;
   const t0 = Date.now();
