@@ -71,3 +71,59 @@ Mix: straight 44%, uppercut 30%, hook 14%, guard 12% (602 events).
 Approach speed is constant: about 1.07 s visible for punches, 0.55 s for guards. Absolute metres still need a scale anchor (a worker is measuring glove versus target size).
 
 **Replay package.** `.research/boxpkg/b2b-shadowboxr-still.aeropkg`: 602 events, authoring and runtime validators pass. It was built with `build-boxing-package-from-events.mjs` (branch `research/boxing-events-cli` of aerobeat-web-content-authoring; main reverted at 10444ab). Load it from the browser console with the generated `.load.js` snippet; the game UI has no `.aeropkg` import yet (possible follow-up).
+
+### Audio heuristics, first pass (one song only: Back 2 Back, Expert)
+
+Full report: `.research/sbx/heuristics_run.log`, `heuristics_b2b.json`. Script: `heuristics.py` (scratch, not in git).
+
+Tags:
+- **[S]** supported by this song
+- **[W]** weak
+- **[G]** guess, needs more songs
+
+**What we found:**
+- **Grid.**
+  - Events sit on beats (47%) and half-beats (37%), almost never on quarter-beats (4%).
+  - ShadowBoxr keeps 77% of on-beat notes and 75% of half-beat notes, but drops 96% of quarter-beat notes.
+  - librosa's beat tracker gave 152 BPM instead of 150 and drifted. A phase-aligned period refinement found 149.97 BPM. Downbeats were found from kick plus chord-change accent, correct in 13 of 13 blocks.
+- **Fill.**
+  - Beats are filled about 70% of the time, almost regardless of onset strength (AUC 0.55).
+  - Half-beats are chosen by onset strength, mostly snare band (AUC 0.77).
+  - Percussive onset picking alone scores F 0.78, the same as "every half-beat".
+- **Density.**
+  - 3.6 events/s average, 5–7 slots per bar, at most 5.6 events/s over a bar.
+  - Density does **not** rise with loudness. It is flat or slightly inverse. The two sparse stretches are where the source map has wall sections: ShadowBoxr drops punches while obstacles run.
+- **Bursts.**
+  - Two thirds of slots are in half-beat bursts of 3–6, which start on beat 1 or 3 and end on beat 2 or 4.
+  - Hands alternate 87% of the time (92% inside bursts).
+  - Same-hand median gap: 1 beat.
+- **Type.**
+  - Audio barely predicts punch type: 51% accuracy against a 44% baseline.
+  - Type follows source cut direction instead.
+  - Sequence structure is strong: straight→uppercut 41%, uppercut→straight 64%, uppercut→guard 2%. Same-type repeats are below chance.
+- **Sections.**
+  - Novelty segmentation is accurate to about one bar.
+  - Boundary downbeats carry a slot 87% of the time, with a short pickup before them.
+- **Repetition.** Bars vary around a few rhythm templates; none repeats exactly.
+
+**Draft generator rules for bsgen (Boxing, Expert):**
+1. Refine tempo and phase by onset alignment. Find downbeats by low-band accent [S].
+2. Candidate slots are beats and half-beats only. Quarter-beats are at most 4%, as pickups [S/W].
+3. Fill about 70% of beats, dropping only the quietest 10%. Fill the top ~50% of half-beats by snare/full onset strength [S].
+4. Target 6 slots per bar (5–7). Average about 3.6 events/s; cap a bar at 5.6 events/s [S for this map]. Difficulty scaling [G].
+5. Do not scale density with loudness. Use ±15% from novelty [W/G]. Leave a 6–10 beat rest around dodge/obstacle runs [S].
+6. Build phrases from 3–6 slot half-beat bursts, separated by 1–1.5 beat gaps [S].
+7. Alternate hands about 87% of the time. Minimum same-hand gap 0.5 beat (0.25 in under 5% of cases) [S].
+8. Type mix: straight 44%, uppercut 30%, hook 14%, guard 12%. Draw types from the transition matrix [S]:
+   - straight dominates on beats, especially beat 4;
+   - uppercut and guard go on half-beats;
+   - guard goes on the weakest slots;
+   - never put a guard after an uppercut;
+   - cap runs of one type at 3–4.
+9. Put a slot on each section-boundary downbeat, with a 2–4 slot pickup before it [S/W].
+10. Doubles: about 3% of slots, on strong beats only [W].
+11. An audio→type mapping (pitch, syncopation, sustain) is not supported; needs more songs [G].
+
+**Gaps:**
+- One constant-tempo song with no real drops or breakdowns, so the energy rules need more recordings.
+- Obstacle timing in ShadowBoxr is not extracted yet.
