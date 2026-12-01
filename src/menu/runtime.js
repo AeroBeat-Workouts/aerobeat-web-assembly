@@ -16,7 +16,7 @@
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXr } from "./xr.js";
-import { prepareMenuContent } from "./content.js";
+import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTargetRole} MenuTargetRole */
@@ -30,6 +30,17 @@ import { prepareMenuContent } from "./content.js";
  * @property {string} name Its display name.
  * @property {boolean} xr Whether Play was selected in VR (then onPlay runs inside the XR select event).
  */
+/**
+ * A song item (one of the four bubbles) selected, passed to `createMenu({ onItem })`.
+ * @typedef {Object} MenuItemSelection
+ * @property {string} screen The current screen id: "preview", "library", "more" or a place id from setPlace.
+ * @property {number} index Which item, 0-3.
+ * @property {string} key The target's content key on this screen.
+ * @property {unknown} data On a preview, the playlist's map entry the item shows (null for "+N more");
+ *   on a place, the item object as given to setPlace (built-in places: `{ title, sub }`).
+ * @property {boolean} xr Whether it was selected in VR (then onItem runs inside the XR select event).
+ */
+/** @typedef {import("./content.js").MenuPlaceData} MenuPlaceData */
 
 // Timing shared by every theme (seconds).
 const BEAT = 0.30;            // hero only: the "keep holding" lap after the hold completes
@@ -83,11 +94,13 @@ function detectSoftware() {
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
  *   that follows the hold (a user activation), so it may end the menu's session with
  *   `menu.xr.end({ restoreFlat: false })` and start gameplay's own VR session.
+ * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
+ *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay, onItem }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
-  const lists = prepareMenuContent(content, coverUrl);
+  let lists = prepareMenuContent(content, coverUrl);
 
   const SOFTWARE = detectSoftware();
   const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SOFTWARE, alpha: false } });
@@ -437,15 +450,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @type {Target} */ let back;
   /** @type {Target} */ let play;
   /** @type {Target[]} */ let objs = [];
-  /** @typedef {{key: string, disc?: unknown, info: unknown, playCue?: unknown, bubbles: unknown[], play?: unknown}} ScreenContent */
+  /** @typedef {{key: string, disc?: unknown, info: unknown, playCue?: unknown, bubbles: unknown[], play?: unknown, more?: boolean, items?: readonly unknown[]}} ScreenContent */
   /** @type {ScreenContent[]} */
-  const PL = [];                 // playlist content: [hero, rec-1, rec-2, rec-3]
+  let PL = [];                   // playlist content: [hero, rec-1, rec-2, rec-3]
   /** @type {Record<string, ScreenContent>} */
-  const PLACE = {};              // placeholder screens: library, more
+  const PLACE = {};              // place screens: library, more and the host's (setPlace)
   /** @type {Record<string, unknown>} */
   const TEX = {};
 
-  /** @typedef {{id: "boot" | "home" | "library" | "more" | "hidden"} | {id: "preview", index: number}} MenuScreen */
+  /** @typedef {{id: string} | {id: "preview", index: number}} MenuScreen  boot, home, hidden, preview or a PLACE id */
   /** @type {MenuScreen} */
   let screen = { id: "boot" };
   let busyUntil = 0;             // no selection while objects are moving
@@ -468,6 +481,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @param {number} t @param {() => void} fn */
   const callAt = (t, fn) => calls.push({ t, fn });
   const busy = () => ctx.time < busyUntil || beatT >= 0;
+  /** Nothing moves or confirms: a screen change, glide, reward beat, Play confirmation or hero swap. */
+  const settled = () => !busy() && playT < 0 && !heroSwap && !objs.some((o) => o.glide);
+  /** @type {(() => void)[]} */
+  let settleWaiters = [];
+  /** Resolves on the first frame the menu is settled (see settled). @returns {Promise<void>} */
+  const whenSettled = () => new Promise((ok) => { settleWaiters.push(ok); });
+  /** Textures replaced by setPlace/setContent; destroyed once no target shows them. @type {unknown[]} */
+  let retired = [];
+  /** @param {unknown} t */
+  const retire = (t) => { if (t) retired.push(t); };
 
   /** Show value 0 (hidden) .. 1 (shown) from the target's timeline segments. @param {Target} o */
   function showAt(o) {
@@ -489,17 +512,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const set = (o, n) => m.set(o, { visible: true, ...n });
     if (s.id === "hidden") return m;     // setHidden(true): every target sinks away, the world stays
     if (s.id === "home") {
-      set(hero, { key: "hero", at: "home", tex: TEX.heroHome });
-      recs.forEach((r, i) => set(r, { key: r.name, tex: PL[i + 1].disc }));
+      set(hero, { key: PL[0].key, at: "home", tex: TEX.heroHome });   // the same key as preview 0, so the hero glides
+      recs.forEach((r, i) => set(r, { key: PL[i + 1].key, tex: PL[i + 1].disc }));
       set(library, { key: "library", tex: TEX.library });
       set(more, { key: "more", tex: TEX.more });
     } else {
-      const c = s.id === "preview" ? PL[s.index] : PLACE[s.id];
+      const preview = s.id === "preview" && "index" in s;
+      const c = preview ? PL[s.index] : PLACE[s.id];
       set(hero, { key: c.key, at: "center", tex: c.info });
-      bubbles.forEach((b, i) => set(b, { key: c.key + ":" + i, tex: c.bubbles[i] }));
+      // a place shows only as many song items as it has; a preview keeps all four
+      bubbles.forEach((b, i) => { if (preview || i < c.bubbles.length) set(b, { key: c.key + ":" + i, tex: c.bubbles[i] }); });
       set(back, { key: "back", tex: TEX.back });
-      if (s.id === "preview") set(play, { key: "play:" + c.key, tex: c.play });
-      if (s.id === "library") set(more, { key: "more", tex: TEX.more });
+      if (preview) set(play, { key: "play:" + c.key, tex: c.play });
+      if (c.more) set(more, { key: "more", tex: TEX.more });
     }
     return m;
   }
@@ -559,7 +584,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (o === library) { goTo({ id: "library" }); return; }
     if (o === more) { goTo({ id: "more" }); return; }
     if (o === back) { goTo({ id: "home" }); return; }
-    if (o === play && screen.id === "preview") {
+    if (o === play && screen.id === "preview" && "index" in screen) {
       playT = 0; o.dipT = 0; o.flashRaw = 1; playCount++;
       heroSwap = { tex: PL[screen.index].playCue, t0: ctx.time, swapped: false };
       if (onPlay) {
@@ -569,8 +594,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       }
       return;
     }
-    // song items: a song or placeholder entry whose screen does not exist yet
+    // song items: they dip and flash; the host decides what they do (onItem)
     o.dipT = 0; o.flashRaw = 1;
+    const bi = bubbles.indexOf(o);
+    if (bi >= 0 && onItem) {
+      const inXr = Boolean(xr?.active);
+      const data = "index" in screen ? (lists[screen.index]?.songs[bi]?.map ?? null) : (PLACE[screen.id]?.items?.[bi] ?? null);
+      const item = { screen: screen.id, index: bi, key: o.key ?? "", data, xr: inXr };
+      if (inXr && xr) xr.runAfterSelect(() => onItem(item)); else onItem(item);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -608,6 +640,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       if (playT > PLAY_END) playT = -1;
     }
     const moving = busy();
+    if (!moving && retired.length) {
+      // replaced content textures, once no shown target uses them (every pending show has run by
+      // now, and a hidden target gets fresh content before it shows again)
+      retired = retired.filter((t) => {
+        if (objs.some((o) => o.content === t && (o.visible || o.show > 0.002)) || heroSwap?.tex === t) return true;
+        /** @type {{destroy: () => void}} */ (t).destroy();
+        return false;
+      });
+    }
 
     for (const o of objs) {
       const s = showAt(o);
@@ -673,6 +714,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
 
     theme.update(ctx, dt, true);
+    if (settleWaiters.length && settled()) { const w = settleWaiters; settleWaiters = []; for (const ok of w) ok(); }
     placeWrists(dt);
     // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
     if (poppables.length && hands.tracking && !xr?.active && screen.id !== "hidden") for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
@@ -859,11 +901,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @param {number} n @returns {Promise<void>} */
   const frames = (n) => new Promise((ok) => { const step = () => { app.renderNextFrame = true; if (--n <= 0) ok(); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
 
-  const [, artImgs, songImgs] = await Promise.all([
-    theme.load(ctx),
-    Promise.all(lists.map((p) => Promise.all(p.artUrls.map(loadImage)))),
-    Promise.all(lists.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
+  /** Loads a playlist list's covers. @param {import("./content.js").MenuPlaylist[]} ls */
+  const loadCovers = (ls) => Promise.all([
+    Promise.all(ls.map((p) => Promise.all(p.artUrls.map(loadImage)))),
+    Promise.all(ls.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
   ]);
+  const [, [artImgs, songImgs]] = await Promise.all([theme.load(ctx), loadCovers(lists)]);
   marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(ctx, i)));
   for (const mk of marks) mk.entity.enabled = false;
   sky = entity("sky");
@@ -876,29 +919,112 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const { art } = theme;
   /** @param {unknown} c */
   const T = (c) => texture(/** @type {HTMLCanvasElement} */ (c));
-  lists.forEach((p, i) => {
-    const count = `${p.songCount} songs`;
-    PL.push({
-      key: i === 0 ? "hero" : "rec-" + i,
-      disc: T(art.recommendation({ art: artImgs[i], title: p.name, songCount: p.songCount })),
-      info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1,
-        owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
-      playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0, owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
-      bubbles: [...p.songs.map((s, j) => T(art.song({ art: songImgs[i][j], title: s.title }))),
-        T(art.label({ title: `+${p.songCount - p.songs.length}`, sub: "more songs" }))],
-      play: T(art.action({ id: "play", title: "Play", sub: p.name, icon: "play" }))
+  let contentVersion = 0;        // content keys change with setContent, so every target re-shows
+  /**
+   * The playlist textures (PL entries and the hero's "Keep holding" cue) for a playlist list.
+   * @param {import("./content.js").MenuPlaylist[]} lists @param {(HTMLImageElement | null)[][]} artImgs @param {(HTMLImageElement | null)[][]} songImgs
+   */
+  function playlistTextures(lists, artImgs, songImgs) {
+    /** @type {ScreenContent[]} */
+    const PL = [];
+    const v = contentVersion ? "~" + contentVersion : "";
+    lists.forEach((p, i) => {
+      const count = `${p.songCount} songs`;
+      PL.push({
+        key: (i === 0 ? "hero" : "rec-" + i) + v,
+        disc: T(art.recommendation({ art: artImgs[i], title: p.name, songCount: p.songCount })),
+        info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1,
+          owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
+        playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0, owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
+        bubbles: [...p.songs.map((s, j) => T(art.song({ art: songImgs[i][j], title: s.title }))),
+          T(art.label({ title: `+${p.songCount - p.songs.length}`, sub: "more songs" }))],
+        play: T(art.action({ id: "play", title: "Play", sub: p.name, icon: "play" }))
+      });
     });
-  });
+    const heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0,
+      owner: lists[0].owner, songCount: lists[0].songCount, songs: lists[0].songs.map((s, j) => ({ art: songImgs[0][j], title: s.title })) }));
+    return { PL, heroCue };
+  }
+  ({ PL, heroCue: TEX.heroCue } = playlistTextures(lists, artImgs, songImgs));
   TEX.heroHome = PL[0].info;
-  TEX.heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0,
-    owner: lists[0].owner, songCount: lists[0].songCount, songs: lists[0].songs.map((s, j) => ({ art: songImgs[0][j], title: s.title })) }));
   TEX.library = T(art.action({ id: "library", title: "Library", sub: "Search and playlists", icon: null }));
   TEX.more = T(art.action({ id: "more", title: "More", sub: "Settings and help", icon: null }));
   TEX.back = T(art.action({ id: "back", title: "Back", sub: "Home", icon: "back" }));
-  PLACE.library = { key: "library", info: T(art.info({ art: null, title: "Library", lines: ["Search and", "playlists"], cue: -1 })),
+  /** @param {string[]} titles */
+  const labelItems = (titles) => titles.map((title) => ({ title, sub: null }));
+  PLACE.library = { key: "library", more: true, items: labelItems(["Search", "Your playlists", "Liked songs", "Recent"]),
+    info: T(art.info({ art: null, title: "Library", lines: ["Search and", "playlists"], cue: -1 })),
     bubbles: ["Search", "Your playlists", "Liked songs", "Recent"].map((t) => T(art.label({ title: t, sub: null }))) };
-  PLACE.more = { key: "more", info: T(art.info({ art: null, title: "More", lines: ["Settings and", "help"], cue: -1 })),
+  PLACE.more = { key: "more", items: labelItems(["Settings", "Camera", "Sound", "Help"]),
+    info: T(art.info({ art: null, title: "More", lines: ["Settings and", "help"], cue: -1 })),
     bubbles: ["Settings", "Camera", "Sound", "Help"].map((t) => T(art.label({ title: t, sub: null }))) };
+
+  // -------------------------------------------------------------------------
+  // Host content after boot: place screens (setPlace) and new playlists (setContent)
+  // -------------------------------------------------------------------------
+  /** @param {import("./content.js").MenuPlaceArt | undefined} a @returns {Promise<unknown>} */
+  const placeImage = (a) => (typeof a === "string" ? loadImage(a) : Promise.resolve(a ?? null));
+  /** @type {Record<string, number>} */
+  const placeSeq = {};           // the latest setPlace per id wins
+  let placeVersion = 0;          // a replaced place gets a new key, so its targets re-show
+  /**
+   * @param {string} id @param {MenuPlaceData} spec
+   * @returns {Promise<void>}
+   */
+  async function setPlace(id, spec) {
+    const p = normalizeMenuPlace(id, spec);
+    const seq = placeSeq[id] = (placeSeq[id] ?? 0) + 1;
+    const [heroArt, ...itemArt] = await Promise.all([placeImage(p.art), ...p.items.map((it) => placeImage(it.art))]);
+    if (destroyed || placeSeq[id] !== seq) return;
+    /** @type {ScreenContent} */
+    const c = {
+      key: `${id}@${++placeVersion}`, more: p.more, items: spec.items,
+      info: T(art.info({ art: heroArt ? [heroArt] : null, title: p.title, lines: p.lines, cue: -1 })),
+      bubbles: p.items.map((it, i) => T(itemArt[i] ? art.song({ art: itemArt[i], title: it.title }) : art.label({ title: it.title, sub: it.sub })))
+    };
+    const old = PLACE[id];
+    PLACE[id] = c;
+    if (old) { retire(old.info); old.bubbles.forEach(retire); }
+    if (screen.id !== id) return;
+    await whenSettled();         // refresh the open place once nothing moves
+    if (!destroyed && screen.id === id && PLACE[id] === c) goTo({ id });
+  }
+
+  let contentChain = Promise.resolve();
+  /**
+   * @param {MenuContentData} next
+   * @returns {Promise<void>}
+   */
+  function replaceContent(next) {
+    const nextLists = prepareMenuContent(next, coverUrl);     // throws on bad content, before queueing
+    const covers = loadCovers(nextLists);
+    const run = contentChain.then(async () => {
+      const [a, s] = await covers;
+      if (destroyed) return;
+      await whenSettled();
+      if (destroyed) return;
+      contentVersion++;
+      const built = playlistTextures(nextLists, a, s);
+      for (const c of PL) { retire(c.disc); retire(c.info); retire(c.playCue); retire(c.play); c.bubbles.forEach(retire); }
+      retire(TEX.heroCue);
+      PL = built.PL; TEX.heroCue = built.heroCue; TEX.heroHome = PL[0].info;
+      lists = nextLists; content = next;
+      if (screen.id !== "hidden") goTo({ id: "home" });   // hidden: setHidden(false) shows the new home
+    });
+    contentChain = run.catch(() => {});
+    return run;
+  }
+  /**
+   * Public screen change: home, a playlist preview (index 0-3), a place (library, more, setPlace
+   * ids) or hidden. Unknown ids are ignored. @param {MenuScreen} next @returns {boolean} whether it went
+   */
+  function goToScreen(next) {
+    if (destroyed || ctx.readyAt < 0 || !next || typeof next.id !== "string") return false;
+    const ok = next.id === "home" || next.id === "hidden" || (next.id !== "preview" && Object.hasOwn(PLACE, next.id)) ||
+      (next.id === "preview" && "index" in next && Number.isInteger(next.index) && next.index >= 0 && next.index < PL.length);
+    if (ok) goTo(next);
+    return ok;
+  }
 
   /** @param {Target} t */
   function build(t) {
@@ -951,7 +1077,23 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   await frames(2);
 
   return {
-    app, hands, theme, targets: objs, goTo,
+    app, hands, theme, targets: objs,
+    /** Changes screen: `{ id: "home" }`, `{ id: "preview", index }`, `{ id: "library" | "more" | <setPlace id> }`. Unknown ids are ignored (returns false). */
+    goTo: goToScreen,
+    /**
+     * Adds or replaces a place screen. The hero shows `title`, `lines` and `art` (drawn by the theme's
+     * art.info); the song items show `items` (1-4; art.song when an item has art, else art.label);
+     * unused items stay hidden. `more: true` also shows More. Back returns home. If the place is open,
+     * it refreshes once nothing moves. Art is an image, bitmap, canvas or URL.
+     * @param {string} id @param {MenuPlaceData} spec @returns {Promise<void>} resolved when applied
+     */
+    setPlace,
+    /**
+     * Swaps the playlists (same shape as createMenu's content). Waits until nothing moves, rebuilds
+     * the playlist textures, then goes home (or stays hidden). Calls apply in order.
+     * @param {MenuContentData} next @returns {Promise<void>} resolved when applied
+     */
+    setContent: replaceContent,
     /** The athlete: the camera's parent, standing on the water in VR (reference-space metres). A host
      * that shares this scene (gameplay in the same VR session) puts its world under it. */
     rig,
@@ -1021,6 +1163,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       clearTimeout(orientTimer);
       hands.destroy();
       calls.length = 0;
+      for (const ok of settleWaiters.splice(0)) ok();   // pending setPlace/setContent stop (destroyed)
       extras.length = 0;
       const gl = /** @type {{gl?: WebGLRenderingContext}} */ (/** @type {unknown} */ (device)).gl;
       const release = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -1031,7 +1174,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     },
     /** Whether destroy() has run. */
     get destroyed() { return destroyed; },
-    /** The current screen: { id: "home" | "preview" | "library" | "more", index? }. */
+    /** The current screen: { id: "home" | "preview" | "library" | "more" | <setPlace id> | "hidden", index? }. */
     get screen() { return screen; },
     /** The in-VR "Exit VR" control (entity; shown and selectable only while in VR). */
     exitVr,
