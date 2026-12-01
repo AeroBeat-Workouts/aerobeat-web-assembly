@@ -146,3 +146,8 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - The `/link/` page belongs to the bsgen Lead.
   - `POST /v1/billing/checkout/email` lands tomorrow, after SES setup.
   - Built after 0.1.0.
+- Derrick's decisions (menu-design.md, 2026-12-01), slated for after 0.1.0:
+  - **Getting to home:** webcam or VR is required. There is no mouse-only mode; mouse, touch and keyboard stay as menu pointers alongside webcam.
+  - **Calibration:** once, at setup. Starting a playlist never asks to recalibrate.
+  - **Settings:** a personal theme picker shown as a grid of preview images.
+  - **Playlist detail:** a paid "Play in this playlist's theme" toggle, on by default and remembered per athlete. It waits on the theme kit Lead's updated `resolvePlaylistTheme`.
