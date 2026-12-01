@@ -331,6 +331,8 @@ async function openAndImport({ page, game, sleep, shot, j }, captureMenu, prefer
     enabled = await actionsEnabled(page);
     console.log(`  after selecting the song in the library (Test ${enabled ? 'enabled' : 'still disabled'}): ${JSON.stringify(await playableState(game))}`);
   }
+  // The library selection settles asynchronously after import (m5ix.15): wait for it, not just the buttons.
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return !g.pendingLibrarySelection && g.downloadedPlayable(); }, null, { timeout: 20000 }).catch(() => {});
   const ready = await playableState(game);
   must(`${j} 2f Start and Test enable after import (song playable, no camera)`, enabled && ready.downloadedPlayable === true, JSON.stringify({ downloadedPlayable: ready.downloadedPlayable, pending: ready.pendingLibrarySelection, start: ready.start, test: ready.test, content: ready.content.state, package: ready.content.packageId, variant: ready.content.selectedVariant?.variantId }));
   // Flow for the controller journeys; the hands journey takes Boxing when the map yields a Boxing variant.
@@ -635,6 +637,10 @@ async function journeyPlay(J, captureMenu) {
   await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   must(`${j} 3 Play in VR shown in the menu once the song is ready`, playCount > 0 && await playButton.isVisible(), playCount ? ((await playButton.textContent()) ?? '') : 'button missing');
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  // 3r. Race (Playlist Reviewer bug): re-select the difficulty and tap Play in VR while that selection
+  //     is still pending; VR Play must still start (no fall-through to camera Play).
+  const raced = await page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const sel = g.shadowRoot.querySelector('aero-content-library')?.shadowRoot?.querySelector("select[data-intent='library-difficulty-select']"); if (sel) sel.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return { pending: Boolean(g.pendingLibrarySelection), hidden: g.shadowRoot.querySelector('[data-role="vr-play-button"]').hidden }; });
+  console.log(`  race: selection pending at tap = ${raced.pending}, Play in VR hidden = ${raced.hidden}`);
   await playButton.click();
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.sessionStartRequested; }, null, { timeout: 15000 }).catch(() => {});
   const media = await game.evaluate((g) => ({ purpose: g.graph.gameplay.getSnapshot().session?.purpose ?? null, input: g.sessionInputKind, lease: [...(g.leaseSnapshotForGameplay()?.resources ?? [])], camera: ((v) => v == null ? String(v) : `${v.constructor?.name ?? typeof v} active=${v.active}`)(g.graph.video.getRetainedCameraStream()), cv: g.graph.cv.running, presenting: g.graph.renderer.describe().xr.presenting }));
