@@ -381,7 +381,7 @@ export const frutigerAqua = {
 
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
-    S.uTime.setValue(ctx.time);
+    S.uTime.setValue(ctx.reduced ? 0 : ctx.time);   // reduced motion: the sea and sky stay still
     if (!ready) return;
     const tmp = S.tmp;
     for (const dr of S.drops) {

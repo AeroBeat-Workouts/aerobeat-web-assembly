@@ -1,7 +1,7 @@
 // @ts-check
 // Interactable verbs for the shared menu: small toys in the scenery, outside the menu targets.
 // The runtime owns the input and its rules; a theme registers a verb on its scenery and only draws
-// the result (onPop, onStroke, onLaunch). Version 1 knows three verbs:
+// the result (onPop, onStroke, onLaunch, onSpin). Version 1 knows four verbs:
 //   - pop: point at an ambient object (a bubble) and select it; it pops once and stays disabled
 //     until the theme re-arms it. A click or tap on it, a webcam wrist passing over it, or a VR
 //     trigger/pinch press aimed at it.
@@ -10,22 +10,27 @@
 //     the surface for DRAW_DWELL_MS starts a stroke, moving draws, leaving or resting ends it.
 //   - launch: select open sky (fireworks). A click or tap, a VR trigger/pinch press, or one webcam
 //     wrist raised into the sky and held for LAUNCH_HOLD_MS. Rate limited.
+//   - spin: grab a floating object (a sphere of `radius` around the entity) and flick it; the
+//     runtime turns the entity itself and it keeps spinning, slowing with `friction`. Mouse or touch
+//     press on it, drag, let go (the flick is the last SPIN_FLICK_MS of motion); a webcam wrist
+//     swiping across it; a VR squeeze (grip) on it, move, let go. onRelease fires when the grab ends.
 // Rules (every input):
 //   1. Menu targets always win: a pointer on a menu target never reaches a verb, and nothing inside
 //      the menu band (the area the menu targets span, plus a wrist radius) ever starts a verb.
 //   2. A stroke ends as soon as its pointer enters the menu band.
-//   3. Resting wrists never start a verb. A webcam wrist that is already over a draw surface or the
-//      sky when it appears (or verbs turn on) must leave it once; a verb needs one wrist, so both
+//   3. Resting wrists never start a verb. A webcam wrist that is already over a draw surface, the
+//      sky or a spinnable when it appears (or verbs turn on) must leave it once; a verb needs one wrist, so both
 //      wrists on the same surface or sky (arms hanging down onto the ground) start nothing; and a
-//      drawing wrist that stays still for WRIST_REST_MS ends its stroke and must leave before drawing again.
+//      drawing (or spinning) wrist that stays still for WRIST_REST_MS ends its stroke (or grab) and
+//      must leave before using it again.
 //   4. Off during gameplay: the runtime pauses verbs while the menu is hidden (setHidden(true)),
-//      exactly as popping already was.
+//      exactly as popping already was; strokes and grabs in progress end.
 //   5. Reduced motion does not change verbs; themes shorten their own effects (ctx.reduced).
 // This module only does geometry and state. runtime.js turns mouse, touch, webcam wrists and VR
 // rays into pointer samples ({x, y, o, d, onTarget, inBand}) and calls it.
 
 /** Verb name -> highest version this client supports (the theme kit's `clientVerbs`). */
-export const VERB_VERSIONS = Object.freeze({ pop: 1, draw: 1, launch: 1 });
+export const VERB_VERSIONS = Object.freeze({ pop: 1, draw: 1, launch: 1, spin: 1 });
 /** A webcam wrist held still this long (ms) over a draw surface starts a stroke. */
 export const DRAW_DWELL_MS = 300;
 /** A webcam wrist raised into the sky and held this long (ms) launches. */
@@ -34,18 +39,31 @@ export const LAUNCH_HOLD_MS = 400;
 export const WRIST_STILL_PX = 24;
 /** A wrist still for this long (ms) is resting: its stroke ends. */
 export const WRIST_REST_MS = 2000;
+/** A spin's angular velocity comes from this much (ms) of the latest pointer motion. */
+export const SPIN_FLICK_MS = 80;
+/** The fastest spin (rad/s): a wild flick is clamped to this. */
+export const SPIN_MAX_RAD_S = 12;
 
 /** @typedef {import("playcanvas").Vec3} Vec3 */
 /** @typedef {Vec3 | readonly [number, number, number]} VecLike */
 /**
  * One pointer position, prepared by the runtime: x/y in the same pixels as hands.js (canvas CSS px
  * on screens, design px in VR), its world ray (o, unit d), and whether it is on a menu target or
- * inside the menu band.
- * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean}} VerbPointer
+ * inside the menu band; t: when it was there (ms, the `now` clock; a pointer event's timeStamp), else now.
+ * @typedef {{x: number, y: number, o: Vec3, d: Vec3, onTarget: boolean, inBand: boolean, t?: number}} VerbPointer
  */
 /** @typedef {{point: Vec3 | null}} PopHit */
 /** @typedef {{phase: "start" | "move" | "end", point: Vec3, uv: [number, number]}} StrokeEvent */
 /** @typedef {{direction: Vec3, point: Vec3}} LaunchEvent */
+/** @typedef {{angularVelocity: Vec3}} SpinEvent angular velocity in rad/s about world axes (a copy) */
+/**
+ * @typedef {Object} SpinOptions
+ * @property {number} radius The grab sphere around the entity's world position (m).
+ * @property {"y" | "free"} [axis] "y" (default): it turns about the world up axis only; "free": any axis.
+ * @property {number} [friction] Exponential slow-down per second after release, default 2 (0: spins forever).
+ * @property {(e: SpinEvent) => void} [onSpin] Each time input sets the spin: while grabbed and on release.
+ * @property {(e: SpinEvent) => void} [onRelease] Once when a grab ends, with the spin it leaves.
+ */
 /**
  * @typedef {Object} DrawSurfaceOptions
  * @property {{point?: VecLike, normal?: VecLike}} [plane] The surface plane (world). `point` defaults to
@@ -122,6 +140,8 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     if (!active()) return false;
     const hit = poppableOnRay(o, d);
     if (!hit) return false;
+    const sp = spinnableOnRay(o, d);
+    if (sp && sp.t < hit.t) return false;      // a spinnable in front hides it
     hit.p.enabled = false;
     hit.p.onPop({ point: popT.copy(d).mulScalar(hit.t).add(o).clone() });
     return true;
@@ -241,13 +261,151 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     return true;
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // spin
+  // ---------------------------------------------------------------------------------------------
   /**
-   * How far along a ray its nearest verb is: a poppable or draw surface (metres), Infinity for open
-   * sky, null for none. The VR press compares it with a hovered menu target (the nearer one wins).
+   * w: angular velocity (rad/s, world axes); grab: the grab holding it, or null.
+   * @typedef {{entity: import("playcanvas").Entity, radius: number, free: boolean, friction: number,
+   *   onSpin?: (e: SpinEvent) => void, onRelease?: (e: SpinEvent) => void, w: Vec3, grab: Grab | null, enabled: boolean, removed: boolean}} Spinnable
+   */
+  /**
+   * A grab: the point on the sphere it took (r, from the centre), how far along the pointer's ray
+   * (t0), and recent positions of that point as the pointer moves (world, with time in ms).
+   * @typedef {{s: Spinnable, r: Vec3, t0: number, samples: {t: number, p: Vec3}[]}} Grab
+   */
+  /** @type {Spinnable[]} */
+  const spinnables = [];
+  /**
+   * @param {import("playcanvas").Entity} entity It turns this entity (world rotation) about its position.
+   * @param {SpinOptions} options
+   */
+  function addSpinnable(entity, { radius, axis = "y", friction = 2, onSpin, onRelease }) {
+    if (!(typeof radius === "number" && radius > 0)) throw new TypeError("addSpinnable needs radius > 0 (metres)");
+    if (axis !== "y" && axis !== "free") throw new TypeError('addSpinnable: axis is "y" or "free"');
+    if (!(typeof friction === "number" && friction >= 0)) throw new TypeError("addSpinnable: friction >= 0 (per second)");
+    /** @type {Spinnable} */
+    const s = { entity, radius, free: axis === "free", friction, onSpin, onRelease, w: new pc.Vec3(), grab: null, enabled: true, removed: false };
+    spinnables.push(s);
+    const h = handle(s, spinnables);
+    const stop = () => { if (s.grab) endGrab(s.grab); s.w.set(0, 0, 0); };
+    return {
+      get enabled() { return h.enabled; },
+      set enabled(on) { h.enabled = on; if (!on) stop(); },
+      remove() { stop(); h.remove(); }
+    };
+  }
+  const spC = new pc.Vec3(), spV = new pc.Vec3();
+  /**
+   * The nearest enabled spinnable a ray passes through, and how far along the ray its surface is.
+   * @param {Vec3} o @param {Vec3} d unit direction @returns {{s: Spinnable, t: number} | null}
+   */
+  function spinnableOnRay(o, d) {
+    /** @type {{s: Spinnable, t: number} | null} */
+    let best = null;
+    for (const s of spinnables) {
+      if (!s.enabled || !s.entity.enabled) continue;
+      spC.sub2(s.entity.getPosition(), o);
+      const t = spC.dot(d);
+      if (t <= 0) continue;
+      const miss2 = spC.lengthSq() - t * t, r = s.radius;
+      if (miss2 > r * r) continue;
+      const tHit = t - Math.sqrt(r * r - miss2);
+      if (!best || tHit < best.t) best = { s, t: tHit };
+    }
+    return best;
+  }
+  /** The nearest spinnable under a pointer that may use verbs, or null. @param {VerbPointer} p */
+  const spinnableAt = (p) => (p.onTarget || p.inBand ? null : spinnableOnRay(p.o, p.d));
+  /** @param {Spinnable} s */
+  const spinEvent = (s) => ({ angularVelocity: s.w.clone() });
+  /**
+   * Takes hold of a spinnable where a pointer's ray meets it (null when another pointer holds it).
+   * @param {{s: Spinnable, t: number}} hit @param {VerbPointer} p @returns {Grab | null}
+   */
+  function startGrab(hit, p) {
+    const { s, t } = hit;
+    if (s.grab) return null;
+    const point = new pc.Vec3().copy(p.d).mulScalar(t).add(p.o);
+    /** @type {Grab} */
+    const g = { s, r: point.sub(s.entity.getPosition()), t0: t, samples: [] };
+    s.grab = g;
+    s.w.set(0, 0, 0);
+    g.samples.push({ t: p.t ?? now(), p: grabPoint(g, p) });
+    return g;
+  }
+  /** Where the grabbed point is now: along the pointer's ray at the grab distance. @param {Grab} g @param {VerbPointer} p */
+  const grabPoint = (g, p) => new pc.Vec3().copy(p.d).mulScalar(g.t0).add(p.o);
+  /**
+   * Sets the spin from the latest SPIN_FLICK_MS of the grabbed point's motion: the sphere turns so
+   * its grabbed point follows (w = r x v / radius^2; only the up component for axis "y"). A pointer
+   * that has not moved for SPIN_FLICK_MS gives no spin; sparse samples (webcam frames) use the
+   * last two.
+   * @param {Grab} g @param {number} t now (ms)
+   */
+  function setSpin(g, t) {
+    const s = g.s, xs = g.samples, b = xs.at(-1);
+    if (!b || t - b.t > SPIN_FLICK_MS) { s.w.set(0, 0, 0); return; }
+    // (event times can trail the frame clock by a frame or two; t - b.t < 0 is fine)
+    let i = xs.length - 1;
+    while (i > 0 && xs[i - 1].t >= b.t - SPIN_FLICK_MS) i--;
+    if (i === xs.length - 1 && i > 0) i--;
+    if (i > 0) { xs.splice(0, i); i = 0; }
+    const a = xs[i];
+    if (b.t - a.t <= 0) { s.w.set(0, 0, 0); return; }
+    spV.sub2(b.p, a.p).mulScalar(1000 / (b.t - a.t));
+    s.w.cross(g.r, spV).mulScalar(1 / (s.radius * s.radius));
+    if (!s.free) s.w.set(0, s.w.y, 0);
+    const k = Math.sqrt(s.w.lengthSq());
+    if (k > SPIN_MAX_RAD_S) s.w.mulScalar(SPIN_MAX_RAD_S / k);
+  }
+  /** The grabbing pointer moved. @param {Grab} g @param {VerbPointer} p */
+  function moveGrab(g, p) {
+    if (g.s.grab !== g) return;
+    const t = p.t ?? now();
+    g.samples.push({ t, p: grabPoint(g, p) });
+    setSpin(g, t);
+    g.s.onSpin?.(spinEvent(g.s));
+  }
+  /** Lets go: it keeps the flick's spin. @param {Grab} g @param {number} [t] when (ms; a pointerup's timeStamp) */
+  function endGrab(g, t = now()) {
+    const s = g.s;
+    if (s.grab !== g) return;
+    setSpin(g, t);
+    s.grab = null;
+    s.onSpin?.(spinEvent(s));
+    s.onRelease?.(spinEvent(s));
+  }
+  const spA = new pc.Vec3();
+  /** @type {import("playcanvas").Quat | null} */
+  let spQ = null, spQ2 = null;
+  /**
+   * Per frame: turns every spinning entity; a held one follows its pointer (it stops when the
+   * pointer stops), a free one slows by exp(-friction * dt).
+   * @param {number} dt seconds
+   */
+  function update(dt) {
+    if (!(dt > 0)) return;
+    const t = now();
+    for (const s of spinnables) {
+      if (s.grab) setSpin(s.grab, t);
+      else if (s.friction > 0) s.w.mulScalar(Math.exp(-s.friction * dt));
+      const k = Math.sqrt(s.w.lengthSq());
+      if (k < 1e-3) { s.w.set(0, 0, 0); continue; }
+      if (!s.enabled) continue;
+      spQ ??= new pc.Quat(); spQ2 ??= new pc.Quat();
+      spQ.setFromAxisAngle(spA.copy(s.w).mulScalar(1 / k), k * dt * 180 / Math.PI);
+      s.entity.setRotation(spQ2.mul2(spQ, s.entity.getRotation()));
+    }
+  }
+
+  /**
+   * How far along a ray its nearest verb is: a poppable, spinnable or draw surface (metres), Infinity
+   * for open sky, null for none. The VR press compares it with a hovered menu target (the nearer one wins).
    * @param {Vec3} o @param {Vec3} d unit direction
    */
   function nearestOnRay(o, d) {
-    let t = poppableOnRay(o, d)?.t ?? Infinity;
+    let t = Math.min(poppableOnRay(o, d)?.t ?? Infinity, spinnableOnRay(o, d)?.t ?? Infinity);
     for (const s of surfaces) { const h = surfaceHit(s, o, d); if (h && h.t < t) t = h.t; }
     if (t < Infinity) return t;
     return skies.some((k) => k.enabled && d.y >= k.minSin) ? Infinity : null;
@@ -256,37 +414,66 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
   // ---------------------------------------------------------------------------------------------
   // Pressed pointers: mouse, touch, VR rays
   // ---------------------------------------------------------------------------------------------
-  /** @type {Map<unknown, {stroke: Stroke | null, stroked: boolean}>} */
+  /** stroke or spin: what the press holds; stroked: it drew or grabbed (its click does nothing). */
+  /** @type {Map<unknown, {stroke: Stroke | null, spin: Grab | null, stroked: boolean}>} */
   const presses = new Map();
-  let lastStroked = false;     // the press that just ended drew: its click does not launch
+  let lastStroked = false;     // the press that just ended drew or grabbed: its click does not launch
   /**
-   * A press starts (mouse or touch down, VR trigger or pinch). On a draw surface it starts a
-   * stroke; in VR on open sky it launches (mouse and touch launch on click instead).
-   * @param {unknown} id pointer id (a pointerId key, or a VR input source) @param {VerbPointer} p @param {{launch?: boolean}} [o] launch: VR press
+   * A press starts (mouse or touch down, VR trigger or pinch). On a spinnable it grabs it (mouse and
+   * touch; VR grabs with squeeze, see grab), on a draw surface it starts a stroke, the nearer one
+   * winning; in VR on open sky it launches (mouse and touch launch on click instead).
+   * @param {unknown} id pointer id (a pointerId key, or a VR input source) @param {VerbPointer} p @param {{launch?: boolean}} [o] launch: VR trigger press
    */
   function press(id, p, { launch: launchNow = false } = {}) {
     release(id);
     lastStroked = false;
-    if (!active() || p.onTarget || p.inBand || poppableOnRay(p.o, p.d)) return;
-    const h = surfaceAt(p);
-    if (h) { presses.set(id, { stroke: startStroke(h), stroked: true }); return; }
-    presses.set(id, { stroke: null, stroked: false });
+    if (!active() || p.onTarget || p.inBand) return;
+    const sp = spinnableOnRay(p.o, p.d), pop = poppableOnRay(p.o, p.d), h = surfaceAt(p);
+    if (sp && (!pop || sp.t < pop.t) && (!h || sp.t < h.t)) {
+      // VR trigger on a spinnable does nothing (it spins with squeeze)
+      if (!launchNow) presses.set(id, { stroke: null, spin: startGrab(sp, p), stroked: true });
+      return;
+    }
+    if (pop) return;
+    if (h) { presses.set(id, { stroke: startStroke(h), spin: null, stroked: true }); return; }
+    presses.set(id, { stroke: null, spin: null, stroked: false });
     if (launchNow) { const k = skyAt(p); if (k) launch(k, p); }
   }
-  /** A pressed pointer moved: the stroke follows; entering the menu band or leaving the surface ends it. @param {unknown} id @param {VerbPointer} p */
+  /**
+   * A grab-only press (VR squeeze): takes the nearest spinnable on the ray, else nothing.
+   * @param {unknown} id @param {VerbPointer} p @returns {boolean} whether it grabbed
+   */
+  function grab(id, p) {
+    release(id);
+    const sp = active() ? spinnableAt(p) : null;
+    const g = sp ? startGrab(sp, p) : null;
+    if (g) presses.set(id, { stroke: null, spin: g, stroked: true });
+    return Boolean(g);
+  }
+  /**
+   * A pressed pointer moved: the stroke or grab follows. Entering the menu band ends either; leaving
+   * the surface ends a stroke (a grab holds on anywhere else).
+   * @param {unknown} id @param {VerbPointer} p
+   */
   function move(id, p) {
     const r = presses.get(id);
+    const ok = active() && !p.onTarget && !p.inBand;
+    if (r?.spin) {
+      if (ok) moveGrab(r.spin, p);
+      else { endGrab(r.spin); r.spin = null; }
+    }
     if (!r?.stroke) return;
-    const h = active() && !p.onTarget && !p.inBand ? surfaceHit(r.stroke.s, p.o, p.d) : null;
+    const h = ok ? surfaceHit(r.stroke.s, p.o, p.d) : null;
     if (h) moveStroke(r.stroke, h);
     else { endStroke(r.stroke); r.stroke = null; }
   }
-  /** A press ended. @param {unknown} id */
-  function release(id) {
+  /** A press ended: a stroke ends, a grab lets go with its flick. @param {unknown} id @param {number} [t] when (ms) */
+  function release(id, t) {
     const r = presses.get(id);
     if (!r) return;
     presses.delete(id);
     if (r.stroke) endStroke(r.stroke);
+    if (r.spin) endGrab(r.spin, t);
     lastStroked = r.stroked;
   }
   /**
@@ -309,12 +496,13 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
   /**
    * where: the surface or sky the wrist is on; blocked: one it must leave before it can use it
    * (it was already there when it appeared or verbs turned on, it rested there, or it just launched);
-   * since/ax/ay: when and where it settled on `where`; stillSince/sx/sy: the same while drawing.
+   * since/ax/ay: when and where it settled on `where`; stillSince/sx/sy: the same while drawing or
+   * spinning. spin: its grab on a spinnable; spinBlocked: a spinnable it must leave first.
    * @typedef {{seen: boolean, where: Surface | Sky | null, blocked: Surface | Sky | null, since: number, ax: number, ay: number,
-   *   stroke: Stroke | null, stillSince: number, sx: number, sy: number}} WristState
+   *   stroke: Stroke | null, stillSince: number, sx: number, sy: number, spin: Grab | null, spinBlocked: Spinnable | null}} WristState
    */
   /** @returns {WristState} */
-  const wristState = () => ({ seen: false, where: null, blocked: null, since: 0, ax: 0, ay: 0, stroke: null, stillSince: 0, sx: 0, sy: 0 });
+  const wristState = () => ({ seen: false, where: null, blocked: null, since: 0, ax: 0, ay: 0, stroke: null, stillSince: 0, sx: 0, sy: 0, spin: null, spinBlocked: null });
   /** @type {WristState[]} */
   const wristStates = [wristState(), wristState()];
   /**
@@ -326,12 +514,32 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     const on = active();
     const t = now();
     const ps = wristStates.map((_, i) => (on && list ? list[i] ?? null : null));
-    const hs = ps.map((p) => (p ? surfaceAt(p) : null));
-    const wheres = ps.map((p, i) => (p ? hs[i]?.s ?? skyAt(p) : null));
+    const sps = ps.map((p) => (p ? spinnableAt(p) : null));
+    // a spinnable in front of a surface (or the sky) hides it from that wrist
+    const hs = ps.map((p, i) => { const h = p ? surfaceAt(p) : null; return h && !(sps[i] && sps[i].t < h.t) ? h : null; });
+    const wheres = ps.map((p, i) => (p ? hs[i]?.s ?? (sps[i] ? null : skyAt(p)) : null));
     wristStates.forEach((w, i) => {
       const p = ps[i];
-      if (!p) { if (w.stroke) endStroke(w.stroke); Object.assign(w, wristState()); return; }
+      if (!p) { if (w.stroke) endStroke(w.stroke); if (w.spin) endGrab(w.spin); Object.assign(w, wristState()); return; }
       const h = hs[i], where = wheres[i];
+      // spin: a wrist swiping across a spinnable grabs it on the way in and lets go (with the swipe's
+      // spin) on the way out; resting on it lets go too, and it must leave before spinning it again
+      const sp = sps[i]?.s ?? null;
+      if (!w.seen) w.spinBlocked = sp;
+      if (w.spinBlocked && w.spinBlocked !== sp) w.spinBlocked = null;
+      if (w.spin && (p.onTarget || p.inBand)) { endGrab(w.spin); w.spin = null; }   // into the menu band: let go
+      else if (w.spin) {
+        if (Math.hypot(p.x - w.sx, p.y - w.sy) > WRIST_STILL_PX) { w.stillSince = t; w.sx = p.x; w.sy = p.y; }
+        moveGrab(w.spin, p);
+        if (w.spin.s.grab !== w.spin) w.spin = null;
+        else if (sp !== w.spin.s || t - w.stillSince >= WRIST_REST_MS) {
+          if (sp === w.spin.s) w.spinBlocked = sp;               // rested on it: leave before spinning again
+          endGrab(w.spin); w.spin = null;
+        }
+      } else if (sp && sp !== w.spinBlocked && sps[1 - i]?.s !== sp) {
+        w.spin = startGrab(/** @type {{s: Spinnable, t: number}} */ (sps[i]), p);
+        w.stillSince = t; w.sx = p.x; w.sy = p.y;
+      }
       if (!w.seen) { w.seen = true; w.blocked = where; }        // appeared (or verbs turned on) already there: resting
       if (w.blocked && w.blocked !== where) w.blocked = null;    // left it once: free again
       if (where !== w.where) { w.where = where; w.since = t; w.ax = p.x; w.ay = p.y; }
@@ -362,19 +570,19 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     for (const r of presses.values()) if (r.stroke?.s === s) { endStroke(r.stroke); r.stroke = null; }
     for (const w of wristStates) if (w.stroke?.s === s) { endStroke(w.stroke); w.stroke = null; }
   }
-  /** Ends every stroke and forgets every press and wrist hold. */
+  /** Ends every stroke, lets go of every grab and forgets every press and wrist hold. */
   function stopAll() {
     for (const id of [...presses.keys()]) release(id);
     lastStroked = false;
-    for (const w of wristStates) { if (w.stroke) endStroke(w.stroke); Object.assign(w, wristState()); }
+    for (const w of wristStates) { if (w.stroke) endStroke(w.stroke); if (w.spin) endGrab(w.spin); Object.assign(w, wristState()); }
   }
 
   return {
     /** Verb name -> supported version (frozen). */
     supported: VERB_VERSIONS,
-    addPoppable, addDrawSurface, addSkyLaunch,
-    poppableOnRay, popAlong, nearestOnRay,
-    press, move, release, click, wrists,
+    addPoppable, addDrawSurface, addSkyLaunch, addSpinnable,
+    poppableOnRay, popAlong, spinnableOnRay, nearestOnRay,
+    press, grab, move, release, click, wrists, update,
     /** Whether pointer `id` is pressed. @param {unknown} id */
     pressed: (id) => presses.has(id),
     /** Whether verbs respond now (not paused: the menu is not hidden). */
@@ -383,8 +591,9 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     get poppables() { return poppables.map((p) => ({ entity: p.entity, radius: p.radius, enabled: p.enabled })); },
     get surfaces() { return surfaces.map((s) => ({ entity: s.entity, enabled: s.enabled, drawing: [...presses.values(), ...wristStates].some((r) => r.stroke?.s === s) })); },
     get skies() { return skies.map((k) => ({ enabled: k.enabled, last: k.last })); },
+    get spinnables() { return spinnables.map((s) => ({ entity: s.entity, radius: s.radius, enabled: s.enabled, grabbed: Boolean(s.grab), angularVelocity: [s.w.x, s.w.y, s.w.z] })); },
     /** Call when the runtime pauses verbs (hidden) so strokes end at once. */
     stopAll,
-    destroy() { stopAll(); poppables.length = 0; surfaces.length = 0; skies.length = 0; }
+    destroy() { stopAll(); poppables.length = 0; surfaces.length = 0; skies.length = 0; spinnables.length = 0; }
   };
 }
