@@ -9,6 +9,7 @@
 //     --out DIR          where to write (default: design/theme-pipeline/out/<theme id>)
 //     --skip a,b         skip checks: crops, contrast, xr, budget, quest2 (their lines become "not-run")
 //     --map id=a+b,...   passed to budget.mjs (scene entity names per manifest element)
+//     --quest2-result F  use a quest2-frame.mjs JSON made on the reference GPU (cookie) for line 14
 //   Exit 0 when no line is fail/not-run/no-verdict (manual lines are expected: the adversarial reviewer
 //   judges them from the attached crops), 1 otherwise.
 //
@@ -128,7 +129,11 @@ if (!skip.has('budget')) {
   const r = run('node', [join(here, 'budget.mjs'), manifestPath, url, '--assets', themeDir, '--out', out, ...(arg('--map') ? ['--map', arg('--map')] : [])], { browser: true });
   results.budget = { status: r.status === 0 ? 'pass' : r.status === 1 ? 'fail' : 'fail', note: tail(r.stderr, 1), evidence: [out] };
 }
-if (!skip.has('quest2')) {
+if (arg('--quest2-result')) {             // a gate result from the reference machine (cookie), when this host has no GPU
+  const f = resolve(arg('--quest2-result')), q = JSON.parse(readFileSync(f, 'utf8'));
+  results.quest2 = { status: q.pass === true ? 'pass' : q.pass === false ? 'fail' : 'no-verdict',
+    note: `${q.host ?? '?'} ${q.renderer ?? ''}: frame p95 ${q.frameMs} ms (cpu ${q.cpuMs}, gpu scaled ${q.gpuMsScaled}) vs ${q.budgetMs} ms`, evidence: [f] };
+} else if (!skip.has('quest2')) {
   const out = join(outDir, 'quest2-frame.json');
   const r = run('node', [join(here, 'quest2-frame.mjs'), url, '--out', out], { browser: true });
   results.quest2 = { status: r.status === 0 ? 'pass' : r.status === 3 ? 'no-verdict' : 'fail', note: tail(r.stderr, 1), evidence: [out] };

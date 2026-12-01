@@ -6,6 +6,7 @@ Plan: `.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the
 | File | What it does |
 |---|---|
 | `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). |
+| `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
 | `checklist.mjs` | **Checklist runner**: all 19 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
 | `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
@@ -28,9 +29,9 @@ Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=a
 4. **Crops and numbers.** `python $P/crops.py pano.png out/pano`. Fix passes as needed (`polish.py` for the upper sky, `detrain.py`-style clone-outs for painted things that must move).
 5. **Upscale and measure.** Equirect-aware upscale to 4096×2048. Measure the sun and key bearings. Make the water, snow or floor masks.
 6. **Build the theme.** New repo per `TEMPLATE.md`. Fill in `theme.json` (schema `aerobeat/theme_kit` v1).
-7. **Automatic checks.** `npm test` in the theme (manifest validator, `align.mjs`, flow, `xr.mjs`), `node tools/contrast.mjs`, `node $P/budget.mjs $T/theme.json $T --map …`, `node $P/quest2-frame.mjs $T`.
+7. **Automatic checks.** `npm test` in the theme (manifest validator, `align.mjs`, flow, `xr.mjs`), `node tools/contrast.mjs`, `node $P/budget.mjs $T/theme.json $T --map …`, and on cookie `$P/gpu-free-run.sh node $P/quest2-frame.mjs $T`.
 8. **Goldens and end-to-end.** `node tools/goldens.mjs` (5% tolerance). The E2E test runs on the published review URL and uses each verb with mouse, touch, emulated VR and a fake webcam.
-9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map …`. This runs steps 4 and 7 again and writes `out/<id>/checklist.md`.
+9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map … --quest2-result <cookie quest2 JSON>`. This runs steps 4 and 7 again and writes `out/<id>/checklist.md`.
 10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `out/<id>/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
 11. **Lead confidence gate.** No checklist line is fail, no-verdict or not-run; the reviewer reports zero `likely` faults; goldens and E2E pass.
 12. **Derrick review.** He gets one link, `checklist.md` and the crop sheets. Each fault he catches becomes a new checklist line.
@@ -39,59 +40,78 @@ Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=a
 ## Quest 2 frame gate (`quest2-frame.mjs`)
 
 ```sh
-flock ~/.dsh/projects/aerobeat/.browser.lock node design/theme-pipeline/quest2-frame.mjs <url | theme-repo | review-copy dir> [--out f.json]
+# on cookie (RTX 3080), which is the reference machine; GPU must be free of the panorama jobs
+design/theme-pipeline/gpu-free-run.sh node design/theme-pipeline/quest2-frame.mjs <url | theme-repo | review-copy dir> [--out f.json]
 ```
 
-**This is an emulation, not a headset.** It shows whether a theme is in the right range on Quest 2-class hardware. Treat a pass by a small margin as "probably fine", not proven, and spot-check on a real Quest 2.
+**This is an emulation, not a headset.** It tells you whether a theme is in the right range for Quest 2-class hardware. Treat a narrow pass as "probably fine" rather than proven, and spot-check on a real Quest 2.
 
 How it works:
 
-- **Device.** Chromium runs on the real GPU (ANGLE/Vulkan). IWER (the Immersive Web Emulation Runtime) emulates a Meta Quest 2 in stereo. The window is 3664×1920, so the XR framebuffer is Quest 2's recommended eye buffer, 1832×1920 per eye.
-- **Views.** In VR the head looks north (the menu in view), then east, south and west. Each view measures for at least 4 s and at least 30 frames.
-- **CPU (`cpuMs`).** Main-thread time from PlayCanvas `frameupdate` to `frameend`: scene update plus render submission. The CPU is throttled with CDP `Emulation.setCPUThrottlingRate` (default **2**).
-- **GPU (`gpuMs`).** `EXT_disjoint_timer_query_webgl2` times the whole frame on the GPU. Without that extension it falls back to the frame interval, an upper bound. Chromium cannot throttle the GPU, so the measured time is multiplied by a throughput factor (`gpuMsScaled`, default **×7.4**).
-- **Frame (`frameMs`).** max(cpuMs, gpuMsScaled) for each frame. Quest 2 runs a frame's CPU and GPU work in parallel, so the slower one sets the pace. The gate passes when the p95 over all views is ≤ 13.9 ms (72 Hz), the limit `themeKitQuest2Budget.frameMs` in the contract.
-- **Output.** JSON with `{cpuMs, gpuMsScaled, frameMs, budgetMs, pass}` (p95s), plus results per view, draw calls, the renderer and the factors used.
+- **Device.** Chromium on the real GPU (ANGLE/Vulkan) with IWER (the Immersive Web Emulation Runtime) emulating a Meta Quest 2 in stereo. The window is 3664×1920, so the XR framebuffer is Quest 2's recommended eye buffer, 1832×1920 per eye. Frames are uncapped (`--disable-gpu-vsync --disable-frame-rate-limit`).
+- **Views.** In VR the head looks north (the menu in view), then east, south and west. Each view gets two passes, at least 4 s and 30 frames each.
+- **GPU pass.** The CPU is unthrottled. `EXT_disjoint_timer_query_webgl2` times each frame on the GPU; without that extension the gate falls back to the frame interval, which is an upper bound. The CPU is unthrottled here because under throttling the GPU timer would also count the GPU waiting for slow commands. `nvidia-smi` samples the GPU clock during this pass, and the GPU time is converted to the clock that the TFLOPS figure assumes.
+- **CPU pass.** The CPU is throttled with CDP `Emulation.setCPUThrottlingRate`. It measures main-thread time from PlayCanvas `frameupdate` to `frameend`: the scene update plus render submission (`cpuMs`).
+- **Scaling.** Chromium cannot throttle a GPU, so the GPU time is multiplied by the GPU's FP32 throughput over Quest 2's (`gpuMsScaled`).
+- **Pass rule.** `frameMs = max(cpuMs p95, gpuMsScaled p95)` over all views. Quest 2 runs a frame's CPU and GPU work in parallel, so the slower one sets the pace. The gate passes at ≤ 13.9 ms (72 Hz), which is `themeKitQuest2Budget.frameMs` in the contract.
+- **Output.** JSON with `{cpuMs, gpuMsScaled, frameMs, budgetMs, pass}`, plus per-view numbers, the GPU clock, draw calls, the host, the CPU, the renderer and the factors used. Exit 0 pass, 1 over, 2 harness error, 3 software renderer (no verdict).
 
-**CPU throttle rate: 2.** JetStream 2 run in this same headless Chromium on this machine (Ryzen Z1 Extreme), `calibration/jetstream2.mjs`, 2026-12-01:
+**`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command, and discards the result (exit 75) if a python job started during the run.
 
-| Run | JetStream 2 score |
-|---|---|
-| unthrottled | **91.6** |
-| `--rate 2` | **40.2** |
-| Quest 2, estimated | **≈ 43** |
+### GPU factor: per GPU, chosen from the renderer string
 
-The Quest 2 figure is an estimate because no published Quest Browser JetStream 2 score exists. It is the average Snapdragon 865 Chrome score (63.6, Notebookcheck) times Quest 2's single-core speed relative to a Snapdragon 865 phone: Geekbench 5, about 610 vs about 900, ≈ 0.68. Quest 2 clocks the same chip lower. Rate 2 lands about 7% below that estimate, which errs on the strict side. Rerun the calibration after a Chromium or machine change: `node calibration/jetstream2.mjs [--rate N]` (it needs internet).
+The factor is the measuring GPU's FP32 throughput divided by the Adreno 650's (Quest 2). The Adreno 650 is about 1.2 TFLOPS at 587 MHz. The table is `GPU_TFLOPS` in the script; an unknown GPU is refused unless you pass `--gpu-factor`.
 
-**GPU factor: 7.4.** Radeon 780M at 2.7 GHz is 8.9 TFLOPS FP32 when counted with RDNA 3 dual-issue, against about 1.2 TFLOPS for Quest 2's Adreno 650 at 587 MHz. Counted single-issue, the 780M is 4.15 TFLOPS, a factor of 3.5. The real-world ratio probably lies between the two. 7.4 is the strict end, so a theme that passes here should have room on a headset. Change it with `--gpu-factor` once a real Quest 2 run gives a better number.
+| GPU | FP32 TFLOPS | Clock it assumes | Factor |
+|---|---|---|---|
+| NVIDIA GeForce RTX 3080 (cookie) | 29.8 (8704 CUDA cores × 2 × 1.71 GHz) | 1710 MHz | **24.83** |
+| AMD Radeon 780M (pico, Ryzen Z1 Extreme) | 8.9 (RDNA 3 dual-issue; 4.15 single-issue) | 2700 MHz | 7.42 |
+
+**Why the clock correction exists.** A desktop GPU drawing a light scene at 60 Hz drops to an idle power state: the RTX 3080 sat at P8, 210 MHz. That made frames look about 8× slower, and the first cookie runs reported 125–170 ms. Uncapping the frame rate keeps the GPU busy and boosted (1725–1905 MHz in the runs below). The measured time is then scaled to 1710 MHz, so a GPU that boosts higher is not credited for it.
+
+### CPU throttle rate: per host CPU, from JetStream 2
+
+`calibration/jetstream2.mjs` runs JetStream 2.0 in the same headless Chromium. No published Quest Browser JetStream 2 score exists, so the target is an estimate of **≈ 43**: the average Snapdragon 865 Chrome score (63.6, Notebookcheck) × Quest 2's single-core speed relative to a Snapdragon 865 phone (Geekbench 5, about 610 / 900 ≈ 0.68; Quest 2 clocks the same chip lower). The table is `CPU_RATE` in the script; `--cpu-rate` overrides it.
+
+| Host | CPU | Unthrottled | Throttled | Rate used |
+|---|---|---|---|---|
+| cookie | Intel i7-12700KF | 398.6 | 54.9 at rate 8; **42.9 at rate 10** | **10** |
+| pico | AMD Ryzen Z1 Extreme | 91.6 | **40.2 at rate 2** | **2** |
+
+Rerun the calibration after a Chromium or machine change: `node calibration/jetstream2.mjs [--rate N]` (it needs internet).
+
+### Results: real GPU (cookie, RTX 3080), 2026-12-01
+
+Both runs: theme repos served locally (`aerobeat-theme-*/demo`, synced from pico at 13:39). Renderer `ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA GeForce RTX 3080))`, timer queries available, CPU rate 10, GPU factor 24.83, GPU free of the panorama job (`gpu-free-run.sh`). Each view had about 5,000–6,700 GPU-pass frames and 240 CPU-pass frames.
+
+| Theme | Run | cpuMs p95 | gpuMsScaled p95 | **frameMs** | Budget | Result |
+|---|---|---|---|---|---|---|
+| frutiger-aero (V4 panorama, monorail, uncommitted working tree) | 1 | 6.1 | 15.11 | **15.11** | 13.9 | **FAIL (exit 1)** |
+| frutiger-aero | 2 | 5.8 | 15.45 | **15.45** | 13.9 | **FAIL (exit 1)** |
+| helvetica-aqua | 1 | 6.1 | 10.90 | **10.90** | 13.9 | PASS (exit 0) |
+| helvetica-aqua | 2 | 7.0 | 11.07 | **11.07** | 13.9 | PASS (exit 0) |
+
+Per view, run 2 (gpuMsScaled p95 / cpuMs p95 / draw calls):
+
+| Theme | N (menu) | E | S | W |
+|---|---|---|---|---|
+| frutiger-aero | **16.11** / 6.2 / 84 | 11.63 / 5.5 / 24 | 11.27 / 5.4 / 16 | 13.29 / 5.6 / 40 |
+| helvetica-aqua | 11.27 / 7.7 / 76 | 10.48 / 6.7 / 62 | 10.12 / 6.5 / 50 | 10.23 / 6.0 / 42 |
+
+**Reading the results.**
+
+- **Both themes are GPU-bound.** The CPU side has room: 6–7 ms p95 under the 10× throttle.
+- **frutiger-aero is about 10% over budget.** Facing north (the menu over the frosted panels) is the worst view, and it is still 13.3 ms facing west, with no menu in view. Every pixel of its sky, ground and frosted panels runs a full-screen panorama shader, so the cost is per-pixel fill, not draw calls (16–84).
+- **helvetica-aqua passes with about 3 ms to spare,** even with more draw calls.
+- The FLOPS scaling is the strict end (see Limits). The frutiger result therefore says "reduce or cut" under the approved rule. That decision belongs to the menu themes Lead.
 
 **Limits. Read these before trusting a number.**
 
-- **Real GPU required.** On a software renderer (llvmpipe, SwiftShader) the gate prints `cannot-measure` and exits 3. This happens, for example, in a DSH sandbox with no `/dev/dri`. `--allow-software` runs it anyway, for harness testing only; those numbers are never a result.
-- **The GPU scaling is linear in FLOPS.** Quest 2's tile-based Adreno handles overdraw, blending and memory bandwidth differently from a desktop GPU. Frosted panels and full-screen transparent layers may cost relatively more on the headset. Fixed foveated rendering and lens-distortion compositing are not modelled.
-- **CPU throttling slows the page's main thread evenly.** It does not model the Quest browser's own compositor, thermal throttling over a long session, or memory bandwidth.
-- **Headless Chromium has no vsync,** and IWER adds a copy of each frame to the page canvas. That copy is in the measured GPU time, so it errs strict.
-- **No gameplay is measured.** The menu scene only stands in for gameplay, and the theme gets its share of the frame (the plan's 3 ms "theme update + render" line is a separate budget).
-
-### Results
-
-Real-GPU numbers: **not yet measured.** The session that built this ran in a sandbox with no GPU device (`/dev/dri` missing, `glxinfo` reports llvmpipe), so the gate gave no verdict for both themes. To record real numbers, run this from a session with GPU access:
-
-```sh
-cd ~/.dsh/projects/aerobeat/aerobeat-web-assembly-theme-kit-pipeline
-L=~/.dsh/projects/aerobeat/.browser.lock
-flock $L node design/theme-pipeline/quest2-frame.mjs https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html --out design/theme-pipeline/out/aero-360-quest2.json
-flock $L node design/theme-pipeline/quest2-frame.mjs https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/index.html --out design/theme-pipeline/out/aqua-360-quest2.json
-```
-
-Harness check on llvmpipe with `--allow-software`, 2026-12-01. **Not Quest 2 numbers:** the GPU times are the CPU rasteriser's.
-
-| Page | Framebuffer | GPU timer | cpuMs p95 | gpuMs p95 (raw) | Gate output |
-|---|---|---|---|---|---|
-| aero-360 (published) | 3664×1920 | timer query | 39.1 | 186.6 | exit 3 without the flag (no verdict) |
-| aqua-360 (published) | 3664×1920 | timer query | 12.9 | 159.1 | exit 3 without the flag (no verdict) |
-
-What the check shows: IWER Quest 2 stereo, the Quest 2 framebuffer size, timer queries, CPU throttling and the views all work. Draw calls per view run from 12 to 84 (north, with the menu, is the highest).
+- **Real GPU required.** On a software renderer (llvmpipe, SwiftShader) the gate prints `cannot-measure` and exits 3. This happens, for example, in a DSH sandbox without `/dev/dri` (pico sessions). `--allow-software` runs it anyway for harness testing; those numbers are never a result. On cookie, `--use-angle=vulkan` gets the NVIDIA GPU; `--use-angle=gl` falls back to SwiftShader.
+- **GPU scaling is linear in FLOPS.** Quest 2's tile-based Adreno handles overdraw, blending and memory bandwidth differently from a desktop GPU, so frosted panels and full-screen transparent layers may cost relatively more on the headset. Fixed foveated rendering and lens-distortion compositing are not modelled.
+- **CPU throttling slows the page's main thread evenly.** It does not model the Quest browser's compositor, heat throttling over a long session, or memory bandwidth.
+- **IWER adds a copy of each frame to the page canvas.** That copy is inside the measured GPU time, which makes the result stricter.
+- **No gameplay is measured.** The menu scene stands in for it. The plan's 3 ms "theme update + render" line is a separate budget.
 
 ## Budget meter (`budget.mjs`)
 
@@ -133,7 +153,7 @@ Result on frutiger-aero, 2026-12-01 (llvmpipe), first run with the 14 seed lines
 
 - **Line 2 fail.** contrast.mjs found 5 of 88 text lines below the limit; the worst is "Silver Songs" at 3.61:1 in VR over the western cumulus. 4 of 24 panel edges fail, the worst 2.22:1.
 - **Line 6 fail.** xr.mjs: "trigger held: rec-1 arms: arm 0.00".
-- **Line 14 no-verdict.** There is no real GPU in this sandbox.
+- **Line 14 no-verdict.** There is no real GPU in this sandbox. Measured on cookie afterwards, frutiger-aero fails (above).
 - **Line 9 note.** None of the 5 klein-r7 prompts says "no people".
 
 The validator reports the manifest as valid. Both failures come from the theme's own tools run against the current frutiger-aero working tree, which has uncommitted changes. They are for the menu themes Lead to confirm on the real GPU; this pipeline does not decide them.
