@@ -1,9 +1,20 @@
 {
  "candidates": [
   {
-   "id": "V4",
+   "id": "V4b",
    "rank": 1,
    "recommended": true,
+   "title": "V4 repaired: ghost tower removed, wrap seam fixed",
+   "file": "pano/V4b.jpg",
+   "crops": "crops/V4b_seam.jpg",
+   "method": "V3r3s5 base; cliff region composited from V3r3s7 (same west reference, feathered); train cloned out along the deck",
+   "seed": "V3r3s5 + V3r3s7",
+   "verdict": "Recommended (Derrick's review fixes). V4 with the translucent tower right of the cliff removed and the smeared tree plus streaked sky on the wrap seam (heading S) repaired by Poisson cloning. Checked for humans and animals: none. Crop sheet shown is the seam check at heading S, fov 30, pitch +15/0/-15."
+  },
+  {
+   "id": "V4",
+   "rank": 2,
+   "recommended": false,
    "title": "V3r3s5 + V3r3s7 cliff, painted train removed",
    "file": "pano/V4.jpg",
    "crops": "crops/V4_crops.jpg",
@@ -13,7 +24,7 @@
   },
   {
    "id": "V4-nobridge",
-   "rank": 2,
+   "rank": 3,
    "recommended": false,
    "title": "V4 with the bridge and station painted out (for option b)",
    "file": "pano/V4-nobridge.jpg",

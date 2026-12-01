@@ -15,3 +15,9 @@ See `train/README.md` and `train/shots/compare.jpg` (real GPU, Radeon 780M; flat
 - (a) a side-view train sprite (FLUX.2 klein 4B, Apache-2.0, keyed to alpha) on a ribbon along the hand-measured deck, facing the viewer around the track axis, sitting on the deck, hazed to match the painting; 25 s crossing, returns. It matches the painted style; at 120–600 m the stereo difference is <0.03°, so a flat sprite is not detectable in VR; one 58-vertex ribbon and one texture.
 - (b) low-poly deck, 19 pylons and a 3-car train over the bridge-less panorama: clean but visibly CG next to the painting, ~10–15k triangles; needs texturing and painted-style lighting to match.
 - Scale note: the painting reads as if seen from ~10 m above the lagoon, so the prototype puts the water 8.4 m below the floor; the train is 48 m long. Bringing this into the theme needs that height reconciled with the meadow (the theme's ground is y = 0).
+
+## V4b: Derrick's review fixes (2026-12-01)
+- Ghost: a translucent tower right of the cliff (x≈690–720, y≈462–504) removed by a Poisson clone of the sky to its right. Before/after: `crops/fix-ghost-before-after.jpg`.
+- Wrap seam (heading S): the tree on the joint was smeared and the sky above streaked. Covered by a clone of the clean tree beside it and clean sky from 230 px left. Before/after: `crops/fix-seam-before-after.jpg`; seam check sheet `crops/V4b_seam.jpg`. Script `scripts/fixv4.py`.
+- **Standing seam check** (`scripts/seamcheck.py`): after a panorama is applied to the skybox, look at the wrap joint at heading S, fov 30, pitch +15/0/−15, and compare the colour step across the joint with neighbouring columns per row band. Part of every panorama change from now on.
+- **No humans or animals** (new rule for all themes): V4b's horizon band was checked at 3×; none found. The theme's fish are being removed in the integration.
