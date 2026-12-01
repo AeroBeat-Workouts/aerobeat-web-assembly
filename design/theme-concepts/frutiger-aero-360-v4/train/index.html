@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroBeat frutiger-aero 360 v4 — moving monorail prototype</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#bar{position:fixed;left:12px;top:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+#bar button{padding:6px 12px;border:1px solid #8ab;border-radius:16px;background:rgba(255,255,255,.88);cursor:pointer;font-size:13px}
+#bar button.on{background:#2a8fd0;color:#fff;border-color:#2a8fd0}
+#hud{position:fixed;left:12px;bottom:10px;background:rgba(0,0,0,.45);color:#fff;padding:4px 10px;border-radius:10px;font-size:12px;pointer-events:none;z-index:2}
+body.shot #bar,body.shot #hud{display:none}
+</style>
+<script type="importmap">{ "imports": { "playcanvas": "../../../theme-demo/aero-360/lib/playcanvas.min.mjs" } }</script>
+</head><body>
+<canvas id="view"></canvas>
+<div id="bar">
+  <button id="modeA" data-mode="a">(a) sprite</button>
+  <button id="modeB" data-mode="b">(b) 3D mesh</button>
+  <button id="front">Front view</button>
+  <button id="bridge">Look at bridge</button>
+  <button id="pause">Pause</button>
+  <button id="vr" hidden>Enter VR</button>
+</div>
+<div id="hud"></div>
+<script type="module" src="train.js"></script>
+</body></html>
