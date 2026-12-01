@@ -9,7 +9,8 @@
 // max/p99 frame time is reported, plus entities/materials/shader links created after song start
 // (spawning should allocate nothing once the renderer has prewarmed its pools).
 // JS heap (CDP Performance.getMetrics, after a forced GC) is reported at song start and after the run.
-//   node scripts/perf-vr.mjs [--mode=flow|boxing] [--throttle=4] [--nps=8] [--seconds=12] [--budget-p95-ms=N] [--budget-spawn-max-ms=N]
+// --input=xr plays through "Play in VR" (input xr, controller T-pose calibration) instead of Visual Test VR.
+//   node scripts/perf-vr.mjs [--mode=flow|boxing] [--input=test|xr] [--throttle=4] [--nps=8] [--seconds=12] [--budget-p95-ms=N] [--budget-spawn-max-ms=N]
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,8 @@ const arg = (name, fallback) => { const hit = process.argv.find((a) => a.startsW
 const throttle = arg('throttle', 4), nps = arg('nps', 8), seconds = arg('seconds', 12), budget = arg('budget-p95-ms', NaN), spawnBudget = arg('budget-spawn-max-ms', NaN);
 const mode = process.argv.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'flow';
 assert(mode === 'flow' || mode === 'boxing', '--mode must be flow or boxing');
+const input = process.argv.find((a) => a.startsWith('--input='))?.split('=')[1] ?? 'test';
+assert(input === 'test' || input === 'xr', '--input must be test (Visual Test VR) or xr (Play in VR, camera-free)');
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve('../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 assert(existsSync(iwerPath), 'IWER not found');
 const iwer = readFileSync(iwerPath, 'utf8');
@@ -33,7 +36,7 @@ try {
   await page.addInitScript({ content: iwer + ';(()=>{const d=new IWER.XRDevice(IWER.metaQuest3);d.installRuntime({forceInstall:true});window.__xrDevice=d;})();' });
   await page.goto(url, { waitUntil: 'networkidle' });
   const game = page.locator('aero-game'); await game.waitFor();
-  await game.evaluate(async (element, { nps, seconds, mode }) => {
+  await game.evaluate(async (element, { nps, seconds, mode, input }) => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
     const dirs = ['down', 'up', 'left', 'right'], events = [], count = nps * (seconds + 4), at = (i) => 2000 + i * 1000 / nps;
     if (mode === 'flow') for (let i = 0; i < count; i++) events.push({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: `n${i}`, centerTimestampMs: at(i), sourceEventIds: [`p${i}`], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: [4, 5, 6, 7, 1, 2, 9, 10][i % 8], direction: dirs[i % 4], requiresDirection: true } });
@@ -54,13 +57,25 @@ try {
     // Fixture content has no spawn-timing reader; without the native spawn-distance override no
     // target is ever staged (the pre-boxing version of this tool measured an empty track).
     await harness.setSetup({ spawnDistanceOverrideEnabled: true, spawnDistanceOverrideWorldUnits: 20 });
-    await element.startSession('visual_test', { requireDownloaded: false });
-    element.setMenuOpen(false, { freshSession: true }); await element.menuPauseTail;
-    if (element.lastError) throw new Error(`session start failed: ${element.lastError.message}`);
+    if (input === 'test') {
+      await element.startSession('visual_test', { requireDownloaded: false });
+      element.setMenuOpen(false, { freshSession: true }); await element.menuPauseTail;
+      if (element.lastError) throw new Error(`session start failed: ${element.lastError.message}`);
+    }
     window.__vr = { element };
-  }, { nps, seconds, mode });
+  }, { nps, seconds, mode, input });
   await page.waitForFunction(() => window.__vr.element.graph.renderer.isXrAvailable(), null, { timeout: 8000 });
-  await game.locator('[data-role="vr-button"]').click();
+  if (input === 'test') await game.locator('[data-role="vr-button"]').click();
+  else {
+    // Play in VR (input "xr", the camera-free path a Quest player uses): controller T-pose -> countdown -> playing.
+    const grips = (l, r) => page.evaluate(([a, b]) => { const d = window.__xrDevice; d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
+    await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+    await game.evaluate((element) => { void element.playInVr(); });
+    await page.waitForFunction(() => window.__vr.element.graph.gameplay.getSnapshot().session?.state === 'calibrating', null, { timeout: 15000 });
+    await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+    await page.waitForFunction(() => window.__vr.element.graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
+    assert.equal(await game.evaluate((element) => element.sessionInputKind), 'xr', 'Play in VR must run with input xr');
+  }
   await page.waitForFunction(() => window.__vr.element.graph.renderer.describe().xr.presenting, null, { timeout: 10000 });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
@@ -138,9 +153,9 @@ try {
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.send('HeapProfiler.collectGarbage');
   result.heap = { atSongStart: heapBefore, afterSong: await heapMetrics() };
-  result.mode = mode; result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
+  result.mode = mode; result.input = input; result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
   console.log(JSON.stringify(result, null, 1));
-  mkdirSync('.tmp', { recursive: true }); writeFileSync(`.tmp/perf-vr-${mode}.json`, JSON.stringify(result, null, 1));
+  mkdirSync('.tmp', { recursive: true }); writeFileSync(`.tmp/perf-vr-${mode}${input === 'xr' ? '-xr' : ''}.json`, JSON.stringify(result, null, 1));
   if (Number.isFinite(budget)) { const ok = result.frame.p95 <= budget; console.log(`${ok ? 'PASS' : 'FAIL'} frame p95 ${result.frame.p95} ms <= ${budget} ms budget`); if (!ok) exitCode = 1; }
   if (Number.isFinite(spawnBudget)) { const ok = result.spawn.max !== null && result.spawn.max <= spawnBudget; console.log(`${ok ? 'PASS' : 'FAIL'} spawn-window max frame ${result.spawn.max} ms <= ${spawnBudget} ms budget (${result.spawn.spawnFrameCount} spawns)`); if (!ok) exitCode = 1; }
 } finally { await browser.close(); await vite.close(); }
