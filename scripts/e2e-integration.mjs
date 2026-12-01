@@ -96,7 +96,11 @@ async function startServer() {
   });
   // localhost:5173: the AeroBeat API's CORS allows only that origin and the public site, so the
   // page's real API calls (daily playlist) answer here as they do on the published copy.
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(5173, 'localhost', () => resolve(undefined)); });
+  // Port 5173 is shared with dev servers and other runs: wait for it (up to 2 min) instead of failing.
+  for (let attempt = 0; ; attempt++) {
+    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(5173, 'localhost', () => { server.off('error', reject); resolve(undefined); }); }); break; }
+    catch (error) { if (/** @type {any} */ (error).code !== 'EADDRINUSE' || attempt >= 24) throw error; console.log('port 5173 busy; waiting 5 s'); await new Promise((r) => setTimeout(r, 5000)); }
+  }
   return { server, url: 'http://localhost:5173/review/integration/' };
 }
 
@@ -386,7 +390,8 @@ async function settingsTheme(J) {
   await settle(J, 1500);
   await shot(J, 'home-frutiger-aero');
   await J.page.reload({ waitUntil: 'load' });
-  await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);
+  const reloaded = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 180000);
+  must(`${J.j} 4b the page reloads with the menu`, reloaded, 'no menu 180 s after reload');
   await J.ev(() => (/** @type {any} */ (window)).__integration.contentShown.catch(() => {}));
   await waitScreen(J, 'home', null, 20000);
   const s2 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }; });
