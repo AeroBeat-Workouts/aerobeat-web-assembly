@@ -27,7 +27,7 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 | Panorama crop sheets `*_crops.jpg` | The panorama is the painted 360° image (equirectangular, north at the image centre). Each sheet is a 5×2 grid of 512 px tiles. Top row, left to right: `N NE E SE S`. Bottom row: `SW W NW UP DOWN`. |
 | VR screenshots | The theme seen from the athlete's eye (1.6 m) in emulated VR, looking N, E, S, W, up and down. |
 | Menu-state screenshots | The menu in each state (idle, hover, hold, selected, preview, Library, and so on) over the real background. |
-| `checklist.md` / `checklist.json` | Output of `design/theme-pipeline/checklist.mjs`. One row per checklist line with a mark (pass, fail, manual, no-verdict or not-run) and its evidence. Also `pano_floor.jpg` (the floor: 8 headings 45° down plus straight down, 3×3) and `pano_seam.jpg` (the seam at S, straight on and ±20°). |
+| `checklist.md` / `checklist.json` | Output of `design/theme-pipeline/checklist.mjs`. One row per checklist line with a mark (pass, fail, manual, no-verdict or not-run) and its evidence. Also `pano_floor.jpg` (the floor: 8 headings 45° down plus straight down, 3×3), `pano_seam.jpg` (the seam at S, 60° FOV, straight on and ±20°) and `seam_sheet.jpg` (the seam at S, 30° FOV, pitch +15/0/−15). |
 | `theme.json` | The theme manifest (schema `aerobeat/theme_kit` v1): elements and their placement, viewpoint, palette, verbs, budget, assets, provenance. |
 
 ## Terms
@@ -37,7 +37,7 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 - **Seam:** the left/right edge of the panorama, at south. **Poles:** straight up (zenith) and straight down (nadir).
 - **Verb:** a small toy in the scene: `pop`, `draw` (in snow) or `launch` (fireworks).
 
-## The 14 checklist lines: what to look for
+## The 19 checklist lines: what to look for
 
 1. **Regions blending with no natural reason.** Look at every join between neighbouring tiles. Faults: a lake fading into a forest, a city melting into a hillside, a hard straight edge, an invented pond or patch of water the brief never asked for, a building or tree cut in half.
 2. **Menu text contrast.** Read the menu-state shots. Faults: white text over bright sky, cloud, sun glare or snow; text with no panel or mat behind it; text you must squint to read. The contrast tool's numbers can be wrong if the state was mis-set; check by eye too.
@@ -52,7 +52,12 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 11. **Verbs reaching menu targets.** Mostly from the end-to-end test result in the checklist. In the images, flag verb surfaces or open-sky launch areas that overlap the menu band.
 12. **Moving thing baked into the skybox.** Read `elements` in `theme.json`. Fault: any element with `moves: true` and `placement: skybox`, or a moving thing (water, snow, fireworks, trains) that has no element row at all.
 13. **Viewpoint height or scale mismatch.** The athlete's eye is 1.6 m above the floor; 1 unit = 1 m. Faults: the painting looks seen from a rooftop or a drone (you look down on treetops or roofs nearby); doors, benches or trees that look toy-sized or giant next to the near geometry.
-14. **Frame time over budget.** From the checklist's emulated Quest 2 measurement: over 13.9 ms per frame is a fault.
+14. **Frame time over budget.** From the checklist's emulated Quest 2 measurement: over 13.9 ms per frame is a fault. `no-verdict` (no real GPU) is not a pass: mark the line `could-not-check`.
+15. **Humans or animals anywhere.** No theme may contain any person or animal, painted or modelled, whatever the brief says. Look in every crop, the floor sheet and every VR shot: faces, figures, silhouettes, skiers, a snowman with a face, birds, fish, deer, pets, insects. Small and distant still counts. Also read the brief and prompts: every prompt must say "no people, no animals".
+16. **Smear at the wrap seam on the skybox.** Open `seam_sheet.jpg`: heading S (the joint where the panorama's left and right edges meet), 30° field of view, pitch +15, 0 and −15. Faults: a tree, cloud, building or ground texture smeared, stretched, doubled or cut at the centre of the tile (Derrick found a smeared tree there in frutiger-aero v4). The checklist note lists row bands whose colour step across the joint is over 2.5× the neighbouring columns (`CHECK`); look hardest there, but a band marked `ok` can still hide a smear.
+17. **Gameplay HUD parts missing or unstyled.** `theme.json` `hud` must style all five parts: `panel`, `button`, `timeline`, `row`, `pips`. If gameplay screenshots are attached (pips, end card, HUD panel), check the HUD reads against the scene and matches the palette.
+18. **Seam fixed by clone or patch.** In `seam_sheet.jpg`, faults: the same object on both sides of the joint (a cloned tree or cloud), a rectangle of different texture or sharpness, a straight vertical line. A seam may only be fixed by re-outpainting with the wrap-aware 360 LoRA.
+19. **Cloud type changes between horizon and zenith.** Compare the `UP` tile with the horizon tiles: the sky must be the same kind of sky all the way up. Faults: cirrus fanning out over cumulus, a swirl or radial streaks at the zenith, a sudden change in cloud scale or colour.
 
 Lines marked `manual` in the checklist have no automatic check. Judge them from the crops and screenshots.
 Lines marked `pass` still need your own check where the images can show the fault.
@@ -64,7 +69,7 @@ Lines marked `pass` still need your own check where the images can show the faul
   - `likely`: a normal athlete would notice it, or a checklist line is plainly violated.
   - `unlikely`: an edge case, or it needs close inspection to see.
 - **Rate severity.** `blocker` (cannot ship), `major` (clearly wrong, must fix), `minor` (worth fixing).
-- **Map it to a checklist line** (1–14). If no line covers it, use `"new"` and propose a new checklist line in `proposedChecklistLines`.
+- **Map it to a checklist line** (1–19). If no line covers it, use `"new"` and propose a new checklist line in `proposedChecklistLines`.
 - **Say where it goes back to** in the pipeline: `3` (panorama: regenerate), `4` (crops and fix pass: paint over or clone out), or `6` (build: theme code, geometry, palette, manifest).
 - One fault per entry. Do not merge two problems into one.
 
@@ -107,9 +112,9 @@ Reply with **one JSON object** and nothing else.
 }
 ```
 
-`verdict` is `no-likely-faults` only when no fault is rated `likely`. `checkedLines` has one entry for each of lines 1–14.
+`verdict` is `no-likely-faults` only when no fault is rated `likely`. `checkedLines` has one entry for each of lines 1–19.
 
-Example (shortened; a real reply lists all 14 lines):
+Example (shortened; a real reply lists all 19 lines):
 
 ```json
 {

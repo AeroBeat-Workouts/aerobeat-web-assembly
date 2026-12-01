@@ -1,5 +1,5 @@
 // Checklist runner: fills in the theme kit common-issues checklist (plan 2026-12-01-theme-kit.md,
-// section 4) for one theme, with evidence per line. Writes checklist.md and checklist.json.
+// section 4, 19 lines) for one theme, with evidence per line. Writes checklist.md and checklist.json.
 //
 //   node design/theme-pipeline/checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [options]
 //     --pano FILE        the panorama (default: the manifest's quest-tier panorama, relative to the theme)
@@ -61,6 +61,15 @@ if (!skip.has('crops')) {
     try { crops = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { crops = { error: tail(r.stderr || r.stdout) }; }
   }
 }
+// 16, 18: the wrap joint as seen on the skybox (seamcheck.py: heading S, 30 deg FOV, pitch +15/0/-15)
+// and the colour step across the joint per row band (CHECK when the step is over 2.5x its neighbours)
+let seamcheck = null;
+if (!skip.has('crops') && pano && existsSync(pano)) {
+  const sheet = join(outDir, 'seam_sheet.jpg');
+  const r = run(python, [join(here, 'seamcheck.py'), pano, sheet]);
+  const bands = r.stdout.split('\n').filter((l) => l.startsWith('rows'));
+  seamcheck = r.status === 0 ? { sheet, bands, check: bands.filter((l) => l.includes('CHECK')).map((l) => l.replace(/\s+/g, ' ').trim()) } : { error: tail(r.stderr || r.stdout) };
+}
 const sheets = crops?.sheets ? { crops: crops.sheets[0], floor: crops.sheets[1], seam: crops.sheets[2] } : {};
 const sheetLinks = (...k) => k.map((x) => sheets[x]).filter(Boolean);
 
@@ -84,6 +93,17 @@ for (const [where, s] of texts) {
   for (const w of words) blocked.push(`${where}: "${w}"`);
 }
 const promptsNoPeople = prompts.filter((x) => !/no (people|person|humans)|without (people|humans)/i.test(x.p));
+// 15: no humans or animals. Every prompt says "no people" and "no animals"; no brief/prompt/manifest text asks
+// for one (negated mentions such as "no people, no birds" are removed first); no scene entity is named like one.
+const LIVING = ['person', 'people', 'human', 'humans', 'man', 'men', 'woman', 'women', 'child', 'children', 'kid', 'kids', 'crowd',
+  'couple', 'figure', 'figures', 'silhouette', 'skier', 'skater', 'santa', 'elf', 'elves', 'snowman', 'animal', 'animals',
+  'creature', 'creatures', 'dog', 'cat', 'bird', 'birds', 'deer', 'reindeer', 'horse', 'fish', 'duck', 'swan', 'gull', 'seagull', 'squirrel',
+  'owl', 'fox', 'rabbit', 'bear', 'penguin', 'butterfly', 'butterflies', 'insect'];
+const livingRe = new RegExp(`\\b(${LIVING.join("|")})s?\\b`, "gi");
+const stripNegated = (t) => t.replace(/\b(no|without|not any|never)\s+[a-z-]+(\s*(,|and|or|nor)\s*(no\s+)?[a-z-]+)*/gi, ' ');
+const livingText = [];
+for (const [where, t] of texts) for (const m of new Set((stripNegated(t).match(livingRe) ?? []).map((w) => w.toLowerCase()))) livingText.push(`${where}: "${m}"`);
+const promptsNoAnimals = prompts.filter((x) => !/no (animals|creatures)|without (animals|creatures)/i.test(x.p));
 
 // --- browser checks ---
 const results = {};
@@ -114,8 +134,10 @@ if (!skip.has('quest2')) {
   results.quest2 = { status: r.status === 0 ? 'pass' : r.status === 3 ? 'no-verdict' : 'fail', note: tail(r.stderr, 1), evidence: [out] };
 }
 const notRun = (k) => ({ status: 'not-run', note: `skipped (--skip ${k})` });
+let livingEntities = [];
+try { livingEntities = Object.keys(JSON.parse(readFileSync(join(outDir, 'budget.json'), 'utf8')).detail.sceneryByEntity).filter((n) => n.split(/[^a-z]+/i).some((w) => LIVING.includes(w.toLowerCase()))); } catch { /* budget not run */ }
 
-// --- the 14 lines ---
+// --- the 19 lines ---
 const cropNote = crops?.error ? `crops failed: ${crops.error}` : null;
 const visual = (note, ev) => cropNote ? { status: 'fail', note: cropNote } : { status: 'manual', note, evidence: ev };
 const moving = (manifest.elements ?? []).filter((e) => e.moves);
@@ -152,13 +174,40 @@ const lines = [
   [13, 'Panorama viewpoint height or scale does not match the athlete', manifest.viewpoint ? { status: 'manual',
     note: `Recorded: panorama camera ${manifest.viewpoint.panoramaEyeHeight} m vs athlete eye 1.6 m; ${manifest.viewpoint.scale} Reviewer: check horizon and near-ground scale in the VR shots.`, evidence: vrShots } : { status: 'fail', note: 'manifest has no viewpoint' }],
   [14, 'Frame time over budget on emulated Quest 2', results.quest2 ?? notRun('quest2')],
+  [15, 'Humans or animals anywhere (painted or modelled)', (() => {
+    const forbidden = (manifest.elements ?? []).filter((e) => ['person', 'human', 'animal', 'creature'].includes(String(e.kind).toLowerCase())).map((e) => e.id);
+    const problems = [
+      forbidden.length && `manifest elements of a person/animal kind: ${forbidden.join(', ')}`,
+      livingText.length && `text asks for living things: ${livingText.join('; ')}`,
+      livingEntities.length && `scene entities named like animals/people: ${livingEntities.join(', ')}`,
+      promptFiles.length && (promptsNoPeople.length || promptsNoAnimals.length) && `${promptsNoPeople.length} of ${prompts.length} prompts lack "no people", ${promptsNoAnimals.length} lack "no animals"`,
+      !promptFiles.length && 'no prompt files given (--prompts)',
+    ].filter(Boolean);
+    return { status: problems.length ? 'fail' : skip.has('crops') ? 'not-run' : 'manual',
+      note: (problems.length ? problems.join('. ') + '. ' : 'Text, manifest and scene-entity scans clean. ') + 'Reviewer: look for people, faces, figures, animals, birds and fish in every crop and VR shot, however small or distant.',
+      evidence: [...sheetLinks('crops', 'floor'), ...vrShots] };
+  })()],
+  [16, 'Smear at the equirect wrap seam once on the skybox', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
+    note: `Reviewer: the joint at heading S (bearing 180, where the panorama's left and right edges meet), 30 deg FOV, pitch +15/0/-15: look for smeared trees, clouds or ground. Joint step per row band: ${seamcheck.check.length ? 'CHECK in ' + seamcheck.check.join('; ') : 'no band over 2.5x its neighbours'}.`,
+    evidence: [seamcheck.sheet, ...sheetLinks('seam')] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
+  [17, 'Gameplay HUD parts missing or unstyled', (() => {
+    const parts = ['panel', 'button', 'timeline', 'row', 'pips'], keys = ['fill', 'stroke', 'ink', 'radius', 'fontSize', 'glow'];
+    const missing = parts.filter((p) => !manifest.hud?.[p]), partial = parts.filter((p) => manifest.hud?.[p] && keys.some((k) => !(k in manifest.hud[p])));
+    return missing.length || partial.length
+      ? { status: 'fail', note: `manifest hud: ${missing.length ? 'missing ' + missing.join(', ') : ''}${partial.length ? ' unstyled (missing ' + keys.join('/') + ') ' + partial.join(', ') : ''}` }
+      : { status: 'pass', note: `manifest hud styles all ${parts.length} parts (${parts.join(', ')}). Screenshot of pips, end card and HUD panel in the theme: not captured by this script (gameplay does not render in the menu demo yet); attach it from the gameplay E2E.` };
+  })()],
+  [18, 'Seam fixed by clone or patch: duplicated objects or patch rectangles', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
+    note: `Reviewer: in the seam sheet, look for an object repeated on both sides of the joint or a rectangle of different texture. Fix only by re-outpainting with the wrap-aware 360 LoRA, never by clone or patch.${seamcheck.check.length ? ' Bands flagged CHECK: ' + seamcheck.check.length + '.' : ''}`,
+    evidence: [seamcheck.sheet] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
+  [19, 'Cloud type changes between horizon and zenith', skip.has('crops') ? notRun('crops') : visual('Reviewer: compare the UP tile with the N..NW horizon tiles: the same cloud type all the way up (no cirrus fan over cumulus, no swirl).', sheetLinks('crops'))],
 ];
 
 const bad = lines.filter(([, , r]) => ['fail', 'not-run', 'no-verdict'].includes(r.status));
 const result = {
   tool: 'checklist', theme: manifest.id, themeDir, manifest: manifestPath, url, generated: new Date().toISOString(),
   validator: validator === null ? 'contract not found' : validator.length ? validator : 'valid',
-  crops, lines: lines.map(([n, issue, r]) => ({ line: n, issue, status: r.status, note: r.note ?? '', evidence: r.evidence ?? [] })),
+  crops, seamcheck, lines: lines.map(([n, issue, r]) => ({ line: n, issue, status: r.status, note: r.note ?? '', evidence: r.evidence ?? [] })),
   summary: Object.fromEntries(['pass', 'fail', 'manual', 'no-verdict', 'not-run'].map((s) => [s, lines.filter(([, , r]) => r.status === s).length])),
   ready: bad.length === 0,
 };

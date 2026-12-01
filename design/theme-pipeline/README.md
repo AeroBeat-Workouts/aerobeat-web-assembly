@@ -7,7 +7,8 @@ Plan: `.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the
 |---|---|
 | `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
-| `checklist.mjs` | **Checklist runner**: all 14 lines, written to `checklist.md` and `checklist.json` with evidence links. |
+| `checklist.mjs` | **Checklist runner**: all 19 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
+| `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
 | `crops.py` | Crop sheets of the panorama (10 directions, the floor, the seam) plus seam and pole numbers. Ported from `theme-concepts/frutiger-aero-360-v2/scripts/crops.py`. |
 | `reviewer-prompt.md` | Instructions for the **adversarial reviewer**: a fresh agent that hunts for faults and returns JSON. |
 | `TEMPLATE.md` | How to make a new theme repo from frutiger-aero (frosted panels) or helvetica-aqua (bubbles). |
@@ -121,13 +122,14 @@ frutiger-aero used `--map waterfall=fall+mist,lagoon-and-pool=ground+ripple,ambi
 node design/theme-pipeline/checklist.mjs --theme <theme repo> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts a.json,b.txt] [--map …] [--skip crops,contrast,xr,budget,quest2]
 ```
 
-One row per plan section-4 line, each with a status and evidence links:
+One row per plan section-4 line (19 lines), each with a status and evidence links:
 
-- **Automatic:** 2 contrast (the theme's `tools/contrast.mjs`), 6 VR scale (the theme's `tools/xr.mjs`), 7 names (the contract blocklist run over the manifest, brief and prompts), 8 seam and poles (`crops.py` numbers: seam step ≤ 1.1× inside detail, zenith row spread ≤ 4, nadir hidden by floor geometry), 10 budget, 12 moving skybox (manifest `elements`), 14 Quest 2 frame.
-- **Manual,** with crop sheets attached for the reviewer: 1 blending regions, 3 painted movers, 4 smeared floors (floor sheet), 5 floating effects (crops plus VR shots), 9 unwanted people (it also counts prompts missing "no people"), 11 verbs vs targets (the E2E result), 13 viewpoint height (the recorded `viewpoint` plus VR shots).
+- **Automatic:** 2 contrast (the theme's `tools/contrast.mjs`), 6 VR scale (the theme's `tools/xr.mjs`), 7 names (the contract blocklist run over the manifest, brief and prompts), 8 seam and poles (`crops.py` numbers: seam step ≤ 1.1× inside detail, zenith row spread ≤ 4, nadir hidden by floor geometry), 10 budget, 12 moving skybox (manifest `elements`), 14 Quest 2 frame, 17 HUD parts (manifest `hud` styles `panel`, `button`, `timeline`, `row` and `pips`).
+- **Automatic, then manual:** 15 humans or animals. It fails on a person or animal element kind, a living-thing word in the brief, prompts or manifest (negated phrases such as "no people, no birds" are ignored), a scene entity named like one (from `budget.json`), or a prompt missing "no people" or "no animals". Otherwise the reviewer checks the crops and VR shots.
+- **Manual,** with crop sheets attached for the reviewer: 1 blending regions, 3 painted movers, 4 smeared floors (floor sheet), 5 floating effects (crops plus VR shots), 9 unwanted people (it also counts prompts missing "no people"), 11 verbs vs targets (the E2E result), 13 viewpoint height (the recorded `viewpoint` plus VR shots), 16 wrap-seam smear and 18 clone/patch at the seam (`seamcheck.py` sheet, with the row bands where the joint step is over 2.5× its neighbours), 19 cloud type from horizon to zenith (the UP tile next to the horizon tiles).
 - **Exit code:** 0 when no line is fail, no-verdict or not-run.
 
-Result on frutiger-aero, 2026-12-01 (llvmpipe): 4 pass, 2 fail, 7 manual, 1 no-verdict.
+Result on frutiger-aero, 2026-12-01 (llvmpipe), first run with the 14 seed lines: 4 pass, 2 fail, 7 manual, 1 no-verdict.
 
 - **Line 2 fail.** contrast.mjs found 5 of 88 text lines below the limit; the worst is "Silver Songs" at 3.61:1 in VR over the western cumulus. 4 of 24 panel edges fail, the worst 2.22:1.
 - **Line 6 fail.** xr.mjs: "trigger held: rec-1 arms: arm 0.00".
@@ -135,3 +137,15 @@ Result on frutiger-aero, 2026-12-01 (llvmpipe): 4 pass, 2 fail, 7 manual, 1 no-v
 - **Line 9 note.** None of the 5 klein-r7 prompts says "no people".
 
 The validator reports the manifest as valid. Both failures come from the theme's own tools run against the current frutiger-aero working tree, which has uncommitted changes. They are for the menu themes Lead to confirm on the real GPU; this pipeline does not decide them.
+
+Rerun on frutiger-aero with the 19 lines, 2026-12-01: V4 panorama (`assets/sky/frutiger-aero-360-V4.jpg`, the menu themes Lead's working tree), `--skip contrast,xr`.
+
+| Line | Status | Detail |
+|---|---|---|
+| 15 | fail | A scene entity is named `fish` (the lagoon fish break the no-animals rule), and none of the 5 klein-r7 prompts says "no people" or "no animals". |
+| 16 | manual | `seam_sheet.jpg` attached. Rows 0–768 (the sky) are flagged `CHECK`, with a joint step of 1.3–2.2 against 0.2–0.9 in the neighbouring columns. By eye, at pitch +15 a vertical band of smeared cloud runs through the centre of the tile. |
+| 17 | pass | The fixture's `hud` styles all five parts. |
+| 18 | manual | The sheet is attached for the reviewer. |
+| 19 | manual | The crop sheet is attached for the reviewer. |
+| 8 | pass | Seam step 3.53 vs inside detail 4.81. |
+| 10 | pass | 14,178 scenery triangles, 53 draws, 40.14 MiB of theme textures. The V4 train adds triangles. |
