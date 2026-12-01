@@ -109,3 +109,18 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
 - Theme rename (2026-12-01): helvetica-aqua is now frutiger-aqua (`@aerobeat/theme-frutiger-aqua`, pin `b49b33f`); frutiger-aero pin `89d4242` (panel contrast 0.3.0). The E2E states are now `*-frutiger-aqua`. Refreshed candidates: game-test-flat (game DOM controls hidden), home-frutiger-aero (0.3.0 panels) and results-flat (playlist results). Full local E2E: 94/94 PASS.
 - Published 2026-12-01 16:05 from `6f9cb7c` (bsgen Lead). Published E2E: 94/94 PASS (10 journeys); goldens 0.00–2.61% (`design/integration-goldens/runs/public-6f9cb7c/`). The API E2E (`scripts/e2e-integration-api.mjs`, 16/16 against the real API) serves the build locally only; supporting a published-URL target is a follow-up. The live daily run waits for 00:00 ET.
 - Merged main `c6e94ca`: menu verbs `5622f21` and `ef18041`, frutiger-aqua review copy. The frutiger-aqua pin stays at b49b33f; 633abf3 (reduced motion stills the sea) goes into the next build.
+
+### Slice 2b: sign-in and the theme picker (Coordinator, under Derrick's delegated authority, 2026-12-01)
+
+- **Real sign-in** through `aerobeat-web-api`, `aerobeat-web-vendor-cognito` and the Cognito hosted UI. Sign in / Sign out live in More → Settings.
+  - The athlete's tier comes from `/v1/me`.
+  - Songs started from a playlist call `POST /v1/picks` (`via: daily` / `playlist`).
+  - Paid athletes see the archive and For You; free athletes and guests see them locked.
+  - The dev3 token hook stays, for the E2E only.
+  - The bsgen Lead registers the callback and logout URLs: /review/integration/, /review/latest/, /review/release/*, /releases/* and localhost.
+- **Paid-athlete theme picker.** The contract is on `aerobeat-web-contracts` branch `theme-kit-schema`; I pin it once it merges to main.
+  - The theme catalog is bundled with the client.
+  - `resolvePlaylistTheme` runs at playlist start: the athlete's own pick wins, then the playlist's theme, then the default.
+  - Guests and free athletes see the themes locked.
+  - winter-holidays joins the registry when its panorama lands.
+- **E2E:** a guest, a signed-in free account and a paid dev account each see the right gated features.
