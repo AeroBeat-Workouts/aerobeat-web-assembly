@@ -420,6 +420,12 @@ async function library(J) {
   must(`${J.j} 5a the run comes from the library`, run.run?.playlist === 'Library' && run.run?.song === lib.songs[0], JSON.stringify(run.run));
   await J.page.locator('#back-to-menu').click();
   must(`${J.j} 6 Menu button returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
+  await J.page.waitForFunction(() => !(/** @type {any} */ (window)).__integration.menu.moving, null, { timeout: 10000 }).catch(() => {});
+  await press(J, 'bubble-2');   // results items: Play again, Test
+  const test = await waitForRun(J, 'visual_test', '6a Test on a library song\'s results replays it from the library (Visual Test)');
+  must(`${J.j} 6b the Test run is the same library song`, test.run?.playlist === 'Library' && test.run?.song === lib.songs[0], JSON.stringify(test.run));
+  await J.page.locator('#back-to-menu').click();
+  must(`${J.j} 6c Menu button returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
   noErrors(J, '7');
 }
 
@@ -544,10 +550,17 @@ async function webcam(J) {
   const seen = await ev(() => (/** @type {any} */ (window)).__screens);
   step(`${J.j} 3a a two-wrist hold (the athlete's raised wrists, mouse off the canvas) selects a target`, seen[0] === 'home' && seen.length > 1, `screens since Use camera: ${seen.join(' -> ')}`);
   // 4. Play from a preview (mouse clicks still select while the camera owns the wrists): the menu camera stops.
-  const sc = await screenOf(J);
-  if (sc?.id !== 'home') { await press(J, 'back').catch(() => {}); await waitScreen(J, 'home'); }
-  await press(J, 'rec-1');
-  must(`${J.j} 4 a click on rec-1 still selects with the camera on`, await waitScreen(J, 'preview', 1), JSON.stringify(await screenOf(J)));
+  // The recorded athlete keeps holding targets, so the screen may move on by itself: play from the
+  // preview the wrists opened, or click a recommendation from home.
+  let sc = await screenOf(J);
+  if (sc?.id !== 'preview') {
+    if (sc?.id !== 'home') { await press(J, 'back').catch(() => {}); await waitScreen(J, 'home'); }
+    await press(J, 'rec-1').catch(() => {});
+    await until(page, () => (/** @type {any} */ (window)).__integration.menu.screen.id === 'preview', null, 10000).catch(() => {});
+    sc = await screenOf(J);
+  }
+  must(`${J.j} 4 a preview is open with the camera on (wrist hold or click)`, sc?.id === 'preview', JSON.stringify(sc));
+  await until(page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null, 10000).catch(() => {});
   await press(J, 'play');
   await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 30000);
   await sleep(500);

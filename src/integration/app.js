@@ -93,8 +93,12 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "theme") { void switchTheme(data.themeId); return; }
   if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
-  if (item.screen === "results" && data?.action === "again" && state.lastResult) { startRun(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
-  if (item.screen === "results" && data?.action === "test" && state.lastResult) { startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
+  const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
+    const r = /** @type {Record<string, any>} */ (state.lastResult);
+    if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose); else startRun(purpose, r.playlist, r.map, item.xr);
+  };
+  if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
+  if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
 }
 
 function previewPlaylist() {
@@ -133,11 +137,13 @@ async function startRun(purpose, playlist, map, xr) {
   } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); }
 }
 
-/** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr */
-async function playDownloaded(data, xr) {
+/** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr @param {"play" | "visual_test"} [purpose] */
+async function playDownloaded(data, xr, purpose = "play") {
   if (state.mode !== "menu") return;
-  const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null };
-  state.run = { purpose: "play", map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr };
+  // A downloaded song plays from the game's library: the run keeps its collection, so Play again
+  // and Test on its results replay it from the library.
+  const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
+  state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr };
   state.mode = "game";
   stopMenuCamera();
   menu.setHidden(true);
@@ -145,7 +151,7 @@ async function playDownloaded(data, xr) {
     if (xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }); return; }
     await game.requestLibrarySelection(data.collectionId, data.packageId);
     showGame(true);
-    await game.startFromMenu("play");
+    await game.startFromMenu(purpose);
   } catch (error) { say(`Could not start ${data.title}: ${message(error)}`); backToMenu(); }
 }
 
