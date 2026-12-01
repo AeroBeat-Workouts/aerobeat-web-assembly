@@ -1,0 +1,279 @@
+// @ts-check
+// Integration build: the shared AeroBeat menu is the front door of the real game.
+//
+//   <aero-game> (the real game: content, import, gameplay, renderer) fills the page.
+//   The menu (src/menu, a theme package) is drawn on its own canvas on top, built with the game's
+//   own PlayCanvas (one engine copy), so in VR both share one application and one XR session.
+//
+// Menu content is the curated catalog resolved live from BeatSaver (catalog.js). Library lists the
+// game's downloaded songs. Play / Test on a playlist preview import the chosen song through the
+// game and start the real session; when it ends (completed, stopped, or the athlete opens the game
+// menu after the end), the menu returns with a results screen. More -> Settings -> Theme switches
+// the menu theme (remembered by the themes registry). Inputs: mouse and touch (runtime), webcam
+// wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
+// session through game.playInHostedVr).
+import helveticaAqua from "@aerobeat/theme-helvetica-aqua";
+import frutigerAero from "@aerobeat/theme-frutiger-aero";
+import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
+import { mountCameraButton } from "../menu/webcam.js";
+import { loadMenuContent } from "./catalog.js";
+
+/** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
+/** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
+
+const game = /** @type {HTMLElement & Record<string, any>} */ (document.querySelector("aero-game"));
+const layer = /** @type {HTMLElement} */ (document.getElementById("menu"));
+const note = /** @type {HTMLElement} */ (document.getElementById("note"));
+const backButton = /** @type {HTMLButtonElement} */ (document.getElementById("back-to-menu"));
+/** @param {string} text @param {number} [ms] */
+function say(text, ms = 6000) {
+  note.textContent = text; note.hidden = !text;
+  clearTimeout(sayTimer); if (text && ms > 0) sayTimer = setTimeout(() => { note.hidden = true; }, ms);
+}
+let sayTimer = 0;
+
+// Content: a placeholder until the live catalog resolves (the runtime needs content to boot).
+/** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[]}} */
+let content = placeholderContent();
+const contentReady = loadMenuContent().then((c) => { content = c; return c; }, (error) => {
+  say(`Could not load playlists from BeatSaver: ${error instanceof Error ? error.message : String(error)}`, 0);
+  throw error;
+});
+
+await customElements.whenDefined("aero-game");
+/** The game's PlayCanvas: the menu must be built with it so VR is one scene. */
+const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
+
+const registry = createThemeRegistry({ defaultId: helveticaAqua.id });
+registry.register(helveticaAqua);
+registry.register(frutigerAero);
+
+/** Where the athlete is: the menu, or a run of the game. */
+const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null) };
+
+/** @type {Record<string, any> | null} */
+let menu = null;
+const switcher = createThemeSwitcher({
+  registry, container: layer,
+  start: async (theme, canvas) => {
+    const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, onPlay, onItem });
+    menu = m;
+    mountVrButton(m);
+    mountCameraButton(m, mediapipeAssets());
+    await installPlaces(m);
+    return m;
+  }
+});
+await switcher.show();
+contentReady.then((c) => menu?.setContent(c)).catch(() => {});
+refreshLibraryPlace();
+game.addEventListener("aero-game-event", onGameEvent);
+
+// ---------------------------------------------------------------------------
+// Menu → game
+// ---------------------------------------------------------------------------
+
+/** @param {{index: number, playlist: CatalogPlaylist, name: string, xr: boolean}} item */
+function onPlay(item) { startRun("play", item.playlist, item.playlist.maps[0], item.xr); }
+
+/** @param {{screen: string, index: number, data: unknown, xr: boolean}} item */
+function onItem(item) {
+  const data = /** @type {Record<string, any> | null} */ (item.data);
+  if (item.screen === "preview") {
+    // A song on a playlist preview: play that song.
+    const playlist = previewPlaylist();
+    if (data && playlist) startRun("play", playlist, data, item.xr);
+    return;
+  }
+  if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
+  if (item.screen === "settings" && data?.action === "theme") { void switchTheme(data.themeId); return; }
+  if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
+  if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
+  if (item.screen === "results" && data?.action === "again" && state.lastResult) { startRun(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
+  if (item.screen === "results" && data?.action === "test" && state.lastResult) { startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
+}
+
+function previewPlaylist() {
+  const s = menu?.screen;
+  if (s?.id !== "preview") return null;
+  return s.index === 0 ? content.playlistOfTheDay : content.recommended[s.index - 1];
+}
+
+/**
+ * Imports the map through the game (BeatSaver, real network) and starts a real session.
+ * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
+ */
+async function startRun(purpose, playlist, map, xr) {
+  if (state.mode !== "menu" || !map) return;
+  state.run = { purpose, map, playlist, xr };
+  if (xr) {
+    // One VR scene: the game plays inside the menu's app and its running session.
+    state.mode = "game";
+    menu.setHidden(true);
+    stopMenuCamera();
+    try { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }); }
+    catch (error) { say(`Could not start VR play: ${message(error)}`); backToMenu(); }
+    return;
+  }
+  state.mode = "game";
+  stopMenuCamera();
+  menu.setHidden(true);
+  say(`Loading ${map.songName}…`, 0);
+  try {
+    await game.importBeatSaverById(map.id);
+    if (game.pendingLibrarySelection) await game.pendingLibrarySelection;
+    if (state.run?.map !== map) return;
+    showGame(true);
+    say("");
+    if (purpose === "visual_test") await game.startFromMenu("visual_test"); else await game.startFromMenu("play");
+  } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); }
+}
+
+/** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr */
+async function playDownloaded(data, xr) {
+  if (state.mode !== "menu") return;
+  const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null };
+  state.run = { purpose: "play", map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr };
+  state.mode = "game";
+  stopMenuCamera();
+  menu.setHidden(true);
+  try {
+    if (xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }); return; }
+    await game.requestLibrarySelection(data.collectionId, data.packageId);
+    showGame(true);
+    await game.startFromMenu("play");
+  } catch (error) { say(`Could not start ${data.title}: ${message(error)}`); backToMenu(); }
+}
+
+// ---------------------------------------------------------------------------
+// Game → menu
+// ---------------------------------------------------------------------------
+
+/** @param {Event} event */
+function onGameEvent(event) {
+  const detail = /** @type {CustomEvent<Record<string, any>>} */ (event).detail;
+  if (detail?.type === "library_changed" || detail?.type === "import_changed") refreshLibraryPlace();
+  if (detail?.type !== "session_changed" || state.mode !== "game" || !state.run) return;
+  const session = detail.payload?.snapshot?.session;
+  if (session?.state === "completed" || session?.state === "stopped") finishRun(detail.payload.snapshot, session.state);
+}
+
+/** @param {Record<string, any>} gameplay @param {string} end */
+function finishRun(gameplay, end) {
+  const run = state.run; if (!run) return;
+  const partition = Array.isArray(gameplay?.scorePartitions) ? gameplay.scorePartitions.at(-1) : null;
+  state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end, score: partition?.score ?? 0, hits: partition?.hits ?? 0, misses: partition?.misses ?? 0, maxCombo: partition?.maxCombo ?? 0 };
+  if (run.xr) return;           // VR: aerobeat-hosted-play-end (or leaving VR) brings the menu back
+  backToMenu();
+}
+
+// VR: a hosted run ends inside the session (song completed, or "menu" on the pause panel): the
+// gameplay world leaves the menu's scene and the menu comes back in VR with the results.
+game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
+  const run = state.run; if (state.mode !== "game" || !run) return;
+  const s = event.detail?.summary ?? {};
+  state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end: event.detail?.reason === "completed" ? "completed" : "stopped", score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
+  backToMenu();
+});
+// Leaving VR during a run (Exit VR, system button): back to the flat menu.
+game.addEventListener("aerobeat-xr-change", (/** @type {CustomEvent} */ event) => {
+  if (!event.detail?.presenting && !event.detail?.hosted && state.mode === "game" && state.run?.xr) backToMenu();
+});
+backButton.addEventListener("click", () => { void game.stop?.().catch(() => {}); if (!state.lastResult || state.lastResult.map !== state.run?.map) state.lastResult = state.run ? { ...state.run, end: "stopped", score: 0, hits: 0, misses: 0, maxCombo: 0 } : null; backToMenu(); });
+
+function backToMenu() {
+  const run = state.run;
+  state.mode = "menu"; state.run = null;
+  showGame(false);
+  menu.setHidden(false);
+  if (state.lastResult && run) void showResults(); 
+}
+
+async function showResults() {
+  const r = /** @type {Record<string, any>} */ (state.lastResult);
+  await menu.setPlace("results", {
+    title: r.map.songName,
+    lines: [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
+    art: r.map.cover,
+    items: [
+      { title: "Play again", sub: r.map.songName, action: "again" },
+      { title: "Test", sub: "Practice view", action: "test" }
+    ]
+  });
+  menu.goTo({ id: "results" });
+}
+
+/** @param {boolean} on */
+function showGame(on) {
+  document.body.classList.toggle("playing", on);
+  backButton.hidden = !on;
+}
+
+// ---------------------------------------------------------------------------
+// Places: Library (downloaded songs), More -> Settings -> Theme
+// ---------------------------------------------------------------------------
+
+/** @param {Record<string, any>} m */
+async function installPlaces(m) {
+  await m.setPlace("settings", settingsPlace());
+  await m.setPlace("library", libraryPlace());
+}
+
+function settingsPlace() {
+  const current = registry.current();
+  return {
+    title: "Settings", lines: ["Theme", current.name],
+    items: registry.list().map((t) => ({ title: t.name, sub: t.id === current.id ? "Current theme" : "Switch theme", action: "theme", themeId: t.id }))
+  };
+}
+
+function libraryPlace() {
+  const songs = Array.isArray(game.libraryView?.songs) ? game.libraryView.songs : [];
+  if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }], more: true };
+  return {
+    title: "Library", lines: [`${songs.length} downloaded`, "Hold a song to play"], more: true,
+    items: songs.slice(0, 4).map((/** @type {Record<string, any>} */ s) => ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }))
+  };
+}
+
+let libraryTimer = 0;
+function refreshLibraryPlace() {
+  clearTimeout(libraryTimer);
+  libraryTimer = setTimeout(() => { if (menu && !menu.destroyed) void menu.setPlace("library", libraryPlace()); }, 200);
+}
+
+/** @param {string} id */
+async function switchTheme(id) {
+  if (id === registry.current().id) return;
+  if (menu?.xr?.active) { say("Leave VR to switch the theme."); return; }
+  await switcher.show(id);
+  menu.goTo({ id: "settings" });
+}
+
+// ---------------------------------------------------------------------------
+// Camera
+// ---------------------------------------------------------------------------
+
+function mediapipeAssets() {
+  const at = (/** @type {string} */ f) => new URL(`assets/mediapipe/${f}`, document.baseURI).href;
+  return { modelUrl: at("pose_landmarker_lite.task"), wasmRootUrl: at("wasm"), tasksVisionScriptUrl: at("vision_bundle.js") };
+}
+
+function stopMenuCamera() {
+  const button = /** @type {HTMLButtonElement | null} */ (document.querySelector(".aerobeat-camera-button"));
+  if (button && button.textContent === "Stop camera") button.click();
+}
+
+// ---------------------------------------------------------------------------
+
+/** @param {unknown} error */
+function message(error) { return error instanceof Error ? error.message : String(error); }
+
+/** Content the menu boots with while BeatSaver loads: names only, no covers. */
+function placeholderContent() {
+  const p = (/** @type {string} */ name) => ({ id: name, name, owner: "", source: "loading", cover: null, maps: [{ id: "", name: "Loading…", songName: "Loading…", artist: "", mapper: "", cover: null }] });
+  return { playlistOfTheDay: p("Loading playlists…"), recommended: [p("Loading…"), p("Loading…"), p("Loading…")] };
+}
+
+// Hooks for scripts/e2e-integration.mjs.
+Object.assign(window, { __integration: { get menu() { return menu; }, game, state, registry, contentReady } });

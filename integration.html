@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="aerobeat-release-proof" content="0.0.153">
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+<meta name="aerobeat-cards" content="off">
+<title>AeroBeat</title>
+<!-- Integration build (branch menu-integration): the shared menu in front of the real game.
+     See .plans/2026-12-01-menu-integration.md and src/integration/app.js. -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
+#game{position:fixed;inset:0;z-index:0;visibility:hidden}
+#game aero-game{display:block;inline-size:100%;block-size:100%}
+body.playing #game{visibility:visible}
+#menu{position:fixed;inset:0;z-index:1}
+#menu canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+body.playing #menu{visibility:hidden}
+body.playing .aerobeat-vr-button,body.playing .aerobeat-camera-button,body.playing .aerobeat-camera-preview,body.playing .aerobeat-camera-status{display:none}
+#back-to-menu{position:fixed;left:16px;top:16px;z-index:20;padding:10px 18px;border-radius:22px;border:2px solid #0B4566;
+  background:rgba(255,255,255,.92);color:#0B4566;font:600 15px system-ui,sans-serif;cursor:pointer}
+#back-to-menu[hidden]{display:none}
+#note{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:30;margin:0;padding:10px 18px;border-radius:20px;
+  font:500 15px system-ui,sans-serif;color:#0B4566;background:rgba(255,255,255,.92);max-width:80vw;text-align:center}
+#note[hidden]{display:none}
+</style>
+</head>
+<body>
+<main id="game"><aero-game></aero-game></main>
+<div id="menu"></div>
+<button id="back-to-menu" type="button" hidden>Menu</button>
+<p id="note" role="status" hidden></p>
+<script type="module" src="./src/index.js"></script>
+<script type="module" src="./src/integration/app.js"></script>
+</body>
+</html>
