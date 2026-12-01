@@ -1,0 +1,16 @@
+{
+ "style": "Bright midday sun, big white cumulus clouds in a deep clear blue sky, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, photorealistic, sharp, high detail.",
+ "steps": 24,
+ "cfg": 5.0,
+ "lora": 0.9,
+ "views": {},
+ "name": "v4c-sky",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "canvas_file": "/home/derrick/.dsh/tmp/pano-v2/out/v4c/sky_in.png",
+ "green_boxes": [],
+ "pano_prompt": "Paint the whole upper sky as one bright blue summer sky full of big white puffy cumulus clouds of the same kind as near the horizon, scattered all the way up to straight overhead; clouds get smaller and more scattered higher up; no wispy cirrus streaks, no radial streaks, no sun halo. No people, no animals, no birds."
+}

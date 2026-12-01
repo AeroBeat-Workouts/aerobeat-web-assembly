@@ -1,6 +1,6 @@
 # Aqua surroundings: concept prototypes
 
-Ideas only, for Bead `aerobeat-web-assembly-j8ug`. Derrick's feedback: in the helvetica-aqua 360° menu, there is only water behind and around the athlete. These four quick prototypes add early-CGI / Trapper Keeper glass shapes that float and slowly turn. **The theme is not changed.**
+Ideas only, for Bead `aerobeat-web-assembly-j8ug`. Derrick's feedback: in the frutiger-aqua 360° menu, there is only water behind and around the athlete. These four quick prototypes add early-CGI / Trapper Keeper glass shapes that float and slowly turn. **The theme is not changed.**
 
 The page runs the real theme in the shared menu runtime. It reuses the review copy in `../../theme-demo/aqua-360` through the import map, so no files are copied. `concepts.js` then adds extra objects through `menu.context`. They use the theme's own glass shader (`VS` + `FS_GLASS`: sky-photo refraction, fresnel rim and sun glint), lit by the theme's sky textures. Objects near the water also get the theme's sea reflection (`FS_REFL`). No object enters the menu band in front (north ±50°, below 25° elevation). Every object turns slowly (one turn per 20–60 s) and bobs gently.
 

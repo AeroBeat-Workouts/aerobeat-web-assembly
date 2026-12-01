@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat gameplay HUD panel: layout proposal</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#4F9BF0}canvas{width:100%;height:100%;display:block}</style>
+<!-- Layout proposal only (Bead aerobeat-web-assembly-3r8t.4). Not game code.
+     Paths assume the AeroBeat repos sit side by side, served from their parent folder
+     (for example `node ../../../aerobeat-theme-frutiger-aero/tools/serve.mjs`, or shots.mjs here).
+     Query: ?theme=aero|aqua &mode=2d|vr|closeup &state=playing|paused|stepup|hold &zone=1 -->
+<meta name="aerobeat-covers" content="../hand-ui/assets/">
+<script type="importmap">
+{ "imports": {
+  "playcanvas": "../../../aerobeat-theme-frutiger-aero/node_modules/playcanvas/build/playcanvas.min.mjs",
+  "@aerobeat/web-contracts/menu-theme-contracts": "../../../aerobeat-web-contracts/src/menu-theme-contracts.js",
+  "@aerobeat/menu": "../../src/menu/index.js",
+  "@aerobeat/theme-frutiger-aero": "../../../aerobeat-theme-frutiger-aero/src/index.js",
+  "@aerobeat/theme-helvetica-aqua": "../../../aerobeat-theme-helvetica-aqua/src/index.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../hand-ui/assets/data.js"></script>
+<script type="module" src="./hud.js"></script>
+</body>
+</html>

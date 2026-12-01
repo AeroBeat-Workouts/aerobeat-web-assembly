@@ -4889,7 +4889,8 @@ function renderBeatSaverDifficultyCircles(browser, results) {
     title.replaceChildren(row);
   }
 }
-function standardDifficulties(version) { return Object.freeze((version?.difficulties ?? []).filter((entry) => entry.characteristic === "Standard").map((entry) => entry.difficulty).filter((entry, index, all) => all.indexOf(entry) === index)); }
+// Difficulties BeatSaver reports with zero notes (e.g. 49ae Easy) are not offered: nothing to play.
+function standardDifficulties(version) { return Object.freeze((version?.difficulties ?? []).filter((entry) => entry.characteristic === "Standard" && !(typeof entry.notes === "number" && entry.notes <= 0)).map((entry) => entry.difficulty).filter((entry, index, all) => all.indexOf(entry) === index)); }
 function playableVersions(map) { return Object.freeze((map?.versions ?? []).filter((version) => standardDifficulties(version).length > 0)); }
 function productLibraryPackages(packages) {
   const byId = new Map();

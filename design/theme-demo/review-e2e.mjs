@@ -3,7 +3,7 @@
 // Default baseUrl: https://www.aerobeat-workouts.com/review/ (the public site, not a local server).
 //
 // Journeys (each prints OK/FAIL lines):
-//   1. Index page: the Aqua 360, Aero 360 and Theme picker links are clicked and each page starts.
+//   1. Index page: the Frutiger Aqua 360, Aero 360 and Theme picker links are clicked and each page starts.
 //   2. aqua-360 flat (1600x1000): mouse hover + hold on rec-1 opens its preview; Back returns home.
 //   3. aqua-360 VR (IWER Meta Quest 3 emulation injected before the page loads): Enter VR; every
 //      visible target meets the sea (view.f === 0), is enlarged (k > 1) and keeps its flat-view
@@ -22,7 +22,7 @@
 //
 // Rendering: Chromium with --use-angle=vulkan (on a machine without a GPU this is Mesa llvmpipe).
 // The fake webcam file is built on first use with ffmpeg into design/theme-demo/.e2e-cache/
-// (git-ignored). IWER comes from the helvetica-aqua theme repo's node_modules.
+// (git-ignored). IWER comes from the frutiger-aqua theme repo's node_modules.
 import pw from '/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -32,7 +32,7 @@ import { execFileSync } from 'node:child_process';
 const here = dirname(fileURLToPath(import.meta.url));
 const projects = join(here, '../../..');
 const BASE = process.argv[2] ?? 'https://www.aerobeat-workouts.com/review/';
-const IWER = join(projects, 'aerobeat-theme-helvetica-aqua/node_modules/iwer/build/iwer.min.js');
+const IWER = join(projects, 'aerobeat-theme-frutiger-aqua/node_modules/iwer/build/iwer.min.js');
 const FIXTURE = join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
 const CACHE = join(here, '.e2e-cache');
 const Y4M = join(CACHE, 'person-shifted.y4m');
@@ -93,7 +93,7 @@ const screen = (p) => p.evaluate(() => window.__menu.screen);
 
 // ---- goldens ----
 const shortSha = (repo) => { try { return execFileSync('git', ['-C', join(projects, repo), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'unknown'; } };
-const BUILD = { 'aerobeat-web-assembly': shortSha('aerobeat-web-assembly'), 'aerobeat-theme-helvetica-aqua': shortSha('aerobeat-theme-helvetica-aqua') };
+const BUILD = { 'aerobeat-web-assembly': shortSha('aerobeat-web-assembly'), 'aerobeat-theme-frutiger-aqua': shortSha('aerobeat-theme-frutiger-aqua') };
 const manifest = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { goldens: [] };
 const results = [];
 let differ = null;   // a blank page that decodes and compares PNGs with a canvas
@@ -263,8 +263,9 @@ async function selectRec1(p, label) {
   const { ctx, p, errors } = await newPage();
   const res = await p.goto(BASE, { waitUntil: 'load' });
   ok(res.ok(), `index ${BASE} loads`, `HTTP ${res.status()}`);
-  for (const [text, path] of [['Aqua 360', 'theme-demo/aqua-360/index.html'], ['Aero 360', 'theme-demo/aero-360/index.html'], ['Theme picker', 'theme-demo/index.html']]) {
-    await p.locator('a.card', { hasText: text }).click();
+  for (const [text, path] of [['Frutiger Aqua 360', 'theme-demo/aqua-360/index.html'], ['Aero 360', 'theme-demo/aero-360/index.html'], ['Theme picker', 'theme-demo/index.html']]) {
+    // By href: hasText matches substrings, and "Aero 360" also matches the "Frutiger aero 360° vN" concept cards.
+    await p.locator(`a.card[href="${path}"]`, { hasText: text }).click();
     await p.waitForURL((u) => u.href === page(path), { timeout: 30000 }).catch(() => {});
     const started = await ready(p);
     const n = started ? Object.keys(await rects(p)).length : 0;
@@ -374,10 +375,10 @@ const PICKER = page('theme-demo/index.html');
   ok(await until(p, () => window.__compReady === true && window.__themeReady, null, 60000) && await idle(), 'picker: page ready');
   const vrButton = () => p.locator('button.aerobeat-vr-button').isVisible();
   const first = await p.evaluate(() => window.__themeReady);
-  ok(first === 'helvetica-aqua', 'picker: starts with helvetica-aqua', first);
+  ok(first === 'frutiger-aqua', 'picker: starts with frutiger-aqua', first);
   await rest(p); await settle(p);
-  await golden(p, 'picker-helvetica-aqua', PICKER);
-  for (const want of ['frutiger-aero', 'helvetica-aqua']) {
+  await golden(p, 'picker-frutiger-aqua', PICKER);
+  for (const want of ['frutiger-aero', 'frutiger-aqua']) {
     const [x, y] = centre((await rects(p))['theme-picker']);
     await p.mouse.click(x, y);
     const switched = await until(p, (t) => window.__themeReady === t, want, 60000) && await idle();

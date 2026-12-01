@@ -24,7 +24,7 @@
 //           the side, uppercut rising from below), each through the target to ~0.3 m past the hit plane:
 //           at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
 //           (golden), B again leaves VR.
-//   handoff (design/vr-menu-handoff: helvetica-aqua menu + the built game in one document)
+//   handoff (design/vr-menu-handoff: frutiger-aqua menu + the built game in one document)
 //           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
 //           day and hold the trigger (its preview opens); 4 aim at Play, hold 700 ms, release: ONE scene
 //           and ONE session: the menu's targets sink away (sky, sea, surroundings stay) and gameplay is
@@ -132,7 +132,7 @@ async function startDevServer() {
 const DIFF_THRESHOLD = 25, MAX_DIFF_RATIO = 0.05;
 const NEAR_SIDES = [{ x: 0, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }, { x: 850, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }];
 const LANE = [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }];
-// One-scene handoff (m5ix.14): gameplay plays in the helvetica-aqua world, whose sea (caustics, ripples) and
+// One-scene handoff (m5ix.14): gameplay plays in the frutiger-aqua world, whose sea (caustics, ripples) and
 // clouds and glass shapes animate; the lane, the HUD panel and the horizon stay compared.
 const AQUA_WORLD = [{ x: 0, y: 360, w: 400, h: 360, why: 'animated aqua sea left of the lane' }, { x: 880, y: 360, w: 400, h: 360, why: 'animated aqua sea right of the lane' }, { x: 0, y: 140, w: 400, h: 220, why: 'drifting cloud and glass shapes (left)' }, { x: 880, y: 140, w: 400, h: 220, why: 'drifting cloud and glass shapes (right)' }, ...LANE];
 const FLAT_MASKS = [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass close to the camera at song-dependent times' }];
@@ -151,7 +151,7 @@ const STATES = {
   'vr-hands-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
   'vr-boxing-tpose': { compare: 'loose', masks: LANE, optional: true, what: 'Boxing Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides (Boxing variant selected)' },
   'vr-boxing-playing': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)' },
-  'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
+  'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: frutiger-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene and one session: menu targets sunk away, the aqua sea and sky kept, gameplay lane under the athlete, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene: first map imported, camera-free Play calibrating in the aqua world, in-world "Hold a T-pose" prompt, controllers at the sides' },
   'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }, ...NEAR_SIDES], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
@@ -873,7 +873,8 @@ async function journeyHandoff(J) {
   await aim('hero'); await sleep(400);
   m = await menuState('hero');
   step(`${j} 3a controller ray hovers the playlist of the day (hero)`, m.hover === true, JSON.stringify(m));
-  await trigger(1); await sleep(700); await trigger(0);
+  // Hold until the 520 ms arm completes in menu time (slow emulator frames under load), then release.
+  await trigger(1); await sleep(700); await page.waitForFunction((n) => { const o = /** @type {any} */ (window).__menu.targets.find((x) => x.name === n); return !o || (o.arm ?? 1) >= 1; }, 'hero', { timeout: 6000 }).catch(() => {}); await sleep(300); await trigger(0);
   await page.waitForFunction(() => { const mm = /** @type {any} */ (window).__menu; return mm.screen.id === 'preview' && mm.screen.index === 0 && !mm.moving; }, null, { timeout: 10000 }).catch(() => {});
   m = await menuState('play');
   must(`${j} 3b playlist of the day preview opens`, m.screen.id === 'preview' && m.screen.index === 0, JSON.stringify(m.screen));
@@ -888,7 +889,7 @@ async function journeyHandoff(J) {
   // Session bookkeeping for the whole journey: every navigator.xr.requestSession and XRSession "end".
   const sessions = () => page.evaluate(() => { const r = /** @type {any} */ (window).__xrActivation; return { requestSession: r.calls.length, ends: r.log.filter((x) => x.kind === 'session-end').length, results: r.calls.map((c) => c.result) }; });
   const menuHiddenNow = () => page.evaluate(() => { const mm = /** @type {any} */ (window).__menu; return { hidden: mm.hidden, screen: mm.screen.id, targetsShown: mm.targets.filter((o) => o.root.enabled).map((o) => o.name), exitVr: mm.exitVr.enabled }; });
-  await trigger(1); await sleep(700); await trigger(0);
+  await trigger(1); await sleep(700); await page.waitForFunction((n) => { const o = /** @type {any} */ (window).__menu.targets.find((x) => x.name === n); return !o || (o.arm ?? 1) >= 1; }, 'play', { timeout: 6000 }).catch(() => {}); await sleep(300); await trigger(0);
   // Controllers down at the sides (not a T-pose) as soon as the trigger is released.
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   // Watch the in-world HUD from here: "Loading song" shows while the first map imports.
@@ -960,8 +961,9 @@ async function journeyHandoff(J) {
       shadows: { cast: light?.castShadows ?? null, floor: Boolean(r.shadowFloorEntity?.enabled), receiverOnCamera: camLayers.includes(r.shadowReceiverLayer?.id), targetsOnCamera: camLayers.includes(r.gameplayTargetLayer?.id) },
       world: { water: Boolean(mm.app.root.findByName('near-water')?.enabled), sky: Boolean(mm.app.root.findByName('sky')?.enabled) } };
   });
-  const front = geo.iconCount > 0 && geo.icons.every((p) => p.z < geo.head.z - 0.3) && Math.min(...geo.icons.map((p) => p.z)) < geo.head.z - 3;
-  const above = geo.track && geo.icons.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
+  const ahead = geo.icons.filter((p) => p.z < geo.head.z - 0.3); // notes already past the athlete (slow emulator frames) are not "approaching"
+  const front = ahead.length > 0 && Math.min(...ahead.map((p) => p.z)) < geo.head.z - 3;
+  const above = geo.track && ahead.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
   must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, shadows on, menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === true && geo.shadows.floor && geo.shadows.receiverOnCamera && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
 
   // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.

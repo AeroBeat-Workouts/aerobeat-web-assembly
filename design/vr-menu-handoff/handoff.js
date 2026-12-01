@@ -1,5 +1,5 @@
 // Review page: pick a song in the VR menu and play it in the same VR scene (VR slice 6,
-// aerobeat-web-assembly-m5ix.14). The helvetica-aqua menu (shared runtime src/menu, copied to lib/menu)
+// aerobeat-web-assembly-m5ix.14). The frutiger-aqua menu (shared runtime src/menu, copied to lib/menu)
 // fills the screen; the built game (<aero-game>, game/) sits behind it in the same document.
 //
 // One PlayCanvas application and one WebXR session for menu and song (on Quest 2, ending the menu's
@@ -8,7 +8,7 @@
 // menu's application, under the athlete rig, driven by the menu's running session
 // (game.playInHostedVr). Exit VR (B on the pause panel, or the system button) ends that one session;
 // the game returns to its own canvas and the menu comes back, flat.
-import theme from '@aerobeat/theme-helvetica-aqua';
+import theme from '@aerobeat/theme-frutiger-aqua';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
 
 const game = /** @type {any} */ (document.querySelector('aero-game'));

@@ -1,0 +1,61 @@
+# AeroBeat release process (mirrors Apex)
+
+Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, session-43415b9f). Source: the Apex Coordinator's release flow (session-cc627436), adapted for a web game.
+
+## Versions
+
+- **Product version** is semantic, `MAJOR.MINOR.PATCH`, usually written `#.##.##`. The first release under this process is `0.1.0`. The current `0.0.158` counter is retired.
+  - **Minor bumps** (frequent for now) are for new features and visible changes, for example the new menu and themes, VR play, tiers, or athlete score.
+  - **Patch bumps** are for fixes only.
+  - **Major** is 1.0, the public launch, which is Derrick's call.
+- **Each sibling package** (web-renderer, web-gameplay, web-contracts, the theme repos and the rest) keeps its own semver. Its owning Lead bumps it when its bytes change.
+- **The release record** (`scripts/release-fingerprint.js` plus a tuple file) pins every package's exact commit and version. The release notes list them.
+
+## Branches
+
+- There are no long-lived release branches. Work lands on topic branches.
+- One **Release Lead** owns a candidate branch, `release/<version>`. Topic branches fast-forward into it, with no merge commits.
+- At freeze, `main` of each repo fast-forwards to the frozen tuple.
+- `menu-integration` becomes main through a candidate like this, but only once Derrick approves the switch.
+
+## Freezes
+
+- Freeze when a meaningful set of features is proven. There's no fixed daily schedule yet, though we could add Apex-style latest-by times later.
+- Ship early when everything is proven; otherwise slip to the next freeze.
+
+## Gates, in order
+
+1. **Source tests:** each Lead's focused tests and repo checks (`npm run check`, `test:unit`).
+2. **Candidate build:** the Release Lead builds the candidate and runs every repo gate plus the release-fingerprint check.
+3. **Local E2E and goldens:** the full journeys (menu, flat Play/Test, VR emulated, webcam with a fake camera, playlists from the API) against the candidate build. Screenshots are diffed against accepted goldens, 5% by default.
+4. **Staging publish and public E2E:** publish the candidate to a staging path (for example `/staging/<version>/`), then run the same E2E against the public URL with the real API.
+5. **Human gate:** Derrick plays the staging build on Quest and desktop and approves settled screenshots of key states.
+6. **Publish:** promote staging to the live site at the root path through the publish script, never by manual upload. Invalidate the CDN.
+7. **Post-publish check:** a public E2E against the live URL, and a check that the version shown in the game matches the release.
+
+## Release notes and tracking
+
+- Each release gets release notes: version, a plain "What's new", component versions and known issues.
+- The tag `v<version>` goes on each repo's commit. Beads are closed.
+
+## Rollback
+
+- A published release is never overwritten. Each release's build is kept as an immutable copy (for example `/releases/<version>/`).
+- Fixes ship as the next patch.
+- Rollback means re-promoting the previous kept release to the root path, which takes minutes.
+
+## Roles
+
+- A new **Release Lead** (Task Lead) owns the candidate, the gates and publishing.
+- Feature Leads own their source tests and their packages' versions.
+- The Coordinator schedules freezes and owns the human gate with Derrick.
+
+## Decisions (Derrick, 2026-12-01)
+
+1. The first version under this process is `0.1.0`.
+2. Staging lives under `/review/` on the same site. The in-progress latest build may be playable there at any time, not only finished releases. AeroBeat is open source, so public access to it is fine.
+3. Freezes happen at fixed times. Proposed: 06:00, 14:00 and 22:00 ET, as in Apex.
+4. Each release is also published as a GitHub Release on aerobeat-web-assembly. The release artifact is the game assembly (the static build), so a future installer can consume it the way Apex's installer consumes its artifacts. aerobeat-workouts.com keeps opening straight into the game, and website pages such as the policies sit alongside it.
+5. Every feature or bug fix comes with one or more E2E tests on real AeroBeat, both before it reaches main and again in the release checks.
+6. Regression fixtures: a common set of songs, maps, difficulties and modes used in every release check, as in Apex.
+7. Performance E2E checks are part of the release gates: frame time on emulated Quest 2, load time and memory.

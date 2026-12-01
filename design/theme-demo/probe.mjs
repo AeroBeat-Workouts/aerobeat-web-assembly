@@ -57,8 +57,8 @@ const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bot
   const { page, errors } = await open(ctx);
   await page.evaluate(() => localStorage.clear());
   await page.reload(); await page.waitForFunction(() => window.__compReady && window.__themeReady); await idle(page);
-  ok(await theme(page) === 'helvetica-aqua', 'fresh storage starts with the default theme (helvetica-aqua)');
-  const base = await registered(page, 'helvetica-aqua');
+  ok(await theme(page) === 'frutiger-aqua', 'fresh storage starts with the default theme (frutiger-aqua)');
+  const base = await registered(page, 'frutiger-aqua');
   const pr = await pickerRect(page);
   const others = await page.evaluate(() => Object.entries(window.__hands.targetsOnScreen()).filter(([n]) => n !== 'theme-picker'));
   ok(others.every(([, r]) => !overlaps(pr, r)), `picker (${pr.left.toFixed(0)},${pr.top.toFixed(0)})-(${pr.right.toFixed(0)},${pr.bottom.toFixed(0)}) overlaps no home target`);
@@ -82,11 +82,11 @@ const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bot
   await page.waitForTimeout(250);
   const midHold = await page.evaluate(() => window.__picker.arm);
   ok(midHold > 0.1 && midHold < 1, `two-wrist hold arms the picker (arm ${midHold.toFixed(2)} mid-hold)`);
-  await waitTheme(page, 'helvetica-aqua');
-  ok(true, 'two-wrist hold on the picker switched back to helvetica-aqua');
+  await waitTheme(page, 'frutiger-aqua');
+  ok(true, 'two-wrist hold on the picker switched back to frutiger-aqua');
 
   // more switches by hold (leave and return each time), then compare listeners and canvases
-  for (const want of ['frutiger-aero', 'helvetica-aqua', 'frutiger-aero']) {
+  for (const want of ['frutiger-aero', 'frutiger-aqua', 'frutiger-aero']) {
     await page.mouse.move(800, 600); await page.waitForTimeout(300);
     const [x, y] = centre(await pickerRect(page));
     await page.mouse.move(x, y, { steps: 4 });
@@ -114,9 +114,9 @@ const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bot
   // an unknown stored id falls back to the default
   await page.evaluate(() => localStorage.setItem('aerobeat.menuTheme', 'retired-theme'));
   await page.reload(); await page.waitForFunction(() => window.__compReady && window.__themeReady, null, { timeout: 60000 });
-  ok(await theme(page) === 'helvetica-aqua', 'unknown stored theme id falls back to helvetica-aqua');
+  ok(await theme(page) === 'frutiger-aqua', 'unknown stored theme id falls back to frutiger-aqua');
   await idle(page); await page.mouse.move(800, 600); await page.waitForTimeout(400);
-  await page.screenshot({ path: new URL('./shot-picker-helvetica-aqua.png', import.meta.url).pathname });
+  await page.screenshot({ path: new URL('./shot-picker-frutiger-aqua.png', import.meta.url).pathname });
   ok(errors.length === 0, `desktop: no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await ctx.close();
 }
@@ -128,7 +128,7 @@ const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bot
   const start = await theme(page);
   const [x, y] = centre(await pickerRect(page));
   await page.touchscreen.tap(x, y);
-  const want = start === 'helvetica-aqua' ? 'frutiger-aero' : 'helvetica-aqua';
+  const want = start === 'frutiger-aqua' ? 'frutiger-aero' : 'frutiger-aqua';
   await waitTheme(page, want);
   ok(true, `touch tap on the picker switched ${start} -> ${want} (390x844 DPR 2)`);
   await registered(page, 'phone');

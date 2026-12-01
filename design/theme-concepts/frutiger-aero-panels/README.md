@@ -6,9 +6,9 @@ This is a design study, not a theme and not the menu runtime.
 ## Why
 
 Today both 360° themes are built from round shapes: frutiger-aero uses soap bubbles and
-helvetica-aqua uses bubbles and rings. This concept moves frutiger-aero's menu onto
+frutiger-aqua uses bubbles and rings. This concept moves frutiger-aero's menu onto
 **floating frosted-glass panels**, in the style of Vista/macOS widgets and the Dock, so the two
-themes look clearly different. helvetica-aqua keeps the bubbles and rings. Soap bubbles stay in
+themes look clearly different. frutiger-aqua keeps the bubbles and rings. Soap bubbles stay in
 frutiger-aero as ambient decoration that you can pop.
 
 Start with `contact-sheet.jpg`, then `shots/comparison.jpg` (the current theme beside the concept).
@@ -110,7 +110,7 @@ The state machine is about 30 lines of local code, only to demonstrate the state
 ## What Derrick is asked to approve
 
 1. **Direction:** frutiger-aero switches from bubbles to floating frosted-glass panels, with
-   bubbles kept as poppable ambient decoration. helvetica-aqua stays bubble/ring themed.
+   bubbles kept as poppable ambient decoration. frutiger-aqua stays bubble/ring themed.
 2. **Panel vocabulary:**
    - big hero/info panel;
    - portrait recommendation cards;
@@ -121,7 +121,7 @@ The state machine is about 30 lines of local code, only to demonstrate the state
    - hover = lift and brighter rim;
    - hold = a light band around the rim;
    - select = press and glow.
-4. **Bubble pop** as the theme's polish moment. The same timings could serve helvetica-aqua with
+4. **Bubble pop** as the theme's polish moment. The same timings could serve frutiger-aqua with
    that theme's colours.
 
 ## Open questions (decided)
@@ -129,7 +129,7 @@ The state machine is about 30 lines of local code, only to demonstrate the state
 Derrick took every proposed default: (1) panels turn only partly toward the eye; (2) the hero keeps
 the owner, song count and "up next" strip; (3) the faint blue text shadow is fine; (4) the 3D cliff,
 waterfall and meadow decor stay behind the panels; (5) no real screen-space blur (the pre-blurred
-panorama); (6) the same bubble pop goes into helvetica-aqua with its own palette. The theme also
+panorama); (6) the same bubble pop goes into frutiger-aqua with its own palette. The theme also
 deepened the frost so white type passes WCAG AA (see the theme README, "Text contrast").
 
 1. **Panel turn:** panels turn only partway toward the eye (35% sideways, 20% up/down). That keeps
@@ -145,5 +145,5 @@ deepened the frost so white type passes WCAG AA (see the theme README, "Text con
 5. **Real blur:** the blur is a pre-blurred panorama, so 3D objects behind a panel (other than
    bubbles) would not blur. Is a real screen-space blur needed once the full scenery returns, at
    some GPU cost on Quest?
-6. **Pop on helvetica-aqua:** should the same pop be shared with helvetica-aqua, with a different
+6. **Pop on frutiger-aqua:** should the same pop be shared with frutiger-aqua, with a different
    palette?

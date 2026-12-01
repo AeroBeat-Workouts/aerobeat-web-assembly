@@ -162,6 +162,14 @@ phase in all five charts. Only bomb sweeps are off-grid (2–4 bombs spread insi
 they are timed objects like notes and the gap rule covers them. Longest wall seen 16
 beats, longest arc 9. Script: `aerobeat-bsgen-service/scripts/grid-check.js` (54cca75).
 
+**Slice 2 result (2026-12-01).** `findChartSeam` and `spliceChartEvents`
+(`aerobeat-web-gameplay/src/chart-seam.js`), the coordinator's `applyLiveChartSwap`
+(e19f00d), and the content runtime's `loadSiblingPackages` and `swapSiblingChart`
+(`aerobeat-web-content`, 7e43a13). On 5 real songs a seam was found for 99% of adjacent
+Flow switches and 100% of Boxing switches. Siblings are matched by song and source
+identity plus identical tempo and offset (lengths differ by 1–2 s, so length is not
+compared). Boxing event IDs repeat across difficulties; incoming duplicates are renamed.
+
 **Notes in flight.** New-chart notes appear at their normal lead time, so some spawn while
 old-chart notes are still approaching. That is fine as long as the gap rule holds.
 Old-chart notes spawned for times after `T` never exist, because the switch is decided

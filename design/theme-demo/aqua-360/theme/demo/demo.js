@@ -1,11 +1,11 @@
-// Demo: the shared AeroBeat menu runtime running the helvetica-aqua theme.
+// Demo: the shared AeroBeat menu runtime running the frutiger-aqua theme.
 // The page's import map resolves "playcanvas", "@aerobeat/menu" (aerobeat-web-assembly
-// src/menu), "@aerobeat/web-contracts/menu-theme-contracts" and "@aerobeat/theme-helvetica-aqua".
+// src/menu), "@aerobeat/web-contracts/menu-theme-contracts" and "@aerobeat/theme-frutiger-aqua".
 // Content: the prototype playlists (window.AEROBEAT_PROTOTYPE from design/hand-ui/assets/data.js);
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
-import theme, { surroundingsProbe } from '@aerobeat/theme-helvetica-aqua';
+import theme, { surroundingsProbe } from '@aerobeat/theme-frutiger-aqua';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
