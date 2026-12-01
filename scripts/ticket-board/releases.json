@@ -1,0 +1,5 @@
+{
+  "_doc": "Release Lead edits this file. candidates: version -> Bead ids in that release candidate (board column Release candidate). released: version -> Bead ids shipped in a live release that passed its E2E (board column Done, issue closed). The hourly sync applies it.",
+  "candidates": {},
+  "released": {}
+}
