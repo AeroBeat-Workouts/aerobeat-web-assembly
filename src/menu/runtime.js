@@ -7,7 +7,7 @@
 // lockout while things move, wrist-to-screen alignment, fitting any window shape (a wider
 // or taller screen shows more of the same 360-degree world), the sky around the viewer,
 // WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules),
-// interactable verbs in the scenery (verbs.js: pop, draw, launch) and content loading. A theme
+// interactable verbs in the scenery (verbs.js: pop, draw, launch, spin) and content loading. A theme
 // (see @aerobeat/web-contracts/menu-theme-contracts) only draws and animates; the runtime calls
 // it through that contract and nothing else.
 //
@@ -307,7 +307,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /**
    * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
    *   supported: typeof verbs.supported, pop: typeof verbs.addPoppable,
-   *   draw: typeof verbs.addDrawSurface, launch: typeof verbs.addSkyLaunch}}}
+   *   draw: typeof verbs.addDrawSurface, launch: typeof verbs.addSkyLaunch, spin: typeof verbs.addSpinnable}}}
    */
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
@@ -327,16 +327,22 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       draw(entity, options) {
         canvas.style.touchAction = "none";      // a touch drag draws instead of scrolling or zooming the page
         return verbs.addDrawSurface(entity, options);
+      },
+      /** @type {typeof verbs.addSpinnable} */
+      spin(entity, options) {
+        canvas.style.touchAction = "none";      // a touch drag spins instead of scrolling or zooming the page
+        return verbs.addSpinnable(entity, options);
       }
     })
   };
 
   // -------------------------------------------------------------------------
   // Verbs: toys in the scenery a theme registers with ctx.verbs (pop: ambient bubbles, the same as
-  // ctx.addPoppable; draw: a surface to draw on; launch: open sky). The input is the runtime's, on every device: mouse and
+  // ctx.addPoppable; draw: a surface to draw on; launch: open sky; spin: a floating object the runtime
+  // turns). The input is the runtime's, on every device: mouse and
   // touch here, webcam wrists in the frame loop, VR rays below. Menu targets always win, and the
   // menu band (every shown target plus a wrist radius) never reaches a verb. The theme only draws
-  // the result (onPop, onStroke, onLaunch).
+  // the result (onPop, onStroke, onLaunch) or supplies the shape (spin).
   // -------------------------------------------------------------------------
   const popO = new pc.Vec3(), popD = new pc.Vec3();
   /** The camera ray through a canvas point (CSS px). @param {number} x @param {number} y */
@@ -369,20 +375,22 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const { x, y } = canvasPoint(e);
     verbs.click(screenPointer(x, y));
   };
-  // mouse press and drag, or touch and drag, draws on a draw surface
+  // mouse press and drag, or touch and drag, draws on a draw surface or grabs and flicks a spinnable
   const onVerbDown = (/** @type {PointerEvent} */ e) => {
     if (!flatInput() || (e.pointerType === "mouse" && e.button !== 0)) return;
     const { x, y } = canvasPoint(e);
-    verbs.press("p" + e.pointerId, screenPointer(x, y));
+    verbs.press("p" + e.pointerId, { ...screenPointer(x, y), t: e.timeStamp });
   };
   const onVerbMove = (/** @type {PointerEvent} */ e) => {
     const id = "p" + e.pointerId;
     if (!verbs.pressed(id)) return;
     if (!flatInput()) { verbs.release(id); return; }
     const { x, y } = canvasPoint(e);
-    verbs.move(id, screenPointer(x, y));
+    // event times: Chromium hands pointer moves over once per frame, so the flick speed uses
+    // when each move happened, not when it arrived
+    verbs.move(id, { ...screenPointer(x, y), t: e.timeStamp });
   };
-  const onVerbUp = (/** @type {PointerEvent} */ e) => verbs.release("p" + e.pointerId);
+  const onVerbUp = (/** @type {PointerEvent} */ e) => verbs.release("p" + e.pointerId, e.timeStamp);
   canvas.addEventListener("click", onVerbClick);
   canvas.addEventListener("pointerdown", onVerbDown);
   canvas.addEventListener("pointermove", onVerbMove);
@@ -728,6 +736,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     } else verbs.wrists(null);
     if (!verbs.active) verbs.stopAll();
     updateVrStrokes();
+    verbs.update(dt);          // spinnables turn (inertia keeps running, slowing with friction)
     updateExitVr();
   });
 
@@ -860,17 +869,32 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
     if (verbs.popAlong(o, d)) return;
     verbs.press(source, { ...rayPointer(o, d), onTarget: false }, { launch: true });
-    if (verbs.pressed(source)) vrPresses.add(source);
+    if (verbs.pressed(source)) vrPresses.set(source, { source, squeeze: false });
   });
-  /** @type {Set<unknown>} */
-  const vrPresses = new Set();
-  /** Each frame: a held trigger or pinch draws along its ray; letting go (or leaving VR) ends the stroke. */
+  // A squeeze (grip) grabs the nearest spinnable along the ray, unless a hovered menu target is nearer.
+  /** @type {Map<unknown, {source: unknown, squeeze: true}>} */
+  const squeezeIds = new Map();      // source -> its grab's press id (a source can hold trigger and squeeze at once)
+  xr.onSqueeze((o, d, source) => {
+    if (screen.id === "hidden") return;
+    const sp = verbs.spinnableOnRay(o, d);
+    if (!sp) return;
+    if (hands.targets.some((h) => h.hovered && !h.disabled)) {
+      const menu = rayToDesign(o, d);
+      if (menu && menu.point.distance(o) <= sp.t) return;
+    }
+    const id = squeezeIds.get(source) ?? { source, squeeze: /** @type {const} */ (true) };
+    squeezeIds.set(source, id);
+    if (verbs.grab(id, { ...rayPointer(o, d), onTarget: false })) vrPresses.set(id, id);
+  });
+  /** @type {Map<unknown, {source: unknown, squeeze: boolean}>} press id -> its source, and whether squeeze holds it */
+  const vrPresses = new Map();
+  /** Each frame: a held trigger, pinch or squeeze draws or spins along its ray; letting go (or leaving VR) ends it. */
   function updateVrStrokes() {
-    for (const s of vrPresses) {
-      const ray = xr?.ray(s);
-      if (!verbs.pressed(s)) vrPresses.delete(s);
-      else if (!ray || !ray.selecting) { verbs.release(s); vrPresses.delete(s); }
-      else verbs.move(s, rayPointer(ray.o, ray.d));
+    for (const [id, { source, squeeze }] of vrPresses) {
+      const ray = xr?.ray(source);
+      if (!verbs.pressed(id)) vrPresses.delete(id);
+      else if (!ray || !(squeeze ? ray.squeezing : ray.selecting)) { verbs.release(id); vrPresses.delete(id); }
+      else verbs.move(id, rayPointer(ray.o, ray.d));
     }
   }
 
@@ -1221,10 +1245,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     get poppables() { return verbs.poppables; },
     /**
      * Interactable verbs a theme registered with ctx.verbs (probe hooks): `supported` ({pop, draw,
-     * launch} versions), `active` (false while hidden), `poppables`, `surfaces` (entity, enabled, drawing), `skies`.
+     * launch, spin} versions), `active` (false while hidden), `poppables`, `surfaces` (entity, enabled, drawing), `skies`,
+     * `spinnables` (entity, radius, enabled, grabbed, angularVelocity [x, y, z] rad/s).
      */
     get verbs() {
-      return { supported: verbs.supported, active: verbs.active, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies };
+      return { supported: verbs.supported, active: verbs.active, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies, spinnables: verbs.spinnables };
     },
     /** How many times Play has fired. */
     get playCount() { return playCount; },

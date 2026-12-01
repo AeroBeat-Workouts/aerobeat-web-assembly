@@ -20,7 +20,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
   - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
   - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
-- `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).
+- `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`, `spin`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).
 - `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
 - `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
@@ -85,10 +85,10 @@ Back on a place returns home. Replacing the open place refreshes it. Art is an i
 
 ## Verbs
 
-A verb is a small toy in the scenery, outside the menu targets: pop a bubble, draw in the snow, launch a firework. The runtime (`verbs.js`) owns the input on every device; the theme registers only a shape and a callback through `ctx.verbs` and draws the result.
+A verb is a small toy in the scenery, outside the menu targets: pop a bubble, draw in the snow, launch a firework, spin a floating globe. The runtime (`verbs.js`) owns the input on every device; the theme registers only a shape and a callback through `ctx.verbs` and draws the result. For `spin` the runtime also turns the entity itself.
 
 ```js
-ctx.verbs.supported;   // frozen { pop: 1, draw: 1, launch: 1 }: verb name -> version (the theme kit's clientVerbs)
+ctx.verbs.supported;   // frozen { pop: 1, draw: 1, launch: 1, spin: 1 }: verb name -> version (the theme kit's clientVerbs)
 ctx.verbs.pop(entity, { radius, onPop });     // pop: the same function as ctx.addPoppable
 ctx.verbs.draw(entity, {                      // draw
   plane: { point, normal },   // optional: defaults to the entity's position and up (0, 1, 0)
@@ -99,8 +99,15 @@ ctx.verbs.launch({                            // launch
   minElevationDeg: 15, rateLimitMs: 400,   // defaults; excludeMenuBand must stay true
   onLaunch: ({ direction, point }) => {},  // unit direction from the eye, and a point 30 m along it
 });
-// each returns { enabled, remove() }
-menu.verbs;   // probe hooks: { supported, active, poppables, surfaces, skies }
+ctx.verbs.spin(entity, {                      // spin: the runtime rotates the entity, with inertia
+  radius: 0.5,                // grab sphere around the entity's world position (metres)
+  axis: "y",                  // "y" (default): turns about world up only; "free": any axis
+  friction: 2.0,              // default: exponential slow-down per second after release (0: forever)
+  onSpin: ({ angularVelocity }) => {},     // optional: while grabbed and on release (rad/s, world axes)
+  onRelease: ({ angularVelocity }) => {},  // optional: once when the grab ends (e.g. settle back to idle drift later)
+});
+// each returns { enabled, remove() }; disabling or removing a spinnable lets go and stops it
+menu.verbs;   // probe hooks: { supported, active, poppables, surfaces, skies, spinnables }
 ```
 
 | Verb | Mouse | Touch | Webcam wrists | VR controller or hand |
@@ -108,16 +115,17 @@ menu.verbs;   // probe hooks: { supported, active, poppables, surfaces, skies }
 | `pop` | Click on it | Tap on it | One wrist passes over it | Trigger or pinch aimed at it |
 | `draw` | Press and drag | Touch and drag | One wrist held still 300 ms over the surface starts a stroke; moving draws; leaving the surface or resting (still 2 s) ends it | Hold trigger or pinch and move the ray |
 | `launch` | Click on open sky | Tap on open sky | One wrist raised into the sky and held 400 ms; once per raise | Trigger or pinch aimed at open sky |
+| `spin` | Press on it, drag, release (the flick is the last 80 ms of motion) | Touch, drag, release | One wrist swiping across its screen disc spins it by the swipe speed; it lets go on leaving, on entering the menu band, or after resting 2 s | Squeeze (grip) on it, move the ray, release; the trigger does not grab it |
 
 Rules, for every input:
 
 1. **Menu targets always win.** A click, tap, press or wrist on a menu target selects it and reaches no verb. A VR press uses the nearest verb along its ray (bubble, draw surface, or open sky, which is infinitely far) unless a hovered menu target is nearer; then it selects (the same rule as popping before).
 2. **The menu band never reaches a verb.** The band is every shown target plus a wrist radius (28 px). Nothing starts there, the sky ends at it, and a stroke ends as soon as its pointer enters it.
-3. **Resting wrists never start a verb.** A wrist that appears already over a surface or the sky must leave it once. Verbs need one wrist: both wrists on the same surface or sky (arms hanging down, or both raised) start nothing. A drawing wrist that rests ends its stroke and must leave before it draws again.
-4. **Off during gameplay.** Every verb is off while `setHidden(true)` is in effect (gameplay plays in the same scene then), as popping already was; strokes in progress end.
+3. **Resting wrists never start a verb.** A wrist that appears already over a surface, the sky or a spinnable must leave it once. Verbs need one wrist: both wrists on the same surface, sky or spinnable (arms hanging down, or both raised) start nothing. A drawing or spinning wrist that rests ends its stroke or grab and must leave before using it again.
+4. **Off during gameplay.** Every verb is off while `setHidden(true)` is in effect (gameplay plays in the same scene then), as popping already was; strokes in progress end and grabs let go (`onRelease` fires; the spin it had coasts down).
 5. **Reduced motion keeps verbs on.** Themes shorten their own effects when `ctx.reduced` is set.
 
-Registering a draw surface sets the canvas's `touch-action` to `none`, so a touch drag draws instead of scrolling the page. Tests: `test/menu-verbs.test.js` (rules, in `test:unit`) and `node scripts/probe-menu-verbs.mjs` (real mouse in a browser: draw, launch, target precedence, band, off while hidden).
+A spinnable in front of a bubble or a draw surface hides it from that pointer (nearest hit wins), and a VR squeeze uses the same nearest-along-the-ray rule against a hovered menu target as the trigger press. A spin is capped at 12 rad/s. Registering a draw surface or a spinnable sets the canvas's `touch-action` to `none`, so a touch drag draws or spins instead of scrolling the page. Tests: `test/menu-verbs.test.js` (rules, in `test:unit`) and `node scripts/probe-menu-verbs.mjs` (real mouse in a browser: draw, launch, target precedence, band, off while hidden, a spin flick).
 
 ## VR (WebXR)
 
@@ -126,7 +134,7 @@ Registering a draw surface sets the canvas's `touch-action` to `none`, so a touc
 - **True scale.** One world unit is one metre everywhere, and the viewer is never scaled. The ground or water is the plane y = 0. The athlete faces north (-Z) with the menu in front.
 - **Where the athlete stands.** The session uses the `local-floor` reference space, so the head is at the athlete's real height above y = 0. If the browser refuses `local-floor`, it falls back to `local` with the head at the design eye (`view.eyeHeight`, 1.6 m for a standing athlete). `menu.xr.space` says which one is running. Head tracking turns and moves the camera; the menu and the world stay put, including when the head goes down to or below the water.
 - **Real-size targets.** Each target is a real object 1.5–2 m in front (the hero 1.75 m away, about 0.6 m across). See `ctx.menuPlace` below: it keeps the design-frame pixels, so a screen shows exactly the designed layout.
-- **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, hold the trigger or pinch to arm, select after 520 ms, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays.
+- **Input.** Each VR controller or tracked hand casts a ray from its WebXR target-ray pose. The active ray (the one that last pressed, else the right hand) is mapped onto the design frame and given to `hands.js` as `setRay`: aim to hover, hold the trigger or pinch to arm, select after 520 ms, once per press. The theme's wrist marker becomes the cursor where the ray meets the menu, and the runtime draws the rays. The squeeze (grip) button is reported separately (`xr.onSqueeze`, `xr.ray(source).squeezing`) and only grabs a `spin` verb; it never selects a menu target.
 - **Hit areas** are measured from the design eye while in VR, so moving your head never changes what a ray hits.
 - **Leaving VR** returns the camera to the design view.
 

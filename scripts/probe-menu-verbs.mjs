@@ -8,6 +8,8 @@
 //   4. setHidden(true) (gameplay in the same scene) turns drawing, launching and popping off;
 //      setHidden(false) turns them back on.
 //   5. the theme's own poppable bubbles still register (ctx.addPoppable unchanged).
+//   6. spin: a mouse flick on a test spinnable (ctx.verbs.spin) sets its angular velocity, the
+//      runtime turns the entity, friction slows it, onRelease fires once, and the flick launches nothing.
 // Usage: node scripts/probe-menu-verbs.mjs   (writes .tmp/probe-menu-verbs.png; exit 1 on failure)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -106,7 +108,7 @@ try {
   await tab.mouse.move(800, 5);
   await idle();
   const v = await tab.evaluate(() => window.__menu.verbs);
-  expect(JSON.stringify(v.supported) === JSON.stringify({ pop: 1, draw: 1, launch: 1 }) && v.active, "verbs: supported {pop, draw, launch} v1, active", v.supported);
+  expect(JSON.stringify(v.supported) === JSON.stringify({ pop: 1, draw: 1, launch: 1, spin: 1 }) && v.active, "verbs: supported {pop, draw, launch, spin} v1, active", v.supported);
   expect(v.poppables.length > 0, "the theme's poppable bubbles registered through ctx.addPoppable", v.poppables.length);
 
   // 1. draw on the ground, clear of the menu band
@@ -204,6 +206,47 @@ try {
   expect(c.launches === 1, "setHidden(false): launching works again", c);
   await tab.mouse.click(bx, by);
   expect(await tab.evaluate(() => window.__probePops) === 1, "setHidden(false): popping works again (via ctx.verbs.pop)");
+
+  // 6. spin: a floating test globe in open sky, 6 m ahead, 40 px in radius on screen
+  await reset();
+  let spinRow = null;
+  for (let y = 40; y <= 140 && !spinRow; y += 10) spinRow = await freeRun(y, 140);
+  if (!spinRow) throw new Error("no free sky for the spinnable");
+  const gx = (spinRow.x0 + spinRow.x1) / 2, gy = spinRow.y;
+  await tab.evaluate(([x, y]) => {
+    const m = window.__menu, cam = m.app.root.findByName("camera"), pc = window.__pc;
+    const c = cam.camera.screenToWorld(x, y, 6, new pc.Vec3()), e = cam.camera.screenToWorld(x + 40, y, 6, new pc.Vec3());
+    const globe = m.context.entity("probe-globe"); globe.setPosition(c);
+    window.__globe = globe; window.__spinReleases = []; window.__spinEvents = 0;
+    window.__spin = m.context.verbs.spin(globe, { radius: c.distance(e), onSpin: () => { window.__spinEvents++; },
+      onRelease: (ev) => window.__spinReleases.push([ev.angularVelocity.x, ev.angularVelocity.y, ev.angularVelocity.z]) });
+  }, [gx, gy]);
+  // The flick goes through Chromium's real input pipeline (CDP Input.dispatchMouseEvent) with each
+  // event's own timestamp 16 ms apart, as a 60 fps mouse would deliver them; a loaded headless
+  // browser hands Playwright's mouse.move over hundreds of ms apart, which is (correctly) no flick.
+  await tab.mouse.move(gx - 20, gy);
+  const cdp = await tab.context().newCDPSession(tab);
+  const t0 = Date.now() / 1000;
+  /** @param {string} type @param {number} x @param {number} k */
+  const mouse = (type, x, k) => cdp.send("Input.dispatchMouseEvent", { type, x, y: gy, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, timestamp: t0 + k * 0.016 });
+  await mouse("mousePressed", gx - 20, 0);
+  const grabbed = await tab.evaluate(() => window.__menu.verbs.spinnables[0].grabbed);
+  for (let k = 1; k <= 6; k++) await mouse("mouseMoved", gx - 20 + k * 7, k);
+  await mouse("mouseReleased", gx + 22, 6.5);
+  await cdp.detach();
+  const rot0 = await tab.evaluate(() => { const q = window.__globe.getRotation(); return [q.x, q.y, q.z, q.w]; });
+  const after = await tab.evaluate(() => ({ releases: window.__spinReleases.slice(), w: window.__menu.verbs.spinnables[0].angularVelocity, events: window.__spinEvents }));
+  await tab.waitForTimeout(400);
+  const later = await tab.evaluate(() => ({ w: window.__menu.verbs.spinnables[0].angularVelocity, q: (() => { const q = window.__globe.getRotation(); return [q.x, q.y, q.z, q.w]; })() }));
+  await tab.screenshot({ path: join(out, "probe-menu-verbs-spin.png") });
+  c = await counts();
+  const w0 = after.releases[0]?.[1] ?? 0;
+  expect(grabbed, "a mouse press on the spinnable grabs it");
+  expect(after.releases.length === 1 && w0 > 0.5 && after.releases[0][0] === 0 && after.releases[0][2] === 0 && after.events > 0,
+    "a rightward flick spins it about +y (axis y); onRelease fires once with that spin", after);
+  expect(Math.abs(later.w[1]) < Math.abs(w0) && later.w[1] > 0, "friction slows it after release", { w0, later: later.w });
+  expect(Math.abs(later.q[1] - rot0[1]) > 1e-3 || Math.abs(later.q[3] - rot0[3]) > 1e-3, "the runtime turns the entity itself", { rot0, later: later.q });
+  expect(c.launches === 0, "the flick (in the sky) launches nothing", c.launches);
   expect(errors.length === 0, "no page errors", errors);
 } catch (e) {
   failed = true;

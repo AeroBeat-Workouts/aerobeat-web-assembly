@@ -1,12 +1,12 @@
 // @ts-check
-// Interactable verbs (src/menu/verbs.js): pop (was ctx.addPoppable), draw and launch, with the
+// Interactable verbs (src/menu/verbs.js): pop (was ctx.addPoppable), draw, launch and spin, with the
 // runtime's rules: menu targets always win, the menu band never reaches a verb, a stroke ends when
 // its pointer enters the band, resting wrists start nothing, and verbs are off while the menu is
 // hidden (setHidden(true): gameplay plays in the same scene).
 // The runtime (runtime.js) turns mouse, touch, webcam wrists and VR rays into the pointers used here.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createVerbs, VERB_VERSIONS, DRAW_DWELL_MS, LAUNCH_HOLD_MS, WRIST_REST_MS } from "../src/menu/verbs.js";
+import { createVerbs, VERB_VERSIONS, DRAW_DWELL_MS, LAUNCH_HOLD_MS, WRIST_REST_MS, SPIN_FLICK_MS } from "../src/menu/verbs.js";
 
 /** The few PlayCanvas Vec3 methods verbs.js uses. */
 class Vec3 {
@@ -16,6 +16,8 @@ class Vec3 {
   /** @param {Vec3} v */
   copy(v) { return this.set(v.x, v.y, v.z); }
   clone() { return new Vec3(this.x, this.y, this.z); }
+  /** @param {Vec3} v */
+  sub(v) { return this.set(this.x - v.x, this.y - v.y, this.z - v.z); }
   /** @param {Vec3} v */
   add(v) { return this.set(this.x + v.x, this.y + v.y, this.z + v.z); }
   /** @param {Vec3} a @param {Vec3} b */
@@ -29,10 +31,27 @@ class Vec3 {
   /** @param {Vec3} a @param {Vec3} b */
   cross(a, b) { return this.set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
 }
-const pc = /** @type {typeof import("playcanvas")} */ (/** @type {unknown} */ ({ Vec3 }));
+/** The few PlayCanvas Quat methods the spin verb uses. */
+class Quat {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  /** @param {Quat} q */
+  copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; }
+  /** @param {Vec3} a unit axis @param {number} deg */
+  setFromAxisAngle(a, deg) { const h = deg * Math.PI / 360, s = Math.sin(h); this.x = a.x * s; this.y = a.y * s; this.z = a.z * s; this.w = Math.cos(h); return this; }
+  /** @param {Quat} a @param {Quat} b */
+  mul2(a, b) {
+    const x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y = a.w * b.y + a.y * b.w + a.z * b.x - a.x * b.z;
+    const z = a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x, w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    this.x = x; this.y = y; this.z = z; this.w = w; return this;
+  }
+}
+const pc = /** @type {typeof import("playcanvas")} */ (/** @type {unknown} */ ({ Vec3, Quat }));
 /** @typedef {import("playcanvas").Entity} Entity */
 /** @param {number} x @param {number} y @param {number} z @returns {Entity} */
-const entity = (x, y, z) => /** @type {Entity} */ (/** @type {unknown} */ ({ enabled: true, getPosition: () => new Vec3(x, y, z) }));
+const entity = (x, y, z) => {
+  const rot = new Quat();
+  return /** @type {Entity} */ (/** @type {unknown} */ ({ enabled: true, getPosition: () => new Vec3(x, y, z), getRotation: () => rot, setRotation: (/** @type {Quat} */ q) => { rot.copy(q); } }));
+};
 
 const EYE = new Vec3(0, 1.6, 0);
 /**
@@ -68,7 +87,7 @@ function setup() {
 
 test("supported is the frozen version map the theme kit reads as clientVerbs", () => {
   const { verbs } = setup();
-  assert.deepEqual({ ...verbs.supported }, { pop: 1, draw: 1, launch: 1 });
+  assert.deepEqual({ ...verbs.supported }, { pop: 1, draw: 1, launch: 1, spin: 1 });
   assert.equal(verbs.supported, VERB_VERSIONS);
   assert.ok(Object.isFrozen(verbs.supported));
 });
@@ -328,4 +347,159 @@ test("disabling or removing a surface ends its stroke; destroy ends everything",
   assert.deepEqual(phases(), ["start", "end", "start", "end"]);
   verbs.destroy();
   assert.deepEqual([verbs.poppables.length, verbs.surfaces.length, verbs.skies.length], [0, 0, 0]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// spin
+// ---------------------------------------------------------------------------------------------
+// A floating globe 3 m ahead at eye height, radius 0.5 m.
+const GLOBE = /** @type {[number, number, number]} */ ([0, 1.6, -3]);
+function spinSetup(/** @type {{axis?: "y" | "free", friction?: number}} */ o = {}) {
+  const s = setup();
+  const globe = entity(...GLOBE);
+  /** @type {{kind: string, w: [number, number, number]}[]} */
+  const events = [];
+  const w3 = (/** @type {{angularVelocity: import("playcanvas").Vec3}} */ e) => /** @type {[number, number, number]} */ ([e.angularVelocity.x, e.angularVelocity.y, e.angularVelocity.z]);
+  const spin = s.verbs.addSpinnable(globe, { radius: 0.5, ...o, onSpin: (e) => events.push({ kind: "spin", w: w3(e) }), onRelease: (e) => events.push({ kind: "release", w: w3(e) }) });
+  const releases = () => events.filter((e) => e.kind === "release");
+  const wy = () => s.verbs.spinnables[0].angularVelocity[1];
+  return { ...s, globe, spin, events, releases, wy };
+}
+/** A pointer at dx metres right of the globe's centre (x: screen px, 100 px per metre). @param {number} dx @param {{inBand?: boolean, onTarget?: boolean, dy?: number}} [o] */
+const globeAt = (dx, { inBand = false, onTarget = false, dy = 0 } = {}) => ptr([dx, 1.6 + dy, -3], { x: 800 + dx * 100, y: 500, inBand, onTarget });
+
+test("spin: a mouse flick sets the angular velocity, the runtime turns the entity, and friction slows it", () => {
+  const { verbs, wait, wy, globe, releases } = spinSetup();
+  verbs.press("p1", globeAt(0));
+  for (const dx of [0.05, 0.1, 0.15, 0.2]) { wait(16); verbs.move("p1", globeAt(dx)); }
+  assert.equal(verbs.spinnables[0].grabbed, true);
+  verbs.release("p1");
+  // dragging the front of the globe to the right (+x, towards the athlete is +z) turns it about +y
+  const w0 = wy();
+  assert.ok(w0 > 1, "a rightward flick on the front spins it about +y: " + w0);
+  assert.deepEqual(verbs.spinnables[0].angularVelocity.slice(0, 1).concat(verbs.spinnables[0].angularVelocity[2]), [0, 0], 'axis "y" keeps only the up component');
+  assert.equal(releases().length, 1);
+  assert.ok(Math.abs(releases()[0].w[1] - w0) < 1e-9, "onRelease gets the flick's spin");
+  verbs.update(0.5);
+  assert.ok(Math.abs(wy() - w0 * Math.exp(-2 * 0.5)) < 1e-9, "default friction 2/s: exp(-2 dt)");
+  const q = /** @type {{y: number, w: number}} */ (/** @type {unknown} */ (globe.getRotation()));
+  assert.ok(q.y > 0 && q.w < 1, "the runtime rotated the entity about +y");
+  for (let i = 0; i < 100; i++) verbs.update(0.1);
+  assert.equal(wy(), 0, "it comes to rest");
+  assert.equal(verbs.click(globeAt(0.2)), false, "the click that ends the grab launches nothing");
+});
+
+test("spin: a press held still before release leaves no spin; onRelease fires once per grab", () => {
+  const { verbs, wait, wy, releases, events } = spinSetup();
+  verbs.press("p1", globeAt(0));
+  wait(16); verbs.move("p1", globeAt(0.1));
+  wait(SPIN_FLICK_MS + 50);
+  verbs.release("p1");
+  verbs.release("p1");
+  assert.equal(wy(), 0, "stopped before letting go: no flick");
+  assert.equal(releases().length, 1, "onRelease once");
+  assert.ok(events.some((e) => e.kind === "spin" && e.w[1] > 0), "onSpin while dragging");
+  verbs.stopAll();
+  assert.equal(releases().length, 1, "nothing left to release");
+});
+
+test("spin: axis free turns about any axis; a menu target or the band over the object does not grab", () => {
+  const { verbs, wait, releases } = spinSetup({ axis: "free" });
+  verbs.press("p1", globeAt(0));
+  for (const dy of [0.05, 0.1, 0.15]) { wait(16); verbs.move("p1", globeAt(0, { dy })); }
+  verbs.release("p1");
+  const [wx] = verbs.spinnables[0].angularVelocity;
+  assert.ok(wx < -1, "an upward flick on the front tips it about -x: " + wx);
+  verbs.press("p2", globeAt(0, { onTarget: true }));
+  verbs.press("p3", globeAt(0, { inBand: true }));
+  assert.equal(verbs.spinnables[0].grabbed, false, "menu targets and the band win");
+  assert.equal(releases().length, 1);
+  assert.throws(() => verbs.addSpinnable(entity(0, 0, 0), { radius: 0 }), /radius > 0/);
+  assert.throws(() => verbs.addSpinnable(entity(0, 0, 0), { radius: 1, axis: /** @type {"y"} */ ("x") }), /axis/);
+});
+
+test("spin: a drag into the menu band lets go; hidden (gameplay) releases the grab and nothing grabs", () => {
+  const { verbs, wait, releases, hide } = spinSetup();
+  verbs.press("p1", globeAt(0));
+  wait(16); verbs.move("p1", globeAt(0.1));
+  wait(16); verbs.move("p1", globeAt(0.2, { inBand: true }));
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length], [false, 1], "the band ends the grab");
+  verbs.release("p1");
+  verbs.press("p2", globeAt(0));
+  wait(16); verbs.move("p2", globeAt(0.1));
+  hide(true);
+  verbs.stopAll();                                    // the runtime does this each frame while hidden
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length], [false, 2], "hidden releases the grab in progress");
+  verbs.press("p3", globeAt(0));
+  assert.equal(verbs.spinnables[0].grabbed, false, "no grab while hidden");
+  assert.equal(verbs.grab("vr", globeAt(0)), false, "no VR grab while hidden");
+  hide(false);
+  verbs.press("p4", globeAt(0));
+  assert.equal(verbs.spinnables[0].grabbed, true, "back on");
+});
+
+test("spin: a webcam wrist swiping across the object spins it by the swipe velocity", () => {
+  const { verbs, wait, wy, releases } = spinSetup();
+  verbs.wrists([globeAt(-1.5), null]);                          // well left of the globe
+  for (const dx of [-0.9, -0.4, 0, 0.4]) { wait(33); verbs.wrists([globeAt(dx), null]); }
+  assert.equal(verbs.spinnables[0].grabbed, true, "the swipe holds it while crossing");
+  wait(33); verbs.wrists([globeAt(0.9), null]);                   // off the other side
+  assert.equal(releases().length, 1);
+  assert.ok(wy() > 1, "a rightward swipe spins it about +y: " + wy());
+  const slow = wy();
+  verbs.update(0.1);
+  assert.ok(wy() < slow, "and it slows with friction");
+});
+
+test("spin: resting wrists never spin it (appears over it, rests on it, or both wrists on it)", () => {
+  const { verbs, wait, releases } = spinSetup();
+  // appears already over it: nothing until it leaves once
+  for (let ms = 0; ms < 1000; ms += 100) { verbs.wrists([globeAt(0), null]); wait(100); verbs.wrists([globeAt(0.1), null]); wait(100); }
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length], [false, 0], "a wrist that appears on it must leave first");
+  verbs.wrists([globeAt(1.5), null]); wait(33);
+  verbs.wrists([globeAt(0), null]);
+  assert.equal(verbs.spinnables[0].grabbed, true, "after leaving once it can swipe");
+  // resting on it lets go, and it must leave before spinning again
+  for (let ms = 0; ms <= WRIST_REST_MS; ms += 100) { wait(100); verbs.wrists([globeAt(0), null]); }
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length], [false, 1], "resting lets go");
+  for (let ms = 0; ms < 500; ms += 100) { wait(100); verbs.wrists([globeAt(0.2), null]); }
+  assert.equal(verbs.spinnables[0].grabbed, false, "still resting: no new grab");
+  // both wrists on it start nothing
+  verbs.wrists([null, null]);
+  verbs.wrists([globeAt(-1.5), globeAt(1.5)]);
+  for (let ms = 0; ms < 500; ms += 100) { wait(100); verbs.wrists([globeAt(-0.1), globeAt(0.1)]); }
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length], [false, 1], "both wrists on it: no grab");
+});
+
+test("spin: VR squeeze grabs (trigger does not), the moving ray spins it, letting go keeps the flick", () => {
+  const { verbs, wait, wy, releases, launches } = spinSetup();
+  const right = {};
+  verbs.press(right, globeAt(0), { launch: true });             // trigger on the globe
+  assert.deepEqual([verbs.spinnables[0].grabbed, launches.length], [false, 0], "trigger neither grabs nor launches through it");
+  verbs.release(right);
+  const grip = { source: right, squeeze: true };
+  assert.equal(verbs.grab(grip, globeAt(0)), true, "squeeze on the globe grabs it");
+  assert.equal(verbs.grab({}, globeAt(0)), false, "one hold at a time");
+  for (const dx of [-0.05, -0.1, -0.15]) { wait(11); verbs.move(grip, globeAt(dx)); }
+  verbs.release(grip);
+  assert.ok(wy() < -1, "a leftward throw spins it about -y: " + wy());
+  assert.equal(releases().length, 1);
+  assert.equal(verbs.grab(grip, ptr([5, 1.6, -3])), false, "a squeeze off the object grabs nothing");
+  const ahead = globeAt(0);
+  assert.ok(Math.abs(/** @type {number} */ (verbs.nearestOnRay(ahead.o, ahead.d)) - 2.5) < 1e-9, "nearestOnRay includes spinnables");
+  assert.ok(Math.abs(/** @type {number} */ (verbs.spinnableOnRay(ahead.o, ahead.d)?.t) - 2.5) < 1e-9);
+});
+
+test("spin: disabling or removing it lets go and stops it; destroy forgets it", () => {
+  const { verbs, wait, spin, releases, wy } = spinSetup();
+  verbs.press("p1", globeAt(0));
+  wait(16); verbs.move("p1", globeAt(0.1));
+  spin.enabled = false;
+  assert.deepEqual([verbs.spinnables[0].grabbed, releases().length, wy()], [false, 1, 0]);
+  verbs.press("p2", globeAt(0));
+  assert.equal(verbs.spinnables[0].grabbed, false, "disabled: no grab");
+  spin.enabled = true;
+  spin.remove();
+  assert.equal(verbs.spinnables.length, 0);
+  verbs.destroy();
 });
