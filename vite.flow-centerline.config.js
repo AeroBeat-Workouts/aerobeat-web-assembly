@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
+import { gameLinkedDependencies } from "./scripts/game-linked-dependencies.js";
 
 const root = new URL("./", import.meta.url);
 const rootPath = realpathSync(fileURLToPath(root));
@@ -15,8 +16,9 @@ const assemblyPackage = JSON.parse(readFileSync(new URL("package.json", root), "
 if (assemblyPackage.name !== "@aerobeat/web-assembly" || !/^0\.0\.(?:12[8-9]|1[3-9]\d|[2-9]\d\d|\d{4,})$/u.test(assemblyPackage.version)) {
   throw new Error("Flow tester requires a current assembly package version (at least 0.0.128)");
 }
-const linked = Object.entries(assemblyPackage.dependencies).filter(([, spec]) => typeof spec === "string" && spec.startsWith("file:"));
-if (linked.length !== Object.keys(assemblyPackage.dependencies).length || linked.length !== 14) throw new Error("Flow tester linked dependency inventory drifted");
+const gameDependencies = gameLinkedDependencies(assemblyPackage.dependencies);
+const linked = gameDependencies.filter(([, spec]) => typeof spec === "string" && spec.startsWith("file:"));
+if (linked.length !== gameDependencies.length || linked.length !== 14) throw new Error("Flow tester linked dependency inventory drifted");
 const packages = linked.map(([name, spec]) => {
   const sibling = new URL(`${spec.slice(5).replace(/\/$/u, "")}/`, root);
   const path = realpathSync(fileURLToPath(sibling));

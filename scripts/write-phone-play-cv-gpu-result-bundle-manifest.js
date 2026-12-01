@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gameLinkedDependencies } from "./game-linked-dependencies.js";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const outputName = "dist-phone-play-cv-gpu-result";
@@ -68,7 +69,7 @@ function run() {
       !config.includes('"Referrer-Policy": "no-referrer"')) fail("expected isolated build config or response policy missing");
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   if (pkg.name !== "@aerobeat/web-assembly" || typeof pkg.version !== "string") fail("unexpected assembly package");
-  const linked = Object.entries(pkg.dependencies ?? {});
+  const linked = gameLinkedDependencies(pkg.dependencies);
   if (linked.length !== 14 || linked.some(([name, spec]) => !name.startsWith("@aerobeat/web-") || spec !== `file:../aerobeat-${name.slice("@aerobeat/".length)}`)) fail("unexpected linked dependency inventory");
   const packages = [[pkg.name, root], ...linked.map(([name, spec]) => {
     const expected = realpathSync(path.resolve(root, "..", `aerobeat-${name.slice("@aerobeat/".length)}`));

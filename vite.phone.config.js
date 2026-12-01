@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gameLinkedDependencies } from "./scripts/game-linked-dependencies.js";
 
 const root=new URL("./",import.meta.url);
 const revision=execFileSync("git",["-C",fileURLToPath(root),"rev-parse","HEAD"],{encoding:"utf8"}).trim();
@@ -15,7 +16,7 @@ if(!["native","disabled"].includes(shadowMode))throw new Error("Unknown diagnost
 const expectedShadowLight=`castShadows:${shadowMode==="native"?"true":"false"},shadowType:pc.SHADOW_PCF3_32F`;
 if(!rendererFacadeSource.includes(expectedShadowLight))throw new Error(`Diagnostic renderer does not match declared ${shadowMode} shadow mode`);
 const manifest=JSON.parse(readFileSync(new URL("package.json",root),"utf8"));
-const localPackages=Object.entries(manifest.dependencies).filter(([,spec])=>spec.startsWith("file:"));
+const localPackages=gameLinkedDependencies(manifest.dependencies).filter(([,spec])=>spec.startsWith("file:"));
 const allowed=[fileURLToPath(root),...localPackages.map(([,spec])=>realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`,root))))];
 // Linked packages have their own import roots. The explicit aliases are diagnostic
 // only; the production configuration retains its strict dependency provenance.

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gameLinkedDependencies } from "./game-linked-dependencies.js";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const defaultOut = path.join(root, "dist-friend-game");
@@ -68,7 +69,7 @@ function main() {
   out = outputDirectory(process.argv.slice(2));
   const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   if (pkg.name !== "@aerobeat/web-assembly" || typeof pkg.version !== "string") fail("unexpected assembly package");
-  const linked = Object.entries(pkg.dependencies ?? {});
+  const linked = gameLinkedDependencies(pkg.dependencies);
   if (linked.length !== 14) fail("fourteen linked packages required");
   const packages = [[pkg.name, root], ...linked.map(([name, spec]) => {
     const sibling = `aerobeat-${name.slice("@aerobeat/".length)}`;

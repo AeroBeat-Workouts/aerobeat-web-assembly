@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gameLinkedDependencies } from "./scripts/game-linked-dependencies.js";
 
 const root = new URL("./", import.meta.url);
 const rootPath = realpathSync(fileURLToPath(root));
@@ -11,7 +12,7 @@ const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 if (pkg.name !== "@aerobeat/web-assembly") throw new Error("CV marker assembly package mismatch");
-const linked = Object.entries(pkg.dependencies ?? {});
+const linked = gameLinkedDependencies(pkg.dependencies);
 if (linked.length !== 14) throw new Error("CV marker baseline requires exactly fourteen linked repositories");
 const packages = linked.map(([name, spec]) => {
   const siblingName = `aerobeat-${name.slice("@aerobeat/".length)}`;

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gameLinkedDependencies } from "./game-linked-dependencies.js";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const outputName = "dist-flow-centerline-phone";
@@ -53,7 +54,7 @@ function run() {
   if (!config.includes('outDir: "dist-flow-centerline-phone"') || !config.includes('flow-centerline-test.html') || !config.includes('const stamp = `FLOW-CENTERLINE-EXPERIMENTAL-')) fail("expected isolated build config missing");
   const pkg = jsonFile(path.join(root, "package.json"));
   if (pkg.name !== "@aerobeat/web-assembly" || !/^0\.0\.(?:12[8-9]|1[3-9]\d|[2-9]\d\d|\d{4,})$/u.test(pkg.version)) fail("unexpected assembly package/version");
-  const linked = Object.entries(pkg.dependencies ?? {});
+  const linked = gameLinkedDependencies(pkg.dependencies);
   if (linked.length !== 14 || linked.some(([name, spec]) => !name.startsWith("@aerobeat/web-") || spec !== `file:../aerobeat-${name.slice("@aerobeat/".length)}`)) fail("unexpected linked dependency inventory");
   const packages = [[pkg.name, root], ...linked.map(([name, spec]) => {
     const expected = realpathSync(path.resolve(root, spec.slice(5)));
