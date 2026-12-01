@@ -64,6 +64,12 @@ Live rows: `acceptance_tracker` in this Lead's session (keys `shell-build`, `rea
 - Review build: `scripts/build-integration-review.sh` → `design/integration/` (git-ignored); `design/publish-integration.sh` publishes only `/review/integration/` (`062d785`).
 - Smoke (local build, public CSP): home shows the four live playlists; rec-1 → preview → Play imports "In The End" through the game and starts Play; Menu → results place.
 
+- E2E `scripts/e2e-integration.mjs` (`npm run test:e2e-integration`; worker commits `53cac1b`, `d4abf6c`, `456c3a7`, then `c9404fa`, `d8ade8b`): 8 journeys on the built page with the public CSP and live BeatSaver: home, flat-play (mouse), flat-test, touch, settings-theme, library, vr (IWER Quest 3: one session menu → song → "B / Y: menu" → results in VR → Exit VR), webcam (fake camera, production CV, two-wrist hold; menu camera stops on Play). Local run at `d8ade8b`: 80/80 PASS.
+- Goldens: 8 candidates in `design/integration-goldens/` (manifest), all under 5% (home-frutiger-aero recaptured once the build consumed the theme at its pin). Awaiting Derrick.
+- Fixes found by the E2E (host only): VR run no longer ends on the hosted hand-back; Library refreshes on content changes; the Menu button records the current run; library songs replay from the library; Menu button moved top-centre, clear of the game's controls.
+- Themes are built from their release pins (`git archive` snapshot), so another Lead's uncommitted theme edits never leak into the review build.
+- Known gaps: helvetica-aqua clips the "Play again" sub-label (theme art); the game's own DOM controls (drawer, transport bar) still show during flat play; one song per run (no playlist advance yet); flat play needs the webcam T-pose as before.
+
 ## Resume point
 
-E2E `scripts/e2e-integration.mjs` + goldens in progress (worker). Then publish request, published E2E, docs.
+Waiting for publish of `design/integration/` (built from `d8ade8b`) via `design/publish-integration.sh`; then `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`.
