@@ -64,7 +64,8 @@ const IWER_INIT = iwer + `
 ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();`;
 
 async function newPage({ xr = false, camera = false } = {}) {
-  const ctx = await browser.newContext({ viewport: VIEW });
+  // Reduced motion (a real user setting both themes honour) stills ambient drift (bubbles, bob), so goldens compare the design, not the animation phase.
+  const ctx = await browser.newContext({ viewport: VIEW, reducedMotion: 'reduce' });
   if (camera) await ctx.grantPermissions(['camera'], { origin: new URL(BASE).origin });
   if (xr) await ctx.addInitScript({ content: IWER_INIT });
   const p = await ctx.newPage();
@@ -183,6 +184,28 @@ async function enterVr(p, label) {
   await head(p, 1.6, 0, 0);
   await p.waitForTimeout(600);
 }
+// Ambient bubble pop (runtime ctx.addPoppable): a real click on a bubble clear of every target.
+async function popOne(p, label) {
+  const r = await p.evaluate(() => {
+    const m = window.__menu, cam = m.context.camera.camera, rects = Object.values(m.hands.targetsOnScreen());
+    const W = innerWidth, H = innerHeight;
+    let best = null;
+    m.poppables.forEach((b, i) => {
+      if (!b.enabled || !b.entity.enabled) return;
+      const c = cam.worldToScreen(b.entity.getPosition());
+      if (c.z <= 0 || c.x < 30 || c.y < 30 || c.x > W - 30 || c.y > H - 30) return;
+      if (rects.some((q) => c.x > q.left - 40 && c.x < q.right + 40 && c.y > q.top - 40 && c.y < q.bottom + 40)) return;
+      if (!best) best = { i, x: c.x, y: c.y };
+    });
+    return { n: m.poppables.length, best, screen: m.screen.id };
+  });
+  if (!ok(r.n > 0 && r.best, `${label}: poppable bubbles registered and one is clear of the menu`, `${r.n} poppables`)) return;
+  await p.mouse.click(r.best.x, r.best.y);
+  await p.waitForTimeout(150);
+  const after = await p.evaluate((i) => ({ enabled: window.__menu.poppables[i].enabled, screen: window.__menu.screen.id }), r.best.i);
+  ok(!after.enabled && after.screen === r.screen, `${label}: a real click pops the bubble without selecting a target`, JSON.stringify({ at: [Math.round(r.best.x), Math.round(r.best.y)], ...after }));
+  await p.mouse.move(1, 1);
+}
 // The in-VR "Exit VR" control (shared runtime, every theme): aim the controller at it and hold the
 // trigger; VR ends and the flat design view returns.
 async function exitVrInVr(p, label) {
@@ -260,6 +283,7 @@ const AQUA = page('theme-demo/aqua-360/index.html');
   ok(await ready(p), 'aqua flat: menu ready');
   await rest(p); await settle(p);
   await golden(p, 'aqua-flat-home', AQUA);
+  await popOne(p, 'aqua flat');
   const [x, y] = centre((await rects(p))['rec-1']);
   await p.mouse.move(x, y, { steps: 5 });
   await p.waitForTimeout(200);
@@ -320,12 +344,10 @@ const AERO = page('theme-demo/aero-360/index.html');
   const { ctx, p, errors } = await newPage({ xr: true });
   await p.goto(AERO, { waitUntil: 'load' });
   ok(await ready(p), 'aero: menu ready (IWER Quest 3 injected)');
-  // The terrarium splat is off on software rendering (llvmpipe) and loads on a real GPU.
-  await until(p, () => window.__splat && window.__splat.state !== 'loading', null, 60000);
-  const splat = await p.evaluate(() => window.__splat && { ...window.__splat });
-  ok(splat && splat.state !== 'failed' && splat.state !== 'loading', 'aero: terrarium splat ready or off (not failed)', JSON.stringify(splat));
+  ok(await p.evaluate(() => window.__menu.theme.themeVersion >= '0.2.0'), 'aero: frosted glass panel theme (0.2.0+)', await p.evaluate(() => window.__menu.theme.themeVersion));
   await rest(p); await settle(p, 1500);
   await golden(p, 'aero-flat-home', AERO);
+  await popOne(p, 'aero flat');
   await enterVr(p, 'aero VR');
   await golden(p, 'aero-vr-north', AERO);
   for (const [name, yaw, want] of [['north', 0, (f) => f[2] < -0.9], ['east', -90, (f) => f[0] > 0.9], ['south', 180, (f) => f[2] > 0.9], ['west', 90, (f) => f[0] < -0.9]]) {

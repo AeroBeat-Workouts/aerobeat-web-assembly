@@ -5,10 +5,10 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/index.html",
       "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
       },
-      "date": "2026-11-30T20:31:41.567Z",
+      "date": "2026-12-01T00:07:51.351Z",
       "status": "candidate"
     },
     {
@@ -16,54 +16,10 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/index.html",
       "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
       },
-      "date": "2026-11-30T20:31:45.605Z",
-      "status": "candidate"
-    },
-    {
-      "state": "aero-flat-home",
-      "viewport": "1600x1000",
-      "url": "https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html",
-      "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
-      },
-      "date": "2026-11-30T20:32:05.875Z",
-      "status": "candidate"
-    },
-    {
-      "state": "aero-vr-north",
-      "viewport": "1600x1000",
-      "url": "https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html",
-      "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
-      },
-      "date": "2026-11-30T20:32:07.151Z",
-      "status": "candidate"
-    },
-    {
-      "state": "picker-helvetica-aqua",
-      "viewport": "1600x1000",
-      "url": "https://www.aerobeat-workouts.com/review/theme-demo/index.html",
-      "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
-      },
-      "date": "2026-11-30T20:32:22.855Z",
-      "status": "candidate"
-    },
-    {
-      "state": "picker-frutiger-aero",
-      "viewport": "1600x1000",
-      "url": "https://www.aerobeat-workouts.com/review/theme-demo/index.html",
-      "build": {
-        "aerobeat-web-assembly": "6f21b33",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
-      },
-      "date": "2026-11-30T20:32:28.051Z",
+      "date": "2026-12-01T00:07:55.231Z",
       "status": "candidate"
     },
     {
@@ -71,10 +27,10 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/index.html",
       "build": {
-        "aerobeat-web-assembly": "9907a5d",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
       },
-      "date": "2026-11-30T20:43:47.703Z",
+      "date": "2026-12-01T00:08:00.062Z",
       "status": "candidate"
     },
     {
@@ -82,13 +38,58 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/index.html",
       "build": {
-        "aerobeat-web-assembly": "9907a5d",
-        "aerobeat-theme-helvetica-aqua": "85a5e30"
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
       },
-      "date": "2026-11-30T20:43:49.972Z",
+      "date": "2026-12-01T00:08:01.281Z",
+      "status": "candidate"
+    },
+    {
+      "state": "aero-flat-home",
+      "viewport": "1600x1000",
+      "url": "https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html",
+      "build": {
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
+      },
+      "date": "2026-12-01T00:08:12.086Z",
+      "status": "candidate"
+    },
+    {
+      "state": "aero-vr-north",
+      "viewport": "1600x1000",
+      "url": "https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html",
+      "build": {
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
+      },
+      "date": "2026-12-01T00:08:13.769Z",
+      "status": "candidate"
+    },
+    {
+      "state": "picker-helvetica-aqua",
+      "viewport": "1600x1000",
+      "url": "https://www.aerobeat-workouts.com/review/theme-demo/index.html",
+      "build": {
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
+      },
+      "date": "2026-12-01T00:08:27.688Z",
+      "status": "candidate"
+    },
+    {
+      "state": "picker-frutiger-aero",
+      "viewport": "1600x1000",
+      "url": "https://www.aerobeat-workouts.com/review/theme-demo/index.html",
+      "build": {
+        "aerobeat-web-assembly": "3d60996",
+        "aerobeat-theme-helvetica-aqua": "1293147"
+      },
+      "date": "2026-12-01T00:08:31.570Z",
       "status": "candidate"
     }
   ],
   "renderer": "Chromium llvmpipe (software; the e2e runs inside the agent sandbox). Rerun review-e2e.mjs the same way to compare.",
-  "tolerance": "5% of pixels with any RGB channel more than 40/255 off"
+  "tolerance": "5% of pixels with any RGB channel more than 40/255 off",
+  "capture": "reducedMotion: reduce (ambient drift stilled)"
 }

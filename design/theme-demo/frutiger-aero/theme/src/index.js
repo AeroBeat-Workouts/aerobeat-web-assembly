@@ -285,8 +285,7 @@ function spawnDroplets(ctx, b) {
     if (++k >= n) break;
   }
 }
-/** Design-frame rectangles of the panels on screen now (to keep front bubbles off them, and to stop
- * a click on a panel popping a bubble behind it). */
+/** Design-frame rectangles of the panels on screen now (front bubbles fade while over one). */
 function panelRects() {
   const out = [];
   for (const o of S.panels) if (o.visible && o.show > 0.3) {
@@ -319,17 +318,18 @@ function updateBubbles(ctx, frameDt, step = 0) {
     face(ctx, b.e);
     const s = b.R * 2 * 1.12 * (b.popT >= POP.tear ? 1.03 : 1);
     b.e.setLocalScale(s, s, 1);
-    // behind a panel: drawn under the glass (and shown through it by FS_PANEL), and not poppable
-    // there, so a click on the panel never pops it; in front: fades away while it would cover one
+    // behind a panel: drawn under the glass (and shown through it by FS_PANEL); in front: fades
+    // away while it would cover one
     let over = false;
-    if (!b.around) {
+    if (b.front) {
       const q = toDesign(ctx, b.e.getPosition()), r = b.R / ctx.pxAt(b.depth);
       over = Boolean(q) && rects.some(([l, tp, rt, bt]) => q[0] > l - r && q[0] < rt + r && q[1] > tp - r && q[1] < bt + r);
     }
     b.cover = b.front ? clamp01(b.cover + (over ? 1 : -1) * dt * 4) : 0;
     const alpha = b.fade * (1 - b.cover);
     b.m.setParameter('uAlpha', alpha);
-    if (b.handle && b.popT < 0) b.handle.enabled = b.alive && b.fade > 0.5 && !(over && (!b.front || b.cover > 0.5));
+    // poppable whenever it is visible (the runtime ignores clicks and wrists on a menu target itself)
+    if (b.handle && b.popT < 0) b.handle.enabled = b.alive && alpha > 0.5;
     if (i < NB) bubArr.set(b.alive && b.popT < 0 ? [b.x, b.y, b.z, b.R * b.fade] : [0, 0, 0, 0], i * 4);
   }
   S.uBub.setValue(bubArr);

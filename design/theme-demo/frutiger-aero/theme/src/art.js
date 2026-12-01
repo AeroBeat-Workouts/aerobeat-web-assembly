@@ -169,7 +169,8 @@ export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = 
       tl.forEach((l, i) => p.text(l, 252, 72 + i * 44, { size: 40 }));
       let y = 72 + tl.length * 44 - 2;
       if (owner) { p.text('by ' + owner, 252, y, { size: 20, weight: 600, max: W - 280 }); y += 34; }
-      lines.forEach((l, i) => { lineAt(l, 252, y, i, 'left'); y += 36; });
+      // the owner line is drawn once (a preview's info lines may repeat it)
+      lines.forEach((l, i) => { if (owner && l === 'by ' + owner) return; lineAt(l, 252, y, i, 'left'); y += 36; });
       p.text('UP NEXT', 32, 268, { size: 17, weight: 700 });
       songs.slice(0, 3).forEach((s, i) => {
         const y0 = 282 + i * 56;
