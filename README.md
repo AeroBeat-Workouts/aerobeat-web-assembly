@@ -2,6 +2,16 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Menu integration build (branch `menu-integration`)
+
+This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
+
+- Entry: `integration.html` + `src/integration/app.js`. The menu is drawn over `<aero-game>` and built with the game's PlayCanvas, so VR is one app and one XR session.
+- Content: `src/integration/catalog.js` loads a curated playlist list live from BeatSaver. Play and Test import the song through the game. Results come back as a menu place. Library lists the game's downloaded songs. More → Settings switches the theme.
+- Themes: `@aerobeat/theme-helvetica-aqua` and `@aerobeat/theme-frutiger-aero` are `file:` dependencies, pinned in `scripts/release-fingerprint.js`. The build uses each pinned commit (`git archive` into `.tmp/theme-snapshots/`). The game builds still link exactly their fourteen `web-*` packages (`scripts/game-linked-dependencies.js`).
+- Build: `npx vite build --config vite.integration.config.js` (output `dist-integration/`, relative base). For the review copy, run `scripts/build-integration-review.sh` (writes `design/integration/`). Publish with `design/publish-integration.sh`, which touches only https://www.aerobeat-workouts.com/review/integration/.
+- E2E: `npm run test:e2e-integration` runs the local build with the public CSP. Pass the URL to test the published copy: `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`. Journeys: home, flat-play, flat-test, touch, settings-theme, library, vr (IWER), webcam (fake camera). Candidate goldens are in `design/integration-goldens/`.
+
 ## Public 0.0.158 — circular bomb-core collision
 
 Bomb contact now targets the circular0.22WU central body of the canonical bomb,

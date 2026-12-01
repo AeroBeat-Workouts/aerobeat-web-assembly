@@ -70,6 +70,9 @@ Live rows: `acceptance_tracker` in this Lead's session (keys `shell-build`, `rea
 - Themes are built from their release pins (`git archive` snapshot), so another Lead's uncommitted theme edits never leak into the review build.
 - Known gaps: helvetica-aqua clips the "Play again" sub-label (theme art); the game's own DOM controls (drawer, transport bar) still show during flat play; one song per run (no playlist advance yet); flat play needs the webcam T-pose as before.
 
+- Published 2026-12-01 by the bsgen Lead: https://www.aerobeat-workouts.com/review/integration/ (build `d8ade8b`). Published E2E: 80/80 PASS, goldens 0.05–0.33% (`design/integration-goldens/runs/public-d8ade8b/`). An earlier run failed once in settings-theme: after a reload in frutiger-aero, More left home targets on screen. The retry passed. Filed as Bead `jysz` for the menu runtime owner, with the screenshot.
+- E2E hardening: the webcam step waits for 30 poses (Pico was heavily loaded and CV ran at about 1 pose/s). The game-test note mask now covers the whole play area.
+
 ## Resume point
 
-Waiting for publish of `design/integration/` (built from `d8ade8b`) via `design/publish-integration.sh`; then `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`.
+Slice 1 complete. Next: Derrick reviews the published build and the 8 golden candidates. Follow-ups: the game's own DOM controls during flat play, playlist advance (next song), API-backed playlists (playlist reviewer Lead), helvetica-aqua "Play again" label clipping, bumping the theme pins when the themes Lead commits, Bead `jysz`.
