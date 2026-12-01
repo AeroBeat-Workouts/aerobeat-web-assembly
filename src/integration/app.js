@@ -156,7 +156,9 @@ async function playDownloaded(data, xr) {
 /** @param {Event} event */
 function onGameEvent(event) {
   const detail = /** @type {CustomEvent<Record<string, any>>} */ (event).detail;
-  if (detail?.type === "library_changed" || detail?.type === "import_changed") refreshLibraryPlace();
+  // The game updates libraryView after its last import_changed without a library_changed event, so
+  // content_changed (the imported song selected) refreshes too, and so does every return to the menu.
+  if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
   if (detail?.type !== "session_changed" || state.mode !== "game" || !state.run) return;
   const session = detail.payload?.snapshot?.session;
   if (session?.state === "completed" || session?.state === "stopped") finishRun(detail.payload.snapshot, session.state);
@@ -204,6 +206,7 @@ function backToMenu() {
   state.mode = "menu"; state.run = null;
   showGame(false);
   menu.setHidden(false);
+  refreshLibraryPlace();
   if (state.lastResult && run) void showResults(); 
 }
 

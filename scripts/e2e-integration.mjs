@@ -398,6 +398,8 @@ async function settingsTheme(J) {
 
 async function library(J) {
   await openPage(J);
+  // Record what the host puts on the Library place (the menu draws it; its items are what selection passes on).
+  await J.ev(() => { const w = /** @type {any} */ (window), m = w.__integration.menu, set = m.setPlace.bind(m); w.__places = {}; m.setPlace = (id, spec) => { w.__places[id] = spec; return set(id, spec); }; });
   await press(J, 'library');
   must(`${J.j} 2 Library opens`, await waitScreen(J, 'library'), JSON.stringify(await screenOf(J)));
   const empty = await J.ev(() => (/** @type {any} */ (window)).__integration.game.libraryView.songs?.length ?? 0);
@@ -411,8 +413,8 @@ async function library(J) {
   await J.sleep(600);   // refreshLibraryPlace debounce
   await press(J, 'library');
   must(`${J.j} 4 Library opens again`, await waitScreen(J, 'library'), JSON.stringify(await screenOf(J)));
-  const lib = await J.ev(() => { const g = (/** @type {any} */ (window)).__integration.game, m = (/** @type {any} */ (window)).__integration.menu; return { songs: (g.libraryView.songs ?? []).map((s) => s.songName), bubbles: m.targets.filter((o) => o.visible && o.name.startsWith('bubble-')).map((o) => o.name) }; });
-  must(`${J.j} 4a Library lists the downloaded song`, lib.songs.length === 1 && lib.bubbles.length === 1, JSON.stringify({ ...lib, expected: map.song }));
+  const lib = await J.ev(() => { const w = /** @type {any} */ (window), g = w.__integration.game, m = w.__integration.menu, place = w.__places.library; return { songs: (g.libraryView.songs ?? []).map((s) => s.songName), place: place && { lines: place.lines, items: place.items.map((it) => ({ title: it.title, collectionId: Boolean(it.collectionId) })) }, bubbles: m.targets.filter((o) => o.visible && o.name.startsWith('bubble-')).map((o) => o.name) }; });
+  must(`${J.j} 4a Library lists the downloaded song`, lib.songs.length === 1 && lib.place?.items.length === 1 && lib.place.items[0].title === lib.songs[0] && lib.place.items[0].collectionId && lib.bubbles.length === 1, JSON.stringify({ ...lib, expected: map.song }));
   await press(J, 'bubble-1');
   const run = await waitForRun(J, 'play', '5 selecting the downloaded song plays it');
   must(`${J.j} 5a the run comes from the library`, run.run?.playlist === 'Library' && run.run?.song === lib.songs[0], JSON.stringify(run.run));
