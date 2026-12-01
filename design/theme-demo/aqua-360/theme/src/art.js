@@ -1,5 +1,5 @@
 // Content drawings (canvas 2D), copied unchanged from the comp: every piece of art and
-// text sits on a white mat with an ink hairline; type is TeX Gyre Heros.
+// text sits on a white mat with an ink hairline; type is Aqua Sans (TeX Gyre Heros).
 import { C, FONT } from './palette.js';
 
 export function makeCanvas(w, h, draw, S = 2) {

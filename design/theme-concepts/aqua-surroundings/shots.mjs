@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');                     // aerobeat-web-assembly/design
 const outDir = join(here, 'shots');
 mkdirSync(outDir, { recursive: true });
-const iwer = readFileSync('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-helvetica-aqua/node_modules/iwer/build/iwer.min.js', 'utf8');
+const iwer = readFileSync('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-frutiger-aqua/node_modules/iwer/build/iwer.min.js', 'utf8');
 const concepts = process.argv.slice(2).length ? process.argv.slice(2) : ['a', 'b', 'c', 'd'];
 
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg',

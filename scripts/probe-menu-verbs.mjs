@@ -1,5 +1,5 @@
 // Browser probe for the menu runtime's interactable verbs (src/menu/verbs.js through runtime.js).
-// It serves a page that runs THIS checkout's src/menu with the helvetica-aqua theme (sibling repo),
+// It serves a page that runs THIS checkout's src/menu with the frutiger-aqua theme (sibling repo),
 // registers a draw surface on the ground and a sky launch through ctx.verbs (as a theme would), and
 // drives it with the real mouse:
 //   1. press and drag on the ground draws one stroke (start, moves, end); its click launches nothing.
@@ -19,7 +19,7 @@ import { chromium } from "playwright";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(repo, "..");
 const self = basename(repo);
-const theme = "aerobeat-theme-helvetica-aqua";
+const theme = "aerobeat-theme-frutiger-aqua";
 const out = join(repo, ".tmp");
 mkdirSync(out, { recursive: true });
 

@@ -34,7 +34,7 @@ The runtime is AeroBeat product composition: screen flow, input policy and conte
 ```js
 import * as pc from 'playcanvas';                       // 2.21.x
 import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
-import theme from '@aerobeat/theme-helvetica-aqua';
+import theme from '@aerobeat/theme-frutiger-aqua';
 const menu = await createMenu({ pc, canvas, theme, content, coverUrl, onPlay });
 menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more' | <place id> | 'hidden', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
@@ -156,8 +156,8 @@ This maps the whole camera picture onto the screen, like the attract-flow protot
 
 ```js
 import { createMenu, createThemeRegistry, createThemeSwitcher } from '@aerobeat/web-assembly/menu';
-const registry = createThemeRegistry({ defaultId: 'helvetica-aqua' });   // remembers the choice in localStorage
-registry.register(helveticaAqua);    // throws, listing every problem, if the theme fails the contract
+const registry = createThemeRegistry({ defaultId: 'frutiger-aqua' });   // remembers the choice in localStorage
+registry.register(frutigerAqua);    // throws, listing every problem, if the theme fails the contract
 registry.register(frutigerAero);
 registry.list();                     // [{ id, name, themeVersion, typeface, palette }, ...] for a picker
 registry.current();                  // the stored choice, or the default if it is unknown or invalid
@@ -178,7 +178,7 @@ The stored id is only a hint: an id that is not registered, or a theme that no l
 
 # How to create an AeroBeat menu theme
 
-This is the one guide for theme authors. The two existing themes are working examples: `aerobeat-theme-helvetica-aqua` (few assets, the simplest to copy) and `aerobeat-theme-frutiger-aero` (procedural scenery, ambient life, shaders built from the camera).
+This is the one guide for theme authors. The two existing themes are working examples: `aerobeat-theme-frutiger-aqua` (few assets, the simplest to copy) and `aerobeat-theme-frutiger-aero` (procedural scenery, ambient life, shaders built from the camera).
 
 ## What a theme is
 
@@ -214,7 +214,7 @@ Each target visual has:
 
 ## Environments
 
-**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it would float in front of the ground. Either draw such contact effects only when `ctx.xr` is false (frutiger-aero), or, while `ctx.xr` is true, scale the target root by `1 / scale` about `ctx.cameraPosition`: it then stands on the real ground at the same angular size, and the runtime's hit areas still match because they are measured from the design eye (helvetica-aqua does this, see its `applyMode`). Scale any physics by the target's world size. Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
+**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it would float in front of the ground. Either draw such contact effects only when `ctx.xr` is false (frutiger-aero), or, while `ctx.xr` is true, scale the target root by `1 / scale` about `ctx.cameraPosition`: it then stands on the real ground at the same angular size, and the runtime's hit areas still match because they are measured from the design eye (frutiger-aqua does this, see its `applyMode`). Scale any physics by the target's world size. Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (frutiger-aqua shows an underwater tint).
 
 A theme is a place. The athlete stands fixed at the origin, facing north: forward is -Z, up is +Y, east is +X (`menuWorldAxes`), and the design camera is at (0, `view.eyeHeight`, 0). A very wide or tall screen sees far to the sides and above and below, and a VR viewer turns all the way round, so the place must make sense in every direction.
 
@@ -223,9 +223,9 @@ Build it in layers by distance:
 1. **Sky and far world** (`environment.sky`), drawn first, behind everything, centred on the viewer so it is infinitely far away. Pick one:
    - `{ kind: 'equirect', url }`: a 2:1 equirectangular panorama. Its centre column faces north and east is to the right.
    - `{ kind: 'cubemap', urls }`: six images in the order +X, -X, +Y, -Y, +Z, -Z.
-   - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (helvetica-aqua draws its whole sea this way).
+   - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (frutiger-aqua draws its whole sea this way).
    - Far scenery (mountains, skylines) can be baked into the panorama or put on cards on rings at compass bearings.
-2. **Near geometry** (`environment.build(ctx)`): ground, water's edge, grass and props as real meshes in world space, created with `ctx.entity`/`ctx.addRender`. These give depth in VR. helvetica-aqua adds an 80 m water disc around the athlete that uses the same shader as its sky.
+2. **Near geometry** (`environment.build(ctx)`): ground, water's edge, grass and props as real meshes in world space, created with `ctx.entity`/`ctx.addRender`. These give depth in VR. frutiger-aqua adds an 80 m water disc around the athlete that uses the same shader as its sky.
 3. **Motion**: animate on top in `environment.update(ctx, dt)` or the theme's `update` (water, fish, balloons, bubbles). Skip ambient motion when `ctx.reduced` is set.
 
 Check: look behind, straight up and straight down in the theme's `test:xr` screenshots, and look at 32:9 and 390×844. Nothing should end, repeat obviously or show a seam.
@@ -242,7 +242,7 @@ Camera context: `ctx.cameraPosition`/`ctx.cameraRotation` are the fixed design c
 
 ## Repo layout
 
-Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Copy `aerobeat-theme-helvetica-aqua` and keep its shape:
+Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Copy `aerobeat-theme-frutiger-aqua` and keep its shape:
 
 | Path | What |
 |---|---|

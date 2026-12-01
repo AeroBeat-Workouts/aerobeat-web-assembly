@@ -14,7 +14,7 @@ const pw = (await import('/home/derrick/.local/share/agent-orchestration-machine
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');            // aerobeat-web-assembly/design
 const out = join(here, 'shots'); mkdirSync(out, { recursive: true });
-const iwer = readFileSync('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-helvetica-aqua/node_modules/iwer/build/iwer.min.js', 'utf8');
+const iwer = readFileSync('/home/derrick/.dsh/projects/aerobeat/aerobeat-theme-frutiger-aqua/node_modules/iwer/build/iwer.min.js', 'utf8');
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
 const server = createServer(async (req, res) => {
   try {

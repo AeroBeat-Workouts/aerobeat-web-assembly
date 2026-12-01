@@ -1,4 +1,4 @@
-// GLSL for the helvetica-aqua theme, copied unchanged from
+// GLSL for the frutiger-aqua theme, copied unchanged from
 // aerobeat-web-assembly design/style-comps/helvetica-aqua/index.html.
 // All unlit and cheap: sky photo + analytic sea, glass, reflections, ripples, drops, wrist droplets.
 //

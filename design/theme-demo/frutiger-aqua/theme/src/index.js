@@ -1,4 +1,4 @@
-// helvetica-aqua: a calm, bright, shallow sea under a big cumulus sky, and nothing in it
+// frutiger-aqua: a calm, bright, shallow sea under a big cumulus sky, and nothing in it
 // but clear glass. Implements the AeroBeat menu theme contract
 // (@aerobeat/web-contracts/menu-theme-contracts). The shared menu runtime owns screens,
 // targets, input rules and alignment; this module only draws and animates.
@@ -272,14 +272,14 @@ const visual = (build, splashN, splashH) => ({ build, update: updateTarget, setC
 // The theme
 // ---------------------------------------------------------------------------
 /** @type {import('@aerobeat/web-contracts/menu-theme-contracts').MenuTheme} */
-export const helveticaAqua = {
+export const frutigerAqua = {
   schema: 'aerobeat/menu_theme',
   version: 2,
-  id: 'helvetica-aqua',
-  name: 'Helvetica aqua',
+  id: 'frutiger-aqua',
+  name: 'Frutiger Aqua',
   themeVersion: '0.1.0',
   palette: { zenith: C.zenith, cloud: C.cloud, lagoon: C.lagoon, shallow: C.shallow, ink: C.ink, accent: C.sun },
-  typeface: 'TeX Gyre Heros',
+  typeface: 'Aqua Sans',
   view: { eyeHeight: 1.6, horizonY: 470, clearColor: '#8DBDE6', farClip: 600 },
   motion: {
     hide: { duration: 0.42, ease: easeIn },          // sink into the sea
@@ -298,7 +298,7 @@ export const helveticaAqua = {
     S.uYaw.setValue(SKY_YAW);
     S.tmp = new pc.Vec3();
     fontsReady ??= (async () => {   // once per page, however many menus load this theme
-      for (const [file, weight] of [['texgyreheros-regular.otf', '400'], ['texgyreheros-bold.otf', '700']]) {
+      for (const [file, weight] of [['aqua-sans-regular.otf', '400'], ['aqua-sans-bold.otf', '700']]) {
         const buf = await (await fetch(asset('fonts/' + file))).arrayBuffer();
         const f = new FontFace(FONT, buf, { weight });
         await f.load();
@@ -423,6 +423,6 @@ export const helveticaAqua = {
   },
 };
 
-export default helveticaAqua;
+export default frutigerAqua;
 /** Probe hook for tools (bubble positions, and a pop without input): see src/surroundings.js. */
 export const surroundingsProbe = surroundings.probe;

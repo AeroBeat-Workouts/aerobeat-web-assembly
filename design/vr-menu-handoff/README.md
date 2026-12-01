@@ -4,14 +4,14 @@ VR slice 6 (Beads `aerobeat-web-assembly-m5ix`, `m5ix.14`). On the Quest: Enter 
 
 How the page is put together:
 
-- `index.html` + `handoff.js`: the helvetica-aqua menu fills the screen. The built game (`<aero-game>`) is in the same document, full size behind the menu canvas, with `pointer-events: none`.
+- `index.html` + `handoff.js`: the frutiger-aqua menu fills the screen. The built game (`<aero-game>`) is in the same document, full size behind the menu canvas, with `pointer-events: none`.
 - One PlayCanvas application and one WebXR session. On Quest 2, ending the menu's session and requesting a second one for gameplay threw the player out of VR, so the game now plays inside the menu's scene:
   - the menu is built with the game's own PlayCanvas (`game.playcanvas`), so both share one engine copy;
   - `onPlay` (in VR) calls `menu.setHidden(true)` (targets sink away; rays, wrist markers, Exit VR control and bubble popping switch off) and `game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, item.playlist)`;
   - the renderer's hosted mode (`attachHosted`) builds the gameplay world under the menu's athlete rig, placed by the same VR calibration as standalone VR, and runs gameplay frames from the menu session's XR update. No second `requestSession`.
   - When that session ends, the game goes back to its own canvas and `aerobeat-xr-change { presenting: false }` brings the menu back (`menu.setHidden(false)`).
 - `lib/menu/`: copy of `src/menu` (runtime, hands, xr, content, themes, index) at `a5ec34e`.
-- The theme and the menu contract come from `../theme-demo/helvetica-aqua/` (no copy). Covers and playlists come from `../hand-ui/assets/`.
+- The theme and the menu contract come from `../theme-demo/frutiger-aqua/` (no copy). Covers and playlists come from `../hand-ui/assets/`.
 - `game/`: friend-game build of `a5ec34e` with relative paths, minus `assets/mediapipe` (camera-free VR Play does not use it). Rebuild:
 
 ```sh

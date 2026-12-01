@@ -1,4 +1,4 @@
-// Concept prototypes: what could stand around the athlete in the helvetica-aqua 360° menu theme.
+// Concept prototypes: what could stand around the athlete in the frutiger-aqua 360° menu theme.
 // IDEAS ONLY. This page runs the real theme (the review copy in ../../theme-demo/aqua-360) in the
 // shared menu runtime, then adds extra glass objects through menu.context. The glass is the
 // theme's own shader (VS + FS_GLASS from theme/src/shaders.js: sky-photo refraction, fresnel rim,
@@ -10,9 +10,9 @@
 // elevation), slow spin (one turn per 20-60 s), gentle bob.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
-import theme from '@aerobeat/theme-helvetica-aqua';
-import { VS, FS_GLASS, FS_REFL } from '@aerobeat/theme-helvetica-aqua/shaders.js';
-import { torusMesh, sphereMesh } from '@aerobeat/theme-helvetica-aqua/geometry.js';
+import theme from '@aerobeat/theme-frutiger-aqua';
+import { VS, FS_GLASS, FS_REFL } from '@aerobeat/theme-frutiger-aqua/shaders.js';
+import { torusMesh, sphereMesh } from '@aerobeat/theme-frutiger-aqua/geometry.js';
 
 export const CONCEPTS = {
   a: { title: 'A · Glass cubes', text: 'Rounded clear-glass cubes of mixed sizes float 8–30 m away all round and slowly tumble; a few rest half-sunk in the sea, a few drift overhead.' },

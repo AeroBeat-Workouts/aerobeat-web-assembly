@@ -1,6 +1,6 @@
 // Browser probe for the menu runtime's host hooks (src/menu/runtime.js): onItem, setPlace, goTo
 // on place ids and setContent. It serves a page that runs THIS checkout's src/menu with the
-// helvetica-aqua theme (sibling repo) and the prototype playlists, then drives it by mouse clicks:
+// frutiger-aqua theme (sibling repo) and the prototype playlists, then drives it by mouse clicks:
 //   1. setPlace a "results" place (hero art + lines, three items) and goTo it; unknown ids are ignored.
 //   2. click a result item: onItem fires once with the item as given; the fourth bubble stays hidden.
 //   3. on a playlist preview, a song item passes its map entry and "+N more" passes null.
@@ -18,7 +18,7 @@ import { chromium } from "playwright";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(repo, "..");
 const self = basename(repo);
-const theme = "aerobeat-theme-helvetica-aqua";
+const theme = "aerobeat-theme-frutiger-aqua";
 const out = join(repo, ".tmp");
 mkdirSync(out, { recursive: true });
 

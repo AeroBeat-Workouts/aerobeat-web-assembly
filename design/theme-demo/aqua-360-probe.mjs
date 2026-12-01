@@ -1,4 +1,4 @@
-// Review probe for design/theme-demo/aqua-360 (the helvetica-aqua 360-degree theme).
+// Review probe for design/theme-demo/aqua-360 (the frutiger-aqua 360-degree theme).
 //   node design/theme-demo/aqua-360-probe.mjs [baseUrl]
 // Default baseUrl: the tailnet HTTPS review server (https://pico.tail613fcb.ts.net:8460/).
 // For each aspect ratio (32:9, 16:10, 16:9, 844x390 landscape phone, 390x844 portrait phone):

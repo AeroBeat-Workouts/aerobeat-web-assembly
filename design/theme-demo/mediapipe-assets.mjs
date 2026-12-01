@@ -1,6 +1,6 @@
 // Puts the MediaPipe files a camera review page needs into <reviewCopy>/lib/mediapipe/.
 //   node design/theme-demo/mediapipe-assets.mjs [reviewCopyDir]   (default: design/theme-demo/aqua-360)
-// Also called by aerobeat-theme-helvetica-aqua tools/review-copy.mjs --camera.
+// Also called by aerobeat-theme-frutiger-aqua tools/review-copy.mjs --camera.
 //
 // The review server is rooted at design/, and the MediaPipe worker only loads files from the page's
 // own origin, so the files must sit inside the review copy. They are large (about 18 MB) and are

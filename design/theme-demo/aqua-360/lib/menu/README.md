@@ -20,6 +20,7 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
   - **wrists**: two wrist discs; either hovers, both on one target arm it, it selects after 520 ms; both must leave before it fires again. Webcam pose drives them through `setWrists([left, right])` (see [Webcam wrists](#webcam-wrists)); without a camera the mouse simulates both wrists;
   - **click and touch**: a click or tap selects the target under it. Touch never hovers or arms;
   - **VR ray** (`setRay`): one wrist-sized disc where the controller or hand ray meets the menu. It hovers; holding the trigger or pinch arms the target and it selects after the same 520 ms, once per press.
+- `verbs.js`: interactable verbs in the scenery (`pop`, `draw`, `launch`) and their rules; the runtime feeds it every input. See [Verbs](#verbs).
 - `xr.js`: `createXr` (used by the runtime) and `mountVrButton(menu)`, a DOM "Enter VR" button shown only where immersive VR is available.
 - `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
@@ -33,9 +34,9 @@ The runtime is AeroBeat product composition: screen flow, input policy and conte
 ```js
 import * as pc from 'playcanvas';                       // 2.21.x
 import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
-import theme from '@aerobeat/theme-helvetica-aqua';
+import theme from '@aerobeat/theme-frutiger-aqua';
 const menu = await createMenu({ pc, canvas, theme, content, coverUrl, onPlay });
-menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
+menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more' | <place id> | 'hidden', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
 mountVrButton(menu);  // "Enter VR" / "Exit VR", shown only where immersive VR is available
 menu.xr;              // { supported, available, active, hit, enter(), exit(), end({ restoreFlat }), runAfterSelect(fn), onChange(fn) }
@@ -55,11 +56,68 @@ onPlay: (item) => {
 
 `menu.xr.end()` (or `exit()`) later restores the flat design view.
 
+**Host hooks: items, places, new playlists.** The four song items (bubbles) and extra screens belong to the host:
+
+```js
+const menu = await createMenu({ ..., onItem: (item) => {} });
+// item = { screen, index, key, data, xr }: screen is 'preview', 'library', 'more' or a place id; index 0-3.
+// data: on a preview, the playlist's map entry for that song (null for "+N more");
+//       on a place, the item exactly as given to setPlace (built-in places: { title, sub }).
+// The item still dips and flashes. In VR onItem runs inside the XR select event, like onPlay.
+
+await menu.setPlace('results', {           // add or replace a screen; resolves when applied
+  title: 'Results', lines: ['Score 9001'], art: coverImageOrUrl,   // the hero, drawn by art.info
+  items: [{ title: 'Again' }, { title: 'Home', sub: 'Back to start' }],  // 1-4; art.song if an item has art, else art.label
+  more: false,                             // true also shows More (as Library does)
+});
+menu.goTo({ id: 'results' });              // also 'home', 'library', 'more', { id: 'preview', index }; unknown ids are ignored (false)
+
+await menu.setContent(newContent);         // same shape as createMenu's content; waits until nothing moves, then goes home
+```
+
+Back on a place returns home. Replacing the open place refreshes it. Art is an image, bitmap, canvas or URL (loaded like covers). Replaced textures are destroyed once nothing shows them. While `setHidden(true)` is in effect, `setContent` swaps the playlists without leaving hidden. `node scripts/probe-menu-hooks.mjs` checks these hooks in a browser.
+
 **Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
 
-**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. Wiring the menu into `<aero-game>` is a separate decision.
+**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. It is the `pop` verb (see [Verbs](#verbs)); `ctx.verbs.pop` is the same function. Wiring the menu into `<aero-game>` is a separate decision.
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
+
+## Verbs
+
+A verb is a small toy in the scenery, outside the menu targets: pop a bubble, draw in the snow, launch a firework. The runtime (`verbs.js`) owns the input on every device; the theme registers only a shape and a callback through `ctx.verbs` and draws the result.
+
+```js
+ctx.verbs.supported;   // frozen { pop: 1, draw: 1, launch: 1 }: verb name -> version (the theme kit's clientVerbs)
+ctx.verbs.pop(entity, { radius, onPop });     // pop: the same function as ctx.addPoppable
+ctx.verbs.draw(entity, {                      // draw
+  plane: { point, normal },   // optional: defaults to the entity's position and up (0, 1, 0)
+  extent: [4, 2],             // or radius: 1.5 (metres)
+  onStroke: ({ phase, point, uv }) => {},   // phase "start" | "move" | "end"; uv 0..1 (u east/right, v north on a floor, up on a wall)
+});
+ctx.verbs.launch({                            // launch
+  minElevationDeg: 15, rateLimitMs: 400,   // defaults; excludeMenuBand must stay true
+  onLaunch: ({ direction, point }) => {},  // unit direction from the eye, and a point 30 m along it
+});
+// each returns { enabled, remove() }
+menu.verbs;   // probe hooks: { supported, active, poppables, surfaces, skies }
+```
+
+| Verb | Mouse | Touch | Webcam wrists | VR controller or hand |
+|---|---|---|---|---|
+| `pop` | Click on it | Tap on it | One wrist passes over it | Trigger or pinch aimed at it |
+| `draw` | Press and drag | Touch and drag | One wrist held still 300 ms over the surface starts a stroke; moving draws; leaving the surface or resting (still 2 s) ends it | Hold trigger or pinch and move the ray |
+| `launch` | Click on open sky | Tap on open sky | One wrist raised into the sky and held 400 ms; once per raise | Trigger or pinch aimed at open sky |
+
+Rules, for every input:
+
+1. **Menu targets always win.** A click, tap, press or wrist on a menu target selects it and reaches no verb. A VR press uses the nearest verb along its ray (bubble, draw surface, or open sky, which is infinitely far) unless a hovered menu target is nearer; then it selects (the same rule as popping before).
+2. **The menu band never reaches a verb.** The band is every shown target plus a wrist radius (28 px). Nothing starts there, the sky ends at it, and a stroke ends as soon as its pointer enters it.
+3. **Resting wrists never start a verb.** A wrist that appears already over a surface or the sky must leave it once. Verbs need one wrist: both wrists on the same surface or sky (arms hanging down, or both raised) start nothing. A drawing wrist that rests ends its stroke and must leave before it draws again.
+4. **Off during gameplay.** Every verb is off while `setHidden(true)` is in effect (gameplay plays in the same scene then), as popping already was; strokes in progress end.
+5. **Reduced motion keeps verbs on.** Themes shorten their own effects when `ctx.reduced` is set.
+
+Registering a draw surface sets the canvas's `touch-action` to `none`, so a touch drag draws instead of scrolling the page. Tests: `test/menu-verbs.test.js` (rules, in `test:unit`) and `node scripts/probe-menu-verbs.mjs` (real mouse in a browser: draw, launch, target precedence, band, off while hidden).
 
 ## VR (WebXR)
 
@@ -98,8 +156,8 @@ This maps the whole camera picture onto the screen, like the attract-flow protot
 
 ```js
 import { createMenu, createThemeRegistry, createThemeSwitcher } from '@aerobeat/web-assembly/menu';
-const registry = createThemeRegistry({ defaultId: 'helvetica-aqua' });   // remembers the choice in localStorage
-registry.register(helveticaAqua);    // throws, listing every problem, if the theme fails the contract
+const registry = createThemeRegistry({ defaultId: 'frutiger-aqua' });   // remembers the choice in localStorage
+registry.register(frutigerAqua);    // throws, listing every problem, if the theme fails the contract
 registry.register(frutigerAero);
 registry.list();                     // [{ id, name, themeVersion, typeface, palette }, ...] for a picker
 registry.current();                  // the stored choice, or the default if it is unknown or invalid
@@ -120,7 +178,7 @@ The stored id is only a hint: an id that is not registered, or a theme that no l
 
 # How to create an AeroBeat menu theme
 
-This is the one guide for theme authors. The two existing themes are working examples: `aerobeat-theme-helvetica-aqua` (few assets, the simplest to copy) and `aerobeat-theme-frutiger-aero` (procedural scenery, ambient life, shaders built from the camera).
+This is the one guide for theme authors. The two existing themes are working examples: `aerobeat-theme-frutiger-aqua` (few assets, the simplest to copy) and `aerobeat-theme-frutiger-aero` (procedural scenery, ambient life, shaders built from the camera).
 
 ## What a theme is
 
@@ -156,7 +214,7 @@ Each target visual has:
 
 ## Environments
 
-**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it would float in front of the ground. Either draw such contact effects only when `ctx.xr` is false (frutiger-aero), or, while `ctx.xr` is true, scale the target root by `1 / scale` about `ctx.cameraPosition`: it then stands on the real ground at the same angular size, and the runtime's hit areas still match because they are measured from the design eye (helvetica-aqua does this, see its `applyMode`). Scale any physics by the target's world size. Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (helvetica-aqua shows an underwater tint).
+**Where targets stand: `ctx.menuPlace(sx, sy)`.** Lay a target out in design pixels, with (sx, sy) the design pixel where it touches the ground or water. Standing there at full size it would be a giant 5–15 m away, so `menuPlace` scales it toward the eye to 1.5–2 m and returns `{ depth, px, scale, floor, ground }`. Use `depth` as the placement depth and `px` as the size of a design pixel. The target's own contact plane (its waterline, reflection, splash or shadow) is at height `floor`, not 0. On a screen that line projects exactly onto the real ground behind it. In VR it would float in front of the ground. Either draw such contact effects only when `ctx.xr` is false (frutiger-aero), or, while `ctx.xr` is true, scale the target root by `1 / scale` about `ctx.cameraPosition`: it then stands on the real ground at the same angular size, and the runtime's hit areas still match because they are measured from the design eye (frutiger-aqua does this, see its `applyMode`). Scale any physics by the target's world size. Ground and water shaders should ray-cast from the per-eye `view_position` to the fixed plane y = 0 and handle an eye below it (frutiger-aqua shows an underwater tint).
 
 A theme is a place. The athlete stands fixed at the origin, facing north: forward is -Z, up is +Y, east is +X (`menuWorldAxes`), and the design camera is at (0, `view.eyeHeight`, 0). A very wide or tall screen sees far to the sides and above and below, and a VR viewer turns all the way round, so the place must make sense in every direction.
 
@@ -165,9 +223,9 @@ Build it in layers by distance:
 1. **Sky and far world** (`environment.sky`), drawn first, behind everything, centred on the viewer so it is infinitely far away. Pick one:
    - `{ kind: 'equirect', url }`: a 2:1 equirectangular panorama. Its centre column faces north and east is to the right.
    - `{ kind: 'cubemap', urls }`: six images in the order +X, -X, +Y, -Y, +Z, -Z.
-   - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (helvetica-aqua draws its whole sea this way).
+   - `{ kind: 'shader', material(ctx) }`: your own material on the sky sphere, for procedural skies, seas and horizons. Compute the view direction as `normalize(vWorld - view_position)`. PlayCanvas sets `view_position` per eye, so stereo VR is right. A distant ground or sea can be ray-cast here too (frutiger-aqua draws its whole sea this way).
    - Far scenery (mountains, skylines) can be baked into the panorama or put on cards on rings at compass bearings.
-2. **Near geometry** (`environment.build(ctx)`): ground, water's edge, grass and props as real meshes in world space, created with `ctx.entity`/`ctx.addRender`. These give depth in VR. helvetica-aqua adds an 80 m water disc around the athlete that uses the same shader as its sky.
+2. **Near geometry** (`environment.build(ctx)`): ground, water's edge, grass and props as real meshes in world space, created with `ctx.entity`/`ctx.addRender`. These give depth in VR. frutiger-aqua adds an 80 m water disc around the athlete that uses the same shader as its sky.
 3. **Motion**: animate on top in `environment.update(ctx, dt)` or the theme's `update` (water, fish, balloons, bubbles). Skip ambient motion when `ctx.reduced` is set.
 
 Check: look behind, straight up and straight down in the theme's `test:xr` screenshots, and look at 32:9 and 390×844. Nothing should end, repeat obviously or show a seam.
@@ -184,7 +242,7 @@ Camera context: `ctx.cameraPosition`/`ctx.cameraRotation` are the fixed design c
 
 ## Repo layout
 
-Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Copy `aerobeat-theme-helvetica-aqua` and keep its shape:
+Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Copy `aerobeat-theme-frutiger-aqua` and keep its shape:
 
 | Path | What |
 |---|---|

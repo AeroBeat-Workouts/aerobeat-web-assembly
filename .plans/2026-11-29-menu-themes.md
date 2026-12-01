@@ -2,6 +2,8 @@
 
 Status: APPROVED by Derrick 2026-11-29. Owner Pico (session 43415b9f). Builds on the design exploration in `.plans/2026-11-08-playlists-and-hands-mode.md` and `design/style-comps/`.
 
+Rename (2026-12-01): the helvetica-aqua theme is now **frutiger-aqua** (repo `aerobeat-theme-frutiger-aqua`, id `frutiger-aqua`, review copy `design/theme-demo/frutiger-aqua`, font files `aqua-sans-*.otf`), because Helvetica is a paid font name. Older lines below keep the old name as history.
+
 ## Outcome
 
 AeroBeat menus support swappable themes. Every theme shares the same screens, targets, interaction rules and flow; a theme only changes how things look and move. Themes are easy to add, create and choose. Frutiger-aero is rebuilt with realistic assets from the agent asset pipeline.

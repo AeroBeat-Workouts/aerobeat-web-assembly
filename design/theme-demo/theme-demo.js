@@ -11,11 +11,11 @@
 // switch ends a running VR session or camera (enter again after the switch).
 import * as pc from 'playcanvas';
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from '@aerobeat/menu';
-import helveticaAqua from '@aerobeat/theme-helvetica-aqua';
+import frutigerAqua from '@aerobeat/theme-frutiger-aqua';
 import frutigerAero from '@aerobeat/theme-frutiger-aero';
 
-const registry = createThemeRegistry({ defaultId: helveticaAqua.id });
-registry.register(helveticaAqua);
+const registry = createThemeRegistry({ defaultId: frutigerAqua.id });
+registry.register(frutigerAqua);
 registry.register(frutigerAero);
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
