@@ -33,7 +33,7 @@ Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every sl
   the controller's decisions. End-to-end tests run as a dev account.
 - **Guests** keep a rating for the browser session. **Free sign-up** keeps it. **Paid**
   adds history and trends.
-- **Effort:** about 8 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
+- **Effort:** about 7.5 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
   on real service-made songs before anything else is built.
 
 ## What exists today (facts this plan builds on)
@@ -226,14 +226,16 @@ top of the score still moves, but the chart never goes past ExpertPlus.
 
 **Dev mode (Derrick, 2026-12-01).** Difficulty is removed as a concept everywhere,
 including the Test and Visual Test pages. In its place:
-- **Account capability:** a `dev` flag on the athlete record, returned by `GET /v1/me`
-  as `dev: true`. Admins (`tier: admin`) are always dev. `derrickbarra@gmail.com` is the
-  admin. The flag is set through the existing admin tier route, never by the athlete.
-  Owner: the bsgen Lead (session-6364dc40), who owns accounts in `aerobeat-bsgen-service`;
-  this plan agrees the field name and shape with them.
-- **Dev accounts:** one dev account per Task Lead that tests the game, plus one for the
-  end-to-end tests, so automated runs see exactly what Derrick sees. Credentials live in
-  the existing secret store, never in plans or Beads.
+- **Account capability: already live** (bsgen Lead, session-6364dc40, 2026-12-01).
+  `GET /v1/me` returns `roles` (`admin`, `dev`) and `devMode` (true for admin or dev).
+  The game gates dev mode on `devMode`. Roles are set only by admins through
+  `POST /v1/admin/athletes/:idOrEmail/roles {roles, reason}`. `derrickbarra@gmail.com` is
+  admin. Verified live by `aerobeat-vendor-aws/ops/e2e-roles.sh` (6/6).
+- **Dev accounts: already live.** `dev1`–`dev3` are paid tier with the dev role, for the
+  Leads and the end-to-end tests. Their credentials are in Secrets Manager
+  `aerobeat-dev-accounts`. They sign in with a password through the separate Cognito app
+  client `aerobeat-dev-tests`; the game's own client still refuses password sign-in.
+  Never print the credentials.
 - **The dev mode setting:** visible in Settings only when `/v1/me` says `dev`. Off by
   default, remembered per device. Turning it on shows a small overlay panel (DOM on
   desktop; a world-space panel in VR) with:
@@ -269,8 +271,8 @@ exists; real API and real package downloads, not mocked):
 5. **Paid trends:** a paid test athlete sees the trends chart; a free one does not.
 6. **Dev mode:** the E2E dev account sees the Dev mode setting and, with it on, the
    overlay shows the four ratings, the level and a logged step-up during journey 1. A
-   free test account and a guest never see the setting, and `/v1/me` has no `dev: true`
-   for them.
+   free test account and a guest never see the setting, and `/v1/me` returns
+   `devMode: false` for the free account.
 7. **No difficulty anywhere:** the library, BeatSaver detail and Test pages show no
    Difficulty select or difficulty name.
 
@@ -310,10 +312,10 @@ paid), the home athlete-score badge, and the dev mode overlay (desktop and VR).
 | 2 | Load all five charts, choose switch points, live splice | web-gameplay, web-content | 2 days |
 | 3 | Game wiring: remove difficulty everywhere (incl. Test pages), pips, end card, home badge, guest storage | web-assembly, web-ui | 1.5 days |
 | 4 | API: event v2, rating record, `/v1/rating`, claim, paid history; API client | bsgen-service, vendor-aws, web-api | 1 day |
-| 4b | Dev capability: `dev` flag and `/v1/me` field (with the bsgen Lead), dev accounts for Leads and E2E, dev mode setting and overlay | bsgen-service, web-api, web-assembly | 1 day |
+| 4b | Dev mode setting and overlay, read from `/v1/me` `devMode` (the account roles and dev accounts are already live) | web-api, web-assembly | 0.5 day |
 | 5 | End-to-end journeys, goldens, docs (README, game API contract) | web-assembly | 1 day |
 
-About 8 days. Slices 1 and 4 can run in parallel with slice 2. Beads are created at
+About 7.5 days. Slices 1 and 4 can run in parallel with slice 2. Beads are created at
 approval.
 
 ## Decisions (Derrick, 2026-12-01, via the Coordinator)
