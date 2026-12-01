@@ -194,6 +194,8 @@ export class AeroGame extends HTMLElement {
     this.xrLoadingLabel = null;
     /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
+    /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
+    this.hostedVr = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
     /** @type {HTMLButtonElement|null} */
@@ -2311,7 +2313,8 @@ export class AeroGame extends HTMLElement {
     const wanted = typeof selection?.collectionId === "string" ? selection : null;
     const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
     try {
-      await this.enterVr({ play: true, anySong: wanted !== null || map !== null, fadeIn: wanted !== null || map !== null });
+      // Hosted (one scene with the VR menu): no fade from black, the menu's world stays in view.
+      await this.enterVr({ play: true, anySong: wanted !== null || map !== null, fadeIn: !this.hostedVr && (wanted !== null || map !== null) });
       if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
       if (map && this.xrPresentation && this.isCurrent(generation, graph)) {
         this.xrLoadingLabel = String(map.name ?? map.id).slice(0, 48);
@@ -2321,7 +2324,38 @@ export class AeroGame extends HTMLElement {
       if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
       await this.startSession("play", { requireDownloaded: true, input: "xr" });
       if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
-    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); await this.exitVr(); } }
+    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) this.releaseHostedVr(); else await this.exitVr(); } }
+  }
+
+  /**
+   * One VR scene from a VR menu (slice 6, Quest 2): play inside the host's PlayCanvas application and
+   * its running VR session, so the athlete never leaves VR. `host` = { app, camera, parent } where
+   * parent is the camera's rig in reference-space metres (the menu's athlete). The gameplay world is
+   * built under that rig (renderer attachHosted), placed by the same VR calibration as standalone VR,
+   * and the frames come from the host session's XR update. No new requestSession. When the host's
+   * session ends (Exit VR, B on the pause panel) or the start fails, the renderer returns to this
+   * element's own canvas (releaseHostedVr) and fires aerobeat-xr-change { presenting: false }.
+   * @param {{app:any,camera:any,parent?:any}} host
+   * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
+   */
+  async playInHostedVr(host, selection = {}) {
+    const graph = this.graph;
+    if (!graph || this.xrPresentation || this.hostedVr || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
+    if (!host?.app?.xr?.active) throw new Error("xr_host_not_presenting");
+    graph.renderer.attachHosted(host);
+    this.hostedVr = host;
+    await this.playInVr(selection);
+  }
+
+  /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
+  get playcanvas() { return this.graph?.renderer?.playcanvas ?? null; }
+
+  /** Give the renderer back to this element's own canvas after a hosted VR run (see playInHostedVr). */
+  releaseHostedVr() {
+    if (!this.hostedVr) return;
+    this.hostedVr = null;
+    if (this.graph && this.lifecycle === "connected") this.attachStableSurfaces();
+    this.syncVrButton();
   }
 
   /** Enter immersive VR for the running Visual Test. Call from a user gesture. */
@@ -2350,6 +2384,7 @@ export class AeroGame extends HTMLElement {
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
+          if (this.hostedVr) setTimeout(() => this.releaseHostedVr(), 0);
           if (this.isCurrent(generation, graph) && running && !document.hidden) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
         }

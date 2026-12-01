@@ -111,10 +111,10 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   // view on screens, driven by head tracking in VR.
   /** @type {ReturnType<typeof createXr> | null} */
   let xr = null;           // WebXR, created once targets exist (see below)
-  const rig = new pc.Entity("athlete");
+  const rig = new pc.Entity("athlete", app);
   rig.setPosition(CAM_POS);
   app.root.addChild(rig);
-  const cam = new pc.Entity("camera");
+  const cam = new pc.Entity("camera", app);
   const [cr, cg, cb] = hex(clearColor);
   cam.addComponent("camera", {
     clearColor: new pc.Color(cr, cg, cb), fov: FOV, nearClip: 0.05, farClip,
@@ -208,7 +208,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     return mi;
   }
   /** @param {string} name @param {import("playcanvas").Entity} [parent] */
-  function entity(name, parent = app.root) { const e = new pc.Entity(name); parent.addChild(e); return e; }
+  function entity(name, parent = app.root) { const e = new pc.Entity(name, app); parent.addChild(e); return e; }
   /** @param {HTMLImageElement | HTMLCanvasElement} source @param {{repeat?: boolean, mips?: boolean}} [o] */
   function texture(source, { repeat = false, mips = true } = {}) {
     const t = new pc.Texture(device, {
@@ -360,7 +360,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** Whether a canvas point (CSS px) is on a selectable menu target: then it selects, not pops. @param {number} x @param {number} y */
   const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
   const onPopClick = (/** @type {MouseEvent} */ e) => {
-    if (destroyed || xr?.active) return;
+    if (destroyed || xr?.active || screen.id === "hidden") return;
     const r = canvas.getBoundingClientRect();
     if (onTarget(e.clientX - r.left, e.clientY - r.top)) return;
     const [o, d] = screenRay(e.clientX - r.left, e.clientY - r.top);
@@ -445,7 +445,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @type {Record<string, unknown>} */
   const TEX = {};
 
-  /** @typedef {{id: "boot" | "home" | "library" | "more"} | {id: "preview", index: number}} MenuScreen */
+  /** @typedef {{id: "boot" | "home" | "library" | "more" | "hidden"} | {id: "preview", index: number}} MenuScreen */
   /** @type {MenuScreen} */
   let screen = { id: "boot" };
   let busyUntil = 0;             // no selection while objects are moving
@@ -487,6 +487,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const m = new Map();
     /** @param {Target} o @param {{key: string, at?: "home" | "center", tex: unknown}} n */
     const set = (o, n) => m.set(o, { visible: true, ...n });
+    if (s.id === "hidden") return m;     // setHidden(true): every target sinks away, the world stays
     if (s.id === "home") {
       set(hero, { key: "hero", at: "home", tex: TEX.heroHome });
       recs.forEach((r, i) => set(r, { key: r.name, tex: PL[i + 1].disc }));
@@ -591,7 +592,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     sky?.setPosition(ctx.headPosition);
     if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
-    xr?.update();
+    if (screen.id === "hidden") hands.setRay(null); else xr?.update();
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
@@ -602,6 +603,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
     if (playT >= 0) {
       playT += dt;
+      if (screen.id === "hidden") playT = -1;
       if (playT > PLAY_RETURN && playT - dt <= PLAY_RETURN && screen.id === "preview") heroSwap = { tex: PL[screen.index].info, t0: time, swapped: false };
       if (playT > PLAY_END) playT = -1;
     }
@@ -673,7 +675,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     theme.update(ctx, dt, true);
     placeWrists(dt);
     // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
-    if (poppables.length && hands.tracking && !xr?.active) for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
+    if (poppables.length && hands.tracking && !xr?.active && screen.id !== "hidden") for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
     updateExitVr();
   });
 
@@ -686,6 +688,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeWrists(dt) {
+    if (screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
     if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
@@ -785,6 +788,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   // a press aimed at a menu target selects it; only a press on open space pops
   // a press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it selects)
   xr.onPress((o, d) => {
+    if (screen.id === "hidden") return;
     const hit = poppableOnRay(o, d);
     if (!hit) return;
     if (hands.targets.some((t) => t.hovered && !t.disabled)) {
@@ -833,7 +837,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   });
   exitVrTarget.disabled = true;
   function updateExitVr() {
-    const on = Boolean(xr?.active);
+    const on = Boolean(xr?.active) && screen.id !== "hidden";
     exitVr.enabled = on;
     exitVrTarget.disabled = !on;
     if (on) { const k = 1 + 0.06 * (exitVrState.hover ? 1 : 0) + 0.08 * exitVrState.arm; exitVr.children[0].setLocalScale(k, -k, 1); }   // -y: the shared quad's v runs top-down for canvas art
@@ -948,6 +952,22 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
 
   return {
     app, hands, theme, targets: objs, goTo,
+    /** The athlete: the camera's parent, standing on the water in VR (reference-space metres). A host
+     * that shares this scene (gameplay in the same VR session) puts its world under it. */
+    rig,
+    /**
+     * Hides every menu target (they sink into the sea with the theme's hide motion) and the wrist
+     * markers, rays, Exit VR control and bubble popping; the sky, sea and surroundings stay. Used
+     * when gameplay plays in the same scene. `setHidden(false)` brings the home screen back.
+     * @param {boolean} hidden
+     */
+    setHidden(hidden) {
+      if (destroyed || ctx.readyAt < 0) return;
+      if (hidden && screen.id !== "hidden") goTo({ id: "hidden" });
+      else if (!hidden && screen.id === "hidden") goTo({ id: "home" });
+    },
+    /** Whether setHidden(true) is in effect. */
+    get hidden() { return screen.id === "hidden"; },
     /** WebXR: { supported, available, active, hit, enter(), exit(), onChange(fn) }. See xr.js and mountVrButton. */
     xr,
     /** Runs fn when the menu is destroyed (for host-owned DOM such as the VR button). @param {() => void} fn */
