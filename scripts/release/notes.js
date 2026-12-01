@@ -1,7 +1,8 @@
 // @ts-check
 // Release notes from a tuple plus the human-written releases/<v>/notes.md.
 //   node scripts/release/notes.js --version=<v> [--tuple=releases/<v>/tuple.json] [--notes=releases/<v>/notes.md] [--out=<file>]
-// notes.md has two level-2 sections: "## What's new" and "## Known issues".
+// notes.md has two level-2 sections, "## What's new" and "## Known issues": short plain bullets for players, not developers.
+// Component versions go in a collapsed block at the end.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,15 +38,17 @@ export function buildNotes(tuple, humanNotes) {
     "",
     section(humanNotes, "What's new") || "_No notes._",
     "",
-    "## Component versions",
+    "## Known issues",
+    "",
+    section(humanNotes, "Known issues") || "None known.",
+    "",
+    "<details><summary>Component versions</summary>",
     "",
     "| Component | Version | Commit |",
     "|---|---|---|",
     ...rows,
     "",
-    "## Known issues",
-    "",
-    section(humanNotes, "Known issues") || "None known.",
+    "</details>",
     ""
   ].join("\n");
 }

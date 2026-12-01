@@ -4,11 +4,11 @@ The Release Lead follows this at every freeze. Process and decisions: `.plans/20
 
 ## Freeze times
 
-Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (proposed; Derrick to confirm). A feature makes a freeze only if its topic branch is proven (its own E2E tests pass on the real build) before the freeze time. Anything not ready waits for the next freeze. If a candidate fails a gate, the release slips to the next freeze; it is not patched in place.
+Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (proposed; Derrick to confirm). Release candidates are built ahead of each freeze. A candidate holds only work whose own E2E tests and the regression E2E pass; anything unproven moves to the next patch window. Anything not ready waits for the next freeze. If a candidate fails a gate, the release slips to the next freeze; it is not patched in place.
 
 ## Versions
 
-- Product version is semantic: `MAJOR.MINOR.PATCH`. Minor for new features or visible changes, patch for fixes only, major (1.0) is Derrick's call.
+- Product version is semantic: `MAJOR.MINOR.PATCH`. Patch for each scheduled release of fixes; minor bumps are decided by the Coordinator; major (1.0) is Derrick's call.
 - Bump with `node scripts/release/version.js bump minor|patch` on the candidate branch.
 - Each sibling package keeps its own version; its owning Lead bumps it when its bytes change. The tuple records them all.
 - The build writes `version.json` at its root. The game shows the version in its drawer.
@@ -17,18 +17,21 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 
 1. **Cut the candidate.** `node scripts/release/tuple.js candidate --version=<v> --from=<ref> --apply` creates `release/<v>`. Proven topic branches fast-forward into it (no merge commits).
 2. **Pin the tuple.** `node scripts/release/tuple.js write --repo=<candidate checkout> --out=releases/<v>/tuple.json`, then `tuple.js pin --tuple=releases/<v>/tuple.json --apply` (re-pins `scripts/release-fingerprint.js` so the provenance checks match the tuple), commit both, then `tuple.js verify`. Every sibling repo must be clean and at its pinned commit.
-3. **Write the notes.** `releases/<v>/notes.md`: a plain "What's new" and "Known issues". Component versions are filled in from the tuple.
+3. **Write the notes.** `releases/<v>/notes.md`: short bullets a player understands under "What's new" and "Known issues" (no developer detail). Component versions are added from the tuple in a collapsed block.
 4. **Local gates.** `node scripts/release/gates.mjs --version=<v> --repo=<candidate checkout>`: repo checks, build, E2E suites on the regression fixtures (`releases/fixtures.json`), golden diffs (5%), performance. The report lands in `.tmp/release-gates/<v>/`. Every required gate must pass.
-5. **Stage.** `scripts/release/publish.sh stage <v> --apply` publishes to `https://www.aerobeat-workouts.com/review/release/<v>/` and `/review/latest/`. Then run the public gates against the staging URL.
-6. **Human gate.** Derrick plays staging on Quest and desktop and approves the settled screenshots of key states. The Coordinator owns this step.
-7. **Release.** `publish.sh release <v> --apply`: immutable copy at `/releases/<v>/` (never overwritten) and a GitHub Release `v<v>` on aerobeat-web-assembly with the static build zip, tuple and notes.
-8. **Promote.** `publish.sh promote <v> --apply` puts `/releases/<v>/` at the site root through the site owner's `aerobeat-website/ops/deploy.sh`.
-9. **Verify live.** `publish.sh verify <v>`: the live `version.json` says `<v>`, and the public E2E passes on the live site.
-10. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads.
+5. **Stage.** `scripts/release/publish.sh stage <v> --apply` publishes to `https://www.aerobeat-workouts.com/review/release/<v>/`. Then run the public gates against that URL.
+6. **Release (on schedule).** `publish.sh release <v> --apply`: `/review/latest/`, the immutable copy at `/releases/<v>/` (never overwritten) and a GitHub Release `v<v>` on aerobeat-web-assembly with the static build zip, tuple and notes. Then `publish.sh verify <v> --apply` (version and public E2E on `/review/latest/`).
+7. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads.
 
-## Rollback
+## Stable (separate, never automatic)
 
-`publish.sh rollback <older-version> --apply` re-promotes a kept release to the root. It takes minutes. Then run `publish.sh verify <older-version>`. The fix ships as the next patch.
+Released is not stable. The site root of aerobeat-workouts.com changes only when Derrick and the Coordinator decide to promote a release:
+
+1. Derrick plays the release on Quest and desktop and approves.
+2. `publish.sh promote-stable <v> --apply --stable-approved` puts `/releases/<v>/` at the root through the site owner's `aerobeat-website/ops/deploy.sh`.
+3. `publish.sh verify-stable <v> --apply`: the root `version.json` says `<v>` and the public E2E passes there.
+
+Rollback is `promote-stable` of an older kept release (minutes), then `verify-stable`. The fix ships as the next patch.
 
 ## Ownership
 

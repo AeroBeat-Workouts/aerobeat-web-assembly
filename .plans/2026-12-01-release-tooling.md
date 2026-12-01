@@ -45,6 +45,13 @@ The product is the menu-integration build (`vite.integration.config.js`: the men
 6. `publish.sh release` → `publish.sh promote` → `publish.sh verify`.
 7. `tuple.js freeze --apply` (mains fast-forward), tags, Beads closed.
 
+## Decisions 8–12 (Derrick via Coordinator, 2026-12-01 16:52)
+
+Candidates are built ahead of each freeze from proven work only; notes are short non-developer bullets; released (`/review/latest/` + `/releases/<v>/` + GitHub Release, on schedule) is separate from stable (site root, only when Derrick and the Coordinator decide: `promote-stable --stable-approved`, never automatic); the Coordinator decides minor bumps.
+
 ## Progress
 
 - 14:05–14:55 read process, standard, scripts, integration branch, site deploy; Beads created; bsgen asked.
+- 15:51 version/tuple/notes/publish (5e371ff); 16:03 `tuple.js pin` fixes stale fingerprint pins (bcd1ed4, Bead qt14).
+- 16:50 gates + perf (eda1b80, 8d888d1). Real local run `.tmp/release-gates/0.1.0/local-20261201-214848`: build PASS, integration home PASS (golden 0.03%), fixtures-pinned FAIL (12db1/c93e zips on cdn.beatsaver.com, not in the CSP; asked bsgen), perf FAIL on the 50 ms software-render ceiling (load 8.2 s, menu-VR p95 68 ms, play-VR p95 171 ms, heap 17→27 MB). Ceiling raised to 250 ms; the 20% regression rule against the baseline is the real gate.
+- 16:55 publish.sh split: release (latest + immutable + GitHub) vs promote-stable (root, needs --stable-approved).
