@@ -127,7 +127,7 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
 
 ### Slice 2b progress
 
-- **Theme picker** (Bead 19v9): `src/integration/theme-picker.js` holds local copies of `isThemePickerTier` and `resolvePlaylistTheme`, taken from contract `4c4888e` and replaced by the `@aerobeat/web-contracts` import once that branch merges. The bundled catalog is `src/integration/theme-catalog.json` (frutiger-aqua, frutiger-aero).
+- **Theme picker** (Bead 19v9): `src/integration/theme-picker.js` imports `isThemePickerTier` and `resolvePlaylistTheme` from `@aerobeat/web-contracts/theme-kit-contracts`. The contract merged to main at `2bf1578`, and the `web-contracts` pin is now `2bf1578`. The first commit, `fd75621`, used local copies. The bundled catalog is `src/integration/theme-catalog.json` (frutiger-aqua, frutiger-aero).
   - Guests and free athletes see Settings themes locked ("Premium"); picking one shows a note.
   - Paid and admin athletes (tier from `/v1/me` once `__integration.setApiToken` is called) save their pick in `aerobeat.athleteThemeId`, and it is kept if they downgrade.
   - Playlist start resolves the theme in this order: athlete pick, then playlist `themeId`, then frutiger-aqua. The result is in `state.theme`. In flat mode the theme switches before the song; VR keeps the running theme until the fade-to-black swap exists.
