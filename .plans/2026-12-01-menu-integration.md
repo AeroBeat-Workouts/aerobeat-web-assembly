@@ -133,3 +133,9 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - Playlist start resolves the theme in this order: athlete pick, then playlist `themeId`, then frutiger-aqua. The result is in `state.theme`. In flat mode the theme switches before the song; VR keeps the running theme until the fade-to-black swap exists.
   - Unit tests: `test/integration-theme-picker.test.js`.
   - E2E: settings-theme now checks guest locked and paid switching that persists across reload, using the dev3 token. Local runs: 26/26 without the token and 34/34 with it (settings-theme, home, flat-play). The settings-frutiger-aqua candidate was refreshed (locked "Premium" labels).
+- Menu design agreed (`.plans/2026-12-01-menu-design.md`, Coordinator 2026-12-01), relevant parts:
+  - **Sign-in:** flat uses the hosted login page and Stripe Checkout; VR uses a device code (aerobeat-workouts.com/link plus a QR code) or "Open in browser".
+  - **Payment in VR:** "Open in browser" or "Send me a link".
+  - **Playlist detail:** the Flow/Boxing choice moves there and is remembered per athlete.
+  - **Pause:** seek and skip are available only while paused.
+  - **Blocked:** the device-code and email-link endpoints have been requested from the bsgen Lead and aren't in 0.1.0.
