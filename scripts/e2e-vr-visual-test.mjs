@@ -26,12 +26,15 @@
 //           (golden), B again leaves VR.
 //   handoff (design/vr-menu-handoff: helvetica-aqua menu + the built game in one document)
 //           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
-//           day and hold the trigger (its preview opens); 4 aim at Play, hold 700 ms, release: inside
-//           the XR select event the menu ends its session and the game starts its own (no click);
+//           day and hold the trigger (its preview opens); 4 aim at Play, hold 700 ms, release: ONE scene
+//           and ONE session: the menu's targets sink away (sky, sea, surroundings stay) and gameplay is
+//           built inside the menu's PlayCanvas app under the athlete rig, driven by the menu's session
+//           (exactly one requestSession, the menu's Enter VR, and no session "end" until the user exits);
 //           5 in-world "Loading song" while the playlist's first BeatSaver map imports (real network),
-//           then the T-pose prompt; 6 T-pose -> countdown -> playing; 7 an aimed swing scores in the
-//           XR partition; 8 Exit VR pauses the run and the menu is back in its flat view.
-//           Records whether navigator.xr.requestSession ran synchronously inside the select event.
+//           then the T-pose prompt; 6 T-pose -> countdown -> playing, notes approach from the front over
+//           the water with the lane between them and the water (shadows on); 7 an aimed swing scores in
+//           the XR partition; 8 Exit VR ends that one session: the run pauses, the game goes back to its
+//           own canvas and the menu is back (home screen, flat view).
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
@@ -81,7 +84,7 @@ const dirty = (() => { try { return execFileSync('git', ['status', '--porcelain'
 // see design/REVIEW.md); --dev serves the working tree itself.
 const BUILD = dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '9907a5d';
 // design/vr-menu-handoff/game is a friend-game build (base ./) of 5ef8c72 (src as in 41447c2, VR slice 6).
-const HANDOFF_BUILD = '5ef8c72';
+const HANDOFF_BUILD = 'a5ec34e';
 
 // The public /review/ header before the BeatSaver fix (2026-11-30, reproduces "Failed to fetch"), and the
 // header deployed after the fix (read from the live site 2026-11-30 15:29): BeatSaver API, CDNs and previews allowed.
@@ -129,6 +132,9 @@ async function startDevServer() {
 const DIFF_THRESHOLD = 25, MAX_DIFF_RATIO = 0.05;
 const NEAR_SIDES = [{ x: 0, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }, { x: 850, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }];
 const LANE = [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }];
+// One-scene handoff (m5ix.14): gameplay plays in the helvetica-aqua world, whose sea (caustics, ripples) and
+// clouds and glass shapes animate; the lane, the HUD panel and the horizon stay compared.
+const AQUA_WORLD = [{ x: 0, y: 360, w: 400, h: 360, why: 'animated aqua sea left of the lane' }, { x: 880, y: 360, w: 400, h: 360, why: 'animated aqua sea right of the lane' }, { x: 0, y: 140, w: 400, h: 220, why: 'drifting cloud and glass shapes (left)' }, { x: 880, y: 140, w: 400, h: 220, why: 'drifting cloud and glass shapes (right)' }, ...LANE];
 const FLAT_MASKS = [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass close to the camera at song-dependent times' }];
 const STATES = {
   'menu-search-results': { compare: 'strict', masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }], what: 'Menu open, Music section scrolled to the BeatSaver results for the query (UI only; results come from the live BeatSaver API, so a changed catalogue shows up as a diff)' },
@@ -146,8 +152,8 @@ const STATES = {
   'vr-boxing-tpose': { compare: 'loose', masks: LANE, optional: true, what: 'Boxing Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides (Boxing variant selected)' },
   'vr-boxing-playing': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)' },
   'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
-  'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
-  'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
+  'handoff-loading': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene and one session: menu targets sunk away, the aqua sea and sky kept, gameplay lane under the athlete, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
+  'handoff-tpose': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene: first map imported, camera-free Play calibrating in the aqua world, in-world "Hold a T-pose" prompt, controllers at the sides' },
   'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }, ...NEAR_SIDES], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
 };
 
@@ -864,13 +870,16 @@ async function journeyHandoff(J) {
   m = await menuState('play');
   must(`${j} 3b playlist of the day preview opens`, m.screen.id === 'preview' && m.screen.index === 0, JSON.stringify(m.screen));
 
-  // 4. Aim at Play, hold the trigger 700 ms, release: inside that select event the menu ends its
-  //    session and the game requests its own. No click (or any other user gesture) in between.
+  // 4. Aim at Play, hold the trigger 700 ms, release: the menu hides its targets and the song plays in
+  //    the same PlayCanvas app and the same XR session (no second requestSession, no session end).
   await aim('play'); await sleep(400);
   m = await menuState('play');
   must(`${j} 4a controller ray hovers Play`, m.hover === true, JSON.stringify(m));
   await shot('handoff-menu-vr');
   const before = await page.evaluate(() => { const r = /** @type {any} */ (window).__xrActivation; return { calls: r.calls.length, clicks: r.clicks.length, selects: r.selects, t: performance.now() }; });
+  // Session bookkeeping for the whole journey: every navigator.xr.requestSession and XRSession "end".
+  const sessions = () => page.evaluate(() => { const r = /** @type {any} */ (window).__xrActivation; return { requestSession: r.calls.length, ends: r.log.filter((x) => x.kind === 'session-end').length, results: r.calls.map((c) => c.result) }; });
+  const menuHiddenNow = () => page.evaluate(() => { const mm = /** @type {any} */ (window).__menu; return { hidden: mm.hidden, screen: mm.screen.id, targetsShown: mm.targets.filter((o) => o.root.enabled).map((o) => o.name), exitVr: mm.exitVr.enabled }; });
   await trigger(1); await sleep(700); await trigger(0);
   // Controllers down at the sides (not a T-pose) as soon as the trigger is released.
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
@@ -882,20 +891,21 @@ async function journeyHandoff(J) {
     // The golden waits until gameplay's 600 ms fade-in from black is over (fadeInFromMs back to null).
     if (s.presenting && s.hud[0] === 'Loading song') {
       if (!loading) loading = { hud: s.hud, afterMs: Date.now() - loadStart, shot: false };
-      if (!loading.shot && await game.evaluate((g) => g.xrPresentation?.fadeInFromMs === null)) { loading.shot = true; loading.shotAfterMs = Date.now() - loadStart; await shot('handoff-loading'); }
+      // The golden waits until the menu's targets have sunk away (theme hide motion).
+      if (!loading.shot && (await menuHiddenNow()).targetsShown.length === 0) { loading.shot = true; loading.shotAfterMs = Date.now() - loadStart; await shot('handoff-loading'); }
     } else if (loading && !loading.endedAfterMs) loading.endedAfterMs = Date.now() - loadStart;
     if (s.state === 'calibrating' && s.hud.join(' ').includes('T-pose')) break;
     if (!loading && Date.now() - loadStart > 20000 && !s.presenting) break;
     await sleep(100);
   }
   const act = await page.evaluate((b) => { const r = /** @type {any} */ (window).__xrActivation; return { calls: r.calls.slice(b.calls), clicksSincePlay: r.clicks.slice(b.clicks), selectsSincePlay: r.selects - b.selects, log: r.log.filter((x) => x.t >= b.t).map((x) => ({ ...x, t: Math.round(x.t - b.t) })), menuCall: r.calls[0] ?? null }; }, before);
-  const handed = await page.evaluate(() => { const w = /** @type {any} */ (window); return { menuActive: w.__menu.xr.active, plays: w.__plays ?? [], gamePresenting: w.__game.graph.renderer.describe().xr.presenting, menuCanvas: document.getElementById('c').style.visibility }; });
-  const gameCall = act.calls[0] ?? null;
+  const handed = await page.evaluate(() => { const w = /** @type {any} */ (window), r = w.__game.graph.renderer; return { menuActive: w.__menu.xr.active, plays: w.__plays ?? [], gamePresenting: r.describe().xr.presenting, sameApp: r.app === w.__menu.app, hosted: Boolean(w.__game.hostedVr), worldParent: r.worldRoot?.parent?.name ?? null }; });
   must(`${j} 4b Play fired once in VR with the playlist of the day (first map ${handed.plays[0]?.firstMap})`, handed.plays.length === 1 && handed.plays[0].xr === true && handed.plays[0].index === 0, JSON.stringify(handed.plays));
-  must(`${j} 4c handoff: menu session ended, the game presents, no click in between`, handed.menuActive === false && handed.gamePresenting === true && act.clicksSincePlay.length === 0 && act.calls.length === 1 && gameCall?.result === 'resolved', JSON.stringify({ menuActive: handed.menuActive, gamePresenting: handed.gamePresenting, clicksSincePlay: act.clicksSincePlay.length, requestSessionCalls: act.calls.length, result: gameCall?.result ?? null }));
-  const activationNote = `gameplay requestSession insideSelect=${gameCall?.insideSelect} userActivation.isActive=${gameCall?.userActivationActive} (menu's own Enter VR request: insideSelect=${act.menuCall?.insideSelect}, userActivation.isActive=${act.menuCall?.userActivationActive}); event order after the trigger: ${act.log.map((x) => `${x.t}ms ${x.kind}${'insideSelect' in x ? `(insideSelect=${x.insideSelect})` : ''}`).join(', ')}`;
-  console.log(`  ACTIVATION ${activationNote}`);
-  must(`${j} 4d navigator.xr.requestSession for gameplay ran synchronously inside the WebXR select event (Quest needs this user activation)`, gameCall?.insideSelect === true, activationNote);
+  let xrs = await sessions();
+  console.log(`  SESSIONS after Play: requestSession=${xrs.requestSession} end=${xrs.ends}; event order after the trigger: ${act.log.map((x) => `${x.t}ms ${x.kind}`).join(', ')}`);
+  must(`${j} 4c one scene, one session: the menu's session keeps running and gameplay presents inside it (requestSession calls 1, session ends 0, no click)`, handed.menuActive === true && handed.gamePresenting === true && handed.sameApp && handed.hosted && handed.worldParent === 'athlete' && act.calls.length === 0 && xrs.requestSession === 1 && xrs.ends === 0 && act.clicksSincePlay.length === 0, JSON.stringify({ ...handed, plays: undefined, newRequestSessions: act.calls.length, ...xrs, clicksSincePlay: act.clicksSincePlay.length }));
+  const hiddenMenu = await menuHiddenNow();
+  must(`${j} 4d the menu's content is hidden while the song plays (targets, Exit VR control); its world stays`, hiddenMenu.hidden === true && hiddenMenu.screen === 'hidden' && hiddenMenu.targetsShown.length === 0 && hiddenMenu.exitVr === false, JSON.stringify(hiddenMenu));
 
   // 5. In-world "Loading song" while the playlist's first map imports, then the T-pose prompt.
   const firstMap = String(handed.plays[0]?.firstMap ?? '');
@@ -929,6 +939,22 @@ async function journeyHandoff(J) {
   await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 10000 }).catch(() => {});
   s = await playState();
   must(`${j} 6b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud, variant: lib.variant }));
+  // 6c. Geometry in the shared scene (host world metres; the menu's sea is the plane y = 0, the athlete
+  //     faces -Z): notes come from the front, above the water; the lane sits between them and the water.
+  await page.waitForFunction(() => (/** @type {any} */ (window)).__game.graph.renderer.lastModel?.objects.some((o) => o.kind === 'icon'), null, { timeout: 15000 }).catch(() => {});
+  const geo = await page.evaluate(() => {
+    const w = /** @type {any} */ (window), r = w.__game.graph.renderer, mm = w.__menu, pc = r.playcanvas, root = r.worldRoot.getWorldTransform();
+    const at = (p) => { const v = root.transformPoint(new pc.Vec3(p.x, p.y, p.z), new pc.Vec3()); return { x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2) }; };
+    const objects = r.lastModel.objects, head = mm.context.camera.getPosition(), track = objects.find((o) => o.kind === 'track');
+    const icons = objects.filter((o) => o.kind === 'icon').map((o) => at(o.position));
+    const camLayers = mm.context.camera.camera.layers, light = r.shadowLightEntity?.light;
+    return { head: { x: +head.x.toFixed(2), y: +head.y.toFixed(2), z: +head.z.toFixed(2) }, track: track ? at(track.position) : null, trackEntity: Boolean(r.worldRoot.findByName('track-0')?.enabled), icons: icons.slice(0, 8), iconCount: icons.length,
+      shadows: { cast: light?.castShadows ?? null, floor: Boolean(r.shadowFloorEntity?.enabled), receiverOnCamera: camLayers.includes(r.shadowReceiverLayer?.id), targetsOnCamera: camLayers.includes(r.gameplayTargetLayer?.id) },
+      world: { water: Boolean(mm.app.root.findByName('near-water')?.enabled), sky: Boolean(mm.app.root.findByName('sky')?.enabled) } };
+  });
+  const front = geo.iconCount > 0 && geo.icons.every((p) => p.z < geo.head.z - 0.3) && Math.min(...geo.icons.map((p) => p.z)) < geo.head.z - 3;
+  const above = geo.track && geo.icons.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
+  must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, shadows on, menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === true && geo.shadows.floor && geo.shadows.receiverOnCamera && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
 
   // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.
   const { hit, attempts, after } = await hitRealNote(J);
@@ -940,17 +966,22 @@ async function journeyHandoff(J) {
   await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0)); await sleep(600);
   await shot('handoff-playing');
 
-  // 8. Exit VR (the game's button element; see the Test journey for why): Play pauses and the menu
-  //    comes back in its flat design view.
+  // 8. Exit VR (the game's button element; see the Test journey for why): the one session ends, Play
+  //    pauses, the game returns to its own canvas and the menu comes back (home screen, flat view).
+  xrs = await sessions();
+  must(`${j} 7c still one session through the whole song (requestSession calls 1, session ends 0)`, xrs.requestSession === 1 && xrs.ends === 0 && handed.menuActive === true && (await page.evaluate(() => (/** @type {any} */ (window)).__menu.xr.active)), JSON.stringify(xrs));
   await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
   await game.locator('[data-role="vr-button"]').dispatchEvent('click');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
-  await page.waitForFunction(() => document.getElementById('c')?.style.visibility === '', null, { timeout: 5000 }).catch(() => {});
-  await sleep(600);
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).hostedVr && (/** @type {any} */ (window)).__menu.screen.id === 'home', null, { timeout: 8000 }).catch(() => {});
+  await sleep(1200);
   s = await playState();
   const flat = await page.evaluate(() => { const mm = /** @type {any} */ (window).__menu, cam = mm.context.camera, p = cam.getPosition(), P = mm.context.cameraPosition, f = cam.forward; return { active: mm.xr.active, ctxXr: mm.context.xr ?? null, screen: mm.screen.id, canvas: document.getElementById('c').style.visibility || 'visible', dist: Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z), f: [f.x, f.y, f.z].map((v) => +v.toFixed(3)), enter: document.querySelector('button.aerobeat-vr-button')?.textContent ?? null }; });
   must(`${j} 8a Exit VR: gameplay presentation ends and Play is paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
-  must(`${j} 8b the menu is back in its flat design view`, !flat.active && !flat.ctxXr && flat.canvas === 'visible' && flat.dist < 1e-6 && Math.abs(flat.f[0]) < 1e-3 && flat.enter === 'Enter VR', JSON.stringify(flat));
+  must(`${j} 8b the menu is back in its flat design view, home screen`, !flat.active && !flat.ctxXr && flat.canvas === 'visible' && flat.dist < 1e-6 && Math.abs(flat.f[0]) < 1e-3 && flat.enter === 'Enter VR' && flat.screen === 'home', JSON.stringify(flat));
+  xrs = await sessions();
+  const own = await game.evaluate((g) => { const r = g.graph.renderer; return { hosted: Boolean(g.hostedVr), ownCanvas: r.canvas === g.canvasElement(), separateApp: r.app !== (/** @type {any} */ (window)).__menu.app, state: r.describe().state, worldIsRoot: r.worldRoot === r.app?.root }; });
+  must(`${j} 8c exactly one session ended (the user's exit), still one requestSession; the game is back on its own canvas`, xrs.requestSession === 1 && xrs.ends === 1 && !own.hosted && own.ownCanvas && own.separateApp && own.worldIsRoot && own.state !== 'error', JSON.stringify({ ...xrs, ...own }));
   await shot('diagnostic-handoff-flat-after-exit');
 }
 

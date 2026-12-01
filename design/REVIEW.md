@@ -76,18 +76,16 @@ All journeys start the same way:
 
 The emulated headset renders only about 15 frames per second headless, and each controller pose reaches the judge about one frame late. The punch driver measures that interval and starts each punch one frame early. With so few frames, a fast hook sometimes has its only in-window frames well past the target, where the judge reads the wrong direction; on a Quest (72–120 frames per second) that gap does not arise.
 
-**VR menu → Play in VR** (`--journey=handoff`, page `design/vr-menu-handoff/`): the helvetica-aqua menu with the built game in the same document, so the headset passes from the menu to gameplay without leaving VR.
+**VR menu → Play in VR** (`--journey=handoff`, page `design/vr-menu-handoff/`): the helvetica-aqua menu with the built game in the same document. Menu and song are one continuous scene: one PlayCanvas application and one VR session (Bead `m5ix.14`).
 
 1. Open the page. Check: menu home screen; `<aero-game>` connected and full size behind the menu canvas, with no pointer events.
 2. Click the menu's Enter VR. The menu presents; the game does not.
 3. Aim the right controller's ray at the playlist of the day and hold the trigger 700 ms, then release. Its preview opens.
-4. Aim at Play, hold the trigger 700 ms, release. Check: Play fired once in VR with that playlist; the menu's session ended and the game presents with no click in between; exactly one new `navigator.xr.requestSession` call, made synchronously inside the WebXR `select` event (the user activation the Quest browser requires). The test wraps `requestSession` and the dispatch of `select` events to record this and prints an `ACTIVATION` line.
+4. Aim at Play, hold the trigger 700 ms, release. Check: Play fired once in VR with that playlist; the menu's session is still running and gameplay presents inside it (same PlayCanvas app, gameplay world under the menu's athlete rig); the menu's targets and Exit VR control are hidden. The test wraps `navigator.xr.requestSession` and the dispatch of session `end` events and prints a `SESSIONS` line: exactly one `requestSession` (the menu's Enter VR) and zero `end` events.
 5. Check the in-world "Loading song" panel while the playlist's first BeatSaver map (`9e9d`, real network) imports, that the map is then in the library and selected, and that Play waits with the in-world T-pose prompt.
-6. Hold a controller T-pose: countdown numeral, then playing with the Score HUD.
-7. Swing at a real upcoming note: a hit, and a score above zero in the XR partition (`…|input:xr`).
-8. Exit VR: Play is paused and the menu is back in its flat design view.
-
-Known page error (harmless, logged by the run): `Cannot read properties of null (reading 'update')` in the menu's PlayCanvas. The trigger release fires `select` and then `selectend`. The menu ends its session inside `select`, so when `selectend` reaches PlayCanvas's listener on the old session, its input source is already gone. The handoff still works. A fix belongs in the menu runtime or PlayCanvas, not on this page.
+6. Hold a controller T-pose: countdown numeral, then playing with the Score HUD. Check the geometry: notes come from the front, above the water; the lane sits between them and the sea; the shadow light and receiver are on; the menu's sea and sky are still there.
+7. Swing at a real upcoming note: a hit, and a score above zero in the XR partition (`…|input:xr`). Still one `requestSession` and zero `end` events.
+8. Exit VR (B on the pause panel works too): that one session ends (exactly one `end`), Play is paused, the game is back on its own canvas, and the menu is back on its home screen in the flat design view.
 
 Goldens: `handoff-menu-vr`, `handoff-loading`, `handoff-tpose`, `handoff-playing` (loose). The default run (all journeys) includes this journey when `<base>/vr-menu-handoff/index.html` answers, so the public run skips it until the page is published.
 
@@ -114,7 +112,7 @@ Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--
 **Goldens:** they live in `design/vr-visual-test-goldens/`. `manifest.json` lists each state with its viewport, build, date and status. Every run compares each screenshot with `accepted/<state>.png` when that exists, otherwise with `candidates/<state>.png`. A pixel counts as different when a colour channel changes by more than 25 of 255. A state fails when more than 5% of pixels differ. Diff images and `metrics.json` go to `.tmp/vr-e2e/<run>/`.
 
 - `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
-- Handoff journey (`design/vr-menu-handoff/`, built from `5ef8c72`): `handoff-menu-vr` (menu in VR, ray on Play), `handoff-loading`, `handoff-tpose`, `handoff-playing`. All loose; the gameplay ones mask the near track.
+- Handoff journey (`design/vr-menu-handoff/`, built from `a5ec34e`): `handoff-menu-vr` (menu in VR, ray on Play), `handoff-loading`, `handoff-tpose`, `handoff-playing`. All loose; the gameplay ones mask the near track.
 - Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. Hands journey (Boxing): `vr-hands-equipment`, `vr-hands-after-hit`; first written from the `--dev` run on the working tree. Boxing journey: `vr-boxing-tpose` (optional), `vr-boxing-playing` (paused after the real punches; near track and sides masked); candidates from the `--dev` run at `2236cb8`. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
 
 **Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.

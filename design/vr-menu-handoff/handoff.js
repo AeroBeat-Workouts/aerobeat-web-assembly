@@ -1,17 +1,24 @@
-// Review page: pick a song in the VR menu and play it without leaving VR (VR slice 6,
-// aerobeat-web-assembly-m5ix). The helvetica-aqua menu (shared runtime src/menu, copied to lib/menu)
-// fills the screen; the built game (<aero-game>, game/) sits behind it in the same document, connected
-// and full size. Play in the VR menu runs inside the WebXR select event (a user activation on Quest):
-// the menu ends its own session without resetting its camera and the game starts gameplay's session
-// in the same task. When gameplay's session ends, the menu comes back in the flat view.
-import * as pc from 'playcanvas';
-import { createMenu, mountVrButton } from '@aerobeat/menu';
+// Review page: pick a song in the VR menu and play it in the same VR scene (VR slice 6,
+// aerobeat-web-assembly-m5ix.14). The helvetica-aqua menu (shared runtime src/menu, copied to lib/menu)
+// fills the screen; the built game (<aero-game>, game/) sits behind it in the same document.
+//
+// One PlayCanvas application and one WebXR session for menu and song (on Quest 2, ending the menu's
+// session and requesting the game's own threw Derrick out of VR): Play in the VR menu hides the menu's
+// targets (the sky, sea and glass surroundings stay) and the game builds its gameplay world inside the
+// menu's application, under the athlete rig, driven by the menu's running session
+// (game.playInHostedVr). Exit VR (B on the pause panel, or the system button) ends that one session;
+// the game returns to its own canvas and the menu comes back, flat.
 import theme from '@aerobeat/theme-helvetica-aqua';
+import { createMenu, mountVrButton } from '@aerobeat/menu';
 
 const game = /** @type {any} */ (document.querySelector('aero-game'));
 const note = /** @type {HTMLElement} */ (document.getElementById('note'));
 const say = (text, ms = 6000) => { note.textContent = text; note.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { note.hidden = true; }, ms); };
 say.t = 0;
+
+// Both scenes become one, so the menu is built with the game's own PlayCanvas (one engine copy).
+await customElements.whenDefined('aero-game');
+const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -23,22 +30,21 @@ const menu = await createMenu({
   onPlay: (item) => {
     (window.__plays ??= []).push({ index: item.index, name: item.name, xr: item.xr, id: item.playlist?.id ?? null, firstMap: item.playlist?.maps?.[0]?.id ?? null });
     if (!item.xr) { say('Flat play is not part of this page yet: choose Enter VR, then Play the playlist in the headset.'); return; }
-    // Both calls stay in this select event: requestSession must run inside the user activation.
-    menu.xr.end({ restoreFlat: false });
-    handOff(game.playInVr(item.playlist));
+    playHere(item.playlist);
   },
 });
 mountVrButton(menu);
 
-/** While the game's VR session runs, hide the menu; when it ends (or never started), bring the menu back flat. */
-function handOff(started) {
-  document.getElementById('c').style.visibility = 'hidden';
+/** Hide the menu's targets and play the playlist's first map in this scene and this VR session. */
+function playHere(playlist) {
+  menu.setHidden(true);
   let seen = false;
-  const back = () => { document.getElementById('c').style.visibility = ''; void menu.xr.end(); };
-  // <aero-game> fires "aerobeat-xr-change" when its VR session starts and ends.
-  const onChange = (event) => { if (event.detail?.presenting) seen = true; else if (seen) { game.removeEventListener('aerobeat-xr-change', onChange); back(); } };
+  const back = () => { game.removeEventListener('aerobeat-xr-change', onChange); menu.setHidden(false); };
+  // <aero-game> fires "aerobeat-xr-change" when its VR presentation starts and ends.
+  const onChange = (event) => { if (event.detail?.presenting) seen = true; else if (seen) back(); };
   game.addEventListener('aerobeat-xr-change', onChange);
-  Promise.resolve(started).then(() => { if (!game.xrPresentation) back(); }, (error) => { say(`Could not start VR play: ${error?.message ?? error}`); back(); });
+  game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, playlist)
+    .then(() => { if (!game.xrPresentation) back(); }, (error) => { say(`Could not start VR play: ${error?.message ?? error}`); back(); });
 }
 
 // Hooks for scripts/e2e-vr-visual-test.mjs --journey=handoff.

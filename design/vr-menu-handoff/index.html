@@ -6,7 +6,8 @@
 <title>AeroBeat: pick a song in the VR menu and play it</title>
 <!-- Review page (aerobeat-web-assembly-m5ix, VR slice 6). The helvetica-aqua menu fills the screen;
      the built game (game/, a friend-game build with base ./) runs in the same document behind it,
-     so Play in the VR menu can hand the headset straight to gameplay. See README.md. -->
+     so Play in the VR menu plays the song in the same PlayCanvas scene and VR session (the menu is built
+     with the game's own PlayCanvas, game.playcanvas). See README.md. -->
 <meta name="aerobeat-release-proof" content="0.0.153">
 <meta name="aerobeat-covers" content="../hand-ui/assets/">
 <link rel="icon" type="image/x-icon" href="./game/favicon.ico">
@@ -22,13 +23,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8DBDE6}
 </style>
 <script type="importmap">
 { "imports": {
-  "playcanvas": "../theme-demo/helvetica-aqua/lib/playcanvas.min.mjs",
   "@aerobeat/web-contracts/menu-theme-contracts": "../theme-demo/helvetica-aqua/lib/contracts/menu-theme-contracts.js",
   "@aerobeat/menu": "./lib/menu/index.js",
   "@aerobeat/theme-helvetica-aqua": "../theme-demo/helvetica-aqua/theme/src/index.js"
 } }
 </script>
-<script type="module" crossorigin src="./game/assets/index-DYN77xSC.js"></script>
+<script type="module" crossorigin src="./game/assets/index-DF50txuT.js"></script>
 </head>
 <body>
 <main id="game" aria-hidden="true"><aero-game></aero-game></main>
