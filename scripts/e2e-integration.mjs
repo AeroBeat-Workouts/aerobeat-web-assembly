@@ -1,0 +1,619 @@
+// @ts-check
+// End-to-end tests of the menu integration build (Bead aerobeat-web-assembly-jcxy).
+// Binding rules: .plans/2026-11-30-aerobeat-verification-standard.md; plan: .plans/2026-12-01-menu-integration.md.
+//
+// The BUILT page (integration.html + src/integration/app.js, `npx vite build --config
+// vite.integration.config.js` -> dist-integration/, or the published /review/integration/ copy): the shared
+// menu (src/menu + theme packages) drawn over the real <aero-game>. Every journey runs in a fresh browser
+// context (empty library, fresh storage) and is driven the way a person drives it: mouse clicks, touchscreen
+// taps, an emulated Meta Quest 3 (IWER: controller ray + trigger, B button) and Chromium's fake webcam playing
+// a recorded athlete. BeatSaver is real (no mocks): the home playlists resolve live and every Play / Test
+// imports the song through the game. One browser at a time (Pico's RAM is shared); journeys run in order.
+//
+//   home            page opens; home shows the four live playlists (Silver Songs, Linkin Park, Mega Man,
+//                   Game Grumps) on the hero and the three recommendations; no page errors.
+//   flat-play       mouse: rec-1 -> preview; Play -> the playlist's first map imports through the game ->
+//                   body.playing, a Play session starts; Menu button -> the menu returns on "results" with
+//                   that run's result; Back, rec-2 -> a song bubble on its preview plays that song; Menu.
+//   flat-test       rec-1 -> Play -> Menu -> results; the "Test" bubble -> a Visual Test runs (playing);
+//                   Menu -> results again (purpose visual_test).
+//   touch           touchscreen taps (hasTouch context): rec-1 -> preview, Back -> home.
+//   settings-theme  More -> Settings bubble -> frutiger-aero bubble -> the menu reloads in frutiger-aero;
+//                   page reload -> still frutiger-aero (localStorage aerobeat.menuTheme); switch back.
+//   library         Library before any download says so; rec-1 -> Play -> Menu; Library lists the
+//                   downloaded song; its bubble plays it.
+//   vr              IWER Quest 3: Enter VR (menu button); controller ray + trigger hold on rec-1 -> preview;
+//                   on Play -> ONE XR session: the menu hides, the game plays hosted in the menu's scene
+//                   (requestSession 1, no session end); T-pose -> countdown -> playing; B pauses, the
+//                   hosted pause panel offers "B / Y: menu"; B -> aerobeat-hosted-play-end {reason: menu}
+//                   -> the menu is back IN VR on results; the in-VR Exit VR pill -> flat (one session end).
+//   webcam          fake camera (recorded athlete): "Use camera" -> the production CV runs; both wrists are
+//                   seen, move, drive the wrist markers (and a two-wrist hold may select); a click on a
+//                   recommendation and on Play starts the game: the menu camera stops (button resets).
+//   goldens         stable states compared with design/integration-goldens (accepted, else candidate;
+//                   a missing one is written as a candidate): a state fails when more than 5% of compared
+//                   pixels differ. Diff images + metrics: .tmp/integration-e2e/<run>/.
+//
+// Usage:
+//   node scripts/e2e-integration.mjs                    local static server for dist-integration under
+//                                                       /review/integration/ with the public CSP (--local)
+//   node scripts/e2e-integration.mjs <url>              a deployment, e.g. https://www.aerobeat-workouts.com/review/integration/
+//   --journey=home,vr                                   a subset (default all)
+//   --update-candidates[=state,state] --update-reason="..."   rewrite candidate goldens
+//   --headed   --gpu (Chromium's GPU path instead of SwiftShader)
+// Output: PASS/FAIL per step, a final ORACLE line; exit 1 on any failure.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const projects = path.resolve(repo, '..');
+const args = process.argv.slice(2);
+const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
+const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam'];
+const journeyFlag = String(flag('journey') ?? 'all');
+const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
+if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+const updateFlag = flag('update-candidates');
+const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
+const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
+const viewport = { width: 1280, height: 720 };
+const EXPECTED_PLAYLISTS = [/silver/iu, /linkin park/iu, /mega man/iu, /game grumps/iu];
+const goldensDir = path.join(repo, 'design/integration-goldens');
+const head = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo }).toString().trim(); } catch { return '?'; } })();
+const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);
+const runLabel = `${urlArg ? 'public' : 'local'}-${stamp}`;
+const outDir = path.join(repo, '.tmp/integration-e2e', runLabel);
+mkdirSync(outDir, { recursive: true });
+for (const d of ['candidates', 'accepted']) mkdirSync(path.join(goldensDir, d), { recursive: true });
+
+// The public /review/ header (read from the live site 2026-11-30 after the BeatSaver fix; see e2e-vr-visual-test.mjs).
+const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+
+// ---------- reporting ----------
+const results = [];
+let currentJourney = '';
+const step = (name, pass, detail = '') => { results.push({ journey: currentJourney, name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ' :: ' + detail : ''}`); return pass; };
+class StepFailure extends Error {}
+const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw new StepFailure(name); };
+
+// ---------- local static server: dist-integration under /review/integration/ with the public CSP ----------
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ply': 'application/octet-stream', '.task': 'application/octet-stream', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2' };
+async function startServer() {
+  const root = path.join(repo, 'dist-integration');
+  if (!existsSync(path.join(root, 'integration.html'))) { console.log('FAIL setup :: dist-integration/integration.html missing: npx vite build --config vite.integration.config.js'); process.exit(1); }
+  const server = http.createServer(async (req, res) => {
+    const { pathname } = new URL(req.url ?? '/', 'http://local');
+    const rel = decodeURIComponent(pathname.replace(/^\/review\/integration\//u, ''));
+    const file = path.normalize(path.join(root, rel === '' || rel === 'index.html' ? 'integration.html' : rel));
+    if (!pathname.startsWith('/review/integration/') || !file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+    try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': FIXED_CSP, 'cache-control': 'no-cache' }); res.end(body); }
+    catch { res.writeHead(404, { 'content-security-policy': FIXED_CSP }); res.end(); }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+  return { server, url: `http://127.0.0.1:${address.port}/review/integration/` };
+}
+
+// ---------- fake webcam: the recorded athlete, shifted lower-left so raised wrists meet on targets ----------
+// (design/theme-demo/aqua-360-camera-probe.mjs, review-e2e.mjs)
+const FIXTURE = path.join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
+const Y4M = path.join(repo, '.tmp/integration-e2e/cache/person-shifted.y4m');
+function fakeCamera() {
+  if (existsSync(Y4M)) return Y4M;
+  if (!existsSync(FIXTURE)) return null;
+  mkdirSync(path.dirname(Y4M), { recursive: true });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', FIXTURE, '-vf', 'scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black', '-pix_fmt', 'yuv420p', Y4M]);
+  return Y4M;
+}
+
+// ---------- goldens ----------
+// strict: full resolution; loose: both images box-averaged to 1/8 resolution first (moving notes blur out).
+// A pixel differs when any channel differs by more than `threshold`; a state fails above 5% differing pixels.
+const MAX_DIFF_RATIO = 0.05;
+const MENU_THRESHOLD = 40;   // review-e2e.mjs: ignores water shimmer and dithering on the theme scenes
+const GAME_THRESHOLD = 25;   // e2e-vr-visual-test.mjs
+const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varies' };
+const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
+const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
+const STATES = {
+  'home-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home, helvetica-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
+  'preview-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
+  'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
+  'settings-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings: Theme, current theme, one bubble per theme' },
+  'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after switching the theme to frutiger-aero in Settings' },
+  'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 880, h: 330, why: 'approaching notes at song-dependent positions' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
+  'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: helvetica-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
+  'vr-results': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Back in the VR menu after "B / Y: menu" on the hosted pause panel: results of the song, same XR session' }
+};
+async function compareImages(browser, actualPng, goldenPng, spec) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    return await page.evaluate(async ({ a, g, mode, masks, threshold }) => {
+      const load = async (b64) => createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const [ia, ig] = await Promise.all([load(a), load(g)]);
+      if (ia.width !== ig.width || ia.height !== ig.height) return { ratio: 1, differing: -1, compared: 0, note: `size ${ia.width}x${ia.height} vs golden ${ig.width}x${ig.height}`, diffPng: null };
+      const f = mode === 'loose' ? 8 : 1, w = Math.ceil(ia.width / f), h = Math.ceil(ia.height / f);
+      const pixels = (img) => { const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+      const pa = pixels(ia), pg = pixels(ig);
+      const masked = (px, py) => masks.some((m) => px * f + f > m.x && px * f < m.x + m.w && py * f + f > m.y && py * f < m.y + m.h);
+      const out = new OffscreenCanvas(w, h), ox = out.getContext('2d'), od = ox.createImageData(w, h);
+      let differing = 0, compared = 0;
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        const i = (py * w + px) * 4, grey = 170 + (pa[i] + pa[i + 1] + pa[i + 2]) / 9;
+        if (masked(px, py)) { od.data.set([40, 40, 160, 255], i); continue; }
+        compared++;
+        const d = Math.max(Math.abs(pa[i] - pg[i]), Math.abs(pa[i + 1] - pg[i + 1]), Math.abs(pa[i + 2] - pg[i + 2]));
+        if (d > threshold) { differing++; od.data.set([255, 0, 0, 255], i); } else od.data.set([grey, grey, grey, 255], i);
+      }
+      ox.putImageData(od, 0, 0);
+      const blob = await out.convertToBlob({ type: 'image/png' });
+      const bytes = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return { ratio: compared ? differing / compared : 1, differing, compared, note: `${mode} ${w}x${h} channel>${threshold}`, diffPng: btoa(bin) };
+    }, { a: actualPng.toString('base64'), g: goldenPng.toString('base64'), mode: spec.compare, masks: spec.masks, threshold: spec.threshold });
+  } finally { await context.close(); }
+}
+
+// ---------- IWER + XR session recorder (e2e-vr-visual-test.mjs) ----------
+const iwerPath = process.env.AEROBEAT_IWER ?? path.join(projects, 'aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
+function recordXrSessions() {
+  const rec = { calls: [], ends: 0 };
+  /** @type {any} */ (window).__xrRec = rec;
+  const dispatch = EventTarget.prototype.dispatchEvent;
+  EventTarget.prototype.dispatchEvent = function (event) { if (event?.type === 'end' && 'session' in event) rec.ends++; return dispatch.call(this, event); };
+  const xr = navigator.xr;
+  if (xr) { const request = xr.requestSession.bind(xr); xr.requestSession = (mode, options) => { rec.calls.push(mode); return request(mode, options); }; }
+}
+
+// ---------- main ----------
+let server = null, url = urlArg;
+if (!url) { const started = await startServer(); server = started.server; url = started.url; }
+const y4m = fakeCamera();
+console.log(`target ${url}${server ? ' (local static server for dist-integration, public CSP)' : ''}; journeys: ${journeys.join(', ')}; out .tmp/integration-e2e/${runLabel}`);
+const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const browser = await chromium.launch({
+  headless: flag('headed') !== true,
+  args: [...gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(y4m ? [`--use-file-for-fake-video-capture=${y4m}`] : [])]
+});
+const captures = [];
+const pageErrors = [];
+let buildInfo = null;
+
+const I = '(/** @type {any} */ (window)).__integration';
+/** One fresh browser context per journey. */
+async function openJourney(journey, { touch = false, xr = false, camera = false } = {}) {
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
+  if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
+  if (xr) {
+    if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
+    await context.addInitScript({ content: `${readFileSync(iwerPath, 'utf8')}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrSessions.toString()})();` });
+  }
+  // Every status note the page shows (#note auto-hides), for failure details.
+  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener('DOMContentLoaded', () => { const n = document.getElementById('note'); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  const sleep = (ms) => page.waitForTimeout(ms);
+  const ev = (fn, arg) => page.evaluate(fn, arg);
+  const shot = async (state) => {
+    let buf = Buffer.alloc(0);
+    for (let i = 0; i < 40; i++) { buf = await page.screenshot(); if (buf.length > 30000) break; await sleep(100); }
+    writeFileSync(path.join(outDir, `${state}.png`), buf);
+    captures.push({ state, buf });
+  };
+  return { context, page, errors, sleep, ev, shot, j: journey };
+}
+
+// ---------- menu helpers ----------
+const until = (page, fn, arg, timeout = 15000) => page.waitForFunction(fn, arg, { timeout, polling: 100 }).then(() => true, () => false);
+const screenOf = (J) => J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu; return m ? { ...m.screen, moving: m.moving } : null; });
+/** No transition running and every visible target on screen, then a fixed pause (review-e2e.mjs settle). */
+async function settle(J, ms = 700) {
+  await J.sleep(150);
+  await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; if (!m || m.destroyed) return false; const on = m.hands.targetsOnScreen(); return !m.moving && m.targets.filter((o) => o.visible).every((o) => on[o.name]); }, null, 20000);
+  await J.sleep(ms);
+}
+const rects = (J) => J.ev(() => (/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen());
+/** Rest the mouse (it drives the simulated wrists) on a spot clear of every target. */
+async function rest(J) {
+  const rs = Object.values(await rects(J));
+  const spots = [[1250, 360], [30, 360], [640, 700], [30, 30], [1250, 30], [640, 30]];
+  const [x, y] = spots.find(([sx, sy]) => rs.every((r) => sx < r.left - 20 || sx > r.right + 20 || sy < r.top - 20 || sy > r.bottom + 20)) ?? spots[0];
+  await J.page.mouse.move(x, y, { steps: 2 });
+}
+/** Wait for the menu to be idle, then click (mouse) or tap (touchscreen) a target's centre. */
+async function press(J, name, how = 'mouse') {
+  await settle(J, 250);
+  const r = (await rects(J))[name];
+  if (!r) throw new StepFailure(`${J.j}: target ${name} not on screen (${JSON.stringify(await screenOf(J))})`);
+  const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+  if (how === 'touch') await J.page.touchscreen.tap(x, y); else { await J.page.mouse.click(x, y); await rest(J); }
+  return { x: Math.round(x), y: Math.round(y) };
+}
+const waitScreen = (J, id, index, timeout = 15000) => until(J.page, ([i, n]) => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.screen.id === i && (n === null || m.screen.index === n) && !m.moving); }, [id, index ?? null], timeout);
+
+/** Open the page: menu up, live playlists shown, game connected. */
+async function openPage(J, label = '1') {
+  const response = await J.page.goto(url, { waitUntil: 'load', timeout: 90000 });
+  const up = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);
+  const shown = up ? await J.ev(() => (/** @type {any} */ (window)).__integration.contentShown.then(() => 'ok', (e) => `error: ${e?.message ?? e}`)) : 'menu never started';
+  await waitScreen(J, 'home', null, 20000);
+  await J.ev(() => new Promise((r) => { const g = /** @type {any} */ (document.querySelector('aero-game')); const t = () => (g.graph && g.lifecycle === 'connected' ? r(undefined) : setTimeout(t, 100)); t(); }));
+  const info = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, c = x.content; return { build: x.build, theme: x.registry.current().id, screen: x.menu.screen.id, playlists: [c.playlistOfTheDay, ...c.recommended].map((p) => ({ name: p.name, source: p.source, maps: p.maps.length, first: p.maps[0]?.id })) }; });
+  buildInfo ??= info.build;
+  must(`${J.j} ${label} open the built page: menu home with the live BeatSaver playlists`, response?.ok() === true && shown === 'ok' && info.screen === 'home' && info.playlists.every((p) => p.maps > 0 && p.source !== 'loading'), `HTTP ${response?.status()} content ${shown}; ${info.playlists.map((p) => `${p.name} (${p.maps})`).join(', ')}; theme ${info.theme}`);
+  await rest(J);
+  return info;
+}
+const gameState = (J) => J.ev(() => {
+  const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
+  return { body: document.body.classList.contains('playing'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+});
+/** After Play / Test / a song bubble: wait for the real import and the session start. */
+async function waitForRun(J, purpose, label) {
+  const t0 = Date.now();
+  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('playing') && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
+  if (purpose === 'visual_test') await until(J.page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, 30000);
+  const s = await gameState(J);
+  must(`${J.j} ${label}`, s.body && s.back && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
+  return s;
+}
+/** The library holds the BeatSaver map (its reimport source id) and has it selected. */
+const libraryHas = (J, mapId) => J.ev(async (id) => {
+  const g = /** @type {any} */ (document.querySelector('aero-game')), collections = g.libraryView.collections ?? [];
+  const sources = await Promise.all(collections.map(async (c) => { const src = await g.graph.authoring.getCollectionReimportSource(c.collectionId).catch(() => null); return { collectionId: c.collectionId, songName: c.songName, sourceId: src?.sourceId ?? null }; }));
+  return { sources, selected: g.libraryView.selectedCollectionId, has: sources.some((x) => String(x.sourceId).toLowerCase() === id.toLowerCase()) };
+}, mapId);
+/** The flat Menu button: the run stops and the menu comes back on results. */
+async function menuButtonToResults(J, label, expectMap, expectPurpose) {
+  await J.page.locator('#back-to-menu').click();
+  const back = await waitScreen(J, 'results', null, 20000);
+  await settle(J);
+  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('playing'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
+  must(`${J.j} ${label}`, back && r.screen === 'results' && !r.hidden && !r.body && r.mode === 'menu' && r.lastResult?.map === expectMap && r.lastResult?.purpose === expectPurpose && r.lastResult?.end === 'stopped', JSON.stringify(r));
+  return r;
+}
+const noErrors = (J, label) => step(`${J.j} ${label} no page errors`, J.errors.length === 0, J.errors.slice(0, 4).join(' | '));
+/** Play the first map of rec-1's playlist from its preview (the common prefix of several journeys). */
+async function playRec1(J, n) {
+  await press(J, 'rec-1');
+  must(`${J.j} ${n}a mouse click on rec-1 opens its playlist preview`, await waitScreen(J, 'preview', 1), JSON.stringify(await screenOf(J)));
+  const map = await J.ev(() => { const p = (/** @type {any} */ (window)).__integration.content.recommended[0]; return { id: p.maps[0].id, song: p.maps[0].songName, playlist: p.name }; });
+  await press(J, 'play');
+  await waitForRun(J, 'play', `${n}b Play imports "${map.song}" (${map.id}) from BeatSaver through the game and starts a Play session`);
+  return map;
+}
+
+// ======== journeys ========
+async function home(J) {
+  const info = await openPage(J);
+  const names = info.playlists.map((p) => p.name);
+  must(`${J.j} 2 home shows the four live playlists (Silver Songs, Linkin Park, Mega Man, Game Grumps)`, EXPECTED_PLAYLISTS.every((re, i) => re.test(names[i] ?? '')), JSON.stringify(names));
+  const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent }; });
+  must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error note`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
+  await settle(J, 1200);
+  await shot(J, 'home-helvetica-aqua');
+  noErrors(J, '4');
+}
+
+async function flatPlay(J) {
+  await openPage(J);
+  await press(J, 'rec-1');
+  must(`${J.j} 2 mouse click on rec-1 opens its playlist preview`, await waitScreen(J, 'preview', 1), JSON.stringify(await screenOf(J)));
+  await settle(J, 900);
+  await shot(J, 'preview-helvetica-aqua');
+  const map = await J.ev(() => { const p = (/** @type {any} */ (window)).__integration.content.recommended[0]; return { id: p.maps[0].id, song: p.maps[0].songName, playlist: p.name }; });
+  await press(J, 'play');
+  const run = await waitForRun(J, 'play', `3 Play imports "${map.song}" (${map.id}) from BeatSaver through the game and starts a Play session`);
+  must(`${J.j} 3a the run is the playlist's first map`, run.run?.map === map.id && run.run?.purpose === 'play' && run.run?.xr === false, JSON.stringify(run.run));
+  const lib = await libraryHas(J, map.id);
+  must(`${J.j} 3b the map is in the game's library and selected`, lib.has && lib.sources.find((x) => String(x.sourceId).toLowerCase() === map.id.toLowerCase())?.collectionId === lib.selected, JSON.stringify(lib));
+  await J.sleep(1500);
+  await menuButtonToResults(J, '4 Menu button: the run stops, the menu is back on results with this run', map.id, 'play');
+  await shot(J, 'results-flat');
+  // 5. A song bubble on a preview plays that song.
+  await press(J, 'back');
+  must(`${J.j} 5 Back returns home`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  await press(J, 'rec-2');
+  must(`${J.j} 5a rec-2 opens its preview`, await waitScreen(J, 'preview', 2), JSON.stringify(await screenOf(J)));
+  const bubble = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, p = x.content.recommended[1]; return { playlist: p.name, ids: p.maps.map((m) => m.id) }; });
+  await press(J, 'bubble-1');
+  const song = await waitForRun(J, 'play', '5b the first song bubble on the preview imports and plays that song');
+  must(`${J.j} 5c the song is from rec-2's playlist`, Boolean(song.run && bubble.ids.includes(song.run.map) && song.run.playlist === bubble.playlist), JSON.stringify({ run: song.run, playlist: bubble.playlist }));
+  await menuButtonToResults(J, '6 Menu button: results for the bubble song', song.run.map, 'play');
+  noErrors(J, '7');
+}
+
+async function flatTest(J) {
+  await openPage(J);
+  const map = await playRec1(J, '2');
+  await menuButtonToResults(J, '3 Menu button: results', map.id, 'play');
+  await press(J, 'bubble-2');   // results items: Play again, Test
+  await waitForRun(J, 'visual_test', '4 the Test bubble on results runs a Visual Test of the same song (playing)');
+  const run = await gameState(J);
+  must(`${J.j} 4a the Test run is the same map`, run.run?.map === map.id && run.run?.purpose === 'visual_test', JSON.stringify(run.run));
+  await J.page.mouse.move(1270, 700);
+  await J.sleep(2000);
+  await shot(J, 'game-test-flat');
+  await menuButtonToResults(J, '5 Menu button: results of the Test run', map.id, 'visual_test');
+  noErrors(J, '6');
+}
+
+async function touch(J) {
+  await openPage(J);
+  const has = await J.ev(() => navigator.maxTouchPoints);
+  const at = await press(J, 'rec-1', 'touch');
+  must(`${J.j} 2 a touchscreen tap on rec-1 opens its playlist preview`, await waitScreen(J, 'preview', 1), `maxTouchPoints ${has}; tap at ${JSON.stringify(at)}; ${JSON.stringify(await screenOf(J))}`);
+  await press(J, 'back', 'touch');
+  must(`${J.j} 3 a tap on Back returns home`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  await press(J, 'more', 'touch');
+  must(`${J.j} 4 a tap on More opens More`, await waitScreen(J, 'more'), JSON.stringify(await screenOf(J)));
+  noErrors(J, '5');
+}
+
+async function settingsTheme(J) {
+  await openPage(J);
+  await J.ev(() => localStorage.removeItem('aerobeat.menuTheme'));
+  await press(J, 'more');
+  must(`${J.j} 2 More opens the More place`, await waitScreen(J, 'more'), JSON.stringify(await screenOf(J)));
+  await press(J, 'bubble-1');   // Settings
+  must(`${J.j} 3 the Settings bubble opens Settings`, await waitScreen(J, 'settings'), JSON.stringify(await screenOf(J)));
+  await settle(J, 900);
+  await shot(J, 'settings-helvetica-aqua');
+  const themes = await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id));
+  const aero = themes.indexOf('frutiger-aero');
+  must(`${J.j} 3a Settings lists both themes`, aero >= 0 && themes.includes('helvetica-aqua'), JSON.stringify(themes));
+  await press(J, `bubble-${aero + 1}`);
+  const switched = await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration, m = x.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aero' && m.screen.id === 'settings' && !m.moving); }, null, 60000);
+  const s1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.menuTheme'), screen: x.menu.screen.id, canvases: document.querySelectorAll('#menu canvas').length, vr: document.querySelectorAll('.aerobeat-vr-button').length, cam: document.querySelectorAll('.aerobeat-camera-button').length }; });
+  must(`${J.j} 4 picking frutiger-aero reloads the menu in frutiger-aero, back on Settings, remembered`, switched && s1.theme === 'frutiger-aero' && s1.current === 'frutiger-aero' && /frutiger-aero/u.test(s1.stored ?? '') && s1.canvases === 1 && s1.cam === 1 && s1.vr <= 1, JSON.stringify(s1));
+  await press(J, 'back');
+  must(`${J.j} 4a Back returns home (frutiger-aero, live playlists)`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  await settle(J, 1500);
+  await shot(J, 'home-frutiger-aero');
+  await J.page.reload({ waitUntil: 'load' });
+  await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);
+  await J.ev(() => (/** @type {any} */ (window)).__integration.contentShown.catch(() => {}));
+  await waitScreen(J, 'home', null, 20000);
+  const s2 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }; });
+  must(`${J.j} 5 after a page reload the menu is still frutiger-aero`, s2.theme === 'frutiger-aero', JSON.stringify(s2));
+  await rest(J);
+  await press(J, 'more');
+  await waitScreen(J, 'more');
+  await press(J, 'bubble-1');
+  await waitScreen(J, 'settings');
+  const aqua = (await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id))).indexOf('helvetica-aqua');
+  await press(J, `bubble-${aqua + 1}`);
+  const back = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'helvetica-aqua' && !m.moving); }, null, 60000);
+  const s3 = await J.ev(() => ({ theme: (/** @type {any} */ (window)).__integration.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }));
+  must(`${J.j} 6 switching back to helvetica-aqua works and is remembered`, back && s3.theme === 'helvetica-aqua' && /helvetica-aqua/u.test(s3.stored ?? ''), JSON.stringify(s3));
+  noErrors(J, '7');
+}
+
+async function library(J) {
+  await openPage(J);
+  await press(J, 'library');
+  must(`${J.j} 2 Library opens`, await waitScreen(J, 'library'), JSON.stringify(await screenOf(J)));
+  const empty = await J.ev(() => (/** @type {any} */ (window)).__integration.game.libraryView.songs?.length ?? 0);
+  step(`${J.j} 2a a fresh browser has no downloaded songs`, empty === 0, `${empty} songs`);
+  await press(J, 'back');
+  await waitScreen(J, 'home');
+  const map = await playRec1(J, '3');
+  await menuButtonToResults(J, '3c Menu button: results', map.id, 'play');
+  await press(J, 'back');
+  await waitScreen(J, 'home');
+  await J.sleep(600);   // refreshLibraryPlace debounce
+  await press(J, 'library');
+  must(`${J.j} 4 Library opens again`, await waitScreen(J, 'library'), JSON.stringify(await screenOf(J)));
+  const lib = await J.ev(() => { const g = (/** @type {any} */ (window)).__integration.game, m = (/** @type {any} */ (window)).__integration.menu; return { songs: (g.libraryView.songs ?? []).map((s) => s.songName), bubbles: m.targets.filter((o) => o.visible && o.name.startsWith('bubble-')).map((o) => o.name) }; });
+  must(`${J.j} 4a Library lists the downloaded song`, lib.songs.length === 1 && lib.bubbles.length === 1, JSON.stringify({ ...lib, expected: map.song }));
+  await press(J, 'bubble-1');
+  const run = await waitForRun(J, 'play', '5 selecting the downloaded song plays it');
+  must(`${J.j} 5a the run comes from the library`, run.run?.playlist === 'Library' && run.run?.song === lib.songs[0], JSON.stringify(run.run));
+  await J.page.locator('#back-to-menu').click();
+  must(`${J.j} 6 Menu button returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
+  noErrors(J, '7');
+}
+
+async function vr(J) {
+  const { page, ev, sleep } = J;
+  await openPage(J);
+  const xrs = () => ev(() => { const r = (/** @type {any} */ (window)).__xrRec; return { requestSession: r.calls.length, ends: r.ends }; });
+  const trigger = (v) => ev((val) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue('trigger', val), v);
+  const button = async (id) => { await ev((b) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue(b, 1), id); await sleep(250); await ev((b) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue(b, 0), id); await sleep(300); };
+  const grips = (l, r) => ev(([a, b]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
+  // Aim the right controller from hand height at a target's hit plane (or the Exit VR pill).
+  const aim = (name) => ev((n) => {
+    const m = (/** @type {any} */ (window)).__integration.menu, dev = /** @type {any} */ (window).__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition(), h = dev.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z }, t = n === 'exit-vr' ? m.exitVr.getPosition() : m.targets.find((x) => x.name === n).hit.getPosition();
+    let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
+    let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn); c.quaternion.set(q[0], q[1], q[2], q[3]);
+  }, name);
+  const hovered = (name) => ev((n) => { const m = (/** @type {any} */ (window)).__integration.menu; return n === 'exit-vr' ? m.hands.targets.find((t) => t.name === 'exit-vr')?.hovered === true : m.targets.find((x) => x.name === n)?.hover === true; }, name);
+  const playState = () => ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe().xr; return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: xr.presenting, hud: [...(xr.hud?.lines ?? [])], hosted: Boolean(g.hostedVr) }; });
+
+  // 2. Enter VR with the menu's button (a real click: the user gesture).
+  await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null, 10000);
+  const enter = page.locator('button.aerobeat-vr-button');
+  await enter.click();
+  const active = await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 10000);
+  await ev(() => { const d = /** @type {any} */ (window).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+  await sleep(1200);
+  must(`${J.j} 2 Enter VR on the menu: the menu presents (requestSession 1)`, active && (await xrs()).requestSession === 1 && (await playState()).presenting === false, JSON.stringify({ ...(await xrs()), label: await enter.textContent() }));
+  await shot(J, 'vr-home');
+  // 3. Ray + trigger hold on rec-1 -> preview.
+  await aim('rec-1'); await sleep(400);
+  const hov = await hovered('rec-1');
+  await trigger(1); await sleep(800); await trigger(0);
+  must(`${J.j} 3 controller ray on rec-1 + trigger hold opens its preview in VR`, hov && await waitScreen(J, 'preview', 1, 10000), JSON.stringify({ hover: hov, screen: await screenOf(J) }));
+  const map = await ev(() => { const p = (/** @type {any} */ (window)).__integration.content.recommended[0]; return { id: p.maps[0].id, song: p.maps[0].songName }; });
+  // 4. Play: one scene, one session.
+  await aim('play'); await sleep(400);
+  const hovPlay = await hovered('play');
+  await trigger(1); await sleep(800); await trigger(0);
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  let s = await playState(), loading = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 150000) {
+    s = await playState();
+    if (s.presenting && s.hud[0] === 'Loading song' && !loading) loading = { hud: s.hud, afterMs: Date.now() - t0 };
+    if (s.state === 'calibrating' && s.hud.join(' ').includes('T-pose')) break;
+    if (Date.now() - t0 > 20000 && !s.presenting && !loading) break;
+    await sleep(150);
+  }
+  const handed = await ev(() => { const x = (/** @type {any} */ (window)).__integration, g = x.game, r = g.graph.renderer; return { plays: x.menu.playCount, notes: (/** @type {any} */ (window)).__notes, gameError: g.lastError?.message ?? null, menuActive: x.menu.xr.active, hidden: x.menu.hidden, screen: x.menu.screen.id, sameApp: r.app === x.menu.app, hosted: Boolean(g.hostedVr), mode: x.state.mode, run: x.state.run && { map: x.state.run.map.id, xr: x.state.run.xr } }; });
+  const sess = await xrs();
+  must(`${J.j} 4 Play (ray + trigger) in VR: ONE session, the menu hides, the game plays hosted in the menu's scene`, hovPlay && handed.menuActive && handed.hidden && handed.screen === 'hidden' && handed.sameApp && handed.hosted && handed.mode === 'game' && handed.run?.xr === true && handed.run?.map === map.id && sess.requestSession === 1 && sess.ends === 0, JSON.stringify({ hoverPlay: hovPlay, ...handed, ...sess }));
+  step(`${J.j} 4a in-world "Loading song" while "${map.song}" imports from BeatSaver`, loading !== null, JSON.stringify(loading));
+  must(`${J.j} 4b camera-free Play waits for a T-pose (in-world prompt)`, s.presenting && s.purpose === 'play' && s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify(s));
+  // 5. T-pose -> countdown -> playing.
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  let countdown = null;
+  const t1 = Date.now();
+  while (Date.now() - t1 < 8000) { s = await playState(); if (s.state === 'countdown' && !countdown) countdown = s.hud; if (s.state === 'playing') break; await sleep(100); }
+  await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
+  await until(page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, 10000);
+  s = await playState();
+  must(`${J.j} 5 T-pose -> countdown -> playing with the in-world Score HUD`, countdown !== null && s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ countdown, state: s.state, hud: s.hud }));
+  await sleep(1500);
+  // 6. B pauses; the hosted pause panel offers "menu"; B again ends hosted play inside the session.
+  await button('b-button');
+  s = await playState();
+  must(`${J.j} 6 B pauses: the hosted pause panel offers "B / Y: menu"`, s.state === 'paused_manual' && s.hud.includes('B / Y: menu'), JSON.stringify(s));
+  await ev(() => { const w = /** @type {any} */ (window); w.__hostedEnd = null; w.__integration.game.addEventListener('aerobeat-hosted-play-end', (e) => { w.__hostedEnd = e.detail; }, { once: true }); });
+  await button('b-button');
+  await until(page, () => Boolean((/** @type {any} */ (window)).__hostedEnd), null, 10000);
+  const onResults = await waitScreen(J, 'results', null, 20000);
+  await sleep(800);
+  const back = await ev(() => { const w = /** @type {any} */ (window), x = w.__integration; return { end: w.__hostedEnd, menuActive: x.menu.xr.active, screen: x.menu.screen.id, hidden: x.menu.hidden, hosted: Boolean(x.game.hostedVr), mode: x.state.mode, lastResult: x.state.lastResult && { map: x.state.lastResult.map.id, end: x.state.lastResult.end, purpose: x.state.lastResult.purpose }, exitVr: x.menu.exitVr.enabled }; });
+  const sess2 = await xrs();
+  must(`${J.j} 7 "menu" -> aerobeat-hosted-play-end {reason: menu}: the menu is back IN VR on results (same session)`, onResults && back.end?.reason === 'menu' && back.menuActive && back.screen === 'results' && !back.hidden && !back.hosted && back.mode === 'menu' && back.lastResult?.map === map.id && back.lastResult?.end === 'stopped' && sess2.requestSession === 1 && sess2.ends === 0, JSON.stringify({ ...back, ...sess2 }));
+  await settle(J, 900);
+  await shot(J, 'vr-results');
+  // 8. The in-VR Exit VR pill -> flat.
+  await aim('exit-vr'); await sleep(400);
+  const hovExit = await hovered('exit-vr');
+  await trigger(1);
+  const left = await until(page, () => !(/** @type {any} */ (window)).__integration.menu.xr.active, null, 5000);
+  await trigger(0);
+  await sleep(800);
+  const flat = await ev(() => { const x = (/** @type {any} */ (window)).__integration, m = x.menu, c = m.context.camera.getPosition(), P = m.context.cameraPosition; return { active: m.xr.active, off: Math.hypot(c.x - P.x, c.y - P.y, c.z - P.z), label: document.querySelector('button.aerobeat-vr-button')?.textContent ?? null, screen: m.screen.id, mode: x.state.mode }; });
+  const sess3 = await xrs();
+  must(`${J.j} 8 the in-VR Exit VR pill leaves VR: flat menu, exactly one session ended`, hovExit && left && !flat.active && flat.label === 'Enter VR' && flat.off < 1e-6 && flat.mode === 'menu' && sess3.ends === 1 && sess3.requestSession === 1, JSON.stringify({ hoverExit: hovExit, ...flat, ...sess3 }));
+  noErrors(J, '9');
+}
+
+async function webcam(J) {
+  const { page, ev, sleep } = J;
+  if (!y4m) { must(`${J.j} 0 fake camera fixture`, false, `missing ${FIXTURE}`); return; }
+  await openPage(J);
+  await ev(() => { const w = /** @type {any} */ (window); w.__used = [null, null]; w.__integration.menu.hands.onState((st) => { w.__used = st.wrists.map((x) => (x ? { x: x.x, y: x.y } : null)); }); });
+  await ev(() => { const w = /** @type {any} */ (window), m = w.__integration.menu; w.__screens = [m.screen.id + (m.screen.index ?? '')]; m.app.on('update', () => { const id = m.screen.id + (m.screen.index ?? ''); if (w.__screens.at(-1) !== id) w.__screens.push(id); }); });
+  await page.click('.aerobeat-camera-button');
+  await page.mouse.move(1279, 719);   // off every target: the camera owns the wrists
+  const t0 = Date.now();
+  const poses = await until(page, () => (/** @type {any} */ (window)).__integration.camera?.session?.cv.getStatus().poseFrameCount > 3, null, 120000);
+  must(`${J.j} 2 "Use camera": the production CV runs on the (fake) webcam`, poses, poses ? `after ${((Date.now() - t0) / 1000).toFixed(1)} s; ${await ev(() => JSON.stringify((/** @type {any} */ (window)).__integration.camera.session.cv.getStatus()).slice(0, 200))}` : JSON.stringify(await ev(() => (/** @type {any} */ (window)).__integration.camera?.status)));
+  const samples = [];
+  const end = Date.now() + 25000;
+  while (Date.now() < end) {
+    const s = await ev(() => { const x = (/** @type {any} */ (window)).__integration, w = /** @type {any} */ (window); const used = w.__used; return { poses: x.camera.session.cv.getStatus().poseFrameCount, w: x.camera.session.wrists, used, marks: [0, 1].map((i) => (used[i] ? x.menu.wristCentre(i) : null)), screen: x.menu.screen.id + (x.menu.screen.index ?? ''), tracking: x.menu.hands.tracking }; });
+    samples.push(s);
+    await sleep(150);
+  }
+  const both = samples.filter((s) => s.w[0] && s.w[1]).length;
+  const pts = samples.flatMap((s) => s.w.filter(Boolean));
+  const travel = pts.length ? Math.max(Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y))) : 0;
+  let align = 0;
+  for (const s of samples) for (const i of [0, 1]) if (s.used[i] && s.marks[i]) align = Math.max(align, Math.hypot(s.used[i].x - s.marks[i].x, s.used[i].y - s.marks[i].y));
+  const poseCount = samples.at(-1).poses - samples[0].poses;
+  must(`${J.j} 3 both wrists seen and moving; they drive the menu's wrist markers`, poseCount >= 30 && both >= 10 && travel >= 150 && align <= 2 && samples.every((s) => s.tracking), `poses ${poseCount} in 25 s; both wrists in ${both}/${samples.length} samples; travel ${travel.toFixed(0)} px; marker alignment ${align.toFixed(2)} px`);
+  const seen = await ev(() => (/** @type {any} */ (window)).__screens);
+  step(`${J.j} 3a a two-wrist hold (the athlete's raised wrists, mouse off the canvas) selects a target`, seen[0] === 'home' && seen.length > 1, `screens since Use camera: ${seen.join(' -> ')}`);
+  // 4. Play from a preview (mouse clicks still select while the camera owns the wrists): the menu camera stops.
+  const sc = await screenOf(J);
+  if (sc?.id !== 'home') { await press(J, 'back').catch(() => {}); await waitScreen(J, 'home'); }
+  await press(J, 'rec-1');
+  must(`${J.j} 4 a click on rec-1 still selects with the camera on`, await waitScreen(J, 'preview', 1), JSON.stringify(await screenOf(J)));
+  await press(J, 'play');
+  await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 30000);
+  await sleep(500);
+  const cam = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { button: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, session: Boolean(x.camera?.session), mode: x.state.mode, tracking: x.menu.hands.tracking }; });
+  must(`${J.j} 5 Play: the menu camera stops (button reads "Use camera", CV session gone, wrists back to the mouse)`, cam.mode === 'game' && cam.button === 'Use camera' && !cam.session && !cam.tracking, JSON.stringify(cam));
+  await waitForRun(J, 'play', '6 the game starts the Play session (it takes the camera itself)');
+  noErrors(J, '7');
+}
+
+const shot = (J, state) => J.shot(state);
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam };
+const OPTIONS = { touch: { touch: true }, vr: { xr: true }, webcam: { camera: true } };
+const journeyTimes = {};
+
+try {
+  for (const journey of journeys) {
+    currentJourney = journey;
+    console.log(`--- journey: ${journey} ---`);
+    const started = Date.now();
+    let J = null;
+    try {
+      J = await openJourney(journey, OPTIONS[journey] ?? {});
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('journey timed out after 8 min')), 480000));
+      await Promise.race([RUN[journey](J), timeout]);
+    } catch (error) {
+      if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));
+      else if (!results.some((r) => r.name === error.message)) step(`${journey} aborted`, false, error.message);
+      if (J) { const buf = await J.page.screenshot().catch(() => null); if (buf) writeFileSync(path.join(outDir, `failure-${journey}.png`), buf); }
+    } finally {
+      if (J) { pageErrors.push(...J.errors.map((e) => `[${journey}] ${e}`)); await J.context.close().catch(() => {}); }
+      journeyTimes[journey] = Math.round((Date.now() - started) / 1000);
+    }
+  }
+} finally {
+  currentJourney = 'goldens';
+  console.log('--- goldens ---');
+  const manifestPath = path.join(goldensDir, 'manifest.json');
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { states: [] };
+  manifest.description = 'Menu integration build (integration.html: the shared menu in front of the real <aero-game>) journey goldens. Written by scripts/e2e-integration.mjs. A pixel differs when any channel differs by more than the state threshold; a state fails when more than 5% of compared pixels differ. strict = full resolution; loose = both images box-averaged to 1/8 resolution first; masks (x, y, w, h at 1280x720) are not compared. Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
+  manifest.maxDiffRatio = MAX_DIFF_RATIO;
+  const build = buildInfo?.['@aerobeat/web-assembly'] ?? head;
+  const metrics = [];
+  let changed = false;
+  for (const { state, buf } of captures) {
+    const spec = STATES[state];
+    if (!spec) continue;
+    const accepted = path.join(goldensDir, 'accepted', `${state}.png`), candidate = path.join(goldensDir, 'candidates', `${state}.png`);
+    const rewrite = updateCandidates(state);
+    const golden = existsSync(accepted) ? accepted : existsSync(candidate) && !rewrite ? candidate : null;
+    if (!golden) {
+      const previous = manifest.states.find((x) => x.state === state);
+      const history = [...(previous?.history ?? [])];
+      if (previous) history.push({ date: new Date().toISOString().slice(0, 10), replacedBuild: previous.build, change: updateReason ?? 'candidate rewritten with --update-candidates' });
+      writeFileSync(candidate, buf);
+      manifest.states = manifest.states.filter((x) => x.state !== state).concat({ state, viewport: `${viewport.width}x${viewport.height}`, build, sources: buildInfo ?? null, date: new Date().toISOString().slice(0, 10), status: existsSync(accepted) ? 'accepted' : 'candidate', compare: spec.compare, threshold: spec.threshold, masks: spec.masks, what: spec.what, source: runLabel, ...(history.length ? { history } : {}) });
+      changed = true;
+      step(`golden ${state}`, true, `${previous ? 'candidate rewritten' : 'new candidate written'} (${spec.compare}); nothing to compare yet`);
+      metrics.push({ state, golden: null, ratio: null, note: 'candidate written' });
+      continue;
+    }
+    const m = await compareImages(browser, buf, readFileSync(golden), spec);
+    if (m.diffPng) writeFileSync(path.join(outDir, `${state}-diff.png`), Buffer.from(m.diffPng, 'base64'));
+    metrics.push({ state, golden: path.relative(repo, golden), compare: spec.compare, ratio: +m.ratio.toFixed(4), differing: m.differing, compared: m.compared, note: m.note, diff: path.relative(repo, path.join(outDir, `${state}-diff.png`)) });
+    step(`golden ${state}`, m.ratio <= MAX_DIFF_RATIO, `${(m.ratio * 100).toFixed(2)}% differ (${m.differing}/${m.compared}, ${m.note}) vs ${path.relative(repo, golden)}; diff .tmp/integration-e2e/${runLabel}/${state}-diff.png`);
+  }
+  if (changed) { manifest.states.sort((a, b) => Object.keys(STATES).indexOf(a.state) - Object.keys(STATES).indexOf(b.state)); writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n'); }
+  writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify({ url, journeys, journeySeconds: journeyTimes, build: buildInfo, test: head, date: new Date().toISOString(), steps: results, metrics, pageErrors }, null, 2));
+  if (pageErrors.length) console.log(`  page errors (${pageErrors.length}): ${pageErrors.slice(0, 4).join(' | ')}`);
+  await browser.close();
+  server?.close();
+}
+const failed = results.filter((r) => !r.pass);
+const ok = failed.length === 0 && results.length > 0;
+console.log(`ORACLE integration-e2e ${ok ? 'PASS' : 'FAIL'} (${results.length - failed.length}/${results.length} steps; journeys ${journeys.join('+')}; target ${urlArg ? url : 'local dist-integration'}; build ${buildInfo?.['@aerobeat/web-assembly'] ?? '?'}; test @${head}; seconds ${JSON.stringify(journeyTimes)}${failed.length ? `; failed: ${failed.map((r) => r.name).join(', ')}` : ''})`);
+process.exit(ok ? 0 : 1);

@@ -1,0 +1,327 @@
+{
+  "states": [
+    {
+      "state": "home-helvetica-aqua",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Flat home, helvetica-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons",
+      "source": "local-20261201-144134"
+    },
+    {
+      "state": "preview-helvetica-aqua",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + \"more songs\", Back, Play",
+      "source": "local-20261201-144230"
+    },
+    {
+      "state": "results-flat",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Flat results after a Play stopped with the Menu button: song title, \"Stopped\", hits/misses, Play again and Test bubbles",
+      "source": "local-20261201-144230"
+    },
+    {
+      "state": "settings-helvetica-aqua",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "More -> Settings: Theme, current theme, one bubble per theme",
+      "source": "local-20261201-144339"
+    },
+    {
+      "state": "home-frutiger-aero",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Flat home after switching the theme to frutiger-aero in Settings",
+      "source": "local-20261201-150508",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "frutiger-aero working tree changed under the file: link (themes Lead's uncommitted panel rim/shader edits on 1c7a972+); candidate re-captured from the rebuilt bundle"
+        }
+      ]
+    },
+    {
+      "state": "game-test-flat",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "loose",
+      "threshold": 25,
+      "masks": [
+        {
+          "x": 270,
+          "y": 0,
+          "w": 70,
+          "h": 45,
+          "why": "fps counter"
+        },
+        {
+          "x": 440,
+          "y": 470,
+          "w": 520,
+          "h": 190,
+          "why": "near track lane: notes pass at song-dependent times"
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "w": 880,
+          "h": 330,
+          "why": "approaching notes at song-dependent positions"
+        }
+      ],
+      "what": "Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button",
+      "source": "local-20261201-144339"
+    },
+    {
+      "state": "vr-home",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "loose",
+      "threshold": 25,
+      "masks": [
+        {
+          "x": 0,
+          "y": 470,
+          "w": 1280,
+          "h": 250,
+          "why": "animated water / ground ripples"
+        },
+        {
+          "x": 0,
+          "y": 140,
+          "w": 280,
+          "h": 160,
+          "why": "drifting cloud (left)"
+        },
+        {
+          "x": 1000,
+          "y": 140,
+          "w": 280,
+          "h": 160,
+          "why": "drifting cloud (right)"
+        }
+      ],
+      "what": "Just after Enter VR on the menu: helvetica-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists",
+      "source": "local-20261201-144712"
+    },
+    {
+      "state": "vr-results",
+      "viewport": "1280x720",
+      "build": "b4f4a61+",
+      "sources": {
+        "@aerobeat/web-assembly": "b4f4a61+",
+        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "6de40f9",
+        "@aerobeat/web-content-authoring": "c3aa161",
+        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "loose",
+      "threshold": 25,
+      "masks": [
+        {
+          "x": 0,
+          "y": 470,
+          "w": 1280,
+          "h": 250,
+          "why": "animated water / ground ripples"
+        },
+        {
+          "x": 0,
+          "y": 140,
+          "w": 280,
+          "h": 160,
+          "why": "drifting cloud (left)"
+        },
+        {
+          "x": 1000,
+          "y": 140,
+          "w": 280,
+          "h": 160,
+          "why": "drifting cloud (right)"
+        }
+      ],
+      "what": "Back in the VR menu after \"B / Y: menu\" on the hosted pause panel: results of the song, same XR session",
+      "source": "local-20261201-145153"
+    }
+  ],
+  "description": "Menu integration build (integration.html: the shared menu in front of the real <aero-game>) journey goldens. Written by scripts/e2e-integration.mjs. A pixel differs when any channel differs by more than the state threshold; a state fails when more than 5% of compared pixels differ. strict = full resolution; loose = both images box-averaged to 1/8 resolution first; masks (x, y, w, h at 1280x720) are not compared. Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.",
+  "maxDiffRatio": 0.05
+}

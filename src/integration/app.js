@@ -53,19 +53,23 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
 
 /** @type {Record<string, any> | null} */
 let menu = null;
+/** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
+let camera = null;
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
     const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, onPlay, onItem });
     menu = m;
     mountVrButton(m);
-    mountCameraButton(m, mediapipeAssets());
+    camera = mountCameraButton(m, mediapipeAssets());
     await installPlaces(m);
     return m;
   }
 });
 await switcher.show();
-contentReady.then((c) => menu?.setContent(c)).catch(() => {});
+/** Resolves once the live playlists replaced the placeholders on the menu. */
+const contentShown = contentReady.then((c) => menu?.setContent(c));
+contentShown.catch(() => {});
 refreshLibraryPlace();
 game.addEventListener("aero-game-event", onGameEvent);
 
@@ -175,11 +179,25 @@ game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ ev
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end: event.detail?.reason === "completed" ? "completed" : "stopped", score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   backToMenu();
 });
-// Leaving VR during a run (Exit VR, system button): back to the flat menu.
+// Leaving VR during a run (Exit VR, system button): back to the flat menu. The game's presentation
+// also ends (without the hosted flag) when endHostedPlay hands the scene back inside the session, so
+// "left VR" means the menu's own session is no longer active; checked after the current event, since
+// the menu and the game both listen to the session's end.
 game.addEventListener("aerobeat-xr-change", (/** @type {CustomEvent} */ event) => {
-  if (!event.detail?.presenting && !event.detail?.hosted && state.mode === "game" && state.run?.xr) backToMenu();
+  if (event.detail?.presenting) return;
+  setTimeout(() => { if (state.mode === "game" && state.run?.xr && !menu?.xr?.active) backToMenu(); }, 0);
 });
-backButton.addEventListener("click", () => { void game.stop?.().catch(() => {}); if (!state.lastResult || state.lastResult.map !== state.run?.map) state.lastResult = state.run ? { ...state.run, end: "stopped", score: 0, hits: 0, misses: 0, maxCombo: 0 } : null; backToMenu(); });
+// The flat "Menu" button stops the run: the result is this run's (stopped), not an earlier one's.
+backButton.addEventListener("click", () => {
+  const run = state.run;
+  if (run) {
+    const scores = game.graph?.gameplay.getSnapshot().scorePartitions;
+    const partition = Array.isArray(scores) ? scores.at(-1) : null;
+    state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end: "stopped", score: partition?.score ?? 0, hits: partition?.hits ?? 0, misses: partition?.misses ?? 0, maxCombo: partition?.maxCombo ?? 0 };
+  }
+  void game.stop?.().catch(() => {});
+  backToMenu();
+});
 
 function backToMenu() {
   const run = state.run;
@@ -275,5 +293,9 @@ function placeholderContent() {
   return { playlistOfTheDay: p("Loading playlists…"), recommended: [p("Loading…"), p("Loading…"), p("Loading…")] };
 }
 
-// Hooks for scripts/e2e-integration.mjs.
-Object.assign(window, { __integration: { get menu() { return menu; }, game, state, registry, contentReady } });
+// Hooks for scripts/e2e-integration.mjs. `build`: the commit of this branch and of every linked
+// package the bundle was built from (vite.integration.config.js), so a run on a deployed copy
+// records what it tested.
+/* global __AEROBEAT_INTEGRATION_SOURCES__ */
+const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
+Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, contentShown, build } });

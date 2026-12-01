@@ -74,6 +74,7 @@
     "build": "vite build",
     "build:friend-game": "vite build --config vite.friend-game.config.js && node scripts/write-friend-game-bundle-manifest.js",
     "serve:friend-game": "node scripts/serve-friend-game.js",
+    "test:e2e-integration": "node scripts/e2e-integration.mjs",
     "test:friend-game-static": "node scripts/validate-friend-game-static.js",
     "test:friend-game-progress": "AEROBEAT_FRIEND_GAME_PROGRESS_EMBEDDING=direct node scripts/validate-friend-game-model-progress-browser.js && AEROBEAT_FRIEND_GAME_PROGRESS_EMBEDDING=iframe node scripts/validate-friend-game-model-progress-browser.js && node scripts/validate-friend-game-model-integrity-browser.js",
     "build:flow-centerline-phone": "vite build --config vite.flow-centerline.config.js && node scripts/write-flow-centerline-bundle-manifest.js",
