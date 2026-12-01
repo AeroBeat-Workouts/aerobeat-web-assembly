@@ -1,0 +1,38 @@
+[
+ {
+  "canvas": "/home/derrick/theme-kit-pano/seamredo/in/canvas_hw80.png",
+  "out": "/home/derrick/theme-kit-pano/seamredo/out/g_hw80_s16_st24.png",
+  "seed": 16,
+  "steps": 24,
+  "cfg": 5.0,
+  "lora": 0.9,
+  "prompt": "The viewer stands at eye level, 1.6 m above the ground, in the middle of a wide flat snowy clearing on a winter evening at blue hour. Straight ahead, due north across the clearing: one large decorated evergreen tree with warm lights in front of a small cozy village of timber houses with glowing windows; this is the only decorated tree and the only village nearby. West: the dark snowy pine forest edge with one small frozen pond of grey ice dusted with snow; this is the only pond. East: gentle snowy hills with exactly one small wooden footbridge over a thin frozen creek in the middle distance, and distant village lights far away. South: deep snowy pine forest with glowing lanterns on posts along its edge. All around the viewer the near ground is one smooth, flat, even, untouched blanket of snow: no footprints, no paths, no tracks, no trenches, no water, no piers, no docks, no fences, no benches, no bushes, no objects. The sky is one continuous clear evening sky: a soft pale glow low on the horizon, deepening to dark blue overhead with faint stars; no clouds, no northern lights. No people, no animals, no birds. Evening blue hour on a calm windless winter evening: a deep dark blue twilight sky with the first faint stars, a soft pale glow only low on the horizon, cold blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no birds, no text."
+ },
+ {
+  "canvas": "/home/derrick/theme-kit-pano/seamredo/in/canvas_hw80.png",
+  "out": "/home/derrick/theme-kit-pano/seamredo/out/g_hw80_s1_st24.png",
+  "seed": 1,
+  "steps": 24,
+  "cfg": 5.0,
+  "lora": 0.9,
+  "prompt": "The viewer stands at eye level, 1.6 m above the ground, in the middle of a wide flat snowy clearing on a winter evening at blue hour. Straight ahead, due north across the clearing: one large decorated evergreen tree with warm lights in front of a small cozy village of timber houses with glowing windows; this is the only decorated tree and the only village nearby. West: the dark snowy pine forest edge with one small frozen pond of grey ice dusted with snow; this is the only pond. East: gentle snowy hills with exactly one small wooden footbridge over a thin frozen creek in the middle distance, and distant village lights far away. South: deep snowy pine forest with glowing lanterns on posts along its edge. All around the viewer the near ground is one smooth, flat, even, untouched blanket of snow: no footprints, no paths, no tracks, no trenches, no water, no piers, no docks, no fences, no benches, no bushes, no objects. The sky is one continuous clear evening sky: a soft pale glow low on the horizon, deepening to dark blue overhead with faint stars; no clouds, no northern lights. No people, no animals, no birds. Evening blue hour on a calm windless winter evening: a deep dark blue twilight sky with the first faint stars, a soft pale glow only low on the horizon, cold blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no birds, no text."
+ },
+ {
+  "canvas": "/home/derrick/theme-kit-pano/seamredo/in/canvas_hw80.png",
+  "out": "/home/derrick/theme-kit-pano/seamredo/out/g_hw80_s2_st24.png",
+  "seed": 2,
+  "steps": 24,
+  "cfg": 5.0,
+  "lora": 0.9,
+  "prompt": "The viewer stands at eye level, 1.6 m above the ground, in the middle of a wide flat snowy clearing on a winter evening at blue hour. Straight ahead, due north across the clearing: one large decorated evergreen tree with warm lights in front of a small cozy village of timber houses with glowing windows; this is the only decorated tree and the only village nearby. West: the dark snowy pine forest edge with one small frozen pond of grey ice dusted with snow; this is the only pond. East: gentle snowy hills with exactly one small wooden footbridge over a thin frozen creek in the middle distance, and distant village lights far away. South: deep snowy pine forest with glowing lanterns on posts along its edge. All around the viewer the near ground is one smooth, flat, even, untouched blanket of snow: no footprints, no paths, no tracks, no trenches, no water, no piers, no docks, no fences, no benches, no bushes, no objects. The sky is one continuous clear evening sky: a soft pale glow low on the horizon, deepening to dark blue overhead with faint stars; no clouds, no northern lights. No people, no animals, no birds. Evening blue hour on a calm windless winter evening: a deep dark blue twilight sky with the first faint stars, a soft pale glow only low on the horizon, cold blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no birds, no text."
+ },
+ {
+  "canvas": "/home/derrick/theme-kit-pano/seamredo/in/canvas_hw80.png",
+  "out": "/home/derrick/theme-kit-pano/seamredo/out/g_hw80_s3_st24.png",
+  "seed": 3,
+  "steps": 24,
+  "cfg": 5.0,
+  "lora": 0.9,
+  "prompt": "The viewer stands at eye level, 1.6 m above the ground, in the middle of a wide flat snowy clearing on a winter evening at blue hour. Straight ahead, due north across the clearing: one large decorated evergreen tree with warm lights in front of a small cozy village of timber houses with glowing windows; this is the only decorated tree and the only village nearby. West: the dark snowy pine forest edge with one small frozen pond of grey ice dusted with snow; this is the only pond. East: gentle snowy hills with exactly one small wooden footbridge over a thin frozen creek in the middle distance, and distant village lights far away. South: deep snowy pine forest with glowing lanterns on posts along its edge. All around the viewer the near ground is one smooth, flat, even, untouched blanket of snow: no footprints, no paths, no tracks, no trenches, no water, no piers, no docks, no fences, no benches, no bushes, no objects. The sky is one continuous clear evening sky: a soft pale glow low on the horizon, deepening to dark blue overhead with faint stars; no clouds, no northern lights. No people, no animals, no birds. Evening blue hour on a calm windless winter evening: a deep dark blue twilight sky with the first faint stars, a soft pale glow only low on the horizon, cold blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no birds, no text."
+ }
+]

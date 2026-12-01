@@ -1,0 +1,31 @@
+{
+ "name": "winter-r1",
+ "style": "Evening blue hour just after sunset on a calm windless winter evening: deep blue sky, cold soft blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no text.",
+ "seeds": [1, 2, 3, 4],
+ "views": {
+  "N": {
+   "yaw": 0, "hfov": 60, "seed": 101, "tag": "w1", "w": 1024, "h": 1024,
+   "prompt": "Eye-level landscape photograph, camera level, horizon exactly across the vertical middle of the frame. Across a wide flat clearing of smooth untouched snow stands one large decorated evergreen fir tree, covered in warm white string lights and gold and red glass ornament balls, a simple gold star on top. Behind the tree a small cozy village of wooden timber houses with steep snow-covered roofs and warm glowing yellow windows. Snowy pine trees behind the village.",
+   "keep_rows": [0.1, 0.72]
+  },
+  "W": {
+   "yaw": -90, "hfov": 62, "seed": 102, "tag": "w1",
+   "prompt": "Eye-level landscape photograph, camera level, horizon exactly across the vertical middle of the frame. Across smooth untouched snow, the edge of a snowy pine forest of tall dark spruce and pine trees heavy with snow; in front of the forest a small round frozen pond with smooth grey-blue ice, its banks covered in snow.",
+   "keep_rows": [0.28, 0.72]
+  },
+  "E": {
+   "yaw": 90, "hfov": 62, "seed": 103, "tag": "w1",
+   "prompt": "Eye-level landscape photograph, camera level, horizon exactly across the vertical middle of the frame. Across smooth untouched snow, gentle rolling snowy hills; a small arched wooden footbridge crosses a narrow frozen creek in the middle distance; far away on the hills the tiny warm lights of a distant village.",
+   "keep_rows": [0.28, 0.72]
+  },
+  "S": {
+   "yaw": 180, "hfov": 62, "seed": 104, "tag": "w1",
+   "prompt": "Eye-level landscape photograph, camera level, horizon exactly across the vertical middle of the frame. Across smooth untouched snow, a deep dense snowy pine forest; a few old iron lanterns on wooden posts stand along the forest edge, glowing warm gold.",
+   "keep_rows": [0.28, 0.72]
+  }
+ },
+ "steps": 24,
+ "cfg": 5.0,
+ "lora": 0.9,
+ "pano_prompt": "The viewer stands at eye level, 1.6 m above the ground, in the middle of a wide flat snowy clearing on a winter evening at blue hour. North across the clearing: one large decorated evergreen tree with warm lights in front of a small cozy village of timber houses with glowing windows. West: the snowy pine forest edge with a frozen pond. East: gentle snowy hills, a small wooden footbridge over a frozen creek, distant village lights. South: deep snowy pine forest with glowing lanterns on posts along its edge. All around the viewer the near ground is one smooth, even, untouched blanket of snow: no footprints, no paths, no tracks, no objects. The sky is one continuous clear evening sky: a soft glow low on the horizon, deepening blue higher up and dark blue overhead with a few faint stars; no clouds, no northern lights. No people."
+}

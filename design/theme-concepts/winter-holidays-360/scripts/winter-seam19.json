@@ -1,0 +1,16 @@
+{
+ "name": "winter-seam19",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "style": "Evening blue hour on a calm windless winter evening: a deep dark blue twilight sky with the first faint stars, a soft pale glow only low on the horizon, cold blue light on the snow, warm golden lights glowing from windows and lanterns. Photographed at eye level from a standing person's height, camera level, horizon across the vertical middle. Photorealistic, sharp, high detail. No falling snow, no smoke, no people, no animals, no birds, no text.",
+ "views": {},
+ "canvas_file": "/home/derrick/.dsh/tmp/pano-winter/out/seam/s19_in.png",
+ "green_boxes": [],
+ "steps": 24,
+ "cfg": 5.0,
+ "lora": 0.9,
+ "pano_prompt": "The viewer stands at eye level in a wide flat snowy clearing at blue hour. Behind the viewer, to the south: a deep dense snowy pine forest of tall dark spruce trees heavy with snow, with glowing lanterns on wooden posts along its edge and a low bank of snow in front. Smooth even untouched snow in the foreground. One continuous landscape. No people, no animals, no birds."
+}

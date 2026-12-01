@@ -1,0 +1,128 @@
+# W4s16: re-outpainted joint (seamredo D3, 2026-12-01 evening). Lines 'CHECK' = joint step > 2.5x the whole-width mean; see localstep below.
+== W4s16 image wrap joint (S)
+rows    0- 128: joint step   0.3  neighbour step   0.1  ok
+rows  128- 256: joint step   0.3  neighbour step   0.2  ok
+rows  256- 384: joint step   0.3  neighbour step   0.2  ok
+rows  384- 512: joint step   9.4  neighbour step   5.6  ok
+rows  512- 640: joint step   4.4  neighbour step   2.1  ok
+rows  640- 768: joint step   0.6  neighbour step   0.6  ok
+rows  768- 896: joint step   0.8  neighbour step   0.9  ok
+rows  896-1024: joint step   0.4  neighbour step   0.4  ok
+== W4s16 original generator joint rolled to S
+rows    0- 128: joint step   0.1  neighbour step   0.1  ok
+rows  128- 256: joint step   0.3  neighbour step   0.2  ok
+rows  256- 384: joint step   0.7  neighbour step   0.2  CHECK
+rows  384- 512: joint step   6.7  neighbour step   5.6  ok
+rows  512- 640: joint step   6.1  neighbour step   2.1  CHECK
+rows  640- 768: joint step   0.8  neighbour step   0.6  ok
+rows  768- 896: joint step   1.0  neighbour step   0.9  ok
+rows  896-1024: joint step   0.5  neighbour step   0.4  ok
+== W4s16_4096 image wrap joint (S)
+rows    0- 256: joint step   0.2  neighbour step   0.1  CHECK
+rows  256- 512: joint step   0.2  neighbour step   0.1  CHECK
+rows  512- 768: joint step   0.2  neighbour step   0.1  ok
+rows  768-1024: joint step   4.4  neighbour step   3.5  ok
+rows 1024-1280: joint step   2.4  neighbour step   1.3  ok
+rows 1280-1536: joint step   0.5  neighbour step   0.3  ok
+rows 1536-1792: joint step   0.5  neighbour step   0.5  ok
+rows 1792-2048: joint step   0.3  neighbour step   0.2  ok
+== W4s16_4096 original generator joint rolled to S
+rows    0- 256: joint step   0.1  neighbour step   0.1  ok
+rows  256- 512: joint step   0.2  neighbour step   0.1  CHECK
+rows  512- 768: joint step   0.6  neighbour step   0.1  CHECK
+rows  768-1024: joint step   4.4  neighbour step   3.5  ok
+rows 1024-1280: joint step   4.1  neighbour step   1.3  CHECK
+rows 1280-1536: joint step   0.6  neighbour step   0.3  ok
+rows 1536-1792: joint step   0.7  neighbour step   0.5  ok
+rows 1792-2048: joint step   0.4  neighbour step   0.2  ok
+# W4s16 local-context check (scripts/localstep.py): joint step vs the 128 column steps beside it, same rows
+== W4s16.png edge (S)
+rows    0- 128: joint   0.3  local median   0.1  local max   0.6  rank 6/128 ok
+rows  128- 256: joint   0.3  local median   0.2  local max   0.6  rank 43/128 ok
+rows  256- 384: joint   0.3  local median   0.3  local max   0.7  rank 65/128 ok
+rows  384- 512: joint   9.4  local median   7.7  local max  14.1  rank 30/128 ok
+rows  512- 640: joint   4.4  local median   4.7  local max  12.6  rank 76/128 ok
+rows  640- 768: joint   0.6  local median   0.7  local max   0.9  rank 98/128 ok
+rows  768- 896: joint   0.8  local median   0.9  local max   1.2  rank 121/128 ok
+rows  896-1024: joint   0.4  local median   0.4  local max   0.6  rank 63/128 ok
+== W4s16.png original joint x=102
+rows    0- 128: joint   0.1  local median   0.1  local max   0.2  rank 113/128 ok
+rows  128- 256: joint   0.3  local median   0.3  local max   0.5  rank 92/128 ok
+rows  256- 384: joint   0.7  local median   0.7  local max   1.0  rank 32/128 ok
+rows  384- 512: joint   6.7  local median   8.0  local max  12.1  rank 99/128 ok
+rows  512- 640: joint   6.1  local median   4.8  local max  13.6  rank 18/128 ok
+rows  640- 768: joint   0.8  local median   0.8  local max   1.0  rank 88/128 ok
+rows  768- 896: joint   1.0  local median   1.1  local max   1.3  rank 69/128 ok
+rows  896-1024: joint   0.5  local median   0.5  local max   0.6  rank 68/128 ok
+== W4s16_4096.png edge (S)
+rows    0- 256: joint   0.2  local median   0.0  local max   0.6  rank 5/128 ok
+rows  256- 512: joint   0.2  local median   0.1  local max   0.6  rank 10/128 ok
+rows  512- 768: joint   0.2  local median   0.1  local max   0.6  rank 47/128 ok
+rows  768-1024: joint   4.4  local median   4.8  local max   6.7  rank 89/128 ok
+rows 1024-1280: joint   2.4  local median   3.0  local max   7.5  rank 98/128 ok
+rows 1280-1536: joint   0.5  local median   0.4  local max   0.6  rank 49/128 ok
+rows 1536-1792: joint   0.5  local median   0.5  local max   0.7  rank 65/128 ok
+rows 1792-2048: joint   0.3  local median   0.2  local max   0.4  rank 25/128 ok
+== W4s16_4096.png original joint x=204
+rows    0- 256: joint   0.1  local median   0.1  local max   0.1  rank 67/128 ok
+rows  256- 512: joint   0.2  local median   0.2  local max   0.4  rank 54/128 ok
+rows  512- 768: joint   0.6  local median   0.5  local max   0.7  rank 23/128 ok
+rows  768-1024: joint   4.4  local median   5.0  local max   6.8  rank 96/128 ok
+rows 1024-1280: joint   4.1  local median   2.9  local max   4.8  rank 6/128 ok
+rows 1280-1536: joint   0.6  local median   0.4  local max   0.7  rank 24/128 ok
+rows 1536-1792: joint   0.7  local median   0.6  local max   0.8  rank 30/128 ok
+rows 1792-2048: joint   0.4  local median   0.3  local max   0.5  rank 22/128 ok
+== W4s16 raw (before roll and repair), generation joint at S
+rows    0- 128: joint step   0.0  neighbour step   0.1  ok
+rows  128- 256: joint step   0.0  neighbour step   0.1  ok
+rows  256- 384: joint step   0.0  neighbour step   0.2  ok
+rows  384- 512: joint step   0.0  neighbour step   5.7  ok
+rows  512- 640: joint step   0.0  neighbour step   2.1  ok
+rows  640- 768: joint step   0.0  neighbour step   0.5  ok
+rows  768- 896: joint step   0.0  neighbour step   0.8  ok
+rows  896-1024: joint step   0.0  neighbour step   0.3  ok
+== W5s19 2048 final, image wrap joint (S)
+rows    0- 128: joint step   0.2  neighbour step   0.2  ok
+rows  128- 256: joint step   0.1  neighbour step   0.2  ok
+rows  256- 384: joint step   0.1  neighbour step   0.2  ok
+rows  384- 512: joint step   5.0  neighbour step   4.2  ok
+rows  512- 640: joint step   2.9  neighbour step   2.5  ok
+rows  640- 768: joint step   0.3  neighbour step   0.4  ok
+rows  768- 896: joint step   0.6  neighbour step   0.7  ok
+rows  896-1024: joint step   0.4  neighbour step   0.5  ok
+== W5s19 4096 final, image wrap joint (S)
+rows    0- 256: joint step   0.2  neighbour step   0.1  ok
+rows  256- 512: joint step   0.1  neighbour step   0.1  ok
+rows  512- 768: joint step   0.1  neighbour step   0.1  ok
+rows  768-1024: joint step   2.6  neighbour step   2.6  ok
+rows 1024-1280: joint step   1.4  neighbour step   1.5  ok
+rows 1280-1536: joint step   0.3  neighbour step   0.2  ok
+rows 1536-1792: joint step   0.5  neighbour step   0.4  ok
+rows 1792-2048: joint step   0.3  neighbour step   0.3  ok
+== W5s19 2048 final, original generation joint rolled to S
+rows    0- 128: joint step   0.0  neighbour step   0.2  ok
+rows  128- 256: joint step   0.0  neighbour step   0.2  ok
+rows  256- 384: joint step   0.0  neighbour step   0.2  ok
+rows  384- 512: joint step   4.9  neighbour step   4.2  ok
+rows  512- 640: joint step   3.3  neighbour step   2.5  ok
+rows  640- 768: joint step   0.0  neighbour step   0.4  ok
+rows  768- 896: joint step   0.0  neighbour step   0.7  ok
+rows  896-1024: joint step   0.0  neighbour step   0.5  ok
+== W5s19 4096 final, original generation joint rolled to S
+rows    0- 256: joint step   0.1  neighbour step   0.1  ok
+rows  256- 512: joint step   0.1  neighbour step   0.1  ok
+rows  512- 768: joint step   0.0  neighbour step   0.1  ok
+rows  768-1024: joint step   3.0  neighbour step   2.6  ok
+rows 1024-1280: joint step   2.1  neighbour step   1.5  ok
+rows 1280-1536: joint step   0.0  neighbour step   0.2  ok
+rows 1536-1792: joint step   0.0  neighbour step   0.4  ok
+rows 1792-2048: joint step   0.0  neighbour step   0.3  ok
+== W5s19 raw (before roll and repair), generation joint at S
+rows    0- 128: joint step   0.0  neighbour step   0.2  ok
+rows  128- 256: joint step   0.0  neighbour step   0.2  ok
+rows  256- 384: joint step   0.0  neighbour step   0.2  ok
+rows  384- 512: joint step   0.0  neighbour step   4.2  ok
+rows  512- 640: joint step   0.0  neighbour step   2.6  ok
+rows  640- 768: joint step   0.0  neighbour step   0.4  ok
+rows  768- 896: joint step   0.0  neighbour step   0.7  ok
+rows  896-1024: joint step   0.0  neighbour step   0.5  ok

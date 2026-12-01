@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroBeat Winter Holidays 360° panoramas</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#e6ecf5;color:#123}
+header{padding:14px 20px}h1{font-size:20px;margin:0 0 4px}p{margin:4px 0}
+#bar{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 10px}
+#bar button{padding:8px 14px;border:1px solid #8ab;border-radius:18px;background:#fff;cursor:pointer;font-size:14px}
+#bar button.on{background:#2a8fd0;color:#fff;border-color:#2a8fd0}
+#wrap{position:relative;margin:0 20px;height:62vh;min-height:360px;border-radius:12px;overflow:hidden;background:#000}
+#view{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#hud{position:absolute;left:12px;top:10px;background:rgba(0,0,0,.45);color:#fff;padding:4px 10px;border-radius:10px;font-size:13px;pointer-events:none}
+#jumps{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+#jumps button{background:rgba(255,255,255,.85);border:0;border-radius:8px;padding:4px 8px;cursor:pointer}
+#info{padding:10px 20px}#info img{max-width:100%;border-radius:8px}
+.crops{display:flex;gap:6px;flex-wrap:wrap}.crops figure{margin:0;width:180px;font-size:12px}.crops img{width:180px}
+</style></head><body>
+<header><h1>AeroBeat Winter Holidays — 360° panorama candidates</h1>
+<p>Drag to look around, scroll or pinch to zoom. The athlete faces <b>north</b> (centre of each panorama). Every candidate is one whole 360° image generated in a single pass. Ranked picks first; see <a href="README.md">README.md</a> for the round log, method, licences and seam checks.</p></header>
+<div id="bar"></div>
+<div id="wrap"><canvas id="view"></canvas><div id="hud"></div>
+<div id="jumps"><button data-y="0" data-p="0">N</button><button data-y="45" data-p="0">NE</button><button data-y="135" data-p="0">SE</button><button data-y="-135" data-p="0">SW</button><button data-y="-45" data-p="0">NW</button><button data-y="90" data-p="0">E</button><button data-y="180" data-p="0">S</button><button data-y="-90" data-p="0">W</button><button data-y="0" data-p="80">Up</button><button data-y="0" data-p="-80">Down</button></div></div>
+<div id="info"></div>
+<script type="module">
+const data = await (await fetch('candidates.json')).json();
+const cands = data.candidates;
+const cv = document.getElementById('view');
+const gl = cv.getContext('webgl2');
+const vs = `#version 300 es
+in vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
+const fs = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D t; uniform float yaw,pitch,tf,aspect;
+void main(){
+  vec3 d=normalize(vec3(v.x*tf*aspect, v.y*tf, 1.0));
+  float cp=cos(pitch), sp=sin(pitch);
+  d=vec3(d.x, d.y*cp+d.z*sp, -d.y*sp+d.z*cp);
+  float cy=cos(yaw), sy=sin(yaw);
+  d=vec3(d.x*cy+d.z*sy, d.y, -d.x*sy+d.z*cy);
+  float lon=atan(d.x,d.z), lat=asin(clamp(d.y,-1.,1.));
+  vec2 uv=vec2(0.5+lon/6.2831853, 0.5-lat/3.1415927);
+  o=textureLod(t,uv,0.);
+}`;
+function sh(type, src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr); gl.useProgram(pr);
+const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n);
+const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([120,170,220,255]));
+let yaw=0,pitch=0,fov=90,cur=null;
+const hud=document.getElementById('hud');
+function draw(){
+  const w=cv.clientWidth*devicePixelRatio|0,h=cv.clientHeight*devicePixelRatio|0;
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  gl.viewport(0,0,w,h);
+  gl.uniform1f(U('yaw'),yaw*Math.PI/180); gl.uniform1f(U('pitch'),pitch*Math.PI/180);
+  gl.uniform1f(U('tf'),Math.tan(fov*Math.PI/360)); gl.uniform1f(U('aspect'),w/h);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  const y=((yaw%360)+540)%360-180, names=['S','SW','W','NW','N','NE','E','SE','S'];
+  hud.textContent=`${cur?cur.id:''} · facing ${names[Math.round((y+180)/45)]} (${y.toFixed(0)}°) · pitch ${pitch.toFixed(0)}° · fov ${fov.toFixed(0)}°`;
+}
+function load(c){
+  cur=c; document.querySelectorAll('#bar button').forEach(x=>x.classList.toggle('on',x.dataset.id===c.id));
+  const img=new Image(); img.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img); draw();};
+  img.src=c.file;
+  const info=document.getElementById('info');
+  info.innerHTML=`<h2>${c.id} — ${c.title}</h2><p>${c.verdict}</p><p><small>${c.seed} · ${c.method}</small></p>
+   <p><b>Crops</b> (N, NE, E, SE, S / SW, W, NW, up, down):</p><a href="${c.crops}"><img src="${c.crops}" alt="${c.id} crops"></a>${c.input?`<p><b>Input</b> (${c.inputLabel}):</p><img src="${c.input}" alt="${c.id} input">`:''}
+   <p><a href="${c.file}">Full equirectangular image</a></p><img src="${c.file}" alt="${c.id} equirectangular">`;
+  draw();
+}
+const bar=document.getElementById('bar');
+for(const c of cands){ const bt=document.createElement('button'); bt.textContent=(c.rank?`#${c.rank} `:'')+c.id+(c.recommended?' ★':''); bt.dataset.id=c.id; bt.onclick=()=>load(c); bar.appendChild(bt); }
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{ if(!drag) return; const k=fov/cv.clientHeight;
+  yaw-=(e.clientX-drag.x)*k; pitch=Math.max(-89,Math.min(89,pitch+(e.clientY-drag.y)*k)); drag={x:e.clientX,y:e.clientY}; draw();});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault(); fov=Math.max(30,Math.min(120,fov+e.deltaY*0.05)); draw();},{passive:false});
+document.querySelectorAll('#jumps button').forEach(bt=>bt.onclick=()=>{yaw=+bt.dataset.y;pitch=+bt.dataset.p;draw();});
+addEventListener('resize',draw);
+load(cands.find(c=>c.recommended)||cands[0]);
+window.__panoReady=true;
+</script></body></html>

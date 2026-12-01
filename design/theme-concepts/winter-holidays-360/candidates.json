@@ -1,0 +1,30 @@
+{
+ "candidates": [
+  {
+   "id": "W4s16",
+   "rank": 1,
+   "title": "round 4, seed 16, rolled tree-north, seam repaired",
+   "file": "pano/W4s16.jpg",
+   "crops": "crops/W4s16_crops.jpg",
+   "recommended": true,
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; rolled +17.9 deg so the tree is due north; wrap seam inpainted (360 LoRA, colour-matched, forest band only)",
+   "seed": "winter-r4 seed 16 (seam patch: winter-seam16 seed 2)",
+   "input": "inputs/winter-r4.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas",
+   "verdict": "Recommended. Blue hour; the lit tree with a gold star stands due north in front of five timber houses with warm windows, pine forest behind. West: dark snowy pine forest with lit cabins among the trees and a round frozen pond about 9 m away. East: gentle snowy hills, one small arched wooden footbridge over one short frozen creek, distant village glow on the horizon. South: dense pine forest with five lanterns on posts along a low snow bank. Near ground is clean even snow all round; zenith clean dark blue; no people, animals or birds; no falling snow, smoke or aurora. Weak: the creek is a short open pool under the bridge rather than a long creek; the eastern horizon glow is bright (reads as distant town light); stars are very sparse."
+  },
+  {
+   "id": "W5s19",
+   "rank": 2,
+   "title": "round 5, seed 19, rolled tree-north, seam repaired",
+   "file": "pano/W5s19.jpg",
+   "crops": "crops/W5s19_crops.jpg",
+   "recommended": false,
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; rolled +13.4 deg so the tree is due north; wrap seam inpainted (360 LoRA, colour-matched, forest band only)",
+   "seed": "winter-r5 seed 19 (seam patch: winter-seam19 seed 2)",
+   "input": "inputs/winter-r5.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas",
+   "verdict": "Cleanest floor of all seeds: the snow is empty and even out to the horizon in every direction, the pond sits far off at the foot of the western forest. Tree due north in front of the timber village; bridge over a frozen creek with distant village glow at E-SE; lanterns along the southern forest. Weak: the pond is so far away it reads as a dark strip at the forest edge; the tree is a little smaller in the frame than W4s16's surroundings suggest; fewer lanterns."
+  }
+ ]
+}
