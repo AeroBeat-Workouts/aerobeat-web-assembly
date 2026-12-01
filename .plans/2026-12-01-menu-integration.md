@@ -151,3 +151,4 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - **Calibration:** once, at setup. Starting a playlist never asks to recalibrate.
   - **Settings:** a personal theme picker shown as a grid of preview images.
   - **Playlist detail:** a paid "Play in this playlist's theme" toggle, on by default and remembered per athlete. It waits on the theme kit Lead's updated `resolvePlaylistTheme`.
+- Community totals, after 0.1.0. The display on Playlist detail and Results is ours (Coordinator). `GET /v1/community` (guest) returns `{window: "7d", updatedAt, global: {athletes, plays, minutes, punches}}`. Per-playlist and per-song totals are asked of the athlete score Lead; until they exist, show the global line.
