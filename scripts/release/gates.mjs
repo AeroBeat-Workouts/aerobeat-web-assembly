@@ -52,7 +52,7 @@ export function parseArgs(argv) {
   const unknown = [...only, ...skip].filter((g) => !GROUPS.includes(g));
   if (unknown.length) throw new Error(`unknown group(s) ${unknown.join(', ')} (${GROUPS.join(', ')})`);
   only = only.filter((g) => !skip.includes(g) && !(url && (g === 'checks' || g === 'build')));
-  return { version, repo: path.resolve(get('repo') ?? process.cwd()), url: url && !url.endsWith('/') ? `${url}/` : url, only, gates: list(get('gates')), journeys: list(get('e2e-journeys'))?.join(',') ?? null, perfSeconds: Number(get('perf-seconds') ?? 12), perfMap: get('perf-map') ?? null, writeBaseline: get('write-baseline') === 'true', dryRun: get('dry-run') === 'true' };
+  return { version, repo: path.resolve(get('repo') ?? process.cwd()), url: url && !url.endsWith('/') ? `${url}/` : url, only, gates: list(get('gates')), journeys: list(get('e2e-journeys'))?.join(',') ?? null, perfSeconds: Number(get('perf-seconds') ?? 12), perfMap: get('perf-map') ?? '1dcf4' /* the 0.1.0 baseline's map: perf compares like with like */, writeBaseline: get('write-baseline') === 'true', dryRun: get('dry-run') === 'true' };
 }
 
 /**
@@ -238,8 +238,25 @@ function run(cmd, cwd, log, timeoutMs = 3 * 3600 * 1000) {
   });
 }
 
+/**
+ * Sign in the dev3 test athlete (Secrets Manager aerobeat-dev-accounts, as aerobeat-vendor-aws/ops/e2e-*.sh do) and put
+ * its Cognito id token in AEROBEAT_API_TOKEN for the api-song suite. The token is never printed. No-op when already set.
+ * @returns {string} where the token came from
+ */
+function ensureApiToken() {
+  if (process.env.AEROBEAT_API_TOKEN) return 'environment';
+  try {
+    const aws = (/** @type {string[]} */ ...a) => execFileSync(process.env.AWS ?? `${process.env.HOME}/.local/bin/aws`, [...a, '--profile', 'aerobeat', '--region', 'us-east-1'], { encoding: 'utf8' }).trim();
+    const secret = /** @type {{clientId: string, accounts: {email: string, password: string}[]}} */ (JSON.parse(aws('secretsmanager', 'get-secret-value', '--secret-id', 'aerobeat-dev-accounts', '--query', 'SecretString', '--output', 'text')));
+    const acc = secret.accounts.find((a) => a.email.includes('+dev3@')) ?? secret.accounts[2];
+    process.env.AEROBEAT_API_TOKEN = aws('cognito-idp', 'initiate-auth', '--client-id', secret.clientId, '--auth-flow', 'USER_PASSWORD_AUTH', '--auth-parameters', `USERNAME=${acc.email},PASSWORD=${acc.password}`, '--query', 'AuthenticationResult.IdToken', '--output', 'text');
+    return 'dev3 (Secrets Manager aerobeat-dev-accounts)';
+  } catch (error) { return `unavailable: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`; }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  const tokenSource = opts.dryRun ? 'not fetched (dry run)' : ensureApiToken();
   const mode = opts.url ? 'public' : 'local';
   const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);
   const reportDir = path.join(tooling, '.tmp/release-gates', opts.version, `${mode}-${stamp}`);
@@ -247,6 +264,7 @@ async function main() {
   /** @type {Context} */
   const ctx = { opts, fixtures, buildDir: path.join(tooling, 'releases', opts.version, 'build'), designBase: 'http://127.0.0.1:<port>/review/', reportDir, token: Boolean(process.env.AEROBEAT_API_TOKEN) };
   const commit = (() => { try { const c = execFileSync('git', ['-C', opts.repo, 'rev-parse', '--short', 'HEAD']).toString().trim(); const dirty = execFileSync('git', ['-C', opts.repo, 'status', '--porcelain']).toString().trim() !== ''; return `${c}${dirty ? '+dirty' : ''}`; } catch { return '?'; } })();
+  console.log(`api token: ${tokenSource}`);
   console.log(`release gates ${opts.version} (${mode}); candidate ${opts.repo} @${commit}${opts.url ? `; url ${opts.url}` : ''}; groups ${opts.only.join(',')}`);
   if (opts.dryRun) {
     for (const g of planGates(ctx)) console.log(`  [${g.group}] ${g.name}${g.required ? '' : ' (optional)'}: ${g.args ? `(cd ${path.relative(process.cwd(), g.cwd) || '.'} && ${shell(g.args)})` : ''}${g.dryArgs ? ` ${g.dryArgs}` : ''}${g.applies ? ' [applicability checked at run time]' : ''}`);
