@@ -50,8 +50,12 @@ Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, ses
 - Feature Leads own their source tests and their packages' versions.
 - The Coordinator schedules freezes and owns the human gate with Derrick.
 
-## Open questions for Derrick
+## Decisions (Derrick, 2026-12-01)
 
-1. Is `0.1.0` right as the first version under this process?
-2. Is a staging path on the same site fine, or do you want a separate staging subdomain?
-3. Fixed freeze times, or freeze when ready?
+1. The first version under this process is `0.1.0`.
+2. Staging lives under `/review/` on the same site. The in-progress latest build may be playable there at any time, not only finished releases. AeroBeat is open source, so public access to it is fine.
+3. Freezes happen at fixed times. Proposed: 06:00, 14:00 and 22:00 ET, as in Apex.
+4. Each release is also published as a GitHub Release on aerobeat-web-assembly. The release artifact is the game assembly (the static build), so a future installer can consume it the way Apex's installer consumes its artifacts. aerobeat-workouts.com keeps opening straight into the game, and website pages such as the policies sit alongside it.
+5. Every feature or bug fix comes with one or more E2E tests on real AeroBeat, both before it reaches main and again in the release checks.
+6. Regression fixtures: a common set of songs, maps, difficulties and modes used in every release check, as in Apex.
+7. Performance E2E checks are part of the release gates: frame time on emulated Quest 2, load time and memory.
