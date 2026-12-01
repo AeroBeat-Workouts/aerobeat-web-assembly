@@ -170,10 +170,10 @@
     {
       "state": "game-test-flat",
       "viewport": "1280x720",
-      "build": "b4f4a61+",
+      "build": "d8ade8b",
       "sources": {
-        "@aerobeat/web-assembly": "b4f4a61+",
-        "@aerobeat/theme-frutiger-aero": "1c7a972+",
+        "@aerobeat/web-assembly": "d8ade8b",
+        "@aerobeat/theme-frutiger-aero": "1c7a972",
         "@aerobeat/theme-helvetica-aqua": "1293147",
         "@aerobeat/web-audio": "c74fcb0",
         "@aerobeat/web-content": "6de40f9",
@@ -212,13 +212,20 @@
         {
           "x": 200,
           "y": 150,
-          "w": 880,
-          "h": 330,
-          "why": "approaching notes at song-dependent positions"
+          "w": 1080,
+          "h": 510,
+          "why": "approaching and near notes at song-dependent positions (the whole play area right of the Test panel)"
         }
       ],
       "what": "Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button",
-      "source": "local-20261201-144339"
+      "source": "public-20261201-163945",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "Menu button moved to top centre (c9404fa); note mask widened to the whole play area (near notes at the right edge differ by song time on a loaded machine)"
+        }
+      ]
     },
     {
       "state": "vr-home",

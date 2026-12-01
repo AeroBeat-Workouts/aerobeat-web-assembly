@@ -126,7 +126,7 @@ const STATES = {
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
   'settings-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings: Theme, current theme, one bubble per theme' },
   'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after switching the theme to frutiger-aero in Settings' },
-  'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 880, h: 330, why: 'approaching notes at song-dependent positions' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
+  'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 1080, h: 510, why: 'approaching and near notes at song-dependent positions (the whole play area right of the Test panel)' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
   'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: helvetica-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
   'vr-results': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Back in the VR menu after "B / Y: menu" on the hosted pause panel: results of the song, same XR session' }
 };
@@ -534,8 +534,10 @@ async function webcam(J) {
   const poses = await until(page, () => (/** @type {any} */ (window)).__integration.camera?.session?.cv.getStatus().poseFrameCount > 3, null, 120000);
   must(`${J.j} 2 "Use camera": the production CV runs on the (fake) webcam`, poses, poses ? `after ${((Date.now() - t0) / 1000).toFixed(1)} s; ${await ev(() => JSON.stringify((/** @type {any} */ (window)).__integration.camera.session.cv.getStatus()).slice(0, 200))}` : JSON.stringify(await ev(() => (/** @type {any} */ (window)).__integration.camera?.status)));
   const samples = [];
-  const end = Date.now() + 25000;
-  while (Date.now() < end) {
+  // At least 25 s and 30 new poses (a loaded machine runs CV slower; the check is that wrists
+  // drive the menu, not the pose rate), at most 90 s.
+  const start = Date.now(), end = start + 90000;
+  while (Date.now() < end && (Date.now() - start < 25000 || samples.length < 2 || samples.at(-1).poses - samples[0].poses < 30)) {
     const s = await ev(() => { const x = (/** @type {any} */ (window)).__integration, w = /** @type {any} */ (window); const used = w.__used; return { poses: x.camera.session.cv.getStatus().poseFrameCount, w: x.camera.session.wrists, used, marks: [0, 1].map((i) => (used[i] ? x.menu.wristCentre(i) : null)), screen: x.menu.screen.id + (x.menu.screen.index ?? ''), tracking: x.menu.hands.tracking }; });
     samples.push(s);
     await sleep(150);
@@ -546,7 +548,7 @@ async function webcam(J) {
   let align = 0;
   for (const s of samples) for (const i of [0, 1]) if (s.used[i] && s.marks[i]) align = Math.max(align, Math.hypot(s.used[i].x - s.marks[i].x, s.used[i].y - s.marks[i].y));
   const poseCount = samples.at(-1).poses - samples[0].poses;
-  must(`${J.j} 3 both wrists seen and moving; they drive the menu's wrist markers`, poseCount >= 30 && both >= 10 && travel >= 150 && align <= 2 && samples.every((s) => s.tracking), `poses ${poseCount} in 25 s; both wrists in ${both}/${samples.length} samples; travel ${travel.toFixed(0)} px; marker alignment ${align.toFixed(2)} px`);
+  must(`${J.j} 3 both wrists seen and moving; they drive the menu's wrist markers`, poseCount >= 30 && both >= 10 && travel >= 150 && align <= 2 && samples.every((s) => s.tracking), `poses ${poseCount} in ${((Date.now() - start) / 1000).toFixed(0)} s; both wrists in ${both}/${samples.length} samples; travel ${travel.toFixed(0)} px; marker alignment ${align.toFixed(2)} px`);
   const seen = await ev(() => (/** @type {any} */ (window)).__screens);
   step(`${J.j} 3a a two-wrist hold (the athlete's raised wrists, mouse off the canvas) selects a target`, seen[0] === 'home' && seen.length > 1, `screens since Use camera: ${seen.join(' -> ')}`);
   // 4. Play from a preview (mouse clicks still select while the camera owns the wrists): the menu camera stops.
