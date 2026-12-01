@@ -33,6 +33,14 @@
 //   webcam          fake camera (recorded athlete): "Use camera" -> the production CV runs; both wrists are
 //                   seen, move, drive the wrist markers (and a two-wrist hold may select); a click on a
 //                   recommendation and on Play starts the game: the menu camera stops (button resets).
+//   auth            sign-in gating (src/integration/auth.js). Guest: Settings shows the themes locked and
+//                   "Sign in"; Library shows Archive and For You locked ("Premium") and a pick shows a note;
+//                   "Sign in" navigates to the Cognito hosted page with this page's client_id and
+//                   redirect_uri (intercepted, not completed). Free (AEROBEAT_API_TOKEN_FREE) and paid
+//                   (AEROBEAT_API_TOKEN) ID tokens go in through __integration.setApiToken (the hosted page
+//                   takes no password sign-in in E2E; tokens are never printed): free sees themes locked,
+//                   "Sign out" (Free) and Premium locked; paid sees themes unlocked, "Sign out" (Premium),
+//                   and the archive / For You loaded from the API.
 //   goldens         stable states compared with design/integration-goldens (accepted, else candidate;
 //                   a missing one is written as a candidate): a state fails when more than 5% of compared
 //                   pixels differ. Diff images + metrics: .tmp/integration-e2e/<run>/.
@@ -57,7 +65,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -199,7 +207,7 @@ const I = '(/** @type {any} */ (window)).__integration';
  * those (BeatSaver fallback), so they are not page errors.
  * @param {import('playwright').ConsoleMessage} m
  */
-const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url);
+const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|playlists|playlists\/mine|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url);
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
@@ -383,7 +391,7 @@ async function settingsTheme(J) {
   must(`${J.j} 3 the Settings bubble opens Settings`, await waitScreen(J, 'settings'), JSON.stringify(await screenOf(J)));
   await settle(J, 900);
   await shot(J, 'settings-frutiger-aqua');
-  const place = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, items: x.settingsPlace().items.map((it) => ({ id: it.themeId, sub: it.sub, locked: it.locked })) }; });
+  const place = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, items: x.settingsPlace().items.filter((it) => it.action === 'theme').map((it) => ({ id: it.themeId, sub: it.sub, locked: it.locked })) }; });
   const guest = await place();
   const aero = guest.items.findIndex((it) => it.id === 'frutiger-aero');
   must(`${J.j} 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked "Premium"`, aero >= 0 && guest.items.some((it) => it.id === 'frutiger-aqua') && guest.tier === null && guest.items.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
@@ -660,8 +668,66 @@ async function controls(J) {
   noErrors(J, '5');
 }
 
+/** Sign-in gating for guest, free and paid athletes (tokens from the environment, never printed). */
+async function auth(J) {
+  await openPage(J);
+  const view = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, signedIn: x.auth.signedIn, settings: x.settingsPlace().items.map((it) => ({ title: it.title, sub: it.sub, action: it.action, locked: it.locked ?? null })), lines: x.settingsPlace().lines, library: x.libraryPlace().items.filter((it) => it.action === 'premium').map((it) => ({ title: it.title, sub: it.sub, locked: it.locked })), premium: { archive: x.state.premium.archive.length, forYou: x.state.premium.forYou.length } }; });
+  const themes = (v) => v.settings.filter((it) => it.action === 'theme');
+  const guest = await view();
+  must(`${J.j} 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium)`, guest.tier === null && !guest.signedIn && themes(guest).length === 2 && themes(guest).every((it) => it.locked) && guest.settings.at(-1)?.action === 'sign-in' && guest.library.length === 2 && guest.library.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
+  // A locked Library item shows a note.
+  await press(J, 'library');
+  await waitScreen(J, 'library');
+  const archiveIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.place === 'archive'));
+  await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
+  await press(J, `bubble-${archiveIndex + 1}`);
+  const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
+  must(`${J.j} 3 guest: picking the locked Archive shows the Premium note and stays on Library`, noted && (await screenOf(J))?.id === 'library', JSON.stringify({ notes: await J.ev(() => (/** @type {any} */ (window)).__notes), screen: await screenOf(J) }));
+  await press(J, 'back'); await waitScreen(J, 'home');
+  noErrors(J, '3a');
+
+  const free = process.env.AEROBEAT_API_TOKEN_FREE ?? '', paid = process.env.AEROBEAT_API_TOKEN ?? '';
+  if (free) {
+    const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free);
+    const v = await view();
+    must(`${J.j} 4 free (token): tier free, themes locked, "Sign out" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.at(-1)?.action === 'sign-out' && v.settings.at(-1)?.sub === 'Free' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
+  } else console.log(`SKIP ${J.j} 4 free: AEROBEAT_API_TOKEN_FREE not set`);
+  if (paid) {
+    const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
+    const v = await view();
+    const premiumOk = v.library.every((it) => !it.locked) && v.library.length === (v.premium.archive > 0 ? 1 : 0) + (v.premium.forYou > 0 ? 1 : 0);
+    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Sign out" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && v.settings.at(-1)?.action === 'sign-out' && /Premium|Admin/u.test(v.settings.at(-1)?.sub ?? '') && premiumOk, JSON.stringify(v));
+    if (v.library.length) {
+      await press(J, 'library'); await waitScreen(J, 'library');
+      const first = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.action === 'premium'));
+      const place = await J.ev((i) => (/** @type {any} */ (window)).__integration.libraryPlace().items[i].place, first);
+      await press(J, `bubble-${first + 1}`);
+      must(`${J.j} 5a paid: the ${place} item opens its place with the API playlists`, await waitScreen(J, place), JSON.stringify(await screenOf(J)));
+      await press(J, 'back'); await waitScreen(J, 'home');
+    }
+    noErrors(J, '5b');
+  } else console.log(`SKIP ${J.j} 5 paid: AEROBEAT_API_TOKEN not set`);
+
+  // Sign in (as a guest again, fresh page): navigates to the Cognito hosted page; intercepted.
+  await J.page.goto(url, { waitUntil: 'load' });
+  await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);
+  await J.ev(() => (/** @type {any} */ (window)).__integration.authReady);
+  await waitScreen(J, 'home', null, 20000); await rest(J);
+  /** @type {string | null} */
+  let hosted = null;
+  await J.page.route(/amazoncognito\.com\//u, (route) => { hosted ??= route.request().url(); return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>hosted sign-in (E2E stub)</title>' }); });
+  await press(J, 'more'); await waitScreen(J, 'more');
+  await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+  const signInIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.findIndex((it) => it.action === 'sign-in'));
+  await press(J, `bubble-${signInIndex + 1}`).catch(() => {});
+  await until(J.page, () => location.hostname.endsWith('amazoncognito.com'), null, 15000);
+  const q = hosted ? new URL(hosted) : null;
+  must(`${J.j} 6 "Sign in" opens the Cognito hosted page (client_id, redirect_uri this page, PKCE S256)`, Boolean(q) && q.pathname === '/oauth2/authorize' && q.hostname === 'aerobeat-workouts.auth.us-east-1.amazoncognito.com' && q.searchParams.get('client_id') === '5muqonff85cduklpdd0941qftn' && q.searchParams.get('redirect_uri') === url && q.searchParams.get('response_type') === 'code' && q.searchParams.get('code_challenge_method') === 'S256', q ? JSON.stringify({ host: q.hostname, path: q.pathname, client_id: q.searchParams.get('client_id'), redirect_uri: q.searchParams.get('redirect_uri'), response_type: q.searchParams.get('response_type'), method: q.searchParams.get('code_challenge_method') }) : 'no navigation');
+  await J.page.unroute(/amazoncognito\.com\//u);
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 

@@ -72,7 +72,7 @@ for (const pin of releaseDependencyPins) {
   assert.equal(git(repository, "remote", "get-url", "origin"), `git@github.com:AeroBeat-Workouts/${pin.directory}.git`, `${pin.name} public origin drifted`);
   const manifest = JSON.parse(readFileSync(resolve(repository, "package.json"), "utf8"));
   assert.equal(manifest.name, pin.name);
-  if (!["@aerobeat/web-hash","@aerobeat/web-input","@aerobeat/web-contracts","@aerobeat/web-ui","@aerobeat/theme-frutiger-aqua","@aerobeat/theme-frutiger-aero"].includes(pin.name)) {
+  if (!["@aerobeat/web-hash","@aerobeat/web-input","@aerobeat/web-contracts","@aerobeat/web-ui","@aerobeat/theme-frutiger-aqua","@aerobeat/theme-frutiger-aero","@aerobeat/web-api","@aerobeat/web-vendor-cognito"].includes(pin.name)) {
     assert.equal(manifest.dependencies?.["@aerobeat/web-hash"], "file:../aerobeat-web-hash", `${pin.name} must directly own its shared hash dependency`);
     const lock = JSON.parse(readFileSync(resolve(repository, "package-lock.json"), "utf8"));
     assert.equal(lock.packages?.[""]?.dependencies?.["@aerobeat/web-hash"], "file:../aerobeat-web-hash", `${pin.name} lock lost shared hash ownership`);
@@ -95,7 +95,10 @@ for (const pin of releaseDependencyPins) {
   const sourceRoot = resolve(parent, pin.directory, "src");
   for (const path of git(resolve(parent, pin.directory), "ls-files", "src").split("\n").filter(Boolean)) {
     const source = readFileSync(resolve(parent, pin.directory, path), "utf8");
-    if (pin.name !== "@aerobeat/web-hash") assert.doesNotMatch(source, /(?:crypto\s*\??\.\s*subtle|subtle\s*\.\s*digest)/u, `${pin.name}/${path} owns a direct SubtleCrypto digest`);
+    // Sole exception: the Cognito provider's OAuth PKCE code challenge (SHA-256 of a random
+    // verifier, RFC 7636), which is sign-in protocol, not content hashing.
+    const pkceChallenge = pin.name === "@aerobeat/web-vendor-cognito" && path === "src/index.js";
+    if (pin.name !== "@aerobeat/web-hash" && !pkceChallenge) assert.doesNotMatch(source, /(?:crypto\s*\??\.\s*subtle|subtle\s*\.\s*digest)/u, `${pin.name}/${path} owns a direct SubtleCrypto digest`);
     assert.doesNotMatch(source, /import\s*\(\s*["']https?:\/\//u, `${pin.name}/${path} contains a dynamic external import`);
     assert.doesNotMatch(source, /WebAssembly\s*\.|\.wasm(?:\?|["'])/u, `${pin.name}/${path} contains a WASM hashing path`);
   }

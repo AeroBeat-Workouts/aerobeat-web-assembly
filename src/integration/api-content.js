@@ -14,10 +14,15 @@
 //             the game's `importAuthoredPackages` when it has one, else an interim adapter). When
 //             the package is not available (403/404/410/422), a BeatSaver song falls back to the
 //             game's own BeatSaver import.
+//   Picks     Signed in only: POST /v1/picks {provider, mapId, via: "daily" | "playlist"} before a
+//             playlist song's package is downloaded (playlist songs are free picks).
+//   Premium   Paid athletes: the playlist archive (GET /v1/playlists) and For You
+//             (GET /v1/playlists/mine), as extra playlists (fetchPremiumPlaylists).
 //   Activity  Signed in only: playlist_play when a playlist starts, song_play when a song ends.
 //             Fire-and-forget; guests send nothing.
 //
-// The token lives only in this module's memory: never persisted, never logged, never in a URL.
+// Tokens come from the page's sign-in (auth.js: the Cognito session, or the E2E override); this
+// module holds none, and never logs or persists one.
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { libraryImporter } from "./library-import.js";
@@ -40,28 +45,30 @@ export const PACKAGE_UNAVAILABLE = Object.freeze([403, 404, 410, 422]);
 const obj = (v) => (v && typeof v === "object" ? /** @type {Record<string, unknown>} */ (v) : {});
 
 /**
- * Small AeroBeat API client. The token is read through `getToken` on every call.
- * @param {{fetch?: typeof fetch, base?: string, getToken?: () => string | null}} [options]
+ * Small AeroBeat API client. The token is read through `getToken` on every call (the page's
+ * sign-in); `signedIn` says whether there is one without waiting for it.
+ * @param {{fetch?: typeof fetch, base?: string, getToken?: () => string | null | Promise<string | null>, signedIn?: () => boolean}} [options]
  */
-export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globalThis), base = API_BASE, getToken = () => null } = {}) {
-  /** @param {boolean} auth */
-  const headers = (auth) => { const token = auth ? getToken() : null; return token ? { authorization: `Bearer ${token}` } : {}; };
+export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globalThis), base = API_BASE, getToken = () => null, signedIn } = {}) {
+  /** @param {boolean} auth @returns {Promise<Record<string, string>>} */
+  const headers = async (auth) => { const token = auth ? await getToken() : null; return token ? { authorization: `Bearer ${token}` } : {}; };
+  const isSignedIn = signedIn ?? (() => { const t = getToken(); return typeof t === "string" && t.length > 0; });
   return {
-    get signedIn() { return Boolean(getToken()); },
+    get signedIn() { return isSignedIn(); },
     /** @param {string} path @param {{auth?: boolean}} [o] @returns {Promise<ApiResponse>} */
     async getJson(path, { auth = true } = {}) {
-      const response = await fetchImpl(new URL(path, base), { headers: headers(auth), credentials: "omit", referrerPolicy: "no-referrer" });
+      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer" });
       let body = null; try { body = obj(await response.json()); } catch { body = null; }
       return { status: response.status, body };
     },
     /** @param {string} path @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
     async getBytes(path) {
-      const response = await fetchImpl(new URL(path, base), { headers: headers(true), credentials: "omit", referrerPolicy: "no-referrer" });
+      const response = await fetchImpl(new URL(path, base), { headers: await headers(true), credentials: "omit", referrerPolicy: "no-referrer" });
       return { status: response.status, bytes: response.ok ? new Uint8Array(await response.arrayBuffer()) : null };
     },
     /** @param {string} path @param {Record<string, unknown>} body @returns {Promise<number>} */
     async postJson(path, body) {
-      const response = await fetchImpl(new URL(path, base), { method: "POST", headers: { ...headers(true), "content-type": "application/json" }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer" });
+      const response = await fetchImpl(new URL(path, base), { method: "POST", headers: { ...(await headers(true)), "content-type": "application/json" }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer" });
       return response.status;
     }
   };
@@ -176,7 +183,9 @@ export function waitForToken(tokenReady, ms) {
  * @typedef {(packages: ExportedPackage[], source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportPackages
  * @typedef {(bytes: Uint8Array) => Promise<{sampleRate: number, channels: Float32Array[]}>} Decode
  * @typedef {(pcm: {sampleRate: number, channels: Float32Array[]}, o: {quality: number}) => Promise<Uint8Array>} EncodeVorbis
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, decode?: Decode, encodeVorbis?: EncodeVorbis}} SongPorts
+ * POST /v1/picks for a signed-in athlete (free for playlist songs).
+ * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist") => Promise<unknown>} Pick
+ * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
  */
 
 /**
@@ -210,11 +219,15 @@ export async function buildSongPackages(api, song, ports) {
  * generated packages; null when the caller should use the BeatSaver import (BeatSaver songs whose
  * package is unavailable, or a game without importAuthoredPackages). Throws for a non-BeatSaver
  * song that cannot be prepared.
+ * A signed-in athlete first picks the song (POST /v1/picks, `via` the playlist kind) so the
+ * service serves its package; a failed pick is not fatal (the package answer decides).
  * @param {ApiClient} api @param {ApiMap} map @param {SongPorts} ports @param {(text: string) => void} say
+ * @param {"daily" | "playlist"} [via]
  * @returns {Promise<{collectionId: string, packageId: string} | null>}
  */
-export async function prepareApiSong(api, map, ports, say) {
+export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const beatsaver = map.provider === "beatsaver";
+  if (api.signedIn && ports.pick) await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
   /** @param {string} why */
   const fallback = (why) => { if (!beatsaver) throw new Error(`${map.songName}: ${why}`); say(`${map.songName}: ${why}; using the BeatSaver import.`, 5000); return null; };
   if (!ports.importPackages && beatsaver) return fallback("this game cannot import API charts yet");
@@ -224,6 +237,31 @@ export async function prepareApiSong(api, map, ports, say) {
   if (!built.ok) return PACKAGE_UNAVAILABLE.includes(built.status) || beatsaver ? fallback(`API charts unavailable (${built.reason})`) : fallback(built.reason);
   if (!ports.importPackages) return fallback("this game cannot import API charts yet");
   return ports.importPackages(built.packages, { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName });
+}
+
+// ---------------------------------------------------------------------------
+// Premium playlists (paid)
+// ---------------------------------------------------------------------------
+
+/**
+ * The paid extras: the newest archive playlists (GET /v1/playlists) and the For You picks
+ * (GET /v1/playlists/mine), as menu playlists with songs. A failed or forbidden call gives an
+ * empty list (the athlete is not paid, or the service has none).
+ * @param {(path: string) => Promise<{status: number, body: unknown}>} request authenticated GET
+ * @param {{limit?: number}} [options]
+ * @returns {Promise<{archive: (CatalogPlaylist & {maps: ApiMap[], themeId: string | null})[], forYou: {slot: string, title: string, playlist: CatalogPlaylist & {maps: ApiMap[], themeId: string | null}}[]}>}
+ */
+export async function fetchPremiumPlaylists(request, { limit = 4 } = {}) {
+  const get = async (/** @type {string} */ path) => { try { const r = await request(path); return r.status === 200 ? obj(r.body) : {}; } catch { return {}; } };
+  const [archiveBody, mineBody] = await Promise.all([get("/v1/playlists"), get("/v1/playlists/mine")]);
+  const archive = (Array.isArray(archiveBody.playlists) ? archiveBody.playlists.map(obj) : [])
+    .sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")))
+    .map((p) => toMenuPlaylist(p)).filter((p) => p.maps.length > 0).slice(0, limit);
+  const forYou = (Array.isArray(mineBody.playlists) ? mineBody.playlists.map(obj) : [])
+    .filter((x) => x.playlist && typeof x.playlist === "object")
+    .map((x) => ({ slot: String(x.slot ?? ""), title: String(x.title ?? x.slot ?? "For You"), playlist: toMenuPlaylist(obj(x.playlist)) }))
+    .filter((x) => x.playlist.maps.length > 0).slice(0, limit);
+  return { archive, forYou };
 }
 
 // ---------------------------------------------------------------------------
@@ -267,16 +305,13 @@ export function recordActivity(api, event) {
 // ---------------------------------------------------------------------------
 
 /**
- * The integration page's API content: token holder, content load, song preparation, activity.
- * @param {{game: HTMLElement & Record<string, any>, say: (text: string, ms?: number) => void, search?: string, fetch?: typeof fetch, reviewWaitMs?: number}} options
+ * The integration page's API content: content load, song preparation, activity. Tokens come from
+ * the page's sign-in (`getToken`, `signedIn`, `tokenReady`: auth.js).
+ * @param {{game: HTMLElement & Record<string, any>, say: (text: string, ms?: number) => void, search?: string, fetch?: typeof fetch, reviewWaitMs?: number,
+ *   getToken?: () => Promise<string | null>, signedIn?: () => boolean, tokenReady?: Promise<unknown>, pick?: Pick}} options
  */
-export function createApiContent({ game, say, search = globalThis.location?.search ?? "", fetch: fetchImpl = globalThis.fetch.bind(globalThis), reviewWaitMs = 20000 }) {
-  /** @type {string | null} */
-  let token = null;
-  /** @type {(value?: unknown) => void} */
-  let tokenSet = () => {};
-  const tokenReady = new Promise((resolve) => { tokenSet = resolve; });
-  const api = createApiClient({ fetch: fetchImpl, getToken: () => token });
+export function createApiContent({ game, say, search = globalThis.location?.search ?? "", fetch: fetchImpl = globalThis.fetch.bind(globalThis), reviewWaitMs = 20000, getToken = async () => null, signedIn = () => false, tokenReady = new Promise(() => {}), pick }) {
+  const api = createApiClient({ fetch: fetchImpl, getToken, signedIn });
   const params = new URLSearchParams(search);
   const reviewId = params.get("playlist");
 
@@ -293,6 +328,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       return source.readEntry(path);
     },
     importPackages: libraryImporter(game),
+    ...(pick ? { pick } : {}),
     decode: decodeAudio,
     // ffmpeg.wasm (~31 MB) loads only when a song's charts need edited audio.
     async encodeVorbis(pcm, options) { encoder ??= import("./vorbis-encoder.js").then((m) => m.loadVorbisEncoder()); return (await encoder)(pcm, options); }
@@ -301,18 +337,7 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
   let encoder = null;
 
   return {
-    /** Test/reviewer hook: an ID token for API calls. Memory only; never persisted or logged. */
-    setApiToken(/** @type {unknown} */ value) { token = typeof value === "string" && value ? value : null; if (token) tokenSet(); },
     get signedIn() { return api.signedIn; },
-    /**
-     * The signed-in athlete's tier from GET /v1/me ("free" | "paid" | "admin"), or null for a
-     * guest or when /v1/me fails. Never throws.
-     * @returns {Promise<string | null>}
-     */
-    async athleteTier() {
-      if (!api.signedIn) return null;
-      try { const me = await api.getJson("/v1/me"); return me.status === 200 && typeof me.body?.tier === "string" ? me.body.tier : null; } catch { return null; }
-    },
     reviewId,
     /** @returns {Promise<MenuContent>} */
     async load() {
@@ -321,8 +346,8 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     },
     /** @param {CatalogMap} map @returns {map is ApiMap} */
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",
-    /** @param {ApiMap} map */
-    prepare: (map) => prepareApiSong(api, map, ports, say),
+    /** @param {ApiMap} map @param {"daily" | "playlist"} [via] */
+    prepare: (map, via) => prepareApiSong(api, map, ports, say, via),
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
     /** @param {{playlist: CatalogPlaylist, map: CatalogMap, end: string, score: number, maxCombo: number, startedAt: number | null, xr: boolean}} e */

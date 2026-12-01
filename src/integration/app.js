@@ -11,15 +11,19 @@
 // menu after the end), the menu returns with a results screen. More -> Settings lists the theme
 // catalog (theme-picker.js, theme kit contract "Playlist themes and the paid-athlete picker"): paid
 // and admin athletes pick their own theme (aerobeat.athleteThemeId); guests and free athletes see
-// the themes locked. A playlist start resolves the theme (athlete > playlist > default). Inputs: mouse and touch (runtime), webcam
+// the themes locked. Themes resolve by the contract's resolveTheme: home and menus show a paid
+// athlete's personal theme (others the default); playing a playlist shows its theme. Sign-in
+// (auth.js: aerobeat-web-api + Cognito hosted page) lives in Settings; the athlete's tier gates the
+// theme picker and the paid playlists (archive, For You) on the Library place. Inputs: mouse and touch (runtime), webcam
 // wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
 // session through game.playInHostedVr).
 import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
-import { createApiContent } from "./api-content.js";
-import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, resolvePlaylistTheme, saveAthleteThemeId, settingsPlaceSpec } from "./theme-picker.js";
+import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
+import { createAuth } from "./auth.js";
+import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme, saveAthleteThemeId, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -46,7 +50,12 @@ let sayTimer = 0;
 // (api-content.js; `content.sources` says which).
 /** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources?: Record<string, string>}} */
 let content = placeholderContent();
-const apiContent = createApiContent({ game, say });
+// Sign-in: finishes a hosted-page redirect, then loads the athlete (tier). Never blocks the menu.
+const auth = createAuth();
+/** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
+const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
+const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
+const authReady = auth.ready();
 const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
   say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
   throw error;
@@ -64,7 +73,9 @@ registry.register(frutigerAero);
 
 /** Where the athlete is: the menu, or a run of the game. */
 /** athleteTier: GET /v1/me tier when a token is set, else null (guest). theme: the last playlist-start resolution ({themeId, source, reason}). */
-const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedPlaylistTheme} */ (null) };
+/** premium: the paid playlists (archive, For You) once loaded for a paid athlete. */
+const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
+  premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -86,6 +97,8 @@ await switcher.show();
 const contentShown = contentReady.then((c) => menu?.setContent(c));
 contentShown.catch(() => {});
 refreshLibraryPlace();
+auth.onChange(() => { void applyAthlete(); });
+void authReady.then(() => applyAthlete());
 game.addEventListener("aero-game-event", onGameEvent);
 hideGameControls();
 
@@ -120,6 +133,13 @@ function onItem(item) {
   }
   if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "theme") { void pickTheme(data.themeId); return; }
+  if (item.screen === "settings" && data?.action === "sign-in") { say("Opening sign-in…", 0); void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`)); return; }
+  if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
+  if (item.screen === "library" && data?.action === "premium") {
+    if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
+    void menu.goTo({ id: data.place }); return;
+  }
+  if ((item.screen === "archive" || item.screen === "for-you") && data?.playlist) { startRun("play", data.playlist, data.playlist.maps[0], item.xr, data.playlist.maps); return; }
   if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
   const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
@@ -171,7 +191,8 @@ async function playSong(run) {
     state.mode = "game"; stopMenuCamera(); menu.setHidden(true);
     say(`Loading ${map.songName}…`, 0);
     let selection = null;
-    try { selection = await apiContent.prepare(map); } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); return; }
+    const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
+    try { selection = await apiContent.prepare(map, via); } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); return; }
     if (state.run !== run || run.map !== map) return;
     if (selection) { say(""); return playLibrarySong(run, selection); }
   }
@@ -346,19 +367,53 @@ function showGame(on) {
 async function installPlaces(m) {
   await m.setPlace("settings", settingsPlace());
   await m.setPlace("library", libraryPlace());
+  for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
 }
 
+// Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
+// later top-level consts are initialised.
+/** Tier label for Settings. @param {string | null} tier */
+function tierLabel(tier) { return tier === "admin" ? "Admin" : tier === "paid" ? "Premium" : tier === "free" ? "Free" : "Guest"; }
+/** @param {string | null} tier */
+function isPremium(tier) { return tier === "paid" || tier === "admin"; }
+
+/** Settings: the theme catalog (locked unless a picker tier), then Sign in or Sign out. */
 function settingsPlace() {
-  return settingsPlaceSpec({ catalog: themeCatalog, tier: state.athleteTier, currentId: registry.current().id });
+  const spec = settingsPlaceSpec({ catalog: themeCatalog, tier: state.athleteTier, currentId: registry.current().id });
+  const signedIn = auth.signedIn && state.athleteTier !== null;
+  return {
+    ...spec,
+    lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
+    items: [...spec.items, signedIn ? { title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" } : { title: "Sign in", sub: "Account", action: "sign-in" }]
+  };
 }
 
+/**
+ * Library: downloaded songs (up to two), then the paid playlists: the archive and For You,
+ * unlocked for paid athletes when non-empty, locked ("Premium") for guests and free athletes.
+ */
 function libraryPlace() {
   const songs = Array.isArray(game.libraryView?.songs) ? game.libraryView.songs : [];
-  if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }], more: true };
-  return {
-    title: "Library", lines: [`${songs.length} downloaded`, "Hold a song to play"], more: true,
-    items: songs.slice(0, 4).map((/** @type {Record<string, any>} */ s) => ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }))
-  };
+  const premium = isPremium(state.athleteTier);
+  /** @type {Record<string, unknown>[]} */
+  const extras = [];
+  for (const [place, title, count] of /** @type {[string, string, number][]} */ ([["archive", "Archive", state.premium.archive.length], ["for-you", "For You", state.premium.forYou.length]])) {
+    if (!premium) extras.push({ title, sub: "Premium", action: "premium", place, locked: true });
+    else if (count > 0) extras.push({ title, sub: `${count} playlist${count === 1 ? "" : "s"}`, action: "premium", place, locked: false });
+  }
+  const songItems = songs.slice(0, 4 - extras.length).map((/** @type {Record<string, any>} */ s) => ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }));
+  if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }, ...extras].slice(0, 4), more: true };
+  return { title: "Library", lines: [`${songs.length} downloaded`, "Hold a song to play"], more: true, items: [...songItems, ...extras] };
+}
+
+/** The paid places (archive, For You): one item per playlist; selecting one plays it. @returns {[string, Record<string, unknown>][]} */
+function premiumPlaces() {
+  const item = (/** @type {CatalogPlaylist} */ p, /** @type {string} */ sub) => ({ title: p.name, sub, playlist: p });
+  const archive = state.premium.archive.slice(0, 4), forYou = state.premium.forYou.slice(0, 4);
+  return [
+    ["archive", { title: "Archive", lines: ["Past playlists", `${state.premium.archive.length} playlists`], items: archive.length ? archive.map((p) => item(p, `${p.maps.length} songs`)) : [{ title: "Empty", sub: "No playlists yet" }], more: true }],
+    ["for-you", { title: "For You", lines: ["Picked for you", "Hold one to play"], items: forYou.length ? forYou.map((x) => item(x.playlist, x.title)) : [{ title: "Empty", sub: "Nothing yet" }], more: true }]
+  ];
 }
 
 let libraryTimer = 0;
@@ -389,31 +444,52 @@ async function pickTheme(id) {
 }
 
 /**
- * Playlist start: resolve the theme (athlete choice > playlist theme > default). In the flat menu a
- * different theme switches before the song; in VR the run keeps the running theme (the fade-to-black
- * theme swap in VR comes later).
+ * Playlist start: resolve the theme for playing it (contract resolveTheme, context "playlist": the
+ * playlist's theme; with none, a paid athlete's personal theme, else the default). In the flat menu
+ * a different theme switches before the song; in VR the run keeps the running theme (the
+ * fade-to-black theme swap in VR comes later). The "play in this playlist's theme" toggle has no UI
+ * yet, so it is on (the contract default).
  * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr
  */
 async function applyPlaylistTheme(playlist, xr) {
-  const resolved = resolvePlaylistTheme({ playlistThemeId: playlist.themeId ?? null, athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  const resolved = resolveTheme({ context: "playlist", playlistThemeId: playlist.themeId ?? null, athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
   state.theme = resolved;
   if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   if (xr || menu?.xr?.active) return;   // VR: no switch until the fade-to-black swap exists
   await switcher.show(resolved.themeId);
 }
 
+/** Home and menus: a paid athlete's personal theme, else the default (flat menu only, not in VR or a run). */
+async function applyHomeTheme() {
+  const resolved = resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  if (state.mode !== "menu" || menu?.xr?.active || resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
+  await switcher.show(resolved.themeId);
+}
+
 /**
- * A token was set: read the athlete's tier (GET /v1/me), redraw Settings, and in the flat menu show
- * a picker-tier athlete's saved theme.
+ * The athlete changed (sign-in finished, token override, sign-out): tier, Settings, the paid
+ * playlists, and the home theme (a paid athlete's personal theme; back to the default on sign-out).
+ */
+async function applyAthlete() {
+  state.athleteTier = auth.tier;
+  state.premium = isPremium(state.athleteTier) ? await fetchPremiumPlaylists((path) => auth.api.request(path)) : { archive: [], forYou: [] };
+  if (menu && !menu.destroyed) {
+    await menu.setPlace("settings", settingsPlace());
+    await menu.setPlace("library", libraryPlace());
+    for (const [id, spec] of premiumPlaces()) await menu.setPlace(id, spec);
+  }
+  await applyHomeTheme();
+  return state.athleteTier;
+}
+
+/**
+ * E2E only: an ID token for every API call (memory only, never persisted or logged); the athlete
+ * (tier) reloads from /v1/me. Resolves to the tier once the page has applied it.
  * @param {unknown} token
  */
 async function applyApiToken(token) {
-  apiContent.setApiToken(token);
-  state.athleteTier = await apiContent.athleteTier();
-  if (menu && !menu.destroyed) await menu.setPlace("settings", settingsPlace());
-  const saved = readAthleteThemeId(pickerStorage());
-  if (state.mode === "menu" && !menu?.xr?.active && isThemePickerTier(state.athleteTier) && saved && saved !== registry.current().id && themeCatalog.themes.some((t) => t.id === saved) && registry.get(saved)) await switcher.show(saved);
-  return state.athleteTier;
+  await auth.setOverrideToken(token);
+  return applyAthlete();
 }
 
 // ---------------------------------------------------------------------------
@@ -447,5 +523,6 @@ function placeholderContent() {
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
-  /** Reviewer/test hook: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once /v1/me answered. */
-  setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, /** The Settings place as the host draws it now. */ settingsPlace } });
+  /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
+  setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady,
+  /** The Settings and Library places as the host draws them now. */ settingsPlace, libraryPlace } });

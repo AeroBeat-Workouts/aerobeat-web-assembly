@@ -1,0 +1,83 @@
+// @ts-check
+// Integration build sign-in (src/integration/auth.js): redirect URLs, the token source shared by
+// every API call (Cognito session or the E2E override), and the athlete tier. Fakes only; the
+// hosted page itself is exercised by scripts/e2e-integration.mjs (navigation) and aerobeat-web-api.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FALLBACK_REDIRECT, authRedirect, createAuth } from "../src/integration/auth.js";
+
+test("redirects: registered pages return to themselves; other pages use the site callback", () => {
+  for (const origin of ["https://www.aerobeat-workouts.com", "http://localhost:5173"]) {
+    const r = authRedirect({ origin, pathname: "/review/integration/" });
+    assert.deepEqual([r.redirectUri, r.logoutUri, r.callbackPath, r.registered], [`${origin}/review/integration/`, `${origin}/review/integration/`, "/review/integration/", true]);
+  }
+  const other = authRedirect({ origin: "https://www.aerobeat-workouts.com", pathname: "/releases/0.1.0/" });
+  assert.deepEqual([other.redirectUri, other.callbackPath, other.registered, other.returnPath], [FALLBACK_REDIRECT, "/auth/callback", false, "/releases/0.1.0/"]);
+  assert.equal(authRedirect({ origin: "http://localhost:4000", pathname: "/review/integration/" }).registered, false);
+});
+
+/** A fake Cognito provider and fetch for /v1/me. */
+function fakes({ stored = /** @type {string | null} */ (null), tiers = /** @type {Record<string, string>} */ ({}) } = {}) {
+  /** @type {Record<string, unknown>[]} */
+  const created = [];
+  /** @type {string[]} */
+  const calls = [];
+  const createSignIn = (/** @type {Record<string, unknown>} */ o) => { created.push(o); return { beginSignIn: async () => { calls.push("begin"); }, completeSignIn: async () => { calls.push("complete"); }, getToken: async () => stored, signOut: async () => { calls.push("signout"); stored = null; }, isSignedIn: () => stored !== null }; };
+  /** @type {typeof fetch} */
+  const fetchImpl = async (input, init = {}) => {
+    const auth = /** @type {Record<string, string>} */ (init.headers ?? {}).authorization ?? "";
+    const tier = tiers[auth.replace(/^Bearer /u, "")];
+    calls.push(`${String(input).replace("https://api.aerobeat-workouts.com", "")} ${auth ? "auth" : "anon"}`);
+    return new Response(JSON.stringify(tier ? { athleteId: "a1", tier } : { code: "unauthenticated" }), { status: tier ? 200 : 401 });
+  };
+  const location = { href: "http://localhost:5173/review/integration/", origin: "http://localhost:5173", pathname: "/review/integration/", assign: () => {} };
+  const history = { replaceState: () => {} };
+  return { created, calls, createSignIn, fetchImpl, location, history };
+}
+
+test("guest: no token, no /v1/me, tier null", async () => {
+  const f = fakes();
+  const auth = createAuth({ location: f.location, history: f.history, fetch: f.fetchImpl, createSignIn: f.createSignIn });
+  await auth.ready(1000);
+  assert.equal(auth.tier, null);
+  assert.equal(auth.signedIn, false);
+  assert.equal(await auth.getToken(), null);
+  assert.ok(!f.calls.some((c) => c.startsWith("/v1/me")));
+  assert.deepEqual(f.created[0], { domain: "aerobeat-workouts.auth.us-east-1.amazoncognito.com", clientId: "5muqonff85cduklpdd0941qftn", redirectUri: "http://localhost:5173/review/integration/", logoutUri: "http://localhost:5173/review/integration/" });
+});
+
+test("signed in (stored session): tier from /v1/me; the token goes on API calls", async () => {
+  const f = fakes({ stored: "paid-token", tiers: { "paid-token": "paid" } });
+  const auth = createAuth({ location: f.location, history: f.history, fetch: f.fetchImpl, createSignIn: f.createSignIn });
+  await auth.ready(1000);
+  assert.equal(auth.tier, "paid");
+  assert.equal(auth.signedIn, true);
+  assert.deepEqual(f.calls, ["/v1/me auth"]);
+  await auth.tokenReady;
+});
+
+test("E2E override token: drives /v1/me and getToken; sign-out clears it", async () => {
+  const f = fakes({ tiers: { "free-token": "free", "paid-token": "paid" } });
+  const auth = createAuth({ location: f.location, history: f.history, fetch: f.fetchImpl, createSignIn: f.createSignIn });
+  await auth.ready(1000);
+  assert.equal(await auth.setOverrideToken("free-token"), "free");
+  assert.equal(await auth.getToken(), "free-token");
+  assert.equal(await auth.setOverrideToken("paid-token"), "paid");
+  assert.equal(auth.tier, "paid");
+  await auth.signOut();
+  assert.equal(auth.tier, null);
+  assert.equal(await auth.getToken(), null);
+  assert.ok(f.calls.includes("signout"));
+});
+
+test("a sign-in redirect back to the registered page completes and keeps the page path", async () => {
+  const f = fakes({ stored: "paid-token", tiers: { "paid-token": "paid" } });
+  /** @type {string[]} */
+  const replaced = [];
+  const location = { ...f.location, href: "http://localhost:5173/review/integration/?code=abc&state=xyz" };
+  const auth = createAuth({ location, history: { replaceState: (_d, _t, u) => { replaced.push(u); } }, fetch: f.fetchImpl, createSignIn: f.createSignIn });
+  await auth.ready(1000);
+  assert.ok(f.calls.includes("complete"));
+  assert.deepEqual(replaced, ["/review/integration/"]);
+  assert.equal(auth.tier, "paid");
+});

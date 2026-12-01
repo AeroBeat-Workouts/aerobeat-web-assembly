@@ -1,22 +1,26 @@
 // @ts-check
 // Playlist themes and the paid-athlete theme picker for the integration build.
 //
-// Contract: @aerobeat/web-contracts/theme-kit-contracts (aerobeat-web-contracts main 2bf1578,
+// Contract: @aerobeat/web-contracts/theme-kit-contracts (aerobeat-web-contracts main c0c5d75,
 // docs/decisions/theme-kit-contract.md "Playlist themes and the paid-athlete picker"):
-// isThemePickerTier, resolvePlaylistTheme and themeCatalogProblems come from there; this module
-// adds only the host's storage and Settings helpers.
+// isThemePickerTier, resolveTheme and themeCatalogProblems come from there; this module adds only
+// the host's storage and Settings helpers. resolveTheme: home and menus show a paid athlete's
+// personal theme (free and guests: the default); playing a playlist shows the playlist's theme
+// (paid athletes can turn that off per playlist; the toggle UI is not built yet, so it is on).
+// previewUrl in the catalog is a placeholder path in the contract fixture's form until the theme
+// packages ship preview images.
 //
 // The catalog this build publishes is src/integration/theme-catalog.json (`aerobeat/theme_catalog`
 // v1): only the themes registered in this build. Only picker tiers (paid, admin) may pick a theme;
 // their choice is stored under `aerobeat.athleteThemeId` and kept when they downgrade, so it comes
 // back if they upgrade again.
-import { isThemePickerTier, resolvePlaylistTheme, themeCatalogProblems, themePickerTiers } from "@aerobeat/web-contracts/theme-kit-contracts";
+import { isThemePickerTier, resolveTheme, themeCatalogProblems, themePickerTiers } from "@aerobeat/web-contracts/theme-kit-contracts";
 
-export { isThemePickerTier, resolvePlaylistTheme, themeCatalogProblems, themePickerTiers };
+export { isThemePickerTier, resolveTheme, themeCatalogProblems, themePickerTiers };
 
 /**
  * @typedef {import("@aerobeat/web-contracts/theme-kit-contracts").ThemeCatalog} ThemeCatalog
- * @typedef {import("@aerobeat/web-contracts/theme-kit-contracts").ResolvedPlaylistTheme} ResolvedPlaylistTheme
+ * @typedef {import("@aerobeat/web-contracts/theme-kit-contracts").ResolvedTheme} ResolvedTheme
  * @typedef {{getItem(key: string): string | null, setItem(key: string, value: string): void}} PickerStorage
  */
 

@@ -7,16 +7,26 @@
       "name": "Frutiger Aqua",
       "manifestUrl": "themes/frutiger-aqua/theme.json",
       "themeVersion": "0.1.0",
-      "occasion": { "kind": "evergreen", "from": "2026-11-29", "to": "2099-12-31" },
-      "menuStyle": "bubbles"
+      "occasion": {
+        "kind": "evergreen",
+        "from": "2026-11-29",
+        "to": "2099-12-31"
+      },
+      "menuStyle": "bubbles",
+      "previewUrl": "themes/frutiger-aqua/assets/preview.webp"
     },
     {
       "id": "frutiger-aero",
       "name": "Frutiger Aero",
       "manifestUrl": "themes/frutiger-aero/theme.json",
       "themeVersion": "0.3.0",
-      "occasion": { "kind": "evergreen", "from": "2026-11-30", "to": "2099-12-31" },
-      "menuStyle": "panels"
+      "occasion": {
+        "kind": "evergreen",
+        "from": "2026-11-30",
+        "to": "2099-12-31"
+      },
+      "menuStyle": "panels",
+      "previewUrl": "themes/frutiger-aero/assets/preview.webp"
     }
   ]
 }

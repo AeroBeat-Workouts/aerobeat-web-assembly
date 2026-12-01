@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { activityBody, createApiClient, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
+import { activityBody, createApiClient, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
 
 const daily = JSON.parse(readFileSync(new URL("./fixtures/api-daily-playlist.json", import.meta.url), "utf8"));
 const catalog = Object.freeze([
@@ -138,4 +138,32 @@ test("activity: playlist_play and song_play bodies; guests send nothing; failure
   assert.equal(signed.calls[0].method, "POST");
   assert.equal(signed.calls[0].auth, "Bearer tok");
   assert.deepEqual(signed.calls[0].body, { kind: "playlist_play", playlist: daily.id });
+});
+
+test("picks: a signed-in athlete picks a playlist song (via) before its package; guests do not", async () => {
+  const song = toMenuPlaylist(daily).maps[1];
+  /** @type {unknown[][]} */
+  const picks = [];
+  const pick = async (/** @type {{provider: string, mapId: string}} */ s, /** @type {string} */ via) => { picks.push([s, via]); };
+  const say = () => {};
+  const noAudio = async () => { throw new Error("audio must not be fetched"); };
+  const { impl } = fakeFetch({ "/package": { status: 403, body: { code: "forbidden_tier" } } });
+  await prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say, "daily");
+  assert.deepEqual(picks, [[{ provider: song.provider, mapId: song.mapId }, "daily"]]);
+  await prepareApiSong(createApiClient({ fetch: impl }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick }, say);
+  assert.equal(picks.length, 1, "guests send no pick");
+  // A failed pick is not fatal.
+  const failing = async () => { throw new Error("quota"); };
+  assert.equal(await prepareApiSong(createApiClient({ fetch: impl, getToken: async () => "tok", signedIn: () => true }), song, { acquireBeatSaverAudio: noAudio, importPackages: null, pick: failing }, say), null);
+});
+
+test("premium playlists: archive newest first and For You slots; failures give empty lists", async () => {
+  const p = (/** @type {string} */ id, /** @type {string} */ date) => ({ ...daily, id, title: id, date });
+  /** @type {Record<string, {status: number, body: unknown}>} */
+  const routes = { "/v1/playlists": { status: 200, body: { playlists: [p("old", "2026-11-01"), p("new", "2026-11-30"), { ...p("empty", "2026-12-01"), songs: [] }] } }, "/v1/playlists/mine": { status: 200, body: { name: "For You", playlists: [{ slot: "recommended", title: "Recommended", playlist: p("rec", "2026-11-15") }, { slot: "popular", title: "Popular", playlist: null }] } } };
+  const got = await fetchPremiumPlaylists(async (path) => routes[path] ?? { status: 404, body: null });
+  assert.deepEqual(got.archive.map((x) => x.id), ["new", "old"]);
+  assert.deepEqual(got.forYou.map((x) => [x.slot, x.title, x.playlist.id]), [["recommended", "Recommended", "rec"]]);
+  const denied = await fetchPremiumPlaylists(async () => { throw Object.assign(new Error("forbidden"), { status: 403 }); });
+  assert.deepEqual(denied, { archive: [], forYou: [] });
 });

@@ -158,3 +158,13 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - A region with fewer than 50 athletes comes back as `{code, hidden: true}`; the client hides that region line.
   - New pref `PUT /v1/me/prefs {regionOptOut}` gets a Settings toggle for signed-in athletes.
   - `?song=` is live.
+- **Theme contract `c0c5d75`:** it replaced `resolvePlaylistTheme` with `resolveTheme` and made catalog `previewUrl` required.
+  - The picker now uses `resolveTheme`. Home and menus show a paid athlete's personal theme. Playing a playlist uses the playlist's theme, or the personal theme or default when it has none.
+  - The toggle has no UI yet, so it is always on.
+  - The catalog's `previewUrl` values are placeholders until the theme packages ship preview images.
+  - The `web-contracts` pin is now `c0c5d75`.
+- **Sign-in (in progress):**
+  - `src/integration/auth.js` wires `@aerobeat/web-api` and `@aerobeat/web-vendor-cognito`. Both are pinned and left out of the game builds.
+  - Settings shows Sign in or Sign out with the tier. The tier gates the theme picker and the Premium Library items (Archive, For You). Signed-in athletes pick a song (`POST /v1/picks`) before downloading its package.
+  - New E2E journey `auth`: 8/8 PASS locally with the free1 and dev3 tokens.
+  - Unpinned page paths (future releases) cannot complete sign-in yet. The provider needs to carry a return path, and `/auth/callback` needs to forward the athlete back.
