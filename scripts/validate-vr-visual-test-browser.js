@@ -75,10 +75,10 @@ try {
     return { frames: element.displayFrameCount, windowLoop: Boolean(element.frameLoop), frameTimer: element.frameTimer, parent: rig.name, scale: sc.x, camY: p.y, camZ: p.z, clearA: cam.camera.clearColor.a, manual: r.describe().manualRendering, cal: element.xrPresentation?.calibration, parallax: r.gameplayVisualExperimentConfig.noseCameraParallax };
   });
   ok(s.frames - frames0 > 10 && !s.windowLoop && s.frameTimer === 1, 'XR session drives display frames (window loop stopped)', `${s.frames - frames0} frames in 0.6 s`);
-  ok(s.parent === 'aero-xr-rig' && Math.abs(s.scale - 2.5) < 1e-6, 'camera under the VR rig scaled 1/cellMetres (2.5 WU per m)', `${s.parent} ${s.scale}`);
+  ok(s.parent === 'aero-xr-rig' && Math.abs(s.scale - 1 / s.cal.cellMetres) < 1e-6, 'camera under the VR rig scaled 1/cellMetres (Flow: Beat Saber 0.6 m lanes)', `${s.parent} ${s.scale}`);
   // IWER's headset stands at 1.6 m: eyes 25 cm above the shoulders => shoulders (judge Y = 1) at 1.35 m.
-  ok(Math.abs(s.camY - (1 + 0.25 * 2.5)) < 0.05, 'head sits 25 cm above shoulder row (row 1) in world units', s.camY.toFixed(3));
-  ok(Math.abs(s.camZ - 0.45 * 2.5) < 0.05, 'hit plane 45 cm in front of the head', s.camZ.toFixed(3));
+  ok(Math.abs(s.camY - (1 + 0.25 / s.cal.cellMetres)) < 0.05, 'head sits 25 cm above shoulder row (row 1) in world units', s.camY.toFixed(3));
+  ok(Math.abs(s.camZ - s.cal.hitPlaneDistanceM / s.cal.cellMetres) < 0.05, 'hit plane at the mode hit distance in front of the head', s.camZ.toFixed(3));
   ok(s.clearA === 1 && s.manual === false, 'opaque clear, PlayCanvas-owned loop');
   await shot(`vr-${tag}1-enter.png`);
 

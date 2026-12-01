@@ -606,7 +606,7 @@ async function journeyPlay(J, captureMenu) {
   s = await playState();
   must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
   const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
-  step(`${j} 4c calibration from the controller T-pose (span 1.6 m, shoulders 1.4 m)`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: cal.hitPlaneDistanceM, facingYawRad: +cal.facingYawRad.toFixed(3) }));
+  step(`${j} 4c calibration from the controller T-pose (span 1.6 m, shoulders 1.4 m); Flow geometry = Beat Saber 0.6 m lanes, hit plane 0.9 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - 0.6) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.9) < 1e-9, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: cal.hitPlaneDistanceM, facingYawRad: +cal.facingYawRad.toFixed(3) }));
 
   // 5. Hit a real note with that calibration.
   const { hit, attempts, after } = await hitRealNote(J);
@@ -622,7 +622,7 @@ async function journeyPlay(J, captureMenu) {
   // 6. B pauses, A resumes.
   await press('right', 'b-button'); await sleep(300);
   s = await playState();
-  must(`${j} 6a B button pauses: paused_manual, in-world "Paused"`, s.state === 'paused_manual' && s.hud[0] === 'Paused', JSON.stringify({ state: s.state, hud: s.hud }));
+  must(`${j} 6a B button pauses: paused_manual, in-world "Paused"`, s.state === 'paused_manual' && /^Paused/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
   await shot('vr-play-paused');
   await press('right', 'a-button');
   await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 6000 }).catch(() => {});
@@ -638,6 +638,17 @@ async function journeyPlay(J, captureMenu) {
   await press('right', 'b-button'); await sleep(300);
   s = await playState();
   must(`${j} 7a pause panel offers exit VR`, s.state === 'paused_manual' && s.hud.includes('B / Y: exit VR'), JSON.stringify({ state: s.state, hud: s.hud }));
+  // 7r. Recalibrate from the pause panel (thumbstick click): Play asks for a fresh T-pose, then resumes.
+  await press('right', 'thumbstick'); await sleep(500);
+  s = await playState();
+  must(`${j} 7r stick click on the pause panel recalibrates: fresh T-pose prompt`, (s.state === 'paused_tracking' || s.state === 'calibrating') && s.hud.join(' ').includes('T-pose'), JSON.stringify({ state: s.state, hud: s.hud }));
+  await page.evaluate(() => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(-0.85, 1.42, -0.05); d.controllers.right.position.set(0.85, 1.42, -0.05); });
+  await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 8000 }).catch(() => {});
+  s = await playState();
+  const recal = await game.evaluate((g) => g.xrPresentation?.calibration);
+  must(`${j} 7s new T-pose recalibrates (span 1.7 m) and resumes`, (s.state === 'countdown' || s.state === 'playing') && Math.abs((recal?.armSpanM ?? 0) - 1.7) < 0.03, JSON.stringify({ state: s.state, armSpanM: recal?.armSpanM }));
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 8000 }).catch(() => {});
+  await press('right', 'b-button'); await sleep(300);
   await press('right', 'b-button');
   await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
   await sleep(500);

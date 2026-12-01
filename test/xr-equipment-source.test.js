@@ -220,3 +220,15 @@ test("VR saber: tip 1 m from the grip, hilt centred in the hand, collider = mode
   assert.ok(rootBehindM > 0.1 && rootBehindM < 0.16 && capsule.start.z > gripJudge.z, `hilt root ${rootBehindM} m behind the grip`);
   assert.equal(frame.equipmentPoses[0].scale, xrSaberScale(calibration));
 });
+
+test("VR geometry per mode: Flow on Beat Saber lanes, Boxing at calibrated punch reach", async () => {
+  const { xrModeCalibration, xrFlowLaneMetres, xrFlowHitDistanceM } = await import("../src/xr-equipment-source.js");
+  const body = createXrCalibration({ armSpanM: 1.7, shoulderHeightM: 1.45 });
+  const flow = xrModeCalibration(body, "flow"), boxing = xrModeCalibration(body, "boxing");
+  assert.equal(flow.cellMetres, xrFlowLaneMetres); assert.equal(flow.hitPlaneDistanceM, xrFlowHitDistanceM);
+  assert.equal(flow.shoulderHeightM, 1.45, "rows stay tied to the athlete's shoulders");
+  assert.ok(Math.abs(xrPointToJudge(flow, { x: -0.9, y: 1.45, z: -0.9 }).x - 0) < 1e-9 && Math.abs(xrPointToJudge(flow, { x: 0.9, y: 1.45, z: -0.9 }).x - 3) < 1e-9, "outer lanes 1.8 m apart, like Beat Saber");
+  assert.equal(boxing.cellMetres, 1.7 / 4);
+  assert.ok(Math.abs(boxing.hitPlaneDistanceM - 0.875 * (0.85 - 0.18)) < 1e-9, `punch lands at 87.5% of arm reach: ${boxing.hitPlaneDistanceM}`);
+  assert.deepEqual(xrModeCalibration(flow, "boxing"), boxing, "switching mode keeps the body measurements");
+});

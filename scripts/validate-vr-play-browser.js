@@ -81,7 +81,7 @@ try {
   ok(Math.abs(cal.armSpanM - 1.6) < 0.02 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03, 'calibration from the T-pose: span 1.6 m, shoulders 1.4 m', JSON.stringify(cal));
 
   // Swing the left saber down through the 8 s note (column 1, row 1 => 0.2 m left of centre at shoulder height).
-  const cell = cal.armSpanM / 4, sx = (j) => cal.bodyCentreM.x + (j - 1.5) * cell, hz = cal.bodyCentreM.z - cal.hitPlaneDistanceM;
+  const cell = cal.cellMetres, sx = (j) => cal.bodyCentreM.x + (j - 1.5) * cell, hz = cal.bodyCentreM.z - cal.hitPlaneDistanceM;
   const pitchQ = (deg) => { const h = deg * Math.PI / 360; return [Math.sin(h), 0, 0, Math.cos(h)]; };
   await game.evaluate((element) => { window.__pulses = []; const r = element.graph.renderer, original = r.pulseXrHaptics.bind(r); r.pulseXrHaptics = (hand, i, ms) => { window.__pulses.push({ hand, i, ms }); return original(hand, i, ms); }; });
   for (let i = 0; i <= 24; i++) {

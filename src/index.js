@@ -70,7 +70,7 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -192,7 +192,7 @@ export class AeroGame extends HTMLElement {
     this.xrHudKey = "";
     /** @type {string|null} */
     this.xrLoadingLabel = null;
-    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
+    /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
     this.xrPresentation = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
@@ -2328,7 +2328,8 @@ export class AeroGame extends HTMLElement {
   async enterVr(options = {}) {
     const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? (options.anySong === true || this.downloadedPlayable()) : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
-    const presentation = { generation, calibration: createXrCalibration(), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
+    const startMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
+    const presentation = { generation, body: createXrCalibration(), mode: startMode, calibration: xrModeCalibration(createXrCalibration(), startMode), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, stickPressed: false, recalibrate: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
     this.xrHudKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
@@ -2401,8 +2402,11 @@ export class AeroGame extends HTMLElement {
     if (this.xrPresentation !== presentation || !this.isCurrent(presentation.generation, graph)) return;
     if (!presentation.recentred) {
       const head = graph.renderer.getXrViewerPose?.();
-      if (head) { presentation.calibration = xrCalibrationFromHead(head); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
+      if (head) { presentation.body = xrCalibrationFromHead(head); presentation.calibration = xrModeCalibration(presentation.body, presentation.mode); presentation.recentred = true; graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     }
+    // Flow and Boxing use different VR geometry (Beat Saber lanes vs calibrated punch reach).
+    const frameMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
+    if (frameMode !== presentation.mode) { presentation.mode = frameMode; presentation.calibration = xrModeCalibration(presentation.body, frameMode); graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     this.pollXrButtons(graph, presentation);
     // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
     if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
@@ -2429,6 +2433,13 @@ export class AeroGame extends HTMLElement {
     const pause = Boolean(buttons.left?.secondary || buttons.right?.secondary), resume = Boolean(buttons.left?.primary || buttons.right?.primary), menu = Boolean(buttons.left?.menu || buttons.right?.menu);
     const session = graph.gameplay.getSnapshot().session, now = performance.now();
     if (menu) { presentation.menuSinceMs ??= now; if (now - presentation.menuSinceMs >= 1000 && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); } } else presentation.menuSinceMs = null;
+    // Thumbstick press on the pause panel: recalibrate (stand upright; Play asks for a fresh T-pose).
+    const stick = Boolean(buttons.left?.stick || buttons.right?.stick);
+    if (stick && !presentation.stickPressed && session.state === "paused_manual") {
+      if (this.sessionInputKind === "xr" && session.purpose === "play") { presentation.recalibrate = true; void this.resume().catch((error) => this.handleError(error)); }
+      else presentation.recentred = false;
+    }
+    presentation.stickPressed = stick;
     if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); }
     if (pause && !presentation.pausePressed && (session.state === "playing" || session.state === "countdown") && this.vrEligible()) void this.pause("xr_controller").catch((error) => this.handleError(error));
     if (resume && !presentation.resumePressed && session.state === "paused_manual" && this.vrEligible()) void this.resume().catch((error) => this.handleError(error));
@@ -2446,10 +2457,10 @@ export class AeroGame extends HTMLElement {
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
-      else if (session.state === "paused_manual") hud = { lines: ["Paused", score, "A / X: resume", "B / Y: exit VR"] };
+      else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", "B / Y: exit VR"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
-    } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: ["Paused", `Test  ${score}`, "A / X: resume", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
+    } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
     const key = JSON.stringify(hud);
     if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
   }
@@ -2465,12 +2476,13 @@ export class AeroGame extends HTMLElement {
     const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
+    if (presentation.recalibrate) { presentation.recalibrate = false; if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
     if (presentation.playCalibrationId === null) {
-      const tpose = xrTposeCalibration(grips, head);
+      const tposeBody = xrTposeCalibration(grips, head), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
       if (!tpose) presentation.tposeSinceMs = null;
       else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
       else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
-        presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
+        presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
         graph.renderer.setXrRig(xrRendererRig(tpose));
       }

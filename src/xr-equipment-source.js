@@ -31,7 +31,7 @@ import { createResolvedEquipmentPose, equipmentEulerDegreesToQuaternion, gloveOb
  * @property {number} facingYawRad Player facing, rotation about +Y from the reference -Z forward (positive turns left).
  * @property {number} hitPlaneDistanceM Hit plane distance in front of the body centre; judge Z = 0.
  * @property {Readonly<{x:number,z:number}>} bodyCentreM Floor position of the body centre.
- * @property {number} cellMetres Derived: metres per judge world unit (armSpanM / 4).
+ * @property {number} cellMetres Metres per judge world unit (one grid cell); default armSpanM / 4.
  */
 
 /** Sensible adult defaults until a controller T-pose calibration is captured. */
@@ -67,14 +67,15 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 
 /**
  * Validate a calibration record, filling omitted fields from the defaults.
- * @param {Partial<Omit<XrCalibration,"cellMetres">>} [partial]
+ * @param {Partial<XrCalibration>} [partial]
  * @returns {Readonly<XrCalibration>}
  */
 export function createXrCalibration(partial = {}) {
   const merged = { ...defaultXrCalibration, ...partial };
   const centre = merged.bodyCentreM;
-  if (!finite(merged.shoulderHeightM) || merged.shoulderHeightM <= 0 || !finite(merged.armSpanM) || merged.armSpanM <= 0 || !finite(merged.facingYawRad) || !finite(merged.hitPlaneDistanceM) || merged.hitPlaneDistanceM < 0 || !centre || !finite(centre.x) || !finite(centre.z)) throw new TypeError("xr_calibration_invalid");
-  return Object.freeze({ shoulderHeightM: merged.shoulderHeightM, armSpanM: merged.armSpanM, facingYawRad: merged.facingYawRad, hitPlaneDistanceM: merged.hitPlaneDistanceM, bodyCentreM: Object.freeze({ x: centre.x, z: centre.z }), cellMetres: merged.armSpanM / 4 });
+  const cellMetres = partial.cellMetres ?? merged.armSpanM / 4;
+  if (!finite(cellMetres) || cellMetres <= 0 || !finite(merged.shoulderHeightM) || merged.shoulderHeightM <= 0 || !finite(merged.armSpanM) || merged.armSpanM <= 0 || !finite(merged.facingYawRad) || !finite(merged.hitPlaneDistanceM) || merged.hitPlaneDistanceM < 0 || !centre || !finite(centre.x) || !finite(centre.z)) throw new TypeError("xr_calibration_invalid");
+  return Object.freeze({ shoulderHeightM: merged.shoulderHeightM, armSpanM: merged.armSpanM, facingYawRad: merged.facingYawRad, hitPlaneDistanceM: merged.hitPlaneDistanceM, bodyCentreM: Object.freeze({ x: centre.x, z: centre.z }), cellMetres });
 }
 
 /**
@@ -271,4 +272,36 @@ export function xrMergeHandInput(grips, hands) {
   const pick = (/** @type {"left"|"right"} */ side) => isGripPose(grips?.[side]) ? [grips[side], "controller"] : isGripPose(hands?.[side]) ? [hands?.[side], "hand"] : [null, null];
   const [left, leftSource] = pick("left"); const [right, rightSource] = pick("right");
   return { left, right, sources: { left: /** @type {"controller"|"hand"|null} */ (leftSource), right: /** @type {"controller"|"hand"|null} */ (rightSource) } };
+}
+
+/**
+ * VR play-space geometry per mode (Derrick's Quest playtest: notes felt close). Rows stay tied to
+ * the athlete's own T-pose (row 1 = shoulder height); spacing and hit distance follow the genre.
+ *
+ * Flow follows Beat Saber: lanes 0.6 m apart (BSMG glossary / Beat Saber documentation; the
+ * game's noteLinesDistance) on a uniform grid, so rows are 0.6 m apart too (Beat Saber's are
+ * ~0.5-0.55 m, nalulululuna's height measurements). Notes cross the hit plane 0.9 m ahead of the
+ * body: with the 1 m saber held ~0.35 m in front, that is mid-blade at a relaxed reach (derived;
+ * Beat Saber's notes reach z = 0 at the player and are cut early, which is not published as a
+ * single distance).
+ *
+ * Boxing follows calibrated VR boxing (Supernatural: height and arm span; FitXR/BoxVR: standing
+ * headset height): cells stay a quarter of the T-pose span, and targets sit where a punch lands,
+ * 87.5% of the measured arm reach (span / 2 minus half the shoulder width) ahead of the shoulders.
+ */
+export const xrFlowLaneMetres = 0.6;
+export const xrFlowHitDistanceM = 0.9;
+export const xrBoxingReachFraction = 0.875;
+/** Half the shoulder width (m): arm reach from the shoulder = span / 2 minus this. */
+export const xrHalfShoulderWidthM = 0.18;
+/**
+ * @param {Readonly<XrCalibration>} calibration Body measurements (T-pose or head defaults).
+ * @param {"flow"|"boxing"|null} mode
+ * @returns {Readonly<XrCalibration>}
+ */
+export function xrModeCalibration(calibration, mode) {
+  const { cellMetres: _cell, ...body } = calibration;
+  if (mode === "flow") return createXrCalibration({ ...body, cellMetres: xrFlowLaneMetres, hitPlaneDistanceM: xrFlowHitDistanceM });
+  if (mode === "boxing") return createXrCalibration({ ...body, cellMetres: body.armSpanM / 4, hitPlaneDistanceM: Math.max(0.3, xrBoxingReachFraction * (body.armSpanM / 2 - xrHalfShoulderWidthM)) });
+  return createXrCalibration(body);
 }

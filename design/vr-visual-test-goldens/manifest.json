@@ -67,9 +67,9 @@
     {
       "state": "vr-entered",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -93,15 +93,20 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
     {
       "state": "vr-sabers",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -125,15 +130,20 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
     {
       "state": "vr-after-hit",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -157,6 +167,11 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Derrick Quest playtest: VR sabers lengthened to Beat Saber size (tip 1 m from grip), in-VR pause panel exit (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
@@ -202,9 +217,9 @@
     {
       "state": "vr-play-tpose-prompt",
       "viewport": "1280x720",
-      "build": "9907a5d",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -217,14 +232,21 @@
         }
       ],
       "what": "Play in VR: calibrating, in-world HUD \"Get ready / Hold a T-pose\", controllers at the sides",
-      "source": "local-fixed"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "9907a5d",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
+        }
+      ]
     },
     {
       "state": "vr-play-countdown",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -244,15 +266,20 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Longer VR sabers (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
     {
       "state": "vr-play-playing-hud",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -271,15 +298,20 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Longer VR sabers; pause panel shows B / Y: exit VR (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
     {
       "state": "vr-play-paused",
       "viewport": "1280x720",
-      "build": "d7b2e97+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -298,15 +330,20 @@
           "date": "2026-11-30",
           "replacedBuild": "9907a5d",
           "change": "Longer VR sabers; pause panel shows B / Y: exit VR (f7c5045)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d7b2e97+working-tree (vite dev)",
+          "change": "Beat Saber geometry in VR Flow (0.6 m lanes, hit plane 0.9 m); pause panel adds recalibrate"
         }
       ]
     },
     {
       "state": "vr-hands-equipment",
       "viewport": "1280x720",
-      "build": "7ebcd4b+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -319,14 +356,21 @@
         }
       ],
       "what": "Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)",
-      "source": "dev"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "7ebcd4b+working-tree (vite dev)",
+          "change": "VR geometry: Boxing at 87.5% calibrated reach; Flow Beat Saber lanes"
+        }
+      ]
     },
     {
       "state": "vr-hands-after-hit",
       "viewport": "1280x720",
-      "build": "7ebcd4b+working-tree (vite dev)",
+      "build": "66a09fb+working-tree (vite dev)",
       "releaseProof": "0.0.153",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -339,7 +383,14 @@
         }
       ],
       "what": "Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again",
-      "source": "dev"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "7ebcd4b+working-tree (vite dev)",
+          "change": "VR geometry: Boxing at 87.5% calibrated reach; Flow Beat Saber lanes"
+        }
+      ]
     },
     {
       "state": "handoff-menu-vr",
