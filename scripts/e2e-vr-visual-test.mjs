@@ -757,6 +757,8 @@ async function journeyBoxing(J, captureMenu) {
   step(`${j} 4c Boxing geometry from the T-pose: cell = span/4 (0.4 m), hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m, shoulders 1.4 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
   const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
   console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
+  const variantNow = await game.evaluate((g) => g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null);
+  must(`${j} 4k VR Play uses the non-knee Boxing variant (controllers cannot strike knee targets)`, variantNow === 'boxing_collider_v1', String(variantNow));
   must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.4\d\d m, hit plane 0\.5\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).

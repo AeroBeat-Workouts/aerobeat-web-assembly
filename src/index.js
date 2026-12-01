@@ -580,7 +580,7 @@ export class AeroGame extends HTMLElement {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
             const preferred = !this.recordedTestPrepared && (selected.rulesetId === gameplayRulesetIds.boxingCollider || selected.rulesetId === gameplayRulesetIds.boxingColliderKnee)
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, this.desiredGameSetup.kneeStrikesEnabled) ?? selected
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled) ?? selected // VR controllers cannot strike knee targets
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
@@ -2653,7 +2653,7 @@ export class AeroGame extends HTMLElement {
     const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
     const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
     const boxing = ruleset === gameplayRulesetIds.boxingCollider || ruleset === gameplayRulesetIds.boxingColliderKnee;
-    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled);
+    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
   }
 
   applyGameSetup(graph=this.graph,setup=this.desiredGameSetup) {
