@@ -2,6 +2,24 @@
   "schema": "aerobeat/release_perf_baseline",
   "why": "scripts/release/perf-release.mjs compares every release with the last recorded one (emulated Quest 2 in headless Chromium with SwiftShader software rendering and 4x CPU throttle: not a Quest, only comparable with itself). A gated metric fails when it is more than regressionLimit worse than the baseline or above its ceiling. The baseline is written by perf-release.mjs --write-baseline --version=<v> on a passing run.",
   "regressionLimit": 0.2,
-  "ceilings": { "loadMs": 60000, "frameP95Ms": 250, "heapMB": 1500 },
-  "baseline": null
+  "ceilings": {
+    "loadMs": 60000,
+    "frameP95Ms": 250,
+    "heapMB": 1500
+  },
+  "baseline": {
+    "version": "0.1.0",
+    "date": "2026-12-01T21:59:14.637Z",
+    "metrics": {
+      "loadMs": 8679,
+      "menuFrameP50Ms": 76.2,
+      "menuFrameP95Ms": 132.8,
+      "menuFrameP99Ms": 166,
+      "playFrameP50Ms": 97.8,
+      "playFrameP95Ms": 148.5,
+      "playFrameP99Ms": 195.8,
+      "heapMenuMB": 17.3,
+      "heapAfterRunMB": 27.3
+    }
+  }
 }

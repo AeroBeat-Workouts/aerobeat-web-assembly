@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const tooling = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** The public /review/ CSP header (as in e2e-integration.mjs --local). */
-export const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+export const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://cdn.jsdelivr.net https://storage.googleapis.com https://cdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com https://cdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 /** @type {Record<string, string>} */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ply': 'application/octet-stream', '.task': 'application/octet-stream', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2' };
 
@@ -77,6 +77,23 @@ export function intervals(stamps) { return stamps.slice(1).map((t, i) => t - sta
  * @param {{ maps: { mapId: string, title: string, seconds: number }[] }} fixtures
  */
 export function shortestMap(fixtures) { return [...fixtures.maps].sort((a, b) => a.seconds - b.seconds)[0]; }
+
+/**
+ * The shortest fixture map whose BeatSaver archive host the page CSP allows (the game imports it with
+ * fetch; a blocked host fails with "Failed to fetch"). Falls back to the shortest map when BeatSaver is unreachable.
+ * @param {{ maps: { mapId: string, title: string, seconds: number }[] }} fixtures
+ */
+export async function importableShortest(fixtures) {
+  const connect = /connect-src ([^;]*)/u.exec(FIXED_CSP)?.[1].split(/\s+/u) ?? [];
+  for (const m of [...fixtures.maps].sort((a, b) => a.seconds - b.seconds)) {
+    const api = await fetch(`https://api.beatsaver.com/maps/id/${m.mapId}`).then((r) => (r.ok ? r.json() : null), () => null);
+    const zip = api?.versions?.[0]?.downloadURL;
+    if (!zip) return shortestMap(fixtures);
+    if (connect.includes(new URL(zip).origin)) return m;
+    console.log(`INFO map ${m.mapId} skipped: its archive host ${new URL(zip).origin} is not in the page CSP connect-src`);
+  }
+  return null;
+}
 
 /**
  * @typedef {Record<string, number | null>} Metrics flat metric map (ms or MB)
@@ -158,8 +175,8 @@ async function main() {
   const out = path.resolve(flag('out', path.join(tooling, '.tmp/perf-release', `${stamp}.json`)) ?? '');
   const fixtures = JSON.parse(readFileSync(path.join(tooling, 'releases/fixtures.json'), 'utf8'));
   const mapArg = flag('map');
-  const map = mapArg ? fixtures.maps.find((/** @type {{ mapId: string }} */ m) => m.mapId === mapArg) : shortestMap(fixtures);
-  if (!map) { console.log(`FAIL setup :: --map=${mapArg} is not a fixture map`); return 1; }
+  const map = mapArg ? fixtures.maps.find((/** @type {{ mapId: string }} */ m) => m.mapId === mapArg) : await importableShortest(fixtures);
+  if (!map) { console.log(`FAIL setup :: ${mapArg ? `--map=${mapArg} is not a fixture map` : 'no fixture map has an archive the page CSP allows'}`); return 1; }
   const projects = path.resolve(tooling, '..');
   const iwerPath = process.env.AEROBEAT_IWER ?? path.join(projects, 'aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
   if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER not found at ${iwerPath} (set AEROBEAT_IWER)`); return 1; }
@@ -267,7 +284,10 @@ async function main() {
   const verdict = judge(metrics, file);
   for (const r of verdict.rows) console.log(`${r.pass ? 'PASS' : 'FAIL'} perf ${r.metric} ${r.value ?? '-'} (ceiling ${r.ceiling}; ${r.note})`);
   let baselineNote = verdict.baselineVersion ? `vs baseline ${verdict.baselineVersion}` : 'no baseline yet';
-  if (writeBaseline && verdict.pass) {
+  const measured = Object.keys(GATED).every((k) => metrics[k] !== null);
+  if (writeBaseline && !measured) baselineNote = 'baseline NOT recorded: a gated metric was not measured';
+  else if (writeBaseline && file.baseline && !verdict.pass) baselineNote = `baseline NOT replaced: this run fails against ${verdict.baselineVersion}`;
+  else if (writeBaseline) {
     file.baseline = { version: String(version), date: new Date().toISOString(), metrics };
     writeFileSync(baselinePath, `${JSON.stringify(file, null, 2)}\n`);
     baselineNote = `baseline recorded for ${version}`;
