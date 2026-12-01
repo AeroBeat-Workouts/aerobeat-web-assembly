@@ -21,7 +21,7 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 4. **Local gates.** `node scripts/release/gates.mjs --version=<v> --repo=<candidate checkout>`: repo checks, build, E2E suites on the regression fixtures (`releases/fixtures.json`), golden diffs (5%), performance. The report lands in `.tmp/release-gates/<v>/`. Every required gate must pass.
 5. **Stage.** `scripts/release/publish.sh stage <v> --apply` publishes to `https://www.aerobeat-workouts.com/review/release/<v>/`. Then run the public gates against that URL.
 6. **Release (on schedule).** `publish.sh release <v> --apply`: `/review/latest/`, the immutable copy at `/releases/<v>/` (never overwritten) and a GitHub Release `v<v>` on aerobeat-web-assembly with the static build zip, tuple and notes. Then `publish.sh verify <v> --apply` (version and public E2E on `/review/latest/`).
-7. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads.
+7. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads and move their ids from `candidates` to `released` in `scripts/ticket-board/releases.json` (the ticket board's Done column). At the candidate cut (step 1), list them under `candidates`. Bugs labelled `known-issue` go in the notes' Known issues.
 
 ## Stable (separate, never automatic)
 
