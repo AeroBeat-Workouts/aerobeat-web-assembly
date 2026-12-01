@@ -71,7 +71,7 @@ if (!skip.has('crops') && pano && existsSync(pano)) {
   const bands = r.stdout.split('\n').filter((l) => l.startsWith('rows'));
   seamcheck = r.status === 0 ? { sheet, bands, check: bands.filter((l) => l.includes('CHECK')).map((l) => l.replace(/\s+/g, ' ').trim()) } : { error: tail(r.stderr || r.stdout) };
 }
-const sheets = crops?.sheets ? { crops: crops.sheets[0], floor: crops.sheets[1], seam: crops.sheets[2] } : {};
+const sheets = crops?.sheets ? { crops: crops.sheets[0], floor: crops.sheets[1], seam: crops.sheets[2], sky: crops.sheets[3] } : {};
 const sheetLinks = (...k) => k.map((x) => sheets[x]).filter(Boolean);
 
 // --- 7, 9: text scans of brief, prompts, manifest ---
@@ -202,10 +202,10 @@ const lines = [
       ? { status: 'fail', note: `manifest hud: ${missing.length ? 'missing ' + missing.join(', ') : ''}${partial.length ? ' unstyled (missing ' + keys.join('/') + ') ' + partial.join(', ') : ''}` }
       : { status: 'pass', note: `manifest hud styles all ${parts.length} parts (${parts.join(', ')}). Screenshot of pips, end card and HUD panel in the theme: not captured by this script (gameplay does not render in the menu demo yet); attach it from the gameplay E2E.` };
   })()],
-  [18, 'Seam fixed by clone or patch: duplicated objects or patch rectangles', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
-    note: `Reviewer: in the seam sheet, look for an object repeated on both sides of the joint or a rectangle of different texture. Fix only by re-outpainting with the wrap-aware 360 LoRA, never by clone or patch.${seamcheck.check.length ? ' Bands flagged CHECK: ' + seamcheck.check.length + '.' : ''}`,
+  [18, 'Seam shows duplicated/cloned objects or patch rectangles', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
+    note: `Reviewer: in the seam sheet, look for duplicated or cloned objects (the same tree or cloud on both sides of the joint) and patch rectangles (a block of different texture or sharpness). A bad seam is fixed only by re-outpainting with the wrap-aware 360 LoRA, never by clone or patch.${seamcheck.check.length ? ' Bands flagged CHECK: ' + seamcheck.check.length + '.' : ''}`,
     evidence: [seamcheck.sheet] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
-  [19, 'Cloud type changes between horizon and zenith', skip.has('crops') ? notRun('crops') : visual('Reviewer: compare the UP tile with the N..NW horizon tiles: the same cloud type all the way up (no cirrus fan over cumulus, no swirl).', sheetLinks('crops'))],
+  [19, 'Cloud and sky type changes between horizon and zenith', skip.has('crops') ? notRun('crops') : visual('Reviewer: in the sky sheet, read each column from the horizon (+10) through +45 and +60 to UP: the same cloud and sky type all the way up (no cirrus fan at the zenith over cumulus, no swirl or radial streaks, no change of cloud scale or colour).', sheetLinks('sky', 'crops'))],
 ];
 
 const bad = lines.filter(([, , r]) => ['fail', 'not-run', 'no-verdict'].includes(r.status));

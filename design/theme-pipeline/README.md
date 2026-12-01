@@ -10,7 +10,7 @@ Plan: `.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the
 | `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
 | `checklist.mjs` | **Checklist runner**: all 19 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
 | `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
-| `crops.py` | Crop sheets of the panorama (10 directions, the floor, the seam) plus seam and pole numbers. Ported from `theme-concepts/frutiger-aero-360-v2/scripts/crops.py`. |
+| `crops.py` | Crop sheets of the panorama (10 directions, the floor, the seam, horizon to zenith) plus seam and pole numbers. Ported from `theme-concepts/frutiger-aero-360-v2/scripts/crops.py`. |
 | `reviewer-prompt.md` | Instructions for the **adversarial reviewer**: a fresh agent that hunts for faults and returns JSON. |
 | `TEMPLATE.md` | How to make a new theme repo from frutiger-aero (frosted panels) or helvetica-aqua (bubbles). |
 | `lib.mjs` | Shared helpers: Playwright, real-GPU Chromium, local static server, IWER Quest 2. |
@@ -56,7 +56,7 @@ How it works:
 - **Pass rule.** `frameMs = max(cpuMs p95, gpuMsScaled p95)` over all views. Quest 2 runs a frame's CPU and GPU work in parallel, so the slower one sets the pace. The gate passes at ≤ 13.9 ms (72 Hz), which is `themeKitQuest2Budget.frameMs` in the contract.
 - **Output.** JSON with `{cpuMs, gpuMsScaled, frameMs, budgetMs, pass}`, plus per-view numbers, the GPU clock, draw calls, the host, the CPU, the renderer and the factors used. Exit 0 pass, 1 over, 2 harness error, 3 software renderer (no verdict).
 
-**`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command, and discards the result (exit 75) if a python job started during the run.
+**`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command under `flock ~/.dsh/tmp/pano-v2/gpu.lock`, the cookie GPU lock that both Leads' panorama jobs take, so no panorama round starts mid-measurement. It discards the result (exit 75) if a python job appears anyway. Lock test, 15:24: while the gate ran, `fuser gpu.lock` showed the flock and its child; helvetica-aqua (now `aerobeat-theme-frutiger-aqua`, with `helvetica-aqua` as a symlink) passed at 9.94 ms.
 
 ### GPU factor: per GPU, chosen from the renderer string
 
@@ -146,7 +146,7 @@ One row per plan section-4 line (19 lines), each with a status and evidence link
 
 - **Automatic:** 2 contrast (the theme's `tools/contrast.mjs`), 6 VR scale (the theme's `tools/xr.mjs`), 7 names (the contract blocklist run over the manifest, brief and prompts), 8 seam and poles (`crops.py` numbers: seam step ≤ 1.1× inside detail, zenith row spread ≤ 4, nadir hidden by floor geometry), 10 budget, 12 moving skybox (manifest `elements`), 14 Quest 2 frame, 17 HUD parts (manifest `hud` styles `panel`, `button`, `timeline`, `row` and `pips`).
 - **Automatic, then manual:** 15 humans or animals. It fails on a person or animal element kind, a living-thing word in the brief, prompts or manifest (negated phrases such as "no people, no birds" are ignored), a scene entity named like one (from `budget.json`), or a prompt missing "no people" or "no animals". Otherwise the reviewer checks the crops and VR shots.
-- **Manual,** with crop sheets attached for the reviewer: 1 blending regions, 3 painted movers, 4 smeared floors (floor sheet), 5 floating effects (crops plus VR shots), 9 unwanted people (it also counts prompts missing "no people"), 11 verbs vs targets (the E2E result), 13 viewpoint height (the recorded `viewpoint` plus VR shots), 16 wrap-seam smear and 18 clone/patch at the seam (`seamcheck.py` sheet, with the row bands where the joint step is over 2.5× its neighbours), 19 cloud type from horizon to zenith (the UP tile next to the horizon tiles).
+- **Manual,** with crop sheets attached for the reviewer: 1 blending regions, 3 painted movers, 4 smeared floors (floor sheet), 5 floating effects (crops plus VR shots), 9 unwanted people (it also counts prompts missing "no people"), 11 verbs vs targets (the E2E result), 13 viewpoint height (the recorded `viewpoint` plus VR shots), 16 wrap-seam smear and 18 duplicated/cloned objects or patch rectangles at the seam (`seamcheck.py` sheet, with the row bands where the joint step is over 2.5× its neighbours; a bad seam is fixed only by re-outpainting with the wrap-aware 360 LoRA), 19 cloud and sky type from horizon to zenith (`pano_sky.jpg`: N, E, S and W at +10° and +45°, then +60° and UP).
 - **Exit code:** 0 when no line is fail, no-verdict or not-run.
 
 Result on frutiger-aero, 2026-12-01 (llvmpipe), first run with the 14 seed lines: 4 pass, 2 fail, 7 manual, 1 no-verdict.
@@ -166,6 +166,6 @@ Rerun on frutiger-aero with the 19 lines, 2026-12-01: V4 panorama (`assets/sky/f
 | 16 | manual | `seam_sheet.jpg` attached. Rows 0–768 (the sky) are flagged `CHECK`, with a joint step of 1.3–2.2 against 0.2–0.9 in the neighbouring columns. By eye, at pitch +15 a vertical band of smeared cloud runs through the centre of the tile. |
 | 17 | pass | The fixture's `hud` styles all five parts. |
 | 18 | manual | The sheet is attached for the reviewer. |
-| 19 | manual | The crop sheet is attached for the reviewer. |
+| 19 | manual | `pano_sky.jpg` is attached. By eye, the V4 sky is cirrus fanning in from the horizon over cumulus, with a fan at UP. That is exactly the fault line 19 describes, so the reviewer should flag it. |
 | 8 | pass | Seam step 3.53 vs inside detail 4.81. |
 | 10 | pass | 14,178 scenery triangles, 53 draws, 40.14 MiB of theme textures. The V4 train adds triangles. |
