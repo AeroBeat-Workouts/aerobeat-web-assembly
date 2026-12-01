@@ -1,6 +1,7 @@
 # Athlete score: a rating that picks the difficulty for you
 
-Status: **PLAN, awaiting Derrick's approval. No code yet.** Date: 2026-12-01.
+Status: **PLAN, decisions 1, 3, 4 and 6 answered (2026-12-01); 2 and 5 pending. Slice 0
+starts once they are answered.** No code yet. Date: 2026-12-01.
 Owner: athlete-score Task Lead under the AeroBeat Coordinator (Pico, session-43415b9f).
 Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every slice.
 
@@ -16,18 +17,23 @@ Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every sl
   nudges the rating up; worse nudges it down. This is the Elo idea: the chart section is
   the opponent, and its star rating is its strength.
 - **"In flow" means hitting about 85% of notes.** The game aims for the hardest chart
-  where you hit about that many. It steps up slowly (two good sections in a row) and steps
-  down fast (one bad section, or a run of misses). Late in a session it stops pushing up.
+  where you hit about that many. It steps up slowly (two good sections in a row). Early in
+  a session it steps down fast; late in a session it steps down slowly and counts misses
+  at half, because those misses are more likely tiredness than skill.
 - **Switching charts mid-song works because all five charts share one beat grid.** bsgen
   detects the tempo once per song and every difficulty uses it. Only which beats carry
   notes differs. The switch happens on an 8-bar boundary, in a short gap with no notes,
   walls or arcs across it. Notes keep one speed for the whole song, so nothing on screen
   jumps.
 - **Four ratings are kept: Flow and Boxing, each for webcam and VR.** The athlete sees one
-  number, the **athlete score**: the four blended by how much you play each.
+  number from 0 to 100, the **athlete score**: the four blended by how much you play
+  each. ExpertPlus is the top chart.
+- **Difficulty disappears as a concept**, including on the Test pages. Admin and developer
+  accounts get a **dev mode** setting that shows the hidden ratings, the level playing and
+  the controller's decisions. End-to-end tests run as a dev account.
 - **Guests** keep a rating for the browser session. **Free sign-up** keeps it. **Paid**
   adds history and trends.
-- **Effort:** about 7 days in 6 slices. Slice 0 (half a day) checks the shared beat grid
+- **Effort:** about 8 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
   on real service-made songs before anything else is built.
 
 ## What exists today (facts this plan builds on)
@@ -96,18 +102,24 @@ Runs in the game, decides at each 8-bar boundary which chart plays the next sect
 - **Step up (slow):** only when the target is above the current chart **and** the last two
   counted sections both scored at least 85% with no combo break longer than 3 misses.
   One step at a time.
-- **Step down (fast):** at the next boundary when the last section scored below 70%, or
-  sooner, at the next **4-bar** boundary, when 5 of the last 10 notes were missed.
-  One step at a time; two bad sections in a row allow a second step.
+- **Step down:** at the next boundary when the last section scored below 70%. How fast
+  depends on how far into the session the athlete is (below). One step at a time.
 - **Settling:** after a step down, no step up for 2 sections. This stops flip-flopping.
 - **Start of song:** the chart for `floor(R)`. The **first song of a session starts one
   step lower** as a warm-up (matching the playlist rule "warm-up first").
-- **Fatigue:** a session clock starts at the first song.
-  - After 20 minutes of play, step-ups need three good sections instead of two.
-  - If the last 3 sections average 10 points below the athlete's session best on the same
-    chart, step-ups stop for the rest of the song.
-  - Rating updates after 30 minutes use half `K`, so a tired evening doesn't erase a
-    week's progress. (Open question 3.)
+- **Fatigue is asymmetric (Derrick, 2026-12-01).** A session clock starts at the first
+  song. Misses early in a session most likely mean the chart is too hard; misses late in
+  a session most likely mean the athlete is tired.
+  - **Early (first 20 minutes): step down fast.** Besides the 70% rule, 5 misses in the
+    last 10 notes step down at the next **4-bar** boundary, and two bad sections in a row
+    allow a second step at once. Full `K`.
+  - **Late (after 30 minutes): step down slowly, count misses at half.** A step down needs
+    two bad sections in a row; the 4-bar early trigger is off. Rating updates use half
+    `K`, so a tired evening doesn't erase a week's progress.
+  - **In between (20–30 minutes):** the normal rule above.
+  - **Step-ups after 20 minutes** need three good sections instead of two, and stop for
+    the rest of the song if the last 3 sections average 10 points below the athlete's
+    session best on the same chart.
 - **No "push me / take it easy" setting** (Derrick). The controller is the only input.
 
 ## 3. Switching charts mid-song
@@ -197,15 +209,47 @@ Past judgements and combo carry over untouched.
   as tiers v2 already does.
 - Guests: the four ratings live in `sessionStorage`; nothing is sent.
 
-**The blended athlete score** = the four ratings weighted by play time in the last 30 days
-(a rating with no play in 30 days drops out; with no play at all, the most recent one),
-shown as `round(R × 100)`, so Easy ≈ 200 and ExpertPlus ≈ 600. (Open question 1.)
+**Two scales (Derrick, 2026-12-01).**
+- **Internal ratings** stay on the star scale, stored and shown in dev mode as `R × 100`
+  (Easy = 200, ExpertPlus = 600).
+- **The athlete score shown to athletes is 0–100.** Blend first: the four ratings weighted
+  by play time in the last 30 days (a rating with no play in 30 days drops out; with no
+  play at all, the most recent one). Then normalize:
+  `score = clamp(round((R_blend − 1.5) / 5 × 100), 0, 100)`.
+  A new athlete (2.0) shows **10**; comfortable on ExpertPlus (6.0) shows **90**; the top
+  10 points are for athletes who beat ExpertPlus easily (up to 6.5). This leaves visible
+  room to grow at both ends. Named ranks can be added later as a visual layer over the
+  same number.
+
+**Expert+ is the ceiling** (Derrick). No 7th chart. Ratings above 6 are allowed, so the
+top of the score still moves, but the chart never goes past ExpertPlus.
+
+**Dev mode (Derrick, 2026-12-01).** Difficulty is removed as a concept everywhere,
+including the Test and Visual Test pages. In its place:
+- **Account capability:** a `dev` flag on the athlete record, returned by `GET /v1/me`
+  as `dev: true`. Admins (`tier: admin`) are always dev. `derrickbarra@gmail.com` is the
+  admin. The flag is set through the existing admin tier route, never by the athlete.
+  Owner: the bsgen Lead (session-6364dc40), who owns accounts in `aerobeat-bsgen-service`;
+  this plan agrees the field name and shape with them.
+- **Dev accounts:** one dev account per Task Lead that tests the game, plus one for the
+  end-to-end tests, so automated runs see exactly what Derrick sees. Credentials live in
+  the existing secret store, never in plans or Beads.
+- **The dev mode setting:** visible in Settings only when `/v1/me` says `dev`. Off by
+  default, remembered per device. Turning it on shows a small overlay panel (DOM on
+  desktop; a world-space panel in VR) with:
+  - the four internal ratings `R × 100` and `σ`;
+  - the blended score, raw and normalized;
+  - the chart level now playing, and the next planned switch point;
+  - a rolling log of controller decisions ("bar 64: up to Hard, last two sections 91%,
+    88%"; "bar 96: switch delayed, wall crosses the boundary").
+- Dev mode only reads. It cannot set a rating or force a level; tests drive the game with
+  scripted input like an athlete does.
 
 **Game UI, no menus:**
 - **Home menu:** the athlete score badge, with a small arrow and change since last session.
 - **During a song:** the five level pips (section 3). Nothing else new.
-- **End of song:** one card: score, accuracy, "Reached Expert for 2 min", athlete score
-  `412 (+9)`. Guests see "Sign up free to keep your score". Paid athletes get a "Trends"
+- **End of song:** one card: score, accuracy, how far up the pips you climbed, athlete
+  score `47 (+2)`. Guests see "Sign up free to keep your score". Paid athletes get a "Trends"
   link to a simple 90-day line chart.
 
 ## 6. Test plan (verification standard)
@@ -215,7 +259,7 @@ exists; real API and real package downloads, not mocked):
 1. **Guest climbs:** open as a guest, play the daily song in emulated VR with the scripted
    controller from the VR slices hitting every note. Expect the level pips to step up at
    least once mid-song and the end card's athlete score to rise. Reload: score kept within
-   the session; new browser session: back to 200.
+   the session; new browser session: back to 10.
 2. **Athlete struggles:** same song, scripted to miss 40% of notes after the first minute.
    Expect a step down within one 8-bar boundary and a lower score.
 3. **Sign-up keeps it:** guest plays, signs up with a test account, `GET /v1/rating`
@@ -223,6 +267,15 @@ exists; real API and real package downloads, not mocked):
 4. **Plays recorded:** a signed-in test athlete plays; the `aerobeat-activity` row has the
    sections, accuracy and rating fields; `rating#` item updated.
 5. **Paid trends:** a paid test athlete sees the trends chart; a free one does not.
+6. **Dev mode:** the E2E dev account sees the Dev mode setting and, with it on, the
+   overlay shows the four ratings, the level and a logged step-up during journey 1. A
+   free test account and a guest never see the setting, and `/v1/me` has no `dev: true`
+   for them.
+7. **No difficulty anywhere:** the library, BeatSaver detail and Test pages show no
+   Difficulty select or difficulty name.
+
+All journeys run signed in as the E2E dev account with dev mode on, so their screenshots
+include the same hidden stats Derrick sees.
 
 **Simulated athletes (unit and simulation, `aerobeat-web-gameplay`):** a simulated
 athlete has a true skill θ; each note is hit with probability `expected(θ, D)` plus noise.
@@ -231,8 +284,9 @@ Run 40 songs of 3–4 minutes from a fresh rating.
 - At steady state, at most 3 chart switches per song on average (no flip-flopping).
 - A sudden drop of 1.5 stars in θ (simulated fatigue) causes a step down within one
   boundary and a rating drop that recovers once θ recovers.
-- Late-session half-K: a 40-minute session with fading θ loses less rating than the same
-  play at minute 5.
+- Asymmetric fatigue: the same burst of misses steps down within one 4-bar boundary at
+  minute 5, but needs two bad sections at minute 35; and the minute-35 burst costs about
+  half the rating.
 - θ = 7 (better than the hardest chart) settles at ExpertPlus without the rating running away
   (it should rise slowly, bounded by the 97% ceiling).
 
@@ -245,7 +299,7 @@ Run 40 songs of 3–4 minutes from a fresh rating.
 
 **Rule 2: goldens** (candidates for Derrick's approval, 5% tolerance): HUD level pips at
 each level (desktop and VR), the pip glow on a step, the end-of-song card (guest, free,
-paid), and the home athlete-score badge.
+paid), the home athlete-score badge, and the dev mode overlay (desktop and VR).
 
 ## 7. Slices and effort
 
@@ -254,28 +308,39 @@ paid), and the home athlete-score badge.
 | 0 | Shared-grid check on 20 real songs (script + report) | bsgen-service | 0.5 day |
 | 1 | Rating model and controller module, simulated-athlete tests | web-gameplay | 1 day |
 | 2 | Load all five charts, choose switch points, live splice | web-gameplay, web-content | 2 days |
-| 3 | Game wiring: remove the Difficulty select, pips, end card, home badge, guest storage | web-assembly, web-ui | 1.5 days |
+| 3 | Game wiring: remove difficulty everywhere (incl. Test pages), pips, end card, home badge, guest storage | web-assembly, web-ui | 1.5 days |
 | 4 | API: event v2, rating record, `/v1/rating`, claim, paid history; API client | bsgen-service, vendor-aws, web-api | 1 day |
+| 4b | Dev capability: `dev` flag and `/v1/me` field (with the bsgen Lead), dev accounts for Leads and E2E, dev mode setting and overlay | bsgen-service, web-api, web-assembly | 1 day |
 | 5 | End-to-end journeys, goldens, docs (README, game API contract) | web-assembly | 1 day |
 
-About 7 days. Slices 1 and 4 can run in parallel with slice 2. Beads are created at
+About 8 days. Slices 1 and 4 can run in parallel with slice 2. Beads are created at
 approval.
 
-## Open questions for Derrick
+## Decisions (Derrick, 2026-12-01, via the Coordinator)
 
-1. **How the athlete score looks.** `R × 100` (Easy ≈ 200, ExpertPlus ≈ 600, my pick: it
-   matches chart stars and needs no explaining internally), or a 0–1000 scale, or a named
-   rank ("Bronze 2")?
-2. **Show the level names?** Should athletes ever see "Expert", or only the pips? I'd hide
-   names; the pips and the score carry it.
-3. **Fatigue and the rating.** Should late-session misses count at half weight (my pick),
-   fully, or not at all?
-4. **The top of the ladder.** ExpertPlus is 6 stars; strong athletes will sit there. A 7th
-   chart (7–8 stars) means GPU regeneration of the library. Fine to wait for playtests?
-5. **Section length.** 8 bars (about 16 s at 120 BPM) is my default. Longer feels steadier;
-   shorter reacts faster. Keep 8?
-6. **The Difficulty select.** Remove it everywhere, including the Test and Visual Test
-   pages, or keep it there for developers only?
+1. **Score display:** internal ratings stay on the star scale (`R × 100`); the athlete
+   sees a blended score normalized to **0–100**. Named ranks may come later as a visual
+   layer.
+3. **Fatigue is asymmetric:** late in a session, step down slowly and count misses at
+   half; early in a session, repeated misses step down faster (a skill gap).
+4. **Expert+ is the ceiling.**
+6. **Difficulty is removed everywhere**, including the Test pages. A **dev mode** setting,
+   visible only to admin and developer accounts, shows the hidden stats instead. Dev
+   accounts are created for the Leads and the end-to-end tests. The account capability is
+   agreed with the bsgen Lead.
+
+## Open questions for Derrick (pending; slice 0 starts once both are answered)
+
+2. **Showing the level during play.** The question is about the moment the athlete is
+   playing: should they see *which* level is playing? My proposal is five small level
+   pips in the HUD that gain or lose a pip with a short glow when the game switches, and
+   **no level names** ("Expert") anywhere. Alternatives: no level indicator at all during
+   play (only the end card says how far you climbed), or pips plus the name.
+5. **Section length.** The game rechecks and may switch every **8 bars, about 16 seconds
+   at 120 BPM** (about 13 s at 150 BPM, 20 s at 96 BPM), and a 3-minute song has about 11
+   such points. A struggling athlete early in a session can step down after 4 bars
+   (about 8 s). Longer sections feel steadier but react slower; shorter ones react faster
+   but switch more often. Keep 8?
 
 ## Risks
 
