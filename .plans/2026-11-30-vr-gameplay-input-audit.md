@@ -434,3 +434,23 @@ The geometry is chosen per mode and applies only in VR (`xrModeCalibration` in `
 - E2E step 4c asserts 0.6 m lanes and a 0.9 m hit plane; steps 7r and 7s cover recalibrating from pause.
 - Full E2E 93/93 locally at `f95d5fb`.
 - Goldens refreshed on purpose; the manifest history records why.
+
+## One continuous VR scene, menu → song (2026-11-30, Bead `m5ix.14`)
+
+Derrick's Quest 2 threw him out of VR at the old handoff: the menu ended its session and the game requested a second one. He approved one continuous scene instead: one PlayCanvas application and one XR session for menu and gameplay.
+
+**Design (hosted renderer).**
+- Renderer `attachHosted({ app, camera, parent })` (`aerobeat-web-renderer` `8d69262`, `bd48478`): the renderer builds every gameplay entity under a world root that is a child of the host's XR rig, instead of creating its own application. Its gameplay layers and shadow light join the host's composition and camera. It never ticks, sizes or clears the host canvas. `startXrPresentation` joins the host's running session (no `requestSession`). `setXrRig` places the world root as the inverse of the standalone rig, so judge space lands on the athlete exactly as in standalone VR.
+- To make that work, gameplay entities now use local transforms under `worldRoot` (`app.root` when not hosted, so flat output is unchanged).
+- `<aero-game>.playInHostedVr(host, playlist)` (assembly `a5ec34e`): attaches the renderer hosted and runs the existing camera-free VR Play path. When the session ends, the renderer returns to the element's own canvas.
+- Menu (`src/menu/runtime.js`, additive): `menu.setHidden(bool)` sinks every target with the theme's hide motion and turns off rays, wrist markers, the Exit VR control and bubble popping; the sky, sea and glass shapes stay. `menu.rig` is exposed. Entities bind to the menu's own app.
+- `design/vr-menu-handoff/`: the menu is built with the game's PlayCanvas (`game.playcanvas`), so there is one engine copy. Play calls `menu.setHidden(true)` and `game.playInHostedVr({ app: menu.app, camera, parent: menu.rig }, playlist)`. Page rebuilt from `a5ec34e` (`5af3ec6`).
+
+**Verification.** `node scripts/e2e-vr-visual-test.mjs --local --journey=handoff`: 24/24. It asserts exactly one `requestSession` and zero session `end` events from Enter VR to the user's exit, the menu's content hidden, notes in front over the water with the lane between them and the sea, shadows on, T-pose → countdown → a real hit, and exactly one `end` at exit. Renderer `npm run check` passes; assembly `npm run check` and `test:unit` (74) pass. Goldens `handoff-loading`, `-tpose`, `-playing` refreshed as candidates (manifest history), awaiting Derrick.
+
+**Open.**
+- No real Quest 2 run yet: the single session and frame rate in the shared scene are checked only on the emulated headset.
+- The E2E covers Flow in the shared scene; a Boxing playlist there is not exercised.
+- In the shared scene the gameplay photosphere is not loaded (the menu's sky and sea replace it).
+
+Full local E2E (`--local`, all journeys, `5af3ec6`): 110/111, all 17 goldens under 5%. The one failure is `boxing 4d` (the page should log "[aerobeat] VR T-pose calibration"). It is not from this change: that log line was added in `src` at `2236cb8`, but `design/vr-visual-test` is still built from `f95d5fb`. Rebuilding that page fixes it.
