@@ -14,6 +14,7 @@
 // sizes stay the design sizes) and handed to hands.js as `setRay({x, y, pressed})`: the ray hovers
 // like a wrist, and holding the trigger or pinch arms the target and selects it after HOLD_MS,
 // once per press. The active ray is the one that last pressed (else the right hand, else any).
+// Verbs get trigger/pinch presses (onPress) and squeeze/grip presses (onSqueeze) with their rays.
 // No menu logic lives here or in themes.
 
 /**
@@ -54,6 +55,8 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
   let afterSelect = [];
   /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void>} */
   const pressListeners = new Set();       // called on each trigger or pinch press (see onPress)
+  /** @type {Set<(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void>} */
+  const squeezeListeners = new Set();     // called on each squeeze (grip) press (see onSqueeze)
   const emit = () => { for (const fn of listeners) fn(); };
 
   /** @param {string} type @param {boolean} ok */
@@ -87,6 +90,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     if (ray) for (const fn of pressListeners) fn(ray.o, ray.d, src);
   };
   /** @param {import("playcanvas").XrInputSource} src */
+  const onSqueezeStart = (src) => {
+    if (src === INERT || !presenting) return;
+    const ray = rays.get(src);
+    if (ray) for (const fn of squeezeListeners) fn(ray.o, ray.d, src);
+  };
+  /** @param {import("playcanvas").XrInputSource} src */
   const onRemove = (src) => { if (primary === src) primary = null; };
   // Each source's ray comes from its WebXR target-ray pose: the browser's own pointer for a
   // controller, and for a tracked hand the steadied pinch ray (PlayCanvas's hand ray follows the
@@ -117,6 +126,7 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
     xr.on("end", onXrEnd);
     xr.input.on("selectstart", onSelectStart);
     xr.input.on("select", onSelect);
+    xr.input.on("squeezestart", onSqueezeStart);
     xr.input.on("remove", onRemove);
   }
 
@@ -209,14 +219,22 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
      */
     onPress(fn) { pressListeners.add(fn); return () => pressListeners.delete(fn); },
     /**
-     * The current world ray of an input source from onPress, and whether its trigger or pinch is
-     * still held; null once the source or its pose is gone, or VR ended.
+     * Calls fn with the world ray of a controller when its squeeze (grip) button is pressed (a
+     * tracked hand squeezes by closing its fist), and the input source (see `ray`).
+     * @param {(origin: import("playcanvas").Vec3, dir: import("playcanvas").Vec3, source: unknown) => void} fn
+     */
+    onSqueeze(fn) { squeezeListeners.add(fn); return () => squeezeListeners.delete(fn); },
+    /**
+     * The current world ray of an input source from onPress or onSqueeze, and whether its trigger
+     * or pinch (selecting) and its squeeze (squeezing) are still held; null once the source or its
+     * pose is gone, or VR ended.
      * @param {unknown} source
-     * @returns {{o: import("playcanvas").Vec3, d: import("playcanvas").Vec3, selecting: boolean} | null}
+     * @returns {{o: import("playcanvas").Vec3, d: import("playcanvas").Vec3, selecting: boolean, squeezing: boolean} | null}
      */
     ray(source) {
       const r = presenting ? rays.get(source) : null;
-      return r ? { o: r.o, d: r.d, selecting: Boolean(/** @type {{selecting?: boolean}} */ (source).selecting) } : null;
+      const s = /** @type {{selecting?: boolean, squeezing?: boolean}} */ (source);
+      return r ? { o: r.o, d: r.d, selecting: Boolean(s.selecting), squeezing: Boolean(s.squeezing) } : null;
     },
     /** @param {() => void} fn Called when availability or presenting changes. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -230,10 +248,12 @@ export function createXr({ pc, app, cam, rig, hands, rayToDesign, onStart, onEnd
         xr.off("end", onXrEnd);
         xr.input.off("selectstart", onSelectStart);
         xr.input.off("select", onSelect);
+        xr.input.off("squeezestart", onSqueezeStart);
         xr.input.off("remove", onRemove);
       }
       listeners.clear();
       pressListeners.clear();
+      squeezeListeners.clear();
     }
   };
 }
