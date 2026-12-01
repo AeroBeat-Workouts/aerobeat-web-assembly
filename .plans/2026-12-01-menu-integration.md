@@ -139,3 +139,10 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - **Playlist detail:** the Flow/Boxing choice moves there and is remembered per athlete.
   - **Pause:** seek and skip are available only while paused.
   - **Blocked:** the device-code and email-link endpoints have been requested from the bsgen Lead and aren't in 0.1.0.
+- **VR device sign-in:** the bsgen Lead set the contract on 2026-12-01; it goes live in about 1.5 h.
+  - `POST /v1/auth/device` returns `{deviceCode, userCode, verificationUri, verificationUriComplete (for the QR code), expiresIn: 600, interval: 5}`.
+  - `POST /v1/auth/device/token {deviceCode}` answers 400 `authorization_pending`, 400 `expired_token` or 429 `slow_down`, then 200 `{idToken, refreshToken, expiresIn}`. The idToken is an AeroBeat session token used as a Bearer token and lasts 24 h.
+  - `POST /v1/auth/refresh {refreshToken}` renews the token; the refresh token lasts 90 days.
+  - The `/link/` page belongs to the bsgen Lead.
+  - `POST /v1/billing/checkout/email` lands tomorrow, after SES setup.
+  - Built after 0.1.0.
