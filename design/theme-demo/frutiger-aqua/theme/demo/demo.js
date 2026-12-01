@@ -5,7 +5,7 @@
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
-import theme, { surroundingsProbe } from '@aerobeat/theme-frutiger-aqua';
+import theme, { surroundingsProbe, floorProbe } from '@aerobeat/theme-frutiger-aqua';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -40,4 +40,6 @@ window.__aquaBubbles = () => surroundingsProbe.bubbles();
 window.__aquaPop = (i = 0, point = null) => surroundingsProbe.pop(menu.context, i, point && new pc.Vec3(point.x, point.y, point.z));
 // Glass shapes (spin verb): centres, grab radii, rotations, tumble state (see src/surroundings.js probe).
 window.__aquaShapes = () => surroundingsProbe.shapes();
+// The floor under the athlete: its style, and a swap to another style ("disc" | "dome") for screenshots.
+window.__aquaFloor = (style) => { if (style) floorProbe.rebuild(menu.context, style); return floorProbe.style(); };
 window.__compReady = true;

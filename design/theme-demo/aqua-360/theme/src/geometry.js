@@ -192,3 +192,21 @@ export function edgeMesh(mesh, edges, w) {
   }
   return mesh(p, n, uv, idx);
 }
+
+/**
+ * A solid of revolution about the y axis. `profile` is a list of [r, y, nr, ny] (radius, height and
+ * the outward normal in the r-y plane), from the axis outward; repeat a point with a new normal for a
+ * sharp edge. u runs round, v along the profile.
+ */
+export function latheMesh(mesh, profile, segs = 96) {
+  const p = [], n = [], uv = [], idx = [], P = profile.length;
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    profile.forEach(([r, y, nr, ny], j) => { p.push(r * c, y, r * s); n.push(nr * c, ny, nr * s); uv.push(i / segs, j / (P - 1)); });
+  }
+  for (let i = 0; i < segs; i++) for (let j = 0; j < P - 1; j++) {
+    const a = i * P + j, b = (i + 1) * P + j;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  return mesh(p, n, uv, idx);
+}
