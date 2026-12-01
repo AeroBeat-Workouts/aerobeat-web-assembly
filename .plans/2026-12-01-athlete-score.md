@@ -82,7 +82,9 @@ spirit of Glicko but simpler:
 - new rating: `R = 2.0`, `σ = 1.5`;
 - `K = 0.15 + 0.6 · σ/1.5`, so a new athlete moves up to ~0.75 stars per section, a settled
   one ~0.15;
-- each counted section shrinks `σ` by 7%, down to a floor of 0.25;
+- each counted section shrinks `σ` by 2%, down to a floor of 0.25 (slice 1 tuning: 7%
+  settled doubt within ~2 songs, while strong athletes were still on Easy, and 5.8-star
+  athletes then needed ~30 songs to converge);
 - every 14 days without play adds 0.1 to `σ` (up to 1.0), so a returning athlete settles
   quickly again.
 
@@ -98,7 +100,14 @@ songs abandoned in their first minute.
 Runs in the game, decides at each 8-bar boundary which chart plays the next section.
 
 - **Target:** the hardest chart whose `expected(R, D)` is at least 85%. With whole-star
-  charts this is `floor(R)` clamped to 2..6.
+  charts this is `floor(R)` clamped to 2..6. While doubt is unsettled the target is
+  optimistic: `floor(R + σ − 0.25)` (slice 1 tuning). It equals `floor(R)` once σ
+  reaches its floor.
+- **Slice 1 simulation (8 seeds, 40 songs):** athletes at 2.5, 4.0 and 5.8 stars converge
+  within ±0.3 in at most 0, 0 and 3 songs; 0–0.35 chart switches per song at steady
+  state; a 1.5-star drop steps down at the next boundary; a 7-star athlete sits on
+  ExpertPlus with the rating below 7. Code: `aerobeat-web-gameplay/src/athlete-rating.js`
+  (21bdbf8).
 - **Step up (slow):** only when the target is above the current chart **and** the last two
   counted sections both scored at least 85% with no combo break longer than 3 misses.
   One step at a time.
