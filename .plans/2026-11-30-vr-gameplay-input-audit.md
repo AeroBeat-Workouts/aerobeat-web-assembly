@@ -411,3 +411,26 @@ Open:
 - Derrick's approval of the 16 golden candidates.
 - Real-Quest frame rate and real-Quest user activation for the handoff.
 - The menu Lead's remaining "selectend" error in the menu code.
+
+## VR play-space geometry (2026-11-30, after Derrick's "notes feel close" note)
+
+The geometry is chosen per mode and applies only in VR (`xrModeCalibration` in `src/xr-equipment-source.js`). Webcam play is unchanged. Rows stay tied to the athlete's own T-pose: row 1 sits at shoulder height. The T-pose is captured standing upright, and the pause panel's "Stick click: recalibrate" retakes it.
+
+**Flow (Beat Saber).**
+- **Lane spacing: 0.6 m.** Confirmed by community references: Beat Saber's `noteLinesDistance` and the 4×3 grid with lane 0 at x = −0.9 m ([BSMG glossary](https://bsmg.wiki/mapping/glossary.html), [Beat Saber terminology](https://beatsaber.com/documentation/terminology/index.html)). Ours was 0.4 m.
+- **Row spacing: 0.6 m.** Our judge grid is uniform, so rows use the same spacing as lanes. Beat Saber's own rows are about 0.5–0.55 m apart and scale with player height: peak heights are −0.05, 0.50 and 1.00 m plus half the player's height, with the height clamped to 1.4–3.0 m ([nalulululuna, "Beat Saber の身長設定"](https://nalulululuna.fanbox.cc/posts/8479193)).
+- **Hit distance: notes cross 0.9 m ahead of the body.** This is our own choice, derived rather than confirmed. Beat Saber notes travel to z = 0 at the player and are cut early along the way; no single published "cut distance" exists. With the 1 m saber held about 0.35 m ahead of the body, 0.9 m puts the note mid-blade at a relaxed reach. Ours was 0.45 m.
+- **Not confirmed:** the exact visual note size. Community hitbox research gives a good-cut box of 0.8 × 0.5 × 1.0 m and a bad-cut box of 0.4 m ([ReBeat](https://github.com/Inscolosus/ReBeat), BeatLeader research). We kept our own note scale.
+
+**Boxing (calibrated, as Supernatural and FitXR do).**
+- Supernatural places targets from height, arm span and squat depth ([press release](https://www.prnewswire.com/news-releases/supernatural-announces-supernatural-boxing-a-full-body-fitness-experience-for-home-and-beyond-301408297.html)).
+- FitXR/BoxVR places them from standing headset height, with recalibration from the pause menu ([FitXR help](https://intercom.help/fitxr/en/articles/7883474-how-do-i-adjust-the-height-of-my-targets)).
+- **Our choice:** cell size is a quarter of the T-pose span. Targets sit where a punch lands: 87.5% of the measured arm reach ahead of the shoulders, with arm reach = half the span minus 0.18 m. For a 1.6 m span that is 0.54 m.
+- Hooks and uppercuts already use the side and lower placements of the existing Boxing chart layout.
+- **Not done:** squat depth for weaves is not measured yet. Obstacles use the headset as the nose anchor, so the real head height already counts.
+
+**Verification.**
+- Unit test "VR geometry per mode".
+- E2E step 4c asserts 0.6 m lanes and a 0.9 m hit plane; steps 7r and 7s cover recalibrating from pause.
+- Full E2E 93/93 locally at `f95d5fb`.
+- Goldens refreshed on purpose; the manifest history records why.

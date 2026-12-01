@@ -119,6 +119,7 @@ async function startDevServer() {
 //         song position blur out while layout, environment, track and HUD placement still count.
 // A pixel differs when any channel differs by > 25 (0..255). Fail when > 5% of compared pixels differ.
 const DIFF_THRESHOLD = 25, MAX_DIFF_RATIO = 0.05;
+const NEAR_SIDES = [{ x: 0, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }, { x: 850, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }];
 const LANE = [{ x: 430, y: 520, w: 460, h: 200, why: 'near track lane: notes pass close to the headset at song-dependent times' }];
 const FLAT_MASKS = [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass close to the camera at song-dependent times' }];
 const STATES = {
@@ -126,18 +127,18 @@ const STATES = {
   'test-running-flat': { compare: 'loose', masks: FLAT_MASKS, what: 'Visual Test running, menu closed, flat view: environment, track, HUD and the Enter VR button; notes move, so compared loosely' },
   'vr-entered': { compare: 'loose', masks: LANE, what: 'Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)' },
   'vr-sabers': { compare: 'loose', masks: LANE, what: 'Both controllers held in front of the shoulders: both sabers visible in the headset view' },
-  'vr-after-hit': { compare: 'loose', masks: LANE, what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
+  'vr-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
   'flat-after-exit': { compare: 'loose', masks: FLAT_MASKS, what: 'After Exit VR: flat camera and canvas restored, Enter VR button back' },
   'vr-play-tpose-prompt': { compare: 'loose', masks: LANE, what: 'Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides' },
   'vr-play-countdown': { compare: 'loose', masks: LANE, optional: true, what: 'Play in VR: T-pose held, in-world countdown numeral (only captured when the run is still counting down)' },
-  'vr-play-playing-hud': { compare: 'loose', masks: LANE, what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
+  'vr-play-playing-hud': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
   'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' },
   'vr-hands-equipment': { compare: 'loose', masks: LANE, what: 'Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)' },
-  'vr-hands-after-hit': { compare: 'loose', masks: LANE, what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
+  'vr-hands-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
   'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
-  'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
+  'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }, ...NEAR_SIDES], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
 };
 
 async function compareImages(browser, actualPng, goldenPng, spec) {
