@@ -299,15 +299,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return m;
   }
 
-  // Interactable verbs (verbs.js): off while the menu is hidden or gameplay is active.
+  // Interactable verbs (verbs.js): off while the menu is hidden (gameplay plays in the same scene then).
   let destroyed = false;
   /** @type {MenuScreen} */
   let screen = { id: "boot" };
   const verbs = createVerbs({ pc, paused: () => destroyed || screen.id === "hidden" });
   /**
    * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
-   *   supported: typeof verbs.supported, addPoppable: typeof verbs.addPoppable,
-   *   addDrawSurface: typeof verbs.addDrawSurface, addSkyLaunch: typeof verbs.addSkyLaunch}}}
+   *   supported: typeof verbs.supported, pop: typeof verbs.addPoppable,
+   *   draw: typeof verbs.addDrawSurface, launch: typeof verbs.addSkyLaunch}}}
    */
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
@@ -320,10 +320,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     texture: /** @type {MenuThemeContext["texture"]} */ (texture),
     loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage),
     addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => verbs.addPoppable(e, o),
+    // ctx.addPoppable above is the same function as ctx.verbs.pop
     verbs: Object.freeze({
-      supported: verbs.supported, addPoppable: verbs.addPoppable, addSkyLaunch: verbs.addSkyLaunch,
+      supported: verbs.supported, pop: verbs.addPoppable, launch: verbs.addSkyLaunch,
       /** @type {typeof verbs.addDrawSurface} */
-      addDrawSurface(entity, options) {
+      draw(entity, options) {
         canvas.style.touchAction = "none";      // a touch drag draws instead of scrolling or zooming the page
         return verbs.addDrawSurface(entity, options);
       }
@@ -331,8 +332,8 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   };
 
   // -------------------------------------------------------------------------
-  // Verbs: toys in the scenery a theme registers with ctx.verbs (pop: ambient bubbles; draw: a
-  // surface to draw on; launch: open sky). The input is the runtime's, on every device: mouse and
+  // Verbs: toys in the scenery a theme registers with ctx.verbs (pop: ambient bubbles, the same as
+  // ctx.addPoppable; draw: a surface to draw on; launch: open sky). The input is the runtime's, on every device: mouse and
   // touch here, webcam wrists in the frame loop, VR rays below. Menu targets always win, and the
   // menu band (every shown target plus a wrist radius) never reaches a verb. The theme only draws
   // the result (onPop, onStroke, onLaunch).
@@ -846,20 +847,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const hovered = hands.targets.some((t) => t.hovered && !t.disabled);
     return { x: menu?.x ?? -1e5, y: menu?.y ?? -1e5, o: o.clone(), d: d.clone(), onTarget: Boolean(menu) && hovered, inBand: Boolean(menu) && inBand(menu.x, menu.y) };
   }
-  // A press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it
-  // selects). Otherwise, off the menu, it starts a stroke on a draw surface or launches on open sky.
+  // A press uses the nearest verb along the ray (a bubble pops, a draw surface starts a stroke, open
+  // sky launches) unless a hovered menu target is nearer: then it selects. Open sky is infinitely
+  // far, so a hovered target always wins over it.
   xr.onPress((o, d, source) => {
     if (screen.id === "hidden") return;
-    const hit = verbs.poppableOnRay(o, d);
-    if (hit) {
-      if (hands.targets.some((t) => t.hovered && !t.disabled)) {
-        const menu = rayToDesign(o, d);
-        if (menu && menu.point.distance(o) <= hit.t) return;
-      }
-      verbs.popAlong(o, d);
-      return;
+    const t = verbs.nearestOnRay(o, d);
+    if (t === null) return;
+    if (hands.targets.some((h) => h.hovered && !h.disabled)) {
+      const menu = rayToDesign(o, d);
+      if (menu && menu.point.distance(o) <= t) return;
     }
-    verbs.press(source, rayPointer(o, d), { launch: true });
+    if (verbs.popAlong(o, d)) return;
+    verbs.press(source, { ...rayPointer(o, d), onTarget: false }, { launch: true });
     if (verbs.pressed(source)) vrPresses.add(source);
   });
   /** @type {Set<unknown>} */
@@ -1133,8 +1133,9 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     rig,
     /**
      * Hides every menu target (they sink into the sea with the theme's hide motion) and the wrist
-     * markers, rays, Exit VR control and bubble popping; the sky, sea and surroundings stay. Used
-     * when gameplay plays in the same scene. `setHidden(false)` brings the home screen back.
+     * markers, rays, Exit VR control and every verb (popping, drawing, launching; strokes end); the
+     * sky, sea and surroundings stay. Used when gameplay plays in the same scene. `setHidden(false)`
+     * brings the home screen back.
      * @param {boolean} hidden
      */
     setHidden(hidden) {
@@ -1219,18 +1220,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     /** Ambient poppables a theme registered with ctx.addPoppable or ctx.verbs.addPoppable (probe hook: entity, radius, enabled). */
     get poppables() { return verbs.poppables; },
     /**
-     * Interactable verbs (probe hooks and the gameplay switch): `supported` ({pop, draw, launch}
-     * versions), `active`, `gameplayActive`, `poppables`, `surfaces` (entity, enabled, drawing), `skies`.
+     * Interactable verbs a theme registered with ctx.verbs (probe hooks): `supported` ({pop, draw,
+     * launch} versions), `active` (false while hidden), `poppables`, `surfaces` (entity, enabled, drawing), `skies`.
      */
     get verbs() {
-      return { supported: verbs.supported, active: verbs.active, gameplayActive: verbs.gameplayActive, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies };
+      return { supported: verbs.supported, active: verbs.active, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies };
     },
-    /**
-     * Turns every verb (pop, draw, launch) off while a song plays and back on afterwards; strokes in
-     * progress end. Verbs are also off while setHidden(true) is in effect.
-     * @param {boolean} on
-     */
-    setGameplayActive(on) { if (!destroyed) verbs.setGameplayActive(on); },
     /** How many times Play has fired. */
     get playCount() { return playCount; },
     /** Whether a screen change, glide or reward beat is running (input is locked). */

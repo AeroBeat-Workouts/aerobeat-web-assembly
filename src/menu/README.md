@@ -79,29 +79,28 @@ Back on a place returns home. Replacing the open place refreshes it. Art is an i
 
 **Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
 
-**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. It is the `pop` verb (see [Verbs](#verbs)); `ctx.verbs.addPoppable` is the same function. Wiring the menu into `<aero-game>` is a separate decision.
+**Poppable bubbles: `ctx.addPoppable(entity, { radius, onPop })`.** A theme registers an ambient bubble (its entity's world position is the centre; `radius` in metres) and gets `{ enabled, remove() }`. The runtime pops it, calling `onPop({ point })` once, when a click or tap lands on it, a webcam wrist passes over it, or a VR controller or hand presses its trigger or pinch while aimed at it. It is then disabled until the theme sets `enabled = true` again (for example after it regrows). The theme only draws the pop; the input stays here. It is the `pop` verb (see [Verbs](#verbs)); `ctx.verbs.pop` is the same function. Wiring the menu into `<aero-game>` is a separate decision.
 
 `addTarget` registers an extra hand target outside the theme's roles. The host builds and draws the entity (use `menu.context` for `worldAt`, `pxAt`, `entity`, `addRender`). The runtime applies the same rules as for menu targets: two-wrist hold or click selects it, it is locked while things move, and it is blocked when it appears under resting wrists. It returns live `{ hover, arm, live, blocked }` for drawing.
 
 ## Verbs
 
-A verb is a small toy in the scenery, outside the menu targets: pop a bubble, draw in the snow, launch a firework. The runtime (`verbs.js`) owns the input on every device; the theme registers the verb on its scenery through `ctx.verbs` and only draws the result.
+A verb is a small toy in the scenery, outside the menu targets: pop a bubble, draw in the snow, launch a firework. The runtime (`verbs.js`) owns the input on every device; the theme registers only a shape and a callback through `ctx.verbs` and draws the result.
 
 ```js
 ctx.verbs.supported;   // frozen { pop: 1, draw: 1, launch: 1 }: verb name -> version (the theme kit's clientVerbs)
-ctx.verbs.addPoppable(entity, { radius, onPop });                   // pop: same as ctx.addPoppable
-ctx.verbs.addDrawSurface(entity, {                                  // draw
+ctx.verbs.pop(entity, { radius, onPop });     // pop: the same function as ctx.addPoppable
+ctx.verbs.draw(entity, {                      // draw
   plane: { point, normal },   // optional: defaults to the entity's position and up (0, 1, 0)
   extent: [4, 2],             // or radius: 1.5 (metres)
   onStroke: ({ phase, point, uv }) => {},   // phase "start" | "move" | "end"; uv 0..1 (u east/right, v north on a floor, up on a wall)
 });
-ctx.verbs.addSkyLaunch({                                            // launch
+ctx.verbs.launch({                            // launch
   minElevationDeg: 15, rateLimitMs: 400,   // defaults; excludeMenuBand must stay true
   onLaunch: ({ direction, point }) => {},  // unit direction from the eye, and a point 30 m along it
 });
 // each returns { enabled, remove() }
-menu.setGameplayActive(true);   // host: every verb off while a song plays (strokes end); false turns them back on
-menu.verbs;                     // probe hooks: { supported, active, gameplayActive, poppables, surfaces, skies }
+menu.verbs;   // probe hooks: { supported, active, poppables, surfaces, skies }
 ```
 
 | Verb | Mouse | Touch | Webcam wrists | VR controller or hand |
@@ -112,13 +111,13 @@ menu.verbs;                     // probe hooks: { supported, active, gameplayAct
 
 Rules, for every input:
 
-1. **Menu targets always win.** A click, tap, press or wrist on a menu target selects it and reaches no verb. A VR press pops a bubble only when no hovered target is nearer (as before).
+1. **Menu targets always win.** A click, tap, press or wrist on a menu target selects it and reaches no verb. A VR press uses the nearest verb along its ray (bubble, draw surface, or open sky, which is infinitely far) unless a hovered menu target is nearer; then it selects (the same rule as popping before).
 2. **The menu band never reaches a verb.** The band is every shown target plus a wrist radius (28 px). Nothing starts there, the sky ends at it, and a stroke ends as soon as its pointer enters it.
 3. **Resting wrists never start a verb.** A wrist that appears already over a surface or the sky must leave it once. Verbs need one wrist: both wrists on the same surface or sky (arms hanging down, or both raised) start nothing. A drawing wrist that rests ends its stroke and must leave before it draws again.
-4. **Off during gameplay** (`menu.setGameplayActive(true)`) and while `setHidden(true)` is in effect.
+4. **Off during gameplay.** Every verb is off while `setHidden(true)` is in effect (gameplay plays in the same scene then), as popping already was; strokes in progress end.
 5. **Reduced motion keeps verbs on.** Themes shorten their own effects when `ctx.reduced` is set.
 
-Registering a draw surface sets the canvas's `touch-action` to `none`, so a touch drag draws instead of scrolling the page. Tests: `test/menu-verbs.test.js` (rules, in `test:unit`) and `node scripts/probe-menu-verbs.mjs` (real mouse in a browser: draw, launch, target precedence, band, gameplay switch).
+Registering a draw surface sets the canvas's `touch-action` to `none`, so a touch drag draws instead of scrolling the page. Tests: `test/menu-verbs.test.js` (rules, in `test:unit`) and `node scripts/probe-menu-verbs.mjs` (real mouse in a browser: draw, launch, target precedence, band, off while hidden).
 
 ## VR (WebXR)
 

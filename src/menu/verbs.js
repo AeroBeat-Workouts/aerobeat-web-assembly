@@ -18,7 +18,8 @@
 //      sky when it appears (or verbs turn on) must leave it once; a verb needs one wrist, so both
 //      wrists on the same surface or sky (arms hanging down onto the ground) start nothing; and a
 //      drawing wrist that stays still for WRIST_REST_MS ends its stroke and must leave before drawing again.
-//   4. Off during gameplay (setGameplayActive) and while the runtime pauses them (menu hidden).
+//   4. Off during gameplay: the runtime pauses verbs while the menu is hidden (setHidden(true)),
+//      exactly as popping already was.
 //   5. Reduced motion does not change verbs; themes shorten their own effects (ctx.reduced).
 // This module only does geometry and state. runtime.js turns mouse, touch, webcam wrists and VR
 // rays into pointer samples ({x, y, o, d, onTarget, inBand}) and calls it.
@@ -65,11 +66,11 @@ export const WRIST_REST_MS = 2000;
 
 /**
  * @param {{pc: typeof import("playcanvas"), now?: () => number, paused?: () => boolean}} options
- *   now: clock in ms (tests); paused: the runtime's own off switch (the menu is hidden).
+ *   now: clock in ms (tests); paused: verbs are off while it returns true (the runtime: the menu is
+ *   hidden, which is how gameplay runs in the same scene).
  */
 export function createVerbs({ pc, now = () => performance.now(), paused = () => false }) {
-  let gameplay = false;
-  const active = () => !gameplay && !paused();
+  const active = () => !paused();
 
   /** @param {VecLike} v */
   const vec = (v) => (Array.isArray(v) ? new pc.Vec3(v[0], v[1], v[2]) : new pc.Vec3().copy(/** @type {Vec3} */ (v)));
@@ -240,6 +241,18 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     return true;
   }
 
+  /**
+   * How far along a ray its nearest verb is: a poppable or draw surface (metres), Infinity for open
+   * sky, null for none. The VR press compares it with a hovered menu target (the nearer one wins).
+   * @param {Vec3} o @param {Vec3} d unit direction
+   */
+  function nearestOnRay(o, d) {
+    let t = poppableOnRay(o, d)?.t ?? Infinity;
+    for (const s of surfaces) { const h = surfaceHit(s, o, d); if (h && h.t < t) t = h.t; }
+    if (t < Infinity) return t;
+    return skies.some((k) => k.enabled && d.y >= k.minSin) ? Infinity : null;
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Pressed pointers: mouse, touch, VR rays
   // ---------------------------------------------------------------------------------------------
@@ -360,14 +373,11 @@ export function createVerbs({ pc, now = () => performance.now(), paused = () => 
     /** Verb name -> supported version (frozen). */
     supported: VERB_VERSIONS,
     addPoppable, addDrawSurface, addSkyLaunch,
-    poppableOnRay, popAlong,
+    poppableOnRay, popAlong, nearestOnRay,
     press, move, release, click, wrists,
     /** Whether pointer `id` is pressed. @param {unknown} id */
     pressed: (id) => presses.has(id),
-    /** Turns every verb off while a song plays (true) and back on (false). Strokes in progress end. @param {boolean} on */
-    setGameplayActive(on) { gameplay = Boolean(on); if (gameplay) stopAll(); },
-    get gameplayActive() { return gameplay; },
-    /** Whether verbs respond now (not during gameplay, not paused by the runtime). */
+    /** Whether verbs respond now (not paused: the menu is not hidden). */
     get active() { return active(); },
     /** Probe hooks. */
     get poppables() { return poppables.map((p) => ({ entity: p.entity, radius: p.radius, enabled: p.enabled })); },

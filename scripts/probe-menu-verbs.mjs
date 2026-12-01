@@ -5,8 +5,9 @@
 //   1. press and drag on the ground draws one stroke (start, moves, end); its click launches nothing.
 //   2. a click on open sky launches once; a click on a menu target selects it and launches nothing.
 //   3. a drag that runs into the menu band ends its stroke there.
-//   4. setGameplayActive(true) turns drawing and launching off; false turns them back on.
-//   5. the theme's own poppable bubbles still register (addPoppable unchanged).
+//   4. setHidden(true) (gameplay in the same scene) turns drawing, launching and popping off;
+//      setHidden(false) turns them back on.
+//   5. the theme's own poppable bubbles still register (ctx.addPoppable unchanged).
 // Usage: node scripts/probe-menu-verbs.mjs   (writes .tmp/probe-menu-verbs.png; exit 1 on failure)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -43,13 +44,13 @@ const menu = await createMenu({
   onItem: (item) => window.__items.push(item),
   onPlay: (item) => window.__plays.push({ index: item.index, name: item.name, playlist: item.playlist.name }),
 });
-window.__menu = menu;
+window.__menu = menu; window.__pc = pc;
 // what a Winter Holidays or New Year's theme would register: snow on the ground ahead, fireworks in the sky
 window.__strokes = []; window.__launches = [];
 const ground = menu.context.entity("probe-snow");
 ground.setPosition(0, 0, -10);
-menu.context.verbs.addDrawSurface(ground, { extent: [60, 20], onStroke: (e) => window.__strokes.push(e.phase) });
-menu.context.verbs.addSkyLaunch({ minElevationDeg: 8, onLaunch: (e) => window.__launches.push([e.direction.x, e.direction.y, e.direction.z]) });
+menu.context.verbs.draw(ground, { extent: [60, 20], onStroke: (e) => window.__strokes.push(e.phase) });
+menu.context.verbs.launch({ minElevationDeg: 8, onLaunch: (e) => window.__launches.push([e.direction.x, e.direction.y, e.direction.z]) });
 window.__ready = true;
 </script></body></html>`;
 
@@ -105,7 +106,7 @@ try {
   await tab.mouse.move(800, 5);
   await idle();
   const v = await tab.evaluate(() => window.__menu.verbs);
-  expect(JSON.stringify(v.supported) === JSON.stringify({ pop: 1, draw: 1, launch: 1 }) && v.active && !v.gameplayActive, "verbs: supported {pop, draw, launch} v1, active, not in gameplay", v.supported);
+  expect(JSON.stringify(v.supported) === JSON.stringify({ pop: 1, draw: 1, launch: 1 }) && v.active, "verbs: supported {pop, draw, launch} v1, active", v.supported);
   expect(v.poppables.length > 0, "the theme's poppable bubbles registered through ctx.addPoppable", v.poppables.length);
 
   // 1. draw on the ground, clear of the menu band
@@ -165,19 +166,44 @@ try {
   await tab.evaluate(() => window.__menu.goTo({ id: "home" }));
   await idle();
 
-  // 4. gameplay turns verbs off and back on
+  // 4. gameplay (setHidden(true)) turns verbs off and back on
   await reset();
-  await tab.evaluate(() => window.__menu.setGameplayActive(true));
+  // a probe bubble right under a free sky pixel: a click there must not pop it while hidden
+  // (on the right half of the sky, away from the launch click on the left)
+  let skyR = null;
+  for (let y = 15; y <= 120 && !skyR; y += 10) skyR = await tab.evaluate(([y, pad]) => {
+    const rects = Object.values(window.__menu.hands.targetsOnScreen());
+    const free = (x) => !rects.some((r) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad);
+    for (let x = 1560; x > 900; x -= 4) if (free(x) && free(x - 40)) return { x: x - 20, y };
+    return null;
+  }, [y, BAND]);
+  if (!skyR) throw new Error("no free sky on the right");
+  const bx = skyR.x, by = skyR.y;
+  await tab.evaluate(([x, y]) => {
+    const m = window.__menu, cam = m.app.root.findByName("camera"), pc = window.__pc;
+    const p = cam.camera.screenToWorld(x, y, 20, new pc.Vec3());
+    const e = m.context.entity("probe-bubble"); e.setPosition(p);
+    window.__probePops = 0;
+    window.__probeBubble = m.context.verbs.pop(e, { radius: 0.5, onPop: () => { window.__probePops++; } });
+  }, [bx, by]);
+  await tab.evaluate(() => window.__menu.setHidden(true));
+  await tab.waitForTimeout(1500);
   await drag(ground.x0 + 4, ground.x1 - 4, ground.y);
   await tab.waitForTimeout(450);
   await tab.mouse.click(sky.x0 + 20, sky.y);
   c = await counts();
-  expect(c.strokes.length === 0 && c.launches === 0 && (await tab.evaluate(() => window.__menu.verbs.active)) === false, "setGameplayActive(true): no stroke, no launch", c);
-  await tab.evaluate(() => window.__menu.setGameplayActive(false));
+  await tab.mouse.click(bx, by);
+  const pops1 = await tab.evaluate(() => window.__probePops);
+  expect(c.strokes.length === 0 && c.launches === 0 && (await tab.evaluate(() => window.__menu.verbs.active)) === false, "setHidden(true): no stroke, no launch", c);
+  expect(pops1 === 0, "setHidden(true): a click on a bubble does not pop it", pops1);
+  await tab.evaluate(() => window.__menu.setHidden(false));
+  await idle();
   await tab.waitForTimeout(450);
   await tab.mouse.click(sky.x0 + 20, sky.y);
   c = await counts();
-  expect(c.launches === 1, "setGameplayActive(false): launching works again", c);
+  expect(c.launches === 1, "setHidden(false): launching works again", c);
+  await tab.mouse.click(bx, by);
+  expect(await tab.evaluate(() => window.__probePops) === 1, "setHidden(false): popping works again (via ctx.verbs.pop)");
   expect(errors.length === 0, "no page errors", errors);
 } catch (e) {
   failed = true;
