@@ -76,3 +76,16 @@ Live rows: `acceptance_tracker` in this Lead's session (keys `shell-build`, `rea
 ## Resume point
 
 Slice 1 complete. Next: Derrick reviews the published build and the 8 golden candidates. Follow-ups: the game's own DOM controls during flat play, playlist advance (next song), API-backed playlists (playlist reviewer Lead), helvetica-aqua "Play again" label clipping, bumping the theme pins when the themes Lead commits, Bead `jysz`.
+
+## Slice 2 (Coordinator, under Derrick's delegated authority, 2026-12-01)
+
+1. **Integrated flat mode hides the game's own DOM drawer and transport bar.** The menu and the upcoming themed gameplay panel replace them.
+2. **Playlist advance.** Play runs the whole playlist: after each song, the next song imports and starts automatically. The run ends after the last song, or earlier when the athlete leaves. The host publishes stable signals: `aerobeat-integration-song-end` and `aerobeat-integration-run-end` DOM events, plus `__integration.state`.
+3. **API-backed playlists** (tiers v2 API, contract `aerobeat-docs` `6c6bd1f`):
+   - Home shows the daily (`GET /v1/playlists/daily`). For paid athletes it also shows the archive and For You; otherwise those show as locked.
+   - Songs come from `GET /v1/maps/:provider/:mapId/package` plus audio, through `renderGeneratedSong`, into the game's library.
+   - Reviewers can open any playlist by id (`?playlist=<id>` with a token they supply).
+   - When there is no daily, the BeatSaver catalog stays as the fallback.
+4. **Themed gameplay HUD panel:** coordinated with the athlete score Lead (session-dda2cd23) and the theme kit Lead (session-92c70166). This branch wires it; they design and draw it.
+
+Verification: same standard. The E2E gains journeys for playlist advance (a short two-song run), the API daily, and review by id.
