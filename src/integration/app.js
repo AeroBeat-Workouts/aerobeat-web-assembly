@@ -72,13 +72,27 @@ const contentShown = contentReady.then((c) => menu?.setContent(c));
 contentShown.catch(() => {});
 refreshLibraryPlace();
 game.addEventListener("aero-game-event", onGameEvent);
+hideGameControls();
+
+/**
+ * Integrated flat mode: the menu (and later the themed gameplay panel) replaces the game's own DOM
+ * controls, so its configuration drawer, menu button, transport bar, Test authoring panel and
+ * status/fps lines are hidden. The gameplay HUD (score, cues, calibration checklist) stays.
+ */
+function hideGameControls() {
+  const root = game.shadowRoot; if (!root) return;
+  const style = document.createElement("style");
+  style.dataset.integration = "hide-game-controls";
+  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}";
+  root.appendChild(style);
+}
 
 // ---------------------------------------------------------------------------
 // Menu → game
 // ---------------------------------------------------------------------------
 
 /** @param {{index: number, playlist: CatalogPlaylist, name: string, xr: boolean}} item */
-function onPlay(item) { startRun("play", item.playlist, item.playlist.maps[0], item.xr); }
+function onPlay(item) { startRun("play", item.playlist, item.playlist.maps[0], item.xr, item.playlist.maps); }
 
 /** @param {{screen: string, index: number, data: unknown, xr: boolean}} item */
 function onItem(item) {
@@ -95,7 +109,9 @@ function onItem(item) {
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
   const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
     const r = /** @type {Record<string, any>} */ (state.lastResult);
-    if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose); else startRun(purpose, r.playlist, r.map, item.xr);
+    if (r.map.library) void playDownloaded(r.map.library, item.xr, purpose);
+    else if (r.total > 1 && purpose === "play") startRun(purpose, r.playlist, r.playlist.maps[0], item.xr, r.playlist.maps);
+    else startRun(purpose, r.playlist, r.map, item.xr);
   };
   if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
   if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
@@ -111,9 +127,20 @@ function previewPlaylist() {
  * Imports the map through the game (BeatSaver, real network) and starts a real session.
  * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
  */
-async function startRun(purpose, playlist, map, xr) {
+async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu" || !map) return;
-  state.run = { purpose, map, playlist, xr };
+  // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
+  const songs = queue.filter((m) => m && m.id);
+  state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
+  await playSong(state.run);
+}
+
+/**
+ * Plays the run's current song: VR inside the menu's session, flat through the game's import.
+ * @param {Record<string, any>} run
+ */
+async function playSong(run) {
+  const { purpose, map, xr } = run;
   if (xr) {
     // One VR scene: the game plays inside the menu's app and its running session.
     state.mode = "game";
@@ -130,7 +157,7 @@ async function startRun(purpose, playlist, map, xr) {
   try {
     await game.importBeatSaverById(map.id);
     if (game.pendingLibrarySelection) await game.pendingLibrarySelection;
-    if (state.run?.map !== map) return;
+    if (state.run !== run || run.map !== map) return;
     showGame(true);
     say("");
     if (purpose === "visual_test") await game.startFromMenu("visual_test"); else await game.startFromMenu("play");
@@ -143,7 +170,7 @@ async function playDownloaded(data, xr, purpose = "play") {
   // A downloaded song plays from the game's library: the run keeps its collection, so Play again
   // and Test on its results replay it from the library.
   const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
-  state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr };
+  state.run = { purpose, map, playlist: { id: "library", name: "Library", owner: "", source: "library", cover: null, maps: [map] }, xr, queue: [map], position: 0, songs: [] };
   state.mode = "game";
   stopMenuCamera();
   menu.setHidden(true);
@@ -165,6 +192,8 @@ function onGameEvent(event) {
   // The game updates libraryView after its last import_changed without a library_changed event, so
   // content_changed (the imported song selected) refreshes too, and so does every return to the menu.
   if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
+  // The game's drawer is hidden, so its errors are shown in the page note.
+  if (detail?.type === "error" && state.mode === "game") say(String(detail.payload?.message ?? "The game reported an error"), 8000);
   if (detail?.type !== "session_changed" || state.mode !== "game" || !state.run) return;
   const session = detail.payload?.snapshot?.session;
   if (session?.state === "completed" || session?.state === "stopped") finishRun(detail.payload.snapshot, session.state);
@@ -172,20 +201,36 @@ function onGameEvent(event) {
 
 /** @param {Record<string, any>} gameplay @param {string} end */
 function finishRun(gameplay, end) {
-  const run = state.run; if (!run) return;
+  const run = state.run; if (!run || run.xr) return;   // VR: aerobeat-hosted-play-end (or leaving VR)
   const partition = Array.isArray(gameplay?.scorePartitions) ? gameplay.scorePartitions.at(-1) : null;
-  state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end, score: partition?.score ?? 0, hits: partition?.hits ?? 0, misses: partition?.misses ?? 0, maxCombo: partition?.maxCombo ?? 0 };
-  if (run.xr) return;           // VR: aerobeat-hosted-play-end (or leaving VR) brings the menu back
-  backToMenu();
+  songEnded(run, end, partition ?? {});
+}
+
+/**
+ * One song of the run ended: record it, then play the next song (a completed song with more in the
+ * queue) or end the run. Signals: window "aerobeat-integration-song-end" {index, map, result, next}
+ * and "aerobeat-integration-run-end" {end, songs, playlist}.
+ * @param {Record<string, any>} run @param {string} end "completed" | "stopped" @param {Record<string, any>} s score summary
+ */
+function songEnded(run, end, s) {
+  if (run.songEnding === run.position) return;    // completed and stopped can both arrive
+  run.songEnding = run.position;
+  const result = { map: run.map, end, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
+  run.songs.push(result);
+  state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
+  const next = end === "completed" ? run.queue[run.position + 1] ?? null : null;
+  dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
+  if (!next) { backToMenu(); return; }
+  run.position += 1; run.map = next;
+  say(`Next: ${next.songName} (${run.position + 1} of ${run.queue.length})`, 4000);
+  void playSong(run);
 }
 
 // VR: a hosted run ends inside the session (song completed, or "menu" on the pause panel): the
 // gameplay world leaves the menu's scene and the menu comes back in VR with the results.
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
   const run = state.run; if (state.mode !== "game" || !run) return;
-  const s = event.detail?.summary ?? {};
-  state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end: event.detail?.reason === "completed" ? "completed" : "stopped", score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
-  backToMenu();
+  songEnded(run, event.detail?.reason === "completed" ? "completed" : "stopped", event.detail?.summary ?? {});
 });
 // Leaving VR during a run (Exit VR, system button): back to the flat menu. The game's presentation
 // also ends (without the hosted flag) when endHostedPlay hands the scene back inside the session, so
@@ -201,15 +246,17 @@ backButton.addEventListener("click", () => {
   if (run) {
     const scores = game.graph?.gameplay.getSnapshot().scorePartitions;
     const partition = Array.isArray(scores) ? scores.at(-1) : null;
-    state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, end: "stopped", score: partition?.score ?? 0, hits: partition?.hits ?? 0, misses: partition?.misses ?? 0, maxCombo: partition?.maxCombo ?? 0 };
+    run.position = run.queue.length;   // leaving ends the run, no next song
+    songEnded(run, "stopped", partition ?? {});
   }
   void game.stop?.().catch(() => {});
-  backToMenu();
+  if (state.mode === "game") backToMenu();
 });
 
 function backToMenu() {
   const run = state.run;
   state.mode = "menu"; state.run = null;
+  if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showGame(false);
   menu.setHidden(false);
   refreshLibraryPlace();
@@ -219,8 +266,10 @@ function backToMenu() {
 async function showResults() {
   const r = /** @type {Record<string, any>} */ (state.lastResult);
   await menu.setPlace("results", {
-    title: r.map.songName,
-    lines: [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
+    title: r.total > 1 ? r.playlist.name : r.map.songName,
+    lines: r.total > 1
+      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${r.songs.reduce((t, x) => t + x.score, 0)}`]
+      : [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
     art: r.map.cover,
     items: [
       { title: "Play again", sub: r.map.songName, action: "again" },
@@ -307,4 +356,4 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, contentShown, build } });
+Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build } });
