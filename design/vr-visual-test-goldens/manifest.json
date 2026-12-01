@@ -1,5 +1,5 @@
 {
-  "description": "VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands; handoff-* states: design/vr-menu-handoff, pick a playlist in the VR menu and play it without leaving VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.",
+  "description": "VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands, camera-free Boxing Play in VR with real punches; handoff-* states: design/vr-menu-handoff, pick a playlist in the VR menu and play it without leaving VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.",
   "threshold": 25,
   "maxDiffRatio": 0.05,
   "states": [
@@ -396,6 +396,20 @@
           "w": 460,
           "h": 200,
           "why": "near track lane: notes pass close to the headset at song-dependent times"
+        },
+        {
+          "x": 0,
+          "y": 300,
+          "w": 430,
+          "h": 420,
+          "why": "outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times"
+        },
+        {
+          "x": 850,
+          "y": 300,
+          "w": 430,
+          "h": 420,
+          "why": "outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times"
         }
       ],
       "what": "Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)",
@@ -405,6 +419,11 @@
           "date": "2026-12-01",
           "replacedBuild": "7ebcd4b+working-tree (vite dev)",
           "change": "VR geometry: Boxing at 87.5% calibrated reach; Flow Beat Saber lanes"
+        },
+        {
+          "date": "2026-11-30",
+          "replacedBuild": "66a09fb+working-tree (vite dev)",
+          "change": "masks only (image unchanged): NEAR_SIDES added after a song-timed obstacle passing the right edge failed the run at 5.26% (aerobeat-web-assembly-m5ix.12)"
         }
       ]
     },
@@ -453,6 +472,61 @@
           "change": "Masks for outer Beat Saber lanes passing the headset"
         }
       ]
+    },
+    {
+      "state": "vr-boxing-tpose",
+      "viewport": "1280x720",
+      "build": "2236cb8 (vite dev)",
+      "releaseProof": "0.0.153",
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [
+        {
+          "x": 430,
+          "y": 520,
+          "w": 460,
+          "h": 200,
+          "why": "near track lane: notes pass close to the headset at song-dependent times"
+        }
+      ],
+      "what": "Boxing Play in VR: calibrating, in-world HUD \"Get ready / Hold a T-pose\", controllers at the sides (Boxing variant selected)",
+      "optional": true,
+      "source": "dev"
+    },
+    {
+      "state": "vr-boxing-playing",
+      "viewport": "1280x720",
+      "build": "2236cb8 (vite dev)",
+      "releaseProof": "0.0.153",
+      "date": "2026-12-01",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [
+        {
+          "x": 430,
+          "y": 520,
+          "w": 460,
+          "h": 200,
+          "why": "near track lane: notes pass close to the headset at song-dependent times"
+        },
+        {
+          "x": 0,
+          "y": 300,
+          "w": 430,
+          "h": 420,
+          "why": "outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times"
+        },
+        {
+          "x": 850,
+          "y": 300,
+          "w": 430,
+          "h": 420,
+          "why": "outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times"
+        }
+      ],
+      "what": "Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)",
+      "source": "dev"
     },
     {
       "state": "handoff-menu-vr",

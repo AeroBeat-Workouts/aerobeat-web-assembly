@@ -16,6 +16,14 @@
 //   hands   3 Boxing when the imported map has a Boxing variant (else Flow), Test, Enter VR, switch
 //           the headset to tracked hands (no controllers); 4 both equipment pieces follow the hands;
 //           5 a bare hand punches / swings through a real upcoming note -> hit, score; 6 Exit VR.
+//   boxing  3 Boxing via the mode radio (the map yields a Boxing variant), "Play in VR"; 4 controller
+//           T-pose -> countdown -> playing, the page logs "[aerobeat] VR T-pose calibration: ..." and the
+//           Boxing geometry is cell = span/4, hit plane = 0.875 * (span/2 - 0.18) m; 5 HELD: a glove parked
+//           in a real target through its whole window is a miss (VR Play needs a real punch); 6 REAL
+//           PUNCHES: 3D motions per family (straight forward from the guard, hook sweeping inward from
+//           the side, uppercut rising from below), each through the target to ~0.3 m past the hit plane:
+//           at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
+//           (golden), B again leaves VR.
 //   handoff (design/vr-menu-handoff: helvetica-aqua menu + the built game in one document)
 //           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
 //           day and hold the trigger (its preview opens); 4 aim at Play, hold 700 ms, release: inside
@@ -29,7 +37,7 @@
 //
 // Usage:
 //   node scripts/e2e-vr-visual-test.mjs                       all journeys on the published page (primary target)
-//   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey (test | play | hands | handoff | all)
+//   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey (test | play | hands | boxing | handoff | all)
 //                                                             (all includes handoff when <base>/vr-menu-handoff/index.html is reachable)
 //   node scripts/e2e-vr-visual-test.mjs <url>                 any other deployment (or AEROBEAT_E2E_URL=<url>)
 //   node scripts/e2e-vr-visual-test.mjs --local               local static server for design/, fixed public CSP (BeatSaver allowed)
@@ -62,9 +70,9 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', handoff: 'VR menu playlist -> Play in VR without leaving VR' };
+const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
-if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | handoff | all)`); process.exit(1); }
+if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | boxing | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
 const head = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo }).toString().trim(); } catch { return '?'; } })();
@@ -133,8 +141,10 @@ const STATES = {
   'vr-play-countdown': { compare: 'loose', masks: LANE, optional: true, what: 'Play in VR: T-pose held, in-world countdown numeral (only captured when the run is still counting down)' },
   'vr-play-playing-hud': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
   'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' },
-  'vr-hands-equipment': { compare: 'loose', masks: LANE, what: 'Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)' },
+  'vr-hands-equipment': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Visual Test in VR with tracked hands (no controllers): both hands held in front of the shoulders with the Boxing gloves on them (the imported map yields a Boxing variant)' },
   'vr-hands-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
+  'vr-boxing-tpose': { compare: 'loose', masks: LANE, optional: true, what: 'Boxing Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides (Boxing variant selected)' },
+  'vr-boxing-playing': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)' },
   'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: helvetica-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: gameplay presenting after Play in the menu, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: LANE, build: HANDOFF_BUILD, what: 'VR menu handoff: first map imported, camera-free Play calibrating, in-world "Hold a T-pose" prompt, controllers at the sides' },
@@ -231,7 +241,8 @@ async function openJourney(journey) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { const t = m.text(); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
+  const consoleLines = [];
+  page.on('console', (m) => { const t = m.text(); consoleLines.push(t); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrActivation.toString()})();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
@@ -241,7 +252,7 @@ async function openJourney(journey) {
     writeFileSync(path.join(outDir, `${state}.png`), buf);
     captures.push({ state, buf });
   };
-  return { context, page, game, sleep, shot, j: journey };
+  return { context, page, game, sleep, shot, j: journey, consoleLines };
 }
 
 /** Steps 1 and 2a-2f: open the page, BeatSaver search -> import -> Easy -> Start/Test enabled. */
@@ -352,8 +363,17 @@ const playableState = (game) => game.evaluate((g) => {
  * centre. input 'controllers' moves the IWER controllers (grip = controller pose); input 'hands' pins
  * each IWER tracked hand's middle-finger metacarpal joint (the palm centre the renderer reads) at the
  * point, with that wrist rotation (WebXR wrist -Z runs along the fingers, like the grip's -Z).
- * Flow swings hold the blade (grip -Z / fingers) pitched 60 degrees up from forward; Boxing punches keep
- * the fingers forward and drive the palm from 30 cm behind the hit plane to 30 cm past it.
+ * Flow swings hold the blade (grip -Z / fingers) pitched 60 degrees up from forward. Boxing punches are
+ * real 3D motions in metres (VR Play only scores a punch whose glove moves >= 3 WU/s at contact, mostly
+ * along the punch): a 160 ms eased path start -> through the target -> follow-through ~0.3 m past the hit
+ * plane, timed so the glove reaches the target on the beat:
+ * straight = from the guard 0.25 m behind the hit plane, at the target, straight forward (-Z);
+ * hook = from 0.6 m out to the hand's side and 0.1 m behind, sweeping inward across the target and on
+ * across the body; uppercut = from 0.5 m below the target rising up through it.
+ * The emulated headset hands the judge each controller pose about one XR frame late (headless SwiftShader
+ * renders ~15 frames/s), so punches start early by the measured frame interval. Target heights follow the judge
+ * (element.boxingHeightTuning: in VR row targets sit at the T-pose shoulders). A 'held' plan parks the
+ * glove still at the target on the hit plane (must not score in VR Play).
  * A 4 ms timer follows the audio clock, so the swing needs no Node round trip.
  */
 async function installSwingDriver(game, input = 'controllers') {
@@ -363,7 +383,6 @@ async function installSwingDriver(game, input = 'controllers') {
     r.pulseXrHaptics = (hand, intensity, ms) => { w.__pulses.push({ hand, intensity, ms }); return original(hand, intensity, ms); };
     const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-Math.SQRT1_2, Math.SQRT1_2], 'up-right': [Math.SQRT1_2, Math.SQRT1_2], 'down-left': [-Math.SQRT1_2, -Math.SQRT1_2], 'down-right': [Math.SQRT1_2, -Math.SQRT1_2] };
     const NAMES = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
-    const PUNCH_DIRS = { uppercut_left: [0, 1], uppercut_right: [0, 1], hook_left: [1, 0], hook_right: [-1, 0] };
     const yawQ = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
     const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
     const pitchQ = (deg) => { const h = deg * Math.PI / 360; return [Math.sin(h), 0, 0, Math.cos(h)]; };
@@ -378,13 +397,28 @@ async function installSwingDriver(game, input = 'controllers') {
       rest() { this.pose('left', -0.6, -0.7, 0); this.pose('right', 3.6, -0.7, 0); },
       hold() { this.pose('left', 1, 1, 0); this.pose('right', 2, 1, 0); },
       direction(beat) { const name = typeof beat.direction === 'number' ? NAMES[beat.direction] : beat.direction; return DIRS[name] ?? DIRS.down; },
+      frameMs: 0, lastPoses: null, lastPoseMs: null,
+      /** Running estimate of the song ms between XR pose frames the judge receives. */
+      watchFrames() {
+        const poses = g.currentEquipmentPoses; if (!poses || poses === this.lastPoses) return;
+        const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+        if (this.lastPoseMs !== null && now > this.lastPoseMs && now - this.lastPoseMs < 400) this.frameMs = this.frameMs ? this.frameMs * 0.9 + (now - this.lastPoseMs) * 0.1 : now - this.lastPoseMs;
+        this.lastPoses = poses; this.lastPoseMs = now;
+      },
+      /** Punch / held plans: eased travel along from -> through -> to (judge x/y, depth d in metres past the hit plane). */
+      followPath(p, now) {
+        const t = Math.max(0, Math.min(1, (now - p.startMs) / p.durationMs)), e = t * t * (3 - 2 * t);
+        const pts = [p.from, p.through, p.to], m = g.xrPresentation.calibration.cellMetres;
+        const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, (b.d - a.d) / m), l1 = len(pts[0], pts[1]), l2 = len(pts[1], pts[2]), total = l1 + l2 || 1;
+        const [a, b, f] = e * total <= l1 ? [pts[0], pts[1], l1 ? e * total / l1 : 1] : [pts[1], pts[2], l2 ? (e * total - l1) / l2 : 1];
+        this.pose(p.hand, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 0, a.d + (b.d - a.d) * f);
+      },
       tick() {
+        this.watchFrames();
         const p = this.plan; if (!p || !g.xrPresentation) return;
         const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
-        const t = Math.max(0, Math.min(1, (now - (p.atMs - p.durationMs / 2)) / p.durationMs));
-        const s = (t - 0.5) * p.lengthCells;
-        if (p.kind === 'punch') this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 0, -0.3 + 0.6 * t - 0.06);
-        else this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 60);
+        if (p.kind === 'punch' || p.kind === 'held') this.followPath(p, now);
+        else { const t = Math.max(0, Math.min(1, (now - (p.atMs - p.durationMs / 2)) / p.durationMs)), s = (t - 0.5) * p.lengthCells; this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 60); }
         this.pose(p.hand === 'left' ? 'right' : 'left', p.hand === 'left' ? 3.6 : -0.6, -0.7, 0);
       },
       /** Flow notes and Boxing punches of the selected variant: [{event, hand, kind}]. */
@@ -396,12 +430,29 @@ async function installSwingDriver(game, input = 'controllers') {
           return [];
         });
       },
-      aim(target) {
+      /** Judge-space target centre of a Boxing punch (x = column; y as the judge places it). */
+      punchTarget(target) {
+        const e = target.event, b = e.authoredBeat, cell = e.spatialTarget?.targetCell ?? b.spatialTarget.targetCell, row = Math.floor(cell / 4), family = b.type.slice(0, b.type.indexOf('_'));
+        const tuning = typeof g.boxingHeightTuning === 'function' ? g.boxingHeightTuning(g.graph) : null, setup = g.activeSessionSetup ?? g.desiredGameSetup ?? {};
+        const jy = tuning ? tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0) : row === 0 ? 1 + (setup.topRowReachWU ?? 0.25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? 0.25) : 1;
+        return { jx: cell % 4, jy, family };
+      },
+      aim(target, held = false) {
         const e = target.event, b = e.authoredBeat;
         if (target.kind === 'punch') {
-          const cell = e.spatialTarget?.targetCell ?? b.spatialTarget.targetCell, row = Math.floor(cell / 4), setup = g.activeSessionSetup ?? g.desiredGameSetup ?? {};
-          const jy = row === 0 ? 1 + (setup.topRowReachWU ?? 0.25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? 0.25) : 1;
-          this.plan = { kind: 'punch', eventId: e.eventId, hand: target.hand, jx: cell % 4, jy, dir: PUNCH_DIRS[b.type] ?? [0, 0], atMs: e.centerTimestampMs, durationMs: 360, lengthCells: 1.2 };
+          const { jx, jy, family } = this.punchTarget(target), m = (metres) => metres / g.xrPresentation.calibration.cellMetres, out = target.hand === 'left' ? -1 : 1;
+          // Hooks and uppercuts cross the target just in front of the hit plane, so the glove still overlaps the
+          // target's depth when it arrives sideways / from below (the target keeps flying toward the athlete).
+          const through = { x: jx, y: jy, d: held || family === 'straight' ? 0 : -0.04 };
+          const [from, to] = held ? [through, through]
+            : family === 'hook' ? [{ x: jx + out * m(0.6), y: jy, d: -0.1 }, { x: jx - out * m(0.35), y: jy, d: 0.3 }]
+            : family === 'uppercut' ? [{ x: jx, y: jy - m(0.5), d: -0.08 }, { x: jx, y: jy + m(0.3), d: 0.3 }]
+            : [{ x: jx, y: jy, d: -0.25 }, { x: jx, y: jy, d: 0.3 }];
+          // Start so the eased path reaches `through` on the beat, one XR frame early (see above).
+          const cl = g.xrPresentation.calibration.cellMetres, dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, (b.d - a.d) / cl), share = dist(from, through) / (dist(from, through) + dist(through, to) || 1);
+          let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (mid * mid * (3 - 2 * mid) < share) lo = mid; else hi = mid; }
+          const durationMs = 160, leadMs = Math.min(150, this.frameMs);
+          this.plan = { kind: held ? 'held' : 'punch', family, eventId: e.eventId, hand: target.hand, from, through, to, atMs: e.centerTimestampMs, durationMs, leadMs: +leadMs.toFixed(1), startMs: e.centerTimestampMs - lo * durationMs - leadMs };
         } else {
           const col = b.placement % 4, row = Math.floor(b.placement / 4);
           this.plan = { kind: 'swing', eventId: e.eventId, hand: b.hand, jx: col, jy: 2 - row, dir: this.direction(b), atMs: e.centerTimestampMs, durationMs: 360, lengthCells: 2.4 };
@@ -657,6 +708,119 @@ async function journeyPlay(J, captureMenu) {
   must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
+// ---------- journey: camera-free Boxing Play in VR with real punches ----------
+async function journeyBoxing(J, captureMenu) {
+  const { page, game, sleep, shot, j, consoleLines } = J;
+  const { mode } = await openAndImport(J, captureMenu, true);
+  must(`${j} 3 Boxing chosen with the mode radio (the imported map has a Boxing variant)`, mode === 'boxing', mode);
+  const playState = () => game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe().xr; return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: xr.presenting, hud: [...(xr.hud?.lines ?? [])], variant: g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null, input: g.sessionInputKind }; });
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+  const judgementOf = (id) => game.evaluate((g, eventId) => { const x = g.graph.gameplay.getJudgements().find((k) => k.eventId === eventId && !k.shadow); return x ? { result: x.result, diagnostics: x.diagnostics ?? [] } : null; }, id);
+
+  // 3a. "Play in VR" with the controllers down at the sides.
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  must(`${j} 3a Play in VR shown in the menu`, await playButton.isVisible(), (await playButton.textContent().catch(() => '')) ?? '');
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.length > 0; }, null, { timeout: 15000 }).catch(() => {});
+  await sleep(500);
+  let s = await playState();
+  must(`${j} 3b Boxing Play from XR input waits in calibrating with the in-world T-pose prompt`, s.presenting && s.purpose === 'play' && s.input === 'xr' && /^boxing_collider/u.test(s.variant ?? '') && s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify(s));
+  await shot('vr-boxing-tpose');
+
+  // 4. Controller T-pose (arms out at 1.4 m, 1.6 m apart) -> countdown -> playing.
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 8000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 4a T-pose held: countdown`, s.state === 'countdown' || s.state === 'playing', JSON.stringify({ state: s.state, hud: s.hud }));
+  await installSwingDriver(game);
+  await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 10000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
+  const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
+  const expectHitPlane = 0.875 * (1.6 / 2 - 0.18);
+  step(`${j} 4c Boxing geometry from the T-pose: cell = span/4 (0.4 m), hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m, shoulders 1.4 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
+  const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
+  console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
+  must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.4\d\d m, hit plane 0\.5\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
+
+  // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
+  const nextTarget = (minAheadMs, triedIds) => game.evaluate((g, [ahead, tried]) => {
+    const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, swing = /** @type {any} */ (window).__swing, targets = swing.targets().filter((t) => t.kind === 'punch');
+    const ok = (t, i) => t.event.centerTimestampMs > now + ahead && !tried.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450);
+    const pick = targets.find(ok);
+    return { now, pick: pick ? { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs, hand: pick.hand, type: pick.event.authoredBeat.type, cell: pick.event.spatialTarget?.targetCell ?? pick.event.authoredBeat?.spatialTarget?.targetCell } : null, remaining: targets.filter((t) => t.event.centerTimestampMs > now).length };
+  }, [minAheadMs, triedIds]);
+  const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
+  const tried = [];
+  // Diagnostics: the glove anchors the judge saw on each XR frame (song ms), to explain any miss.
+  await page.evaluate(() => { const w = /** @type {any} */ (window), g = /** @type {any} */ (document.querySelector('aero-game')); w.__frames = []; let last = null; clearInterval(w.__frameTimer); w.__frameTimer = setInterval(() => { const poses = g.currentEquipmentPoses; if (!poses || poses === last) return; last = poses; w.__frames.push({ t: +(g.graph.audio.getClockSnapshot().positionSeconds * 1000).toFixed(1), a: Object.fromEntries(poses.map((p) => [p.role, [+p.anchor.x.toFixed(3), +p.anchor.y.toFixed(3), +(p.anchor.z ?? 0).toFixed(3)]])) }); if (w.__frames.length > 6000) w.__frames.shift(); }, 2); });
+  const framesAround = (hand, centreMs) => page.evaluate(([h, c]) => /** @type {any} */ (window).__frames.filter((x) => Math.abs(x.t - c) <= 200).map((x) => `${(x.t - c).toFixed(0)}ms ${JSON.stringify(x.a[`${h}_wrist`])}`).join(' | '), [hand, centreMs]);
+
+  // 5. HELD: park one hand's controller exactly at an upcoming target on the hit plane through its whole
+  //    window (Play's late window runs >= 1 s past the beat): it must be a miss, not a hit.
+  const heldPick = (await nextTarget(1200, tried)).pick;
+  must(`${j} 5 an upcoming Boxing target to hold a glove in`, heldPick !== null, '');
+  tried.push(heldPick.eventId);
+  const heldAim = await aimAt(heldPick.eventId, true);
+  const heldPos = await game.evaluate(async (g) => { await new Promise((r) => setTimeout(r, 300)); const p = g.currentEquipmentPoses.map((x) => ({ role: x.role, x: +x.anchor.x.toFixed(2), y: +x.anchor.y.toFixed(2), z: +(x.anchor.z ?? 0).toFixed(2) })); return p; });
+  let heldJudgement = null;
+  const heldDeadline = Date.now() + 8000;
+  while (!heldJudgement && Date.now() < heldDeadline) { await sleep(250); heldJudgement = await judgementOf(heldPick.eventId); }
+  console.log(`  held: ${heldPick.hand} ${heldPick.type} ${heldPick.eventId} at ${(heldPick.centerTimestampMs / 1000).toFixed(2)} s, cell ${heldPick.cell}; controller parked at ${JSON.stringify(heldAim.toM)} m (judge ${JSON.stringify(heldAim.plan.to)}); glove anchors ${JSON.stringify(heldPos)} -> ${JSON.stringify(heldJudgement)}`);
+  must(`${j} 5a a glove held still in the target through its window is a miss (VR Play needs a real punch)`, heldJudgement?.result === 'miss', `${heldPick.hand} ${heldPick.type} -> ${JSON.stringify(heldJudgement)}`);
+  await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; w.__swing.rest(); });
+
+  // 6. REAL PUNCHES at the following targets over the first ~60 s of the song.
+  const tally = { straight: { attempted: 0, hit: 0 }, hook: { attempted: 0, hit: 0 }, uppercut: { attempted: 0, hit: 0 } };
+  const pending = [];
+  const punchDeadline = Date.now() + 75000;
+  let attempts = 0;
+  while (Date.now() < punchDeadline && attempts < 45) {
+    const { now, pick, remaining } = await nextTarget(500, tried);
+    if (now > 62000 && (tally.hook.attempted + tally.uppercut.attempted > 0 || now > 90000)) break;
+    if (!pick) { if (remaining === 0) break; await sleep(300); continue; }
+    tried.push(pick.eventId); attempts++;
+    const aimed = await aimAt(pick.eventId, false);
+    const family = aimed.plan.family;
+    tally[family].attempted++;
+    await sleep(Math.max(0, pick.centerTimestampMs - now + 250));
+    const judgement = await judgementOf(pick.eventId);
+    if (judgement?.result === 'hit') tally[family].hit++; else pending.push({ pick, family });
+    console.log(`  punch ${attempts}: ${pick.hand} ${pick.type} ${pick.eventId} at ${(pick.centerTimestampMs / 1000).toFixed(2)} s, cell ${pick.cell}: ${JSON.stringify(aimed.fromM)} -> ${JSON.stringify(aimed.toM)} m -> ${judgement ? judgement.result : 'not judged yet'}`);
+    await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; w.__swing.rest(); });
+  }
+  await sleep(1200);
+  for (const { pick } of pending) { const late = await judgementOf(pick.eventId); if (late?.result === 'hit') tally[pick.type.slice(0, pick.type.indexOf('_'))].hit++; console.log(`  final: ${pick.type} ${pick.eventId} at ${(pick.centerTimestampMs / 1000).toFixed(2)} s -> ${JSON.stringify(late)}${late?.result === 'hit' ? '' : `; ${pick.hand} glove per XR frame: ${await framesAround(pick.hand, pick.centerTimestampMs)}`}`); }
+  const xrFps = await page.evaluate(() => { const f = /** @type {any} */ (window).__frames, recent = f.filter((x) => x.t > f[f.length - 1].t - 5000); return recent.length > 1 ? +((recent.length - 1) / ((recent[recent.length - 1].t - recent[0].t) / 1000)).toFixed(1) : null; });
+  await page.evaluate(() => clearInterval(/** @type {any} */ (window).__frameTimer));
+  console.log(`  emulated XR pose frames: ${xrFps} per song second (Quest: 72-120)`);
+  console.log(`  PUNCHES per family (attempted/hit): ${Object.entries(tally).map(([f, t]) => `${f} ${t.attempted}/${t.hit}`).join(', ')}`);
+  must(`${j} 6a a real straight punch (forward from the guard) scores`, tally.straight.hit >= 1, JSON.stringify(tally));
+  const curved = tally.hook.attempted + tally.uppercut.attempted;
+  must(`${j} 6b a real hook or uppercut scores${curved ? '' : ' (none in the first 60 s: not applicable)'}`, curved === 0 || tally.hook.hit + tally.uppercut.hit >= 1, JSON.stringify(tally));
+  const after = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { partitions: s.scorePartitions.map((p) => ({ partitionId: String(p.partitionId), score: Number(p.score ?? 0), combo: p.combo })), pulses: /** @type {any} */ (window).__pulses.length }; });
+  step(`${j} 6c score > 0 in the XR partition (…|input:xr); haptics requested`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0) && after.pulses > 0, JSON.stringify({ partitions: after.partitions.map(partitionLabel), pulses: after.pulses }));
+
+  // 7. B pauses (golden: a paused frame does not depend on where the targets are), B again leaves VR.
+  await game.evaluate(() => /** @type {any} */ (window).__swing.hold());
+  // Press B in a gap of the chart (no event from 0.4 s before to 1.2 s after), so no target sits near the gloves.
+  const gap = await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), now = g.graph.audio.getClockSnapshot().positionSeconds * 1000; return !g.graph.content.getSnapshot().resolvedEvents.some((e) => e.centerTimestampMs > now - 400 && e.centerTimestampMs < now + 1200) && now; }, null, { timeout: 20000, polling: 20 }).then((h) => h.jsonValue(), () => null);
+  await press('right', 'b-button'); await sleep(600);
+  s = await playState();
+  console.log(`  paused at ${gap === null ? '(no chart gap within 20 s)' : `${(gap / 1000).toFixed(2)} s, in a chart gap`}`);
+  must(`${j} 7a B pauses: in-world Paused HUD with the score`, s.state === 'paused_manual' && /^Paused\s+Score\s+[1-9]/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
+  await shot('vr-boxing-playing');
+  await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
+  await press('right', 'b-button');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  s = await playState();
+  must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
+}
+
 // ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------
 async function journeyHandoff(J) {
   const { page, game, sleep, shot, j } = J;
@@ -794,7 +958,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else await journeyHands(J, index === 0); }
+    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }
@@ -804,7 +968,7 @@ try {
   console.log('--- goldens ---');
   const manifestPath = path.join(goldensDir, 'manifest.json');
   const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { description: '', threshold: DIFF_THRESHOLD, maxDiffRatio: MAX_DIFF_RATIO, states: [] };
-  manifest.description = 'VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands; handoff-* states: design/vr-menu-handoff, pick a playlist in the VR menu and play it without leaving VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
+  manifest.description = 'VR review page journey goldens (Visual Test in VR, camera-free Play in VR, Visual Test in VR with tracked hands, camera-free Boxing Play in VR with real punches; handoff-* states: design/vr-menu-handoff, pick a playlist in the VR menu and play it without leaving VR). Written by scripts/e2e-vr-visual-test.mjs. A pixel differs when any channel differs by more than 25; a state fails when more than 5% of compared pixels differ. strict = full resolution with masks; loose = both images box-averaged to 1/8 resolution first (moving notes blur out). Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.';
   const metrics = [];
   let manifestChanged = false;
   for (const { state, buf } of captures) {

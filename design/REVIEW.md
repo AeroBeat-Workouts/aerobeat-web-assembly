@@ -38,7 +38,7 @@ Each comp folder also has `DESIGN.md` (plan and critique log) and `shot-idle.png
 
 ## VR review page: end-to-end journey tests
 
-`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER). It runs three journeys, each in a fresh browser with an empty library.
+`scripts/e2e-vr-visual-test.mjs` does what a person does on the built review page (`design/vr-visual-test/`), in headless Chromium with an emulated Meta Quest 3 (IWER). It runs five journeys, each in a fresh browser with an empty library.
 
 All journeys start the same way:
 
@@ -65,6 +65,16 @@ All journeys start the same way:
 4. Hold both hands in front of the shoulders. Check that the renderer's hand poses (`getXrHandPoses`, palm = middle-finger metacarpal joint) land where the emulated hand joints were placed, and that both gloves (or sabers) sit at the hands in judge space.
 5. Punch a real upcoming Boxing note with a bare hand (Flow: swing with the fingers pitched along the swing). Check for a hit judgement and a score above zero that rose with the hit. Haptics on hands do nothing.
 6. Exit VR and check that the flat view comes back.
+
+**Camera-free Boxing Play in VR with real punches** (`--journey=boxing`, Bead aerobeat-web-assembly-m5ix.12):
+
+3. Choose Boxing in the mode radio, then click "Play in VR" with the controllers at the sides. Check: a Play session from XR input with the Boxing variant, waiting in calibrating with the in-world T-pose prompt.
+4. Hold a controller T-pose (controllers at (-0.8, 1.4, -0.05) and (0.8, 1.4, -0.05)). Check: countdown, then playing; Boxing geometry from the T-pose (cell = arm span / 4 ≈ 0.4 m, hit plane = 0.875 × (span / 2 − 0.18) ≈ 0.54 m ahead of the body centre); and the page's console line `[aerobeat] VR T-pose calibration: …; boxing: cell 0.402 m, hit plane 0.55 m`.
+5. Held hand: park one controller exactly at an upcoming target, on the hit plane, through its whole window. Check: the judgement is a miss (VR Play needs a real punch, not a hand held in the target).
+6. Real punches for about the first 60 s of the song, one 3D motion per target in metres, each through the target to about 0.3 m past the hit plane: a straight goes forward from the guard 0.25 m behind the hit plane; a hook sweeps inward from 0.6 m out to the hand's side; an uppercut rises from 0.5 m below. Check: at least one straight scores, and at least one hook or uppercut scores when the chart has them. The run prints attempted/hit per family.
+7. Press B in a gap of the chart: the in-world Paused HUD shows the score (golden). Press B again: VR ends and Play stays paused.
+
+The emulated headset renders only about 15 frames per second headless, and each controller pose reaches the judge about one frame late. The punch driver measures that interval and starts each punch one frame early. With so few frames, a fast hook sometimes has its only in-window frames well past the target, where the judge reads the wrong direction; on a Quest (72–120 frames per second) that gap does not arise.
 
 **VR menu → Play in VR** (`--journey=handoff`, page `design/vr-menu-handoff/`): the helvetica-aqua menu with the built game in the same document, so the headset passes from the menu to gameplay without leaving VR.
 
@@ -105,7 +115,7 @@ Any other URL can be given as an argument or in `AEROBEAT_E2E_URL`. Options: `--
 
 - `menu-search-results`: strict, full resolution with the fps counter masked. It is pure UI, but the results come from the live BeatSaver catalogue, so a catalogue change shows up as a diff.
 - Handoff journey (`design/vr-menu-handoff/`, built from `5ef8c72`): `handoff-menu-vr` (menu in VR, ray on Play), `handoff-loading`, `handoff-tpose`, `handoff-playing`. All loose; the gameplay ones mask the near track.
-- Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. Hands journey (Boxing): `vr-hands-equipment`, `vr-hands-after-hit`; first written from the `--dev` run on the working tree. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
+- Test journey: `test-running-flat`, `vr-entered`, `vr-sabers`, `vr-after-hit`, `flat-after-exit`. Play journey: `vr-play-tpose-prompt`, `vr-play-countdown` (optional, captured only while the countdown is showing), `vr-play-playing-hud`, `vr-play-paused`. Hands journey (Boxing): `vr-hands-equipment`, `vr-hands-after-hit`; first written from the `--dev` run on the working tree. Boxing journey: `vr-boxing-tpose` (optional), `vr-boxing-playing` (paused after the real punches; near track and sides masked); candidates from the `--dev` run at `2236cb8`. All of these are loose. Both images are shrunk to 1/8 size first, so moving notes and the song position blur out, while the environment, track, sabers, HUD and button layout still count. Every state except the menu also masks the near end of the track, where big notes pass the camera or headset at times that depend on the song.
 
 **Emulator limits:** while presenting, IWER moves the canvas into a full-page overlay, so the test clicks the Exit VR button element directly rather than at its screen position. VR screenshots show the emulated left eye. Scoring is aimed from the chart and audio clock, so this proves the controller-to-score path, not human timing.
 
