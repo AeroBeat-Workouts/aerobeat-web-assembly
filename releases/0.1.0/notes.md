@@ -1,0 +1,17 @@
+# AeroBeat 0.1.0
+
+## What's new
+
+- A new 3D menu: pick a playlist or song from the home screen and play it, with a results screen when the run ends.
+- Two menu themes, Frutiger Aqua and Frutiger Aero. Switch in More → Settings; your choice is remembered.
+- Playlist of the day from AeroBeat, plus curated playlists from BeatSaver. Play runs the whole playlist, one song after another.
+- Your downloaded songs appear in Library and play from there.
+- Control the menu with mouse, touch, your webcam (raise your wrists) or a VR headset.
+- In VR, you go from the menu into a song and back without leaving VR.
+- Smoother VR play: fewer hitches when notes appear.
+
+## Known issues
+
+- VR has been tested on an emulated headset; please report anything odd on a real Quest.
+- Sign-in is not in this version yet. Playlist songs that need an account fall back to the BeatSaver version.
+- The first song can take a few seconds to download and prepare.
