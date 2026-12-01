@@ -39,3 +39,7 @@ Rollback is `promote-stable` of an older kept release (minutes), then `verify-st
 - Feature Leads: their source tests, E2E for their change, and their packages' versions.
 - Coordinator: freeze schedule and Derrick's human gate.
 - bsgen Lead: the site's S3/CloudFront, headers and `ops/deploy.sh`.
+
+## Kept releases
+
+- `/releases/0.0.158/`: a copy of the live root as of 2026-12-01 17:07 ET (friend game `FRIEND-GAME-CPU-0.0.158-11cd43dc`, 60 files, index.html SHA-256 `133a7a3b…`). It uses absolute `/assets/` paths, so it only works once promoted to the root; it is the rollback target for the first stable promotion. Releases from 0.1.0 on use relative paths and also play in place under `/releases/<v>/`.
