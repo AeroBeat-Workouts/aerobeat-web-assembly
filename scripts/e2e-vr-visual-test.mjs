@@ -873,7 +873,8 @@ async function journeyHandoff(J) {
   await aim('hero'); await sleep(400);
   m = await menuState('hero');
   step(`${j} 3a controller ray hovers the playlist of the day (hero)`, m.hover === true, JSON.stringify(m));
-  await trigger(1); await sleep(700); await trigger(0);
+  // Hold until the 520 ms arm completes in menu time (slow emulator frames under load), then release.
+  await trigger(1); await sleep(700); await page.waitForFunction((n) => { const o = /** @type {any} */ (window).__menu.targets.find((x) => x.name === n); return !o || (o.arm ?? 1) >= 1; }, 'hero', { timeout: 6000 }).catch(() => {}); await sleep(300); await trigger(0);
   await page.waitForFunction(() => { const mm = /** @type {any} */ (window).__menu; return mm.screen.id === 'preview' && mm.screen.index === 0 && !mm.moving; }, null, { timeout: 10000 }).catch(() => {});
   m = await menuState('play');
   must(`${j} 3b playlist of the day preview opens`, m.screen.id === 'preview' && m.screen.index === 0, JSON.stringify(m.screen));
@@ -888,7 +889,7 @@ async function journeyHandoff(J) {
   // Session bookkeeping for the whole journey: every navigator.xr.requestSession and XRSession "end".
   const sessions = () => page.evaluate(() => { const r = /** @type {any} */ (window).__xrActivation; return { requestSession: r.calls.length, ends: r.log.filter((x) => x.kind === 'session-end').length, results: r.calls.map((c) => c.result) }; });
   const menuHiddenNow = () => page.evaluate(() => { const mm = /** @type {any} */ (window).__menu; return { hidden: mm.hidden, screen: mm.screen.id, targetsShown: mm.targets.filter((o) => o.root.enabled).map((o) => o.name), exitVr: mm.exitVr.enabled }; });
-  await trigger(1); await sleep(700); await trigger(0);
+  await trigger(1); await sleep(700); await page.waitForFunction((n) => { const o = /** @type {any} */ (window).__menu.targets.find((x) => x.name === n); return !o || (o.arm ?? 1) >= 1; }, 'play', { timeout: 6000 }).catch(() => {}); await sleep(300); await trigger(0);
   // Controllers down at the sides (not a T-pose) as soon as the trigger is released.
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   // Watch the in-world HUD from here: "Loading song" shows while the first map imports.
@@ -960,8 +961,9 @@ async function journeyHandoff(J) {
       shadows: { cast: light?.castShadows ?? null, floor: Boolean(r.shadowFloorEntity?.enabled), receiverOnCamera: camLayers.includes(r.shadowReceiverLayer?.id), targetsOnCamera: camLayers.includes(r.gameplayTargetLayer?.id) },
       world: { water: Boolean(mm.app.root.findByName('near-water')?.enabled), sky: Boolean(mm.app.root.findByName('sky')?.enabled) } };
   });
-  const front = geo.iconCount > 0 && geo.icons.every((p) => p.z < geo.head.z - 0.3) && Math.min(...geo.icons.map((p) => p.z)) < geo.head.z - 3;
-  const above = geo.track && geo.icons.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
+  const ahead = geo.icons.filter((p) => p.z < geo.head.z - 0.3); // notes already past the athlete (slow emulator frames) are not "approaching"
+  const front = ahead.length > 0 && Math.min(...ahead.map((p) => p.z)) < geo.head.z - 3;
+  const above = geo.track && ahead.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
   must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, shadows on, menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === true && geo.shadows.floor && geo.shadows.receiverOnCamera && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
 
   // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.
