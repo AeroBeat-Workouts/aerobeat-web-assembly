@@ -1,0 +1,163 @@
+// Budget meter (theme kit checklist line 10): checks a theme against the Quest 2 budget.
+//
+//   node design/theme-pipeline/budget.mjs <theme.json> <url | theme-repo-dir | review-copy-dir> [options]
+//     --assets DIR      folder the manifest's asset URLs are relative to (default: the manifest's folder)
+//     --map id=a+b,...  scene entity names for a manifest element (default: an entity named like the element id)
+//     --frame FILE      a quest2-frame.mjs JSON result to fold in as frameMsQuest2
+//     --out FILE        also write the JSON result to FILE
+//   Exit 0 when everything is within budget, 1 when anything is over, 2 on a harness error.
+//
+// Two halves:
+//   1. Download size: every manifest asset, its bytes read from disk when the file is found
+//      (otherwise the declared bytes, flagged), summed by tier: core <= 8 MiB, total <= 25 MiB.
+//   2. In the browser (real GPU, 1600x1000, the menu's home screen), from the PlayCanvas app the
+//      page exposes as window.__menu.app:
+//        - scenery: every enabled mesh instance outside the menu targets (window.__menu.targets[].root),
+//          the VR exit button, the webcam wrist markers and the athlete rig: triangles (index count / 3) and draw calls
+//          (one per mesh instance per view) vs <= 100k triangles and <= 80 draw calls, at the peak of
+//          about 80 samples over 8 s (ambient things such as bubbles and ripples come and go);
+//        - whole frame, for reference: app.stats draw calls as rendered (menu included);
+//        - GPU texture memory: PlayCanvas's own count of texture bytes on the GPU (device._vram.tex),
+//          is the whole page; the gated figure is the theme's: every texture a scenery mesh instance
+//          samples plus the global shader uniforms (where themes bind the panorama and its masks),
+//          vs <= 96 MiB. Menu content (covers, titles: the runtime's) is in the page figure only;
+//        - hero assets: for each manifest element placed as geometry or impostor, the triangles and the
+//          largest texture on its entities' materials vs <= 20k triangles and <= 2048 px, <= 8 MiB.
+// Limits come from the theme kit contract (themeKitQuest2Budget) when it can be imported.
+import { launchGpu, target, round, arg, positional } from './lib.mjs';
+import { readFileSync, writeFileSync, statSync } from 'node:fs';
+import { dirname, resolve, join } from 'node:path';
+
+const MiB = 1024 * 1024;
+let limits = {
+  coreBytes: 8 * MiB, totalBytes: 25 * MiB, gpuTextureBytes: 96 * MiB, triangles: 100_000, drawCalls: 80,
+  heroAsset: { triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB }, frameMs: 13.9,
+};
+let limitsFrom = 'plan section 1 (contract not found)';
+for (const p of ['../../../aerobeat-web-contracts-theme-kit/src/theme-kit-contracts.js', '../../../aerobeat-web-contracts/src/theme-kit-contracts.js']) {
+  try { const m = await import(p); if (m.themeKitQuest2Budget) { limits = m.themeKitQuest2Budget; limitsFrom = p.split('/')[3] + '/src/theme-kit-contracts.js themeKitQuest2Budget'; break; } } catch { /* next */ }
+}
+
+const [manifestPath, where] = positional();
+if (!manifestPath || !where) { console.error('usage: node budget.mjs <theme.json> <url | theme dir> [--assets DIR] [--map id=a+b] [--frame FILE] [--out FILE]'); process.exit(2); }
+const out = arg('--out');
+let server = null, browser = null;
+try {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const assetDir = resolve(arg('--assets', dirname(resolve(manifestPath))));
+  const map = Object.fromEntries((arg('--map', '') || '').split(',').filter(Boolean).map((kv) => { const [k, v] = kv.split('='); return [k, v.split('+')]; }));
+
+  // 1. download size
+  const assets = (manifest.assets ?? []).map((a) => {
+    let bytes = a.bytes, source = 'declared';
+    try { bytes = statSync(join(assetDir, a.url)).size; source = 'file'; } catch { /* not on disk */ }
+    return { url: a.url, tier: a.tier, bytes, declared: a.bytes, source };
+  });
+  const coreBytes = assets.filter((a) => a.tier === 'core').reduce((s, a) => s + a.bytes, 0);
+  const totalBytes = assets.reduce((s, a) => s + a.bytes, 0);
+
+  // 2. in the browser
+  const t = await target(where); server = t.server;
+  browser = await launchGpu();
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(t.url, { waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.__compReady === true, null, { timeout: 120000 });
+  await page.waitForFunction(() => !window.__menu.moving, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const heroes = (manifest.elements ?? []).filter((e) => e.placement !== 'skybox').map((e) => ({ id: e.id, names: map[e.id] ?? [e.id] }));
+  const scene = await page.evaluate(async (heroes) => {
+    const m = window.__menu, app = m.app, device = app.graphicsDevice;
+    const menuRoots = new Set([...m.targets.map((o) => o.root), app.root.findByName('exit-vr'), app.root.findByName('athlete')].filter(Boolean));
+    app.root.forEach((e) => { if (e.name === 'wrist' && e.parent === app.root) menuRoots.add(e); });   // webcam wrist markers: runtime UI (theme.wrist.build)
+    const isMenu = (e) => { for (let p = e; p; p = p.parent) if (menuRoots.has(p)) return true; return false; };
+    const tris = (mi) => { const pr = mi.mesh.primitive[0]; const n = pr.count ?? 0; return pr.type === 4 ? n / 3 : Math.max(0, n - 2); };
+    const texturesOf = (mi) => {
+      const out = new Set(), mat = mi.material;
+      for (const p of Object.values(mat.parameters ?? {})) { const d = p?.data ?? p; if (d && typeof d === 'object' && 'width' in d && 'gpuSize' in d) out.add(d); }
+      for (const k of Object.keys(mat)) { const d = mat[k]; if (d && typeof d === 'object' && 'width' in d && 'gpuSize' in d) out.add(d); }
+      for (const p of Object.values(mi.parameters ?? {})) { const d = p?.data; if (d && typeof d === 'object' && 'width' in d && 'gpuSize' in d) out.add(d); }
+      return out;
+    };
+    // Ambient things come and go (bubbles regrow, ripples fade): sample the enabled set over ~8 s
+    // and keep the peak frame's scenery (the most mesh instances) for the counts.
+    const scan = () => { const list = []; app.root.forEach((e) => { if (e.render && e.enabled && e.render.enabled && e.enabledInHierarchy !== false) for (const mi of e.render.meshInstances) if (mi.visible !== false) list.push({ e, mi }); }); return list; };
+    let instances = scan(), scenery = instances.filter((x) => !isMenu(x.e)), samples = 1;
+    for (const until = performance.now() + 8000; performance.now() < until; samples++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+      const now = scan(), sc = now.filter((x) => !isMenu(x.e));
+      if (sc.length > scenery.length) { instances = now; scenery = sc; }
+    }
+    let sceneryTris = 0; for (const x of scenery) sceneryTris += tris(x.mi);
+    // Theme scenery textures: every texture a scenery mesh instance samples (its material and instance
+    // parameters) plus the global shader uniforms (device.scope), where themes bind shared maps such as
+    // the panorama. Menu content textures (covers, titles, text) are the runtime's and are reported apart.
+    const isTex = (d) => d && typeof d === 'object' && 'width' in d && 'gpuSize' in d;
+    const sceneryTex = new Set(); for (const x of scenery) for (const tx of texturesOf(x.mi)) sceneryTex.add(tx);
+    for (const v of (device.scope.variables?.values?.() ?? Object.values(device.scope.variables ?? {}))) if (isTex(v?.value)) sceneryTex.add(v.value);
+    let sceneryTexBytes = 0; for (const tx of sceneryTex) sceneryTexBytes += tx.gpuSize;
+    const byName = {};
+    for (const x of scenery) { const k = x.e.name; byName[k] ??= { n: 0, tris: 0 }; byName[k].n++; byName[k].tris += tris(x.mi); }
+    // whole rendered frame (both menu and scenery), averaged over a few frames
+    let calls = 0, k = 0;
+    await new Promise((ok) => { const on = () => { calls = Math.max(calls, app.stats.drawCalls.total); if (++k >= 30) { app.off('frameend', on); ok(); } }; app.on('frameend', on); });
+    const hero = heroes.map((h) => {
+      const list = instances.filter((x) => h.names.includes(x.e.name) || (x.e.parent && h.names.includes(x.e.parent.name)));
+      let t = 0, size = 0, gpu = 0; const seen = new Set();
+      for (const x of list) { t += tris(x.mi); for (const tex of texturesOf(x.mi)) if (!seen.has(tex)) { seen.add(tex); size = Math.max(size, tex.width, tex.height); gpu += tex.gpuSize; } }
+      return { id: h.id, entities: h.names, meshInstances: list.length, triangles: Math.round(t), textureSize: size, textureGpuBytes: gpu };
+    });
+    return {
+      sceneryTriangles: Math.round(sceneryTris), sceneryDrawCalls: scenery.length, sceneryByEntity: byName,
+      frameDrawCalls: calls, allTextureBytes: device._vram?.tex ?? null, sceneryTextures: sceneryTex.size, textureBytes: sceneryTexBytes,
+      textures: device.textures?.length ?? null, hero, samples,
+    };
+  }, heroes);
+
+  let frameMsQuest2 = null;
+  const frameFile = arg('--frame');
+  if (frameFile) frameMsQuest2 = JSON.parse(readFileSync(frameFile, 'utf8')).frameMs;
+
+  const over = [];
+  const check = (name, value, limit) => { if (value !== null && value > limit) over.push(`${name} ${value} > ${limit}`); };
+  check('coreBytes', coreBytes, limits.coreBytes);
+  check('totalBytes', totalBytes, limits.totalBytes);
+  check('gpuTextureBytes', scene.textureBytes, limits.gpuTextureBytes);
+  check('triangles', scene.sceneryTriangles, limits.triangles);
+  check('drawCalls', scene.sceneryDrawCalls, limits.drawCalls);
+  if (frameMsQuest2 !== null) check('frameMsQuest2', frameMsQuest2, limits.frameMs);
+  for (const h of scene.hero) {
+    check(`hero ${h.id} triangles`, h.triangles, limits.heroAsset.triangles);
+    check(`hero ${h.id} textureSize`, h.textureSize, limits.heroAsset.textureSize);
+    check(`hero ${h.id} textureGpuBytes`, h.textureGpuBytes, limits.heroAsset.gpuBytes);
+  }
+  const missingHeroes = scene.hero.filter((h) => h.meshInstances === 0).map((h) => h.id);
+  const pass = over.length === 0 && errors.length === 0;
+  const result = {
+    tool: 'budget', manifest: resolve(manifestPath), theme: manifest.id, url: t.url, limitsFrom,
+    measured: {
+      coreBytes, totalBytes, gpuTextureBytes: scene.textureBytes, triangles: scene.sceneryTriangles, drawCalls: scene.sceneryDrawCalls,
+      frameMsQuest2, heroAssets: scene.hero.map((h) => ({ id: h.id, triangles: h.triangles, textureSize: h.textureSize })),
+    },
+    limits: { coreBytes: limits.coreBytes, totalBytes: limits.totalBytes, gpuTextureBytes: limits.gpuTextureBytes, triangles: limits.triangles, drawCalls: limits.drawCalls, heroAsset: limits.heroAsset, frameMs: limits.frameMs },
+    detail: {
+      assets, coreMiB: round(coreBytes / MiB), totalMiB: round(totalBytes / MiB), gpuTextureMiB: scene.textureBytes === null ? null : round(scene.textureBytes / MiB),
+      texturesOnGpu: scene.textures, allTextureMiB: scene.allTextureBytes === null ? null : round(scene.allTextureBytes / MiB),
+      sceneryTextures: scene.sceneryTextures, wholeFrameDrawCalls: scene.frameDrawCalls,
+      sceneryByEntity: scene.sceneryByEntity, heroAssets: scene.hero,
+      heroesNotFound: missingHeroes, declaredOnly: assets.filter((a) => a.source === 'declared').map((a) => a.url),
+    },
+    over, pass, errors,
+  };
+  const json = JSON.stringify(result, null, 1);
+  console.log(json);
+  if (out) writeFileSync(out, json + '\n');
+  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), scenery ${scene.sceneryTriangles} tris / ${scene.sceneryDrawCalls} draws${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
+  await browser.close(); server?.close();
+  process.exit(pass ? 0 : 1);
+} catch (e) {
+  console.error('ERROR', e.stack ?? e.message);
+  await browser?.close(); server?.close();
+  process.exit(2);
+}
