@@ -196,6 +196,7 @@ export class AeroGame extends HTMLElement {
     this.xrPresentation = null;
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
+    this.hostedPlayEnding = false; /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
     /** @type {HTMLButtonElement|null} */
@@ -2347,13 +2348,36 @@ export class AeroGame extends HTMLElement {
     await this.playInVr(selection);
   }
 
+  /**
+   * End a hosted VR run WITHOUT ending the host's XR session (VR menu → results): stops the
+   * session, removes the gameplay world from the host scene, and gives the renderer back to this
+   * element's canvas. Fires aerobeat-xr-change { presenting: false, hosted: true } and
+   * aerobeat-hosted-play-end { reason }. Also called automatically when a hosted song completes
+   * (reason "completed") and from the pause panel's "Menu" (reason "menu").
+   * @param {"completed"|"menu"|"host"} [reason]
+   */
+  async endHostedPlay(reason = "host") {
+    if (!this.hostedVr || this.hostedPlayEnding) return;
+    this.hostedPlayEnding = true;
+    try {
+      const graph = this.graph;
+      const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state }; })() : null;
+      // detach() in hosted mode finishes the gameplay presentation without ending the host session;
+      // its onEnd handler (see enterVr) clears xrPresentation and fires aerobeat-xr-change.
+      this.hostedPlayEndReason = reason;
+      if (this.isConnected && this.lifecycle === "connected" && reason !== "completed") await this.stop().catch(() => {});
+      this.releaseHostedVr();
+      this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary } }));
+    } finally { this.hostedPlayEnding = false; this.hostedPlayEndReason = null; }
+  }
+
   /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
   get playcanvas() { return this.graph?.renderer?.playcanvas ?? null; }
 
   /** Give the renderer back to this element's own canvas after a hosted VR run (see playInHostedVr). */
   releaseHostedVr() {
     if (!this.hostedVr) return;
-    this.hostedVr = null;
+    this.hostedVr = null; this.hostedCompletedAtMs = null;
     if (this.graph && this.lifecycle === "connected") this.attachStableSurfaces();
     this.syncVrButton();
   }
@@ -2376,15 +2400,15 @@ export class AeroGame extends HTMLElement {
         onEnd: () => {
           if (this.xrPresentation === presentation) this.xrPresentation = null;
           this.xrEquipment = null; this.xrHudKey = "";
-          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false } }));
+          this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
-          if (ended && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
+          if (ended && !this.hostedPlayEnding && this.sessionInputKind === "xr" && ended.purpose === "play" && (ended.state === "playing" || ended.state === "countdown")) void this.pause("xr_exit").catch((error) => this.handleError(error));
           if (this.testAutomaticFeedbackEnabled !== presentation.automaticFeedback) { this.invalidateVisualTestInteraction(); this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; }
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
-          if (this.hostedVr) setTimeout(() => this.releaseHostedVr(), 0);
+          if (this.hostedVr && !this.hostedPlayEnding) setTimeout(() => this.releaseHostedVr(), 0);
           if (this.isCurrent(generation, graph) && running && !document.hidden) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
         }
@@ -2443,6 +2467,7 @@ export class AeroGame extends HTMLElement {
     const frameMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
     if (frameMode !== presentation.mode) { presentation.mode = frameMode; presentation.calibration = xrModeCalibration(presentation.body, frameMode); graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     this.pollXrButtons(graph, presentation);
+    if (this.hostedVr && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } } else this.hostedCompletedAtMs = null;
     // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
     if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
       const now = performance.now(); if (presentation.fadeInFromMs < 0) presentation.fadeInFromMs = now;
@@ -2475,7 +2500,7 @@ export class AeroGame extends HTMLElement {
       else presentation.recentred = false;
     }
     presentation.stickPressed = stick;
-    if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void this.exitVr(), 0); }
+    if (pause && !presentation.pausePressed && session.state === "paused_manual" && !presentation.exiting) { presentation.exiting = true; setTimeout(() => void (this.hostedVr ? this.endHostedPlay("menu") : this.exitVr()), 0); }
     if (pause && !presentation.pausePressed && (session.state === "playing" || session.state === "countdown") && this.vrEligible()) void this.pause("xr_controller").catch((error) => this.handleError(error));
     if (resume && !presentation.resumePressed && session.state === "paused_manual" && this.vrEligible()) void this.resume().catch((error) => this.handleError(error));
     presentation.pausePressed = pause; presentation.resumePressed = resume;
@@ -2492,7 +2517,7 @@ export class AeroGame extends HTMLElement {
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
       else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
-      else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", "B / Y: exit VR"] };
+      else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", this.hostedVr ? "B / Y: menu" : "B / Y: exit VR"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
     } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
