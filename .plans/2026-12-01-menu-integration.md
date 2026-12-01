@@ -1,0 +1,60 @@
+# Menu integration branch
+
+Status: IN PROGRESS, slice 1 (plumbing). Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
+
+## Why
+
+The menu runtime, the two themes and the VR menu → song handoff exist only as hand-copied review pages (`design/theme-demo/*`, `design/vr-menu-handoff/`). Those copies drift from source and every fix is copied by hand. This branch puts the menu into the real game, once, so a single build is the thing we review and, later, ship.
+
+## Outcome of slice 1
+
+One build of the real game whose front door is the shared menu:
+
+- Home, previews and Library show real playlists and real downloaded songs, not `design/hand-ui` data.
+- Play (and Test) on a preview starts the real game on that playlist's song. When the song ends or the athlete stops, the menu comes back with the result.
+- More → Settings switches the theme (helvetica-aqua / frutiger-aero), remembered across reloads.
+- Mouse, touch, webcam wrists (the production CV pipeline) and VR all work. VR stays one session from menu to song and back; Exit VR works in the menu and in gameplay.
+- Themes come in as packages (`file:` dependencies with release pins), not copied files.
+- One review build at `/review/integration/`, with an end-to-end test of the real journeys and candidate goldens.
+
+Menu look is out of scope: it keeps iterating inside the theme repos and arrives through the package dependency.
+
+## How main stays safe
+
+- All work is on branch `menu-integration` in a separate worktree (`../aerobeat-web-assembly-menu-integration`). Main's tree, its `package-lock.json` and its review pages are untouched.
+- The integration build has its own entry (`integration.html`) and Vite config, so the existing `index.html`, friend-game and phone builds and their checks do not change.
+- The existing review pages keep working and are published as before; `/review/integration/` is a new folder next to them.
+- Sibling repos get branches only if a change is needed there (for example a BeatSaver playlist call in `aerobeat-web-vendor-beatsaver`); otherwise they stay on main.
+- Merging to main is a later decision for Derrick.
+
+## Ownership
+
+- `src/menu/` and the theme repos: menu themes Lead (session-f68f86c2). Runtime additions this slice needs (item selection hook, results and settings screens) are requested from them; small additive edits by this Lead only with their agreement.
+- Gameplay, renderer and `<aero-game>` VR paths: VR gameplay Lead (session-c19cd218). Same rule.
+- Host app (`src/integration/`), catalog, build, E2E: this Lead.
+
+## Slices
+
+1. **Branch, plan, host shell.** Branch and worktree; `integration.html` + `src/integration/app.js` mount `<aero-game>` and the menu built with the game's PlayCanvas (`game.playcanvas`, one engine); themes as `file:` dependencies with release pins; `npm run build:integration`.
+2. **Real content.** A small curated catalog (BeatSaver playlist ids and AeroBeat-authored map-id lists, the same four playlists as today) resolved live from BeatSaver through the game's vendor layer, with BeatSaver covers. Library lists the game's downloaded songs (`libraryView`). No `design/hand-ui` data.
+3. **Play / Test / results.** Flat Play and Test import the chosen map through the game (`importBeatSaverById`) and start the real session; the menu canvas hides while the game runs. `session_changed` to completed or stopped brings the menu back with a result screen. VR uses `playInHostedVr` (one session).
+4. **Settings: theme.** More → Settings → Theme, using `createThemeRegistry` (`aerobeat.menuTheme`) and `createThemeSwitcher`.
+5. **Inputs.** Mouse and touch (runtime); webcam wrists via `menu/webcam` (stopped before gameplay takes the camera, restarted after); VR via the menu's Enter VR, hosted gameplay, Exit VR pill and pause-panel exit.
+6. **Review build + E2E + goldens.** Build into `design/integration/`; `scripts/e2e-integration.mjs` runs flat (mouse and touch), emulated VR (IWER) and fake-webcam journeys on the real build, local and then on the published URL; candidate goldens with a manifest. Publish via `design/publish-review.sh` (Coordinator asks the bsgen Lead).
+7. **Docs.** README section for the integration build; this plan updated per slice.
+
+## Risks
+
+- **Camera ownership.** The menu's webcam wrists and the game's Play both want the camera. Mitigation: the host stops menu CV before starting gameplay and restarts it after; later, share one CV service.
+- **Two canvases flat, one in VR.** Flat, the menu canvas sits over the game's canvas; in VR the game renders inside the menu's app. Hidden canvases must not keep rendering (frame rate on Quest).
+- **Runtime changes in another Lead's area.** Results, settings and item hooks need `src/menu` changes; waiting on the themes Lead could stall slices 3–4. Mitigation: request early, agree a small API, offer a patch for their review.
+- **BeatSaver availability.** Content is live; a failed fetch must show a clear message, not an empty menu. The E2E exercises it for real.
+- **Release-pin checks.** `scripts/release-fingerprint.js` and friend-game checks pin exact sibling commits; new theme pins must be added without loosening existing checks.
+
+## Acceptance
+
+Live rows: `acceptance_tracker` in this Lead's session (keys `shell-build`, `real-content`, `flat-play`, `flat-test`, `results`, `theme-setting`, `input-mouse`, `input-touch`, `input-webcam`, `vr-menu-song`, `vr-exit`, `themes-packages`, `review-e2e`, `goldens`).
+
+## Resume point
+
+Slice 1 started 2026-12-01.
