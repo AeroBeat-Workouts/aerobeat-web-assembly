@@ -17,12 +17,13 @@
 //           the headset to tracked hands (no controllers); 4 both equipment pieces follow the hands;
 //           5 a bare hand punches / swings through a real upcoming note -> hit, score; 6 Exit VR.
 //   boxing  3 Boxing via the mode radio (the map yields a Boxing variant), "Play in VR"; 4 controller
-//           T-pose -> countdown -> playing, the page logs "[aerobeat] VR T-pose calibration: ..." and the
-//           Boxing geometry is cell = span/4, hit plane = 0.875 * (span/2 - 0.18) m; 5 HELD: a glove parked
-//           in a real target through its whole window is a miss (VR Play needs a real punch); 6 REAL
-//           PUNCHES: 3D motions per family (straight forward from the guard, hook sweeping inward from
-//           the side, uppercut rising from below), each through the target to ~0.3 m past the hit plane:
-//           at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
+//           T-pose (a 1.71 m athlete under the 1.6 m headset) -> countdown -> playing, the page logs
+//           "[aerobeat] VR T-pose calibration: ..."; shoulders come from the headset (eyes x 0.818/0.936),
+//           cell = span/4, hit plane = 0.875 * (span/2 - 0.18) m; 5 HELD: a glove parked in a real target
+//           through its whole window is a miss (VR Play needs a real punch); 6 REAL PUNCHES with realistic
+//           kinematics (scripts/vr-boxing-kinematics.js, 4 m/s peak, minimum-jerk): straight from the guard
+//           in line to 95% extension, hook arcing across at shoulder height (elbow 90 deg), uppercut rising
+//           from the chest: at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
 //           (golden), B again leaves VR.
 //   handoff (design/vr-menu-handoff: frutiger-aqua menu + the built game in one document)
 //           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
@@ -57,6 +58,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { athlete as boxingAthlete, tposeGrips as boxingTposeGrips } from './vr-boxing-kinematics.js';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -193,6 +195,8 @@ mkdirSync(path.join(goldensDir, 'candidates'), { recursive: true });
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`); process.exit(1); }
 const iwer = readFileSync(iwerPath, 'utf8');
+// Realistic VR Boxing kinematics (m5ix.16), the same module the node harness and unit tests use, injected as window.__vrBoxing.
+const vrBoxingKinematics = `;window.__vrBoxing = (() => { ${readFileSync(path.resolve(repo, 'scripts/vr-boxing-kinematics.js'), 'utf8').replace(/^export /gmu, '')}; return { athlete, tposeGrips, headPose, guardPoint, punchMotion, bodyToGrip }; })();`;
 
 let server = null;
 let url = urlArg;
@@ -249,7 +253,7 @@ async function openJourney(journey) {
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   const consoleLines = [];
   page.on('console', (m) => { const t = m.text(); consoleLines.push(t); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
-  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrActivation.toString()})();` });
+  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n${vrBoxingKinematics}\n;(${recordXrActivation.toString()})();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
   const shot = async (state) => {
@@ -425,9 +429,21 @@ async function installSwingDriver(game, input = 'controllers') {
         this.watchFrames();
         const p = this.plan; if (!p || !g.xrPresentation) return;
         const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
-        if (p.kind === 'punch' || p.kind === 'held') this.followPath(p, now);
+        if (p.kind === 'kin') this.kinPose(p, now);
+        else if (p.kind === 'punch' || p.kind === 'held') this.followPath(p, now);
         else { const t = Math.max(0, Math.min(1, (now - (p.atMs - p.durationMs / 2)) / p.durationMs)), s = (t - 0.5) * p.lengthCells; this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 60); }
         this.pose(p.hand === 'left' ? 'right' : 'left', p.hand === 'left' ? 3.6 : -0.6, -0.7, 0);
+      },
+      /** Athlete for the realistic Boxing motions: stature from the emulated headset's eye height (eyes = 0.936 H). */
+      athlete() { const head = w.__xrDevice.position; return w.__vrBoxing.athlete(head.y / 0.936); },
+      /** T-pose grips of that athlete (arms level at the shoulders), under the headset. */
+      tposeGrips() { const head = w.__xrDevice.position, t = w.__vrBoxing.tposeGrips(this.athlete()); return [t.left, t.right].map((g) => [head.x + g.position.x, g.position.y, head.z + 0.08 + g.position.z]); },
+      /** A body-frame sample (right, up, forward from the calibrated body centre) -> controller pose in the reference space. */
+      kinPose(p, now) {
+        const c = g.xrPresentation.calibration, sample = p.held ? p.heldSample : p.motion.at(now - p.atMs + p.leadMs), grip = w.__vrBoxing.bodyToGrip(p.athlete, p.hand, sample);
+        const s = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), r = grip.position.x, f = -grip.position.z;
+        const d = w.__xrDevice.controllers[p.hand]; d.position.set(c.bodyCentreM.x + r * co - f * s, grip.position.y, c.bodyCentreM.z - r * s - f * co);
+        const q = mul(yawQ(c.facingYawRad), [grip.orientation.x, grip.orientation.y, grip.orientation.z, grip.orientation.w]); d.quaternion.set(...q);
       },
       /** Flow notes and Boxing punches of the selected variant: [{event, hand, kind}]. */
       targets() {
@@ -447,7 +463,18 @@ async function installSwingDriver(game, input = 'controllers') {
       },
       aim(target, held = false) {
         const e = target.event, b = e.authoredBeat;
-        if (target.kind === 'punch') {
+        if (target.kind === 'punch' && this.input === 'controllers' && w.__vrBoxing) {
+          // Realistic punch (scripts/vr-boxing-kinematics.js): guard -> minimum-jerk stroke at 4 m/s peak
+          // (straight in line to 95% extension, hook arcing across at shoulder height with the elbow at 90 deg,
+          // uppercut rising from the chest) -> retract. It reaches the target on the beat, one XR frame early.
+          const { jx, jy, family } = this.punchTarget(target), c = g.xrPresentation.calibration, a = this.athlete();
+          const tb = { right: (jx - 1.5) * c.cellMetres, up: c.shoulderHeightM + (jy - 1) * c.cellMetres };
+          const motion = w.__vrBoxing.punchMotion(a, family, target.hand, tb, c.hitPlaneDistanceM, 4);
+          const heldSample = { p: { right: tb.right, up: tb.up, forward: c.hitPlaneDistanceM - 0.06 }, thumb: { right: 0, up: 1, forward: 0 } };
+          const leadMs = Math.min(150, this.frameMs);
+          this.plan = { kind: 'kin', held, family, eventId: e.eventId, hand: target.hand, athlete: a, motion, heldSample, atMs: e.centerTimestampMs, leadMs: +leadMs.toFixed(1), strokeMs: Math.round(motion.strokeMs), aimMissM: +motion.aimDistanceM.toFixed(3),
+            from: motion.at(motion.startMs).p, to: motion.aimPoint };
+        } else if (target.kind === 'punch') {
           const { jx, jy, family } = this.punchTarget(target), m = (metres) => metres / g.xrPresentation.calibration.cellMetres, out = target.hand === 'left' ? -1 : 1;
           // Hooks and uppercuts cross the target just in front of the hit plane, so the glove still overlaps the
           // target's depth when it arrives sideways / from below (the target keeps flying toward the athlete).
@@ -742,8 +769,10 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 3b Boxing Play from XR input waits in calibrating with the in-world T-pose prompt`, s.presenting && s.purpose === 'play' && s.input === 'xr' && /^boxing_collider/u.test(s.variant ?? '') && s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify(s));
   await shot('vr-boxing-tpose');
 
-  // 4. Controller T-pose (arms out at 1.4 m, 1.6 m apart) -> countdown -> playing.
-  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  // 4. Controller T-pose of the realistic athlete under the IWER headset (eyes 1.6 m: stature 1.71 m,
+  //    shoulders 1.40 m, grips 1.48 m apart, on the shoulder line 8 cm behind the eyes) -> countdown -> playing.
+  const boxer = boxingAthlete(1.6 / 0.936), tposeAt = boxingTposeGrips(boxer), onLine = (gp) => [gp.position.x, gp.position.y, gp.position.z + 0.08];
+  await grips(onLine(tposeAt.left), onLine(tposeAt.right));
   await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 8000 }).catch(() => {});
   s = await playState();
   must(`${j} 4a T-pose held: countdown`, s.state === 'countdown' || s.state === 'playing', JSON.stringify({ state: s.state, hud: s.hud }));
@@ -753,13 +782,13 @@ async function journeyBoxing(J, captureMenu) {
   s = await playState();
   must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
   const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
-  const expectHitPlane = 0.875 * (1.6 / 2 - 0.18);
-  step(`${j} 4c Boxing geometry from the T-pose: cell = span/4 (0.4 m), hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m, shoulders 1.4 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
+  const expectSpan = 2 * (boxer.halfShoulderM + boxer.reachM), expectHitPlane = 0.875 * (expectSpan / 2 - 0.18), expectShoulder = 1.6 * 0.818 / 0.936;
+  step(`${j} 4c Boxing geometry from the T-pose + headset: shoulders = eyes x 0.818/0.936 = ${expectShoulder.toFixed(3)} m, span ${expectSpan.toFixed(3)} m, cell = span/4, hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m`, Boolean(cal) && Math.abs(cal.armSpanM - expectSpan) < 0.03 && Math.abs(cal.shoulderHeightM - expectShoulder) < 0.01 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
   const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
   console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
   const variantNow = await game.evaluate((g) => g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null);
   must(`${j} 4k VR Play uses the non-knee Boxing variant (controllers cannot strike knee targets)`, variantNow === 'boxing_collider_v1', String(variantNow));
-  must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.4\d\d m, hit plane 0\.5\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
+  must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
   const nextTarget = (minAheadMs, triedIds) => game.evaluate((g, [ahead, tried]) => {
@@ -768,7 +797,7 @@ async function journeyBoxing(J, captureMenu) {
     const pick = targets.find(ok);
     return { now, pick: pick ? { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs, hand: pick.hand, type: pick.event.authoredBeat.type, cell: pick.event.spatialTarget?.targetCell ?? pick.event.authoredBeat?.spatialTarget?.targetCell } : null, remaining: targets.filter((t) => t.event.centerTimestampMs > now).length };
   }, [minAheadMs, triedIds]);
-  const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
+  const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; const b = (p) => [p.right, p.up, p.forward].map((v) => +v.toFixed(3)); if (plan.kind === 'kin') return { plan: { kind: plan.kind, family: plan.family, strokeMs: plan.strokeMs, aimMissM: plan.aimMissM, from: plan.from, to: plan.to }, fromM: b(plan.from), toM: b(plan.held ? plan.heldSample.p : plan.to) }; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
   const tried = [];
   // Diagnostics: the glove anchors the judge saw on each XR frame (song ms), to explain any miss.
   await page.evaluate(() => { const w = /** @type {any} */ (window), g = /** @type {any} */ (document.querySelector('aero-game')); w.__frames = []; let last = null; clearInterval(w.__frameTimer); w.__frameTimer = setInterval(() => { const poses = g.currentEquipmentPoses; if (!poses || poses === last) return; last = poses; w.__frames.push({ t: +(g.graph.audio.getClockSnapshot().positionSeconds * 1000).toFixed(1), a: Object.fromEntries(poses.map((p) => [p.role, [+p.anchor.x.toFixed(3), +p.anchor.y.toFixed(3), +(p.anchor.z ?? 0).toFixed(3)]])) }); if (w.__frames.length > 6000) w.__frames.shift(); }, 2); });
