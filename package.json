@@ -103,7 +103,7 @@
   },
   "dependencies": {
     "@aerobeat/theme-frutiger-aero": "file:../aerobeat-theme-frutiger-aero",
-    "@aerobeat/theme-helvetica-aqua": "file:../aerobeat-theme-helvetica-aqua",
+    "@aerobeat/theme-frutiger-aqua": "file:../aerobeat-theme-frutiger-aqua",
     "@aerobeat/web-audio": "file:../aerobeat-web-audio",
     "@aerobeat/web-content": "file:../aerobeat-web-content",
     "@aerobeat/web-content-authoring": "file:../aerobeat-web-content-authoring",

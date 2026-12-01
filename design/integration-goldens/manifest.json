@@ -1,7 +1,7 @@
 {
   "states": [
     {
-      "state": "home-helvetica-aqua",
+      "state": "home-frutiger-aqua",
       "viewport": "1280x720",
       "build": "b4f4a61+",
       "sources": {
@@ -28,11 +28,18 @@
       "compare": "strict",
       "threshold": 40,
       "masks": [],
-      "what": "Flat home, helvetica-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons",
-      "source": "local-20261201-144134"
+      "what": "Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons",
+      "source": "local-20261201-144134",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "renamed from home-helvetica-aqua: theme helvetica-aqua was renamed frutiger-aqua (package @aerobeat/theme-frutiger-aqua, theme id frutiger-aqua); candidate file renamed, image unchanged"
+        }
+      ]
     },
     {
-      "state": "preview-helvetica-aqua",
+      "state": "preview-frutiger-aqua",
       "viewport": "1280x720",
       "build": "b4f4a61+",
       "sources": {
@@ -60,27 +67,34 @@
       "threshold": 40,
       "masks": [],
       "what": "Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + \"more songs\", Back, Play",
-      "source": "local-20261201-144230"
+      "source": "local-20261201-144230",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "renamed from preview-helvetica-aqua: theme helvetica-aqua was renamed frutiger-aqua (package @aerobeat/theme-frutiger-aqua, theme id frutiger-aqua); candidate file renamed, image unchanged"
+        }
+      ]
     },
     {
       "state": "results-flat",
       "viewport": "1280x720",
-      "build": "b4f4a61+",
+      "build": "25469fb+",
       "sources": {
-        "@aerobeat/web-assembly": "b4f4a61+",
-        "@aerobeat/theme-frutiger-aero": "1c7a972+",
-        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-assembly": "25469fb+",
+        "@aerobeat/theme-frutiger-aero": "89d4242",
+        "@aerobeat/theme-frutiger-aqua": "b49b33f",
         "@aerobeat/web-audio": "c74fcb0",
-        "@aerobeat/web-content": "6de40f9",
-        "@aerobeat/web-content-authoring": "c3aa161",
-        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "58ebd04",
+        "@aerobeat/web-contracts": "1e77182",
         "@aerobeat/web-cv": "c76057d",
-        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-gameplay": "e19f00d",
         "@aerobeat/web-hash": "60de87b",
         "@aerobeat/web-input": "77f52d3",
         "@aerobeat/web-renderer": "77c57d6",
         "@aerobeat/web-style": "c6f11dc",
-        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-ui": "3140101+",
         "@aerobeat/web-vendor-beatsaver": "4c5d08d",
         "@aerobeat/web-vendor-mediapipe": "8514747",
         "@aerobeat/web-video": "eb48431"
@@ -91,10 +105,17 @@
       "threshold": 40,
       "masks": [],
       "what": "Flat results after a Play stopped with the Menu button: song title, \"Stopped\", hits/misses, Play again and Test bubbles",
-      "source": "local-20261201-144230"
+      "source": "local-20261201-203623",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "aerobeat-web-assembly-19v9 refresh after slice 2 and theme pins b49b33f/89d4242: game-test-flat no longer shows the game DOM drawer and transport bar (integrated flat mode hides them, HUD stays); home-frutiger-aero shows frutiger-aero 0.3.0 panel contrast (opaque blue glass panels with a legible edge); results-flat shows playlist results (playlist name, N of M songs, total score) instead of the single-song result (intentional)"
+        }
+      ]
     },
     {
-      "state": "settings-helvetica-aqua",
+      "state": "settings-frutiger-aqua",
       "viewport": "1280x720",
       "build": "b4f4a61+",
       "sources": {
@@ -122,27 +143,34 @@
       "threshold": 40,
       "masks": [],
       "what": "More -> Settings: Theme, current theme, one bubble per theme",
-      "source": "local-20261201-144339"
+      "source": "local-20261201-144339",
+      "history": [
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "renamed from settings-helvetica-aqua: theme helvetica-aqua was renamed frutiger-aqua (package @aerobeat/theme-frutiger-aqua, theme id frutiger-aqua); candidate file renamed, image unchanged"
+        }
+      ]
     },
     {
       "state": "home-frutiger-aero",
       "viewport": "1280x720",
-      "build": "c9404fa+",
+      "build": "25469fb+",
       "sources": {
-        "@aerobeat/web-assembly": "c9404fa+",
-        "@aerobeat/theme-frutiger-aero": "1c7a972",
-        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-assembly": "25469fb+",
+        "@aerobeat/theme-frutiger-aero": "89d4242",
+        "@aerobeat/theme-frutiger-aqua": "b49b33f",
         "@aerobeat/web-audio": "c74fcb0",
-        "@aerobeat/web-content": "6de40f9",
-        "@aerobeat/web-content-authoring": "c3aa161",
-        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "58ebd04",
+        "@aerobeat/web-contracts": "1e77182",
         "@aerobeat/web-cv": "c76057d",
-        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-gameplay": "e19f00d",
         "@aerobeat/web-hash": "60de87b",
         "@aerobeat/web-input": "77f52d3",
         "@aerobeat/web-renderer": "77c57d6",
         "@aerobeat/web-style": "c6f11dc",
-        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-ui": "3140101+",
         "@aerobeat/web-vendor-beatsaver": "4c5d08d",
         "@aerobeat/web-vendor-mediapipe": "8514747",
         "@aerobeat/web-video": "eb48431"
@@ -153,7 +181,7 @@
       "threshold": 40,
       "masks": [],
       "what": "Flat home after switching the theme to frutiger-aero in Settings",
-      "source": "local-20261201-160628",
+      "source": "local-20261201-203623",
       "history": [
         {
           "date": "2026-12-01",
@@ -164,28 +192,33 @@
           "date": "2026-12-01",
           "replacedBuild": "b4f4a61+",
           "change": "Build now consumes frutiger-aero at its release pin 1c7a972 (snapshot), not the themes Lead's uncommitted working tree; recaptured on the pinned theme"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "c9404fa+",
+          "change": "aerobeat-web-assembly-19v9 refresh after slice 2 and theme pins b49b33f/89d4242: game-test-flat no longer shows the game DOM drawer and transport bar (integrated flat mode hides them, HUD stays); home-frutiger-aero shows frutiger-aero 0.3.0 panel contrast (opaque blue glass panels with a legible edge); results-flat shows playlist results (playlist name, N of M songs, total score) instead of the single-song result (intentional)"
         }
       ]
     },
     {
       "state": "game-test-flat",
       "viewport": "1280x720",
-      "build": "d8ade8b",
+      "build": "25469fb+",
       "sources": {
-        "@aerobeat/web-assembly": "d8ade8b",
-        "@aerobeat/theme-frutiger-aero": "1c7a972",
-        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-assembly": "25469fb+",
+        "@aerobeat/theme-frutiger-aero": "89d4242",
+        "@aerobeat/theme-frutiger-aqua": "b49b33f",
         "@aerobeat/web-audio": "c74fcb0",
-        "@aerobeat/web-content": "6de40f9",
-        "@aerobeat/web-content-authoring": "c3aa161",
-        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "58ebd04",
+        "@aerobeat/web-contracts": "1e77182",
         "@aerobeat/web-cv": "c76057d",
-        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-gameplay": "e19f00d",
         "@aerobeat/web-hash": "60de87b",
         "@aerobeat/web-input": "77f52d3",
         "@aerobeat/web-renderer": "77c57d6",
         "@aerobeat/web-style": "c6f11dc",
-        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-ui": "3140101+",
         "@aerobeat/web-vendor-beatsaver": "4c5d08d",
         "@aerobeat/web-vendor-mediapipe": "8514747",
         "@aerobeat/web-video": "eb48431"
@@ -218,12 +251,17 @@
         }
       ],
       "what": "Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button",
-      "source": "public-20261201-163945",
+      "source": "local-20261201-203623",
       "history": [
         {
           "date": "2026-12-01",
           "replacedBuild": "b4f4a61+",
           "change": "Menu button moved to top centre (c9404fa); note mask widened to the whole play area (near notes at the right edge differ by song time on a loaded machine)"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "d8ade8b",
+          "change": "aerobeat-web-assembly-19v9 refresh after slice 2 and theme pins b49b33f/89d4242: game-test-flat no longer shows the game DOM drawer and transport bar (integrated flat mode hides them, HUD stays); home-frutiger-aero shows frutiger-aero 0.3.0 panel contrast (opaque blue glass panels with a legible edge); results-flat shows playlist results (playlist name, N of M songs, total score) instead of the single-song result (intentional)"
         }
       ]
     },
@@ -277,7 +315,7 @@
           "why": "drifting cloud (right)"
         }
       ],
-      "what": "Just after Enter VR on the menu: helvetica-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists",
+      "what": "Just after Enter VR on the menu: frutiger-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists",
       "source": "local-20261201-144712"
     },
     {

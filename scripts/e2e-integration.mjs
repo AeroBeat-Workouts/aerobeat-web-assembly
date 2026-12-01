@@ -122,13 +122,13 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
-  'home-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home, helvetica-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
-  'preview-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
+  'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
+  'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
-  'settings-helvetica-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings: Theme, current theme, one bubble per theme' },
+  'settings-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings: Theme, current theme, one bubble per theme' },
   'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after switching the theme to frutiger-aero in Settings' },
   'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 1080, h: 510, why: 'approaching and near notes at song-dependent positions (the whole play area right of the Test panel)' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
-  'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: helvetica-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
+  'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: frutiger-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
   'vr-results': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Back in the VR menu after "B / Y: menu" on the hosted pause panel: results of the song, same XR session' }
 };
 async function compareImages(browser, actualPng, goldenPng, spec) {
@@ -306,7 +306,7 @@ async function home(J) {
   const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent }; });
   must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error note`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
   await settle(J, 1200);
-  await shot(J, 'home-helvetica-aqua');
+  await shot(J, 'home-frutiger-aqua');
   noErrors(J, '4');
 }
 
@@ -315,7 +315,7 @@ async function flatPlay(J) {
   await press(J, 'rec-1');
   must(`${J.j} 2 mouse click on rec-1 opens its playlist preview`, await waitScreen(J, 'preview', 1), JSON.stringify(await screenOf(J)));
   await settle(J, 900);
-  await shot(J, 'preview-helvetica-aqua');
+  await shot(J, 'preview-frutiger-aqua');
   const map = await J.ev(() => { const p = (/** @type {any} */ (window)).__integration.content.recommended[0]; return { id: p.maps[0].id, song: p.maps[0].songName, playlist: p.name }; });
   await press(J, 'play');
   const run = await waitForRun(J, 'play', `3 Play imports "${map.song}" (${map.id}) from BeatSaver through the game and starts a Play session`);
@@ -373,10 +373,10 @@ async function settingsTheme(J) {
   await press(J, 'bubble-1');   // Settings
   must(`${J.j} 3 the Settings bubble opens Settings`, await waitScreen(J, 'settings'), JSON.stringify(await screenOf(J)));
   await settle(J, 900);
-  await shot(J, 'settings-helvetica-aqua');
+  await shot(J, 'settings-frutiger-aqua');
   const themes = await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id));
   const aero = themes.indexOf('frutiger-aero');
-  must(`${J.j} 3a Settings lists both themes`, aero >= 0 && themes.includes('helvetica-aqua'), JSON.stringify(themes));
+  must(`${J.j} 3a Settings lists both themes`, aero >= 0 && themes.includes('frutiger-aqua'), JSON.stringify(themes));
   await press(J, `bubble-${aero + 1}`);
   const switched = await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration, m = x.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aero' && m.screen.id === 'settings' && !m.moving); }, null, 60000);
   const s1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.menuTheme'), screen: x.menu.screen.id, canvases: document.querySelectorAll('#menu canvas').length, vr: document.querySelectorAll('.aerobeat-vr-button').length, cam: document.querySelectorAll('.aerobeat-camera-button').length }; });
@@ -396,11 +396,11 @@ async function settingsTheme(J) {
   await waitScreen(J, 'more');
   await press(J, 'bubble-1');
   await waitScreen(J, 'settings');
-  const aqua = (await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id))).indexOf('helvetica-aqua');
+  const aqua = (await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id))).indexOf('frutiger-aqua');
   await press(J, `bubble-${aqua + 1}`);
-  const back = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'helvetica-aqua' && !m.moving); }, null, 60000);
+  const back = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aqua' && !m.moving); }, null, 60000);
   const s3 = await J.ev(() => ({ theme: (/** @type {any} */ (window)).__integration.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }));
-  must(`${J.j} 6 switching back to helvetica-aqua works and is remembered`, back && s3.theme === 'helvetica-aqua' && /helvetica-aqua/u.test(s3.stored ?? ''), JSON.stringify(s3));
+  must(`${J.j} 6 switching back to frutiger-aqua works and is remembered`, back && s3.theme === 'frutiger-aqua' && /frutiger-aqua/u.test(s3.stored ?? ''), JSON.stringify(s3));
   noErrors(J, '7');
 }
 

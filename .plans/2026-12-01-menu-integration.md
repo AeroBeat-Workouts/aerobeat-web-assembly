@@ -106,3 +106,4 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - pooled hosted teardown, so a second `playInHostedVr` works in the same session (VR advance, no lag spike).
   - Until it lands, VR advance ends the run after song 1 (results in VR), and flat play still shows the game's own canvas.
 - API-backed playlists: a worker is on it (`src/integration/api-content.js`). The first real daily, "December Kickoff", releases at 00:00 ET on 2026-12-02.
+- Theme rename (2026-12-01): helvetica-aqua is now frutiger-aqua (`@aerobeat/theme-frutiger-aqua`, pin `b49b33f`); frutiger-aero pin `89d4242` (panel contrast 0.3.0). The E2E states are now `*-frutiger-aqua`. Refreshed candidates: game-test-flat (game DOM controls hidden), home-frutiger-aero (0.3.0 panels) and results-flat (playlist results). Full local E2E: 94/94 PASS.

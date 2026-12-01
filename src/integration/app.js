@@ -12,7 +12,7 @@
 // the menu theme (remembered by the themes registry). Inputs: mouse and touch (runtime), webcam
 // wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
 // session through game.playInHostedVr).
-import helveticaAqua from "@aerobeat/theme-helvetica-aqua";
+import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
@@ -47,8 +47,8 @@ await customElements.whenDefined("aero-game");
 /** The game's PlayCanvas: the menu must be built with it so VR is one scene. */
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 
-const registry = createThemeRegistry({ defaultId: helveticaAqua.id });
-registry.register(helveticaAqua);
+const registry = createThemeRegistry({ defaultId: frutigerAqua.id });
+registry.register(frutigerAqua);
 registry.register(frutigerAero);
 
 /** Where the athlete is: the menu, or a run of the game. */
