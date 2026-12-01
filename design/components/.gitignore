@@ -1,0 +1,3 @@
+# Screenshot output: only the per-component sheets (shots/<id>.jpg) are kept in git.
+shots/*
+!shots/*.jpg
