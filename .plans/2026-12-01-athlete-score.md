@@ -133,17 +133,25 @@ converter flattens to one BPM anyway, and off-grid hits on detected sounds).
 mode at start (they're small JSON). A switch at time `T` means: notes from the old chart
 with hit time before `T`, notes from the new chart at or after `T`.
 
-**Choosing `T`.** Candidates are every 8-bar boundary (32 beats, counted from the first
-downbeat; 4-bar for a fast step down). A candidate is usable when, within ±1 beat of it:
-- neither chart has a wall or arc crossing it;
-- the old chart has no note within 250 ms after it, and the new chart no note within
-  250 ms before it (Boxing: 360 ms, its punch spacing rule);
-- the new chart's first notes don't need the same hand within 360 ms of the old chart's
-  last note (Boxing hand alternation).
+**Choosing `T` (revised after slice 0, measured on 20 real songs).** Start at each 8-bar
+boundary (4-bar for a fast early step down). `T` may slide forward to any half beat up to
+8 beats past the boundary. Take the first `T` where:
+- no wall, arc or chain of either chart crosses `T`;
+- the spliced stream (old-chart notes and bombs before `T`, new-chart ones at or after it)
+  has a gap of at least 250 ms across `T` (Boxing: 360 ms);
+- Boxing: the first new punch doesn't use the same hand within 360 ms of the last old one.
 
-If no candidate is usable, the game slides `T` to the nearest whole beat inside the next
-2 bars that is; failing that, it waits for the next boundary. Long walls simply delay the
-switch.
+If none passes, wait for the next boundary. Slice 0 measured this rule: a usable seam
+exists for **95%** of adjacent switches; for 84% of boundaries every possible switch
+has one. The first rule in this plan (empty 250 ms on both sides of an exact downbeat)
+passed only 10%, because these charts usually put a note on the downbeat.
+Evidence: `.plans/evidence/2026-12-01-athlete-score-grid-check.md`.
+
+**Slice 0 result: the grid is shared (20/20 songs).** One BPM, offset 0, no tempo
+changes, and every note, wall and arc sits on one 1/48-beat grid, at the same per-song
+phase in all five charts. Only bomb sweeps are off-grid (2–4 bombs spread inside a beat);
+they are timed objects like notes and the gap rule covers them. Longest wall seen 16
+beats, longest arc 9. Script: `aerobeat-bsgen-service/scripts/grid-check.js` (54cca75).
 
 **Notes in flight.** New-chart notes appear at their normal lead time, so some spawn while
 old-chart notes are still approaching. That is fine as long as the gap rule holds.
