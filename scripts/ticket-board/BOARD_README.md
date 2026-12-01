@@ -10,6 +10,6 @@ Work and known bugs for AeroBeat, mirrored hourly from **Beads** (the source of 
 - **Release candidate** — included in a release candidate being tested.
 - **Done** — shipped in a live release that passed its E2E. Merged or "complete" is not Done.
 
-**Fields:** Release (version), Area, Type (feature/bug), Owner Lead, Bead, Repo.
+**Fields:** Release (version), Area, Ticket type (feature/bug; GitHub reserves "Type"), Owner Lead, Bead, Repo.
 
-Known bugs: filter `Type:bug`. Release Lead lists candidate and released Beads in `aerobeat-web-assembly/scripts/ticket-board/releases.json`.
+Known bugs: filter `"Ticket type":bug`. Release Lead lists candidate and released Beads in `aerobeat-web-assembly/scripts/ticket-board/releases.json`.

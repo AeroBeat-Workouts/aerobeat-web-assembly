@@ -3,34 +3,115 @@
   "project_title": "AeroBeat",
   "project_description": "AeroBeat work and known bugs, mirrored hourly from Beads (source of truth). Done = shipped in a live release that passed its E2E.",
   "mirror_closed_since": "2026-11-17",
-  "skip_types": ["message", "molecule", "gate", "agent", "role", "event"],
+  "skip_types": [
+    "message",
+    "molecule",
+    "gate",
+    "agent",
+    "role",
+    "event"
+  ],
   "create_delay_seconds": 2,
   "max_creates_per_run": 300,
   "labels": [
-    ["bead", "5319e7", "Mirrored from a Bead (Beads are the source of truth)"],
-    ["bug", "d73a4a", "Something isn't working"],
-    ["known-issue", "b60205", "Known bug listed in release notes"]
+    [
+      "bead",
+      "5319e7",
+      "Mirrored from a Bead (Beads are the source of truth)"
+    ],
+    [
+      "bug",
+      "d73a4a",
+      "Something isn't working"
+    ],
+    [
+      "known-issue",
+      "b60205",
+      "Known bug listed in release notes"
+    ]
   ],
-  "managed_labels": ["bead", "bug", "known-issue"],
-  "passthrough_labels": ["known-issue"],
+  "managed_labels": [
+    "bead",
+    "bug",
+    "known-issue"
+  ],
+  "passthrough_labels": [
+    "known-issue"
+  ],
   "fields": {
-    "Release": {"type": "TEXT"},
-    "Area": {"type": "SINGLE_SELECT", "options": ["menu/themes", "VR gameplay", "webcam", "API/bsgen", "playlists", "athlete score", "theme kit", "release", "docs", "gameplay", "engine (Godot)"]},
-    "Type": {"type": "SINGLE_SELECT", "options": ["feature", "bug"]},
-    "Owner Lead": {"type": "TEXT"},
-    "Bead": {"type": "TEXT"},
-    "Repo": {"type": "TEXT"}
+    "Release": {
+      "type": "TEXT"
+    },
+    "Area": {
+      "type": "SINGLE_SELECT",
+      "options": [
+        "menu/themes",
+        "VR gameplay",
+        "webcam",
+        "API/bsgen",
+        "playlists",
+        "athlete score",
+        "theme kit",
+        "release",
+        "docs",
+        "gameplay",
+        "engine (Godot)"
+      ]
+    },
+    "Ticket type": {
+      "type": "SINGLE_SELECT",
+      "options": [
+        "feature",
+        "bug"
+      ]
+    },
+    "Owner Lead": {
+      "type": "TEXT"
+    },
+    "Bead": {
+      "type": "TEXT"
+    },
+    "Repo": {
+      "type": "TEXT"
+    }
   },
   "area_rules": [
-    {"match": "theme kit|theme-kit|theme pipeline|theme template|budget meter", "area": "theme kit"},
-    {"match": "athlete score|adaptive difficulty|devMode|/v1/me", "area": "athlete score"},
-    {"match": "playlist", "area": "playlists"},
-    {"match": "bsgen|beatweaver|generated remix|/v1/|\\bAPI\\b|lambda|cognito", "area": "API/bsgen"},
-    {"match": "\\bVR\\b|Quest|XR |WebXR|headset|controller", "area": "VR gameplay"},
-    {"match": "menu|theme|frutiger|aqua|helvetica|contrast|panel", "area": "menu/themes"},
-    {"match": "webcam|camera|\\bCV\\b|pose|MediaPipe|MoveNet|landmark|T-pose|tracking", "area": "webcam"},
-    {"match": "release|raw 0\\.0|serve |publish|fingerprint|tuple|candidate", "area": "release"},
-    {"match": "\\bdocs?\\b|README|documentation|cold reader", "area": "docs"}
+    {
+      "match": "theme kit|theme-kit|theme pipeline|theme template|budget meter",
+      "area": "theme kit"
+    },
+    {
+      "match": "athlete score|adaptive difficulty|devMode|/v1/me",
+      "area": "athlete score"
+    },
+    {
+      "match": "playlist",
+      "area": "playlists"
+    },
+    {
+      "match": "bsgen|beatweaver|generated remix|/v1/|\\bAPI\\b|lambda|cognito",
+      "area": "API/bsgen"
+    },
+    {
+      "match": "\\bVR\\b|Quest|XR |WebXR|headset|controller",
+      "area": "VR gameplay"
+    },
+    {
+      "match": "menu|theme|frutiger|aqua|helvetica|contrast|panel",
+      "area": "menu/themes"
+    },
+    {
+      "match": "webcam|camera|\\bCV\\b|pose|MediaPipe|MoveNet|landmark|T-pose|tracking",
+      "area": "webcam"
+    },
+    {
+      "match": "release|raw 0\\.0|serve |publish|fingerprint|tuple|candidate",
+      "area": "release"
+    },
+    {
+      "match": "\\bdocs?\\b|README|documentation|cold reader",
+      "area": "docs"
+    }
   ],
   "repo_areas": {
     "aerobeat-docs": "docs",
@@ -53,7 +134,23 @@
     "aerobeat-bsgen-service": "API/bsgen",
     "aerobeat-web-assembly": "gameplay"
   },
-  "godot_repo_prefixes": ["aerobeat-input-", "aerobeat-tool-", "aerobeat-spatial-ui-", "aerobeat-ui-", "aerobeat-template-", "aerobeat-vendor-godot", "aerobeat-vendor-gdgs", "aerobeat-vendor-mediapipe-python", "aerobeat-vendor-modio", "aerobeat-mode-", "aerobeat-environment-", "aerobeat-assembly-community", "aerobeat-gameplay-runner", "aerobeat-content-core", "aerobeat-asset-"],
+  "godot_repo_prefixes": [
+    "aerobeat-input-",
+    "aerobeat-tool-",
+    "aerobeat-spatial-ui-",
+    "aerobeat-ui-",
+    "aerobeat-template-",
+    "aerobeat-vendor-godot",
+    "aerobeat-vendor-gdgs",
+    "aerobeat-vendor-mediapipe-python",
+    "aerobeat-vendor-modio",
+    "aerobeat-mode-",
+    "aerobeat-environment-",
+    "aerobeat-assembly-community",
+    "aerobeat-gameplay-runner",
+    "aerobeat-content-core",
+    "aerobeat-asset-"
+  ],
   "area_leads": {
     "menu/themes": "AeroBeat menu themes",
     "VR gameplay": "AeroBeat VR gameplay",

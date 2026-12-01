@@ -460,7 +460,7 @@ def sync_repo(repo, releases, proj, fields, items, totals):
                 area = area_for(b, repo, by_id)
                 sync_project_item(proj, fields, items, iss["id"], {
                     "Status": col, "Release": ver or "", "Area": area or "",
-                    "Type": want["type"], "Owner Lead": owner_lead(b, area),
+                    "Ticket type": want["type"], "Owner Lead": owner_lead(b, area),
                     "Bead": b["id"], "Repo": repo,
                 }, f"{repo}#{iss['number']}")
 
