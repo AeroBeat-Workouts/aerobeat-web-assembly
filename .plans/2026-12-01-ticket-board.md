@@ -15,7 +15,7 @@ A kanban board on the AeroBeat-Workouts org that shows work in progress and know
 - **Releases:** the Release Lead edits `scripts/ticket-board/releases.json` (`candidates` and `released`, version → Bead ids). The next sync moves cards and sets Release.
 - **Reading Beads:** the local checkout under `~/.dsh/projects/aerobeat/<repo>` when `bd` can read it (also the only place `external_ref` is written). Otherwise a read-only mirror clone in `~/.dsh/projects/aerobeat/.ticket-board/clones/<repo>` refreshed with `bd dolt pull` and never pushed. Many local checkouts are on an old Beads schema that `bd` refuses to read, or have no local DB; the clones avoid migrating them.
 - **Secrets:** titles and descriptions pass through a scrubber (tokens, keys, `password=`-style values, emails, tailnet hosts/IPs, home paths). Private repos keep issues private to the repo.
-- **Schedule:** `scripts/ticket-board/run-hourly.sh` (flock, logs in `.ticket-board/logs`, keeps 48). pico has no cron daemon or systemd user bus, so the Task Lead session's hourly timer runs it.
+- **Schedule:** `scripts/ticket-board/run-hourly.sh` runs `sync.py` from a private worktree at origin/main (`.ticket-board/runner`), under flock, logging to `.ticket-board/logs` (keeps 48). pico has no cron daemon or systemd user bus, so the Task Lead session hourly timer runs it.
 
 ## Tasks
 
