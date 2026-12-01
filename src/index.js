@@ -70,7 +70,8 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
-import { connectAccountCaptureSink, createLocalCaptureSink, createXrCaptureRecorder } from "./xr-capture.js";
+import { createXrCaptureRecorder } from "./xr-capture.js";
+import { createCaptureSink } from "./capture-upload.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -233,8 +234,13 @@ export class AeroGame extends HTMLElement {
     this.playMovementRecordingSessionGeneration = -1;
     /** Capture Data (m5ix.17): the VR run being recorded, and where finished captures go. @type {ReturnType<typeof createXrCaptureRecorder> | null} */
     this.xrCapture = null;
-    /** @type {{kind?:string, upload:(capture:{blob:Blob,meta:unknown,contentType?:string})=>Promise<unknown>}} */
-    this.captureSink = createLocalCaptureSink();
+    /** Signed-in athletes' captures upload in idle time unless they opted out (src/capture-upload.js). */
+    this.captureSink = createCaptureSink({ isBusy: () => this.captureBusy() });
+    /** @type {ReturnType<typeof createXrCaptureRecorder> | null} */
+    this.lastXrCapture = null;
+    this.xrCaptureSessionGeneration = -1;
+    /** @type {number|null} */
+    this.playMovementStartedAtMs = null;
     /** @type {{grips:unknown,hands:unknown}|null} */
     this.xrRawInput = null;
     /** @type {(() => void) | null} */
@@ -2116,7 +2122,7 @@ export class AeroGame extends HTMLElement {
 
   startReadyPlayMovementRecording(graph) {
     try {
-      this.playMovementCameraSurface = graph.video.describeSurface(this.videoElement());
+      this.playMovementCameraSurface = graph.video.describeSurface(this.videoElement()); this.playMovementStartedAtMs = performance.now();
       this.playMovementRecorder = createPlayMovementRecorder({ metadata: {
         capture: buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: graph.gameplay.getSnapshot(), content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() }),
         configuration: this.activeGameplayConfiguration,
@@ -2232,7 +2238,7 @@ export class AeroGame extends HTMLElement {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
-            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) this.endPlayMovementRecording(resultState);
+            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") this.queueWebcamCapture(graph); }
           }
           const equipmentCounts = this.privatePlayEquipmentCounters;
           if (equipmentCounts && equipmentCounts.graph === graph && equipmentCounts.sessionGeneration === this.sessionGeneration && !visualTest && beforeAdvance.purpose === "play" && beforeAdvance.state === "playing" && freshPlayPose) {
@@ -2442,6 +2448,8 @@ export class AeroGame extends HTMLElement {
     this.finishXrCapture();
     this.lastXrCapture = null;
     if (!xrInput && !(purpose === "visual_test" && this.xrPresentation)) return;
+    // Opted-out athletes are not recorded (signed out: recorded for Download Data only, never uploaded).
+    if (this.captureSink.settings.optedOut) return;
     try {
       const content = graph.content.getSnapshot(), variant = content.selectedVariant, lineage = content.lineage ?? null, session = graph.gameplay.getSnapshot().session;
       const recorder = createXrCaptureRecorder({ coordinator: graph.gameplay, onTerminal: () => { if (this.xrCapture === recorder) this.finishXrCapture(); }, header: {
@@ -2455,20 +2463,38 @@ export class AeroGame extends HTMLElement {
     } catch (error) { this.xrCapture = null; console.warn("Capture Data:", error instanceof Error ? error.message : String(error)); }
   }
 
-  /** Stop recording; a finished capture goes to the capture sink (local IndexedDB by default). */
+  /** Stop recording. A finished Play run with judgements is queued for idle upload (signed in, not opted out). */
   finishXrCapture() {
     const recorder = this.xrCapture; if (!recorder) return;
-    recorder.finish(); this.lastXrCapture = recorder;
-    if (recorder.advances === 0) return;
-    void recorder.toBlob().then((blob) => this.captureSink.upload({ blob, meta: recorder.describe(), contentType: "application/vnd.aerobeat.xr-capture+gzip" })).catch((error) => console.warn("Capture Data upload:", error instanceof Error ? error.message : String(error)));
-    this.xrCapture = null;
+    recorder.finish(); this.lastXrCapture = recorder; this.xrCapture = null;
+    const meta = recorder.describe();
+    if (meta.purpose !== "play" || meta.summary.judgements === 0) return;
+    this.captureSink.enqueueWhenIdle(async () => ({ blob: await recorder.toBlob(), meta: { ...meta, input: "vr" } }));
   }
 
-  /** Use another capture sink, e.g. the account API when the signed-in account has the captureData dev flag. */
-  setCaptureSink(sink) { if (!sink || typeof sink.upload !== "function") throw new TypeError("capture_sink_invalid"); this.captureSink = sink; }
+  /** A finished webcam Play run: its movement recording (Download Data format) is queued for idle upload. */
+  queueWebcamCapture(graph) {
+    const recorder = this.playMovementRecorder; if (!recorder || !this.captureSink?.eligible) return;
+    const capture = buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: graph.gameplay.getSnapshot(), content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() });
+    if (capture.summary.totalJudgements === 0) return;
+    const variant = graph.content.getSnapshot().selectedVariant, startedAt = this.playMovementStartedAtMs ?? null;
+    const meta = { capturedAt: capture.capturedAt, purpose: "play", input: "webcam", map: { packageId: capture.song.id, songName: capture.song.name, beatSaverMapId: capture.song.sourceId, beatSaverVersionHash: capture.song.sourceVersionHash, difficulty: capture.song.difficulty, variantId: capture.song.variantId, chartId: capture.song.chartId, rulesetId: capture.song.rulesetId, mode: variant?.mode ?? null }, summary: capture.summary, durationSec: startedAt === null ? null : Math.max(0, (performance.now() - startedAt) / 1000) };
+    // Copy the export into memory: the recorder's temporary files go when the next run starts.
+    this.captureSink.enqueueWhenIdle(async () => { const { file } = await recorder.exportFile(capture); return { blob: new Blob([await file.arrayBuffer()], { type: "application/gzip" }), meta }; });
+  }
 
-  /** Signed in: upload captures to the account API when the account has the captureData dev flag (else keep the local sink). @param {{apiBase:string,getAccessToken:()=>Promise<string|null>|string|null}} options */
-  async useAccountCaptureSink(options) { const sink = await connectAccountCaptureSink(options); if (sink) this.captureSink = sink; return sink !== null; }
+  /** True while a run is in motion: capture uploads and serialization wait. */
+  captureBusy() { const session = this.graph?.gameplay.getSnapshot().session; return Boolean(this.sessionStartRequested && session && ["playing", "countdown", "calibrating"].includes(session.state)); }
+
+  /**
+   * Capture Data account hook for sign-in: `game.setCaptureAccount({ apiBase, getAccessToken })` after
+   * sign-in (null after sign-out). Reads GET /v1/me (capture: true|false) and resends queued uploads.
+   * @param {{apiBase:string,getAccessToken:()=>Promise<string|null>|string|null}|null} account
+   */
+  setCaptureAccount(account) { return this.captureSink.setAccount(account); }
+
+  /** Account-settings toggle: `{ optedOut, setOptedOut(bool) }` (persists locally; PUT /v1/me/prefs when signed in). */
+  get captureSettings() { return this.captureSink.settings; }
 
   /** The current (or last finished) VR capture as a gzip Blob, or null. */
   async xrCaptureBlob() { const recorder = this.xrCapture ?? this.lastXrCapture ?? null; return recorder ? recorder.toBlob() : null; }

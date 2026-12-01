@@ -87,18 +87,42 @@ test("a changed controller pose is reported as a divergence", async () => {
   assert.ok(report.firstDivergence !== null || report.events.some((e) => !e.identical));
 });
 
-test("account sink: create, presigned PUT, complete; failures stay pending for retry", async () => {
-  const { createAccountCaptureSink } = await import("../src/xr-capture.js");
-  /** @type {Map<string, {blob:Blob,meta:unknown}>} */ const saved = new Map(); let n = 0;
-  const pending = { upload: async (c) => { const id = `p${n++}`; saved.set(id, c); return { id }; }, list: async () => [...saved].map(([id, v]) => ({ id, ...v })), remove: async (id) => { saved.delete(id); } };
-  const calls = []; let failPut = true;
-  const fetchImpl = /** @type {typeof fetch} */ (async (url, init) => { calls.push(`${init?.method ?? "GET"} ${url}`); if (String(url).endsWith("/v1/captures")) return new Response(JSON.stringify({ captureId: "c1", uploadUrl: "https://s3.example/put", expiresIn: 900 }), { status: 201 }); if (String(url).startsWith("https://s3")) return new Response(null, { status: failPut ? 500 : 200 }); return new Response(JSON.stringify({ ok: true }), { status: 200 }); });
-  const sink = createAccountCaptureSink({ apiBase: "https://api.example/", getAccessToken: () => "tok", fetchImpl, pending });
-  const meta = { inputKind: "xr", purpose: "play", map: { beatSaverMapId: "1dcf4", difficulty: "Easy", mode: "boxing" }, durationSec: 60 };
-  await assert.rejects(sink.upload({ blob: new Blob([new Uint8Array(100)]), meta }), /capture_put_failed:500/);
-  assert.equal(saved.size, 1, "a failed upload stays pending");
-  failPut = false;
-  assert.equal(await sink.retryPending(), 1);
-  assert.equal(saved.size, 0);
-  assert.deepEqual(calls.slice(-3), ["POST https://api.example/v1/captures", "PUT https://s3.example/put", "POST https://api.example/v1/captures/c1/complete"]);
+test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/complete, opt-out via PUT /v1/me/prefs", async () => {
+  const { createCaptureSink } = await import("../src/capture-upload.js");
+  /** @type {Map<number, any>} */ const saved = new Map(); let n = 0;
+  const queue = { add: async (c) => { saved.set(n++, c); }, list: async () => [...saved].map(([id, v]) => ({ id, ...v })), remove: async (id) => { saved.delete(id); }, clear: async () => { saved.clear(); } };
+  const calls = []; let failPut = true, capture = true; const store = new Map();
+  const fetchImpl = /** @type {typeof fetch} */ (async (url, init) => {
+    calls.push(`${init?.method ?? "GET"} ${url}${init?.body && typeof init.body === "string" && init.body !== "{}" ? ` ${init.body}` : ""}`);
+    if (String(url).endsWith("/v1/me")) return new Response(JSON.stringify({ capture }), { status: 200 });
+    if (String(url).endsWith("/v1/me/prefs")) { capture = !JSON.parse(String(init?.body)).captureOptOut; return new Response("{}", { status: 200 }); }
+    if (String(url).endsWith("/v1/captures")) return capture ? new Response(JSON.stringify({ captureId: "c1", uploadUrl: "https://s3.example/put", expiresIn: 3600, maxBytes: 10485760 }), { status: 201 }) : new Response("{}", { status: 403 });
+    if (String(url).startsWith("https://s3")) return new Response(null, { status: failPut ? 500 : 200 });
+    return new Response(JSON.stringify({ ok: true }), { status: 201 });
+  });
+  let busy = false;
+  const sink = createCaptureSink({ isBusy: () => busy, queue, fetchImpl, storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } }, schedule: (fn) => fn() });
+  const meta = { input: "vr", purpose: "play", map: { beatSaverMapId: "1dcf4", difficulty: "Easy", mode: "boxing" }, durationSec: 60 };
+  const produce = async () => ({ blob: new Blob([new Uint8Array(100)]), meta });
+  sink.enqueueWhenIdle(produce); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(saved.size, 0, "signed out: nothing is queued");
+  assert.equal(await sink.setAccount({ apiBase: "https://api.example/", getAccessToken: () => "tok" }), true, "capture:true -> eligible");
+  busy = true; sink.enqueueWhenIdle(produce); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(saved.size, 0, "nothing is serialized while a run is in motion");
+  busy = false; sink.enqueueWhenIdle(produce); await new Promise((r) => setTimeout(r, 20));
+  assert.equal(saved.size, 1, "a failed PUT stays queued");
+  failPut = false; await sink.flush();
+  assert.equal(saved.size, 0, "uploaded and removed");
+  assert.ok(calls.includes("PUT https://s3.example/put"));
+  assert.ok(calls.some((c) => c.startsWith("POST https://api.example/v1/captures/c1/complete") && c.includes('"map":"beatsaver:1dcf4"') && c.includes('"input":"vr"')));
+  await sink.settings.setOptedOut(true);
+  assert.equal(sink.settings.optedOut, true); assert.equal(store.get("aerobeat.captureOptOut"), "true");
+  assert.ok(calls.includes('PUT https://api.example/v1/me/prefs {"captureOptOut":true}'));
+  assert.equal(sink.eligible, false);
+  await sink.settings.setOptedOut(false);
+  assert.equal(sink.eligible, true);
+  assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), true);
+  capture = false;
+  assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), false, "capture:false (opted out on another device) -> not eligible");
+  assert.equal(sink.settings.optedOut, true);
 });

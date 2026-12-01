@@ -873,7 +873,22 @@ async function journeyBoxing(J, captureMenu) {
 // ---------- journey: Capture Data (m5ix.17): record a VR Play run, download it, replay it offline ----------
 async function journeyCapture(J, captureMenu) {
   const { page, game, sleep, j } = J;
+  // Signed-in athlete, account API stand-in (the real one is bsgen's; this checks the game's client):
+  // GET /v1/me {capture:true}, POST /v1/captures, presigned PUT, POST .../complete, PUT /v1/me/prefs.
+  const api = { calls: [], uploaded: null, complete: null };
+  await page.route('https://capture-api.test/**', async (route) => {
+    const req = route.request(), u = new URL(req.url()); api.calls.push(`${req.method()} ${u.pathname}`);
+    if (u.pathname === '/v1/me') return route.fulfill({ json: { capture: true } });
+    if (u.pathname === '/v1/me/prefs') return route.fulfill({ json: {} });
+    if (u.pathname === '/v1/captures') return route.fulfill({ status: 201, json: { captureId: 'cap-1', uploadUrl: 'https://capture-api.test/s3/cap-1', expiresIn: 3600, maxBytes: 10485760 } });
+    if (u.pathname === '/s3/cap-1') { api.uploaded = req.postDataBuffer(); return route.fulfill({ status: 200, body: '' }); }
+    if (u.pathname.endsWith('/complete')) { api.complete = req.postDataJSON(); return route.fulfill({ status: 201, json: {} }); }
+    return route.fulfill({ status: 404, body: '' });
+  });
   const { mode } = await openAndImport(J, captureMenu, true);
+  const signedIn = await game.evaluate((g) => g.setCaptureAccount({ apiBase: 'https://capture-api.test', getAccessToken: () => 'athlete-token' }));
+  const settings = await game.evaluate((g) => ({ optedOut: g.captureSettings.optedOut, setter: typeof g.captureSettings.setOptedOut }));
+  must(`${j} 2g signed in: GET /v1/me capture:true makes the athlete eligible; game.captureSettings exposed`, signedIn === true && settings.optedOut === false && settings.setter === 'function' && api.calls.includes('GET /v1/me'), JSON.stringify({ signedIn, settings, calls: api.calls }));
   const state = () => game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state ?? null, presenting: g.graph.renderer.describe().xr.presenting, capturing: Boolean(g.xrCapture), xrFrames: g.xrCapture?.xrFrames ?? 0, advances: g.xrCapture?.advances ?? 0 }));
   const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
   const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
@@ -920,6 +935,9 @@ async function journeyCapture(J, captureMenu) {
   s = await state();
   must(`${j} 6 B pauses, B leaves VR; the capture holds every XR frame and judge advance`, !s.presenting && s.state === 'paused_manual' && s.xrFrames > 100 && s.advances > 100, JSON.stringify(s));
   live = await judged();
+  const queuedWhilePaused = await game.evaluate(async (g) => (await g.captureSink.pending()).length);
+  // 6b. The run was left paused (not finished): nothing is uploaded for an unfinished run.
+  step(`${j} 6b an unfinished (paused) run is not uploaded`, queuedWhilePaused === 0 && !api.calls.includes('POST /v1/captures'), JSON.stringify({ queuedWhilePaused, calls: api.calls }));
   // 7. Menu -> Download Data saves the VR capture.
   const menuButton = game.locator('[data-role="menu-button"]');
   if ((await menuButton.getAttribute('data-menu-state')) !== 'open') await menuButton.click();
@@ -938,6 +956,16 @@ async function journeyCapture(J, captureMenu) {
   const json = JSON.parse(execFileSync(process.execPath, [path.join(repo, 'scripts/replay-vr-capture.mjs'), savedPath, '--json'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).toString() || '{}');
   const sameAsPage = json.events?.length === live.judgements.length && json.events.every((e, i) => e.eventId === live.judgements[i].eventId && e.replayed?.result === live.judgements[i].result);
   must(`${j} 8 offline replay reproduces the run exactly (every judgement, score, state)`, code === 0 && /REPLAY IDENTICAL/u.test(out) && json.identical === true && sameAsPage, `exit ${code}; ${json.events?.length} judgements vs page ${live.judgements.length}; page score ${live.score}; checks ${JSON.stringify(json.checks)}`);
+  // 9. End the run (the public stop: the session completes, as at the song's end): the capture is queued and
+  //    uploaded in idle time.
+  await game.evaluate((g) => g.stop());
+  const finished = await game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session.state, summary: g.lastXrCapture?.describe().summary ?? null }));
+  const t0 = Date.now(); while (!api.complete && Date.now() - t0 < 20000) await sleep(250);
+  must(`${j} 9 idle upload: POST /v1/captures, PUT the capture bytes, POST complete {map, mode, input, durationSec, bytes}`, api.uploaded !== null && api.uploaded.length > 1000 && api.uploaded[0] === 0x1f && api.complete?.map === `beatsaver:${mapId}` && api.complete?.input === 'vr' && api.complete?.bytes === api.uploaded.length && ['flow', 'boxing'].includes(api.complete?.mode), JSON.stringify({ calls: api.calls, bytes: api.uploaded?.length ?? null, complete: api.complete, finished }));
+  // 10. Account-settings toggle: opting out persists locally and PUTs /v1/me/prefs.
+  const optOut = await game.evaluate(async (g) => { await g.captureSettings.setOptedOut(true); return { optedOut: g.captureSettings.optedOut, stored: localStorage.getItem('aerobeat.captureOptOut'), eligible: g.captureSink.eligible }; });
+  must(`${j} 10 captureSettings.setOptedOut(true): PUT /v1/me/prefs, persisted, no longer eligible`, optOut.optedOut && optOut.stored === 'true' && !optOut.eligible && api.calls.includes('PUT /v1/me/prefs'), JSON.stringify(optOut));
+  await game.evaluate((g) => g.captureSettings.setOptedOut(false));
 }
 
 // ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------

@@ -583,3 +583,17 @@ Derrick asked for each run's motion to be recorded so a real miss can be reprodu
 - Wiring sign-in so the account sink is used (needs the Cognito sign-in in the game).
 - Ghost mode (render a capture's gloves/sabers alongside a live run) is the next consumer.
 - The bsgen design asks for float32 frames; this format keeps float64 so replay is bit-exact. At 36 KiB per 44 s it fits the 10 MB limit for songs of well over an hour.
+
+### Capture Data for all signed-in athletes, with opt-out (2026-12-01, Derrick's scope change)
+
+Capture Data is no longer a developer flag. Every signed-in athlete's finished runs are uploaded unless they opt out.
+
+- **Gate.** Signed in, and `GET /v1/me` returns `capture: true` (the API's default unless opted out), and not opted out locally. Opted-out athletes are not recorded in VR at all.
+- **What uploads.** A finished Play run with judgements: VR runs as the `.abxc.gz` capture (`input: "vr"`); webcam runs as their existing movement recording (the Download Data `.jsonl.gz` format, `input: "webcam"`). A paused or abandoned run is not uploaded.
+- **When.** Never on the hot path. Serializing the capture and uploading both wait for idle time (`requestIdleCallback`) and for no run in motion. Queued captures live in IndexedDB (`aerobeat-capture-queue-v1`, at most 20) until `complete` succeeds; failures back off (30 s, doubling to 30 min) and the queue is retried on the next sign-in or launch.
+- **API (bsgen, live).** `POST /v1/captures` → `{captureId, uploadUrl, expiresIn, maxBytes}` (403 when opted out: the queue is dropped); `PUT uploadUrl` with the gzip bytes; `POST /v1/captures/:id/complete {map: "beatsaver:<id lowercase>", mode, input, durationSec, bytes, difficulty?}` (idempotent).
+- **Element API** (`<aero-game>`, `src/capture-upload.js`):
+  - `game.setCaptureAccount({ apiBase, getAccessToken })` after sign-in; `null` after sign-out.
+  - `game.captureSettings.optedOut` (boolean) and `await game.captureSettings.setOptedOut(bool)`: persists in `localStorage["aerobeat.captureOptOut"]` and, when signed in, sends `PUT /v1/me/prefs {captureOptOut}`. Opting out drops queued uploads. The integration Lead wires the account-settings toggle and the sign-in call.
+- **Verification.** Unit `test/xr-capture.test.js` (gate, idle queue, retry, opt-out). E2E `--journey=capture` 18/18 with a stand-in account API (Playwright route; the real API is bsgen's): signed-in eligibility, no upload for a paused run, Download Data, offline replay identical (25/25), stop → idle upload (create, PUT 43 KB, complete with the right map/mode/input/bytes), opt-out via `PUT /v1/me/prefs`. `--journey=play` 30/30 (no regression).
+
