@@ -4,7 +4,12 @@
 // swinging; CPU is throttled (default 4x) to approximate a mobile CPU. Per XR frame it records the
 // total callback-to-callback time and the time spent in gameplay.advance, renderGameplay,
 // renderRuntimePresentation, the XR HUD and the PlayCanvas render, then prints p50/p95/p99.
-//   node scripts/perf-vr.mjs [--throttle=4] [--nps=8] [--seconds=12] [--budget-p95-ms=N]
+// --mode=boxing plays a dense Boxing chart instead (straights, hooks, uppercuts, guards, walls).
+// Spawn hitch: frames within 3 frames of a target's first appearance are "spawn windows"; their
+// max/p99 frame time is reported, plus entities/materials/shader links created after song start
+// (spawning should allocate nothing once the renderer has prewarmed its pools).
+// JS heap (CDP Performance.getMetrics, after a forced GC) is reported at song start and after the run.
+//   node scripts/perf-vr.mjs [--mode=flow|boxing] [--throttle=4] [--nps=8] [--seconds=12] [--budget-p95-ms=N] [--budget-spawn-max-ms=N]
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -12,7 +17,9 @@ import { chromium } from 'playwright';
 import { createServer as createViteServer } from 'vite';
 
 const arg = (name, fallback) => { const hit = process.argv.find((a) => a.startsWith(`--${name}=`)); return hit ? Number(hit.split('=')[1]) : fallback; };
-const throttle = arg('throttle', 4), nps = arg('nps', 8), seconds = arg('seconds', 12), budget = arg('budget-p95-ms', NaN);
+const throttle = arg('throttle', 4), nps = arg('nps', 8), seconds = arg('seconds', 12), budget = arg('budget-p95-ms', NaN), spawnBudget = arg('budget-spawn-max-ms', NaN);
+const mode = process.argv.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'flow';
+assert(mode === 'flow' || mode === 'boxing', '--mode must be flow or boxing');
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve('../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 assert(existsSync(iwerPath), 'IWER not found');
 const iwer = readFileSync(iwerPath, 'utf8');
@@ -26,26 +33,62 @@ try {
   await page.addInitScript({ content: iwer + ';(()=>{const d=new IWER.XRDevice(IWER.metaQuest3);d.installRuntime({forceInstall:true});window.__xrDevice=d;})();' });
   await page.goto(url, { waitUntil: 'networkidle' });
   const game = page.locator('aero-game'); await game.waitFor();
-  await game.evaluate(async (element, { nps, seconds }) => {
+  await game.evaluate(async (element, { nps, seconds, mode }) => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
-    const dirs = ['down', 'up', 'left', 'right'], events = [];
-    for (let i = 0; i < nps * (seconds + 4); i++) events.push({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: `n${i}`, centerTimestampMs: 2000 + i * 1000 / nps, sourceEventIds: [`p${i}`], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: [4, 5, 6, 7, 1, 2, 9, 10][i % 8], direction: dirs[i % 4], requiresDirection: true } });
-    const harness = await installScoredPlayHarness(element, { events, mode: 'flow', songDurationMs: (seconds + 8) * 1000 });
+    const dirs = ['down', 'up', 'left', 'right'], events = [], count = nps * (seconds + 4), at = (i) => 2000 + i * 1000 / nps;
+    if (mode === 'flow') for (let i = 0; i < count; i++) events.push({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: `n${i}`, centerTimestampMs: at(i), sourceEventIds: [`p${i}`], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: [4, 5, 6, 7, 1, 2, 9, 10][i % 8], direction: dirs[i % 4], requiresDirection: true } });
+    else {
+      // Dense Boxing: every punch family on both hands across the grid, a guard every 16th beat and a
+      // full-height weave wall every 24th (flattened obstacle shape as in the 0.0.58 vignette check).
+      const punches = ['straight_left', 'straight_right', 'hook_left', 'hook_right', 'uppercut_left', 'uppercut_right'], leftCells = [5, 4, 1, 8, 9], rightCells = [6, 7, 2, 11, 10];
+      for (let i = 0; i < count; i++) {
+        const id = `b${i}`, base = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: id, centerTimestampMs: at(i), sourceEventIds: [`p${i}`] };
+        if (i % 24 === 23) { const gridMask = [0, 1, 4, 5, 8, 9]; events.push({ ...base, intervalStartTimestampMs: at(i), intervalEndTimestampMs: at(i) + 300, type: 'weave_right', sourceGeometry: { schema: 'aerobeat/obstacle_source_geometry', version: 1, coordinateSpace: 'beatsaber_v2_legacy_obstacle', kind: 'v2_type_1', x: 0, y: 0, width: 1, height: 3 }, gameplayGeometry: { schema: 'aerobeat/obstacle_gameplay_geometry', version: 1, coordinateSpace: 'aerobeat_top_left_grid', x: 0, y: 0, width: 2, height: 3 }, gridMask, blockedCells: [...gridMask], checkpoint: { kind: 'instantaneous', freshnessMs: 150, timingWindowMs: 180, noseSafeCells: [2, 3, 6, 7, 10, 11] } }); continue; }
+        if (i % 16 === 15) { events.push({ ...base, authoredBeat: { type: 'guard', guardTarget: { leftCell: 5, rightCell: 6 } } }); continue; }
+        const type = punches[i % punches.length], left = type.endsWith('left');
+        events.push({ ...base, authoredBeat: { type, spatialTarget: { targetCell: (left ? leftCells : rightCells)[Math.floor(i / 6) % 5], acceptedSubcells: [], sourceCell: -1 } } });
+      }
+    }
+    const harness = await installScoredPlayHarness(element, { events, mode, songDurationMs: (seconds + 8) * 1000 });
     await harness.waitForAssets(); await harness.selectChart();
+    // Fixture content has no spawn-timing reader; without the native spawn-distance override no
+    // target is ever staged (the pre-boxing version of this tool measured an empty track).
+    await harness.setSetup({ spawnDistanceOverrideEnabled: true, spawnDistanceOverrideWorldUnits: 20 });
     await element.startSession('visual_test', { requireDownloaded: false });
     element.setMenuOpen(false, { freshSession: true }); await element.menuPauseTail;
+    if (element.lastError) throw new Error(`session start failed: ${element.lastError.message}`);
     window.__vr = { element };
-  }, { nps, seconds });
+  }, { nps, seconds, mode });
   await page.waitForFunction(() => window.__vr.element.graph.renderer.isXrAvailable(), null, { timeout: 8000 });
   await game.locator('[data-role="vr-button"]').click();
   await page.waitForFunction(() => window.__vr.element.graph.renderer.describe().xr.presenting, null, { timeout: 10000 });
   const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const heapMetrics = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); const m = Object.fromEntries(metrics.map((x) => [x.name, x.value])); return { jsHeapUsedMB: +(m.JSHeapUsedSize / 1e6).toFixed(1), jsHeapTotalMB: +(m.JSHeapTotalSize / 1e6).toFixed(1), nodes: m.Nodes }; };
+  await cdp.send('HeapProfiler.collectGarbage'); const heapBefore = await heapMetrics();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await game.evaluate((element) => {
-    const s = { frames: [], display: [], advance: [], render: [], runtime: [], hud: [], pc: [], draws: [] }; window.__perf = s;
+    const s = { frames: [], display: [], advance: [], render: [], runtime: [], hud: [], pc: [], draws: [], spawnFrame: [], seen: new Set(), alloc: { entitiesBuilt: 0, materialsCloned: 0, materialsMade: 0, feedbackGlyphs: 0, textures: 0 } }; window.__perf = s;
     const wrap = (obj, key, bucket) => { const f = obj[key].bind(obj); obj[key] = (...a) => { const t = performance.now(); try { return f(...a); } finally { s[bucket].at(-1).v += performance.now() - t; } }; };
     const r = element.graph.renderer, app = r.app; let last = null;
-    app.xr.on('update', () => { const now = performance.now(); if (last !== null) s.frames.push(now - last); last = now; for (const k of ['display', 'advance', 'render', 'runtime', 'hud', 'pc']) s[k].push({ v: 0 }); s.draws.push(app.stats.drawCalls?.total ?? app.stats.drawCalls ?? 0); });
+    app.xr.on('update', () => { const now = performance.now(); if (last !== null) s.frames.push(now - last); last = now; for (const k of ['display', 'advance', 'render', 'runtime', 'hud', 'pc']) s[k].push({ v: 0 }); s.draws.push(app.stats.drawCalls?.total ?? app.stats.drawCalls ?? 0); s.spawnFrame.push(false); });
+    // Spawn detection: a target (icon/obstacle) id first rendered in this frame marks it as a spawn frame.
+    const render = r.renderGameplayScene.bind(r);
+    r.renderGameplayScene = (...a) => { const out = render(...a); for (const o of r.lastModel?.objects ?? []) if ((o.kind === 'icon' || o.kind === 'obstacle') && o.targetId && !s.seen.has(o.targetId)) { s.seen.add(o.targetId); if (s.spawnFrame.length) s.spawnFrame[s.spawnFrame.length - 1] = o.kind; } return out; };
+    // Allocation counters: anything these record after song start is per-spawn allocation.
+    const count = (key, bucket) => { const f = r[key].bind(r); r[key] = (...a) => { s.alloc[bucket]++; return f(...a); }; };
+    count('cloneAssetMaterials', 'entitiesBuilt'); count('makeMaterial', 'materialsMade'); count('createFeedbackGlyph', 'feedbackGlyphs');
+    const clone = r.cloneAssetMaterials; r.cloneAssetMaterials = (entity) => { s.alloc.materialsCloned += entity.findComponents?.('render')?.reduce((n, c) => n + (c.meshInstances?.length ?? 0), 0) ?? 0; return clone(entity); };
+    const tex = r.feedbackTextureFor.bind(r); r.feedbackTextureFor = (text) => { const had = r.feedbackTextures.has(text); const t = tex(text); if (!had) s.alloc.textures++; return t; };
+    // Per-frame PlayCanvas work: material.update() calls and shader-variant (re)builds.
+    const stdProto = Object.getPrototypeOf(r.shadowFloorEntity.render.material); s.builtPerFrame = []; s.matUpdates = []; s.variantBuilds = []; s.linksPerFrame = [];
+    s.ms = { variant: [], acquire: [], update: [] };
+    const timed = (obj, key, bucket, counter) => { const f = obj[key]; obj[key] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { if (s.ms[bucket].length) s.ms[bucket][s.ms[bucket].length - 1] += performance.now() - t; if (counter && counter.length) counter[counter.length - 1]++; } }; };
+    timed(stdProto, 'update', 'update', s.matUpdates); timed(stdProto, 'getShaderVariant', 'variant', s.variantBuilds);
+    for (const key of ['acquireAssetEntity', 'acquireAftermathAssetEntity', 'acquireFeedbackEntity', 'acquireColliderOverlayEntity', 'stageBoxingColliderWire']) timed(r, key, 'acquire', null);
+    app.xr.on('update', () => { s.builtPerFrame.push(s.alloc.entitiesBuilt + s.alloc.feedbackGlyphs + s.alloc.materialsMade); s.matUpdates.push(0); s.variantBuilds.push(0); for (const k in s.ms) s.ms[k].push(0); s.linksPerFrame.push(app.graphicsDevice._shaderStats.linked); });
+    const nodes = () => { let n = 0; const walk = (e) => { n++; for (const c of e.children) walk(c); }; walk(app.root); return n; };
+    s.start = { nodes: nodes(), shaders: { ...app.graphicsDevice._shaderStats }, shaderCount: app.graphicsDevice.shaders.length }; s.nodes = nodes;
     wrap(element, 'runDisplayFrame', 'display'); wrap(element, 'renderGameplay', 'render'); wrap(element, 'renderRuntimePresentation', 'runtime'); wrap(element, 'syncXrHud', 'hud');
     let t0 = 0; app.on('framerender', () => { t0 = performance.now(); }); app.on('frameend', () => { if (s.pc.length) s.pc.at(-1).v += performance.now() - t0; });
   });
@@ -68,6 +111,8 @@ try {
     const shares = { judgeAdvance: inclusive((f) => f.functionName === 'advance' && f.url.endsWith('session-coordinator.js')), renderGameplay: inclusive((f) => f.functionName === 'renderGameplay'), playcanvasRender: inclusive((f) => f.functionName === 'render' && f.url.includes('playcanvas')), idle: inclusive((f) => f.functionName === '(idle)') };
     const under = new Map(); profile.samples.forEach((id, i) => { let inAdv = false; for (let p = id; p; p = parent.get(p)) { const f = byId.get(p).callFrame; if (f.functionName === 'advance' && f.url.endsWith('session-coordinator.js')) { inAdv = true; break; } } if (!inAdv) return; const seen = new Set(); for (let p = id; p; p = parent.get(p)) { const f = byId.get(p).callFrame; const k = `${f.functionName}:${f.url.split('/').pop()}:${f.lineNumber + 1}`; if (seen.has(k)) continue; seen.add(k); under.set(k, (under.get(k) ?? 0) + (dt[i] ?? 0)); if (f.functionName === 'advance') break; } });
     console.log('INCLUSIVE UNDER ADVANCE'); for (const [k, v] of [...under].sort((a, b) => b[1] - a[1]).slice(0, 22)) console.log(`${(100 * v / total).toFixed(1)}%  ${k}`);
+    const spawnShares = Object.fromEntries(['acquireAssetEntity', 'acquireAftermathAssetEntity', 'instantiateRenderEntity', 'cloneAssetMaterials', 'acquireFeedbackEntity', 'feedbackTextureFor', 'applyAssetAppearance', 'updateSceneObjects', 'getShaderVariant', 'updatePassShader', 'buildGameplaySceneModel', 'renderGameplayScene', 'collectGarbage', '(garbage collector)'].map((name) => [name, inclusive((f) => f.functionName === name)]));
+    console.log('SPAWN SHARES', JSON.stringify(spawnShares));
     console.log('CPU SHARES', JSON.stringify(shares)); globalThis.__shares = shares;
     console.log('TOP SELF TIME'); for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`${(100 * v / total).toFixed(1)}%  ${k}`);
   }
@@ -78,11 +123,25 @@ try {
     for (const k of ['display', 'advance', 'render', 'runtime', 'hud', 'pc']) out[k] = pct(s[k].map((e) => e.v));
     out.advanceAndInput = pct(s.display.map((e, i) => Math.max(0, e.v - s.render[i].v - s.runtime[i].v))); out.drawCalls = pct(s.draws); out.judgements = element.graph.gameplay.getJudgements().length; out.heapMB = +(performance.memory?.usedJSHeapSize / 1e6 || 0).toFixed(1);
     out.xrFramebuffer = [element.graph.renderer.app.graphicsDevice.width, element.graph.renderer.app.graphicsDevice.height];
+    // The game's XR listener runs before the probe's, so a spawn staged in XR frame N marks spawnFrame[N-2]
+    // while that frame's staging + PlayCanvas render lands in frames[N-1]; the window covers it and the next frame.
+    const spawnIdx = new Set(); s.spawnFrame.forEach((spawn, i) => { if (spawn) for (let k = i; k <= i + 2; k++) if (k < s.frames.length) spawnIdx.add(k); });
+    const spawnFrames = [...spawnIdx].map((i) => s.frames[i]), other = s.frames.filter((_, i) => !spawnIdx.has(i));
+    const r0 = element.graph.renderer, app = r0.app, sh = app.graphicsDevice._shaderStats;
+    out.spawn = { targetsSeen: s.seen.size, spawnFrameCount: s.spawnFrame.filter(Boolean).length, windowFrames: spawnFrames.length, max: spawnFrames.length ? +Math.max(...spawnFrames).toFixed(2) : null, ...pct(spawnFrames), nonSpawn: { max: other.length ? +Math.max(...other).toFixed(2) : null, ...pct(other) } };
+    out.spawn.worst = [...spawnIdx].sort((a, b) => s.frames[b] - s.frames[a]).slice(0, 5).map((i) => ({ frame: i, ms: +s.frames[i].toFixed(1), spawned: s.spawnFrame[i - 1] || s.spawnFrame[i] || s.spawnFrame[i - 2], matUpdates: s.matUpdates[i + 1], variantBuilds: s.variantBuilds[i + 1], links: (s.linksPerFrame[i + 2] ?? sh.linked) - s.linksPerFrame[i + 1], built: (s.builtPerFrame[i + 2] ?? 0) - s.builtPerFrame[i + 1], variantMs: +(s.ms.variant[i + 1] ?? 0).toFixed(1), acquireMs: +(s.ms.acquire[i + 1] ?? 0).toFixed(1), updateMs: +(s.ms.update[i + 1] ?? 0).toFixed(1) }));
+    const avg = (a) => +(a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(1);
+    out.perFrame = { variantMs: avg(s.ms.variant), acquireMs: avg(s.ms.acquire), acquireMsMax: +Math.max(...s.ms.acquire).toFixed(1), variantMsMax: +Math.max(...s.ms.variant).toFixed(1), matUpdates: avg(s.matUpdates), variantBuilds: avg(s.variantBuilds), matUpdatesMax: Math.max(...s.matUpdates), variantBuildsMax: Math.max(...s.variantBuilds) };
+    out.pools = { asset: Object.fromEntries([...r0.assetPools].map(([k, v]) => [k, v.length])), aftermath: Object.fromEntries([...r0.aftermathAssetPools].map(([k, v]) => [k, v.length])), feedback: r0.feedbackPool.length, primitive: r0.pool.length };
+    out.allocAfterStart = { ...s.alloc, sceneNodesAdded: s.nodes() - s.start.nodes, shadersLinked: sh.linked - s.start.shaders.linked, shaderCompileMs: +(sh.compileTime - s.start.shaders.compileTime).toFixed(1), shaderNames: app.graphicsDevice.shaders.slice(s.start.shaderCount).map((x) => x.name).slice(0, 12) };
     return out;
   });
-  result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.send('HeapProfiler.collectGarbage');
+  result.heap = { atSongStart: heapBefore, afterSong: await heapMetrics() };
+  result.mode = mode; result.throttle = throttle; if (globalThis.__shares) result.cpuShares = globalThis.__shares; result.nps = nps;
   console.log(JSON.stringify(result, null, 1));
-  mkdirSync('.tmp', { recursive: true }); writeFileSync('.tmp/perf-vr.json', JSON.stringify(result, null, 1));
+  mkdirSync('.tmp', { recursive: true }); writeFileSync(`.tmp/perf-vr-${mode}.json`, JSON.stringify(result, null, 1));
   if (Number.isFinite(budget)) { const ok = result.frame.p95 <= budget; console.log(`${ok ? 'PASS' : 'FAIL'} frame p95 ${result.frame.p95} ms <= ${budget} ms budget`); if (!ok) exitCode = 1; }
+  if (Number.isFinite(spawnBudget)) { const ok = result.spawn.max !== null && result.spawn.max <= spawnBudget; console.log(`${ok ? 'PASS' : 'FAIL'} spawn-window max frame ${result.spawn.max} ms <= ${spawnBudget} ms budget (${result.spawn.spawnFrameCount} spawns)`); if (!ok) exitCode = 1; }
 } finally { await browser.close(); await vite.close(); }
 process.exit(exitCode);
