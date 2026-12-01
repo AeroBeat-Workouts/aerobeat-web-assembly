@@ -1,8 +1,8 @@
 # AeroBeat friends and community totals: design
 
-Status: **Revision 2, 2026-12-01.** Derrick answered round 1 through the Coordinator. Slice 1
-(community totals) was **already shipped by the bsgen Lead**. Section 8 lists its gaps. The rest awaits approval of this revision; the
-new open questions are in section 13. Owner: friends design Task Lead under the AeroBeat
+Status: **APPROVED (revision 3), 2026-12-01.** Derrick answered both rounds through the
+Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
+its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
 
 Builds on:
@@ -33,19 +33,25 @@ Builds on:
 - **Home and Your progress show friends.** Signed-in athletes see a friends area on Home next
   to their own progress, and Playlist detail shows friends' bests.
 - **Activity feed with reactions.** It shows a feed of the friend group's recent workouts.
-  Friends react with one of four emoji: 👍 💯 🙌 ❤️. There is no free-text chat; the only text
+  Friends react with one of five emoji: 👍 💯 🙌 ❤️ 🔥. There is no free-text chat; the only text
   an athlete writes is their word-filtered handle.
-- **Referral reward:** if a friend you invited joins, subscribes and stays paid for 30 days,
-  you get one free month. This is a Stripe customer-balance credit, with abuse rules.
-- **Notifications:** email, plus opt-in SMS for adults only, with quiet hours of 9 am–8 pm
+- **Referral reward, both sides:**
+  - The invited friend's first month is free (a Stripe trial on their first subscription).
+  - The inviter gets one free month, a Stripe customer-balance credit, 30 days after the
+    friend's first paid invoice.
+  - A free-tier inviter banks the month until they subscribe.
+  - Abuse rules and caps apply: 12 a year and 3 a month.
+- **Notifications:** email, plus opt-in SMS for adults only (approved: toll-free number, 3 a
+  week), with quiet hours of 9 am–8 pm
   in the athlete's local time. SMS costs about 1 cent per message.
 - **Health sync (paid):**
   - Apple Health and Health Connect need a native phone app. A web app can't reach them.
   - Fitbit's old API was switched off on 2 November 2026. Its replacement, the Google
     Health API, works from the web, but needs a Google security assessment ($500–4,500 a
     year).
-  - Recommendation: build trend charts now and defer health sync (section 9).
-- **Effort:** about 18 days in 10 slices. Section 12 lists them.
+  - **Deferred (Derrick).** Trend charts are the paid extra. There is no Google Health
+    beta and no iOS app plan for now.
+- **Effort:** about 15 days in 9 slices. Section 12 lists them.
 
 ## Decisions (Derrick, 2026-12-01)
 
@@ -146,7 +152,7 @@ privacy by default for minors, and no profiling nudges.
 | `ath#<id>` | `in#<otherId>` / `out#<otherId>` | at, via. A pending request, written to both sides, with a 30-day `ttl`. |
 | `ath#<id>` | `block#<otherId>` | at. Stored on the blocker's side only, and never revealed. |
 | `ath#<id>` | `summary` | streakDays, lastPlayedDay, week {isoWeek, minutes, songs}, bests {playlistId → {points, at}} (latest 50), recent: the last 20 workouts {eventId, playlist/song, minutes, points, day}, trend (paid): 26 weekly points. Updated on every activity post. Friends read only this item. |
-| `ath#<id>` | `react#<eventId>#<fromId>` | emoji (one of 4), at. Stored on the workout owner's side. One reaction per friend per workout, replaceable or removable. |
+| `ath#<id>` | `react#<eventId>#<fromId>` | emoji (one of 5), at. Stored on the workout owner's side. One reaction per friend per workout, replaceable or removable. |
 | `ath#<id>` | `ref#<inviteeId>` | state (`joined` → `paid` → `credited` / `void`), dates, Stripe ids. |
 | `code#<CODE>`, `handle#<lower>#<n>`, `invite#<token>` | fixed | athleteId (invites: usesLeft, `ttl` 7 days). |
 | `report#<id>` | `report` | reporter, target, reason (fixed list), at, status. |
@@ -204,7 +210,7 @@ would live in the existing `aerobeat-meta` table:
 | Request spam | Daily and pending caps apply. A request to someone who blocked you, or who has Friends off, gets the same "sent" response and is silently dropped. |
 | Guessing codes and handles | There are about 1 billion codes, lookups are rate-limited and matches must be exact. Unknown and blocked lookups return identical answers. |
 | Offensive handles | A word filter, a report button and an admin reset. A reset handle can't be reused. |
-| Harassment through reactions | Reactions are a fixed set of four positive emoji, and only friends can react. Removing or blocking a friend deletes their reactions. |
+| Harassment through reactions | Reactions are a fixed set of five positive emoji, and only friends can react. Removing or blocking a friend deletes their reactions. |
 | Faked bests | Bests come only from server-recorded plays. A play is rejected if hits exceed the chart's note count or points exceed its maximum. An admin can void bests. |
 | Stalking through the feed | Days are shown as "today", "this week" or "earlier", never times. Each category can be turned off, and the feed is never public. |
 | Account deletion | Deletes the profile, codes, handle, invites, both sides of every friendship and request, reactions given and received, and SMS consent (but keeps the consent proof record). Community totals keep the anonymous sums. |
@@ -260,7 +266,7 @@ the chart.
 
 **There is none of:** rankings, "#3 among friends" or "you dropped a place".
 
-## 6. Referral reward: one free month
+## 6. Referral reward: a free month for both
 
 **Rule:** the inviter earns a free month when the invited friend:
 1. creates a **new** account through the inviter's invite link or friend code (within 7 days
@@ -268,7 +274,19 @@ the chart.
 2. **subscribes**;
 3. **stays paid for 30 days**, with the first invoice paid and no refund or dispute.
 
-**How it's credited (Stripe):**
+**The invited friend's free month (Derrick, round 3):**
+- A friend who joins through an invite gets **their first month free** when they first
+  subscribe.
+- It is a Checkout `subscription_data.trial_period_days = 30` set only when the athlete has
+  `referredBy` and has never had a subscription.
+- A trial needs no coupon bookkeeping, and the card is collected up front, so the friend
+  rolls into paid automatically.
+- The inviter's 30-day clock starts at the friend's **first paid invoice**, which comes
+  after the trial. The inviter is therefore credited about 60 days after the friend
+  subscribes.
+- A friend who cancels during the trial earns the inviter nothing.
+
+**How the inviter is credited (Stripe):**
 - **Credit method:** a **customer balance credit** of one month's price ($5), as a Customer
   Balance Transaction.
   - Stripe applies it automatically to the inviter's next invoice.
@@ -294,8 +312,9 @@ the chart.
     from the inviter's;
   - the invitee's email must differ from the inviter's once normalized: lower-cased,
     `+tag` removed, and dots removed for Gmail.
-- **Caps:** 12 free months per inviter per year, and 3 per calendar month. Both are server
-  settings.
+- **Caps (approved):** 12 free months per inviter per year, and 3 per calendar month. Both
+  are server settings. The invited friend's trial isn't capped, because every new account
+  gets at most one trial.
 - Teens can invite friends but earn no credit. Credits go only to an adult inviter's own
   Stripe customer.
 - An admin can void a referral. The invite and referral state is logged on the `ref#` item.
@@ -467,7 +486,7 @@ Everything lives in the theme world and follows the system strip and crown rules
 **Showing your code in VR:** a large code plus a QR code.
 **Sharing in flat:** `navigator.share` where available, otherwise copy the link.
 
-**Reactions:** a small row of 4 emoji under each feed item. In VR, focus the row and click.
+**Reactions:** a small row of 5 emoji under each feed item. In VR, focus the row and click.
 In-game alerts are a dot on the account chip and the Friends tab, with no pop-ups during
 gameplay.
 
@@ -534,7 +553,7 @@ changes.
 | **Add by code (flat) and invite (VR, emulated)** | B enters A's code and A accepts. C opens A's invite in another browser context and A accepts in VR. |
 | **Home and feed** | B plays. A's Home card shows B's workout and "B beat your best". A reacts 🙌. B sees the reaction on the workout. A turns off Workouts: B's feed loses A's items. No friend response contains capture data, calories or ratings (schema check). |
 | **Remove, block and limits** | Removing drops both lists. Blocking makes B's request answer "sent" while A sees nothing. The 31st request in a day is refused. Wrong and blocked codes answer identically. |
-| **Referral** | Using Stripe test mode and a test clock: C joins through A's invite and subscribes, and the clock advances 30 days. A's customer balance shows −$5 and A's next invoice is reduced. Same-card self-referral earns no credit. A refund voids the credit. |
+| **Referral** | Using Stripe test mode and a test clock: C joins through A's invite and subscribes. Checkout shows a 30-day trial. The clock advances past the trial and C's first paid invoice, then 30 more days. A's customer balance shows −$5 and A's next invoice is reduced. Same-card self-referral earns no credit. A refund voids the credit. |
 | **Notifications** | Email arrives for a request (SES, real mailbox). SMS double opt-in works with a test number. A text queued at 21:00 local is sent at 9:00. STOP opts out. T is never offered SMS. |
 | **Trends (paid)** | A paid account sees 26-week charts; a free account sees the crown. |
 | **Deletion** | Deleting A removes A from B's lists, feed, reactions and the playlist view. Community totals are unchanged. |
@@ -568,13 +587,12 @@ changes.
 | 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
 | 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
 | 5 | **Game UI:** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
-| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling, toll-free number registration | 2 d | 4; Derrick registers the number (paid) |
+| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
 | 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | 3 |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
-| 9 | **Health sync, Google Health API beta (if approved)** | 3 d plus verification | 8; Derrick's decision and CASA cost |
-| 10 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
+| 9 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
 
-**Total:** about 15 days without health sync, 18 days with it. Slices 2–4 and 7 are
+**Total:** about 15 days (health sync deferred). Slices 2–4 and 7 are
 service-only and can run while the menu UI is built.
 
 **Future, plan only: community challenges.**
@@ -586,15 +604,17 @@ service-only and can run while the menu UI is built.
 - It needs a curated bonus playlist per challenge, from the curator Lead.
 - Effort is about 1.5 days once slice 1 is live. It needs its own approval.
 
-## 13. Open questions for Derrick
+## 13. Decisions, round 3 (Derrick, 2026-12-01)
 
-1. **Health sync:** defer it and ship trend charts as the paid extra (recommended)? Or start
-   a Google Health API (Fitbit) beta now, accepting the $500–4,500 yearly security
-   assessment if it grows past 100 users? Apple Health needs a native iOS app; should that
-   get its own plan?
-2. **SMS number:** the toll-free number is about $2 a month plus about $0.009 per text, and
-   Derrick registers it on the AWS account. Approve? Is the 3-texts-a-week cap right?
-3. **Referral for free inviters:** should a non-paying inviter still bank the free month for
-   when they subscribe (recommended)? Or only paying inviters?
-4. **Referral caps:** 12 free months a year and 3 a month per inviter?
-5. **Reaction set:** 👍 💯 🙌 ❤️ as listed, or add 🔥?
+1. **Health sync:** deferred. No Google Health beta, and no iOS app plan for now.
+2. **SMS:** approved. A toll-free number with a cap of 3 texts a week. Derrick registers
+   the number when slice 6 starts.
+3. **Referral is two-sided:**
+   - The inviter gets 1 free month, banked if they are on the free tier.
+   - The invited friend gets their first month free.
+   - The inviter's credit is granted 30 days after the friend's first paid invoice.
+4. **Referral caps:** 12 a year and 3 a month.
+5. **Reactions:** 👍 💯 🙌 ❤️ 🔥. No text.
+
+No open questions remain. Build order: slice 2 (age and profile), then 3, 4, 7, 5, 8, 6
+and 9.
