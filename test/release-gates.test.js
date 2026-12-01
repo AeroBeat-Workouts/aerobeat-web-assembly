@@ -43,7 +43,7 @@ test("pinStatus: drift fails", () => {
   assert.equal(pinStatus(f, null).pass, false);
   const ok = pinStatus(f, { versions: [{ hash: f.versionHash, downloadURL: "https://r2cdn.beatsaver.com/x.zip" }] }, 206);
   assert.equal(ok.pass, true);
-  const csp = pinStatus(f, { versions: [{ hash: f.versionHash, downloadURL: "https://cdn.beatsaver.com/x.zip" }] }, 200);
+  const csp = pinStatus(f, { versions: [{ hash: f.versionHash, downloadURL: "https://evil.example/x.zip" }] }, 200);
   assert.equal(csp.pass, false);
   assert.match(csp.line, /not in the page CSP connect-src/u);
   const gone = pinStatus(f, { versions: [{ hash: f.versionHash, downloadURL: "https://cdn/x.zip" }] }, 404);
