@@ -1,7 +1,7 @@
 # Athlete score: a rating that picks the difficulty for you
 
-Status: **PLAN, decisions 1, 3, 4 and 6 answered (2026-12-01); 2 and 5 pending. Slice 0
-starts once they are answered.** No code yet. Date: 2026-12-01.
+Status: **APPROVED 2026-12-01 (all six decisions answered). Executing slice 0, then in
+order.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`. No code yet. Date: 2026-12-01.
 Owner: athlete-score Task Lead under the AeroBeat Coordinator (Pico, session-43415b9f).
 Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every slice.
 
@@ -33,7 +33,7 @@ Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every sl
   the controller's decisions. End-to-end tests run as a dev account.
 - **Guests** keep a rating for the browser session. **Free sign-up** keeps it. **Paid**
   adds history and trends.
-- **Effort:** about 7.5 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
+- **Effort:** about 9 days in 7 slices. Slice 0 (half a day) checks the shared beat grid
   on real service-made songs before anything else is built.
 
 ## What exists today (facts this plan builds on)
@@ -156,9 +156,9 @@ for its whole length, so a switch never changes how fast or from how far notes c
 (This ignores bsgen's per-difficulty NJS. That is the price of smooth switches; the
 lower-density easy charts don't need the extra time.)
 
-**Visual cue.** At each switch a small level marker in the HUD (five pips) gains or loses
-a pip with a short glow, and the environment lighting brightens one notch on a step up.
-No text, no pause, no menu.
+**Visual cue.** The level lives on the current song's row in the themed gameplay panel
+(section 5). At each switch it gains or loses a step with a short glow, and the
+environment lighting brightens one notch on a step up. No level names, no pause, no menu.
 
 **Code change.** `applyFutureContent` today works only while paused and within one package.
 It gains a live mode for difficulty swaps across sibling packages of the same song and
@@ -249,7 +249,23 @@ including the Test and Visual Test pages. In its place:
 
 **Game UI, no menus:**
 - **Home menu:** the athlete score badge, with a small arrow and change since last session.
-- **During a song:** the five level pips (section 3). Nothing else new.
+- **During a song: the themed gameplay panel (Derrick, 2026-12-01).** A world-space panel
+  built from the current theme's own parts (bubbles in aqua, frosted glass in aero; no
+  generic fallback). It is a shared runtime element that every theme styles.
+  - It lists the current playlist. The current song's row holds a progress timeline and
+    the current level indicator.
+  - Under the list: pause/resume, calibration and volume; in 2D also fullscreen; in VR,
+    Exit VR and recenter.
+  - **Layout first:** no mockups exist. I propose the layout with screenshots of both
+    themes, in 2D and VR, for Derrick's approval before building it out.
+  - **Owners:** this plan owns the layout and the part list. The theme kit Lead
+    (session-92c70166) adds the parts to the `aerobeat/theme_kit` schema (today a stub
+    `hud` object: panel, button, timeline, row, pips). The menu themes Lead (f68f86c2)
+    adds a theme-code hook for drawing each part (proposed `hudPart(role, state)` on
+    menu_theme v3). The menu integration Lead (session-4672642e) wires it into gameplay.
+  - Proposed parts: panel surface, list row, active row, progress track and fill, level
+    indicator, icon button, and an icon set (pause, resume, calibrate, volume, fullscreen,
+    Exit VR, recenter).
 - **End of song:** one card: score, accuracy, how far up the pips you climbed, athlete
   score `47 (+2)`. Guests see "Sign up free to keep your score". Paid athletes get a "Trends"
   link to a simple 90-day line chart.
@@ -299,8 +315,8 @@ Run 40 songs of 3–4 minutes from a fresh rating.
 - For the same songs, every chosen `T` passes the gap, wall/arc and Boxing hand rules;
   no note is lost or duplicated across the seam.
 
-**Rule 2: goldens** (candidates for Derrick's approval, 5% tolerance): HUD level pips at
-each level (desktop and VR), the pip glow on a step, the end-of-song card (guest, free,
+**Rule 2: goldens** (candidates for Derrick's approval, 5% tolerance): the gameplay panel
+in both themes (desktop and VR), the level indicator at each level, its glow on a step, the end-of-song card (guest, free,
 paid), the home athlete-score badge, and the dev mode overlay (desktop and VR).
 
 ## 7. Slices and effort
@@ -310,13 +326,13 @@ paid), the home athlete-score badge, and the dev mode overlay (desktop and VR).
 | 0 | Shared-grid check on 20 real songs (script + report) | bsgen-service | 0.5 day |
 | 1 | Rating model and controller module, simulated-athlete tests | web-gameplay | 1 day |
 | 2 | Load all five charts, choose switch points, live splice | web-gameplay, web-content | 2 days |
-| 3 | Game wiring: remove difficulty everywhere (incl. Test pages), pips, end card, home badge, guest storage | web-assembly, web-ui | 1.5 days |
+| 3 | Game wiring: remove difficulty everywhere (incl. Test pages); themed gameplay panel (layout proposal and screenshots for Derrick first, then build with the theme kit and menu integration Leads); end card, home badge, guest storage | web-assembly, web-ui, theme repos | 3 days |
 | 4 | API: event v2, rating record, `/v1/rating`, claim, paid history; API client | bsgen-service, vendor-aws, web-api | 1 day |
 | 4b | Dev mode setting and overlay, read from `/v1/me` `devMode` (the account roles and dev accounts are already live) | web-api, web-assembly | 0.5 day |
 | 5 | End-to-end journeys, goldens, docs (README, game API contract) | web-assembly | 1 day |
 
-About 7.5 days. Slices 1 and 4 can run in parallel with slice 2. Beads are created at
-approval.
+About 9 days. Slices 1 and 4 can run in parallel with slice 2; the panel layout proposal
+can start alongside slice 1.
 
 ## Decisions (Derrick, 2026-12-01, via the Coordinator)
 
@@ -331,18 +347,10 @@ approval.
    accounts are created for the Leads and the end-to-end tests. The account capability is
    agreed with the bsgen Lead.
 
-## Open questions for Derrick (pending; slice 0 starts once both are answered)
-
-2. **Showing the level during play.** The question is about the moment the athlete is
-   playing: should they see *which* level is playing? My proposal is five small level
-   pips in the HUD that gain or lose a pip with a short glow when the game switches, and
-   **no level names** ("Expert") anywhere. Alternatives: no level indicator at all during
-   play (only the end card says how far you climbed), or pips plus the name.
-5. **Section length.** The game rechecks and may switch every **8 bars, about 16 seconds
-   at 120 BPM** (about 13 s at 150 BPM, 20 s at 96 BPM), and a 3-minute song has about 11
-   such points. A struggling athlete early in a session can step down after 4 bars
-   (about 8 s). Longer sections feel steadier but react slower; shorter ones react faster
-   but switch more often. Keep 8?
+2. **Level during play:** not bare pips. A themed world-space gameplay panel shows the
+   playlist, the current song's progress and the level, with common buttons below.
+   Layout to be proposed with screenshots first (section 5).
+5. **8-bar sections are approved.**
 
 ## Risks
 
