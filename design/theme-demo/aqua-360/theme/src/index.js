@@ -428,12 +428,8 @@ export const frutigerAqua = {
 };
 
 export default frutigerAqua;
-/**
- * Gameplay colours for this theme: note colours per hand and the playfield (track) colour. Not part
- * of the theme object yet: menu theme contract v2 rejects a `gameplay` key (the theme kit's contract
- * owns that field), so it is a separate export until the field lands.
- */
-export const gameplay = Object.freeze({ noteColors: Object.freeze({ left: '#20C4D8', right: '#F2C14E' }), playfieldColor: '#DFF7FA' });
+// Gameplay colours, the floor's numbers, verbs and assets are in the theme kit manifest, theme.json
+// (aerobeat/theme_kit v1); the menu theme contract v2 object above has no gameplay key.
 /** Probe hook for tools (bubble positions, and a pop without input): see src/surroundings.js. */
 export const surroundingsProbe = surroundings.probe;
 /** Probe hook for tools (the floor: its style and size; `rebuild(ctx, style)` swaps it for screenshots). */
