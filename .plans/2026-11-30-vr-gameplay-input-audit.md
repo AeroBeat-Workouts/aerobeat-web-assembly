@@ -454,3 +454,104 @@ Derrick's Quest 2 threw him out of VR at the old handoff: the menu ended its ses
 - In the shared scene the gameplay photosphere is not loaded (the menu's sky and sea replace it).
 
 Full local E2E (`--local`, all journeys, `5af3ec6`): 110/111, all 17 goldens under 5%. The one failure is `boxing 4d` (the page should log "[aerobeat] VR T-pose calibration"). It is not from this change: that log line was added in `src` at `2236cb8`, but `design/vr-visual-test` is still built from `f95d5fb`. Rebuilding that page fixes it.
+
+## VR Boxing calibration fix (2026-12-01, Bead `m5ix.16`)
+
+**Playtest symptom (Derrick, Quest 2, camera-free Boxing).** The notes sat too high for his height. Hooks and uppercuts never connected. Straights were unclear.
+
+**How we measured it.** We built a node harness, `scripts/vr-boxing-harness.mjs`, with motions from `scripts/vr-boxing-kinematics.js`. It drives realistic punches through the real pipeline:
+
+- the real `xrTposeCalibration`, `xrModeCalibration` and `xrEquipmentFrame`;
+- the real gameplay coordinator in camera-free XR Play, with the assembly's real Boxing collider settings;
+- controller frames at 72 Hz, as on Quest 2.
+
+For every miss it names the rule that rejected the punch: no geometric contact, direction, or speed. The motion model:
+
+- **Bodies.** Drillis & Contini proportions of stature H: eyes 0.936 H, chin 0.870 H, shoulders 0.818 H, shoulder half-width 0.103 H, arm reach 0.329 H.
+- **Punches.** Each punch moves guard → stroke → retract with a minimum-jerk speed profile.
+- **Speeds.** Peak glove speed is 2–7 m/s. Published in-air jabs and crosses run 5.7–8.1 m/s ([Kimm & Thiel 2015](https://doi.org/10.1016/j.proeng.2015.07.232)). Experienced boxers measure jab 7.9, hook 6.9 and uppercut 6.8 m/s (Baitel & Deliu 2021, MDPI Sensors). VR fitness punches are lighter.
+- **Straights** travel in line to 95% of full arm extension.
+- **Hooks** keep the elbow at 90° and the upper arm horizontal. Long hooks hold the arm 30° out from straight ahead; tight hooks hold it 55° out. The torso turns −15° → +50°.
+- **Uppercuts** keep the elbow at 90°, and the upper arm swings from 10° to 75° off vertical (50° for a short uppercut).
+- **Timing error** is ±120 ms around the beat.
+- **Two T-pose styles.** A clean T-pose, and a sloppy one with the arms 20° forward and the hands 8 cm above the shoulders. People in a headset usually hold the sloppy one.
+- **Grip pose.** The WebXR grip −Z points toward the thumb ([MDN gripSpace](https://developer.mozilla.org/en-US/docs/Web/API/XRInputSource/gripSpace)).
+
+**Findings (before the fix).**
+
+1. **Rendered and judged targets coincide.** A worker ran the real renderer scene model. At the beat, X, Y and Z/time match exactly for every family. Both use z = (t − beat) × 0.006 WU/ms. The only visual-only offset is the approach bounce: +8 cm 200 ms before the beat, 0 at the beat. Positioning was not the bug.
+2. **"Too high" was the T-pose.** The old calibration took shoulder height from the controllers' height and the body centre from their midpoint. With the sloppy T-pose on a 1.75 m athlete:
+   - shoulders came out at 1.51 m instead of the real 1.43 m, so targets sat 8 cm high (at chin height);
+   - the body centre landed 0.20 m ahead of the chest, so the hit plane sat 0.67 m ahead of the shoulders, beyond the 0.58 m arm reach;
+   - the span shrank to 1.44 m, which narrowed the lanes.
+
+   Results with the sloppy T-pose: straights 16/30, long hooks 8/30, tight hooks 10/30, long uppercuts 16/30, tight uppercuts 8/30. Heights 1.6 and 1.9 m look the same.
+3. **Hooks fail on "speed" even with a perfect T-pose.** The swept judge returned only the first contact. The speed/direction check then ran at exactly that one moment.
+
+   A hook usually meets the target late in its arc, when the glove is braking. For example, at contact +42 ms the glove moves at 0.13 m/s, below the 3 WU/s (about 1.1 m/s) minimum, so the punch was rejected. The same hook was moving at 3.8 m/s, well aimed, 60–100 ms earlier.
+
+   Clean T-pose results, 1.75 m athlete: long hooks 18/30, tight hooks 14/30, tight uppercuts 24/30.
+
+   The note was also a zero-thickness rectangle at its moving Z. A hook that crosses the lane a little short of the hit plane only meets the note after the beat, when the glove has already stopped.
+4. **Collider orientation.** The glove cylinder's axis is fixed along world +Z, so a sideways or upward glove is still a forward-pointing cylinder. Because the target is a ±0.65 WU square, this did not cause misses. Sweeps with the target depth showed no contact failures, and we left the collider shape unchanged.
+
+**Fixes (VR only; webcam scoring unchanged).**
+
+- **Calibration** (assembly `src/xr-equipment-source.js`, `xrTposeCalibration`). With a headset, the body comes from the head:
+  - shoulders = eye height × 0.818 / 0.936 (`xrShoulderToEyeRatio`);
+  - body centre = under the head, 8 cm behind the eyes (`xrEyesAheadOfShouldersM`);
+  - arm reach = each grip's distance from its own shoulder joint;
+  - span = 2 × (0.18 + reach).
+
+  The controllers still give the facing. Without a headset, the old controller-only calibration remains.
+- **Judge** (gameplay `session-coordinator.js` and `equipment-pose-collision.js`, `sessionInputKind === "xr"` only):
+  - VR targets get depth: half-depth `xrBoxingTargetHalfDepthWu = 0.35` WU (about 13 cm) around the note's moving Z.
+  - The punch check now runs per contact inside the swept test (`qualifiesHit`), so a later qualifying contact still counts.
+  - A contact also accepts the glove's ±40 ms velocity up to `xrPunchLookbackMs = 120` ms before it.
+  - Speed (≥ 3 WU/s) and direction share (≥ 0.45) are unchanged.
+  - A held glove still never qualifies, because its speed is 0.
+
+  Without `halfDepth` or `qualifiesHit` the code takes the original webcam branches.
+
+**Why these values (harness sweeps).**
+
+- **Half-depth, 1.75 m athlete, 72 Hz, ±80 ms timing error:**
+
+  | Half-depth (WU) | Long hooks | Tight hooks |
+  |---|---|---|
+  | 0 | 18/30 | 14/30 |
+  | 0.2 | 24/30 | 18/30 |
+  | 0.35 | 28/30 | 22/30 |
+  | 0.5 | 30/30 | 26/30 |
+
+- **Lookback, with half-depth 0.35:** 0 ms → tight hooks 22/30; 80 ms → 28/30; 120 ms → 30/30. 160 ms added nothing.
+- We chose 0.35 WU with 120 ms rather than a deeper target, so the box stays near the drawn note.
+
+**Results after the fix.** Heights 1.6, 1.75 and 1.9 m; speeds 2, 2.5, 4, 6 and 7 m/s; timing errors −120 to +120 ms; long and tight styles; 72 Hz. Clean and sloppy T-poses give identical results:
+
+| Family | Hits |
+|---|---|
+| Straights | 70/70 |
+| Long hooks | 70/70 |
+| Long uppercuts | 70/70 |
+| Tight uppercuts | 70/70 |
+| Tight hooks | 64–68/70 |
+| Held glove | 0/1 (miss) |
+
+The remaining tight-hook misses are at ±120 ms off the beat with 7 m/s peaks: the glove crosses the lane while moving mostly forward ("direction"). At 15 and 30 Hz every family is 12/12. At 4 Hz straights reach 8/12, because one or two samples per stroke cannot show the speed.
+
+| Calibrated target, before → after (sloppy T-pose) | 1.6 m athlete | 1.75 m athlete | 1.9 m athlete |
+|---|---|---|---|
+| Target height (shoulders) | 1.39 → 1.31 m | 1.51 → 1.43 m | 1.63 → 1.55 m |
+| Hit plane ahead of the shoulder line | 0.60 → 0.45 m | 0.67 → 0.50 m | 0.74 → 0.56 m |
+| Arm reach | 0.53 m | 0.58 m | 0.63 m |
+
+Targets now sit at the real shoulders, 8–10 cm below the chin, at 87.5% of the real arm reach.
+
+**Tests.**
+
+- `test/xr-equipment-source.test.js` adds two tests:
+  - "realistic straights, hooks and uppercuts hit at two athlete heights; a held glove does not" (1.6 and 1.9 m, sloppy T-pose, 2.5 and 6 m/s, ±60 ms, long and tight). Against the old judge it fails on the first hook.
+  - "targets at the athlete's shoulders even when the T-pose is held high and forward".
+- The T-pose test now covers the headset path and the controller-only fallback.
+- The E2E boxing journey (`scripts/e2e-vr-visual-test.mjs`) T-poses a 1.71 m athlete under the 1.6 m emulated headset and throws the same realistic punches (4 m/s peak). Step 4c asserts the head-based geometry.
