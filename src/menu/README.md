@@ -35,7 +35,7 @@ import * as pc from 'playcanvas';                       // 2.21.x
 import { createMenu, mountVrButton } from '@aerobeat/web-assembly/menu';
 import theme from '@aerobeat/theme-helvetica-aqua';
 const menu = await createMenu({ pc, canvas, theme, content, coverUrl, onPlay });
-menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more', index? }
+menu.screen;          // { id: 'home' | 'preview' | 'library' | 'more' | <place id> | 'hidden', index? }
 menu.wristCentre(0);  // marker centre in canvas CSS px (alignment probe)
 mountVrButton(menu);  // "Enter VR" / "Exit VR", shown only where immersive VR is available
 menu.xr;              // { supported, available, active, hit, enter(), exit(), end({ restoreFlat }), runAfterSelect(fn), onChange(fn) }
@@ -54,6 +54,27 @@ onPlay: (item) => {
 ```
 
 `menu.xr.end()` (or `exit()`) later restores the flat design view.
+
+**Host hooks: items, places, new playlists.** The four song items (bubbles) and extra screens belong to the host:
+
+```js
+const menu = await createMenu({ ..., onItem: (item) => {} });
+// item = { screen, index, key, data, xr }: screen is 'preview', 'library', 'more' or a place id; index 0-3.
+// data: on a preview, the playlist's map entry for that song (null for "+N more");
+//       on a place, the item exactly as given to setPlace (built-in places: { title, sub }).
+// The item still dips and flashes. In VR onItem runs inside the XR select event, like onPlay.
+
+await menu.setPlace('results', {           // add or replace a screen; resolves when applied
+  title: 'Results', lines: ['Score 9001'], art: coverImageOrUrl,   // the hero, drawn by art.info
+  items: [{ title: 'Again' }, { title: 'Home', sub: 'Back to start' }],  // 1-4; art.song if an item has art, else art.label
+  more: false,                             // true also shows More (as Library does)
+});
+menu.goTo({ id: 'results' });              // also 'home', 'library', 'more', { id: 'preview', index }; unknown ids are ignored (false)
+
+await menu.setContent(newContent);         // same shape as createMenu's content; waits until nothing moves, then goes home
+```
+
+Back on a place returns home. Replacing the open place refreshes it. Art is an image, bitmap, canvas or URL (loaded like covers). Replaced textures are destroyed once nothing shows them. While `setHidden(true)` is in effect, `setContent` swaps the playlists without leaving hidden. `node scripts/probe-menu-hooks.mjs` checks these hooks in a browser.
 
 **Exit VR inside VR.** Every theme gets a world-space "Exit VR" pill, centred just below the menu (look down a little). It shows only while in VR and leaves VR on the usual hold: aim, then hold the trigger or pinch (`menu.exitVr` is its entity).
 

@@ -23,7 +23,8 @@
  * @property {string} owner
  * @property {number} songCount
  * @property {(string | null)[]} artUrls One cover, or the first four member covers.
- * @property {{title: string, coverUrl: string | null}[]} songs The first three distinct songs.
+ * @property {{title: string, coverUrl: string | null, map: MenuPlaylistData["maps"][number]}[]} songs The first three
+ *   distinct songs; `map` is the playlist's own entry for that song (what `onItem` passes as `data`).
  */
 
 /**
@@ -33,14 +34,23 @@
  * @returns {{title: string, cover: string | null}[]}
  */
 export function topSongs(data, n = 3) {
-  /** @type {{title: string, cover: string | null}[]} */
+  return topSongEntries(data, n).map(({ title, cover }) => ({ title, cover }));
+}
+
+/**
+ * Like topSongs, with each song's map entry as given.
+ * @param {MenuPlaylistData} data
+ * @param {number} [n]
+ */
+function topSongEntries(data, n = 3) {
+  /** @type {{title: string, cover: string | null, map: MenuPlaylistData["maps"][number]}[]} */
   const out = [];
   const seen = new Set();
   for (const m of data.maps) {
     const t = (m.songName || m.name).trim().replace(new RegExp("\\s*-\\s*" + data.name + "$", "i"), "");
     if (seen.has(t.toLowerCase())) continue;
     seen.add(t.toLowerCase());
-    out.push({ title: t, cover: m.cover ?? null });
+    out.push({ title: t, cover: m.cover ?? null, map: m });
     if (out.length === n) break;
   }
   return out;
@@ -62,6 +72,43 @@ export function prepareMenuContent(data, coverUrl) {
     owner: p.owner ?? "",
     songCount: p.maps.length,
     artUrls: p.cover ? [url(p.cover)] : p.maps.slice(0, 4).map((m) => url(m.cover)),
-    songs: topSongs(p).map((s) => ({ title: s.title, coverUrl: url(s.cover) }))
+    songs: topSongEntries(p).map((s) => ({ title: s.title, coverUrl: url(s.cover), map: s.map }))
   }));
+}
+
+/** Screen ids the runtime owns; a place cannot use them. */
+export const RESERVED_SCREEN_IDS = Object.freeze(["boot", "home", "preview", "hidden"]);
+
+/**
+ * An image for a place: an image, bitmap or canvas, or a URL the runtime loads.
+ * @typedef {string | HTMLImageElement | ImageBitmap | HTMLCanvasElement | OffscreenCanvas | null} MenuPlaceArt
+ */
+/**
+ * A place screen (`menu.setPlace`): the hero shows the title, lines and art; the song items show `items`.
+ * @typedef {Object} MenuPlaceData
+ * @property {string} title
+ * @property {readonly string[]} [lines] Information lines under the title.
+ * @property {MenuPlaceArt} [art] Hero art (for example a results cover).
+ * @property {readonly {title: string, sub?: string | null, art?: MenuPlaceArt}[]} items 1-4 items, shown on the song items in order.
+ * @property {boolean} [more] Show the More target on this place (as Library does).
+ */
+
+/**
+ * Checks and normalises a place spec. Throws a TypeError naming the problem.
+ * @param {string} id
+ * @param {MenuPlaceData} spec
+ * @returns {{title: string, lines: string[], art: MenuPlaceArt, items: {title: string, sub: string | null, art: MenuPlaceArt}[], more: boolean}}
+ */
+export function normalizeMenuPlace(id, spec) {
+  if (typeof id !== "string" || !id) throw new TypeError("menu place id must be a non-empty string");
+  if (RESERVED_SCREEN_IDS.includes(id)) throw new TypeError(`menu place id "${id}" is reserved`);
+  if (!spec || typeof spec.title !== "string") throw new TypeError(`menu place ${id} needs a title`);
+  const lines = spec.lines ?? [];
+  if (!Array.isArray(lines) || lines.some((l) => typeof l !== "string")) throw new TypeError(`menu place ${id}: lines must be strings`);
+  if (!Array.isArray(spec.items) || spec.items.length < 1 || spec.items.length > 4) throw new TypeError(`menu place ${id} needs 1-4 items`);
+  const items = spec.items.map((it, i) => {
+    if (!it || typeof it.title !== "string") throw new TypeError(`menu place ${id}: item ${i} needs a title`);
+    return { title: it.title, sub: it.sub ?? null, art: it.art ?? null };
+  });
+  return { title: spec.title, lines: [...lines], art: spec.art ?? null, items, more: Boolean(spec.more) };
 }
