@@ -1,0 +1,12 @@
+{
+ "name": "layout-r1",
+ "seeds": [
+  1,
+  2
+ ],
+ "lora": 0.8,
+ "steps": 24,
+ "cfg": 5.0,
+ "style": "Bright midday sun, big white cumulus clouds in a deep clear blue sky, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, photorealistic, sharp, high detail.",
+ "prompt": "Turn this flat colour layout into a photoreal seamless 360 equirectangular panorama (2:1), keeping every shape where it is. Keep the horizon level. Match left and right edges. The dark green block is a tall mossy cliff with a white waterfall into the turquoise lagoon; the pale blue columns are glass eco towers with white ring balconies; the white low shapes are ribbed glass greenhouse domes; the grey-blue shapes are hazy distant mountains; the thin white line with posts is an elevated white monorail bridge; the cyan area is a calm turquoise lagoon; the green is a daisy meadow; the blue is sky with big white cumulus clouds."
+}
