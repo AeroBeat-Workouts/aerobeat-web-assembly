@@ -70,9 +70,6 @@
     },
     "Bead": {
       "type": "TEXT"
-    },
-    "Repo": {
-      "type": "TEXT"
     }
   },
   "area_rules": [

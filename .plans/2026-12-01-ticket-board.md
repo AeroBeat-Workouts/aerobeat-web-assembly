@@ -8,7 +8,7 @@ A kanban board on the AeroBeat-Workouts org that shows work in progress and know
 
 ## Design
 
-- **Board:** org GitHub Project "AeroBeat" (private to org members). Status columns: Backlog, Ready, In progress, In review/QA, Release candidate, Done. Fields: Release, Area, Ticket type (feature/bug; "Type" is reserved by GitHub), Owner Lead, plus Bead and Repo for lookup.
+- **Board:** org GitHub Project "AeroBeat" (private to org members). Status columns: Backlog, Ready, In progress, In review/QA, Release candidate, Done. Fields: Release, Area, Ticket type (feature/bug; "Type" is reserved by GitHub), Owner Lead, plus Bead for lookup (GitHub's built-in Repository field shows the repo).
 - **Cards are GitHub issues in the owning repo.** The issue title ends with `[<bead-id>]`, the body carries a hidden `<!-- bead:<id> -->` marker, and the Bead's `external_ref` is set to `gh-<repo>#<n>` (two-way link). Issue edits are overwritten; change the Bead.
 - **What is mirrored:** every non-closed Bead, plus Beads closed since 2026-11-17 (they sit in In review/QA until a release lists them), plus anything listed in `releases.json`. Archived repos and repos with issues disabled are skipped.
 - **Column rules:** in a released version → Done (issue closed); in a candidate → Release candidate; closed or labelled review/qa → In review/QA; in_progress → In progress; open and `bd ready` → Ready; otherwise Backlog. A closed Bead whose close reason says duplicate/superseded/won't fix closes its issue as not planned.
