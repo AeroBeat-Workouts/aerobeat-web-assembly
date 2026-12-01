@@ -55,6 +55,15 @@ Menu look is out of scope: it keeps iterating inside the theme repos and arrives
 
 Live rows: `acceptance_tracker` in this Lead's session (keys `shell-build`, `real-content`, `flat-play`, `flat-test`, `results`, `theme-setting`, `input-mouse`, `input-touch`, `input-webcam`, `vr-menu-song`, `vr-exit`, `themes-packages`, `review-e2e`, `goldens`).
 
+## Progress (2026-12-01)
+
+- Plan `248559c`. Runtime hooks (`onItem`, `setPlace`, `goTo`, `setContent`) `c71f373`, reviewed and landed on main by the menu themes Lead as `476fea6`.
+- Theme packages as `file:` deps with release pins `8595b1d`; game builds keep their fourteen `web-*` links (`scripts/game-linked-dependencies.js`).
+- Host `a3266dd`: `integration.html`, `src/integration/app.js`, `src/integration/catalog.js` (live BeatSaver catalog; BeatSaver playlist images have no CORS header, so playlists show member covers), `vite.integration.config.js` (relative base, friend-game assets + MediaPipe + theme assets/fonts).
+- VR end of run: the VR gameplay Lead added `game.endHostedPlay` and `aerobeat-hosted-play-end` on main (`de044b0`); merged (`8477a82`), and the host returns the menu in VR with results.
+- Review build: `scripts/build-integration-review.sh` → `design/integration/` (git-ignored); `design/publish-integration.sh` publishes only `/review/integration/` (`062d785`).
+- Smoke (local build, public CSP): home shows the four live playlists; rec-1 → preview → Play imports "In The End" through the game and starts Play; Menu → results place.
+
 ## Resume point
 
-Slice 1 started 2026-12-01.
+E2E `scripts/e2e-integration.mjs` + goldens in progress (worker). Then publish request, published E2E, docs.
