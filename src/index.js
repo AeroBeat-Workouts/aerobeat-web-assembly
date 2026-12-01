@@ -2482,6 +2482,7 @@ export class AeroGame extends HTMLElement {
       if (!tpose) presentation.tposeSinceMs = null;
       else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
       else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
+        console.info(`[aerobeat] VR T-pose calibration: shoulders ${tposeBody.shoulderHeightM.toFixed(2)} m, arm span ${tposeBody.armSpanM.toFixed(2)} m, head ${head ? head.position.y.toFixed(2) : "?"} m; ${mode}: cell ${tpose.cellMetres.toFixed(3)} m, hit plane ${tpose.hitPlaneDistanceM.toFixed(2)} m`);
         presentation.body = /** @type {NonNullable<typeof tposeBody>} */ (tposeBody); presentation.mode = mode; presentation.calibration = tpose; presentation.recentred = true; presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
         presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
         graph.renderer.setXrRig(xrRendererRig(tpose));
@@ -2573,6 +2574,8 @@ export class AeroGame extends HTMLElement {
 
   /** The captured T-pose shoulder is stable until the next calibration; offsets are live Game Setup truth. */
   boxingHeightTuning(graph=this.graph) {
+    // VR: the controller T-pose defines judge Y = 1 at the athlete's shoulders.
+    if(this.xrPresentation&&this.sessionInputKind==="xr")return {shoulderWorldY:1,offsets:this.desiredGameSetup.boxingHeightOffsets};
     const captured=this.recordedTestPlayback ? this.recordedTestFrame?.input?.calibratedShoulderWorldY ?? this.recordedTestFrame?.calibrationModel?.calibratedShoulderWorldY : graph?.input.getSnapshot().calibratedShoulderWorldY;
     return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
   }

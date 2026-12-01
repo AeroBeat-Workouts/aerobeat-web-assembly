@@ -195,12 +195,23 @@ test("VR Play: the same swing 1.4 m behind the hit plane misses (depth counts, u
 });
 /** Left glove simply held in the lane at `forwardM` (no punch). */
 const heldAt = (forwardM) => () => ({ left: { position: metres(1, 1, forwardM), orientation: IDENTITY }, right: { position: metres(1.6, -0.4, 0.2), orientation: IDENTITY } });
-test("VR Play: reach counts - a punch reaching the hit plane meets the target on the beat; a glove held back meets it late", () => {
-  const reached = playXr("boxing", PUNCH, punchTo(0.6)), heldBack = playXr("boxing", PUNCH, heldAt(-0.3));
+test("VR Play: a real straight punch scores on time; a hand held in the target does not (real punch check)", () => {
+  const reached = playXr("boxing", PUNCH, punchTo(0.6)), held = playXr("boxing", PUNCH, heldAt(0.45));
   assert.deepEqual(reached.judgements.map((entry) => entry.result), ["hit"]);
   assert.ok(Math.abs(reached.offsets[0]) < 120, `reaching punch is on time: ${reached.offsets[0]} ms`);
-  assert.deepEqual(heldBack.judgements.map((entry) => entry.result), ["hit"], "the target keeps flying toward the athlete and meets the glove");
-  assert.ok(heldBack.offsets[0] > 200, `glove 30 cm behind the body meets it ${heldBack.offsets[0]} ms late (depth is real)`);
+  assert.deepEqual(held.judgements.map((entry) => entry.result), ["miss"], "a glove parked in the target is not a punch");
+});
+/** Real 3D arcs: hooks sweep in from the side at shoulder height; uppercuts rise from below. */
+const arc = (from, to) => (songMs) => { const p = songMs < 900 ? 0 : songMs > 1060 ? 1 : (songMs - 900) / 160, e = p * p * (3 - 2 * p); return { left: { position: { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z + (to.z - from.z) * e }, orientation: IDENTITY }, right: { position: metres(1.6, -0.4, 0.2), orientation: IDENTITY } }; };
+const HOOK = Object.freeze({ eventId: "hook-left", centerTimestampMs: 1000, type: "hook_left", spatialTarget: Object.freeze({ targetCell: 5, acceptedSubcells: Object.freeze([]), sourceCell: -1, entryDirection: "right" }) });
+const UPPERCUT = Object.freeze({ eventId: "uppercut-left", centerTimestampMs: 1000, type: "uppercut_left", spatialTarget: Object.freeze({ targetCell: 5, acceptedSubcells: Object.freeze([]), sourceCell: -1 }) });
+test("VR Play: a hook sweeping in from the side scores; the same glove jabbed straight does not", () => {
+  assert.deepEqual(playXr("boxing", HOOK, arc(metres(-0.6, 1, 0.15), metres(1.4, 1, 0.5))).judgements.map((entry) => entry.result), ["hit"]);
+  assert.deepEqual(playXr("boxing", HOOK, arc(metres(1, 1, -0.2), metres(1, 1, 0.6))).judgements.map((entry) => entry.result), ["miss"], "a straight jab is not a hook");
+});
+test("VR Play: an uppercut rising from below scores; a downward chop does not", () => {
+  assert.deepEqual(playXr("boxing", UPPERCUT, arc(metres(1, -0.6, 0.2), metres(1, 1.5, 0.45))).judgements.map((entry) => entry.result), ["hit"]);
+  assert.deepEqual(playXr("boxing", UPPERCUT, arc(metres(1, 2.6, 0.2), metres(1, 0.5, 0.45))).judgements.map((entry) => entry.result), ["miss"]);
 });
 
 test("hand input: controllers win, tracked hands fill in, missing stays missing", () => {
