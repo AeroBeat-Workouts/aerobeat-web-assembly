@@ -1,0 +1,56 @@
+{
+ "candidates": [
+  {
+   "id": "V3a",
+   "rank": 1,
+   "title": "v3 round 1, seed 4, sky polished",
+   "file": "pano/V3a.jpg",
+   "crops": "crops/V3a_crops.jpg",
+   "verdict": "Recommended. Tall rock headland with a long waterfall into the shared lagoon (W\u2013NW); bridge over water from the city waterfront to a station on the east shore; sandy curved shore to the SE; clean sky (no band, no speck). Weak: city still small; upper sky is clean blue rather than cirrus; the bridge's west end touches our near shore with a short pier at N.",
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; upper-sky polish",
+   "seed": "v3 round 1, seed 4, sky polished",
+   "recommended": true,
+   "input": "inputs/v3r1.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas"
+  },
+  {
+   "id": "V3c",
+   "rank": 2,
+   "title": "v3 round 2, seed 4, sky polished",
+   "file": "pano/V3c.jpg",
+   "crops": "crops/V3c_crops.jpg",
+   "verdict": "Big city skyline spreading NW\u2013N on its waterfront, bridge over water to the east station, clean sky. Weak: the cliff is a low wall again; a small person by the water at SW/S.",
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; upper-sky polish",
+   "seed": "v3 round 2, seed 4, sky polished",
+   "recommended": false,
+   "input": "inputs/v3r2.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas"
+  },
+  {
+   "id": "V3b",
+   "rank": 3,
+   "title": "v3 round 2, seed 1 (cirrus, not polished)",
+   "file": "pano/V3b.jpg",
+   "crops": "crops/V3b_crops.jpg",
+   "verdict": "Cirrus spreads over the whole upper sky including the zenith, big skyline. Weak: low cliff; a person on the east shore; the cirrus swirls at the zenith.",
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; upper-sky polish",
+   "seed": "v3 round 2, seed 1 (cirrus, not polished)",
+   "recommended": false,
+   "input": "inputs/v3r2.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas"
+  },
+  {
+   "id": "V3d",
+   "rank": 4,
+   "title": "K6c (v2 pick) with the sky polished",
+   "file": "pano/V3d.jpg",
+   "crops": "crops/V3d_crops.jpg",
+   "verdict": "Derrick's v2 favourite with the zenith band and speck removed; otherwise unchanged (bridge stub, small city, low cliff).",
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; upper-sky polish",
+   "seed": "K6c (v2 pick) with the sky polished",
+   "recommended": false,
+   "input": "inputs/v3r1.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas"
+  }
+ ]
+}
