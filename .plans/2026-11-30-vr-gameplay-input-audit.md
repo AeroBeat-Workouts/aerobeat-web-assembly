@@ -555,3 +555,31 @@ Targets now sit at the real shoulders, 8–10 cm below the chin, at 87.5% of the
   - "targets at the athlete's shoulders even when the T-pose is held high and forward".
 - The T-pose test now covers the headset path and the controller-only fallback.
 - The E2E boxing journey (`scripts/e2e-vr-visual-test.mjs`) T-poses a 1.71 m athlete under the 1.6 m emulated headset and throws the same realistic punches (4 m/s peak). Step 4c asserts the head-based geometry.
+
+## Capture Data: record a VR run and replay it exactly (2026-12-01, Bead `m5ix.17`)
+
+Derrick asked for each run's motion to be recorded so a real miss can be reproduced exactly, and later used for a ghost mode.
+
+**What is recorded (VR Play, and Visual Test started in VR).**
+- Every XR frame the judge sees: head pose, both controller grips and both tracked hands (reference-space metres, quaternions), which source drove each hand, the calibration and body calibration in force, and the evidence identity. The frame timestamp is the one stamped on the judge's evidence. The song clock is stored per frame.
+- Every gameplay coordinator call, in order: content configuration, start, pause, resume, stop, lease, Boxing height tuning and each `advance` (timestamp, audio clock, which XR frame it carried).
+- Map identity (package id, BeatSaver map id, version hash, difficulty, chart and variant ids, ruleset), build, setup, and the final judgements, score partitions and obstacle and hazard outcomes.
+- Webcam runs keep the existing movement recorder (`src/play-movement-recording.js`); VR is the new input kind.
+
+**How.** `src/service-graph.js` wraps the coordinator with a tap (`tapGameplayCoordinator`, no behaviour change). `src/index.js` starts a recorder right before `requestStart` and records each `xrEquipmentFrame` call in `xrPlayFrame` / `xrTestProductionFrame`. Numbers go into preallocated `Float64Array` chunks; objects are kept by reference and serialized once at export. No per-frame JSON. A 44 s Boxing run is 36 KiB gzipped.
+
+**File format** (`.abxc.gz`): gzip of `"ABXC"`, u32 version, u32 header length, header JSON, padding to 8 bytes, then two little-endian Float64 tables (`xr`, `advances`); NaN = absent. Columns are listed in the header.
+
+**Where it goes.** Menu → "Download Data" saves the capture once the run is paused or finished. A finished run also goes to the capture sink: by default the last 5 captures are kept in this browser (IndexedDB `aerobeat-captures-v1`). `element.useAccountCaptureSink({ apiBase, getAccessToken })` switches to the account API when `GET /v1/me` returns `capture: true` (the bsgen Lead's API): `POST /v1/captures` → presigned `PUT` (≤ 10 MB) → `POST /v1/captures/:id/complete { map, difficulty, mode, input, durationSec, bytes }`. Captures stay pending in IndexedDB until `complete` succeeds and are retried on the next connect. Sign-in is not wired into the game yet, so nothing calls it.
+
+**Replay.** `node scripts/replay-vr-capture.mjs <file>` re-judges the capture offline through a fresh `@aerobeat/web-gameplay` coordinator. XR advances are rebuilt from the raw poses with `xrEquipmentFrame` and the recorded calibration, so a change to the XR source or the judge shows up as a divergence. It prints each judgement with its reason and `REPLAY IDENTICAL` or the first diverging frame. `--render [--headed] [--shots=N]` opens the review page with the emulated Quest, imports the same map and drives the head, controllers and hands from the capture to watch it (that page judges live again, so it is a viewer, not the exact check).
+
+**Verification.**
+- Unit: `test/xr-capture.test.js` (record → file → replay identical; a moved controller diverges; account sink retry).
+- E2E: `node scripts/e2e-vr-visual-test.mjs --dev --journey=capture`: Boxing Play in VR, T-pose, 13 punches (13 hits, 20 misses), B pause, B exit, menu Download Data, offline replay: **33/33 judgements identical**, same score and state.
+- Render: `--render --shots=3` on that capture drove the emulated headset through the song (screenshots in `.tmp/vr-capture-render/`).
+
+**Open.**
+- Wiring sign-in so the account sink is used (needs the Cognito sign-in in the game).
+- Ghost mode (render a capture's gloves/sabers alongside a live run) is the next consumer.
+- The bsgen design asks for float32 frames; this format keeps float64 so replay is bit-exact. At 36 KiB per 44 s it fits the 10 MB limit for songs of well over an hour.

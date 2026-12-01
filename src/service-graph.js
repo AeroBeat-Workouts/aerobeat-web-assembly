@@ -11,6 +11,7 @@ import { createMediaPipeWorkerPoseAdapter, mediaPipeDelegates, mediaPipeLiveSour
 import { createBrowserVideoMediaFacade } from "@aerobeat/web-video";
 import { createLockedProductionCvService } from "./production-cv-service.js";
 import { createPrivateGameplayCvService } from "./private-gameplay-cv.js";
+import { tapGameplayCoordinator } from "./xr-capture.js";
 import { createPrivateBeatSaverFetch } from "./private-beatsaver-access.js";
 import { lockedProductionCvProfile } from "./production-cv-profile.js";
 export { lockedProductionCvProfile };
@@ -87,7 +88,8 @@ export function createAeroGameServiceGraph(options = {}) {
     input: createAeroBodyGridService({ calibrationIdPrefix: `${instanceId}-calibration` }),
     audio,
     profiles: createAeroPrototypeProfileRegistry(),
-    gameplay: createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) }),
+    // Tapped so Capture Data can record every judge call (src/xr-capture.js); no behaviour change.
+    gameplay: tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ instanceId, ...(typeof options.reprojectEquipmentPose === "function" ? { reprojectEquipmentPose: options.reprojectEquipmentPose } : {}) })),
     renderer: createAeroPlayCanvasRenderer()
   });
 }

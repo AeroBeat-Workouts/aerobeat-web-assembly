@@ -70,6 +70,7 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
+import { connectAccountCaptureSink, createLocalCaptureSink, createXrCaptureRecorder } from "./xr-capture.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -230,6 +231,12 @@ export class AeroGame extends HTMLElement {
     /** @type {ReturnType<typeof createPlayMovementRecorder> | null} */
     this.playMovementRecorder = null;
     this.playMovementRecordingSessionGeneration = -1;
+    /** Capture Data (m5ix.17): the VR run being recorded, and where finished captures go. @type {ReturnType<typeof createXrCaptureRecorder> | null} */
+    this.xrCapture = null;
+    /** @type {{kind?:string, upload:(capture:{blob:Blob,meta:unknown,contentType?:string})=>Promise<unknown>}} */
+    this.captureSink = createLocalCaptureSink();
+    /** @type {{grips:unknown,hands:unknown}|null} */
+    this.xrRawInput = null;
     /** @type {(() => void) | null} */
     this.playMovementUnsubscribe = null;
     this.playMovementCameraSurface = null;
@@ -632,7 +639,7 @@ export class AeroGame extends HTMLElement {
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
         if (purpose === "visual_test" && this.recordedTestPrepared) this.beginRecordedTestPlayback(graph);
-        else graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+        else { this.beginXrCapture(graph, purpose, xrInput); graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST); }
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -2193,7 +2200,7 @@ export class AeroGame extends HTMLElement {
           // Sampling affects the visible Test webcam even when feedback is synthetic.
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
-          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow) : null;
+          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow, audioClock) : null;
           const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : graph.input.getSnapshot();
           const poseInput = visualTest ? (sampledTestFrame?.preview ?? testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : input;
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
@@ -2428,6 +2435,56 @@ export class AeroGame extends HTMLElement {
   exitVr() { return typeof this.graph?.renderer.endXrPresentation === "function" ? this.graph.renderer.endXrPresentation() : Promise.resolve(); }
 
   /**
+   * Capture Data (Bead m5ix.17): record a VR run (camera-free VR Play, or a Visual Test started while
+   * in VR) so it can be re-judged offline (scripts/replay-vr-capture.mjs). Starts right before requestStart.
+   */
+  beginXrCapture(graph, purpose, xrInput) {
+    this.finishXrCapture();
+    this.lastXrCapture = null;
+    if (!xrInput && !(purpose === "visual_test" && this.xrPresentation)) return;
+    try {
+      const content = graph.content.getSnapshot(), variant = content.selectedVariant, lineage = content.lineage ?? null, session = graph.gameplay.getSnapshot().session;
+      const recorder = createXrCaptureRecorder({ coordinator: graph.gameplay, onTerminal: () => { if (this.xrCapture === recorder) this.finishXrCapture(); }, header: {
+        build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp },
+        map: { packageId: content.packageId ?? null, songName: content.song?.songName ?? content.song?.name ?? null, beatSaverMapId: lineage?.sourceId ?? null, beatSaverVersionHash: lineage?.sourceVersionHash ?? null, difficulty: lineage?.difficulty ?? variant?.difficulty ?? null, characteristic: variant?.characteristic ?? null, variantId: variant?.variantId ?? null, chartId: variant?.chartId ?? null, rulesetId: variant?.rulesetId ?? null, mode: variant?.mode ?? null },
+        purpose, inputKind: xrInput ? "xr" : "camera",
+        coordinator: { sessionId: session.sessionId, instanceId: this.instanceId },
+        settings: { setup: this.activeSessionSetup ?? null, equipmentIdentity: this.equipmentConfigIdentity ?? null, hosted: Boolean(this.hostedVr) }
+      } });
+      this.xrCapture = recorder; this.xrCaptureSessionGeneration = this.sessionGeneration;
+    } catch (error) { this.xrCapture = null; console.warn("Capture Data:", error instanceof Error ? error.message : String(error)); }
+  }
+
+  /** Stop recording; a finished capture goes to the capture sink (local IndexedDB by default). */
+  finishXrCapture() {
+    const recorder = this.xrCapture; if (!recorder) return;
+    recorder.finish(); this.lastXrCapture = recorder;
+    if (recorder.advances === 0) return;
+    void recorder.toBlob().then((blob) => this.captureSink.upload({ blob, meta: recorder.describe(), contentType: "application/vnd.aerobeat.xr-capture+gzip" })).catch((error) => console.warn("Capture Data upload:", error instanceof Error ? error.message : String(error)));
+    this.xrCapture = null;
+  }
+
+  /** Use another capture sink, e.g. the account API when the signed-in account has the captureData dev flag. */
+  setCaptureSink(sink) { if (!sink || typeof sink.upload !== "function") throw new TypeError("capture_sink_invalid"); this.captureSink = sink; }
+
+  /** Signed in: upload captures to the account API when the account has the captureData dev flag (else keep the local sink). @param {{apiBase:string,getAccessToken:()=>Promise<string|null>|string|null}} options */
+  async useAccountCaptureSink(options) { const sink = await connectAccountCaptureSink(options); if (sink) this.captureSink = sink; return sink !== null; }
+
+  /** The current (or last finished) VR capture as a gzip Blob, or null. */
+  async xrCaptureBlob() { const recorder = this.xrCapture ?? this.lastXrCapture ?? null; return recorder ? recorder.toBlob() : null; }
+
+  /** Download the current (or last finished) VR capture as a file. */
+  async downloadXrCapture() {
+    const recorder = this.xrCapture ?? this.lastXrCapture ?? null; if (!recorder) return false;
+    const blob = await recorder.toBlob(), meta = recorder.describe();
+    const name = `aerobeat-vr-capture-${String(meta.map?.beatSaverMapId ?? meta.map?.packageId ?? "song").replace(/[^a-z0-9_-]+/giu, "_").slice(0, 40)}-${String(meta.map?.difficulty ?? "").replace(/[^a-z0-9_-]+/giu, "_")}-${meta.capturedAt.replace(/[:.]/gu, "-")}.abxc.gz`;
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = name; link.rel = "noopener";
+    (this.shadowRoot ?? document.body).appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+  }
+
+  /**
    * Visual Test production frame from live controller grips (slice 2): the same
    * {timestampMs,input,interaction,preview} shape as the pointer path, stamped
    * at the XR frame-callback time.
@@ -2441,7 +2498,9 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frame = xrEquipmentFrame({ mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
+    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frame = xrEquipmentFrame(frameOptions);
+    this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
     this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
     this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame) };
@@ -2484,8 +2543,9 @@ export class AeroGame extends HTMLElement {
 
   /** Controllers first, tracked hands where no controller is held (slice 5). */
   xrInputPoses(graph) {
-    const merged = xrMergeHandInput(graph.renderer.getXrGripPoses(), typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null);
-    this.xrHandSources = merged.sources;
+    const grips = graph.renderer.getXrGripPoses(), hands = typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null;
+    const merged = xrMergeHandInput(grips, hands);
+    this.xrHandSources = merged.sources; this.xrRawInput = { grips, hands };
     return { left: merged.left, right: merged.right };
   }
 
@@ -2535,7 +2595,7 @@ export class AeroGame extends HTMLElement {
    * T-pose is held for a second the run stays calibrating; controller loss for
    * longer than 300 ms pauses it for a fresh T-pose, like webcam tracking loss.
    */
-  xrPlayFrame(graph, session, frameNow) {
+  xrPlayFrame(graph, session, frameNow, audioClock = null) {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
     if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
     const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
@@ -2554,7 +2614,9 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frame = xrEquipmentFrame({ mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity });
+    const frameOptions = { mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frame = xrEquipmentFrame(frameOptions);
+    this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
       this.xrEquipment = frame ? { frame, renderPoses: xrRenderEquipmentPoses(frame), scored: false } : null;
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
@@ -4179,6 +4241,15 @@ export class AeroGame extends HTMLElement {
    * Called every frame, so it only touches the DOM when the displayed state changes. */
   syncAbDownloadButton(gameplay) {
     const button = this.shadowRoot?.querySelector("[data-role='download-data']"); if (!(button instanceof HTMLButtonElement)) return;
+    const xrCapture = this.xrCaptureForDownload(gameplay);
+    if (xrCapture) {
+      // Capture Data (m5ix.17): a VR run downloads its motion capture, also from the pause panel.
+      const count = gameplay.judgements.length, key = `xr|${count}|${Boolean(this.abDownloadPending)}`;
+      if (this.abDownloadButtonKey === key) return; this.abDownloadButtonKey = key;
+      button.textContent = `Download Data (${count} notes)`; button.disabled = Boolean(this.abDownloadPending);
+      button.title = "Download this VR run's motion capture (head, controllers, hands, judgements) for offline replay";
+      return;
+    }
     const state = abCaptureReadiness(gameplay), recording = this.playMovementRecorder?.getStatus();
     const key = `${state.ready}|${state.count}|${state.reason}|${Boolean(this.abDownloadPending)}|${recording?.status}|${recording?.reason}`;
     if (this.abDownloadButtonKey === key) return; this.abDownloadButtonKey = key;
@@ -4187,9 +4258,15 @@ export class AeroGame extends HTMLElement {
     button.disabled = !state.ready || Boolean(this.abDownloadPending);
     button.title = this.abDownloadPending ? "Preparing local recording download" : recording?.status === "capture_error" ? `Movement recording failed (${recording.reason}); judgement report is still available` : state.ready ? "Download the judgement record and local movement for this run" : `No data to download yet: ${state.reason}`;
   }
+  /** The VR capture of the current run when it has judgements and is not in motion, else null. */
+  xrCaptureForDownload(gameplay) {
+    const recorder = this.xrCapture ?? this.lastXrCapture ?? null, state = gameplay?.session?.state;
+    return recorder && this.xrCaptureSessionGeneration === this.sessionGeneration && gameplay.judgements.length > 0 && state !== "playing" && state !== "countdown" ? recorder : null;
+  }
   /** Capture the finished run and download it as JSON. Reads snapshots only. */
   async downloadAbJudgementCapture() {
     const graph = this.graph; if (!graph || this.abDownloadPending) return;
+    if (this.xrCaptureForDownload(graph.gameplay.getSnapshot())) { this.abDownloadPending = true; this.abDownloadButtonKey = ""; try { await this.downloadXrCapture(); } finally { this.abDownloadPending = false; this.abDownloadButtonKey = ""; } return; }
     const generation = this.sessionGeneration, gameplay = graph.gameplay.getSnapshot();
     const recorder = gameplay.session.purpose === "play" && this.playMovementRecordingSessionGeneration === generation ? this.playMovementRecorder : null;
     const capture = buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay, content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() });

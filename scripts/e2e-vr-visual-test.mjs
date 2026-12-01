@@ -36,6 +36,10 @@
 //           the water with the lane between them and the water (shadows on); 7 an aimed swing scores in
 //           the XR partition; 8 Exit VR ends that one session: the run pauses, the game goes back to its
 //           own canvas and the menu is back (home screen, flat view).
+//   capture (Bead m5ix.17) 3 Boxing when the map has it (else Flow), Play in VR; 4 T-pose -> playing; 5 punches /
+//           swings at upcoming targets for ~25 s (hits and misses); 6 B pauses, B leaves VR; 7 menu Download Data
+//           saves the VR capture (.abxc.gz); 8 scripts/replay-vr-capture.mjs re-judges it offline through the same
+//           gameplay coordinator and XR source: every judgement, the score and the final state are identical.
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
@@ -75,7 +79,7 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR' };
+const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | boxing | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
@@ -321,7 +325,9 @@ async function openAndImport({ page, game, sleep, shot, j }, captureMenu, prefer
     await sleep(800);
   }
   const difficultyLabel = await library.locator('[part="difficulty-select"]').first().evaluate((e) => (e instanceof HTMLSelectElement ? e.selectedOptions[0]?.textContent : e.textContent) ?? '').catch(() => '');
-  step(`${j} 2e Easy difficulty chosen`, /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
+  // web-ui efa45a6 (3r8t.4) removed the Difficulty select: the game then picks the difficulty itself.
+  const hasDifficultyUi = (await libDifficulty.count()) > 0 || (await difficultySelect.count()) > 0;
+  step(`${j} 2e Easy difficulty chosen${hasDifficultyUi ? '' : ' (no Difficulty select in this build: not applicable)'}`, !hasDifficultyUi || /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
 
   // 2f. Start and Test enable once the imported song is selected and playable (no camera needed).
   // Both stay disabled while !element.downloadedPlayable(); if they do, capture why, then select the
@@ -864,6 +870,76 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
+// ---------- journey: Capture Data (m5ix.17): record a VR Play run, download it, replay it offline ----------
+async function journeyCapture(J, captureMenu) {
+  const { page, game, sleep, j } = J;
+  const { mode } = await openAndImport(J, captureMenu, true);
+  const state = () => game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state ?? null, presenting: g.graph.renderer.describe().xr.presenting, capturing: Boolean(g.xrCapture), xrFrames: g.xrCapture?.xrFrames ?? 0, advances: g.xrCapture?.advances ?? 0 }));
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 15000 }).catch(() => {});
+  let s = await state();
+  must(`${j} 3 ${mode} Play in VR: calibrating, and the run is being captured`, s.presenting && s.state === 'calibrating' && s.capturing, JSON.stringify(s));
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  await installSwingDriver(game);
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
+  await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
+  s = await state();
+  must(`${j} 4 T-pose -> playing`, s.state === 'playing', JSON.stringify(s));
+  // 5. Swing / punch at successive upcoming targets for ~25 s of song: a real mix of hits and misses.
+  const tried = [];
+  const deadline = Date.now() + 40000;
+  let attempts = 0;
+  while (Date.now() < deadline && attempts < 14) {
+    const next = await game.evaluate((g, triedIds) => {
+      const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, swing = /** @type {any} */ (window).__swing, targets = swing.targets();
+      const pick = targets.find((t, i) => t.event.centerTimestampMs > now + 700 && !triedIds.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450));
+      if (!pick) return { now, pick: null };
+      swing.aim(pick);
+      return { now, pick: { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs } };
+    }, tried);
+    if (!next.pick) { await sleep(500); continue; }
+    tried.push(next.pick.eventId); attempts++;
+    await sleep(Math.max(0, next.pick.centerTimestampMs - next.now + 350));
+    await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; w.__swing.rest(); });
+    if (next.now > 45000) break;
+  }
+  await sleep(1500);
+  const judged = () => game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { judgements: s.judgements.map((x) => ({ eventId: x.eventId, result: x.result, diagnostics: x.diagnostics })), score: s.scorePartitions[0]?.score ?? 0 }; });
+  let live = await judged();
+  const results = live.judgements.reduce((a, x) => ({ ...a, [x.result]: (a[x.result] ?? 0) + 1 }), {});
+  must(`${j} 5 swings at ${attempts} targets: judgements recorded (hits and misses)`, live.judgements.length > 0 && Boolean(results.hit), JSON.stringify(results));
+  // 6. B pauses, B on the pause panel leaves VR.
+  await press('right', 'b-button'); await sleep(400);
+  await press('right', 'b-button');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  s = await state();
+  must(`${j} 6 B pauses, B leaves VR; the capture holds every XR frame and judge advance`, !s.presenting && s.state === 'paused_manual' && s.xrFrames > 100 && s.advances > 100, JSON.stringify(s));
+  live = await judged();
+  // 7. Menu -> Download Data saves the VR capture.
+  const menuButton = game.locator('[data-role="menu-button"]');
+  if ((await menuButton.getAttribute('data-menu-state')) !== 'open') await menuButton.click();
+  const download = game.locator("[data-role='download-data']");
+  await page.waitForFunction(() => { const b = document.querySelector('aero-game')?.shadowRoot?.querySelector("[data-role='download-data']"); return b instanceof HTMLButtonElement && !b.disabled && /notes/u.test(b.textContent ?? ''); }, null, { timeout: 10000 }).catch(() => {});
+  const label = (await download.textContent()) ?? '';
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), download.click()]);
+  const savedPath = path.join(outDir, `capture-${file.suggestedFilename()}`);
+  await file.saveAs(savedPath);
+  const bytes = readFileSync(savedPath).length;
+  must(`${j} 7 menu "Download Data" saves the VR capture`, /\.abxc\.gz$/u.test(file.suggestedFilename()) && bytes > 1000, `${label} -> ${path.relative(repo, savedPath)} (${(bytes / 1024).toFixed(0)} KiB)`);
+  // 8. Offline replay through the same judge (node, no browser).
+  let out = '', code = 0;
+  try { out = execFileSync(process.execPath, [path.join(repo, 'scripts/replay-vr-capture.mjs'), savedPath], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch (error) { out = String(/** @type {any} */ (error).stdout ?? ''); code = /** @type {any} */ (error).status ?? 1; }
+  console.log(out.split('\n').map((l) => `  | ${l}`).join('\n'));
+  const json = JSON.parse(execFileSync(process.execPath, [path.join(repo, 'scripts/replay-vr-capture.mjs'), savedPath, '--json'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).toString() || '{}');
+  const sameAsPage = json.events?.length === live.judgements.length && json.events.every((e, i) => e.eventId === live.judgements[i].eventId && e.replayed?.result === live.judgements[i].result);
+  must(`${j} 8 offline replay reproduces the run exactly (every judgement, score, state)`, code === 0 && /REPLAY IDENTICAL/u.test(out) && json.identical === true && sameAsPage, `exit ${code}; ${json.events?.length} judgements vs page ${live.judgements.length}; page score ${live.score}; checks ${JSON.stringify(json.checks)}`);
+}
+
 // ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------
 async function journeyHandoff(J) {
   const { page, game, sleep, shot, j } = J;
@@ -1048,7 +1124,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }
