@@ -1,17 +1,35 @@
 {
   "schema": "aerobeat/release_regression_fixtures",
   "version": 1,
-  "why": "Every release check plays the same songs, so a regression shows up as a change, not as a different song. Maps are pinned by BeatSaver version hash; a changed hash fails the gate until the fixture is re-pinned on purpose.",
+  "why": "Every release check plays the same songs, so a regression shows up as a change, not as a different song. Maps are pinned by BeatSaver version hash; a changed hash fails the gate until the fixture is re-pinned on purpose. Playlist-review maps must be in the AeroBeat API package cache (the suite checks the API package) and found by in-game BeatSaver search.",
   "maps": [
     {
       "id": "short",
-      "mapId": "12db1",
-      "versionHash": "69d1b371638dc80dda114d8d9b9dffc5c8c1f077",
-      "title": "Arthur Theme Song",
-      "seconds": 68,
-      "difficulties": ["Easy", "Normal", "Hard"],
-      "covers": ["short", "flow", "boxing", "vr", "full-length"],
-      "suites": { "playlist-review": { "modes": ["flow", "boxing"], "full": true } }
+      "mapId": "238a",
+      "versionHash": "6b901c30686a9fa2935271177fc1b57dd072aae8",
+      "title": "Dance of the Sugar Plum Fairy",
+      "seconds": 158,
+      "difficulties": [
+        "Normal",
+        "Hard",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "short",
+        "flow",
+        "boxing",
+        "vr",
+        "full-length"
+      ],
+      "suites": {
+        "playlist-review": {
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "full": true
+        }
+      }
     },
     {
       "id": "vr-default",
@@ -19,9 +37,31 @@
       "versionHash": "ebcf0c8780551bfe0feb96fbc255accad548798b",
       "title": "Bad Hatter",
       "seconds": 122,
-      "difficulties": ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"],
-      "covers": ["flow", "boxing", "vr", "tracked-hands", "all-difficulties"],
-      "suites": { "vr-visual-test": { "journeys": ["test", "play", "hands", "boxing", "handoff"] } }
+      "difficulties": [
+        "Easy",
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "flow",
+        "boxing",
+        "vr",
+        "tracked-hands",
+        "all-difficulties"
+      ],
+      "suites": {
+        "vr-visual-test": {
+          "journeys": [
+            "test",
+            "play",
+            "hands",
+            "boxing",
+            "handoff"
+          ]
+        }
+      }
     },
     {
       "id": "api-song",
@@ -29,9 +69,30 @@
       "versionHash": "89cf8bb07afb3c59ae7b5ac00337d62261c36fb4",
       "title": "Shut Up and Dance",
       "seconds": 200,
-      "difficulties": ["Normal", "Hard", "Expert", "ExpertPlus"],
-      "covers": ["flow", "boxing", "api-package", "webcam"],
-      "suites": { "integration-api": { "song": true }, "playlist-review": { "modes": ["flow", "boxing"], "full": false } }
+      "difficulties": [
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "flow",
+        "boxing",
+        "api-package",
+        "webcam"
+      ],
+      "suites": {
+        "integration-api": {
+          "song": true
+        },
+        "playlist-review": {
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "full": false
+        }
+      }
     },
     {
       "id": "guest",
@@ -39,19 +100,51 @@
       "versionHash": "a75fc983d97415ffdea815586449dca97cc51965",
       "title": "Numb",
       "seconds": 186,
-      "difficulties": ["Expert"],
-      "covers": ["single-difficulty", "guest-403", "flow"],
-      "suites": { "integration-api": { "guestSong": true } }
+      "difficulties": [
+        "Expert"
+      ],
+      "covers": [
+        "single-difficulty",
+        "guest-403",
+        "flow"
+      ],
+      "suites": {
+        "integration-api": {
+          "guestSong": true
+        }
+      }
     },
     {
       "id": "long",
-      "mapId": "c93e",
-      "versionHash": "3aaa337243b99ba6289b897b453b7f7ca0ebbfcc",
-      "title": "We Want Out",
-      "seconds": 306,
-      "difficulties": ["Hard", "Expert", "ExpertPlus"],
-      "covers": ["long", "flow", "boxing", "full-length", "memory"],
-      "suites": { "playlist-review": { "modes": ["flow"], "full": true }, "perf": { "memory": true } }
+      "mapId": "16894",
+      "versionHash": "d30db93f2c3c5a152b84ca364a691ef10c4efdb9",
+      "title": "Merry-Go-Round of Life",
+      "seconds": 312,
+      "difficulties": [
+        "Easy",
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "long",
+        "flow",
+        "boxing",
+        "full-length",
+        "memory"
+      ],
+      "suites": {
+        "playlist-review": {
+          "modes": [
+            "flow"
+          ],
+          "full": true
+        },
+        "perf": {
+          "memory": true
+        }
+      }
     }
   ],
   "daily": {
@@ -62,6 +155,8 @@
   "webcam": {
     "why": "Chromium's fake camera plays a recorded athlete (the integration suite builds it from the camera-tracking fixture).",
     "suite": "integration",
-    "journeys": ["webcam"]
+    "journeys": [
+      "webcam"
+    ]
   }
 }
