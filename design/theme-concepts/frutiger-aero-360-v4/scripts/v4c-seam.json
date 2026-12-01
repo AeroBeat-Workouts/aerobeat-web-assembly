@@ -1,0 +1,16 @@
+{
+ "style": "Bright midday sun, big white cumulus clouds in a deep clear blue sky, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, photorealistic, sharp, high detail.",
+ "steps": 24,
+ "cfg": 5.0,
+ "lora": 0.9,
+ "views": {},
+ "name": "v4c-seam",
+ "seeds": [
+  4,
+  5,
+  6
+ ],
+ "canvas_file": "/home/derrick/.dsh/tmp/pano-v2/out/v4c/seam_in.png",
+ "green_boxes": [],
+ "pano_prompt": "Behind the athlete: a gently rolling bright green daisy meadow with a few round leafy trees spaced apart, soft green hills on the horizon, big white puffy cumulus clouds in a bright blue sky. One continuous landscape. No people, no animals."
+}

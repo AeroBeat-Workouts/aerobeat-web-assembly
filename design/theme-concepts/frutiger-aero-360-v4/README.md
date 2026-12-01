@@ -21,3 +21,11 @@ See `train/README.md` and `train/shots/compare.jpg` (real GPU, Radeon 780M; flat
 - Wrap seam (heading S): the tree on the joint was smeared and the sky above streaked. Covered by a clone of the clean tree beside it and clean sky from 230 px left. Before/after: `crops/fix-seam-before-after.jpg`; seam check sheet `crops/V4b_seam.jpg`. Script `scripts/fixv4.py`.
 - **Standing seam check** (`scripts/seamcheck.py`): after a panorama is applied to the skybox, look at the wrap joint at heading S, fov 30, pitch +15/0/−15, and compare the colour step across the joint with neighbouring columns per row band. Part of every panorama change from now on.
 - **No humans or animals** (new rule for all themes): V4b's horizon band was checked at 3×; none found. The theme's fish are being removed in the integration.
+
+## V4c: seam and sky regenerated (2026-12-01)
+Derrick saw two problems in V4b: the cloned trees and patch edges on the seam, and cirrus fanning out from the zenith above cumulus near the horizon.
+- **Seam:** V4's wrap joint (rolled to mid-image) was painted green over 280 px × 260 px and regenerated with the wrap-aware 360 LoRA, then pasted back with a 10 px feather. It is one painted landscape, with no copies and no rectangles. Before (V4b) and after: `crops/fix-v4c-seam-before-after.jpg`.
+- **Sky:** everything above 22° elevation was painted green and regenerated from the cumulus below it, with a cumulus-only prompt. Before and after: `crops/fix-v4c-sky-before-after.jpg`. Scripts: `scripts/v4c_prep.py`, `scripts/v4c-*.json`.
+- **Standing checks** (also in the theme kit checklist):
+  - The seam sheet must show no duplicated objects and no patch rectangles. Fix seams by re-outpainting, never by cloning.
+  - The cloud type must stay the same from the horizon to the zenith.
