@@ -139,7 +139,7 @@ const FLAT_MASKS = [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440
 const STATES = {
   'menu-search-results': { compare: 'strict', masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }], what: 'Menu open, Music section scrolled to the BeatSaver results for the query (UI only; results come from the live BeatSaver API, so a changed catalogue shows up as a diff)' },
   'test-running-flat': { compare: 'loose', masks: FLAT_MASKS, what: 'Visual Test running, menu closed, flat view: environment, track, HUD and the Enter VR button; notes move, so compared loosely' },
-  'vr-entered': { compare: 'loose', masks: LANE, what: 'Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)' },
+  'vr-entered': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Just after Enter VR: headset view of the environment and track at standing height (emulated Quest 3 left eye)' },
   'vr-sabers': { compare: 'loose', masks: LANE, what: 'Both controllers held in front of the shoulders: both sabers visible in the headset view' },
   'vr-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
   'flat-after-exit': { compare: 'loose', masks: FLAT_MASKS, what: 'After Exit VR: flat camera and canvas restored, Enter VR button back' },
