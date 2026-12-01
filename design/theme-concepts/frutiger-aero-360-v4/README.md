@@ -29,3 +29,7 @@ Derrick saw two problems in V4b: the cloned trees and patch edges on the seam, a
 - **Standing checks** (also in the theme kit checklist):
   - The seam sheet must show no duplicated objects and no patch rectangles. Fix seams by re-outpainting, never by cloning.
   - The cloud type must stay the same from the horizon to the zenith.
+
+## V4d: ghost tower removed again (2026-12-01)
+V4c was regenerated from V4, so the translucent tower right of the cliff came back. It is removed again with a Poisson clone of the sky beside it (`crops/fix-v4d-ghost-before-after.jpg`). Every later panorama step must start from the cleaned image.
+- **Standing check:** no transparent or partial buildings. Inspect the skyline at 4x for see-through or cut-off towers.

@@ -1,9 +1,20 @@
 {
  "candidates": [
   {
-   "id": "V4c",
+   "id": "V4d",
    "rank": 1,
    "recommended": true,
+   "title": "V4c with the ghost skyscraper removed again",
+   "file": "pano/V4d.jpg",
+   "crops": "crops/V4d_seam.jpg",
+   "method": "V3r3s5 base; cliff region composited from V3r3s7 (same west reference, feathered); train cloned out along the deck",
+   "seed": "V3r3s5 + V3r3s7",
+   "verdict": "Recommended. V4c (seam re-outpainted, cumulus sky) with the translucent skyscraper beside the rock removed (it returned when V4c was regenerated from V4). Before/after: crops/fix-v4d-ghost-before-after.jpg."
+  },
+  {
+   "id": "V4c",
+   "rank": 2,
+   "recommended": false,
    "title": "V4 with the seam re-outpainted and a cumulus-only sky",
    "file": "pano/V4c.jpg",
    "crops": "crops/V4c_seam.jpg",
@@ -13,7 +24,7 @@
   },
   {
    "id": "V4b",
-   "rank": 2,
+   "rank": 3,
    "recommended": false,
    "title": "V4 repaired: ghost tower removed, wrap seam fixed",
    "file": "pano/V4b.jpg",
@@ -24,7 +35,7 @@
   },
   {
    "id": "V4",
-   "rank": 3,
+   "rank": 4,
    "recommended": false,
    "title": "V3r3s5 + V3r3s7 cliff, painted train removed",
    "file": "pano/V4.jpg",
@@ -35,7 +46,7 @@
   },
   {
    "id": "V4-nobridge",
-   "rank": 4,
+   "rank": 5,
    "recommended": false,
    "title": "V4 with the bridge and station painted out (for option b)",
    "file": "pano/V4-nobridge.jpg",
