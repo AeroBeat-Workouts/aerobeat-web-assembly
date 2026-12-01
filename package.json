@@ -1,6 +1,6 @@
 {
   "name": "@aerobeat/web-assembly",
-  "version": "0.0.158",
+  "version": "0.1.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -96,8 +96,11 @@
     "build:release": "npm run build-release",
     "test:release-target-policy": "node scripts/validate-release-target-policy.js",
     "test:release-pack-policy": "npm run test:release-target-policy && node scripts/validate-release-pack-policy.js",
-    "version:patch": "node scripts/bump-patch-version.js",
-    "submit-release-to-github": "node scripts/submit-release-to-github.js"
+    "release:tuple": "node scripts/release/tuple.js",
+    "release:notes": "node scripts/release/notes.js",
+    "release:publish": "bash scripts/release/publish.sh",
+    "release:gates": "node scripts/release/gates.mjs",
+    "test:release": "node --test test/release-*.test.js"
   },
   "dependencies": {
     "@aerobeat/web-audio": "file:../aerobeat-web-audio",

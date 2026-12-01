@@ -271,9 +271,9 @@ async function openAndImport({ page, game, sleep, shot, j }, captureMenu, prefer
   const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await game.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return Boolean(g?.graph && g.shadowRoot?.querySelector('aero-beatsaver-browser')); }, null, { timeout: 60000 });
-  releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
+  releaseProof = await page.evaluate(() => fetch(new URL('version.json', location.href)).then((r) => (r.ok ? r.json() : null)).then((v) => v?.product ?? null).catch(() => null)).catch(() => null);
   const bundle = await page.locator('script[type="module"][src]').first().getAttribute('src').catch(() => null);
-  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} release-proof ${releaseProof} bundle ${bundle}`);
+  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} version ${releaseProof} bundle ${bundle}`);
 
   // 2. Music: open the menu if needed, search BeatSaver, pick the map, Download, wait for the library.
   const menuButton = game.locator('[data-role="menu-button"]');
@@ -885,7 +885,7 @@ async function journeyHandoff(J) {
   await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 20000 }).catch(() => {});
-  releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
+  releaseProof = await page.evaluate(() => fetch(new URL('version.json', location.href)).then((r) => (r.ok ? r.json() : null)).then((v) => v?.product ?? null).catch(() => null)).catch(() => null);
   const opened = await page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), r = g?.getBoundingClientRect(), c = document.getElementById('c')?.getBoundingClientRect(); return { menu: Boolean(/** @type {any} */ (window).__menu), screen: /** @type {any} */ (window).__menu?.screen?.id ?? null, game: { connected: Boolean(g?.isConnected), lifecycle: g?.lifecycle ?? null, w: Math.round(r?.width ?? 0), h: Math.round(r?.height ?? 0), pointerEvents: g ? getComputedStyle(g.parentElement).pointerEvents : null }, canvas: { w: Math.round(c?.width ?? 0), h: Math.round(c?.height ?? 0) }, bundle: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null }; });
   must(`${j} 1 open the handoff page: menu home screen, game connected and full size behind it`, response?.ok() === true && opened.menu && opened.screen === 'home' && opened.game.connected && opened.game.lifecycle === 'connected' && opened.game.w === viewport.width && opened.game.h === viewport.height && opened.game.pointerEvents === 'none' && opened.canvas.w === viewport.width, `HTTP ${response?.status()} ${JSON.stringify(opened)}`);
 

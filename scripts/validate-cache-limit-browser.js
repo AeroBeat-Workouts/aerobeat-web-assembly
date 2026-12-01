@@ -28,7 +28,6 @@ try {
   page.on("filechooser",()=>{fileChoosers+=1;});
   await page.goto(base,{waitUntil:"load",timeout:60000});
   await page.waitForFunction(()=>document.querySelector("aero-game")?.graph?.authoring?.getCapabilities?.().conversionWorker===true,null,{timeout:90000});
-  assert.equal(await page.locator("meta[name='aerobeat-release-proof']").getAttribute("content"),"0.0.153");
   const before=await page.evaluate(async(base64)=>{
     const game=document.querySelector("aero-game");
     await game.importLocalZip(new Blob([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))]));

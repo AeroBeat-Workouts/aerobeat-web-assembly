@@ -160,8 +160,8 @@ async function openAndImport(R, song, sink) {
   const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
   await game.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return Boolean(/** @type {any} */ (g)?.graph && g?.shadowRoot?.querySelector('aero-beatsaver-browser')); }, null, { timeout: 60000 });
-  const releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
-  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} release-proof ${releaseProof}`, sink);
+  const releaseProof = await page.evaluate(() => fetch(new URL('version.json', location.href)).then((r) => (r.ok ? r.json() : null)).then((v) => v?.product ?? null).catch(() => null)).catch(() => null);
+  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} version ${releaseProof}`, sink);
 
   const menuButton = game.locator('[data-role="menu-button"]');
   if ((await menuButton.getAttribute('data-menu-state')) !== 'open') await menuButton.click();
