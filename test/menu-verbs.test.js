@@ -1,7 +1,8 @@
 // @ts-check
 // Interactable verbs (src/menu/verbs.js): pop (was ctx.addPoppable), draw and launch, with the
 // runtime's rules: menu targets always win, the menu band never reaches a verb, a stroke ends when
-// its pointer enters the band, resting wrists start nothing, and verbs are off during gameplay.
+// its pointer enters the band, resting wrists start nothing, and verbs are off while the menu is
+// hidden (setHidden(true): gameplay plays in the same scene).
 // The runtime (runtime.js) turns mouse, touch, webcam wrists and VR rays into the pointers used here.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -203,36 +204,42 @@ test("a bubble in front of the sky pops instead of launching; a press on a bubbl
   assert.deepEqual([pops, launches.length, phases()], [["pop", "snowball"], 0, []]);
 });
 
-test("gameplay active turns every verb off, ends strokes, and back on afterwards", () => {
-  const { verbs, launches, phases, wait } = setup();
+test("off during gameplay: while the menu is hidden no verb responds and strokes end; back on after", () => {
+  const { verbs, launches, phases, wait, hide } = setup();
   /** @type {string[]} */
   const pops = [];
   verbs.addPoppable(entity(0, 1.6, -3), { radius: 0.5, onPop: () => pops.push("pop") });
   verbs.press("p1", ptr([0, 0, -2.5]));
-  verbs.setGameplayActive(true);
+  hide(true);                                          // setHidden(true): gameplay starts in the scene
   assert.equal(verbs.active, false);
+  verbs.stopAll();                                     // the runtime does this each frame while paused
   assert.deepEqual(phases(), ["start", "end"], "the stroke in progress ends");
   verbs.move("p1", ptr([0.5, 0, -2.5]));
   verbs.press("p2", ptr([0, 0, -2.5]));
   verbs.press("vr", ptr([0, 10, -10]), { launch: true });
-  assert.equal(verbs.click(ptr([0, 10, -10])), false);
+  assert.equal(verbs.click(ptr([0, 10, -10])), false, "no launch");
   assert.equal(verbs.click(ptr([0, 1.6, -10])), false, "no pop");
   assert.equal(verbs.popAlong(EYE, new Vec3(0, 0, -1)), false);
   for (let i = 0; i < 20; i++) { verbs.wrists([ptr([0, 10, -10], { x: 100, y: 100 }), null]); wait(50); }
   assert.deepEqual([phases().length, launches.length, pops.length], [2, 0, 0]);
-  verbs.setGameplayActive(false);
+  hide(false);
+  assert.equal(verbs.active, true);
   assert.equal(verbs.click(ptr([0, 10, -10])), true, "back on after the song");
   assert.equal(verbs.click(ptr([0, 1.6, -10])), true);
+  assert.equal("reduced" in verbs, false, "reduced motion is not a verb switch: themes shorten effects (ctx.reduced)");
 });
 
-test("the runtime's pause (menu hidden) also turns verbs off; reduced motion is not a verb switch", () => {
-  const { verbs, launches, hide } = setup();
-  hide(true);
-  assert.equal(verbs.click(ptr([0, 10, -10])), false);
-  hide(false);
-  assert.equal(verbs.click(ptr([0, 10, -10])), true);
-  assert.equal(launches.length, 1);
-  assert.equal("reduced" in verbs, false, "verbs know nothing of reduced motion; themes shorten effects (ctx.reduced)");
+test("VR press: nearestOnRay gives the nearest verb (bubble or surface), Infinity for open sky, null for none", () => {
+  const { verbs } = setup();
+  verbs.addPoppable(entity(0, 1.6, -3), { radius: 0.5, onPop() {} });
+  const ahead = ptr([0, 1.6, -10]);
+  assert.equal(verbs.nearestOnRay(ahead.o, ahead.d), 2.5, "the bubble 2.5 m away (a hovered target nearer than that wins)");
+  const down = ptr([0, 0, -2.5]);
+  assert.ok(Math.abs(/** @type {number} */ (verbs.nearestOnRay(down.o, down.d)) - Math.hypot(1.6, 2.5)) < 1e-9, "the snow");
+  const up = ptr([0, 10, -10]);
+  assert.equal(verbs.nearestOnRay(up.o, up.d), Infinity, "open sky: any hovered target is nearer");
+  const low = ptr([5, 1.6, -10]);
+  assert.equal(verbs.nearestOnRay(low.o, low.d), null, "nothing: the press is the menu's");
 });
 
 test("webcam: one wrist held still 300 ms over the surface starts a stroke, moving draws, leaving ends it", () => {
