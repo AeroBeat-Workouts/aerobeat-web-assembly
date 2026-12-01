@@ -16,7 +16,7 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 ## Steps
 
 1. **Cut the candidate.** `node scripts/release/tuple.js candidate --version=<v> --from=<ref> --apply` creates `release/<v>`. Proven topic branches fast-forward into it (no merge commits).
-2. **Pin the tuple.** `node scripts/release/tuple.js write --repo=<candidate checkout> --out=releases/<v>/tuple.json`, commit it, then `tuple.js verify`. Every sibling repo must be clean and at its pinned commit.
+2. **Pin the tuple.** `node scripts/release/tuple.js write --repo=<candidate checkout> --out=releases/<v>/tuple.json`, then `tuple.js pin --tuple=releases/<v>/tuple.json --apply` (re-pins `scripts/release-fingerprint.js` so the provenance checks match the tuple), commit both, then `tuple.js verify`. Every sibling repo must be clean and at its pinned commit.
 3. **Write the notes.** `releases/<v>/notes.md`: a plain "What's new" and "Known issues". Component versions are filled in from the tuple.
 4. **Local gates.** `node scripts/release/gates.mjs --version=<v> --repo=<candidate checkout>`: repo checks, build, E2E suites on the regression fixtures (`releases/fixtures.json`), golden diffs (5%), performance. The report lands in `.tmp/release-gates/<v>/`. Every required gate must pass.
 5. **Stage.** `scripts/release/publish.sh stage <v> --apply` publishes to `https://www.aerobeat-workouts.com/review/release/<v>/` and `/review/latest/`. Then run the public gates against the staging URL.
