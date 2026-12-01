@@ -16,7 +16,7 @@ const LEDGER_LINE = " M .beads/interactions.jsonl";
 /** @typedef {{ name: string, directory: string, version: string, commit: string, branch: string, dirty: boolean }} Component */
 /** @typedef {{ name: string, commit: string, branch: string, dirty: boolean }} Assembly */
 /** @typedef {{ schema: string, version: number, product: string, createdAt: string, assembly: Assembly, components: Component[] }} Tuple */
-/** @typedef {{ name: string, path: string, commit: string, assembly: boolean }} RepoPin */
+/** @typedef {{ name: string, path: string, commit: string, assembly: boolean, snapshot?: boolean }} RepoPin */
 
 /** @param {string} cwd @param {string[]} args @returns {string} */
 function git(cwd, ...args) {
@@ -76,9 +76,17 @@ export function listLinkedPackages(repo) {
 export function buildTuple(repo) {
   const root = resolve(repo);
   const parent = dirname(root);
+  const snapshotPins = themeSnapshotPins(root);
   const components = listLinkedPackages(root).map((dir) => {
     const top = git(dir, "rev-parse", "--show-toplevel");
     const pkg = readPackage(dir);
+    // Menu themes are built from a `git archive` of their release pin (vite.integration.config.js), not the
+    // working tree: record that commit (and its package version), which is what actually ships.
+    const pinned = snapshotPins.get(pkg.name);
+    if (pinned) {
+      const version = JSON.parse(git(top, "show", `${pinned}:package.json`)).version;
+      return { name: pkg.name, directory: relative(parent, dir), version, commit: pinned, branch: "release-pin", dirty: false };
+    }
     return { name: pkg.name, directory: relative(parent, dir), version: pkg.version, commit: git(top, "rev-parse", "HEAD"), branch: branchOf(top), dirty: isDirty(top) };
   });
   return {
@@ -91,6 +99,19 @@ export function buildTuple(repo) {
   };
 }
 
+/**
+ * Theme packages the candidate builds from a pinned snapshot: name -> pinned commit in its scripts/release-fingerprint.js.
+ * @param {string} root @returns {Map<string, string>}
+ */
+export function themeSnapshotPins(root) {
+  const file = resolve(root, "scripts", "release-fingerprint.js");
+  /** @type {Map<string, string>} */
+  const pins = new Map();
+  if (!existsSync(file)) return pins;
+  for (const m of readFileSync(file, "utf8").matchAll(/name: "(@aerobeat\/theme-[^"]+)", directory: "[^"]+", commit: "([0-9a-f]{40})"/gu)) pins.set(m[1], m[2]);
+  return pins;
+}
+
 /** @param {string} file @returns {Tuple} */
 export function readTuple(file) { return JSON.parse(readFileSync(file, "utf8")); }
 
@@ -99,7 +120,7 @@ function repoPins(tuple, repo) {
   const parent = dirname(resolve(repo));
   return [
     { name: tuple.assembly.name, path: resolve(repo), commit: tuple.assembly.commit, assembly: true },
-    ...tuple.components.map((c) => ({ name: c.name, path: resolve(parent, c.directory), commit: c.commit, assembly: false }))
+    ...tuple.components.map((c) => ({ name: c.name, path: resolve(parent, c.directory), commit: c.commit, assembly: false, snapshot: c.branch === "release-pin" }))
   ];
 }
 
@@ -112,6 +133,7 @@ export function verifyTuple(tuple, repo) {
   return repoPins(tuple, repo).map((pin) => {
     if (!existsSync(pin.path)) return { name: pin.name, pinned: pin.commit, head: "missing", ok: false, note: "missing checkout" };
     const head = git(pin.path, "rev-parse", "HEAD");
+    if (pin.snapshot) { const has = gitOk(pin.path, "cat-file", "-e", `${pin.commit}^{commit}`); return { name: pin.name, pinned: pin.commit, head, ok: has, note: has ? "ok (built from its release-pin snapshot)" : "pinned commit missing" }; }
     const dirty = isDirty(pin.path, pin.assembly ? ["releases"] : []);
     const onCommit = pin.assembly ? gitOk(pin.path, "merge-base", "--is-ancestor", pin.commit, head) : head === pin.commit;
     const note = !onCommit ? "commit drift" : dirty ? "dirty" : "ok";
