@@ -133,6 +133,8 @@ function onItem(item) {
   }
   if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "theme") { void pickTheme(data.themeId); return; }
+  // VR: the hosted page would end the XR session; VR sign-in (device code) comes after 0.1.0.
+  if (item.screen === "settings" && data?.action === "sign-in" && item.xr) { say("Leave VR to sign in."); return; }
   if (item.screen === "settings" && data?.action === "sign-in") { say("Opening sign-in…", 0); void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`)); return; }
   if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {

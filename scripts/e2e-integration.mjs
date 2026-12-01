@@ -82,8 +82,10 @@ const outDir = path.join(repo, '.tmp/integration-e2e', runLabel);
 mkdirSync(outDir, { recursive: true });
 for (const d of ['candidates', 'accepted']) mkdirSync(path.join(goldensDir, d), { recursive: true });
 
-// The public /review/ header (read from the live site 2026-11-30 after the BeatSaver fix; see e2e-vr-visual-test.mjs).
-const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+// The public /review/ header (read from the live site 2026-11-30 after the BeatSaver fix; see e2e-vr-visual-test.mjs),
+// plus the Cognito token endpoint in connect-src for sign-in (requested of the bsgen Lead 2026-12-01;
+// the auth journey's step 7 checks the target's real header).
+const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
 // ---------- reporting ----------
 const results = [];
@@ -724,6 +726,11 @@ async function auth(J) {
   const q = hosted ? new URL(hosted) : null;
   must(`${J.j} 6 "Sign in" opens the Cognito hosted page (client_id, redirect_uri this page, PKCE S256)`, Boolean(q) && q.pathname === '/oauth2/authorize' && q.hostname === 'aerobeat-workouts.auth.us-east-1.amazoncognito.com' && q.searchParams.get('client_id') === '5muqonff85cduklpdd0941qftn' && q.searchParams.get('redirect_uri') === url && q.searchParams.get('response_type') === 'code' && q.searchParams.get('code_challenge_method') === 'S256', q ? JSON.stringify({ host: q.hostname, path: q.pathname, client_id: q.searchParams.get('client_id'), redirect_uri: q.searchParams.get('redirect_uri'), response_type: q.searchParams.get('response_type'), method: q.searchParams.get('code_challenge_method') }) : 'no navigation');
   await J.page.unroute(/amazoncognito\.com\//u);
+  // Finishing sign-in POSTs the code to the Cognito token endpoint (fetch): the page's CSP connect-src
+  // must allow that origin (the published /review/ header is CloudFront's, owned by the bsgen Lead).
+  const csp = (await (await fetch(url)).headers.get('content-security-policy')) ?? '';
+  const connect = (csp.split(';').find((d) => d.trim().startsWith('connect-src')) ?? '').trim().split(/\s+/u);
+  step(`${J.j} 7 the page CSP lets sign-in reach the Cognito token endpoint (connect-src)`, connect.includes('https://aerobeat-workouts.auth.us-east-1.amazoncognito.com'), connect.join(' '));
 }
 
 const shot = (J, state) => J.shot(state);
