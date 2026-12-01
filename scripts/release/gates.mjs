@@ -17,9 +17,10 @@
 // plus one log per gate. Exit 1 when a required gate fails.
 import { spawn, execFileSync } from 'node:child_process';
 import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { serveDir } from './perf-release.mjs';
+import { FIXED_CSP, serveDir } from './perf-release.mjs';
 
 const tooling = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const GROUPS = ['checks', 'build', 'e2e', 'perf'];
@@ -31,7 +32,7 @@ export const GROUPS = ['checks', 'build', 'e2e', 'perf'];
  * @typedef {{ opts: Options, fixtures: Fixtures, buildDir: string, designBase: string, reportDir: string, token: boolean, buildFailed?: boolean, daily?: { maps: string[], note: string } }} Context
  * @typedef {{ status: 'fail' | 'n/a', reason: string }} Verdict
  * @typedef {{ status: 'pass' | 'fail', lines: string[] }} FnResult
- * @typedef {{ name: string, group: string, required: boolean, cwd: string, script?: string, args?: string[], env?: Record<string, string>,
+ * @typedef {{ name: string, group: string, required: boolean, cwd: string, script?: string, args?: string[], env?: Record<string, string>, port?: number,
  *   applies?: (ctx: Context) => Promise<Verdict | null>, prepare?: (ctx: Context) => Promise<string[]>, fn?: (ctx: Context) => Promise<FnResult>, dryArgs?: string }} Gate
  */
 
@@ -79,15 +80,21 @@ export function playlistGroups(maps) {
 export function fixtureFor(fixtures, suite, key) { return fixtures.maps.find((m) => m.suites?.[suite] && (!key || m.suites[suite][key])); }
 
 /**
- * Pinned version check for one fixture against the BeatSaver /maps/id/<id> answer.
- * Also fails when the pinned archive cannot be downloaded (the game imports it).
- * @param {FixtureMap} fixture @param {{ versions?: { hash: string, downloadURL?: string }[] } | null} api @param {number} [downloadStatus] HTTP status of a HEAD on downloadURL
+ * Pinned version check for one fixture against the BeatSaver /maps/id/<id> answer. Also fails when the
+ * pinned archive cannot be fetched (ranged GET; these CDNs answer HEAD with 404) or when its host is not
+ * in the page CSP's connect-src (the game would get "Failed to fetch" importing it).
+ * @param {FixtureMap} fixture @param {{ versions?: { hash: string, downloadURL?: string }[] } | null} api
+ * @param {number} [downloadStatus] HTTP status of a ranged GET on downloadURL @param {string} [csp]
  */
-export function pinStatus(fixture, api, downloadStatus = 200) {
-  const live = api?.versions?.[0]?.hash ?? null;
-  if (live !== fixture.versionHash) return { mapId: fixture.mapId, pass: false, line: `FAIL fixture ${fixture.id} ${fixture.mapId} fixture drifted: pinned ${fixture.versionHash.slice(0, 10)}, BeatSaver now ${live ?? 'unavailable'}` };
-  if (downloadStatus !== 200) return { mapId: fixture.mapId, pass: false, line: `FAIL fixture ${fixture.id} ${fixture.mapId} pinned but not downloadable: ${api?.versions?.[0]?.downloadURL ?? '?'} answered ${downloadStatus}` };
-  return { mapId: fixture.mapId, pass: true, line: `PASS fixture ${fixture.id} ${fixture.mapId} pinned ${fixture.versionHash.slice(0, 10)}, archive downloadable` };
+export function pinStatus(fixture, api, downloadStatus = 200, csp = FIXED_CSP) {
+  const live = api?.versions?.[0]?.hash ?? null, zip = api?.versions?.[0]?.downloadURL ?? '';
+  const head = `fixture ${fixture.id} ${fixture.mapId}`;
+  if (live !== fixture.versionHash) return { mapId: fixture.mapId, pass: false, line: `FAIL ${head} fixture drifted: pinned ${fixture.versionHash.slice(0, 10)}, BeatSaver now ${live ?? 'unavailable'}` };
+  if (downloadStatus !== 200 && downloadStatus !== 206) return { mapId: fixture.mapId, pass: false, line: `FAIL ${head} pinned but not downloadable: ${zip || '?'} answered ${downloadStatus}` };
+  const connect = /connect-src ([^;]*)/u.exec(csp)?.[1].split(/\s+/u) ?? [];
+  const origin = zip ? new URL(zip).origin : '';
+  if (zip && !connect.includes(origin)) return { mapId: fixture.mapId, pass: false, line: `FAIL ${head} archive host ${origin} is not in the page CSP connect-src (the game cannot import it)` };
+  return { mapId: fixture.mapId, pass: true, line: `PASS ${head} pinned ${fixture.versionHash.slice(0, 10)}, archive downloadable from ${origin}` };
 }
 
 /**
@@ -139,13 +146,13 @@ export function planGates(ctx) {
   // (2) build
   add({ name: 'build', group: 'build', required: true, cwd: repo, args: ['npx', 'vite', 'build', '--config', 'vite.integration.config.js'], dryArgs: `then copy dist-integration -> ${path.relative(tooling, ctx.buildDir)}/ (integration.html -> index.html) + version.json` });
   // (3) E2E
-  add({ name: 'fixtures-pinned', group: 'e2e', required: true, cwd: tooling, dryArgs: `fetch https://api.beatsaver.com/maps/id/<mapId> for ${fixtures.maps.map((m) => m.mapId).join(', ')}; versions[0].hash must equal versionHash and its downloadURL must answer 200`, fn: checkPins });
+  add({ name: 'fixtures-pinned', group: 'e2e', required: true, cwd: tooling, dryArgs: `fetch https://api.beatsaver.com/maps/id/<mapId> for ${fixtures.maps.map((m) => m.mapId).join(', ')}; versions[0].hash must equal versionHash; its downloadURL must answer a ranged GET and be allowed by the page CSP connect-src`, fn: checkPins });
   const journeys = opts.journeys ? [`--journey=${opts.journeys}`] : [];
-  add({ name: 'integration', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration.mjs', args: ['node', 'scripts/e2e-integration.mjs', ...(pub ? [pub] : ['--local']), ...journeys], applies: pub ? undefined : mustBuild });
+  add({ name: 'integration', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration.mjs', args: ['node', 'scripts/e2e-integration.mjs', ...(pub ? [pub] : ['--local']), ...journeys], port: pub ? undefined : 5173, applies: pub ? undefined : mustBuild });
   const guest = fixtureFor(fixtures, 'integration-api', 'guestSong'), song = fixtureFor(fixtures, 'integration-api', 'song');
   const localOnly = async () => (pub ? /** @type {Verdict} */ ({ status: 'n/a', reason: 'serves the local build on localhost:5173 (API CORS); covered locally' }) : mustBuild());
-  add({ name: 'integration-api', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration-api.mjs', args: ['node', 'scripts/e2e-integration-api.mjs', '--only=fallback,review,guest-403', `--guest-song=${guest?.mapId ?? '5aa2'}`], applies: localOnly });
-  add({ name: 'integration-api-song', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration-api.mjs', args: ['node', 'scripts/e2e-integration-api.mjs', '--only=api-song', `--song=${song?.mapId ?? '2144'}`], applies: async () => (await localOnly()) ?? (ctx.token ? null : { status: 'fail', reason: 'AEROBEAT_API_TOKEN not set (an athlete entitled to the song)' }) });
+  add({ name: 'integration-api', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration-api.mjs', port: 5173, args: ['node', 'scripts/e2e-integration-api.mjs', '--only=fallback,review,guest-403', `--guest-song=${guest?.mapId ?? '5aa2'}`], applies: localOnly });
+  add({ name: 'integration-api-song', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-integration-api.mjs', port: 5173, args: ['node', 'scripts/e2e-integration-api.mjs', '--only=api-song', `--song=${song?.mapId ?? '2144'}`], applies: async () => (await localOnly()) ?? (ctx.token ? null : { status: 'fail', reason: 'AEROBEAT_API_TOKEN not set (an athlete entitled to the song)' }) });
   // Pages that drive the game's own drawer: the candidate's design/ locally; publicly only if the release carries them.
   const vrPage = pub ? `${pub}vr-visual-test/index.html` : `${ctx.designBase}vr-visual-test/index.html`;
   const carries = async () => (!pub || (await fetch(vrPage, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : /** @type {Verdict} */ ({ status: 'n/a', reason: `the release build has no game-drawer page (${vrPage} not found)` }));
@@ -161,7 +168,7 @@ export function planGates(ctx) {
     applies: async () => (!pub || (await fetch(`${pub}theme-demo/index.html`, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : { status: 'n/a', reason: `the release build has no theme review pages (${pub}theme-demo/ not found)` }) });
   // (5) perf
   const perfTarget = pub ?? (existsSync(ctx.buildDir) || opts.only.includes('build') ? ctx.buildDir : path.join(repo, 'dist-integration'));
-  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
+  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
   return gates.filter((g) => opts.only.includes(g.group) && (!opts.gates || opts.gates.includes(g.name)));
 }
 
@@ -171,7 +178,7 @@ async function checkPins(ctx) {
   for (const f of ctx.fixtures.maps) {
     const api = await fetch(`https://api.beatsaver.com/maps/id/${f.mapId}`).then((r) => (r.ok ? r.json() : null), () => null);
     const zip = api?.versions?.[0]?.downloadURL;
-    const status = zip ? await fetch(zip, { method: 'HEAD' }).then((r) => r.status, () => 0) : 0;
+    const status = zip ? await fetch(zip, { headers: { range: 'bytes=0-0' } }).then(async (r) => { await r.body?.cancel(); return r.status; }, () => 0) : 0;
     lines.push(pinStatus(f, api, status).line);
   }
   return { status: lines.every((l) => l.startsWith('PASS')) ? 'pass' : 'fail', lines };
@@ -202,6 +209,18 @@ async function stageBuild(ctx) {
   if (existsSync(versionJs)) (await import(pathToFileURL(versionJs).href)).writeVersionFile(ctx.buildDir, { version: ctx.opts.version, commit, tuple });
   else writeFileSync(path.join(ctx.buildDir, 'version.json'), `${JSON.stringify({ product: ctx.opts.version, commit }, null, 2)}\n`);
   return `staged ${path.relative(tooling, ctx.buildDir)}/ (index.html, version.json) from ${commit.slice(0, 12)}`;
+}
+
+/**
+ * Wait until localhost:<port> is free (the local suites serve the build there: the API's CORS allows only
+ * localhost:5173). Another run may hold it; the gate waits instead of crashing with EADDRINUSE.
+ * @param {number} port @param {number} timeoutMs
+ */
+async function waitPortFree(port, timeoutMs) {
+  const free = () => new Promise((resolve) => { const s = net.createServer(); s.once('error', () => resolve(false)); s.listen(port, 'localhost', () => s.close(() => resolve(true))); });
+  const t0 = Date.now();
+  while (!(await free())) { if (Date.now() - t0 > timeoutMs) return false; await new Promise((r) => setTimeout(r, 5000)); }
+  return true;
 }
 
 /** Run one command, logging to a file and echoing key lines. @param {string[]} cmd @param {string} cwd @param {string} log */
@@ -248,6 +267,7 @@ async function main() {
       const verdict = g.applies ? await g.applies(ctx) : null;
       if (verdict) { r.status = verdict.status; r.reason = verdict.reason; }
       else if (g.script && !existsSync(path.join(g.cwd, g.script))) { r.status = 'fail'; r.reason = `suite missing in the candidate: ${g.script}`; }
+      else if (g.port && !(await waitPortFree(g.port, 15 * 60000))) { r.status = 'fail'; r.reason = `localhost:${g.port} stayed in use by another process for 15 min`; }
       else if (g.fn) { const out = await g.fn(ctx); r.status = out.status; r.keyLines = out.lines.filter((l) => !l.startsWith('PASS')).concat(out.status === 'pass' ? [`${out.lines.length} pinned`] : []); writeFileSync(log, `${out.lines.join('\n')}\n`); r.log = log; }
       else {
         let cmd = g.args ?? [];
