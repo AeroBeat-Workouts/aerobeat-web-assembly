@@ -117,22 +117,22 @@
     {
       "state": "settings-frutiger-aqua",
       "viewport": "1280x720",
-      "build": "b4f4a61+",
+      "build": "8ddca59+",
       "sources": {
-        "@aerobeat/web-assembly": "b4f4a61+",
-        "@aerobeat/theme-frutiger-aero": "1c7a972+",
-        "@aerobeat/theme-helvetica-aqua": "1293147",
+        "@aerobeat/web-assembly": "8ddca59+",
+        "@aerobeat/theme-frutiger-aero": "89d4242",
+        "@aerobeat/theme-frutiger-aqua": "633abf3",
         "@aerobeat/web-audio": "c74fcb0",
-        "@aerobeat/web-content": "6de40f9",
-        "@aerobeat/web-content-authoring": "c3aa161",
-        "@aerobeat/web-contracts": "73ef3eb",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "2bf1578",
         "@aerobeat/web-cv": "c76057d",
-        "@aerobeat/web-gameplay": "4a6d7e6",
+        "@aerobeat/web-gameplay": "8b371ab",
         "@aerobeat/web-hash": "60de87b",
         "@aerobeat/web-input": "77f52d3",
-        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-renderer": "77c57d6+",
         "@aerobeat/web-style": "c6f11dc",
-        "@aerobeat/web-ui": "3140101",
+        "@aerobeat/web-ui": "efa45a6",
         "@aerobeat/web-vendor-beatsaver": "4c5d08d",
         "@aerobeat/web-vendor-mediapipe": "8514747",
         "@aerobeat/web-video": "eb48431"
@@ -142,13 +142,18 @@
       "compare": "strict",
       "threshold": 40,
       "masks": [],
-      "what": "More -> Settings: Theme, current theme, one bubble per theme",
-      "source": "local-20261201-144339",
+      "what": "More -> Settings as a guest: Theme, current theme, one bubble per catalog theme, each locked (\"Premium\")",
+      "source": "local-20261201-222239",
       "history": [
         {
           "date": "2026-12-01",
           "replacedBuild": "b4f4a61+",
           "change": "renamed from settings-helvetica-aqua: theme helvetica-aqua was renamed frutiger-aqua (package @aerobeat/theme-frutiger-aqua, theme id frutiger-aqua); candidate file renamed, image unchanged"
+        },
+        {
+          "date": "2026-12-01",
+          "replacedBuild": "b4f4a61+",
+          "change": "aerobeat-web-assembly-19v9 theme picker: guest Settings lists the catalog themes (Frutiger Aqua, Frutiger Aero) locked with a Premium sub-label; the old candidate predated the frutiger-aqua rename (intentional)"
         }
       ]
     },

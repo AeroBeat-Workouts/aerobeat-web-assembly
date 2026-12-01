@@ -75,7 +75,7 @@ const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? m
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
  * `beatsaverMaps` (by lower-case BeatSaver id) adds names, artists and covers for BeatSaver songs.
  * @param {Record<string, unknown>} playlist @param {Map<string, CatalogMap>} [beatsaverMaps]
- * @returns {CatalogPlaylist & {maps: ApiMap[]}}
+ * @returns {CatalogPlaylist & {maps: ApiMap[], themeId: string | null}}
  */
 export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   const songs = Array.isArray(playlist.songs) ? playlist.songs.map(obj) : [];
@@ -92,7 +92,8 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
       provider, mapId, bpm: typeof s.bpm === "number" ? s.bpm : null, seconds: typeof s.seconds === "number" ? s.seconds : null
     });
   }
-  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps };
+  // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
+  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null };
 }
 
 /**
@@ -303,6 +304,15 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     /** Test/reviewer hook: an ID token for API calls. Memory only; never persisted or logged. */
     setApiToken(/** @type {unknown} */ value) { token = typeof value === "string" && value ? value : null; if (token) tokenSet(); },
     get signedIn() { return api.signedIn; },
+    /**
+     * The signed-in athlete's tier from GET /v1/me ("free" | "paid" | "admin"), or null for a
+     * guest or when /v1/me fails. Never throws.
+     * @returns {Promise<string | null>}
+     */
+    async athleteTier() {
+      if (!api.signedIn) return null;
+      try { const me = await api.getJson("/v1/me"); return me.status === 200 && typeof me.body?.tier === "string" ? me.body.tier : null; } catch { return null; }
+    },
     reviewId,
     /** @returns {Promise<MenuContent>} */
     async load() {

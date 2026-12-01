@@ -8,8 +8,10 @@
 // Menu content is the curated catalog resolved live from BeatSaver (catalog.js). Library lists the
 // game's downloaded songs. Play / Test on a playlist preview import the chosen song through the
 // game and start the real session; when it ends (completed, stopped, or the athlete opens the game
-// menu after the end), the menu returns with a results screen. More -> Settings -> Theme switches
-// the menu theme (remembered by the themes registry). Inputs: mouse and touch (runtime), webcam
+// menu after the end), the menu returns with a results screen. More -> Settings lists the theme
+// catalog (theme-picker.js, theme kit contract "Playlist themes and the paid-athlete picker"): paid
+// and admin athletes pick their own theme (aerobeat.athleteThemeId); guests and free athletes see
+// the themes locked. A playlist start resolves the theme (athlete > playlist > default). Inputs: mouse and touch (runtime), webcam
 // wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
 // session through game.playInHostedVr).
 import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
@@ -17,6 +19,13 @@ import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent } from "./api-content.js";
+import { DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, resolvePlaylistTheme, saveAthleteThemeId, settingsPlaceSpec } from "./theme-picker.js";
+import themeCatalogJson from "./theme-catalog.json";
+
+/** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
+const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
+/** @returns {import("./theme-picker.js").PickerStorage | null} */
+const pickerStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
@@ -47,12 +56,15 @@ await customElements.whenDefined("aero-game");
 /** The game's PlayCanvas: the menu must be built with it so VR is one scene. */
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 
-const registry = createThemeRegistry({ defaultId: frutigerAqua.id });
+// The running theme is held in memory: which theme shows is decided by the picker rules (an athlete
+// choice only for picker tiers, else the playlist's theme, else the default), not by a stored id.
+const registry = createThemeRegistry({ defaultId: DEFAULT_THEME_ID, storage: null });
 registry.register(frutigerAqua);
 registry.register(frutigerAero);
 
 /** Where the athlete is: the menu, or a run of the game. */
-const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null) };
+/** athleteTier: GET /v1/me tier when a token is set, else null (guest). theme: the last playlist-start resolution ({themeId, source, reason}). */
+const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedPlaylistTheme} */ (null) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -107,7 +119,7 @@ function onItem(item) {
     return;
   }
   if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
-  if (item.screen === "settings" && data?.action === "theme") { void switchTheme(data.themeId); return; }
+  if (item.screen === "settings" && data?.action === "theme") { void pickTheme(data.themeId); return; }
   if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
   const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
@@ -126,12 +138,19 @@ function previewPlaylist() {
   return s.index === 0 ? content.playlistOfTheDay : content.recommended[s.index - 1];
 }
 
+/** A run is starting (its playlist theme may be switching in). */
+let starting = false;
+
 /**
  * Imports the map through the game (BeatSaver, real network) and starts a real session.
  * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
  */
 async function startRun(purpose, playlist, map, xr, queue = [map]) {
-  if (state.mode !== "menu" || !map) return;
+  if (state.mode !== "menu" || !map || starting) return;
+  // The playlist's theme first (a flat switch rebuilds the menu); one start at a time meanwhile.
+  starting = true;
+  try { await applyPlaylistTheme(playlist, xr); } finally { starting = false; }
+  if (state.mode !== "menu") return;
   // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
   const songs = queue.filter((m) => m && m.id);
   state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
@@ -330,11 +349,7 @@ async function installPlaces(m) {
 }
 
 function settingsPlace() {
-  const current = registry.current();
-  return {
-    title: "Settings", lines: ["Theme", current.name],
-    items: registry.list().map((t) => ({ title: t.name, sub: t.id === current.id ? "Current theme" : "Switch theme", action: "theme", themeId: t.id }))
-  };
+  return settingsPlaceSpec({ catalog: themeCatalog, tier: state.athleteTier, currentId: registry.current().id });
 }
 
 function libraryPlace() {
@@ -358,6 +373,47 @@ async function switchTheme(id) {
   if (menu?.xr?.active) { say("Leave VR to switch the theme."); return; }
   await switcher.show(id);
   menu.goTo({ id: "settings" });
+}
+
+/**
+ * A theme item on Settings. Picker tiers (paid, admin) save the choice (kept if they later
+ * downgrade) and switch; guests and free athletes get a note, and nothing changes.
+ * @param {string} id
+ */
+async function pickTheme(id) {
+  if (!saveAthleteThemeId(pickerStorage(), { tier: state.athleteTier, themeId: id, catalog: themeCatalog })) {
+    say("Picking a theme is a Premium feature. Playlists still bring their own themes.");
+    return;
+  }
+  await switchTheme(id);
+}
+
+/**
+ * Playlist start: resolve the theme (athlete choice > playlist theme > default). In the flat menu a
+ * different theme switches before the song; in VR the run keeps the running theme (the fade-to-black
+ * theme swap in VR comes later).
+ * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr
+ */
+async function applyPlaylistTheme(playlist, xr) {
+  const resolved = resolvePlaylistTheme({ playlistThemeId: playlist.themeId ?? null, athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  state.theme = resolved;
+  if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
+  if (xr || menu?.xr?.active) return;   // VR: no switch until the fade-to-black swap exists
+  await switcher.show(resolved.themeId);
+}
+
+/**
+ * A token was set: read the athlete's tier (GET /v1/me), redraw Settings, and in the flat menu show
+ * a picker-tier athlete's saved theme.
+ * @param {unknown} token
+ */
+async function applyApiToken(token) {
+  apiContent.setApiToken(token);
+  state.athleteTier = await apiContent.athleteTier();
+  if (menu && !menu.destroyed) await menu.setPlace("settings", settingsPlace());
+  const saved = readAthleteThemeId(pickerStorage());
+  if (state.mode === "menu" && !menu?.xr?.active && isThemePickerTier(state.athleteTier) && saved && saved !== registry.current().id && themeCatalog.themes.some((t) => t.id === saved) && registry.get(saved)) await switcher.show(saved);
+  return state.athleteTier;
 }
 
 // ---------------------------------------------------------------------------
@@ -391,5 +447,5 @@ function placeholderContent() {
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
-  /** Reviewer/test hook: an AeroBeat ID token for API calls (memory only, never persisted or logged). */
-  setApiToken: (/** @type {unknown} */ token) => apiContent.setApiToken(token), apiContent } });
+  /** Reviewer/test hook: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once /v1/me answered. */
+  setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, /** The Settings place as the host draws it now. */ settingsPlace } });

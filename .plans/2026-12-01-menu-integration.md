@@ -124,3 +124,12 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - Guests and free athletes see the themes locked.
   - winter-holidays joins the registry when its panorama lands.
 - **E2E:** a guest, a signed-in free account and a paid dev account each see the right gated features.
+
+### Slice 2b progress
+
+- **Theme picker** (Bead 19v9): `src/integration/theme-picker.js` holds local copies of `isThemePickerTier` and `resolvePlaylistTheme`, taken from contract `4c4888e` and replaced by the `@aerobeat/web-contracts` import once that branch merges. The bundled catalog is `src/integration/theme-catalog.json` (frutiger-aqua, frutiger-aero).
+  - Guests and free athletes see Settings themes locked ("Premium"); picking one shows a note.
+  - Paid and admin athletes (tier from `/v1/me` once `__integration.setApiToken` is called) save their pick in `aerobeat.athleteThemeId`, and it is kept if they downgrade.
+  - Playlist start resolves the theme in this order: athlete pick, then playlist `themeId`, then frutiger-aqua. The result is in `state.theme`. In flat mode the theme switches before the song; VR keeps the running theme until the fade-to-black swap exists.
+  - Unit tests: `test/integration-theme-picker.test.js`.
+  - E2E: settings-theme now checks guest locked and paid switching that persists across reload, using the dev3 token. Local runs: 26/26 without the token and 34/34 with it (settings-theme, home, flat-play). The settings-frutiger-aqua candidate was refreshed (locked "Premium" labels).

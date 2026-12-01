@@ -18,8 +18,11 @@
 //   flat-test       rec-1 -> Play -> Menu -> results; the "Test" bubble -> a Visual Test runs (playing);
 //                   Menu -> results again (purpose visual_test).
 //   touch           touchscreen taps (hasTouch context): rec-1 -> preview, Back -> home.
-//   settings-theme  More -> Settings bubble -> frutiger-aero bubble -> the menu reloads in frutiger-aero;
-//                   page reload -> still frutiger-aero (localStorage aerobeat.menuTheme); switch back.
+//   settings-theme  More -> Settings lists the theme catalog. Guest: every theme locked ("Premium"); a pick
+//                   shows a note and switches nothing. With AEROBEAT_API_TOKEN (a paid/admin athlete; the
+//                   token is handed to the page through __integration.setApiToken and never printed):
+//                   themes unlocked; frutiger-aero bubble -> the menu reloads in frutiger-aero, saved in
+//                   localStorage aerobeat.athleteThemeId; page reload + token again -> frutiger-aero; back.
 //   library         Library before any download says so; rec-1 -> Play -> Menu; Library lists the
 //                   downloaded song; its bubble plays it.
 //   vr              IWER Quest 3: Enter VR (menu button); controller ray + trigger hold on rec-1 -> preview;
@@ -129,8 +132,8 @@ const STATES = {
   'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
   'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
-  'settings-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings: Theme, current theme, one bubble per theme' },
-  'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after switching the theme to frutiger-aero in Settings' },
+  'settings-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings as a guest: Theme, current theme, one bubble per catalog theme, each locked ("Premium")' },
+  'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after a paid athlete switched the theme to frutiger-aero in Settings (captured only with AEROBEAT_API_TOKEN)' },
   'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 1080, h: 510, why: 'approaching and near notes at song-dependent positions (the whole play area right of the Test panel)' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
   'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: frutiger-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
   'vr-results': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Back in the VR menu after "B / Y: menu" on the hosted pause panel: results of the song, same XR session' }
@@ -324,6 +327,8 @@ async function flatPlay(J) {
   await press(J, 'play');
   const run = await waitForRun(J, 'play', `3 Play imports "${map.song}" (${map.id}) from BeatSaver through the game and starts a Play session`);
   must(`${J.j} 3a the run is the playlist's first map`, run.run?.map === map.id && run.run?.purpose === 'play' && run.run?.xr === false, JSON.stringify(run.run));
+  const theme = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { resolved: x.state.theme, running: x.menu.theme.id }; });
+  must(`${J.j} 3c playlist start resolved the theme (guest, no playlist theme: default frutiger-aqua)`, theme.resolved?.source === 'default' && theme.resolved?.themeId === 'frutiger-aqua' && theme.running === 'frutiger-aqua', JSON.stringify(theme));
   const lib = await libraryHas(J, map.id);
   must(`${J.j} 3b the map is in the game's library and selected`, lib.has && lib.sources.find((x) => String(x.sourceId).toLowerCase() === map.id.toLowerCase())?.collectionId === lib.selected, JSON.stringify(lib));
   await J.sleep(1500);
@@ -371,42 +376,62 @@ async function touch(J) {
 
 async function settingsTheme(J) {
   await openPage(J);
-  await J.ev(() => localStorage.removeItem('aerobeat.menuTheme'));
+  await J.ev(() => localStorage.removeItem('aerobeat.athleteThemeId'));
   await press(J, 'more');
   must(`${J.j} 2 More opens the More place`, await waitScreen(J, 'more'), JSON.stringify(await screenOf(J)));
   await press(J, 'bubble-1');   // Settings
   must(`${J.j} 3 the Settings bubble opens Settings`, await waitScreen(J, 'settings'), JSON.stringify(await screenOf(J)));
   await settle(J, 900);
   await shot(J, 'settings-frutiger-aqua');
-  const themes = await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id));
-  const aero = themes.indexOf('frutiger-aero');
-  must(`${J.j} 3a Settings lists both themes`, aero >= 0 && themes.includes('frutiger-aqua'), JSON.stringify(themes));
+  const place = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, items: x.settingsPlace().items.map((it) => ({ id: it.themeId, sub: it.sub, locked: it.locked })) }; });
+  const guest = await place();
+  const aero = guest.items.findIndex((it) => it.id === 'frutiger-aero');
+  must(`${J.j} 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked "Premium"`, aero >= 0 && guest.items.some((it) => it.id === 'frutiger-aqua') && guest.tier === null && guest.items.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
+  // A guest's pick shows a note and switches nothing.
+  await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
+  await press(J, `bubble-${aero + 1}`);
+  await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /premium/iu.test(n)), null, 10000);
+  await J.sleep(1500);
+  const g1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.athleteThemeId'), screen: x.menu.screen.id, notes: (/** @type {any} */ (window)).__notes, canvases: document.querySelectorAll('#menu canvas').length }; });
+  must(`${J.j} 4 guest: picking frutiger-aero shows the Premium note and does NOT switch or save`, g1.theme === 'frutiger-aqua' && g1.current === 'frutiger-aqua' && g1.stored === null && g1.canvases === 1 && g1.notes.some((n) => /premium/iu.test(n)), JSON.stringify(g1));
+  noErrors(J, '4a');
+  // Paid athlete (needs AEROBEAT_API_TOKEN, an athlete with tier paid or admin; never printed).
+  const token = process.env.AEROBEAT_API_TOKEN ?? '';
+  if (!token) { console.log(`SKIP ${J.j} 5-8 paid picker: AEROBEAT_API_TOKEN not set`); return; }
+  const setToken = () => J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), token);
+  const tier = await setToken();
+  const paid = await place();
+  must(`${J.j} 5 token set: GET /v1/me tier is a picker tier, Settings themes unlocked`, (tier === 'paid' || tier === 'admin') && paid.items.every((it) => !it.locked && it.sub !== 'Premium'), JSON.stringify(paid));
   await press(J, `bubble-${aero + 1}`);
   const switched = await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration, m = x.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aero' && m.screen.id === 'settings' && !m.moving); }, null, 60000);
-  const s1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.menuTheme'), screen: x.menu.screen.id, canvases: document.querySelectorAll('#menu canvas').length, vr: document.querySelectorAll('.aerobeat-vr-button').length, cam: document.querySelectorAll('.aerobeat-camera-button').length }; });
-  must(`${J.j} 4 picking frutiger-aero reloads the menu in frutiger-aero, back on Settings, remembered`, switched && s1.theme === 'frutiger-aero' && s1.current === 'frutiger-aero' && /frutiger-aero/u.test(s1.stored ?? '') && s1.canvases === 1 && s1.cam === 1 && s1.vr <= 1, JSON.stringify(s1));
+  const s1 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, current: x.registry.current().id, stored: localStorage.getItem('aerobeat.athleteThemeId'), screen: x.menu.screen.id, canvases: document.querySelectorAll('#menu canvas').length, vr: document.querySelectorAll('.aerobeat-vr-button').length, cam: document.querySelectorAll('.aerobeat-camera-button').length }; });
+  must(`${J.j} 6 paid: picking frutiger-aero reloads the menu in frutiger-aero, back on Settings, saved as aerobeat.athleteThemeId`, switched && s1.theme === 'frutiger-aero' && s1.current === 'frutiger-aero' && s1.stored === 'frutiger-aero' && s1.canvases === 1 && s1.cam === 1 && s1.vr <= 1, JSON.stringify(s1));
   await press(J, 'back');
-  must(`${J.j} 4a Back returns home (frutiger-aero, live playlists)`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  must(`${J.j} 6a Back returns home (frutiger-aero, live playlists)`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
   await settle(J, 1500);
   await shot(J, 'home-frutiger-aero');
   await J.page.reload({ waitUntil: 'load' });
   const reloaded = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 180000);
-  must(`${J.j} 4b the page reloads with the menu`, reloaded, 'no menu 180 s after reload');
+  must(`${J.j} 6b the page reloads with the menu`, reloaded, reloaded ? '' : 'no menu 180 s after reload');
   await J.ev(() => (/** @type {any} */ (window)).__integration.contentShown.catch(() => {}));
   await waitScreen(J, 'home', null, 20000);
-  const s2 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }; });
-  must(`${J.j} 5 after a page reload the menu is still frutiger-aero`, s2.theme === 'frutiger-aero', JSON.stringify(s2));
+  const before = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.theme.id);
+  await setToken();   // the token lives in memory only: reapplied after the reload
+  const restored = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aero' && !m.moving); }, null, 60000);
+  const s2 = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu.theme.id, tier: x.state.athleteTier, stored: localStorage.getItem('aerobeat.athleteThemeId') }; });
+  must(`${J.j} 7 after a reload (guest until the token is reapplied) the paid athlete's frutiger-aero comes back`, before === 'frutiger-aqua' && restored && s2.theme === 'frutiger-aero' && s2.stored === 'frutiger-aero', JSON.stringify({ before, ...s2 }));
+  await waitScreen(J, 'home', null, 20000);
   await rest(J);
   await press(J, 'more');
   await waitScreen(J, 'more');
   await press(J, 'bubble-1');
   await waitScreen(J, 'settings');
-  const aqua = (await J.ev(() => (/** @type {any} */ (window)).__integration.registry.list().map((t) => t.id))).indexOf('frutiger-aqua');
+  const aqua = (await place()).items.findIndex((it) => it.id === 'frutiger-aqua');
   await press(J, `bubble-${aqua + 1}`);
   const back = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aqua' && !m.moving); }, null, 60000);
-  const s3 = await J.ev(() => ({ theme: (/** @type {any} */ (window)).__integration.menu.theme.id, stored: localStorage.getItem('aerobeat.menuTheme') }));
-  must(`${J.j} 6 switching back to frutiger-aqua works and is remembered`, back && s3.theme === 'frutiger-aqua' && /frutiger-aqua/u.test(s3.stored ?? ''), JSON.stringify(s3));
-  noErrors(J, '7');
+  const s3 = await J.ev(() => ({ theme: (/** @type {any} */ (window)).__integration.menu.theme.id, stored: localStorage.getItem('aerobeat.athleteThemeId') }));
+  must(`${J.j} 8 paid: switching back to frutiger-aqua works and is saved`, back && s3.theme === 'frutiger-aqua' && s3.stored === 'frutiger-aqua', JSON.stringify(s3));
+  noErrors(J, '9');
 }
 
 async function library(J) {
