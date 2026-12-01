@@ -89,3 +89,20 @@ Slice 1 complete. Next: Derrick reviews the published build and the 8 golden can
 4. **Themed gameplay HUD panel:** coordinated with the athlete score Lead (session-dda2cd23) and the theme kit Lead (session-92c70166). This branch wires it; they design and draw it.
 
 Verification: same standard. The E2E gains journeys for playlist advance (a short two-song run), the API daily, and review by id.
+
+### Slice 2 progress
+
+- Done (`41d41cf`, `3a0ce01`):
+  - Flat mode hides the game's own DOM controls; the gameplay HUD stays.
+  - Playlist advance: Play runs the whole playlist and the next song starts after each completed song. The page fires `aerobeat-integration-song-end` and `aerobeat-integration-run-end` window events, and playlist results show "N of M songs" and the total score.
+  - New E2E journeys `controls` and `advance`. In `advance`, two songs play back to back, song 2's music plays, and the run ends on results. Both pass locally.
+- Derrick's playtest rules (via the Coordinator):
+  - Never change scenes, in flat or VR: menu, gameplay and results stay in one theme world. The only transition allowed is a fade to black when swapping themes in VR.
+  - Every song in a playlist plays, then results show in-world, with no automatic jump home.
+  - No difficulty UI.
+  - Helvetica-aqua will be renamed Frutiger-Aqua; update the pins and labels when that lands.
+- Waiting on the VR gameplay Lead (Bead `m5ix.20`):
+  - `game.playInHosted(host, selection, {purpose})`, a flat hosted mode in which gameplay renders in the menu's world, which removes the flat scene change;
+  - pooled hosted teardown, so a second `playInHostedVr` works in the same session (VR advance, no lag spike).
+  - Until it lands, VR advance ends the run after song 1 (results in VR), and flat play still shows the game's own canvas.
+- API-backed playlists: a worker is on it (`src/integration/api-content.js`). The first real daily, "December Kickoff", releases at 00:00 ET on 2026-12-02.
