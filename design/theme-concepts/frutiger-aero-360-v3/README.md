@@ -4,6 +4,9 @@ Derrick called v2's K6c a huge improvement and asked for five fixes: (1) the bri
 
 ## Ranked picks and the five fixes
 
+**Round 3 got all five in one image:** V3r3s5 (rank 1) and V3r3s7 (rank 2). They combine the r1 cliff view, the r2 skyline view and the cirrus prompt; no polish needed. The table below is for rounds 1–2.
+
+
 | | 1 bridge | 2 city | 3 cliff | 4 band/speck | 5 high clouds |
 |---|---|---|---|---|---|
 | **V3a** (rank 1) | over water, city waterfront → east station (short pier on our shore at N) | still small | **tall rock headland, long waterfall into the lagoon** | **gone** | no (clean blue) |
@@ -21,8 +24,10 @@ No single seed has all five yet: the tall cliff and the big city came from diffe
 | | r1 seeds 2–4: seed 4 is the strongest yet. The cliff is a tall rock headland with a waterfall into the shared lagoon (W–NW). The bridge runs over the water from the city waterfront at N to a station on the east shore. Weak: the city is still far away, and the zenith is plain blue. Seed 2 puts the athlete standing in the water, with a grass sliver crossing the lagoon. Seed 3 adds a person. | | |
 | v3 r2 (42° square N view of a big skyline, 50° W, stronger cirrus prompt) | Fixed: the city is now a large skyline that spreads from NW to N on its waterfront. Cirrus now covers the upper sky and the zenith. The bridge still runs over the water to the east station. Regressed: the cliff is a low wall again; one seed adds a person on the east shore. | Final picks below are r1 seed 4 for the cliff and r2 for the city and sky. For both, an upper-sky polish (`scripts/polish.py`) replaces clear blue above 35° elevation with a smooth gradient and keeps the clouds; it removes the zenith band and specks. | final |
 
-## Next round, if wanted
+| v3 r3 (r1 W view + r2 N view + cirrus prompt, seeds 5–8) | Seeds 5 and 7 have all five fixes: tall headland with the waterfall into the lagoon, big skyline, bridge over water city → east station, cirrus overhead, no people. Seed 6 and 8 add people. | Stopped at 23:30 (seeds 9–10 not run). | final: V3r3s5, V3r3s7 |
 
-Combine: the r1 west view (tall headland) with the r2 north view (big skyline) and the cirrus prompt, 4–8 seeds, no polish; pick the seed with no people. About 15 minutes on cookie.
+## Next
+
+Upscale the pick to 4096×2048 or 8192×4096 with an equirect-aware upscaler, swap it into the theme (`PANORAMA`), re-measure the sun and the waterfall bearing, regenerate the water mask.
 
 Seam: wrap step 3.7–4.2 vs 7.6–8.9 inside the image. Poles: zenith clean (polished ones flat blue), nadir grass.

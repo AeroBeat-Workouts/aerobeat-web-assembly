@@ -9,7 +9,7 @@ let failed = false; const ok = (c, l, d = '') => { console.log(`${c ? 'OK  ' : '
 const r = await p.goto(url); ok(r.status() === 200, 'page loads', r.status());
 await p.waitForFunction(() => window.__panoReady, null, { timeout: 20000 });
 const ids = await p.$$eval('#bar button', (bs) => bs.map((x) => x.textContent));
-ok(ids.length >= 4 && ids[0].includes('V3a'), 'candidate buttons, ranked pick first', ids.slice(0, 4).join(' | '));
+ok(ids.length >= 4 && ids[0].includes('V3r3s5'), 'candidate buttons, ranked pick first', ids.slice(0, 4).join(' | '));
 // the WebGL canvas has no preserved buffer: sample the centre from a real screenshot of the view
 const center = async () => { const box = await p.locator('#view').boundingBox(); const buf = await p.screenshot({ clip: { x: box.x + box.width / 2 - 20, y: box.y + box.height / 2 - 20, width: 40, height: 40 } }); return [buf.length, buf.subarray(buf.length - 64, buf.length - 32).toString('hex')]; };
 for (const bt of await p.$$('#bar button')) {

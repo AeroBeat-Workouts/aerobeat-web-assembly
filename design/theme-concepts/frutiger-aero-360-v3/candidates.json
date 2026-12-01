@@ -1,21 +1,47 @@
 {
  "candidates": [
   {
-   "id": "V3a",
+   "id": "V3r3s5",
    "rank": 1,
+   "title": "v3 round 3, seed 5",
+   "file": "pano/V3r3s5.jpg",
+   "crops": "crops/V3r3s5_crops.jpg",
+   "recommended": true,
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass",
+   "seed": "v3 round 3, seed 5",
+   "input": "inputs/v3r3.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas",
+   "verdict": "Recommended: all five fixes in one image. Tall rock headland with a long waterfall into the shared lagoon (W-NW); big glass skyline spreading NW-N on its waterfront; the bridge runs over the water from the city to a station on the east shore; high cirrus streaks over the upper sky and zenith; no band, no speck, no people. Weak: a pale sandy shore line at our feet; the cirrus fans out from one point at the zenith."
+  },
+  {
+   "id": "V3r3s7",
+   "rank": 2,
+   "title": "v3 round 3, seed 7",
+   "file": "pano/V3r3s7.jpg",
+   "crops": "crops/V3r3s7_crops.jpg",
+   "recommended": false,
+   "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass",
+   "seed": "v3 round 3, seed 7",
+   "input": "inputs/v3r3.jpg",
+   "inputLabel": "reference views at their compass headings on a green canvas",
+   "verdict": "All five fixes too: tall headland and waterfall, big skyline, bridge over water to the east station, soft cirrus and scattered clouds overhead, no people. Weak: the lagoon comes right up to our feet at N, and a second short bridge appears at SE."
+  },
+  {
+   "id": "V3a",
+   "rank": 3,
    "title": "v3 round 1, seed 4, sky polished",
    "file": "pano/V3a.jpg",
    "crops": "crops/V3a_crops.jpg",
    "verdict": "Recommended. Tall rock headland with a long waterfall into the shared lagoon (W\u2013NW); bridge over water from the city waterfront to a station on the east shore; sandy curved shore to the SE; clean sky (no band, no speck). Weak: city still small; upper sky is clean blue rather than cirrus; the bridge's west end touches our near shore with a short pier at N.",
    "method": "FLUX.2 klein base 4B + 360 ERP outpaint LoRA (Apache-2.0), one pass; upper-sky polish",
    "seed": "v3 round 1, seed 4, sky polished",
-   "recommended": true,
+   "recommended": false,
    "input": "inputs/v3r1.jpg",
    "inputLabel": "reference views at their compass headings on a green canvas"
   },
   {
    "id": "V3c",
-   "rank": 2,
+   "rank": 4,
    "title": "v3 round 2, seed 4, sky polished",
    "file": "pano/V3c.jpg",
    "crops": "crops/V3c_crops.jpg",
@@ -28,7 +54,7 @@
   },
   {
    "id": "V3b",
-   "rank": 3,
+   "rank": 5,
    "title": "v3 round 2, seed 1 (cirrus, not polished)",
    "file": "pano/V3b.jpg",
    "crops": "crops/V3b_crops.jpg",
@@ -41,7 +67,7 @@
   },
   {
    "id": "V3d",
-   "rank": 4,
+   "rank": 6,
    "title": "K6c (v2 pick) with the sky polished",
    "file": "pano/V3d.jpg",
    "crops": "crops/V3d_crops.jpg",

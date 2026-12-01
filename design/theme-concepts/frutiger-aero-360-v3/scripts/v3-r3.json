@@ -1,0 +1,64 @@
+{
+ "name": "v3-r3",
+ "style": "Bright midday sun, big white cumulus clouds in a deep clear blue sky, crisp natural light, vivid saturated clean colors, glossy optimistic Frutiger Aero eco-futurist mood, photorealistic, sharp, high detail.",
+ "seeds": [
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "views": {
+  "N": {
+   "yaw": 0,
+   "hfov": 42,
+   "seed": 81,
+   "tag": "v3r2",
+   "prompt": "Eye-level wide-angle landscape photograph, camera level, horizon exactly across the vertical middle of the frame. Across a calm turquoise lagoon, a big gleaming futuristic eco city skyline fills the far shore and most of the frame, the tallest towers reaching near the top of the frame: many tall glass towers of different heights, round towers wrapped in white ring balconies with trees, slender tapered spires, sky gardens, and two large white ribbed glass greenhouse domes on the waterfront. The 2000s dream of a clean bright future. Short green grass with white daisies in the foreground meets the water.",
+   "keep_rows": [
+    0.05,
+    0.82
+   ],
+   "h": 1024,
+   "w": 1024
+  },
+  "W": {
+   "yaw": -90,
+   "hfov": 60,
+   "seed": 72,
+   "tag": "v3r1",
+   "prompt": "Eye-level wide-angle landscape photograph, camera level, horizon exactly across the vertical middle of the frame. A towering sheer grey rock cliff, very tall, rising straight out of a wide calm turquoise lagoon, its face covered in bright green moss and ferns; a long white waterfall drops from the very top all the way down the rock face into the lagoon with white spray. The open lagoon water runs across the whole frame in front of the cliff. Grassy daisy shore in the near foreground.",
+   "keep_rows": [
+    0.12,
+    0.8
+   ]
+  },
+  "E": {
+   "yaw": 90,
+   "hfov": 70,
+   "seed": 73,
+   "tag": "v3r1",
+   "prompt": "Eye-level wide-angle landscape photograph, camera level, horizon exactly across the vertical middle of the frame. A long white sweeping elevated monorail bridge on slender white pillars curves across the turquoise lagoon from left to right; at the right it ends at a small white glass monorail station on the far shore. A sleek white train on the bridge. Grassy shore with daisies in the near foreground, no bridge over the grass.",
+   "keep_rows": [
+    0.3,
+    0.8
+   ]
+  },
+  "S": {
+   "yaw": 180,
+   "hfov": 70,
+   "seed": 14,
+   "tag": "r1",
+   "prompt": "Eye-level wide-angle landscape photograph, camera level, horizon exactly across the vertical middle of the frame, standing on a sunny meadow. A gently rolling bright green meadow full of white daisies with a few round leafy trees and soft green hills. No water, no buildings.",
+   "keep_rows": [
+    0.3,
+    0.8
+   ]
+  }
+ },
+ "steps": 24,
+ "cfg": 5.0,
+ "lora": 0.9,
+ "pano_prompt": "The athlete stands on a daisy meadow on the south shore of one single continuous turquoise lagoon. North across the lagoon: a big prominent glass eco city skyline with towers and domes. West: a towering mossy rock cliff with a long waterfall into the lagoon. East: the white monorail bridge runs over the water from the city's waterfront to a white glass station on the east shore; it never crosses the meadow. South: rolling meadow and trees. One sun; big white cumulus clouds near the horizon and many soft high wispy cirrus streaks spread over the whole upper sky, including straight overhead. No people."
+}
