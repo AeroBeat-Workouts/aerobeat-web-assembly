@@ -16,7 +16,7 @@ import helveticaAqua from "@aerobeat/theme-helvetica-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
-import { loadMenuContent } from "./catalog.js";
+import { createApiContent } from "./api-content.js";
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
@@ -32,11 +32,14 @@ function say(text, ms = 6000) {
 }
 let sayTimer = 0;
 
-// Content: a placeholder until the live catalog resolves (the runtime needs content to boot).
-/** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[]}} */
+// Content: a placeholder until the playlists resolve (the runtime needs content to boot). The
+// playlist of the day comes from the AeroBeat API when it has one, else from the BeatSaver catalog
+// (api-content.js; `content.sources` says which).
+/** @type {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources?: Record<string, string>}} */
 let content = placeholderContent();
-const contentReady = loadMenuContent().then((c) => { content = c; return c; }, (error) => {
-  say(`Could not load playlists from BeatSaver: ${error instanceof Error ? error.message : String(error)}`, 0);
+const apiContent = createApiContent({ game, say });
+const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
+  say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
   throw error;
 });
 
@@ -132,6 +135,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
   const songs = queue.filter((m) => m && m.id);
   state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
+  if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
   await playSong(state.run);
 }
 
@@ -141,6 +145,17 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
  */
 async function playSong(run) {
   const { purpose, map, xr } = run;
+  run.startedAt = Date.now();
+  if (apiContent.isApiSong(map)) {
+    // An API playlist song: the service's charts + the song's audio, imported into the library.
+    // null = use the BeatSaver import below (package unavailable, or no game import method yet).
+    state.mode = "game"; stopMenuCamera(); menu.setHidden(true);
+    say(`Loading ${map.songName}…`, 0);
+    let selection = null;
+    try { selection = await apiContent.prepare(map); } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); return; }
+    if (state.run !== run || run.map !== map) return;
+    if (selection) { say(""); return playLibrarySong(run, selection); }
+  }
   if (xr) {
     // One VR scene: the game plays inside the menu's app and its running session.
     state.mode = "game";
@@ -162,6 +177,21 @@ async function playSong(run) {
     say("");
     if (purpose === "visual_test") await game.startFromMenu("visual_test"); else await game.startFromMenu("play");
   } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); }
+}
+
+/**
+ * Plays the run's current song from the game's library (an imported API song).
+ * @param {Record<string, any>} run @param {{collectionId: string, packageId: string}} selection
+ */
+async function playLibrarySong(run, selection) {
+  state.mode = "game";
+  try {
+    if (run.xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection); return; }
+    await game.requestLibrarySelection(selection.collectionId, selection.packageId);
+    if (state.run !== run) return;
+    showGame(true);
+    await game.startFromMenu(run.purpose);
+  } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }
 
 /** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr @param {"play" | "visual_test"} [purpose] */
@@ -217,8 +247,12 @@ function songEnded(run, end, s) {
   run.songEnding = run.position;
   const result = { map: run.map, end, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   run.songs.push(result);
+  if (run.purpose === "play") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
-  const next = end === "completed" ? run.queue[run.position + 1] ?? null : null;
+  // VR: a second hosted run in the same session waits on the gameplay Lead's pooled teardown
+  // (Bead m5ix.20); until game.hostedAdvance is true, a VR run ends after one song (results in VR).
+  const canAdvance = !run.xr || game.hostedAdvance === true;
+  const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? null : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
   run.position += 1; run.map = next;
@@ -356,4 +390,6 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build } });
+Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
+  /** Reviewer/test hook: an AeroBeat ID token for API calls (memory only, never persisted or logged). */
+  setApiToken: (/** @type {unknown} */ token) => apiContent.setApiToken(token), apiContent } });

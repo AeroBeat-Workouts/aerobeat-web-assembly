@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-02-december-kickoff",
+  "title": "December Kickoff",
+  "theme": "Recorded fixture in the GET /v1/playlists/daily contract shape (aerobeat-docs 6c6bd1f); songs are the real first daily's four cached BeatSaver maps",
+  "date": "2026-12-02",
+  "songs": [
+    { "provider": "beatsaver", "mapId": "13760", "title": "Dancing Queen", "bpm": 101, "seconds": 232 },
+    { "provider": "beatsaver", "mapId": "2144", "title": "Shut Up and Dance", "bpm": 128, "seconds": 200 },
+    { "provider": "beatsaver", "mapId": "8553", "title": "Blinding Lights", "bpm": 171, "seconds": 200 },
+    { "provider": "beatsaver", "mapId": "fb", "title": "Kids", "bpm": 123, "seconds": 271 }
+  ]
+}

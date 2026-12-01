@@ -94,9 +94,10 @@ async function startServer() {
     try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': FIXED_CSP, 'cache-control': 'no-cache' }); res.end(body); }
     catch { res.writeHead(404, { 'content-security-policy': FIXED_CSP }); res.end(); }
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
-  const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-  return { server, url: `http://127.0.0.1:${address.port}/review/integration/` };
+  // localhost:5173: the AeroBeat API's CORS allows only that origin and the public site, so the
+  // page's real API calls (daily playlist) answer here as they do on the published copy.
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(5173, 'localhost', () => resolve(undefined)); });
+  return { server, url: 'http://localhost:5173/review/integration/' };
 }
 
 // ---------- fake webcam: the recorded athlete, shifted lower-left so raised wrists meet on targets ----------
@@ -185,6 +186,13 @@ const pageErrors = [];
 let buildInfo = null;
 
 const I = '(/** @type {any} */ (window)).__integration';
+/**
+ * Chromium logs every non-OK fetch as a console error. The AeroBeat API answers 404 for "no daily
+ * today" and 403/404/410/422 for a song package the athlete cannot download; the page handles
+ * those (BeatSaver fallback), so they are not page errors.
+ * @param {import('playwright').ConsoleMessage} m
+ */
+const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url);
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
@@ -198,7 +206,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false 
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(m.text().slice(0, 300)); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const shot = async (state) => {
