@@ -4,6 +4,7 @@
 //   node scripts/release/tuple.js verify --tuple=<file> [--repo=<candidate>]
 //   node scripts/release/tuple.js freeze --tuple=<file> [--repo=<candidate>] [--apply]
 //   node scripts/release/tuple.js candidate --version=<v> --from=<ref> [--repo=<assembly>] [--apply]
+//   node scripts/release/tuple.js pin --tuple=<file> [--repo=<candidate>] [--apply]   (re-pin release-fingerprint.js to the tuple)
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
@@ -162,6 +163,28 @@ export function createCandidate(repo, version, from, { apply = false, log = cons
   return { branch, commit };
 }
 
+/**
+ * Re-pin `releaseDependencyPins` in the candidate's scripts/release-fingerprint.js to the tuple's
+ * commits (and their trees), so the existing provenance checks pass on exactly the frozen tuple.
+ * @param {{components: {name: string, directory: string, commit: string}[]}} tuple
+ * @param {string} repo candidate checkout
+ * @param {{apply?: boolean, log?: (line: string) => void}} [options]
+ * @returns {boolean} false when a pinned package is missing from the tuple
+ */
+export function pinFingerprint(tuple, repo, { apply = false, log = console.log } = {}) {
+  const file = resolve(repo, "scripts", "release-fingerprint.js");
+  let source = readFileSync(file, "utf8"); let ok = true;
+  source = source.replace(/Object\.freeze\(\{ name: "([^"]+)", directory: "([^"]+)", commit: "([0-9a-f]{40})", tree: "([0-9a-f]{40})" \}\)/gu, (line, name, directory, commit) => {
+    const pin = tuple.components.find((c) => c.name === name);
+    if (!pin) { log(`FAIL ${name}: not in the tuple`); ok = false; return line; }
+    const tree = git(resolve(repo, "..", directory), "rev-parse", `${pin.commit}^{tree}`);
+    if (pin.commit !== commit) log(`${name}: ${commit.slice(0, 12)} -> ${pin.commit.slice(0, 12)}`);
+    return `Object.freeze({ name: "${name}", directory: "${directory}", commit: "${pin.commit}", tree: "${tree}" })`;
+  });
+  if (apply && ok) { writeFileSync(file, source); log(`rewrote ${file}`); } else if (ok) log("dry run (add --apply to rewrite)");
+  return ok;
+}
+
 /** @param {string[]} argv */
 function parseArgs(argv) {
   /** @type {Record<string, string | boolean>} */
@@ -202,6 +225,7 @@ export function main(argv) {
     return rows.every((row) => row.ok) ? 0 : 1;
   }
   if (command === "freeze") return freezeTuple(readTuple(need(options, "tuple")), repo, { apply: options.apply === true }).ok ? 0 : 1;
+  if (command === "pin") return pinFingerprint(readTuple(need(options, "tuple")), repo, { apply: options.apply === true }) ? 0 : 1;
   if (command === "candidate") {
     createCandidate(repo, need(options, "version"), need(options, "from"), { apply: options.apply === true });
     return 0;
