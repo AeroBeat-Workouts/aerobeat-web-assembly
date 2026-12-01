@@ -1,5 +1,6 @@
 {
-  "_doc": "Release Lead edits this file. candidates: version -> Bead ids in that release candidate (board column Release candidate). released: version -> Bead ids shipped in a live release that passed its E2E (board column Done, issue closed). The hourly sync applies it.",
+  "_doc": "Release Lead edits this file. Versions are 0.1.x. candidates: version -> Bead ids in that release candidate (board column Release candidate). released: version -> Bead ids published after the release gates/E2E passed (/review/latest/ + /releases/<v>/ + GitHub Release) (board column Done, issue closed). stable: version -> date promoted to the site root (badge only, not a column; Derrick + Coordinator decision). Release record itself: releases/<v>/tuple.json and notes.md.",
   "candidates": {},
-  "released": {}
+  "released": {},
+  "stable": {}
 }
