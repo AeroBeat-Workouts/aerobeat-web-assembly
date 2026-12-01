@@ -1,7 +1,7 @@
 # AeroBeat friends and community totals: design
 
 Status: **Revision 2, 2026-12-01.** Derrick answered round 1 through the Coordinator. Slice 1
-(community totals) is **approved to start**. The rest awaits approval of this revision; the
+(community totals) was **already shipped by the bsgen Lead**. Section 8 lists its gaps. The rest awaits approval of this revision; the
 new open questions are in section 13. Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
 
@@ -17,9 +17,10 @@ Builds on:
   weekly minutes and playlist bests. They cheer each other with emoji reactions. The game
   says things like "Sam beat your best on Winter Nights". There are no ranked boards, no
   position numbers and no global top-athletes list.
-- **Community totals ship first (slice 1, approved).** Lines like "1,240 athletes · 52k
-  punches this week" are sums over plays the service already records. They count signed-in
-  athletes only, and the only region level is country.
+- **Community totals are already live** (bsgen Lead, `GET /v1/community`). Lines like "1,240
+  athletes · 52k punches this week" count signed-in athletes only, and the only region level
+  is country. Section 8 lists the small gaps left: per-song totals, a country opt-out, a
+  small-country floor and Flow note counts.
 - **Friends are free for every signed-in athlete** and are a reason to create an account.
   **Paid adds trend charts and health-app sync.**
 - **Friends are on by default and everything is shared by default.** Athletes turn
@@ -159,7 +160,9 @@ privacy by default for minors, and no profiling nudges.
 - There is no fan-out on write and no table scan. At AeroBeat's scale this costs fractions
   of a cent per athlete per month.
 
-**Community totals** live in the existing `aerobeat-meta` table:
+**Community totals** are live today as an hourly cached activity scan (section 8). The
+counters below are the **later scaling option**, for when that scan grows expensive, and
+would live in the existing `aerobeat-meta` table:
 - The weekly counters are `tot#<isoWeek>#global`, `tot#<isoWeek>#cc#<country>` and
   `tot#<isoWeek>#pl#<playlist>`, plus an all-time `tot#all#global`.
 - Each activity post atomically adds its minutes, songs and hits.
@@ -369,7 +372,39 @@ worst case at about $0.12 per opted-in athlete per month.
 **Why not web push:** most players won't install the web app, and VR browsers have no push.
 In-game alerts plus email cover everyone; SMS is for adults who want it.
 
-## 8. Community totals (slice 1, approved)
+## 8. Community totals (slice 1: already live, built by the bsgen Lead)
+
+**What exists** (`aerobeat-bsgen-service` commit `02e1092`, live, E2E 24/24):
+- `GET /v1/community?window=7d|30d&playlist=&region=` returns `{athletes, plays, minutes,
+  punches}` for global, region and playlist totals.
+- `song_play` events accept `punches` and a client-sent `region` (two capital letters).
+- Totals come from an activity scan every hour, with the result cached in the popularity
+  store. That suits the current scale.
+- Totals cover signed-in athletes only, because guests post no activity. That matches
+  decision 4.
+
+**Gaps against this design.** These are follow-ups for the bsgen and integration Leads, not
+a rebuild:
+1. **Per-song totals:** `?song=` is in the bsgen working tree as uncommitted edits by that
+   Lead, with a test. It needs committing and deploying.
+2. **Country is stored on the event:** it is client-sent and kept with each play. This
+   design said it would not be stored. Options:
+   - keep it, and change the privacy wording to "stored with your plays";
+   - or derive it server-side from CloudFront's viewer-country header, and stop storing it
+     once the totals are counters.
+
+   I recommend keeping it for now and correcting the privacy line. Country alone is
+   low-risk.
+3. **No country opt-out:** add a `prefs.countryOptOut` setting. The client then omits
+   `region`, or the server drops it.
+4. **No small-country floor:** hide a region with fewer than 50 athletes in the window
+   (server-side).
+5. **Only one hit count:** totals count `punches` only. Flow plays should send notes hit
+   too, so the line can say "notes" for Flow. Either add a `hits` field or treat `punches`
+   as hits.
+6. **No `partial` flag yet:** it is needed for friends' bests (slice 4), not for totals.
+
+Product behaviour for the UI lines (integration Lead):
 
 - **Playlist detail, Your progress:** "1,240 athletes · 52k punches this week" for this
   playlist. It says "notes" for Flow.
@@ -379,9 +414,8 @@ In-game alerts plus email cover everyone; SMS is for adults who want it.
 - **Signed-in plays only.** Guest plays aren't recorded and aren't counted. Guests still see
   the totals.
 - **Country:**
-  - It comes from CloudFront's viewer-country header and is used only to choose which
-    counter to add to.
-  - It is never stored on the athlete or the event.
+  - Today the client sends it with each play, and it is stored on the event (see gap 2).
+    It is used only for the country totals.
   - Settings has a "Count my workouts toward my country" switch, on by default.
   - A country with fewer than 50 athletes this week shows only the global line.
 
@@ -463,8 +497,8 @@ changes.
    > still play without an account.
 4. **Community totals:**
    > We add your workout minutes and hits to anonymous weekly totals for all athletes and for
-   > your country. We work out your country from your connection only to choose which total
-   > to add to; we do not store it. You can turn off counting by country in Settings.
+   > your country. Your country is recorded with your plays for this purpose only. You can
+   > turn off counting by country in Settings.
 5. **Notifications:**
    > If you turn on text messages, we keep your phone number and a record of your consent.
    > We text only the friend alerts you chose, between 9 am and 8 pm your time, at most 3 a
@@ -529,7 +563,7 @@ changes.
 
 | # | Slice | Effort | Depends on |
 |---|---|---|---|
-| 1 | **Community totals:** activity v3 (`hits`, `partial`), weekly counters, nightly unique-athlete count, `GET /v1/community`, Playlist detail and Results lines, country opt-out, privacy-policy community line | 1.5 d | **Approved.** UI lines need the game to post activity (athlete-score slices). |
+| 1 | **Community totals:** **live** (bsgen `02e1092`). Remaining gaps 1–5 in section 8 (per-song commit, country opt-out, small-country floor, Flow hits, privacy line) | 0.5 d | Owned by the bsgen and integration Leads; not rebuilt here |
 | 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks, privacy-policy Friends, Age and Referral text | 1.5 d | Approval of this revision |
 | 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
 | 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
