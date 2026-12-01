@@ -783,7 +783,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   });
 
   // a press aimed at a menu target selects it; only a press on open space pops
-  xr.onPress((o, d) => { if (!hands.targets.some((t) => t.hovered && !t.disabled)) popAlong(o, d); });
+  // a press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it selects)
+  xr.onPress((o, d) => {
+    const hit = poppableOnRay(o, d);
+    if (!hit) return;
+    if (hands.targets.some((t) => t.hovered && !t.disabled)) {
+      const menu = rayToDesign(o, d);
+      if (menu && menu.point.distance(o) <= hit.t) return;
+    }
+    popAlong(o, d);
+  });
 
   // -------------------------------------------------------------------------
   // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
