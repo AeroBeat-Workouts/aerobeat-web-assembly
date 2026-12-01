@@ -1,0 +1,50 @@
+# AeroBeat release tooling, slice 1
+
+Status: IN PROGRESS (2026-12-01). Owner: Release Lead (Task Lead session-4c3a4f76), Coordinator Pico (session-43415b9f).
+Parent process plan: `.plans/2026-12-01-release-process.md` (Derrick's decisions 1–7). Verification rules: `.plans/2026-11-30-aerobeat-verification-standard.md`.
+Branch: `release-tooling` (worktree `aerobeat-web-assembly-release-tooling`), fast-forwarded into `main` when done. Epic Bead `aerobeat-web-assembly-otnf`.
+
+## Goal
+
+Tooling that takes one candidate from a frozen set of commits to a public release and back (rollback), with the gates Derrick asked for. No release is published in this slice; publishing 0.1.0 waits for Derrick to approve its contents.
+
+## What gets built
+
+| # | Piece | Bead | Files |
+|---|---|---|---|
+| 1 | **Version scheme.** `package.json` version becomes `0.1.0`. The patch counter script (`version:patch`), the stale `aerobeat-release-proof` meta tag and the dry-run GitHub submission script are removed. The build writes `version.json` at the build root; the game already shows the package version in its drawer. Tests that asserted `0.0.15x` read the package version instead. | otnf.1 | `scripts/release/version.js`, `package.json`, `index.html`, a few validators |
+| 2 | **Candidate and tuple.** `release/<version>` branch in this repo. `releases/<version>/tuple.json` pins every linked sibling repo (the `file:` dependencies, recursively, plus the theme packages): repo, commit, package version, clean/dirty. `verify` fails if a sibling's checkout differs. `freeze` fast-forwards each repo's `main` to its pinned commit (dry run unless `--apply`). | otnf.2 | `scripts/release/tuple.js` |
+| 3 | **Regression fixtures.** `releases/fixtures.json`: a fixed set of BeatSaver maps pinned by version hash, covering Flow and Boxing, webcam and VR, short and long, plus the API daily playlist (recorded fixture when the API has no daily yet). Every release E2E uses these. | otnf.3 | `releases/fixtures.json` |
+| 4 | **Gates script.** `node scripts/release/gates.mjs --version=<v> [--url=<deployed>]`: repo checks → E2E suites (integration, VR visual test, playlist review on the fixtures, theme review) → golden diffs (5%, as the suites already compute) → performance → `report.md`/`report.json` under `.tmp/release-gates/<v>/`. Exits 1 on any required failure. | otnf.4 | `scripts/release/gates.mjs` |
+| 5 | **Performance.** Emulated Quest 2 (IWER `metaQuest2`, CPU throttled) on the built page: XR frame time p50/p95/p99, page load to menu-ready, JS heap after a song. A headless software renderer is not a Quest, so the gate compares against the previous release's recorded numbers (fail on >20% regression) plus generous absolute ceilings; 0.1.0 sets the first baseline. | otnf.5 | `scripts/release/perf-release.mjs`, `releases/perf-baseline.json` |
+| 6 | **Publish.** `scripts/release/publish.sh <stage|release|promote|rollback|verify> <version>`: stage = `/review/release/<v>/` + `/review/latest/`, then public E2E; release = GitHub Release `v<v>` on aerobeat-web-assembly (static build zip + notes: what's new, component versions, known issues) and an immutable `/releases/<v>/` copy (refuses to overwrite); promote = site root from `/releases/<v>/`; rollback = promote an older version; verify = live E2E + version shown in-game equals `<v>`. Dry run unless `--apply`. Site infrastructure (S3/CloudFront, root CSP, `ops/deploy.sh`) stays with the bsgen Lead (session-6364dc40); promote calls their deploy path. | otnf.6 | `scripts/release/publish.sh`, `scripts/release/notes.js` |
+| 7 | **Freeze checklist** at fixed times (proposed 06:00, 14:00, 22:00 ET) and a README section. | otnf.7 | `docs/release-checklist.md`, README |
+
+## Release artifact
+
+The product is the menu-integration build (`vite.integration.config.js`: the menu in front of the real game, relative base, local MediaPipe files). It lives on branch `menu-integration` until Derrick approves the switch; the 0.1.0 candidate branch is cut from that branch merged with `main`. The gate also builds the plain game page from the same commit (`game/` beside it) because the VR visual test and playlist review drive the game's own drawer; same game code, different shell.
+
+## Open dependencies
+
+- bsgen Lead: `ops/deploy.sh` must not delete `/releases/*`; root CSP must match the `/review/` policy the build is tested under; promote via their deploy path. Asked 2026-12-01 14:45 ET.
+- Derrick: approve 0.1.0 contents (proposal goes to the Coordinator when tooling is ready).
+
+## Validation
+
+- Unit tests for version/tuple/fixtures/notes (`node --test test/release-*.test.js`).
+- Dry runs of every publish subcommand, printing the exact S3/GitHub actions.
+- One real gate run against a local candidate build (subset where Pico RAM requires), report attached.
+
+## Freeze checklist (summary; full text in docs/release-checklist.md)
+
+1. Freeze time reached; Leads' topic branches proven (own E2E green) are fast-forwarded into `release/<v>`.
+2. `tuple.js write` → commit tuple; `tuple.js verify`.
+3. Build candidate; `gates.mjs` local; all required gates pass or the release slips to the next freeze.
+4. `publish.sh stage`; public E2E on staging.
+5. Derrick plays staging (Quest + desktop) and approves.
+6. `publish.sh release` → `publish.sh promote` → `publish.sh verify`.
+7. `tuple.js freeze --apply` (mains fast-forward), tags, Beads closed.
+
+## Progress
+
+- 14:05–14:55 read process, standard, scripts, integration branch, site deploy; Beads created; bsgen asked.
