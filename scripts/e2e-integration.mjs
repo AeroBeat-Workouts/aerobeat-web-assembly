@@ -54,7 +54,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -572,8 +572,58 @@ async function webcam(J) {
   noErrors(J, '7');
 }
 
+/** Seek the running song to near its end (the game's transport seek), so it completes quickly. */
+async function seekNearEnd(J) {
+  await J.ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const ms = g.visualTestDurationMs?.() ?? 0; if (ms > 3000) g.enqueueVisualTestSeek(ms - 2500); });
+  // A transport seek leaves the Visual Test paused at the new position; resume it.
+  await until(J.page, () => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot().session; return s?.state === 'paused_manual' && Number(s.timelinePositionMs) >= g.visualTestDurationMs() - 5000; }, null, 15000);
+  // Resume (retried: a play queued behind the seek's transport operation can be dropped).
+  for (let i = 0; i < 10; i++) {
+    await J.ev(() => (/** @type {any} */ (document.querySelector('aero-game'))).enqueueVisualTestPlay());
+    if (await until(J.page, () => { const s = (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state; return s !== 'paused_manual'; }, null, 2000)) break;
+  }
+}
+
+async function advance(J) {
+  await openPage(J);
+  await J.ev(() => { const w = /** @type {any} */ (window); w.__runEvents = []; for (const t of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(t, (e) => w.__runEvents.push({ type: t, ...(/** @type {CustomEvent} */ (e)).detail })); });
+  // A real click first: the run is started from a hook, and audio needs the page's user activation (in the product, the Play click).
+  await rest(J); await J.page.mouse.click(5, 360);
+  // Two songs of a playlist, played back to back (Test: no camera, plays on its own).
+  const songs = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, p = x.content.recommended[0]; const maps = p.maps.slice(0, 2); x.startRun('visual_test', { ...p, maps }, maps); return maps.map((m) => m.id); });
+  await waitForRun(J, 'visual_test', `2 a two-song run starts with ${songs[0]}`);
+  await J.page.mouse.move(1270, 700);
+  await seekNearEnd(J);
+  const ended1 = await until(J.page, () => (/** @type {any} */ (window)).__runEvents.some((e) => e.type === 'aerobeat-integration-song-end'), null, 60000);
+  const ev1 = await J.ev(() => (/** @type {any} */ (window)).__runEvents);
+  must(`${J.j} 3 song 1 completes: song-end event names the next song`, ended1 && ev1[0]?.map === songs[0] && ev1[0]?.result?.end === 'completed' && ev1[0]?.next === songs[1], JSON.stringify(ev1));
+  const s2 = await until(J.page, (id) => { const x = (/** @type {any} */ (window)).__integration, g = x.game.graph?.gameplay.getSnapshot().session; return x.state.run?.map?.id === id && x.state.run?.position === 1 && g?.state === 'playing'; }, songs[1], 150000);
+  must(`${J.j} 4 song 2 imports and plays automatically (no menu in between)`, s2, JSON.stringify(await gameState(J)));
+  const audio2 = async () => J.ev(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.audio.getStatus());
+  const a0 = await audio2(); await J.sleep(3000); const a1 = await audio2();
+  must(`${J.j} 4a song 2's music is playing (audio clock advances)`, a1.state === 'playing' && a1.positionSeconds > a0.positionSeconds + 1, JSON.stringify({ before: [a0.state, a0.positionSeconds, a0.contextState], after: [a1.state, a1.positionSeconds, a1.contextState, a1.errorCode ?? null] }));
+  await seekNearEnd(J);
+  const done = await until(J.page, () => (/** @type {any} */ (window)).__runEvents.some((e) => e.type === 'aerobeat-integration-run-end'), null, 60000);
+  const ev2 = await J.ev(() => (/** @type {any} */ (window)).__runEvents);
+  const runEnd = ev2.find((e) => e.type === 'aerobeat-integration-run-end');
+  must(`${J.j} 5 after the last song: run-end event with both songs completed`, done && runEnd?.songs?.length === 2 && runEnd.songs.every((x) => x.end === 'completed') && ev2.filter((e) => e.type === 'aerobeat-integration-song-end').at(-1)?.next === null, JSON.stringify(ev2));
+  must(`${J.j} 6 the menu returns on the playlist's results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { screen: x.menu.screen, last: { total: x.state.lastResult?.total, songs: x.state.lastResult?.songs?.length } }; })));
+  noErrors(J, '7');
+}
+
+/** Flat play shows only the gameplay HUD: the game's own drawer, menu button, transport bar and Test panel are hidden. */
+async function controls(J) {
+  await openPage(J);
+  await playRec1(J, '2');
+  const hidden = await J.ev(() => { const r = document.querySelector('aero-game').shadowRoot; const vis = (sel) => { const e = r.querySelector(sel); return e ? getComputedStyle(e).display !== 'none' : null; }; return { menuButton: vis('.menu-button'), drawer: vis('.drawer'), transport: vis('aero-visual-test-transport'), testPanel: vis('.debug-camera-controls'), hud: vis('.hud') }; });
+  must(`${J.j} 3 the game's own controls are hidden, the gameplay HUD stays`, hidden.menuButton === false && hidden.drawer === false && hidden.transport === false && hidden.testPanel === false && hidden.hud === true, JSON.stringify(hidden));
+  await J.page.locator('#back-to-menu').click();
+  must(`${J.j} 4 the integration Menu button still returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
+  noErrors(J, '5');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 
