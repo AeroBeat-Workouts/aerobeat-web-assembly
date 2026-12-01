@@ -17,6 +17,9 @@ It is drawn by the current theme with its own parts. There is no generic fallbac
   hairline (the mat every aqua bubble uses), glass bubbles as buttons and level steps, and the
   theme's "band of sunlight" for progress.
 
+Naming: helvetica-aqua is being renamed **frutiger-aqua** (2026-12-01, menu themes plan). This mock
+still loads it from the local checkout `aerobeat-theme-helvetica-aqua`; read "aqua" as either name.
+
 ## Layout
 
 Top to bottom (440 × 382 design px for the panel, plus a button row):
@@ -112,8 +115,8 @@ node ../aerobeat-theme-frutiger-aero/tools/serve.mjs   # prints a URL; open
 
 All captured 2026-12-01 on pico, software-rendered (SwiftShader via ANGLE/Vulkan); a GPU render
 can differ by a few percent. Build: `aerobeat-web-assembly` 3a76a45 (`src/menu` runtime),
-`aerobeat-theme-frutiger-aero` 89d4242 with local uncommitted changes, `aerobeat-theme-helvetica-aqua`
-1293147, `aerobeat-web-contracts` 73ef3eb, PlayCanvas 2.21.4. Status for every row: **candidate**
+`aerobeat-theme-frutiger-aero` 89d4242 and `aerobeat-theme-helvetica-aqua` 1293147 (both with local
+uncommitted changes), `aerobeat-web-contracts` 73ef3eb, PlayCanvas 2.21.4. Status for every row: **candidate**
 (5% tolerance once approved).
 
 | State | Theme | View | Viewport | File | Status |
