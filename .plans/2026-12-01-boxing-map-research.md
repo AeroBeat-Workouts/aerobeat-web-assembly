@@ -1,7 +1,44 @@
 # Boxing map research: learning from ShadowBoxr
 
 Owner: Boxing research Task Lead (Pico). Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8.
-Status: waiting for Derrick's first Quest recording (cookie:~/Downloads). Research and internal reference only: no redistribution, no copying of ShadowBoxr maps into the product.
+Status: three songs analysed; second-batch worker finished 2026-12-02 noon. Integrating and checking its findings. Research and internal reference only; no redistribution of reference audio/maps.
+
+## RESUME — 2026-12-02 12:01 ET
+
+**Current owner:** Pico Task Lead `session-10760dfa-bedb-466f-ad9c-9f4232e5d9a7`; report to Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`. Remain a bounded research Lead; do not publish releases.
+
+**Done and durable:**
+- Back 2 Back extraction, geometry research and replay tool. Research Library entry commit `d9cbcd7` (branch `research/shadowboxr-b2b`) is merged into menu-integration/release branches. Public URL: https://www.aerobeat-workouts.com/review/integration/?research=1 . Library → Research: Back 2 Back (ShadowBoxr). Browser download/import, Play calibration and audio Test verified 07:21 ET; screenshot `.research/boxpkg/research-entry-public.png`. VR hardware and webcam scoring NOT verified. Two checker assertions failed because placeholder counts changed, not because import/play failed.
+- Plan status commit `2c9fd45`. Authoring tools on `research/boxing-events-cli`: package builder `58ebd04`, spacing sweep `2229c89`. Product main was reverted cleanly (`10444ab`); do not restore tooling there.
+- VR Lead owns converter implementation and Boxing E2Es/goldens on Bead `aerobeat-web-assembly-m5ix.23`: own-side hooks, opposite-hand spacing around 200 ms VR / 250 ms webcam, same-hand 400–450 ms, simultaneous notes → one punch. These are proposals/accepted settings, not this Lead's verified shipped results.
+- Five new videos were pulled from Quest using cookie adb, renamed by Derrick, and copied to `.research/sbx2/`: Crab Rave Expert/Hard, Shelter Expert/Hard, calibration. Originals remain in cookie Downloads. Sources: Crab Rave `30560` (Phøenix, 125 BPM), Shelter `1ad55` (TzurS11, 200 BPM). Maps in `.research/maps/`.
+
+**Worker state:** ordinary child `b272a9a1-4e51-4427-8fef-fcdf449970ab` resumed after reboot and has now FINISHED. No new delegation needed. Its scripts, proxies, detections and reports are in `.research/sbx2/`; start with `SUMMARY_sbx2.md`, `compare_hard.log`, `thin_rules.log`, `thin_rule_check.log`, `energy_density.log`, `panel_intervals.log`, `calibration_report.md`. Python venv: `.research-venv/bin/python`. Earlier tools/data in `.research/sbx/`. No parent background shell job remains.
+
+**New findings (worker-reported; inspect supporting files before final claims):**
+- Four new extractions: Crab Expert 409 targets/386 source matches; Crab Hard 312/279; Shelter Expert 418/399; Shelter Hard 368/326. Residual timing IQR 25–35 ms after fitted constant offset. Detection misses remain mixed with deliberate thinning.
+- Crab Hard uses mapper-authored Hard (427 source notes vs Expert 576). Shelter has no source Hard; Expert/ExpertPlus notes are identical (623), and ShadowBoxr apparently derives Hard from them. Hard is not a strict subset of observed Expert.
+- Replace the earlier grid-only rule with minimum elapsed-time thinning: Expert roughly 0.18–0.20 s, Hard roughly 0.35 s. Fitted ranges vary; these are observational models, not recovered code. Hard approach time 1.26–1.36 s vs Expert 1.05–1.10 s, with similar positions/type mix.
+- Expert→Hard events/s: Crab 2.65→2.01, Shelter 2.10→1.83. Guards about 4–7% in the new songs. Hand alternation 75–87%.
+- Source-map density explains output better than loudness. Shelter quiet sections can remain dense; no supported automatic drop boost/breakdown thinning. This does NOT prove audio energy should be ignored by bsgen; ShadowBoxr is converting an already-authored map.
+- CORRECTION: apparent wall suppression is a footsteps/stance panel around every 60 s, with roughly 3 s target-free. Worker reports this across all three songs. Confirm frames/intervals. Do not describe all missed source notes as walls.
+- Calibration: height button; arms straight forward while holding both grips; manual glove offsets. No T-pose wizard, measured numbers or target preview. Inspect `calibration_report.md` and frames.
+
+**Important unresolved accuracy limits:**
+- No absolute metric geometry ruler was recovered. Earlier metre values assuming 0.5 m contact distance are hypothetical, not measured. Target row DOES affect height; old “row ignored” wording below is superseded. VR heights stay unchanged pending Derrick playtest.
+- ±65° hook evidence was 2D image motion on 22 hooks, not validated 3D acceptance performance; 82% hooks/32% straights are image-plane statistics.
+- Potential replay sync defect: original extraction had fitted arrival lag −0.263 s. Package may have exported raw `t_song` without +0.263 s correction. Inspect builder/events and verify audio synchronization before calling replay timing exact; notify Integration Lead if a correction is needed.
+- Do not infer audio→punch-family rules from Beat Saber cut-direction correlations. Do not turn observed rates into validated safety caps. Easy 0.45 s is extrapolation only, not measured.
+
+**Next executable steps:**
+1. Read worker's reports and a few calibration/panel frames; check thinning and energy claims. Resolve hand terminology: target blue=left/red=right, but source saber colour does not determine the assigned target hand.
+2. Add verified second-batch findings to this plan, explicitly superseding old grid/wall claims. Send Coordinator `[progress]` with energy/density, Hard-vs-Expert, and calibration conclusions. Share converter-relevant corrections with VR Lead.
+3. Inspect/fix replay +0.263 s sync issue with Integration Lead; do not alter its live dirty worktree. Check research on `/review/latest/` only after Release Lead reports publication. Never publish yourself.
+4. Update goal/todos and Beads to reflect actual remaining work. Timer remains armed hourly (`schedule-1`; query revision before edits). Existing wait `schedule-16` rev1 was for post-reboot resume and is now obsolete; query/cancel or replace when appropriate.
+
+**Contacts:** Coordinator above; VR gameplay `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`; integration `session-4672642e-3b18-4eaa-b364-1df9269fb221`; release `session-4c3a4f76-3b21-4ed8-8d63-f2aa8b810958`; bsgen/publish helper `session-6364dc40-67fe-4170-9abf-f676429d7b6c`. Use exact IDs; milestone reports only.
+
+**Git hygiene:** shared assembly main has other Leads' dirty files and divergent commits. Never reset/rebase it. Make plan-only commits through a clean temporary worktree from origin/main; stage only this Markdown path, push non-force and rebase only that isolated worktree if needed. Scratch data is not pushed, so keep its paths in this section. Historical sections below contain preliminary findings superseded here.
 
 ## Goals
 
