@@ -15,7 +15,7 @@ How the page is put together:
   - When the session ends (Exit VR), the gameplay world is parked and `aerobeat-xr-change { presenting: false }` brings the menu back (`menu.setHidden(false)`).
 - `lib/menu/`: copy of `src/menu` (runtime, hands, xr, content, themes, index) at `a5ec34e`.
 - The theme and the menu contract come from `../theme-demo/frutiger-aqua/` (no copy). The page also fetches the theme's `theme.json` (its theme kit) and calls `game.setThemeKit(kit)` before any play, so notes, playfield and the VR floor join use the aqua colours (`m5ix.22`). Covers and playlists come from `../hand-ui/assets/`.
-- `game/`: friend-game build of `871005b` (m5ix.24 hosted start fix; sibling pins of `b1de2ce`) with relative paths, minus `assets/mediapipe` (camera-free VR Play does not use it). Rebuild:
+- `game/`: friend-game build of `80cdb61` (m5ix.22 theme gameplay colours + VR track ramp onto the floor; renderer `cf2d67b`, content `471902d`) with relative paths, minus `assets/mediapipe` (camera-free VR Play does not use it). Rebuild:
 
 ```sh
 # from the repo root, with every linked @aerobeat/web-* repo clean (the build refuses otherwise)
