@@ -109,6 +109,20 @@ Per view (gpuMsScaled p95 / cpuMs p95 / draw calls):
 
 **Reading the results.** The raw GPU time is about 0.9 ms per stereo frame in every view, even E/S/W with 18–22 draw calls. That flat floor across views and themes suggests a fixed per-frame cost on this GPU (the IWER copy to the page canvas, or the unified-memory GB10 under ANGLE/Vulkan) rather than theme content. GB10 has about 273 GB/s of shared LPDDR5x, a tenth of an RTX 3080's bandwidth, so pure FLOPS scaling overstates the Quest 2 cost of this fill-bound work. Do not treat these two FAILs as theme verdicts until the same theme has been compared on GB10 and another calibrated GPU; frutiger-aqua (10.9 ms on cookie) is the obvious cross-check.
 
+**Cross-check, 2026-12-02 10:19–11:02 (spark-c; note `.review/gate-gb10-xcheck.md`, Bead `aerobeat-web-assembly-4pgr`).**
+
+- frutiger-aqua (`main` 39234ac) measured **24.79 and 24.49 ms** on GB10 (raw GPU p95 0.95–1.01 ms per view, draws 46–80). The same theme measured 10.90 and 11.07 ms on cookie's RTX 3080, so the TFLOPS factor is wrong for GB10.
+- **It is not a fixed per-frame cost.** A bare PlayCanvas WebXR page with no draws (`.review/gate-floor/aerobeat-theme-empty`) measures **0.001 ms** raw GPU. One full-screen textured sphere measures **0.15 ms**. The ~0.9 ms "floor" above is the themes' own full-screen fill.
+- GB10 is about 2.25× slower than the RTX 3080 on this fill-bound work (aqua raw 0.99 vs 0.44 ms) at equal FP32 TFLOPS. Its shared memory bandwidth is about 273 GB/s, against 760 GB/s on the 3080.
+
+**Proposed method (not adopted; for the pipeline owner):**
+
+1. On each machine, measure the empty page first and subtract its raw p95 before scaling: `(raw − floor) × factor`. On GB10 the floor is 0.001 ms, so this changes nothing there. It is only a guard for hosts that do have a fixed cost.
+2. Calibrate the factor from a reference GPU on the same theme, not from TFLOPS. GB10: 24.83 × 0.443 / 0.99 ≈ **11.1**; pass it with `--gpu-factor 11.1`. With that factor, winter-holidays would score ≈ 10.7 ms and new-years ≈ 11.2 ms.
+3. Long term, derive each factor from a fill-rate probe (the empty-sky page at the Quest 2 eye buffer) timed on a real Quest 2.
+
+Until then, the two GB10 FAILs above are not theme verdicts.
+
 ### Results: real GPU (cookie, RTX 3080), 2026-12-01
 
 These runs were made on cookie before Derrick took it back the same day. They stay as the reference results; new runs go on a GPU assigned by the Coordinator.
