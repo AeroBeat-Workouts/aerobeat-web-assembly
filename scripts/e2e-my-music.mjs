@@ -313,7 +313,7 @@ async function rehearseCopyright(owner, adm, title) {
       console.log(`GAP copyright help document: local preview does not serve the public route; popup path only verified (HTTP ${helpResponses.at(-1)?.status() ?? "unknown"})`);
     } else {
       const response = helpResponses.at(-1);
-      must("copyright published help document loads (not just a 404 path)", response?.ok() === true && /text\/html/iu.test(response.headers()["content-type"] ?? "") && /copyright/iu.test(await popup.locator("body").innerText()), `HTTP ${response?.status() ?? "unknown"}`);
+      must("copyright published removal/counter-notice document loads", response?.ok() === true && /text\/html/iu.test(response.headers()["content-type"] ?? "") && await popup.getByRole("heading", { level: 1, name: "Copyright notices and removals", exact: true }).isVisible() && await popup.getByRole("heading", { name: "How to send a counter-notice", exact: true }).isVisible() && await popup.locator("#counter-notice").count() === 1 && /Pending registration\./iu.test(await popup.locator("body").innerText()), `HTTP ${response?.status() ?? "unknown"}`);
     }
     await popup.close();
     step("copyright no game page errors", C.errors.length === 0, C.errors.slice(0, 4).join(" | "));
