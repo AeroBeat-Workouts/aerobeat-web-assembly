@@ -157,6 +157,8 @@ async function open(label) {
   const response = await page.goto(base, { waitUntil: "load", timeout: 90000 });
   await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__integration?.menu), null, { timeout: 90000 });
   await page.evaluate(() => (/** @type {any} */ (window)).__integration.contentShown);
+  // Record the actually loaded public bundle; publication can change between account pages.
+  console.log(`BUILD ${label}: ${await page.evaluate(() => Array.from(document.scripts, (s) => s.src).filter((src) => src.includes("/integration-")).join(" "))}`);
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")); return Boolean(g.graph && g.lifecycle === "connected"); }, null, { timeout: 90000 });
   const J = { label, context, page, errors, net, ok: response?.ok() === true };
   return J;
@@ -186,10 +188,10 @@ async function shot(/** @type {Journey} */ J, /** @type {string} */ name) {
 const notes = (/** @type {Journey} */ J) => J.page.evaluate(() => (/** @type {any} */ (window)).__notes.slice(-6));
 const gameState = (/** @type {Journey} */ J) => J.page.evaluate(() => {
   const g = /** @type {any} */ (document.querySelector("aero-game")), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
-  return { body: document.body.classList.contains("playing"), mode: x.state.mode, run: x.state.run && { map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, score: s?.scorePartitions?.at?.(-1) ?? null, error: g.lastError?.message ?? null };
+  return { body: document.body.classList.contains("hosted"), mode: x.state.mode, run: x.state.run && { map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, score: s?.scorePartitions?.at?.(-1) ?? null, error: g.lastError?.message ?? null };
 });
 /** Wait for the run's song to import and its Play session to start (calibrating or playing). */
-const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
+const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
 /** Prove audible gameplay, not merely a waiting calibration session. Reads actual product clocks. */
 async function playingAudio(/** @type {Journey} */ J, /** @type {string} */ name) {
   const ready = await until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")); return g.graph?.audio.getStatus().state === "playing" && g.graph.gameplay.getSnapshot().session?.state === "playing"; }, null, 180000);
