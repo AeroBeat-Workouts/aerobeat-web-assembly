@@ -255,3 +255,4 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - Agreed target: `src/menu/kit/`, co-owned with the menu themes Lead; the theme supplies the visuals; declarative `kit.screen(id, layout)` and `kit.show(id)`.
   - It waits on Derrick approving the layouts.
 - **Pico disk is 99% full.** Run heavy E2E and builds on a Spark through the Spark Center. I pruned old `.tmp/integration-e2e` runs.
+- **Slice 2 verified on the published build** (2026-12-02 07:48): https://www.aerobeat-workouts.com/review/integration/ from `7b54b1a`, E2E **135/135 PASS** across 13 journeys (home, flat-play, flat-test, touch, settings-theme, library, vr, webcam, advance, controls, auth, vr-signin, vr-advance). Goldens 0.23–2.05%. Evidence in `design/integration-goldens/runs/public-7b54b1a/`. Bead 19v9 closed.
