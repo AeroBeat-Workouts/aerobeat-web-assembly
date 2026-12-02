@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { activityBody, createApiClient, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
+import { activityBody, buildSongPackages, createApiClient, fetchPremiumPlaylists, loadMenuContentFromApi, prepareApiSong, recordActivity, toMenuPlaylist } from "../src/integration/api-content.js";
 
 const daily = JSON.parse(readFileSync(new URL("./fixtures/api-daily-playlist.json", import.meta.url), "utf8"));
 const catalog = Object.freeze([
@@ -117,6 +117,23 @@ test("song preparation: unavailable packages fall back to the BeatSaver import f
   // A non-BeatSaver song has no fallback: the run reports the failure.
   const yt = toMenuPlaylist({ id: "x", songs: [{ provider: "youtube", mapId: "abc" }] }).maps[0];
   await assert.rejects(prepareApiSong(createApiClient({ fetch: fakeFetch({}).impl }), yt, { acquireBeatSaverAudio: noAudio, importPackages: async () => ({ collectionId: "c", packageId: "p" }) }, say), /abc|provider_not_found/u);
+});
+
+test("upload audio authorizes a URL then fetches S3 directly without the API bearer (no cross-origin redirect)", async () => {
+  const url = "https://aerobeat-charts.example/library-audio/owner/song.mp3?signature=test";
+  const { impl, calls } = fakeFetch({
+    "/package": { status: 200, body: { audioManifest: { source: { serverDelivered: true } } } },
+    "/audio?as=url": { status: 200, body: { url } },
+    "aerobeat-charts.example": { status: 404 }
+  });
+  const api = createApiClient({ fetch: impl, getToken: () => "private-api-token" });
+  const result = await buildSongPackages(api, { provider: "upload", mapId: "sha" }, { acquireBeatSaverAudio: async () => { throw new Error("not BeatSaver"); }, importPackages: null });
+  assert.deepEqual(result, { ok: false, status: 404, reason: "audio_unavailable" });
+  assert.deepEqual(calls.map((c) => [c.url, c.auth]), [
+    ["https://api.aerobeat-workouts.com/v1/maps/upload/sha/package", "Bearer private-api-token"],
+    ["https://api.aerobeat-workouts.com/v1/maps/upload/sha/audio?as=url", "Bearer private-api-token"],
+    [url, null]
+  ]);
 });
 
 test("activity: playlist_play and song_play bodies; guests send nothing; failures ignored", async () => {
