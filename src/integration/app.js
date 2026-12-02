@@ -14,14 +14,17 @@
 // the themes locked. Themes resolve by the contract's resolveTheme: home and menus show a paid
 // athlete's personal theme (others the default); playing a playlist shows its theme. Sign-in
 // (auth.js: aerobeat-web-api + Cognito hosted page) lives in Settings; the athlete's tier gates the
-// theme picker and the paid playlists (archive, For You) on the Library place. Inputs: mouse and touch (runtime), webcam
+// theme picker and the paid playlists (archive, For You) on the Library place. DMCA (dmca-ui.js): a
+// removed playlist shows a grey card with "Play a similar playlist"; a swapped daily gets a line
+// under the hero; a signed-in athlete's inbox is a Library row. Inputs: mouse and touch (runtime), webcam
 // wrists (menu/webcam, the production CV pipeline), VR (Enter VR; Play continues in the same
 // session through game.playInHostedVr).
 import frutigerAqua from "@aerobeat/theme-frutiger-aqua";
 import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
-import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
+import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
+import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
@@ -57,6 +60,10 @@ const auth = createAuth();
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
+/** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
+const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
+/** The public site, for "Learn more" and message links (the review page may run on another origin). */
+const SITE = "https://www.aerobeat-workouts.com";
 const authReady = auth.ready();
 const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
   say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
@@ -79,10 +86,16 @@ registry.register(frutigerAero);
 const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
   premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }),
   homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
-  prefs: /** @type {{regionOptOut?: boolean}} */ ({}) };
+  prefs: /** @type {{regionOptOut?: boolean}} */ ({}),
+  /** The signed-in athlete's inbox, or null (guest, no inbox, failed). */
+  inbox: /** @type {import("./dmca-ui.js").Inbox | null} */ (null),
+  /** The hero card per DMCA place (removed playlist, removed song, an opened message). */
+  cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
+/** @type {ReturnType<typeof mountMenuQuad> | null} The line under a swapped daily (home; dmca-ui.js). */
+let dailyCaption = null;
 /** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
 let camera = null;
 const switcher = createThemeSwitcher({
@@ -93,6 +106,7 @@ const switcher = createThemeSwitcher({
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
     mountPlaylistThemeToggle(m);
+    mountDmca(m);
     if (new URLSearchParams(location.search).get("research") === "1") (await import("./research.js")).installResearch(m, game, say);   // ?research=1 only (research.js); remove with it
     await installPlaces(m);
     return m;
@@ -100,7 +114,12 @@ const switcher = createThemeSwitcher({
 });
 await switcher.show();
 /** Resolves once the live playlists replaced the placeholders on the menu. */
-const contentShown = contentReady.then((c) => menu?.setContent(c));
+const contentShown = contentReady.then(async (c) => {
+  await menu?.setContent(c);
+  dailyCaption?.set(c.playlistOfTheDay?.swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
+  // A removed playlist opened by link (?playlist=<id>): its removed card.
+  if (c.removedReview) await openRemovedPlaylist(c.removedReview);
+});
 contentShown.catch(() => {});
 refreshLibraryPlace();
 auth.onChange(() => { void applyAthlete(); });
@@ -152,6 +171,13 @@ function onItem(item) {
     if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
     void menu.goTo({ id: data.place }); return;
   }
+  if ((item.screen === "archive" || item.screen === "for-you") && data?.removedPlaylist) { void openRemovedPlaylist(data.removedPlaylist); return; }
+  if (item.screen === "removed" && data?.action === "similar") { void playSimilar(data.replacementId, item.xr); return; }
+  if (item.screen === "library" && data?.action === "inbox") { void openInbox(); return; }
+  if (item.screen === "message" && data?.action === "inbox") { void openInbox(); return; }
+  if (item.screen === "inbox" && data?.messageId) { void openMessage(data.messageId); return; }
+  if (item.screen === "library" && data?.action === "removed-song") { void openRemovedSong(data.removedSong); return; }
+  if (data?.href && (data.action === "learn-more" || data.action === "link")) { openLink(data.href, item.xr); return; }
   if ((item.screen === "archive" || item.screen === "for-you") && data?.playlist) { startRun("play", data.playlist, data.playlist.maps[0], item.xr, data.playlist.maps); return; }
   if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
@@ -433,14 +459,16 @@ function libraryPlace() {
     if (!premium) extras.push({ title, sub: "Premium", action: "premium", place, locked: true });
     else if (count > 0) extras.push({ title, sub: `${count} playlist${count === 1 ? "" : "s"}`, action: "premium", place, locked: false });
   }
-  const songItems = songs.slice(0, 4 - extras.length).map((/** @type {Record<string, any>} */ s) => ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }));
+  if (state.inbox) extras.push(inboxItem(state.inbox));
+  // A song removed after a copyright notice (My Music: `removed`) is a removed row, not playable.
+  const songItems = songs.slice(0, 4 - extras.length).map((/** @type {Record<string, any>} */ s) => isRemovedSong(s) ? removedSongItem(s) : ({ title: s.songName, sub: s.difficulties?.[0]?.label ?? null, collectionId: s.collectionId, packageId: s.activePackageId ?? s.difficulties?.[0]?.packageId }));
   if (!songs.length) return { title: "Library", lines: ["No downloaded songs yet", "Play a playlist first"], items: [{ title: "Empty", sub: "Nothing downloaded" }, ...extras].slice(0, 4), more: true };
   return { title: "Library", lines: [`${songs.length} downloaded`, "Hold a song to play"], more: true, items: [...songItems, ...extras] };
 }
 
-/** The paid places (archive, For You): one item per playlist; selecting one plays it. @returns {[string, Record<string, unknown>][]} */
+/** The paid places (archive, For You): one item per playlist; selecting one plays it (a removed one opens its card). @returns {[string, Record<string, unknown>][]} */
 function premiumPlaces() {
-  const item = (/** @type {CatalogPlaylist} */ p, /** @type {string} */ sub) => ({ title: p.name, sub, playlist: p });
+  const item = (/** @type {CatalogPlaylist & {removed?: unknown}} */ p, /** @type {string} */ sub) => (p.removed ? removedPlaylistItem(p) : { title: p.name, sub, playlist: p });
   const archive = state.premium.archive.slice(0, 4), forYou = state.premium.forYou.slice(0, 4);
   return [
     ["archive", { title: "Archive", lines: ["Past playlists", `${state.premium.archive.length} playlists`], items: archive.length ? archive.map((p) => item(p, `${p.maps.length} songs`)) : [{ title: "Empty", sub: "No playlists yet" }], more: true }],
@@ -506,7 +534,10 @@ async function applyHomeTheme() {
 async function applyAthlete() {
   state.athleteTier = auth.tier;
   await applyCaptureAccount();
-  state.premium = isPremium(state.athleteTier) ? await fetchPremiumPlaylists((path) => auth.api.request(path)) : { archive: [], forYou: [] };
+  [state.premium, state.inbox] = await Promise.all([
+    isPremium(state.athleteTier) ? fetchPremiumPlaylists((path) => auth.api.request(path)) : { archive: [], forYou: [] },
+    state.athleteTier !== null ? inbox.load() : null
+  ]);
   if (menu && !menu.destroyed) {
     await menu.setPlace("settings", settingsPlace());
     await menu.setPlace("library", libraryPlace());
@@ -693,6 +724,81 @@ function mountPlaylistThemeToggle(m) {
 }
 
 // ---------------------------------------------------------------------------
+// DMCA (dmca-ui.js): removed playlist / song cards, the swapped-daily line, the inbox
+// ---------------------------------------------------------------------------
+
+/**
+ * The card over the hero on the DMCA places (state.cards) and the swapped-daily line under the
+ * hero at home: host-drawn quads in the menu's world, flat and VR alike.
+ * @param {Record<string, any>} m
+ */
+function mountDmca(m) {
+  const card = mountMenuQuad(m, "dmca-card", (menu, hero) => (state.cards[menu.screen?.id] ? { x: hero.x, y: hero.y, w: 470, h: 330 } : null));
+  let shownFor = /** @type {unknown} */ (null);
+  m.app.on("update", () => {
+    const spec = state.cards[m.screen?.id] ?? null;
+    if (spec !== shownFor) { shownFor = spec; card.set(spec ? cardCanvas(spec, 470, 330) : null); }
+  });
+  const captionHeight = captionCanvas(DAILY_SWAPPED_TEXT).h;
+  dailyCaption = mountMenuQuad(m, "dmca-daily-swapped", (menu, hero) => (menu.screen?.id === "home" && Number.isFinite(hero.bottom) ? { x: hero.x, y: hero.bottom + 50, w: 520, h: captionHeight } : null));
+  const swapped = /** @type {{swapped?: boolean}} */ (content.playlistOfTheDay).swapped;
+  dailyCaption.set(swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
+}
+
+/** A removed playlist (archive, For You, a link): its grey card and "Play a similar playlist". @param {CatalogPlaylist & {removed?: any}} playlist */
+async function openRemovedPlaylist(playlist) {
+  state.cards.removed = removedPlaylistCard(playlist);
+  const place = removedPlaylistPlace(playlist);
+  await menu.setPlace("removed", { ...place, items: place.items.map(withIconArt) });
+  await menu.goTo({ id: "removed" });
+}
+
+/** "Play a similar playlist": GET /v1/playlists/<replacement id>, then play it. @param {string} id @param {boolean} xr */
+async function playSimilar(id, xr) {
+  say("Loading a similar playlist…", 0);
+  try {
+    const r = await auth.api.request(`/v1/playlists/${encodeURIComponent(id)}`);
+    const playlist = r.status === 200 && r.body ? toMenuPlaylist(r.body) : null;
+    if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
+    say("");
+    await startRun("play", playlist, playlist.maps[0], xr, playlist.maps);
+  } catch (error) { say(`Could not load the playlist (${message(error)}).`); }
+}
+
+/** A removed library song: its card and "Learn more". @param {Record<string, any>} song */
+async function openRemovedSong(song) {
+  state.cards["removed-song"] = removedSongCard(song);
+  await menu.setPlace("removed-song", removedSongPlace(song));
+  await menu.goTo({ id: "removed-song" });
+}
+
+async function openInbox() {
+  if (!state.inbox) return;
+  await menu.setPlace("inbox", inboxPlace(state.inbox));
+  await menu.goTo({ id: "inbox" });
+}
+
+/** Opens one message (its body on the card) and marks it read. @param {string} id */
+async function openMessage(id) {
+  const m = state.inbox?.items.find((x) => x.id === id); if (!m || !state.inbox) return;
+  state.cards.message = messageCard(m);
+  await menu.setPlace("message", messagePlace(m));
+  await menu.goTo({ id: "message" });
+  if (m.read) return;
+  markReadLocally(state.inbox, id);
+  void inbox.markRead(id);
+  await menu.setPlace("inbox", inboxPlace(state.inbox));
+  refreshLibraryPlace();
+}
+
+/** "Learn more" / a message link: a new tab when flat; in VR a note (no browser tab in the headset). @param {string} href @param {boolean} xr */
+function openLink(href, xr) {
+  const url = new URL(href, SITE).href;
+  if (xr || menu?.xr?.active) { say(`Open ${url.replace(/^https:\/\/(www\.)?/u, "")} in a browser.`, 8000); return; }
+  window.open(url, "_blank", "noopener");
+}
+
+// ---------------------------------------------------------------------------
 // Camera
 // ---------------------------------------------------------------------------
 
@@ -725,4 +831,5 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
-  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });
+  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace,
+  /** DMCA probe hooks: the card per place, the inbox, whether the swapped-daily line shows. */ dmca: { get cards() { return state.cards; }, get inbox() { return state.inbox; }, get dailyLine() { return Boolean(dailyCaption?.visible); } } } });

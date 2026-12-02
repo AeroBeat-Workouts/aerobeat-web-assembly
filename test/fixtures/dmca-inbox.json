@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": "m1",
+      "kind": "welcome",
+      "title": "Welcome to AeroBeat",
+      "body": "Thanks for joining. Your playlists and messages show up here.",
+      "at": "2026-11-28T10:00:00.000Z",
+      "read": true
+    },
+    {
+      "id": "m2",
+      "kind": "dmca-playlist",
+      "title": "A playlist you saved was removed",
+      "body": "We removed 'Summer Hits' after a copyright notice. Try 'Cardio Classics' instead: it has a similar feel.",
+      "link": "/help/copyright/",
+      "at": "2026-12-02T14:00:00.000Z",
+      "read": false
+    }
+  ],
+  "unread": 1
+}
