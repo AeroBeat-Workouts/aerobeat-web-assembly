@@ -4,6 +4,7 @@
 .plans/
 .ui-fidelity/
 .tmp/
+evidence/
 dist/
 dist-friend-game/
 vite.friend-game.config.js
