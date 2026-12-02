@@ -1,0 +1,158 @@
+{
+  "schema": "aerobeat/release_tuple",
+  "version": 1,
+  "product": "0.1.0",
+  "createdAt": "2026-12-02T02:19:55.645Z",
+  "assembly": {
+    "name": "@aerobeat/web-assembly",
+    "commit": "6d0dc679f750ecceb176b159f8a7d9d0ab98d8ab",
+    "branch": "release/0.1.0",
+    "dirty": false
+  },
+  "components": [
+    {
+      "name": "@aerobeat/theme-frutiger-aero",
+      "directory": "aerobeat-theme-frutiger-aero",
+      "version": "0.3.0",
+      "commit": "9b5f2a19cd139d5a9cd749bea237b2da8faa9350",
+      "branch": "release-pin",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/theme-frutiger-aqua",
+      "directory": "aerobeat-theme-frutiger-aqua",
+      "version": "0.1.0",
+      "commit": "39234ac63ea696b7584abb2d5e1ac82f585d6431",
+      "branch": "release-pin",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-api",
+      "directory": "aerobeat-web-api",
+      "version": "0.1.0",
+      "commit": "37891297c4ead3ae8d36bc430dcf38f4c277d56e",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-audio",
+      "directory": "aerobeat-web-audio",
+      "version": "0.0.0",
+      "commit": "c74fcb0c1fa31074cf764d807e9398a0de997b38",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-content",
+      "directory": "aerobeat-web-content",
+      "version": "0.1.0",
+      "commit": "7e43a13675a8886a944b99ea9ebb3b8c0acc5a6c",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-content-authoring",
+      "directory": "aerobeat-web-content-authoring",
+      "version": "0.1.0",
+      "commit": "d56c0a0794428b4206dea0933a4034cae46f3729",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-contracts",
+      "directory": "aerobeat-web-contracts",
+      "version": "0.1.0",
+      "commit": "9dc36c1104e38988fc4e38d391d6c8e357a1af76",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-cv",
+      "directory": "aerobeat-web-cv",
+      "version": "0.0.0",
+      "commit": "c76057d2fd252e81ba46576cc912624cab8c4791",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-gameplay",
+      "directory": "aerobeat-web-gameplay",
+      "version": "0.1.0",
+      "commit": "8b371ab4f7c29340aefc777f60b599a495c0bca6",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-hash",
+      "directory": "aerobeat-web-hash",
+      "version": "0.1.0",
+      "commit": "60de87b9b1b54c852dae79feb1162a7bd8c04fe6",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-input",
+      "directory": "aerobeat-web-input",
+      "version": "0.1.0",
+      "commit": "77f52d3ae7f9fb8e0a7ef41cb0278b8b4548d9ba",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-renderer",
+      "directory": "aerobeat-web-renderer",
+      "version": "0.0.0",
+      "commit": "c0a94f3eb850e9f441157b11e3c2185a659986e6",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-style",
+      "directory": "aerobeat-web-style",
+      "version": "0.0.0",
+      "commit": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-ui",
+      "directory": "aerobeat-web-ui",
+      "version": "0.1.0",
+      "commit": "efa45a60b708c8f1d27207e8017f2ab31ed11955",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-vendor-beatsaver",
+      "directory": "aerobeat-web-vendor-beatsaver",
+      "version": "0.1.0",
+      "commit": "4c5d08d71d261e1eff6d8e26dd8bd1785da603ae",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-vendor-cognito",
+      "directory": "aerobeat-web-vendor-cognito",
+      "version": "0.1.0",
+      "commit": "646e8584fd6884e03cc67034d98449f886aab1e0",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-vendor-mediapipe",
+      "directory": "aerobeat-web-vendor-mediapipe",
+      "version": "0.0.0",
+      "commit": "8514747d20803606df862264a23bbb93794e3a53",
+      "branch": "main",
+      "dirty": false
+    },
+    {
+      "name": "@aerobeat/web-video",
+      "directory": "aerobeat-web-video",
+      "version": "0.0.0",
+      "commit": "eb48431914d24daed1a9e856c1896d21c28cc33d",
+      "branch": "main",
+      "dirty": false
+    }
+  ]
+}
