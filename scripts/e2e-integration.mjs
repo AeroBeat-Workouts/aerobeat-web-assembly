@@ -149,11 +149,11 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
-  'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
+  'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
   'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
   'settings-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'More -> Settings as a guest: Theme, current theme, one bubble per catalog theme, each locked ("Premium")' },
-  'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat home after a paid athlete switched the theme to frutiger-aero in Settings (captured only with AEROBEAT_API_TOKEN)' },
+  'home-frutiger-aero': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home after a paid athlete switched the theme to frutiger-aero in Settings (captured only with AEROBEAT_API_TOKEN)' },
   'game-test-flat': { compare: 'loose', threshold: GAME_THRESHOLD, masks: [{ x: 270, y: 0, w: 70, h: 45, why: 'fps counter' }, { x: 440, y: 470, w: 520, h: 190, why: 'near track lane: notes pass at song-dependent times' }, { x: 200, y: 150, w: 1080, h: 510, why: 'approaching and near notes at song-dependent positions (the whole play area right of the Test panel)' }], what: 'Visual Test of the first Linkin Park map running flat from the results Test bubble: environment, track, HUD, the Menu button' },
   'vr-home': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Just after Enter VR on the menu: frutiger-aqua menu in the headset (emulated Quest 3 left eye), home with the live playlists' },
   'vr-results': { compare: 'loose', threshold: GAME_THRESHOLD, masks: VR_WORLD, what: 'Back in the VR menu after "B / Y: menu" on the hosted pause panel: results of the song, same XR session' }
@@ -331,7 +331,11 @@ async function playRec1(J, n) {
 async function home(J) {
   const info = await openPage(J);
   const names = info.playlists.map((p) => p.name);
-  must(`${J.j} 2 home shows the four live playlists (Silver Songs, Linkin Park, Mega Man, Game Grumps)`, EXPECTED_PLAYLISTS.every((re, i) => re.test(names[i] ?? '')), JSON.stringify(names));
+  // The playlist of the day is the API's daily when one is released (it changes daily), else the
+  // BeatSaver catalog's; the three recommendations are always the catalog's.
+  const sources = await J.ev(() => (/** @type {any} */ (window)).__integration.content.sources ?? null);
+  const dayOk = sources?.playlistOfTheDay === 'api-daily' ? Boolean(names[0]) : EXPECTED_PLAYLISTS[0].test(names[0] ?? '');
+  must(`${J.j} 2 home shows the playlist of the day (API daily, else Silver Songs) and the three catalog recommendations (Linkin Park, Mega Man, Game Grumps)`, dayOk && EXPECTED_PLAYLISTS.slice(1).every((re, i) => re.test(names[i + 1] ?? '')), JSON.stringify({ names, sources }));
   const shown = await J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu, on = m.hands.targetsOnScreen(); return { visible: m.targets.filter((o) => o.visible).map((o) => o.name), onScreen: Object.keys(on), vr: document.querySelector('.aerobeat-vr-button')?.textContent ?? null, camera: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent }; });
   must(`${J.j} 3 hero, three recommendations, Library and More on screen; Use camera button; no error note`, ['hero', 'rec-1', 'rec-2', 'rec-3', 'library', 'more'].every((n) => shown.onScreen.includes(n)) && shown.camera === 'Use camera' && !/could not/iu.test(shown.note), JSON.stringify(shown));
   await settle(J, 1200);

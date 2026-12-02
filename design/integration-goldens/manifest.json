@@ -160,33 +160,35 @@
     {
       "state": "home-frutiger-aero",
       "viewport": "1280x720",
-      "build": "25469fb+",
+      "build": "41fc636",
       "sources": {
-        "@aerobeat/web-assembly": "25469fb+",
-        "@aerobeat/theme-frutiger-aero": "89d4242",
-        "@aerobeat/theme-frutiger-aqua": "b49b33f",
+        "@aerobeat/web-assembly": "41fc636",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
         "@aerobeat/web-audio": "c74fcb0",
         "@aerobeat/web-content": "7e43a13",
-        "@aerobeat/web-content-authoring": "58ebd04",
-        "@aerobeat/web-contracts": "1e77182",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
         "@aerobeat/web-cv": "c76057d",
-        "@aerobeat/web-gameplay": "e19f00d",
+        "@aerobeat/web-gameplay": "8b371ab",
         "@aerobeat/web-hash": "60de87b",
         "@aerobeat/web-input": "77f52d3",
-        "@aerobeat/web-renderer": "77c57d6",
+        "@aerobeat/web-renderer": "c0a94f3",
         "@aerobeat/web-style": "c6f11dc",
-        "@aerobeat/web-ui": "3140101+",
+        "@aerobeat/web-ui": "efa45a6",
         "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
         "@aerobeat/web-vendor-mediapipe": "8514747",
         "@aerobeat/web-video": "eb48431"
       },
-      "date": "2026-12-01",
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "strict",
       "threshold": 40,
       "masks": [],
-      "what": "Flat home after switching the theme to frutiger-aero in Settings",
-      "source": "local-20261201-203623",
+      "what": "Flat home after a paid athlete switched the theme to frutiger-aero in Settings (captured only with AEROBEAT_API_TOKEN)",
+      "source": "local-20261202-120652",
       "history": [
         {
           "date": "2026-12-01",
@@ -202,6 +204,11 @@
           "date": "2026-12-01",
           "replacedBuild": "c9404fa+",
           "change": "aerobeat-web-assembly-19v9 refresh after slice 2 and theme pins b49b33f/89d4242: game-test-flat no longer shows the game DOM drawer and transport bar (integrated flat mode hides them, HUD stays); home-frutiger-aero shows frutiger-aero 0.3.0 panel contrast (opaque blue glass panels with a legible edge); results-flat shows playlist results (playlist name, N of M songs, total score) instead of the single-song result (intentional)"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "25469fb+",
+          "change": "frutiger-aero pin 9b5f2a1 (V4d panorama, train, no fish): new world art, panels unchanged"
         }
       ]
     },
