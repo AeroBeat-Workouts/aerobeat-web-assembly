@@ -1,0 +1,298 @@
+// Gameplay, pause and results, in the same place as the menu (no scene change).
+//
+// The highway and notes are a STAND-IN (not the real renderer): AeroBeat's fixed note shapes
+// (rounded square, white rim, arrow) in the theme's two note colours on the theme's playfield
+// colour, scrolling toward the athlete. The gameplay panel follows the athlete-score Lead's HUD
+// proposal with Derrick's review decisions: lower left, no "song # of #" header, song score and
+// combo top right, 5 level dots, Pause/Calibrate/Volume plus Fullscreen (flat) or Recenter/Exit VR.
+import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from './kit.js';
+import { state, signedIn, FRIENDS } from './data.js';
+import { cover } from './data.js';
+
+const NOTE = { L: '#2EC9CF', R: '#FF8A5B' };   // theme kit fixture colours (left/right hand)
+const PLAYFIELD = 'rgba(40,150,255,';
+const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+const run = {
+  playlist: null, mode: 'flow', song: 0, t: 0, playing: false, paused: false, score: 0, combo: 1, level: 3,
+  skipped: false, rewound: false, played: 0, world: null, notes: [], volume: { music: 8, sfx: 6 },
+};
+
+function noteCanvas(color, dir, boxing) {
+  return makeCanvas(128, 128, (g) => {
+    if (boxing) {
+      g.beginPath(); g.arc(64, 64, 52, 0, 7); g.fillStyle = '#16324A'; g.fill();
+      g.beginPath(); g.arc(64, 64, 45, 0, 7); g.fillStyle = '#fff'; g.fill();
+      g.beginPath(); g.arc(64, 64, 38, 0, 7); g.fillStyle = color; g.fill();
+      return;
+    }
+    rr(g, 8, 8, 112, 112, 26); g.fillStyle = '#16324A'; g.fill();
+    rr(g, 14, 14, 100, 100, 22); g.fillStyle = '#FFFFFF'; g.fill();
+    rr(g, 21, 21, 86, 86, 18); g.fillStyle = color; g.fill();
+    g.save(); g.translate(64, 64); g.rotate({ down: 0, up: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[dir]);
+    g.beginPath(); g.moveTo(-26, -8); g.lineTo(0, 22); g.lineTo(26, -8); g.lineWidth = 13; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#FFFFFF'; g.stroke();
+    g.restore();
+  }, 1);
+}
+
+/** Builds the stand-in highway once (under the menu's world), toggled per run. */
+function ensureWorld(kit) {
+  if (run.world) return run.world;
+  const { ctx, pc } = kit;
+  const VS = `attribute vec3 aPosition; attribute vec2 aUv0; uniform mat4 matrix_model; uniform mat4 matrix_viewProjection; varying vec2 vUv;
+void main(){ vUv = aUv0; gl_Position = matrix_viewProjection * matrix_model * vec4(aPosition, 1.0); }`;
+  const FS = `uniform sampler2D uTex; uniform float uAlpha; uniform float uScroll; varying vec2 vUv;
+void main(){ vec4 t = texture2D(uTex, vec2(vUv.x, fract(1.0 - vUv.y + uScroll))); float a = t.a * uAlpha; gl_FragColor = vec4(t.rgb * a, a); }`;
+  const mat = (canvas, order) => {
+    const m = new pc.ShaderMaterial({ uniqueName: 'ml-standin', vertexGLSL: VS, fragmentGLSL: FS, attributes: { aPosition: pc.SEMANTIC_POSITION, aUv0: pc.SEMANTIC_TEXCOORD0 } });
+    m.blendType = pc.BLEND_PREMULTIPLIED; m.depthTest = true; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
+    m.setParameter('uTex', ctx.texture(canvas, { repeat: true })); m.setParameter('uAlpha', 1); m.setParameter('uScroll', 0); m.update();
+    return m;
+  };
+  const root = new pc.Entity('ml-gameplay'); ctx.app.root.addChild(root);
+  const track = makeCanvas(256, 1024, (g) => {
+    const lg = g.createLinearGradient(0, 1024, 0, 0); lg.addColorStop(0, PLAYFIELD + '0.42)'); lg.addColorStop(0.75, PLAYFIELD + '0.25)'); lg.addColorStop(1, PLAYFIELD + '0.0)');
+    g.fillStyle = lg; g.fillRect(0, 0, 256, 1024);
+    for (let i = 0; i <= 4; i++) { g.fillStyle = i % 4 === 0 ? 'rgba(160,250,255,0.95)' : 'rgba(200,245,255,0.55)'; g.fillRect(Math.min(252, Math.max(0, i * 64 - 2)), 0, 4, 1024); }
+    for (let y = 1024; y > 0; y -= 96) { g.fillStyle = 'rgba(230,250,255,0.45)'; g.fillRect(8, y, 240, 3); }
+  }, 1);
+  const H = { half: 0.85, near: -1.0, far: -16 };
+  const p = [-H.half, 0.014, H.near, H.half, 0.014, H.near, H.half, 0.014, H.far, -H.half, 0.014, H.far];
+  const mesh = ctx.mesh(p, [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
+  const hw = new pc.Entity('ml-highway'); root.addChild(hw);
+  const trackMat = mat(track, 17);
+  mesh.incRefCount(); ctx.addRender(hw, mesh, trackMat, 17);
+  const kinds = { flow: {}, boxing: {} };
+  for (const [hand, c] of Object.entries(NOTE)) for (const dir of ['down', 'up', 'left', 'right']) kinds.flow[hand + dir] = mat(noteCanvas(c, dir, false));
+  for (const [hand, c] of Object.entries(NOTE)) kinds.boxing[hand] = mat(noteCanvas(c, 'down', true));
+  const notes = [];
+  const pattern = [['L', 'down', -0.3, 1.2], ['R', 'right', 0.3, 1.45], ['L', 'left', -0.3, 1.0], ['R', 'down', 0.3, 1.25], ['L', 'up', -0.3, 1.45], ['R', 'down', 0.3, 1.0], ['L', 'right', -0.3, 1.3], ['R', 'up', 0.3, 1.15]];
+  for (let i = 0; i < 8; i++) {
+    const e = new pc.Entity('ml-note'); root.addChild(e);
+    const [hand, dir, x, y] = pattern[i];
+    ctx.addRender(e, ctx.quad, kinds.flow[hand + dir], 20);
+    notes.push({ e, hand, dir, x, y, z0: -3 - i * 1.9 });
+  }
+  run.world = { root, notes, kinds, trackMat };
+  root.enabled = false;
+  return run.world;
+}
+
+function placeNotes(kit, dt) {
+  const w = run.world; if (!w) return;
+  const speed = run.paused ? 0 : 3.2;
+  w.trackMat.setParameter('uScroll', (run.t * speed / 15) % 1);
+  w.trackMat.setParameter('uAlpha', run.paused ? 0.55 : 1);
+  for (const n of w.notes) {
+    let z = n.z0 + ((run.t * speed) % 15.2);
+    if (z > -1.2) z -= 15.2;
+    n.e.setPosition(n.x, n.y, z);
+    n.e.setLocalScale(0.24, 0.24, 1);
+    const mi = n.e.render.meshInstances[0];
+    const m = run.mode === 'boxing' ? w.kinds.boxing[n.hand] : w.kinds.flow[n.hand + n.dir];
+    if (mi.material !== m) mi.material = m;
+    m.setParameter('uAlpha', run.paused ? 0.45 : 1);    // the notes freeze and the world dims
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The panel (lower left). Playing: glanceable, semi-transparent until a pointer is over it.
+// Paused: it expands with every control.
+// ---------------------------------------------------------------------------------------------
+const PANEL = { x: 260, y: 640, w: 440 };
+function songRows(g, W, y0, songs, cur, progress, { rows = 4, big = true } = {}) {
+  const start = Math.max(0, Math.min(cur - 1, songs.length - rows));
+  let y = y0;
+  for (let i = start; i < Math.min(songs.length, start + rows); i++) {
+    const s = songs[i];
+    if (i === cur && big) {
+      rr(g, 18, y, W - 36, 128, 18); g.fillStyle = 'rgba(46,201,207,0.12)'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.lagoon; g.stroke();
+      coverDisc(g, cover(s.cover), 58, y + 36, 24);
+      T(g, s.title, 94, y + 32, { size: 21, max: 300 }); T(g, s.artist, 94, y + 54, { size: 14, weight: 400, max: 300 });
+      const tx = 32, tw = W - 64, ty = y + 72, th = 12, fx = tx + tw * progress;
+      rr(g, tx, ty, tw, th, th / 2); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
+      const fg = g.createLinearGradient(0, ty, 0, ty + th); fg.addColorStop(0, '#FFF1C4'); fg.addColorStop(0.45, C.sun); fg.addColorStop(1, '#F2B640');
+      rr(g, tx + 1.5, ty + 1.5, Math.max(4, fx - tx - 1.5), th - 3, (th - 3) / 2); g.fillStyle = fg; g.fill();
+      g.beginPath(); g.arc(fx, ty + th / 2, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke();
+      T(g, 'Level', 32, y + 112, { size: 15, weight: 400 });
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(92 + k * 26, y + 107, 9, 0, 7); if (k < run.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
+      T(g, `${fmt(s.sec * progress)} / ${s.length}`, W - 32, y + 112, { size: 15, weight: 400, align: 'right' });
+      y += 136;
+    } else {
+      const done = i < cur;
+      if (done) { g.save(); g.strokeStyle = C.lagoon; g.lineWidth = 2.2; g.beginPath(); g.arc(40, y + 22, 10, 0, 7); g.stroke(); g.restore(); glyph(g, 'check', 40, y + 22, 6); }
+      else T(g, String(i + 1), 40, y + 28, { size: 16, color: SOFT, align: 'center' });
+      coverDisc(g, cover(s.cover), 74, y + 22, 15);
+      T(g, s.title, 100, y + 21, { size: 18, color: done ? SOFT : C.ink, max: 250 }); T(g, s.artist, 100, y + 38, { size: 13, weight: 400, color: SOFT, max: 250 });
+      T(g, s.length, W - 30, y + 28, { size: 15, weight: 400, color: SOFT, align: 'right' });
+      y += 48;
+    }
+  }
+  return y;
+}
+
+function buildPlaying({ kit, nav, menu }) {
+  const p = run.playlist, vr = menu.xr.active;
+  const parts = [];
+  const H = 380;
+  const panel = kit.add({ kind: 'panel', x: PANEL.x, y: PANEL.y, w: PANEL.w, h: H, depth: 1.6, name: 'hud-panel', fade: 0.55, glance: true, draw: (g, W) => {
+    T(g, p.name, 26, 42, { size: 24, max: 230 });
+    T(g, run.score.toLocaleString('en-US'), W - 26, 38, { size: 26, align: 'right' });
+    sunPill(g, `×${run.combo}`, W - 26, 46, 13, { align: 'right' });
+    hairline(g, 22, 72, W - 44);
+    songRows(g, W, 84, p.songs, run.song, songProgress());
+  } });
+  parts.push(panel);
+  // buttons under the panel: Pause, Calibrate, Volume + Fullscreen (flat) or Recenter, Exit VR (VR)
+  const btns = [['pause', 'Pause', () => pause(nav)], ['calibrate', 'Calibrate', () => { pause(nav); nav.go('tpose', { then: 'back' }); }], ['volume', 'Volume', () => pause(nav, 'volume')]];
+  if (vr) btns.push(['recenter', 'Recenter', () => {}], ['exitvr', 'Exit VR', () => menu.xr.exit().catch(() => {})]);
+  else btns.push(['fullscreen', 'Fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})]);
+  const bw = PANEL.w / btns.length;
+  btns.forEach(([icon, label, on], i) => parts.push(kit.add({ kind: 'bubble', x: PANEL.x - PANEL.w / 2 + bw * (i + 0.5), y: PANEL.y + H / 2 + 62, w: 84, depth: 1.55, icon, name: 'hud-' + icon, fade: 0.6, glance: true,
+    draw: (g, W) => { glyph(g, icon, W / 2, W / 2 - 6, W * 0.16); T(g, label, W / 2, W * 0.8, { size: W * 0.13, align: 'center', max: W * 0.8 }); }, onSelect: on })));
+  // the panel redraws as the song plays
+  run.redraw = () => panel.alive && panel.redraw();
+  // glance: semi-transparent until the pointer is over it (VR: near-transparent until looked at)
+  run.glanceParts = parts;
+  // a flat "Mock" control: finish the song (Results)
+  return parts;
+}
+function songProgress() { const s = run.playlist.songs[run.song]; return Math.min(1, run.t / s.sec); }
+
+function pause(nav, focus = null) { run.paused = true; nav.go('pause', { focus }); }
+
+function buildPaused({ kit, nav, menu, params }) {
+  const p = run.playlist, vr = menu.xr.active;
+  const parts = [];
+  const W = 720, H = 640, x = 560, y = 470;
+  parts.push(kit.add({ kind: 'panel', x, y, w: W, h: H, depth: 1.6, name: 'pause-panel', draw: (g) => {
+    T(g, p.name, 30, 46, { size: 28, max: 380 }); sunPill(g, 'Paused', 30 + Math.min(380, g.measureText(p.name).width * 1.3) + 16, 20, 15);
+    T(g, run.score.toLocaleString('en-US'), W - 30, 44, { size: 26, align: 'right' });
+    hairline(g, 26, 70, W - 52);
+    T(g, 'Jump to a song', 30, 102, { size: 16, weight: 400, color: SOFT });
+    // song rows are drawn by the row targets below; here the timeline for the current song
+    const s = p.songs[run.song], ty = 470, tx = 40, tw = W - 80;
+    T(g, s.title, 30, ty - 40, { size: 20 });
+    T(g, `${fmt(run.t)} / ${s.length}`, W - 30, ty - 40, { size: 16, weight: 400, align: 'right' });
+    rr(g, tx, ty, tw, 14, 7); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
+    rr(g, tx + 1.5, ty + 1.5, Math.max(4, tw * songProgress()), 11, 5.5); g.fillStyle = C.sun; g.fill();
+    T(g, 'Drag or aim along the timeline to seek', 30, ty + 44, { size: 14, weight: 400, color: SOFT });
+    // volumes
+    T(g, 'Music', 30, 580, { size: 17 }); T(g, 'Sound effects', 380, 580, { size: 17 });
+  } }));
+  // song rows: tap to jump (with confirm)
+  const songs = p.songs, start = Math.max(0, Math.min(run.song - 1, songs.length - 5));
+  for (let i = start; i < Math.min(songs.length, start + 5); i++) {
+    const s = songs[i];
+    parts.push(kit.add({ kind: 'pill', x: x, y: y - H / 2 + 140 + (i - start) * 54, w: W - 70, h: 46, depth: 1.56, name: 'jump-' + i, accent: i === run.song,
+      onSelect: () => { if (i !== run.song) nav.go('confirm', { title: `Jump to “${s.title}”?`, body: 'The song you skip is not counted, and this run is marked partial.', yes: 'Jump', onYes: () => { run.song = i; run.t = 0; run.skipped = true; nav.go('pause'); } }); },
+      draw: (g, Wd, Hd) => {
+        T(g, String(i + 1), 26, Hd / 2 + 6, { size: 15, color: SOFT, align: 'center' });
+        coverDisc(g, cover(s.cover), 62, Hd / 2, 15);
+        T(g, s.title, 88, Hd / 2 + 7, { size: 18, max: 380 }); T(g, i === run.song ? 'Now' : i < run.song ? 'Played' : s.length, Wd - 24, Hd / 2 + 6, { size: 15, weight: 400, align: 'right', color: SOFT });
+      } }));
+  }
+  // timeline scrub: three seek points and rewind 10 s
+  parts.push(kit.add({ kind: 'pill', x: x - 260, y: y + 175, w: 140, h: 50, icon: 'rewind', label: '10 s', size: 18, name: 'rewind', onSelect: () => { run.t = Math.max(0, run.t - 10); run.rewound = true; nav.go('pause', {}, { push: false }); } }));
+  [0.25, 0.5, 0.75].forEach((k, i) => parts.push(kit.add({ kind: 'pill', x: x - 90 + i * 130, y: y + 175, w: 110, h: 50, label: `${Math.round(k * 100)}%`, size: 17, name: 'seek-' + Math.round(k * 100),
+    onSelect: () => { const s = p.songs[run.song]; if (s.sec * k < run.t) run.rewound = true; else run.skipped = true; run.t = s.sec * k; nav.go('pause', {}, { push: false }); } })));
+  // volumes: minus / plus
+  for (const [key, vx] of [['music', 150], ['sfx', 500]]) {
+    parts.push(kit.add({ kind: 'pill', x: x - W / 2 + vx + 140, y: y + 270, w: 150, h: 46, depth: 1.56, name: 'vol-' + key, draw: (g, Wd, Hd) => {
+      for (let k = 0; k < 10; k++) { rr(g, 14 + k * 12.5, Hd / 2 - 8, 9, 16, 3); g.fillStyle = k < run.volume[key] ? C.lagoon : 'rgba(11,69,102,0.15)'; g.fill(); }
+    }, onSelect: () => { run.volume[key] = (run.volume[key] + 2) % 12; nav.go('pause', {}, { push: false }); } }));
+  }
+  // the right column: Resume (accent), Restart song, Calibrate, Quit playlist; Fullscreen (flat) or Recenter + Exit VR (VR)
+  const col = [['resume', 'Resume', () => { run.paused = false; nav.go('play', {}, { push: false }); }, true],
+    ['restart', 'Restart song', () => { run.t = 0; run.paused = false; nav.go('play', {}, { push: false }); }],
+    ['calibrate', 'Calibrate', () => nav.go('tpose', { then: 'back' })],
+    ...(vr ? [['recenter', 'Recenter', () => {}], ['exitvr', 'Exit VR', () => menu.xr.exit().catch(() => {})]] : [['fullscreen', 'Fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})]]),
+    ['quit', 'Quit playlist', () => nav.go('confirm', { title: 'Quit this playlist?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Quit', onYes: () => finish(nav, true) })]];
+  col.forEach(([icon, label, on, accent], i) => parts.push(kit.add({ kind: 'pill', x: 1150, y: 230 + i * 92, w: 300, h: 70, icon, label, accent, size: 22, name: 'pause-' + icon, onSelect: on })));
+  return parts;
+}
+
+/** A confirm card: question, Yes (accent) and Cancel. */
+function buildConfirm({ kit, nav, params }) {
+  return [
+    kit.add({ kind: 'panel', x: 800, y: 420, w: 620, h: 220, depth: 1.5, name: 'confirm-card', draw: (g, W) => {
+      T(g, params.title, W / 2, 70, { size: 28, align: 'center', max: W - 40 });
+      wrapLines(g, params.body, W - 80, { size: 19 }).forEach((l, i) => T(g, l, W / 2, 116 + i * 26, { size: 19, weight: 400, align: 'center' }));
+    } }),
+    kit.add({ kind: 'pill', x: 680, y: 610, w: 220, h: 64, label: 'Cancel', depth: 1.45, name: 'confirm-no', onSelect: () => nav.back() }),
+    kit.add({ kind: 'pill', x: 920, y: 610, w: 220, h: 64, label: params.yes ?? 'Yes', accent: true, depth: 1.45, name: 'confirm-yes', onSelect: () => params.onYes() }),
+  ];
+}
+
+function finish(nav, quit = false) {
+  run.playing = false; run.paused = false;
+  const played = run.song + (quit ? songProgress() : 1);
+  nav.go('results', { quit, played: Math.max(0.3, played) });
+}
+
+function buildResults({ kit, nav, params }) {
+  const p = run.playlist, partial = params.quit || run.skipped || run.rewound;
+  const minutes = Math.round(p.songs.slice(0, Math.ceil(params.played)).reduce((a, s) => a + s.sec, 0) / 60 * (params.quit ? 0.8 : 1));
+  const parts = [];
+  parts.push(kit.add({ kind: 'ring', x: 520, y: 430, w: 520, name: 'results-ring', draw: (g, W) => {
+    const r = W / 2;
+    T(g, partial ? 'Partial run' : 'Playlist done', r, 92, { size: 22, weight: 400, align: 'center', color: SOFT });
+    T(g, p.name, r, 132, { size: 32, align: 'center', max: W - 80 });
+    T(g, run.score.toLocaleString('en-US'), r, 196, { size: 54, align: 'center' });
+    if (signedIn()) { T(g, 'Athlete score', r, 238, { size: 18, weight: 400, align: 'center' }); sunPill(g, `+12 → ${state.score + 12}`, r, 250, 20, { align: 'center' }); }
+    else sunPill(g, 'Sign in to keep your athlete score', r, 236, 16, { align: 'center' });
+  } }));
+  parts.push(kit.add({ kind: 'panel', x: 1180, y: 400, w: 560, h: 500, depth: 1.8, name: 'results-stats', draw: (g, W) => {
+    const stats = [['Minutes played', String(minutes)], ['Accuracy', '91%'], ['Calories (estimate)', String(Math.round(minutes * 8.5))], ['Songs', `${Math.floor(params.played)} of ${p.songs.length}`]];
+    stats.forEach(([k, v], i) => { const x = 30 + (i % 2) * 260, y = 60 + Math.floor(i / 2) * 90; T(g, k, x, y, { size: 16, weight: 400, color: SOFT }); T(g, v, x, y + 38, { size: 34 }); });
+    if (partial) T(g, 'Partial: skips or rewinds. Only the sections you played count.', 30, 248, { size: 15, weight: 400, max: W - 60 });
+    hairline(g, 26, 266, W - 52);
+    T(g, `🔥 ${state.streak + 1}-day streak`, 30, 304, { size: 20 });
+    if (signedIn() && state.friends === 'some') {
+      T(g, `You beat ${FRIENDS[0].handle.split('#')[0]}'s best on ${p.name}`, 30, 340, { size: 18, weight: 400, max: W - 60 });
+      T(g, 'Reactions: 👍 sam#4821', 30, 368, { size: 16, weight: 400, color: SOFT });
+    }
+    hairline(g, 26, 396, W - 52);
+    T(g, 'This week', 30, 428, { size: 15, weight: 400, color: SOFT });
+    T(g, p.community, 30, 456, { size: 18, max: W - 60 });
+  } }));
+  parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Home', icon: 'back', name: 'results-home', onSelect: () => { run.world.root.enabled = false; nav.home(); } }));
+  parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play again', icon: 'play', accent: true, name: 'play-again', onSelect: () => { gameplay.start(p, run.mode); nav.go('play', {}, { push: false }); } }));
+  return parts;
+}
+
+export const gameplay = {
+  run,
+  start(playlist, mode) {
+    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, combo: 1, level: 3, skipped: false, rewound: false });
+  },
+  screens: {
+    play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishMock(a)]; }, strip: false, transient: true,
+      onXr: ({ nav }) => nav.go('play', {}, { push: false }) },
+    pause: { build: (a) => { run.paused = true; return buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, { push: false }) },
+    confirm: { build: buildConfirm, strip: false },
+    results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); } },
+  },
+  /** Called every frame by main.js: the song clock, score, notes, panel redraws, glance fade. */
+  tick(kit, nav, dt) {
+    if (!run.world || !run.world.root.enabled) return;
+    if (run.playing && !run.paused && nav.current === 'play') {
+      run.t += dt * (window.__mlFast ?? 1);
+      run.score += Math.round(dt * 900 * (window.__mlFast ?? 1)); run.combo = 1 + Math.floor((run.t % 20) / 5);
+      const s = run.playlist.songs[run.song];
+      if (run.t >= s.sec) { run.t = 0; run.song++; run.level = Math.min(5, run.level + (run.song % 2)); if (run.song >= run.playlist.songs.length) { run.song = run.playlist.songs.length - 1; finish(nav); return; } }
+      run.redrawT = (run.redrawT ?? 0) - dt;
+      if (run.redrawT <= 0) { run.redraw?.(); run.redrawT = 0.5; }
+      // glance: the panel is semi-transparent until a pointer is over it
+      const over = (run.glanceParts ?? []).some((it) => it.target?.hover);
+      const fly = Boolean(window.__mlHudFocus);
+      for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
+    }
+    placeNotes(kit, dt);
+  },
+};
+function finishMock({ kit, nav }) {
+  return kit.add({ kind: 'pill', x: 1420, y: 960, w: 250, h: 44, depth: 1.9, name: 'mock-finish', size: 15, noMat: true,
+    draw: (g, W, H) => { rr(g, 2, 2, W - 4, H - 4, H / 2); g.fillStyle = '#E4ECF1'; g.fill(); g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); g.setLineDash([]);
+      T(g, 'Mock · finish playlist', W / 2, H / 2 + 6, { size: 15, align: 'center', color: SOFT }); }, onSelect: () => finish(nav) });
+}

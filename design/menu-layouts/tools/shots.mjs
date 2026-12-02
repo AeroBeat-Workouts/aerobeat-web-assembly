@@ -1,0 +1,109 @@
+// Screenshots of every screen, flat (1600x1000) and in VR (IWER emulated Quest 3, local-floor).
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs [url] [only...]
+// Writes design/menu-layouts/shots/<n>-<screen>-flat.jpg and -vr.jpg, and shots/index.html (a sheet).
+// Exit 1 on any page error.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve, pw, GPU_ARGS, iwerPath } from '../../components/serve.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, '../shots');
+mkdirSync(out, { recursive: true });
+const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
+const only = process.argv.slice(arg ? 3 : 2);
+let server = null, url = arg;
+if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
+
+// [label, screen, params, state patch, setup js]
+export const SHOTS = [
+  ['setup', 'setup', {}, { account: 'guest' }],
+  ['setup-webcam-permission', 'setup-webcam', {}, {}],
+  ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
+  ['setup-none', 'setup-none', {}, {}],
+  ['tpose', 'tpose', {}, {}],
+  ['home-guest', 'home', {}, { account: 'guest' }],
+  ['home-free', 'home', {}, { account: 'free' }],
+  ['home-premium', 'home', {}, { account: 'premium' }],
+  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}, { push: false }); setTimeout(() => window.__ml.select('foryou-popular'), 1500)"],
+  ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
+  ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
+  ['options', 'options', { id: 'daily' }, {}],
+  ['library', 'library', {}, { account: 'premium' }],
+  ['play', 'play', { id: 'daily' }, { account: 'premium' }, "window.__mlStart('daily')"],
+  ['pause', 'pause', {}, {}, "window.__mlStart('daily', true)"],
+  ['confirm-quit', 'confirm', {}, {}, "window.__mlStart('daily', true); window.__ml.nav.go('pause', {}, { push: false }); window.__ml.nav.go('confirm', { title: 'Quit this playlist?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Quit', onYes: () => {} })"],
+  ['results', 'results', { played: 4, quit: false }, { account: 'premium' }, "window.__mlStart('daily', true)"],
+  ['settings', 'settings', {}, { account: 'premium' }],
+  ['settings-theme', 'settings-theme', {}, { account: 'free' }],
+  ['settings-comfort', 'settings-comfort', {}, {}],
+  ['settings-audio', 'settings-audio', {}, {}],
+  ['account', 'account', {}, { account: 'premium' }],
+  ['privacy-teen', 'privacy', {}, { account: 'free', age: 'teen' }],
+  ['notifications-sms', 'notifications', { sms: 'phone' }, { account: 'free', age: 'adult' }],
+  ['signin-flat', 'signin', {}, { account: 'guest' }],
+  ['signin-device-code', 'signin', { vr: true }, { account: 'guest' }],
+  ['signin-expired', 'signin', { vr: true, status: 'expired' }, { account: 'guest' }],
+  ['age', 'age', {}, { account: 'free' }],
+  ['age-confirm', 'age', { confirm: true }, { account: 'free' }],
+  ['handle', 'handle', { name: 'tidal_fox' }, { account: 'free', age: 'adult' }],
+  ['upgrade-flat', 'upgrade', {}, { account: 'free' }],
+  ['upgrade-vr', 'upgrade', { vr: true }, { account: 'free' }],
+  ['upgrade-link', 'upgrade', { vr: true, link: true }, { account: 'free' }],
+  ['friends-feed', 'friends', { sec: 'feed' }, { account: 'premium' }],
+  ['friends-add-keypad', 'friends', { sec: 'add', code: 'K7Q' }, { account: 'premium' }],
+  ['friends-week', 'friends', { sec: 'week' }, { account: 'premium' }],
+  ['invite', 'invite', {}, { account: 'premium' }],
+].filter(([l]) => !only.length || only.includes(l));
+
+const browser = await pw.chromium.launch({ args: GPU_ARGS });
+const errors = [];
+async function open(xr) {
+  const page = await browser.newPage({ viewport: xr ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } });
+  page.on('pageerror', (e) => errors.push(`${xr ? 'vr' : 'flat'}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()}`); });
+  if (xr) await page.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `
+    ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
+  await page.goto(url, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+  return page;
+}
+const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
+async function show(page, [, screen, params, patch, js]) {
+  await page.evaluate(([screen, params, patch, js]) => {
+    const ml = window.__ml; Object.assign(ml.state, patch); ml.state.chrome.rebuild(); ml.nav.history = [];
+    if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params, { push: false }); else if (screen === 'pause') ml.nav.go('pause', {}, { push: false }); }
+    else ml.nav.go(screen, params, { push: false });
+  }, [screen, params, patch, js ?? null]);
+  await page.waitForTimeout(400);
+  await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(500);
+}
+
+const flat = await open(false);
+const vr = await open(true);
+await vr.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
+await vr.locator('#vr').click();
+await vr.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
+await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
+const rows = [];
+let n = 0;
+for (const s of SHOTS) {
+  const id = `${String(++n).padStart(2, '0')}-${s[0]}`;
+  await show(flat, s);
+  const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
+  await show(vr, s);
+  const vp = join(out, `${id}-vr.png`);
+  for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
+  jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);
+  rows.push(id);
+  console.log('shot', id);
+}
+writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
+<style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
+<h1>Menu layouts mockup: every screen, flat and VR (IWER Quest 3)</h1>
+${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (emulated Quest 3, both eyes)</figcaption></figure>`).join('\n')}`);
+await browser.close(); server?.close();
+if (errors.length) { console.log('ERRORS\n' + [...new Set(errors)].join('\n')); process.exit(1); }
+console.log(`${rows.length} screens, flat + VR, no page errors`);

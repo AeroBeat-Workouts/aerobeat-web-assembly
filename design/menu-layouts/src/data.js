@@ -1,0 +1,107 @@
+// Fake data for the menu layouts mockup. Generic names and procedural covers only (no real bands,
+// games or songs), so screenshots can be shared. Nothing here calls an API.
+import { makeCanvas } from './kit.js';
+
+const SONGS = ['Sunrise Run', 'Blue Horizon', 'Glass Garden', 'Cloud Steps', 'Tidal Drift', 'Paper Comet', 'Lantern Bay', 'Soft Static',
+  'Orbit Lane', 'Morning Signal', 'Silver Tide', 'Open Water', 'Bright Meadow', 'Long Echo', 'Northern Glow', 'High Tide',
+  'Little Thunder', 'Neon Fern', 'Quiet Engine', 'Last Light', 'Coral Steps', 'Kite Season', 'Salt Air', 'Harbour Lights'];
+const ARTISTS = ['Studio A', 'Lumen Choir', 'The Glass Kites', 'Harbor Nine', 'Mira Vale', 'Night Ferry'];
+
+const HUES = [[205, 190], [165, 140], [40, 18], [280, 220], [120, 180], [330, 20], [190, 250], [60, 30]];
+const coverCache = new Map();
+/** Procedural cover art: a soft two-colour gradient, a sun disc and a few waves. */
+export function cover(seed) {
+  if (coverCache.has(seed)) return coverCache.get(seed);
+  let s = seed * 9301 + 49297; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const [h1, h2] = HUES[seed % HUES.length];
+  const c = makeCanvas(256, 256, (g) => {
+    const lg = g.createLinearGradient(0, 0, 256, 256);
+    lg.addColorStop(0, `hsl(${h1} 85% 62%)`); lg.addColorStop(1, `hsl(${h2} 80% 38%)`);
+    g.fillStyle = lg; g.fillRect(0, 0, 256, 256);
+    const cx = 70 + rnd() * 115, cy = 60 + rnd() * 75, r = 30 + rnd() * 25;
+    const rg = g.createRadialGradient(cx, cy, 2, cx, cy, r);
+    rg.addColorStop(0, 'rgba(255,255,240,0.95)'); rg.addColorStop(1, 'rgba(255,255,240,0.15)');
+    g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    for (let k = 0; k < 3; k++) {
+      const y0 = 150 + k * 30 + rnd() * 10, a = 7 + rnd() * 8, f = 0.024 + rnd() * 0.02;
+      g.beginPath(); g.moveTo(0, 256);
+      for (let x = 0; x <= 256; x += 4) g.lineTo(x, y0 + Math.sin(x * f + k) * a);
+      g.lineTo(256, 256); g.closePath();
+      g.fillStyle = `hsla(${h2 + k * 12} 70% ${30 + k * 6}% / 0.55)`; g.fill();
+    }
+  }, 1);
+  coverCache.set(seed, c);
+  return c;
+}
+
+const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+function playlist(id, name, owner, n, k, extra = {}) {
+  const songs = Array.from({ length: n }, (_, i) => {
+    const sec = 150 + ((i * 37 + k * 11) % 110);
+    return { title: SONGS[(i + k) % SONGS.length], artist: ARTISTS[(i + k) % ARTISTS.length], sec, length: fmt(sec), cover: (i + k) % 8 + 10 };
+  });
+  const total = songs.reduce((a, s) => a + s.sec, 0);
+  return { id, name, owner, songs, cover: k % 8 + 1, total: `${Math.round(total / 60)} min`, ...extra };
+}
+
+export const PLAYLISTS = {
+  daily: playlist('daily', 'Morning Mix', 'AeroBeat', 20, 0, { daily: true, free: true, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
+    themeNote: 'Bright and steady: a warm-up that builds to a sprint.', community: '1,240 athletes · 52k punches this week',
+    last: { score: 46800, accuracy: 91, when: 'today' }, best: { score: 48900, accuracy: 94, when: 'this week' } }),
+  recommended: playlist('recommended', 'Lagoon Drive', 'Studio A', 14, 5, { kind: 'Recommended', theme: 'winter-holidays', themeName: 'Winter Holidays',
+    themeNote: 'Long, rolling arcs; good for Flow.', community: '860 athletes · 31k hits this week', last: null, best: null }),
+  popular: playlist('popular', 'Cloud Steps', 'Studio B', 12, 9, { kind: 'Popular', theme: 'new-years', themeName: "New Year's",
+    themeNote: 'Fast jabs and hooks in short bursts.', community: '4,310 athletes · 210k punches this week', last: { score: 39100, accuracy: 84, when: 'earlier' }, best: { score: 41200, accuracy: 87, when: 'earlier' } }),
+  newToYou: playlist('newToYou', 'Night Lights', 'Studio C', 16, 13, { kind: 'New To You', theme: 'frutiger-aero', themeName: 'Frutiger Aero',
+    themeNote: 'Mellow tempo, wide reaches.', community: '512 athletes · 18k hits this week', last: null, best: null }),
+};
+export const LIBRARY = [
+  playlist('lib1', 'Harbour Lights', 'You', 9, 3), playlist('lib2', 'Salt Air', 'You', 22, 7), playlist('lib3', 'Kite Season', 'Studio D', 11, 11),
+  playlist('lib4', 'Coral Steps', 'Studio E', 18, 15), playlist('lib5', 'Long Echo', 'Studio F', 7, 19), playlist('lib6', 'High Tide', 'You', 13, 2),
+];
+for (const p of LIBRARY) Object.assign(p, { theme: 'frutiger-aqua', themeName: 'Frutiger Aqua', themeNote: 'Your own mix.', community: '120 athletes this week', last: null, best: null });
+
+export const THEMES = [
+  { id: 'frutiger-aqua', name: 'Frutiger Aqua', preview: './previews/frutiger-aqua.jpg', free: true },
+  { id: 'frutiger-aero', name: 'Frutiger Aero', preview: './previews/frutiger-aero.jpg', note: 'stand-in preview (a flat screenshot)' },
+  { id: 'winter-holidays', name: 'Winter Holidays', preview: './previews/winter-holidays.jpg' },
+  { id: 'new-years', name: "New Year's", preview: './previews/new-years.jpg' },
+];
+
+export const FRIENDS = [
+  { handle: 'sam#4821', best: 48200, when: 'this week', minutes: 96, last: 'today' },
+  { handle: 'rio_k#1093', best: 45150, when: 'this week', minutes: 64, last: 'today' },
+  { handle: 'juno#7720', best: 44010, when: 'earlier', minutes: 40, last: 'this week' },
+  { handle: 'pax#3307', best: 39800, when: 'earlier', minutes: 22, last: 'this week' },
+  { handle: 'lee_m#5512', best: 37100, when: 'earlier', minutes: 0, last: 'earlier' },
+];
+export const FEED = [
+  { who: 'sam#4821', what: 'finished Morning Mix · 24 min', when: 'today', reactions: { '👍': 2, '🔥': 1 } },
+  { who: 'rio_k#1093', what: 'kept a 9-day streak', when: 'today', reactions: { '🙌': 3 } },
+  { who: 'juno#7720', what: 'beat their best on Cloud Steps', when: 'this week', reactions: {} },
+  { who: 'you', what: 'finished Lagoon Drive · 31 min', when: 'this week', reactions: { '💯': 1, '❤️': 2 }, reactedBy: ['sam#4821', 'pax#3307'] },
+  { who: 'pax#3307', what: 'finished Night Lights · 18 min', when: 'earlier', reactions: { '👍': 1 } },
+];
+export const REACTIONS = ['👍', '💯', '🙌', '❤️', '🔥'];
+export const REQUESTS = [{ handle: 'mika#2204' }, { handle: 'tess_o#8150' }];
+
+/** Mockup state: who is playing, how, and what they have chosen. Persisted per page load only. */
+export const state = {
+  input: null,           // 'webcam' | 'vr' (set on setup)
+  returning: false,      // a returning athlete skips setup choices
+  account: 'guest',      // 'guest' | 'free' | 'premium'
+  handle: 'sam_e#4821', score: 54, streak: 6, weekMinutes: 112,
+  age: 'adult',          // 'adult' | 'teen'
+  dev: false,
+  friends: 'some',       // 'some' | 'none'
+  personalTheme: 'frutiger-aqua',
+  modes: {},             // per playlist: 'flow' | 'boxing'
+  themeToggle: {},       // per playlist: true (play in its theme) | false
+  options: { obstaclesOff: false, oneHanded: false, seated: false },
+  comfort: { seated: false, reducedMotion: false },
+  audio: { music: 8, sfx: 6 },
+  privacy: { capture: true, friends: true, shareWorkouts: true, shareStreak: true, shareMinutes: true, shareBests: true, shareScore: true, handleSearch: true, country: true },
+  notify: { email: { requests: true, reactions: false, beaten: true, weekly: true }, sms: false, tz: 'America/New_York' },
+};
+export const isPaid = () => state.account === 'premium';
+export const signedIn = () => state.account !== 'guest';
