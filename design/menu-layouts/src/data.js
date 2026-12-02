@@ -83,6 +83,37 @@ export const FEED = [
   { who: 'pax#3307', what: 'finished Night Lights · 18 min', when: 'earlier', reactions: { '👍': 1 } },
 ];
 export const REACTIONS = ['👍', '💯', '🙌', '❤️', '🔥'];
+
+// My Music (paid): the athlete's own songs (uploads and YouTube links), personal playlists shared with
+// friends, and playlists friends shared (free athletes can play those). Limits from the My Music plan.
+const MUSIC_STATES = ['making', 'ready', 'failed', 'removed'];
+const mySongs = Array.from({ length: 212 }, (_, i) => {
+  const sec = 160 + ((i * 41) % 100);
+  return { id: 'song' + i, title: SONGS[(i * 7) % SONGS.length], artist: ARTISTS[(i * 5 + Math.floor(i / SONGS.length)) % ARTISTS.length], sec, length: fmt(sec),
+    cover: (i * 3) % 8 + 10, source: i % 3 ? 'file' : 'youtube', state: i < 4 ? MUSIC_STATES[i] : i % 37 === 9 ? 'making' : 'ready' };
+});
+function mix(id, name, idx, extra = {}) {
+  const songs = idx.map((i) => mySongs[i]);
+  const total = songs.reduce((a, s) => a + s.sec, 0);
+  return { id, name, songs, cover: (idx[0] % 8) + 1, total: `${Math.round(total / 60)} min`, theme: 'frutiger-aqua', themeName: 'Frutiger Aqua',
+    themeNote: 'Your own mix.', community: 'Your playlist', last: null, best: null, sharedWith: [], ...extra };
+}
+export const MUSIC = {
+  maxSongs: 500, maxPlaylists: 50, maxPlaylistSongs: 100, maxShareFriends: 25,
+  songs: mySongs,
+  playlists: [
+    mix('mine-1', 'Harbour Mornings', [1, 3, 4, 5, 6, 7, 8, 10, 11], { sharedWith: ['sam#4821', 'rio_k#1093', 'juno#7720'] }),
+    mix('mine-2', 'Lunch Sprint', [12, 13, 14, 15, 16, 17], { sharedWith: ['pax#3307'] }),
+    mix('mine-3', 'Cool Down', [20, 21, 22, 23, 24]),
+  ],
+  // shared with me: from friends (their songs play for me even on a free account)
+  shared: [
+    playlist('shared-1', 'Sweat Set', 'sam#4821', 12, 4, { from: 'sam#4821' }),
+    playlist('shared-2', 'Friday Rounds', 'rio_k#1093', 8, 9, { from: 'rio_k#1093' }),
+    playlist('shared-3', 'Night Ride', 'juno#7720', 10, 14, { from: 'juno#7720' }),
+  ],
+};
+for (const p of MUSIC.shared) Object.assign(p, { theme: 'frutiger-aqua', themeName: 'Frutiger Aqua', themeNote: 'Shared by a friend.', community: `Shared by ${p.from}`, last: null, best: null });
 export const REQUESTS = [{ handle: 'mika#2204' }, { handle: 'tess_o#8150' }];
 
 /** Mockup state: who is playing, how, and what they have chosen. Persisted per page load only. */

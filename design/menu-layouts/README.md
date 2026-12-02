@@ -15,7 +15,7 @@ Revision 2 applies Derrick's review of 2026-12-02 (see "Decided" below).
    - T-pose: hold for 3 s while a band of sunlight fills the ring. It happens once per session; Settings and the pause panel can redo it.
 2. **Home.**
    - The daily playlist is the glass ring on the left (free; guests can play it).
-   - **For You** (Recommended, Popular, New To You), **Library** and **Search** carry a crown when locked. The Library is Premium only: paid athletes get 12 new songs a day; free athletes have no library or downloads.
+   - **For You** (Recommended, Popular, New To You) and **Search** carry a crown when locked. **Library** opens **My Music** (item 13): Premium gets all of it; a signed-in free athlete gets only "Shared with me"; a guest sees the crown.
    - The account chip sits top right. A guest sees a sunlit "Sign in to keep your athlete score"; a signed-in athlete sees handle, tier and athlete score.
    - The progress card shows you and a friends summary, with a 26-week trend line (crowned for free athletes).
    - The **system strip** sits bottom centre on every menu screen: Fullscreen (Exit VR in VR), Settings, Account.
@@ -47,6 +47,13 @@ Revision 2 applies Derrick's review of 2026-12-02 (see "Decided" below).
     - VR: **Open in browser** or **Send me a link** (email plus a link and QR code to finish on a phone). The tier updates on return.
 12. **Friends** (from Account): one **Activity** list of your and your friends' workouts (5 reactions on friends' rows; your rows show who reacted), a **You** tab with your activity and daily and weekly streaks, Your code (and Invite with a QR), Add friend (a 6-key keypad over the 31-character code set, plus find by handle for adults), Requests, Friend list (Remove, Block, Report with reasons) and Referrals.
 
+13. **My Music** (the Library; `src/screens-music.js`). Tabs down the left, as in Friends:
+    - **Songs:** a paged list (Up / More) under "212 of 500 songs". Each row shows its state: **Making your maps…**, **Ready**, **Failed** (Try again) or **Removed after a copyright notice.** (Learn more). Selecting a Ready song offers **Play**.
+    - **Add song:** flat, **Choose file / Paste link** opens a small form: an audio file or a YouTube link, title, artist and the box **"I have the rights to upload this"**. Add stays disabled until the box is ticked. In VR: **Add songs from a browser** with **Open in browser** (the same "Leaving VR" step as sign-in).
+    - **My playlists:** "3 of 50 playlists", a playlist's songs, **Play** and **Share** (a friend picker, "3 of 25 friends"), and **New playlist** (name from the keyboard, or the Quest keyboard in VR).
+    - **Shared with me:** playlists friends shared ("from sam#4821"), each with **Play**.
+    - Free athletes open on Shared with me; Songs, Add song and My playlists carry the crown.
+
 **Navigation.** There is no history: each screen names its own Back target (for example Options → its playlist, Privacy → Account), so Back always goes to the same place however you arrived.
 
 **Text rule (all themes).** Text never floats free: every label sits on a panel, pill or mat. Every label must fit its part; the E2E fails if one is cut or spills (see below).
@@ -70,9 +77,10 @@ Revision 2 applies Derrick's review of 2026-12-02 (see "Decided" below).
 |---|---|
 | `src/main.js` | Boot, navigation (`nav.go`, `nav.back`), the system strip and account chip, Enter VR, probe hooks |
 | `src/kit.js` | The glass parts, the Premium tip, show/hide motion, icons |
-| `src/screens.js` | Setup, T-pose, home, library, playlist detail, options |
+| `src/screens.js` | Setup, T-pose, home, playlist detail, options |
 | `src/gameplay.js` | Stand-in highway and notes, the gameplay panel, pause, confirm, results |
 | `src/screens-account.js` | Settings, account, privacy, notifications, sign-in, age and handle, payment, friends |
+| `src/screens-music.js` | My Music (the Library): Songs, Add song (and its form), My playlists, Share, New playlist, Shared with me |
 | `src/data.js` | Fake playlists, friends and the mockup's state |
 | `src/vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
 | `tools/` | `smoke.mjs` (one screen), `shots.mjs` (every screen, flat and IWER VR), `e2e.mjs` (click-through and the text-overflow check), `previews.mjs` (no-UI theme preview images) |
@@ -87,7 +95,7 @@ flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.
 
 - **Generic runtime parts: yes.** They live in `src/menu/kit/`, owned by the menu themes Lead, and are drawn by the theme (menu_theme v3: `theme.parts = { panel, button, bubble, dome, ring, row, keypad, key, countdown }`; a theme may omit a kind and get a neutral default). The runtime owns the world-space keyboard's layout and input, the Speak (dictation) key for webcam athletes, and the hand-off to the Quest system keyboard and mic in VR; themes draw only the key and panel. Kit diffs land after the 0.1.0 theme freeze.
 - **Paging** with Up / More is fine.
-- **Library is Premium only.** Free signed-in athletes have no library or downloads; Premium gets 12 new songs a day.
+- **Library is Premium,** except that signed-in free athletes can play playlists friends share with them (My Music: "Shared with me"). Premium gets 12 new songs a day.
 - **Flow/Boxing, modifiers and Use Theme are remembered per athlete**, as preferences for the next playlist.
 - **Between songs:** a front-and-centre screen with a 10 s countdown, Pause/Resume, Exit workout and playlist progress, with workout-friendly stats (three options mocked; still to discuss). The gameplay panel has Exit workout (on the pause panel).
 - **Friends:** one Activity list of your and your friends' workouts, plus a You tab with your daily and weekly streak.
@@ -117,7 +125,7 @@ Still open. The mockup takes the choice in *italics* for now.
 14. **Age picker.** *Month and year with arrow steppers and a −10 y jump, then a confirm step.* A scroll wheel instead?
 15. **Code keypad in VR.** *6 keys at a time, paged through the 31 characters.* A full 31-key grid fits flat but is tight in VR. Is paging OK?
 16. **Gameplay panel in VR.** *The mockup keeps the panel on the design frame (lower left, 1.6 m away), as on a flat screen.* The HUD proposal puts it world-locked at bearing −55°, angled up at the athlete. That placement comes from the athlete-score Lead's real panel.
-17. **Library for free athletes after My Music.** Uploads and personal playlists are Premium, but free athletes can play playlists friends share with them. *Proposal: the Library dome stays unlocked for signed-in free athletes and opens on "Shared with me", with Songs, Add song and My playlists crowned; guests see the crown.* (From the My Music Lead; not yet mocked.)
+17. **Library for free athletes after My Music.** Uploads and personal playlists are Premium, but free athletes can play playlists friends share with them. *Mocked: the Library dome stays unlocked for signed-in free athletes and opens on "Shared with me", with Songs, Add song and My playlists crowned; guests see the crown.* Confirm?
 18. **Frutiger Aero preview.** The theme kit has no preview image for Frutiger Aero yet; the grid uses a no-UI screenshot of its review copy.
 
 ## Screenshots

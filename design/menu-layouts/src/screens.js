@@ -6,6 +6,7 @@ import { PLAYLISTS, LIBRARY, FRIENDS, state, isPaid, signedIn } from './data.js'
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
+import { musicScreens } from './screens-music.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries(LIBRARY.map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -189,27 +190,14 @@ function home({ kit, nav, state: st }) {
     T(g, 'rio_k#1093 kept a 9-day streak  🙌', 370, 146, { size: 15, weight: 400, max: 310 });
     T(g, 'See all ›', W - 30, H - 22, { size: 16, align: 'right', color: SOFT });
   } }));
-  // Library (crown when locked) and Search (later), the theme's domes
-  parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Library', sub: paid ? '12 new songs a day' : 'Premium', name: 'library', locked: !paid, onSelect: () => nav.go('library') }));
+  // Library = My Music (screens-music.js): Premium gets it all; a signed-in free athlete gets it for
+  // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).
+  parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Library', sub: paid ? 'My Music' : signedIn() ? 'Shared with me' : 'Premium', name: 'library', locked: !signedIn(), onSelect: () => nav.go('library') }));
   parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 320, h: 160, label: 'Search', sub: 'Coming later', icon: 'search', name: 'search', locked: !paid, onSelect: () => nav.go('search') }));
   if (!signedIn()) parts.push(mockPill(kit, 800, 860, 'sign in as Premium', () => { st.account = 'premium'; st.chrome.rebuild(); nav.refresh(); }, 260));
   return parts;
 }
 
-function library({ kit, nav, params }) {
-  const page = params.page ?? 0, per = 4, list = LIBRARY.slice(page * per, page * per + per);
-  const parts = [heading(kit, 800, 120, 'Library', `Premium: 12 new songs a day · page ${page + 1} of ${Math.ceil(LIBRARY.length / per)}`)];
-  list.forEach((p, i) => parts.push(kit.add({ kind: 'bubble', x: 440 + i * 240, y: 430, w: 210, name: 'lib-' + p.id, onSelect: () => nav.go('playlist', { id: p.id, from: 'library', fromParams: { page } }), draw: (g, W) => {
-    const r = W / 2; coverDisc(g, cover(p.cover), r, 46, 28);
-    const lines = wrapLines(g, p.name, W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
-    lines.forEach((l, i) => T(g, l, r, 102 + i * 22, { size: 20, align: 'center', max: W * 0.68 }));
-    T(g, `${p.songs.length} songs`, r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
-  } })));
-  if ((page + 1) * per < LIBRARY.length) parts.push(kit.add({ kind: 'pill', x: 1100, y: 640, w: 220, h: 60, label: 'More', icon: 'next', name: 'lib-next', onSelect: () => nav.go('library', { page: page + 1 }) }));
-  if (page > 0) parts.push(kit.add({ kind: 'pill', x: 500, y: 640, w: 220, h: 60, label: 'Previous', icon: 'back', name: 'lib-prev', onSelect: () => nav.go('library', { page: page - 1 }) }));
-  parts.push(backDome(kit, nav, 'Home'));
-  return parts;
-}
 function search({ kit, nav }) {
   return [heading(kit, 800, 300, 'Search', 'Coming later: find any song or playlist.'), backDome(kit, nav, 'Home')];
 }
@@ -318,10 +306,10 @@ export const screens = {
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },
   tpose: { build: tpose, strip: false },
   home: { build: home },
-  library: { build: library, back: () => ['home', {}] },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   options: { build: options, back: (p) => ['playlist', { id: p.id }] },
   ...gameplay.screens,
   ...accountScreens,
+  ...musicScreens,
 };

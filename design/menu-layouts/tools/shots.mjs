@@ -60,6 +60,17 @@ export const SHOTS = [
   ['friends-you', 'friends', { sec: 'you' }, { account: 'premium' }],
   ['friends-add-keypad', 'friends', { sec: 'add', code: 'K7Q' }, { account: 'premium' }],
   ['invite', 'invite', {}, { account: 'premium' }],
+  // My Music (screens-music.js); 'library' above is the Songs tab
+  ['music-songs-play', 'library', { tab: 'songs', sel: 1 }, { account: 'premium' }],
+  ['music-add', 'library', { tab: 'add' }, { account: 'premium' }],
+  ['music-add-form', 'library', { tab: 'add' }, { account: 'premium' }, "window.__ml.nav.go('library', { tab: 'add' }); window.__ml.select('music-add-open'); const l = document.getElementById('music-link'); if (l) { l.value = 'https://www.youtube.com/watch?v=example'; document.getElementById('music-title').value = 'Harbour Run'; }"],
+  ['music-add-vr', 'library', { tab: 'add', vr: true }, { account: 'premium' }],
+  ['music-playlists', 'library', { tab: 'playlists', pl: 'mine-1' }, { account: 'premium' }],
+  ['music-share', 'music-share', { id: 'mine-1' }, { account: 'premium' }],
+  ['music-new-playlist', 'music-new', { name: 'Weekend' }, { account: 'premium' }],
+  ['music-shared', 'library', { tab: 'shared' }, { account: 'premium' }],
+  ['music-free', 'library', {}, { account: 'free' }],
+  ['music-copyright', 'music-copyright', { page: 0 }, { account: 'premium' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
