@@ -79,7 +79,8 @@ const runApiSong = (/** @type {import("playwright").Page} */ page, /** @type {st
   const playlist = { id: "e2e-api-check", name: "API check", owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: [map] };
   void (/** @type {any} */ (window)).__integration.startRun("play", playlist, [map]);
 }, [mapId, title]);
-const playing = (/** @type {import("playwright").Page} */ page, timeout = 240000) => page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, { timeout, polling: 250 }).then(() => true, () => false);
+// Flat Play shares the menu's hosted world; require the real committed session, not the old DOM-game class.
+const playing = (/** @type {import("playwright").Page} */ page, timeout = 240000) => page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && Boolean(g.hostedFlat && g.sessionStartRequested) && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, { timeout, polling: 250 }).then(() => true, () => false);
 const selectedCollection = (/** @type {import("playwright").Page} */ page) => page.evaluate(async () => {
   const g = /** @type {any} */ (document.querySelector("aero-game")), id = g.libraryView.selectedCollectionId;
   const c = id ? { ...(await g.graph.authoring.getCollection(id)), ...(await g.graph.authoring.getCollectionReimportSource(id)) } : null;
