@@ -13,7 +13,7 @@
 //   home            page opens; home shows the four live playlists (Silver Songs, Linkin Park, Mega Man,
 //                   Game Grumps) on the hero and the three recommendations; no page errors.
 //   flat-play       mouse: rec-1 -> preview; Play -> the playlist's first map imports through the game ->
-//                   body.playing, a Play session starts; Menu button -> the menu returns on "results" with
+//                   body.hosted, a hosted flat Play session starts; Menu button -> the menu returns on "results" with
 //                   that run's result; Back, rec-2 -> a song bubble on its preview plays that song; Menu.
 //   flat-test       rec-1 -> Play -> Menu -> results; the "Test" bubble -> a Visual Test runs (playing);
 //                   Menu -> results again (purpose visual_test).
@@ -309,14 +309,20 @@ async function openPage(J, label = '1') {
 }
 const gameState = (J) => J.ev(() => {
   const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
-  return { body: document.body.classList.contains('playing'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  return { body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
 });
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
   const t0 = Date.now();
-  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('playing') && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
+  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('hosted') && Boolean(g.hostedFlat && g.sessionStartRequested) && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
   if (purpose === 'visual_test') await until(J.page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, 30000);
   const s = await gameState(J);
+  const scene = await J.ev(() => {
+    const g = document.querySelector('aero-game'), m = window.__integration.menu;
+    const shown = (e) => { if (!e) return false; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+    return { hostedFlat: Boolean(g.hostedFlat), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden };
+  });
+  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && scene.menuHidden, JSON.stringify(scene));
   must(`${J.j} ${label}`, s.body && s.back && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
@@ -331,7 +337,7 @@ async function menuButtonToResults(J, label, expectMap, expectPurpose) {
   await J.page.locator('#back-to-menu').click();
   const back = await waitScreen(J, 'results', null, 20000);
   await settle(J);
-  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('playing'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
+  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('hosted'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
   must(`${J.j} ${label}`, back && r.screen === 'results' && !r.hidden && !r.body && r.mode === 'menu' && r.lastResult?.map === expectMap && r.lastResult?.purpose === expectPurpose && r.lastResult?.end === 'stopped', JSON.stringify(r));
   return r;
 }
@@ -653,7 +659,7 @@ async function webcam(J) {
   for (let i = 0; i < 3; i++) {
     await until(page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return m.screen.id === 'preview' && !m.moving; }, null, 10000);
     await press(J, 'play').catch(() => {});
-    if (await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 15000)) break;
+    if (await until(page, () => document.body.classList.contains('hosted') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 15000)) break;
   }
   await sleep(500);
   const cam = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { button: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, session: Boolean(x.camera?.session), mode: x.state.mode, tracking: x.menu.hands.tracking }; });
@@ -710,6 +716,12 @@ async function controls(J) {
   await playRec1(J, '2');
   const hidden = await J.ev(() => { const r = document.querySelector('aero-game').shadowRoot; const vis = (sel) => { const e = r.querySelector(sel); return e ? getComputedStyle(e).display !== 'none' : null; }; return { menuButton: vis('.menu-button'), drawer: vis('.drawer'), transport: vis('aero-visual-test-transport'), testPanel: vis('.debug-camera-controls'), hud: vis('.hud') }; });
   must(`${J.j} 3 the game's own controls are hidden, the gameplay HUD stays`, hidden.menuButton === false && hidden.drawer === false && hidden.transport === false && hidden.testPanel === false && hidden.hud === true, JSON.stringify(hidden));
+  const calibration = await until(J.page, () => {
+    const g = document.querySelector('aero-game'), host = document.getElementById('game'), menu = document.getElementById('menu');
+    return getComputedStyle(host).visibility === 'visible' && Number(getComputedStyle(host).zIndex) > Number(getComputedStyle(menu).zIndex) &&
+      [...g.shadowRoot.querySelectorAll('.play-calibration-checklist, .transient-cue')].some((e) => { const s = getComputedStyle(e); return !e.hidden && e.getBoundingClientRect().width > 0 && s.display !== 'none' && s.visibility === 'visible'; });
+  }, null, 30000);
+  must(`${J.j} 3a the calibration HUD is visible above the menu world`, calibration);
   await J.page.locator('#back-to-menu').click();
   must(`${J.j} 4 the integration Menu button still returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
   noErrors(J, '5');
