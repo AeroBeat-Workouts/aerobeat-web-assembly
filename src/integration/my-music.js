@@ -110,7 +110,7 @@ export function musicPlaces({ tier, view, xr = false, playlistId = null }) {
       { title: "Songs", sub: ready.length ? `Play all ${ready.length}` : "No songs yet", mm: "songs" },
       { title: "My playlists", sub: plural(mine.length, "playlist"), mm: "playlists" },
       { title: "Shared with me", sub: plural(shared.length, "playlist"), mm: "shared" },
-      { title: "Add song", sub: xr ? "From a browser" : "File or YouTube link", mm: "add" }] }
+      { title: "Add song", sub: xr ? "From a browser" : "File or link", mm: "add" }] }
     : { title: "My Music", lines: ["Playlists friends shared", "Premium: your own songs"], more: true, items: [
       lock("Songs"), lock("My playlists"), { title: "Shared with me", sub: plural(shared.length, "playlist"), mm: "shared" }, lock("Add song")] };
   const playlists = { title: "My playlists", lines: [plural(mine.length, "playlist"), "Select one to play or share"], more: true,
@@ -412,6 +412,8 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
 
   return {
     state, refresh, install, onItem, close,
+    /** The places as drawn now, by id (E2E). */
+    places: () => Object.fromEntries(musicPlaces({ tier: tier(), view: state.view, xr: xrActive(), playlistId: state.playlistId })),
     /** The Library item (synchronous; uses the last loaded view). */
     libraryItem: () => libraryItem(tier(), state.view)
   };
