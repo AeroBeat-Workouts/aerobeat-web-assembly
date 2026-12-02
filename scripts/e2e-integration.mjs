@@ -121,10 +121,10 @@ async function startServer() {
   // page's real API calls (daily playlist) answer here as they do on the published copy.
   // Port 5173 is shared with dev servers and other runs: wait for it (up to 2 min) instead of failing.
   for (let attempt = 0; ; attempt++) {
-    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(5173, 'localhost', () => { server.off('error', reject); resolve(undefined); }); }); break; }
+    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), 'localhost', () => { server.off('error', reject); resolve(undefined); }); }); break; }
     catch (error) { if (/** @type {any} */ (error).code !== 'EADDRINUSE' || attempt >= 24) throw error; console.log('port 5173 busy; waiting 5 s'); await new Promise((r) => setTimeout(r, 5000)); }
   }
-  return { server, url: 'http://localhost:5173/review/integration/' };
+  return { server, url: `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}/review/integration/` };
 }
 
 // ---------- fake webcam: the recorded athlete, shifted lower-left so raised wrists meet on targets ----------
