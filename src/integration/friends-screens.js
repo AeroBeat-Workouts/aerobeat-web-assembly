@@ -8,10 +8,74 @@ import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
 
+/** Birth month/year editor and its separate confirmation screen.
+ * @param {{kit: any}} a
+ * @param {{month: number, year: number, confirming: boolean, saving: boolean, error: string, editing: boolean}} state
+ * @param {{action: (id: string) => void, cancel: () => void}} actions
+ */
+export function birthdayScreen({ kit }, state, actions) {
+  const month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][state.month - 1];
+  const parts = state.confirming ? [] : [heading(kit, 800, 160, state.editing ? "Edit birthday" : "What is your birthday?")];
+  if (state.confirming) {
+    parts.push(kit.add({ kind: "panel", x: 800, y: 380, w: 1040, h: 150,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+        T(g, `${month} ${state.year}: is your birthday?`, w / 2, 88, { size: 34, align: "center" });
+      } }));
+    parts.push(kit.add({ kind: "pill", x: 620, y: 580, w: 300, h: 72, name: "age-change", disabled: state.saving, onSelect: () => actions.action("edit"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Change", w / 2, 47, { size: 30, align: "center" }) }));
+    parts.push(kit.add({ kind: "pill", x: 980, y: 580, w: 300, h: 72, name: "age-confirm", accent: true, disabled: state.saving, onSelect: () => actions.action("confirm"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.saving ? "Saving…" : "Confirm", w / 2, 47, { size: 30, align: "center" }) }));
+  } else {
+    if (state.editing) parts.push(kit.add({ kind: "plate", x: 800, y: 255, w: 1000, h: 70,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+        T(g, "Enter your birthday again.", w / 2, 26, { size: 24, weight: 400, align: "center" });
+        T(g, "We keep only your age band, not the date.", w / 2, 58, { size: 24, weight: 400, align: "center" });
+      } }));
+    parts.push(kit.add({ kind: "pill", x: 540, y: 340, w: 100, h: 76, name: "age-month-prev", disabled: state.saving, onSelect: () => actions.action("month-down"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "<", w / 2, 52, { size: 38, align: "center" }) }));
+    parts.push(kit.add({ kind: "plate", x: 800, y: 340, w: 360, h: 76,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, month, w / 2, 52, { size: 38, align: "center" }) }));
+    parts.push(kit.add({ kind: "pill", x: 1060, y: 340, w: 100, h: 76, name: "age-month-next", disabled: state.saving, onSelect: () => actions.action("month"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, ">", w / 2, 52, { size: 38, align: "center" }) }));
+    parts.push(kit.add({ kind: "plate", x: 800, y: 460, w: 220, h: 76,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, String(state.year), w / 2, 52, { size: 38, align: "center" }) }));
+    [
+      { x: 420, w: 160, label: "-10 y", name: "age-year-down-10", id: "year-down-10" },
+      { x: 610, w: 100, label: "<", name: "age-year-down", id: "year-down" },
+      { x: 990, w: 100, label: ">", name: "age-year-up", id: "year-up" },
+      { x: 1180, w: 160, label: "+10 y", name: "age-year-up-10", id: "year-up-10" },
+    ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: 460, w: b.w, h: 76, name: b.name, disabled: state.saving, onSelect: () => actions.action(b.id),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, b.label, w / 2, 49, { size: 32, align: "center" }) })));
+    parts.push(kit.add({ kind: "pill", x: 800, y: 600, w: 320, h: 72, name: "age-continue", accent: true, disabled: state.saving, onSelect: () => actions.action("continue"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Continue", w / 2, 47, { size: 30, align: "center" }) }));
+  }
+  if (state.error) parts.push(kit.add({ kind: "plate", x: 800, y: 700, w: 1120, h: 60,
+    draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.error, w / 2, 38, { size: 22, weight: 400, align: "center", max: w - 40 }) }));
+  parts.push(kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", disabled: state.saving, onSelect: actions.cancel,
+    draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }));
+  return parts;
+}
+
+/** Three handle suggestions with separate More and Cancel controls.
+ * @param {{kit: any}} a
+ * @param {string[]} names
+ * @param {{pick: (handle: string) => void, more: () => void, cancel: () => void}} actions
+ */
+export function setupHandleScreen({ kit }, names, actions) {
+  return [heading(kit, 800, 160, "Choose your handle", "Pick a suggestion, or ask for more"),
+    ...names.slice(0, 3).map((name, i) => kit.add({ kind: "pill", x: 800, y: 320 + i * 100, w: 600, h: 72, name: "handle-" + i, onSelect: () => actions.pick(name),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, name, w / 2, 47, { size: 30, align: "center", max: w - 60 }) })),
+    kit.add({ kind: "pill", x: 800, y: 650, w: 320, h: 72, name: "handle-more", onSelect: actions.more,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "More", w / 2, 47, { size: 30, align: "center" }) }),
+    kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", onSelect: actions.cancel,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }),
+  ];
+}
+
 /** Account attestation, separate from the per-upload attestation.
  * @param {{kit: any}} a
  * @param {{checked: boolean, saving: boolean, error: string}} state
- * @param {{toggle: () => void, save: () => void}} actions
+ * @param {{toggle: () => void, save: () => void, cancel: () => void}} actions
  */
 export function rightsScreen({ kit }, state, actions) {
   return [
@@ -24,6 +88,8 @@ export function rightsScreen({ kit }, state, actions) {
         T(g, state.error || "Required. Confirm only if this is true for music you add.", 30, 150, { size: 20, weight: 400, color: SOFT });
       } }),
     kit.add({ kind: "pill", x: 800, y: 640, w: 320, h: 70, name: "rights-continue", label: state.saving ? "Saving…" : "Continue", disabled: !state.checked || state.saving, accent: state.checked, onSelect: actions.save }),
+    kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", disabled: state.saving, onSelect: actions.cancel,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }),
   ];
 }
 

@@ -347,6 +347,206 @@
       "source": "local-20261202-171013"
     },
     {
+      "state": "friends-birthday",
+      "viewport": "1280x720",
+      "build": "a2280c8+",
+      "sources": {
+        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Birthday editor: centered month row, -10/<year>/+10 row, Continue and Cancel; December 2 approved revision",
+      "source": "local-20261202-182928",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a2280c8+",
+          "change": "Wait for kit entrance motion before capture; first candidate was mid-animation, no masks added"
+        }
+      ]
+    },
+    {
+      "state": "friends-birthday-confirm",
+      "viewport": "1280x720",
+      "build": "a2280c8+",
+      "sources": {
+        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Birthday confirm only: full month/year question, Change and Confirm, Cancel; no steppers",
+      "source": "local-20261202-182542"
+    },
+    {
+      "state": "friends-birthday-edit",
+      "viewport": "1280x720",
+      "build": "a2280c8+",
+      "sources": {
+        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "Account birthday re-entry explicitly says date is not retained; Cancel and Continue",
+      "source": "local-20261202-182928",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a2280c8+",
+          "change": "Wait for kit entrance motion before capture; first candidate was mid-animation, no masks added"
+        }
+      ]
+    },
+    {
+      "state": "friends-birthday-account",
+      "viewport": "1280x720",
+      "build": "a2280c8+",
+      "sources": {
+        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          400,
+          0,
+          480,
+          70
+        ]
+      ],
+      "what": "Account settings: Edit birthday and Sign out",
+      "source": "local-20261202-182542"
+    },
+    {
+      "state": "friends-handle-cancellable",
+      "viewport": "1280x720",
+      "build": "a2280c8+",
+      "sources": {
+        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          400,
+          185,
+          480,
+          230
+        ]
+      ],
+      "what": "Handle suggestions (random names masked), More and Cancel",
+      "source": "local-20261202-182928",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a2280c8+",
+          "change": "Wait for kit entrance motion before capture; first candidate was mid-animation, no masks added"
+        }
+      ]
+    },
+    {
       "state": "friends-age",
       "viewport": "1280x720",
       "build": "d729f29",

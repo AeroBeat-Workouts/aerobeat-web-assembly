@@ -39,7 +39,7 @@
 //                   redirect_uri (intercepted, not completed). Free (AEROBEAT_API_TOKEN_FREE) and paid
 //                   (AEROBEAT_API_TOKEN) ID tokens go in through __integration.setApiToken (the hosted page
 //                   takes no password sign-in in E2E; tokens are never printed): free sees themes locked,
-//                   "Sign out" (Free) and Premium locked; paid sees themes unlocked, "Sign out" (Premium),
+//                   "Account" (Free) and Premium locked; paid sees themes unlocked, "Account" (Premium),
 //                   and the archive / For You loaded from the API.
 //   vr-signin       IWER Quest 3: Enter VR; More -> Settings -> Sign in (ray + trigger) shows the device-code
 //                   place: the user code from the live POST /v1/auth/device on the hero with a QR code of the
@@ -121,7 +121,7 @@ async function startServer() {
   // page's real API calls (daily playlist) answer here as they do on the published copy.
   // Port 5173 is shared with dev servers and other runs: wait for it (up to 2 min) instead of failing.
   for (let attempt = 0; ; attempt++) {
-    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), 'localhost', () => { server.off('error', reject); resolve(undefined); }); }); break; }
+    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), '127.0.0.1', () => { server.off('error', reject); resolve(undefined); }); }); break; }
     catch (error) { if (/** @type {any} */ (error).code !== 'EADDRINUSE' || attempt >= 24) throw error; console.log('port 5173 busy; waiting 5 s'); await new Promise((r) => setTimeout(r, 5000)); }
   }
   return { server, url: `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}/review/integration/` };
@@ -157,6 +157,11 @@ const STATES = {
   'friends-preview-progress': { compare: 'loose', threshold: MENU_THRESHOLD, masks: [[0, 0, 1280, 450]], what: 'Playlist detail (today\'s API playlist): the Your progress block bottom centre between Back and Play with a friend\'s best (upper screen masked: the daily and its art change)' },
   'friends-rights-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: exact rights statement, empty checkbox and disabled Continue' },
   'friends-rights-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: explicit checked checkbox and enabled Continue before save' },
+  'friends-birthday': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday editor: centered month row, -10/<year>/+10 row, Continue and Cancel; December 2 approved revision' },
+  'friends-birthday-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday confirm only: full month/year question, Change and Confirm, Cancel; no steppers' },
+  'friends-birthday-edit': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Account birthday re-entry explicitly says date is not retained; Cancel and Continue' },
+  'friends-birthday-account': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Account settings: Edit birthday and Sign out' },
+  'friends-handle-cancellable': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 185, 480, 230]], what: 'Handle suggestions (random names masked), More and Cancel' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
   'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
@@ -216,7 +221,9 @@ if (!url) { const started = await startServer(); server = started.server; url = 
 const y4m = fakeCamera();
 console.log(`target ${url}${server ? ' (local static server for dist-integration, public CSP)' : ''}; journeys: ${journeys.join(', ')}; out .tmp/integration-e2e/${runLabel}`);
 const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await chromium.launch({
+// A shared Spark Playwright server keeps heavy rendering off the coordinator host.
+// browser.close() on a connected Browser disposes this connection/its contexts, not BrowserServer.
+const browser = process.env.AEROBEAT_E2E_BROWSER_WS ? await chromium.connect(process.env.AEROBEAT_E2E_BROWSER_WS) : await chromium.launch({
   headless: flag('headed') !== true,
   args: [...gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(y4m ? [`--use-file-for-fake-video-capture=${y4m}`] : [])]
 });
@@ -727,13 +734,13 @@ async function auth(J) {
   if (free) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free);
     const v = await view();
-    must(`${J.j} 4 free (token): tier free, themes locked, "Sign out" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'sign-out')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
+    must(`${J.j} 4 free (token): tier free, themes locked, "Account" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'account')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
   } else console.log(`SKIP ${J.j} 4 free: AEROBEAT_API_TOKEN_FREE not set`);
   if (paid) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
     const v = await view();
     const premiumOk = v.library.every((it) => !it.locked) && v.library.length === (v.premium.archive > 0 ? 1 : 0) + (v.premium.forYou > 0 ? 1 : 0);
-    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Sign out" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'sign-out')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
+    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Account" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'account')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
     if (v.library.length) {
       await press(J, 'library'); await waitScreen(J, 'library');
       const first = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.action === 'premium'));
@@ -753,7 +760,7 @@ async function auth(J) {
     const prefsCalls = [];
     J.page.on('request', (r) => { if (r.url().endsWith('/v1/me/prefs') && r.method() === 'PUT') prefsCalls.push(r.postData()); });
     const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
-    must(`${J.j} 12 signed in: Settings lists Privacy after Sign out (4 items)`, settingsItems.length === 4 && settingsItems.at(-2) === 'sign-out' && settingsItems.at(-1) === 'privacy', JSON.stringify(settingsItems));
+    must(`${J.j} 12 signed in: Settings lists Privacy after Sign out (4 items)`, settingsItems.length === 4 && settingsItems.at(-2) === 'account' && settingsItems.at(-1) === 'privacy', JSON.stringify(settingsItems));
     const before = { share: await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut), me: await meOf() };
     await rest(J);
     await press(J, 'more'); await waitScreen(J, 'more');
@@ -945,26 +952,37 @@ async function friendsSetup(J) {
   if (!t) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_NEW not set`); return; }
   await openPage(J);
   await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
-  must(`${J.j} 1 first sign-in shows the age step`, await waitScreen(J, 'age', null, 20000), JSON.stringify(await screenOf(J)));
-  await shot(J, 'friends-age');
-  await press(J, 'bubble-1');   // Year −10
-  await press(J, 'bubble-2');   // Year −1
-  await press(J, 'bubble-4');   // Next: month page
-  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.page === 'month', null, 5000);
-  await settle(J);
-  await shot(J, 'friends-age-month');
-  await press(J, 'bubble-2');   // Month +1: January → February
+  must(`${J.j} 1 first sign-in shows birthday editor`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.ageOpen, null, 20000));
+  let ageSaves = 0;
+  const ageRequest = (req) => { if (req.method() === 'PUT' && req.url().endsWith('/v1/me/age')) ageSaves++; };
+  J.page.on('request', ageRequest);
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 1a Cancel returns to guest without saving`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.auth.signedIn && !x.setup.ageOpen && x.menu.screen.id === 'home'; }, null, 15000) && ageSaves === 0);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.ageOpen, null, 20000);
+  await settle(J, 2000); await shot(J, 'friends-birthday');
+  await pressKit(J, 'age-year-down-10'); await pressKit(J, 'age-year-up-10');
+  await pressKit(J, 'age-year-down-10'); await pressKit(J, 'age-year-down');
+  await pressKit(J, 'age-year-up'); await pressKit(J, 'age-year-down');
+  await pressKit(J, 'age-month-prev'); await pressKit(J, 'age-month-next');
+  await pressKit(J, 'age-month-next'); // January → February
   const set = await J.ev(() => ({ ...(/** @type {any} */ (window)).__integration.setup }));
   must(`${J.j} 2 steppers move (Feb, 11 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 36, JSON.stringify(set));
-  await press(J, 'bubble-4');   // Next: confirm
+  await pressKit(J, 'age-continue');
   await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.confirming === true, null, 5000);
   await settle(J);
-  await shot(J, 'friends-age-confirm');
-  await press(J, 'bubble-1');   // Yes
-  must(`${J.j} 3 handle step after age`, await waitScreen(J, 'handle', null, 20000), JSON.stringify(await screenOf(J)));
-  await shot(J, 'friends-handle');
-  const pickName = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.screen && (/** @type {any} */ (window)).__places?.handle?.items?.[0]?.title);
-  await press(J, 'bubble-1');
+  must(`${J.j} 2a confirmation has no editing controls and no save yet`, ageSaves === 0 && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.names())).some((n) => /^age-(month|year)-/.test(n)));
+  await shot(J, 'friends-birthday-confirm');
+  await pressKit(J, 'age-change');
+  must(`${J.j} 2b Change returns to editor without saving`, ageSaves === 0 && await J.ev(() => !(/** @type {any} */ (window)).__integration.setup.confirming));
+  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  must(`${J.j} 3 handle step after explicit birthday confirmation`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.handleOpen, null, 20000) && ageSaves === 1);
+  await settle(J, 2000); await shot(J, 'friends-handle-cancellable');
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 3a handle Cancel returns to guest`, await until(J.page, () => !(/** @type {any} */ (window)).__integration.auth.signedIn, null, 15000));
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.handleOpen, null, 20000);
+  await pressKit(J, 'handle-0');
   must(`${J.j} 4 rights step follows handle, unchecked`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.rightsOpen && !s.rightsChecked; }, null, 20000));
   await settle(J, 1500); await shot(J, 'friends-rights-unchecked');
   let saves = 0;
@@ -977,7 +995,7 @@ async function friendsSetup(J) {
   must(`${J.j} 4b checkbox is explicitly checked`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.rightsChecked, null, 5000));
   await settle(J, 1500); await shot(J, 'friends-rights-checked');
   await pressKit(J, 'rights-continue');
-  must(`${J.j} 4c accepted rights returns home`, await waitScreen(J, 'home', null, 20000) && await until(J.page, () => !(/** @type {any} */ (window)).__integration.setup.rightsOpen, null, 10000));
+  must(`${J.j} 4c accepted rights returns to visible Home Library target`, await waitScreen(J, 'home', null, 20000) && await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.setup.rightsOpen && Boolean(x.menu.hands.targetsOnScreen().library); }, null, 15000));
   const saved = await J.ev(async () => (await (/** @type {any} */ (window)).__integration.auth.api.request('/v1/music')).body.rightsAcceptedAt);
   must(`${J.j} 4d one explicit save persists rightsAcceptedAt`, saves === 1 && Number.isFinite(Date.parse(saved)), String(saved));
   J.page.off('request', rightsRequest);
@@ -988,8 +1006,23 @@ async function friendsSetup(J) {
   must(`${J.j} 4e next sign-in skips accepted rights`, await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.setup; return !s.rightsOpen && Boolean(s.rightsAcceptedAt); }));
   const me = await J.ev(async () => { const a = (/** @type {any} */ (window)).__integration.auth; return { me: await a.api.friends.me(), athlete: a.api.athlete }; });
   must(`${J.j} 5 live API: adult band, handle set, everything shared`, me.me.ageBand === 'adult' && /^[a-z]+_[a-z]+#\d{4}$/.test(me.me.handle) && Object.values(me.me.share).every(Boolean), JSON.stringify(me.me));
-  void pickName;
-  noErrors(J, '5');
+  await press(J, 'more'); await waitScreen(J, 'more');
+  await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+  const accountIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.findIndex((it) => it.action === 'account'));
+  await press(J, `bubble-${accountIndex + 1}`); await waitScreen(J, 'account');
+  await shot(J, 'friends-birthday-account');
+  await press(J, 'bubble-1');
+  must(`${J.j} 6 Account opens Edit birthday`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.ageOpen && s.editing; }, null, 15000));
+  await settle(J, 2000); await shot(J, 'friends-birthday-edit');
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 6a Cancel edit keeps account and saves nothing`, await waitScreen(J, 'account', null, 15000) && ageSaves === 1 && await J.ev(() => (/** @type {any} */ (window)).__integration.auth.signedIn));
+  await press(J, 'bubble-1'); await pressKit(J, 'age-month-next');
+  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  must(`${J.j} 6b explicit edit saves again and returns to Account`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.setup.ageOpen && x.menu.screen.id === 'account'; }, null, 20000) && ageSaves === 2);
+  const afterEdit = await J.ev(async () => (/** @type {any} */ (window)).__integration.auth.api.friends.me());
+  must(`${J.j} 6c adult birthday edit preserves existing handle`, afterEdit.handle === me.me.handle && afterEdit.ageBand === 'adult', JSON.stringify(afterEdit));
+  J.page.off('request', ageRequest);
+  noErrors(J, '7');
 }
 
 /** Press a glass-kit part by its stable name (kit target names are "<name>#<n>"). */

@@ -29,7 +29,7 @@ import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveT
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { createKitHost } from "./kit/adapter.js";
-import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen } from "./friends-screens.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -150,7 +150,9 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "privacy") { void menu.setPlace("privacy", privacyPlace()).then(() => menu.goTo({ id: "privacy" })); return; }
   if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
-  if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
+  if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
+  if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
+  if (item.screen === "account" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
     if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
     void menu.goTo({ id: data.place }); return;
@@ -166,9 +168,6 @@ function onItem(item) {
   };
   // First sign-in: age (month/year steppers, then confirm) and handle (pick one of 4 suggestions).
   if (item.screen === "privacy" && data?.action === "friends") { void openFriends(); return; }
-  if (item.screen === "age" && data?.action) { void ageAction(data.action); return; }
-  if (item.screen === "handle" && data?.handle) { void chooseHandle(data.handle); return; }
-  if (item.screen === "handle" && data?.action === "more") { void showHandlePlace(); return; }
   if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
   if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
 }
@@ -415,7 +414,7 @@ function settingsPlace() {
   return {
     ...spec,
     lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
-    items: [...spec.items, ...(signedIn ? [{ title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
+    items: [...spec.items, ...(signedIn ? [{ title: "Account", sub: tierLabel(state.athleteTier), action: "account" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
   };
 }
 
@@ -534,7 +533,8 @@ async function applyAthlete() {
   await applyHomeTheme();
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
-  if (auth.athlete && menu && !menu.destroyed) {
+  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; kitHost?.close(); }
+  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
       const profile = await auth.api.friends.me();
@@ -553,7 +553,7 @@ async function applyAthlete() {
 /** @type {ReturnType<typeof createFriendsController> | undefined} */ var friendsCtl;   // var: applyAthlete (hoisted) may run first
 friendsCtl ??= createFriendsController({ api: auth.api });
 const friendsNav = {
-  onBack: () => { kitHost?.close(); overlays?.reset(); void menu.goTo({ id: "privacy" }); },
+  onBack: () => { kitHost?.close({ id: "privacy" }); overlays?.reset(); },
   onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },
   onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
 };
@@ -574,10 +574,31 @@ async function openFriends() {
 }
 
 // ---------------------------------------------------------------------------
-// First sign-in: age (once) and handle (friends plan §2; places until the glass kit lands)
+// Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, page: "year", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+
+async function showAccountPlace() {
+  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band only", action: "birthday" }, { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
+  if (kitHost?.open) kitHost.close({ id: "account" });
+  else await menu.goTo({ id: "account" });
+}
+async function editBirthday() {
+  setup.editing = true; setup.confirming = false; setup.ageError = "";
+  // Only the age band is retained, so this is a new entry, not a saved-date prefill.
+  setup.month = 1; setup.year = new Date().getUTCFullYear() - 25;
+  await showAgePlace();
+}
+async function cancelSetup() {
+  if (setup.ageSaving || setup.rightsSaving) return;
+  const editing = setup.editing;
+  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false;
+  overlays?.reset();
+  if (editing) { await showAccountPlace(); return; }
+  await auth.signOut();
+  await applyAthlete(); kitHost?.close();
+}
 
 /** @param {boolean} [goHome] */
 async function checkRightsSetup(goHome = false) {
@@ -589,16 +610,16 @@ async function checkRightsSetup(goHome = false) {
     if (!setup.rightsAcceptedAt) {
       setup.rightsChecked = false; setup.rightsError = "";
       showRightsSetup();
-    } else if (goHome) await menu.goTo({ id: "home" });
+    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); }
   } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
 }
 function showRightsSetup() {
-  setup.rightsOpen = true;
+  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
   overlays?.reset();
   kitHost ??= createKitHost({ menu, pc });
   kitHost.show((a) => rightsScreen(a, { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
     toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
-    save: () => { void saveRightsSetup(); },
+    save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
   }));
 }
 async function saveRightsSetup() {
@@ -609,43 +630,43 @@ async function saveRightsSetup() {
     if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
     setup.rightsAcceptedAt = result.rightsAcceptedAt;
     setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
-    await menu.goTo({ id: "home" });
   } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
   finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
 }
 async function showAgePlace() {
-  const v = ageView(setup);
-  await menu.setPlace("age", setup.confirming
-    ? { title: v.confirm, lines: ["This can't be changed later.", "We keep only 13–17 or adult."], items: [{ title: "Yes", sub: "Continue", action: "confirm" }, { title: "Change", sub: "Go back", action: "edit" }] }
-    // Two pages: the year (−10 / −1 / +1 keep older athletes to a few holds), then the month.
-    : setup.page === "year"
-      ? { title: String(v.year), lines: ["What year were you born?", "Then the month"], items: [{ title: "Year −10", sub: String(v.year - 10), action: "year-down-10" }, { title: "Year −1", sub: String(v.year - 1), action: "year-down" }, { title: "Year +1", sub: String(Math.min(new Date().getUTCFullYear(), v.year + 1)), action: "year-up" }, { title: "Next", sub: "Month", action: "to-month" }] }
-      : { title: `${v.monthLabel} ${v.year}`, lines: ["And the month?", "Month and year only"], items: [{ title: "Month −1", sub: ageView({ month: setup.month - 1, year: setup.year }).monthLabel, action: "month-down" }, { title: "Month +1", sub: ageView({ month: setup.month + 1, year: setup.year }).monthLabel, action: "month" }, { title: "Year", sub: "Go back", action: "to-year" }, { title: "Next", sub: "Confirm", action: "continue" }] });
-  await menu.goTo({ id: "age" });
+  setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
+  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => birthdayScreen(a, { ...setup, saving: setup.ageSaving, error: setup.ageError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } }));
 }
 /** @param {string} action */
 async function ageAction(action) {
+  if (setup.ageSaving) return;
+  setup.ageError = "";
   if (action === "month") setup.month = setup.month % 12 + 1;
   if (action === "year-down") setup.year -= 1;
   if (action === "year-down-10") setup.year -= 10;
   if (action === "month-down") setup.month = (setup.month + 10) % 12 + 1;
-  if (action === "to-month") setup.page = "month";
-  if (action === "to-year") setup.page = "year";
-  if (action === "year-up") setup.year = Math.min(new Date().getUTCFullYear(), setup.year + 1);
+  if (action === "year-up") setup.year += 1;
+  if (action === "year-up-10") setup.year += 10;
+  setup.year = ageView(setup).year;
   if (action === "continue") setup.confirming = true;
-  if (action === "edit") { setup.confirming = false; setup.page = "year"; }
+  if (action === "edit") setup.confirming = false;
   if (action !== "confirm") { await showAgePlace(); return; }
+  setup.ageSaving = true; await showAgePlace();
   try {
     const r = await auth.api.friends.setAge(setup.month, setup.year);
-    setup.confirming = false;
-    if (r.band === "under13") { await auth.signOut().catch(() => {}); await applyAthlete(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); void menu.goTo({ id: "home" }); return; }
-    await showHandlePlace();
-  } catch (error) { say(`Could not save your age (${message(error)}).`); }
+    setup.confirming = false; setup.ageOpen = false;
+    if (r.band === "under13") { setup.editing = false; await auth.signOut().catch(() => {}); await applyAthlete(); kitHost?.close(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); return; }
+    if (setup.editing) { setup.editing = false; say("Birthday updated. We keep only your age band."); await showAccountPlace(); }
+    else await showHandlePlace();
+  } catch (error) { setup.ageError = `Could not save your age (${message(error)}).`; }
+  finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
 }
 async function showHandlePlace() {
   const names = handleSuggestions();
-  await menu.setPlace("handle", { title: "Pick a handle", lines: ["Friends see this", "Never your real name"], items: [...names.slice(0, 3).map((h) => ({ title: h.split("_")[0], sub: h.split("_")[1], handle: h })), { title: "More", sub: "Other names", action: "more" }] });
-  await menu.goTo({ id: "handle" });
+  setup.ageOpen = false; setup.handleOpen = true;
+  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => setupHandleScreen(a, names, { pick: (handle) => { void chooseHandle(handle); }, more: () => { void showHandlePlace(); }, cancel: () => { void cancelSetup(); } }));
 }
 /** @param {string} handle */
 async function chooseHandle(handle) {

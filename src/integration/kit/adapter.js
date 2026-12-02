@@ -37,7 +37,10 @@ export function createKitHost({ menu, pc }) {
       kit.reveal(build({ kit, host }) ?? [], { delay: current ? 0.15 : 0.3 });
     },
     refresh() { if (current) host.show(current); },
-    close() { if (!current) return; current = null; kit?.clear(); menu.setHidden(false); },
+    /** Navigate once: unhiding Home and then navigating again cancels its entrance motion.
+     * @param {{id: string}} [next]
+     */
+    close(next = { id: "home" }) { if (!current) return; current = null; kit?.clear(); menu.goTo(next); },
     /** Probe hooks for E2E: visible part names. */
     names() { return kit ? [...(kit.items ?? [])].filter((/** @type {Record<string, any>} */ it) => it.alive && it.key).map((/** @type {Record<string, any>} */ it) => it.key) : []; },
     get kit() { return kit; },
