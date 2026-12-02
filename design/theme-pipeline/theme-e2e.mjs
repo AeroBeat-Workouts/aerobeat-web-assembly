@@ -20,16 +20,16 @@
 //   Exit 0 all checks pass, 1 a check failed, 2 it could not run (bad input, no page).
 // Playwright: $PLAYWRIGHT, else the fleet path (lib.mjs). IWER: $IWER, else node_modules/iwer in the
 // theme or in a starting theme repo next to it (GUIDE step 0 runs npm ci there).
-// Browser lock: the script runs Chromium under `flock <projects>/.browser.lock` by itself (set
-// BROWSER_LOCK_HELD=1 when the caller already holds it, as checklist.mjs does). Do not wrap it in flock again.
+// Browser lock: the script runs Chromium under `flock <projects>/.browser.lock` by itself. Do not wrap it in
+// flock; if it is wrapped anyway, or a tool that holds the lock runs it (BROWSER_LOCK_HELD=1), it notices and
+// does not lock again (a second flock on the same file from a child would wait on its own parent forever).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pw, here, projectsDir, target, iwerSource, arg, positional } from './lib.mjs';
+import { pw, here, target, iwerSource, arg, positional, browserLock, browserLockHeld } from './lib.mjs';
 
-const LOCK = join(projectsDir, '.browser.lock');
-if (!process.env.BROWSER_LOCK_HELD && spawnSync('sh', ['-c', 'command -v flock']).status === 0) {
-  const r = spawnSync('flock', [LOCK, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, BROWSER_LOCK_HELD: '1' } });
+if (!browserLockHeld() && spawnSync('sh', ['-c', 'command -v flock']).status === 0) {
+  const r = spawnSync('flock', [browserLock, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, BROWSER_LOCK_HELD: '1' } });
   process.exit(r.status ?? 2);
 }
 

@@ -283,7 +283,7 @@ $PY -m pip install numpy==2.5.5 opencv-python-headless==5.1.0.95
 
 The WebP encoder (step 5) also needs `cwebp` and `dwebp` from libwebp 1.4.0 (`apt install webp`, or Google's libwebp release).
 
-**Browser lock.** On a shared machine, wrap every browser run in `flock $LOCK <command>`, so two runs never fight over the GPU. `checklist.mjs` and `theme-e2e.mjs` take the lock themselves; do not wrap them.
+**Browser lock.** On a shared machine, wrap every browser run in `flock $LOCK <command>`, so two runs never fight over the GPU. `checklist.mjs` and `theme-e2e.mjs` take the lock themselves; do not wrap them. (Wrapping one used to deadlock: the outer `flock` held the lock while the tool inside waited for it. Both now detect a lock held above them and skip their own.)
 
 ### Step 1. Brief
 

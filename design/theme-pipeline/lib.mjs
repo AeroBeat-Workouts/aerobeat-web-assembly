@@ -14,6 +14,28 @@ export const here = dirname(fileURLToPath(import.meta.url));
 /** The folder that holds the side-by-side AeroBeat repos (served as the web root). */
 export const projectsDir = resolve(process.env.AEROBEAT_PROJECTS ?? resolve(here, '../../..'));
 
+/** The shared browser lock: one browser run at a time on a shared machine. */
+export const browserLock = join(projectsDir, '.browser.lock');
+/**
+ * Whether this process already runs under the browser lock: BROWSER_LOCK_HELD is set (a pipeline tool
+ * took it and passes it down), or an ancestor process is `flock … .browser.lock` (someone wrapped the
+ * command by hand). Taking the lock again from inside would wait on ourselves forever (flock locks are
+ * per open file, so a child's flock conflicts with its parent's), so callers skip it then.
+ */
+export function browserLockHeld() {
+  if (process.env.BROWSER_LOCK_HELD) return true;
+  try {
+    let pid = process.ppid;
+    for (let i = 0; i < 32 && pid > 1; i++) {
+      const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+      if (/(^|\/)flock$/.test(cmd[0]) && cmd.some((a) => a.endsWith('.browser.lock'))) return true;
+      const st = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      pid = Number(st.slice(st.lastIndexOf(')') + 2).split(' ')[1]);
+    }
+  } catch { /* no /proc: rely on BROWSER_LOCK_HELD */ }
+  return false;
+}
+
 export const launchGpu = (extra = []) => pw.chromium.launch({
   args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl-draft-extensions', ...extra],
 });

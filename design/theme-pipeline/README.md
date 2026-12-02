@@ -25,7 +25,7 @@ New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme":
 
 **Names in the results below.** The **Coordinator** hands out shared machines (GPU machines and their lock files); the **menu themes Lead** owned the frutiger themes; **Derrick** is the project owner and the project reviewer. cookie, pico and spark-c (a DGX Spark, NVIDIA GB10) are the machines the numbers were measured on.
 
-Outputs go to `out/<id>/` (git-ignored). Wrap any browser run in the shared lock: `flock ~/.dsh/projects/aerobeat/.browser.lock …`. The checklist runner takes the lock itself.
+Outputs go to `out/<id>/` (git-ignored). Wrap any browser run in the shared lock: `flock ~/.dsh/projects/aerobeat/.browser.lock …`, except `checklist.mjs` and `theme-e2e.mjs`, which take it themselves per browser step. Wrapped anyway, they detect the lock above them (an ancestor `flock … .browser.lock`, or `BROWSER_LOCK_HELD=1`) and do not lock again; before this, a wrapped checklist deadlocked on its own lock and held it for every other session.
 Python needs `opencv-python-headless` and `numpy` (`GUIDE.md` step 0). The runner uses `~/.dsh/projects/aerobeat/.theme-pipeline-venv` when it exists; set `THEME_PIPELINE_PYTHON` to use another interpreter. The GPU scripts in `panorama/` need their own environment (torch, diffusers 0.43; versions in `GUIDE.md`, steps 2–5).
 
 ## The 13 steps

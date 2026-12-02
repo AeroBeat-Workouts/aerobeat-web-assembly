@@ -21,11 +21,13 @@
 // Statuses: pass, fail (automatic check failed or its tool is missing), manual (needs the reviewer's
 // eyes; crop sheets attached), no-verdict (the check ran but could not measure, e.g. no real GPU),
 // not-run (skipped).
-// Browser checks run one at a time under the shared lock (flock .browser.lock) when flock exists.
+// Browser checks run one at a time under the shared lock (flock .browser.lock) when flock exists. Do not wrap
+// this script in flock: it locks each browser check itself. If it is wrapped anyway (or run from a tool that
+// holds the lock), it notices and does not lock again, so it cannot deadlock on itself.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, basename } from 'node:path';
-import { here, projectsDir, arg } from './lib.mjs';
+import { here, projectsDir, arg, browserLock, browserLockHeld } from './lib.mjs';
 import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside } from './textcheck.mjs';
 
 // --- negation-aware text scans (lines 7 and 15) ---
@@ -258,16 +260,19 @@ const outDir = resolve(arg('--out', join(here, 'out', manifest.id ?? basename(th
 mkdirSync(outDir, { recursive: true });
 const skip = new Set((arg('--skip', '') || '').split(',').filter(Boolean));
 const url = arg('--url') ? (/^https?:/.test(arg('--url')) ? arg('--url') : resolve(arg('--url'))) : themeDir;
-const LOCK = join(projectsDir, '.browser.lock');
+const LOCK = browserLock;
 const hasFlock = spawnSync('sh', ['-c', 'command -v flock']).status === 0;
+const lockAbove = browserLockHeld();     // already under the lock (wrapped by hand): never take it again
 const python = process.env.THEME_PIPELINE_PYTHON ?? [join(projectsDir, '.theme-pipeline-venv/bin/python')].find(existsSync) ?? 'python3';
 const rel = (p) => relative(outDir, p) || '.';
 
 /** Runs a command (browser ones under the shared lock); returns {status, stdout, stderr}. */
 function run(cmd, args, { cwd = here, browser = false, timeout = 1800000 } = {}) {
-  const [c, a] = browser && hasFlock ? ['flock', [LOCK, cmd, ...args]] : [cmd, args];
+  const [c, a] = browser && hasFlock && !lockAbove ? ['flock', [LOCK, cmd, ...args]] : [cmd, args];
   console.error(`$ ${[c, ...a].join(' ')}`);
-  const r = spawnSync(c, a, { cwd, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 });
+  // a browser child runs under the lock (ours or the caller's): tell it, so a self-locking tool does not lock again
+  const env = browser ? { ...process.env, BROWSER_LOCK_HELD: '1' } : process.env;
+  const r = spawnSync(c, a, { cwd, env, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 });
   return { status: r.status, stdout: r.stdout ?? '', stderr: (r.stderr ?? '') + (r.error ? String(r.error) : '') };
 }
 const tail = (s, n = 6) => s.trim().split('\n').slice(-n).join('\n');
