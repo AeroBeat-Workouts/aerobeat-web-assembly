@@ -75,7 +75,9 @@ const themeFiles = new Map();
 for (const { name, path } of packages.filter(({ name }) => name.startsWith("@aerobeat/theme-"))) {
   const tracked = execFileSync("sh", ["-c", "cd \"$1\" && find assets fonts -type f | sort", "sh", path], { encoding: "utf8" }).split("\n").filter(Boolean);
   for (const file of tracked) {
-    if (/\.(?:md|png)$/u.test(file) || file.includes("/cards")) continue;   // docs, contact sheets, unused card sets (integration.html sets aerobeat-cards=off)
+    // Docs and unused card sets (integration.html sets aerobeat-cards=off) stay out. PNGs ship: a theme
+    // may load one at runtime (frutiger-aero 0.3+ assets/train/train.png).
+    if (/\.md$/u.test(file) || file.includes("/cards")) continue;
     if (themeFiles.has(file) || assets.some(([n]) => n === file)) throw new Error(`Integration asset name clash: ${file} (${name})`);
     themeFiles.set(file, readFileSync(`${path}/${file}`));
   }
