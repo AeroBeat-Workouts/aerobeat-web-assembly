@@ -1,0 +1,75 @@
+{
+ "pick": {
+  "title": "Hyrule Field \u00d7 Workout v3 \u2014 stadium rock (seed-curated, mastered)",
+  "subtitle": "152 BPM \u00b7 3:00 \u00b7 instrumental \u00b7 ACE-Step 1.5 XL sft, cover-nofsq mode \u00b7 mastered to about \u221210 LUFS \u00b7 cover art FLUX.2 klein 4B",
+  "audio": "audio/v3s-a30-s14.mp3",
+  "cover": "covers/v2c1-s52.jpg",
+  "notes": "My pick from 10 seeds, ranked by automatic checks (I can't listen). Rock 0.77, steady 152 BPM (pulse 0.71), the fullest low end of the batch, and the melody/harmony follows the original at about half of the maximum possible (lift +0.16). Mastered to workout loudness. Compare it with the unmastered copy below to hear what mastering adds."
+ },
+ "listen": "Same questions as before: recognisable within a few bars? Sounds produced, not like the game? v3 adds louder, punchier mastering and a better remix mode. The takes below separate each change so you can tell which one helps.",
+ "takes": [
+  {
+   "title": "Original melody layered over a generated band (stem mix)",
+   "settings": "cover-nofsq seed 13 + the original's separated melody stem (Demucs) mixed 6 dB under, then mastered",
+   "audio": "audio/m-a30s13-lead.mp3",
+   "notes": "The most recognisable on the checks (lift +0.23): the real orchestral melody sits on top of a generated rock band. Contains a separated stem of Nintendo's recording, so research only."
+  },
+  {
+   "title": "Same settings as the pick, other seed",
+   "settings": "cover-nofsq \u00b7 strength 0.30 \u00b7 seed 13 \u00b7 mastered",
+   "audio": "audio/v3s-a30-s13.mp3",
+   "notes": "Strongest melody match among the 10 seeds (lift +0.17) and the steadiest beat (0.74), but a lighter low end."
+  },
+  {
+   "title": "More remix (strength 0.25)",
+   "settings": "cover-nofsq \u00b7 strength 0.25 \u00b7 seed 1 \u00b7 mastered",
+   "audio": "audio/v3b-rock-a25.mp3",
+   "notes": "Pure rock on the style check (0.99). The melody match is lower (lift +0.12), so the tune may be harder to pick out."
+  },
+  {
+   "title": "AI band built around the original melody (Complete mode)",
+   "settings": "XL base, 'complete' task: input = the original's separated melody stem; the model adds DRUMS, BASS and GUITAR \u00b7 seed 2 \u00b7 mastered",
+   "audio": "audio/v3c-rock-2.mp3",
+   "notes": "The creators' stem workflow. Style is 100% rock, but the model re-voices the melody instead of keeping it (lift +0.12)."
+  },
+  {
+   "title": "Too faithful (strength 0.6)",
+   "settings": "cover-nofsq \u00b7 strength 0.60 \u00b7 seed 1 \u00b7 mastered",
+   "audio": "audio/v3-rock-a60-c0.mp3",
+   "notes": "Included to show the ceiling: the melody match is as high as the original's (lift +0.32), but it is basically the game track (chiptune 0.80). Above about 0.35 the remix disappears."
+  },
+  {
+   "title": "The pick, unmastered",
+   "settings": "Same as the pick, loudness-normalised only (\u221214 LUFS)",
+   "audio": "audio/v3s-a30-s14-unmastered.mp3",
+   "notes": "A/B against the pick to hear the mastering step on its own."
+  }
+ ],
+ "covers": [
+  {
+   "src": "covers/v2c1-s52.jpg",
+   "caption": "Same cover as v2 (crystal guitar on a fantasy hilltop)"
+  }
+ ],
+ "method": [
+  [
+   "What changed from v2",
+   "1) Switched ACE-Step to 'cover-nofsq', which reads the original's audio directly instead of a coarse summary, so the melody holds better. 2) Used the strength dial correctly: it is the share of steps that follow the original, so 0.25\u20130.30 leaves the final, detail-shaping steps to the rock caption. 3) shift 3.0 as the docs recommend. 4) Generated 10 seeds and picked by the checks (seed curation). 5) Mastered: EQ, compression, limiter, about \u221210 LUFS. 6) Tried stem workflows: Demucs separation, then ACE-Step 'complete' (AI band around the melody), or the original melody layered over a generated band."
+  ],
+  [
+   "Research",
+   "How gen-AI creators get good remixes (Reddit r/SunoAI, r/udiomusic, ACE-Step GitHub discussions, tutorials) and a read of the ACE-Step code. Findings and licences are in the plan."
+  ],
+  [
+   "Ranking (no ears)",
+   "Melody/harmony match against the real recording (chroma lift; the original scores +0.29 against itself), CLAP style classifier, beat pulse at 152 BPM, low-end share. About 40 new takes."
+  ],
+  [
+   "Licences",
+   "ACE-Step 1.5 XL sft/base: MIT. Mastering: ffmpeg filters. Demucs: MIT code, but its pretrained weights have no clear licence (partly research-only training data), so the stem takes are research-only for that reason too."
+  ]
+ ],
+ "copyright": [
+  "Every v3 take uses Nintendo's recording as input, and one mixes a separated stem of it directly. Research only; nothing ships. Shippable options are in the plan: inspired-by originals, public-domain themes, or licensed remixes."
+ ]
+}

@@ -130,3 +130,50 @@ Derrick listened to v1 and none of the takes passed his bar. He asked for a redo
 - **Cover:** `v2c1-s52`, a crystal guitar on a fantasy hilltop (FLUX.2 klein 4B).
 - **Page:** `design/remix-tests/v2/` (generated takes and covers only), linked to and from v1.
 - **Copyright:** v2 also carries the sound-recording right (Nintendo's master), on top of the composition. Research only.
+
+## Test 1, version 3 — creator-workflow research (2026-12-02)
+
+Derrick: v2 is closer but still fails his ear check; the original song as input is the right direction. I researched how gen-AI music creators get good remixes before generating again: Reddit (r/SunoAI, r/udiomusic, r/StableDiffusion), ACE-Step GitHub discussions and issues, tutorials and blogs, plus a code read of ACE-Step 1.5.
+
+### What we were doing wrong (from the ACE-Step code and issues)
+
+- **Plain `cover` compresses the source into coarse 5 Hz codes**, so the melody survives only roughly. `cover-nofsq` (a task type, commit fb90bd4) conditions on the raw source latents and holds melody and harmony much more tightly.
+- **`audio_cover_strength` is a step split**: the fraction of steps conditioned on the source, after which the caption alone shapes detail. Lower values hand the late, detail-shaping steps to the caption, which is where production quality comes from.
+- **`cover_noise_strength` 0.12 starts at about 88% noise.** It barely anchors anything, which is why v2 needed it.
+- **LM "thinking", CoT settings and `audio_codes` are ignored** for cover, repaint, extract, lego and complete.
+- **`shift` 3.0 is the recommended value**; we used 1.0.
+- **Cover output keeps the source's timing**, so time-stretch the source to the target BPM before covering. We did this for the main-theme take; Hyrule Field is already 152 BPM.
+
+### Techniques creators use (ranked for our setup)
+
+| # | Technique | Why it helps | Licence for commercial use |
+|---|---|---|---|
+| 1 | **Stem separation, then rebuild around the real melody stem**: keep the original lead or orchestra stem, generate new drums and bass (ACE-Step `lego`/`complete` on the XL base model, or our own), then mix | Melody stays exactly recognisable; production is new | Demucs code MIT; **htdemucs weights have no clear licence** (README: trained partly on research-only MusDB; htdemucs_6s 'likely CC-NC-BY'), so it is research-only until cleared. Mel-RoFormer (Kim Vocal 2) weights reportedly MIT (primary source not checked); BS-RoFormer viperx weights have no stated licence; UVR-team models MIT with credit |
+| 2 | **`cover-nofsq` + lower `audio_cover_strength` (0.5–0.7) + `shift` 3** | Tight melody lock without copying the original's timbre | ACE-Step 1.5 MIT |
+| 2b | **Two-pass cover** (re-cover the best cover) and **time-stretch the source to the target BPM first** (cover locks timing to the source) | Pulls further from the source sound without losing structure | librosa ISC; Rubber Band GPL-2.0 |
+| 3 | **Seed curation at scale** (generate 50–100, screen with chroma/tempo/style scores, listen to the top few) | Quality varies a lot by seed; creators routinely cherry-pick | n/a |
+| 4 | **Mastering last** (EQ, glue compression, limiting to about −9 to −11 LUFS) | Generated mixes are quiet and soft; workout tracks are loud and punchy | ffmpeg filters (LGPL/GPL tool; output unencumbered). Matchering GPL-3.0 (tool licence only) |
+| 5 | **Section repair with `repaint`** (3–90 s windows) and **DAW-style assembly** of the best sections across takes | Fixes weak bars without regenerating everything | ACE-Step MIT |
+| 6 | `reference_audio` for target production style (timbre and mix only) | Cheap production upgrade | Must be a reference we may use; our own generated tracks are safe |
+| 7 | LoRA fine-tune on a target genre (about 8+ songs) | Strong style control | ACE-Step MIT; the training data must be licensed |
+
+Models people rate for audio-to-audio: Suno and Udio (closed, upload-and-cover/extend) lead on quality. Among open models, ACE-Step 1.5 is the one with active cover/repaint/lego workflows. Stable Audio Open init-audio is weaker, and MusicGen-melody is non-commercial.
+
+### Applied in v3
+
+The top three: (1) stem rebuild, (2) cover-nofsq with a strength/shift grid, (4) mastering. Results are below.
+
+### v3 results (2026-12-02, spark-b 07:08–08:00)
+
+About 40 new takes. Checks are the same as before: chroma lift against the real recording (the original scores +0.29 against itself), CLAP style, and beat pulse.
+
+- **cover-nofsq strength curve:** at 0.5–0.7 the output copies the original (lift +0.32, chiptune 0.6–0.8). At 0.35 it is mixed. At 0.25–0.30 it is a rock remix (rock 0.75–1.0) with lift +0.10 to +0.17. `cover_noise` adds nothing with nofsq.
+- **Seed curation (10 seeds at 0.25/0.30):** lift ranged from +0.07 to +0.17 across seeds at the same settings, so seed choice matters as much as the settings.
+- **Stem workflows:**
+  - XL-base `complete` around the Demucs melody stem gives pure rock (1.00), but the model re-voices the melody (lift +0.12).
+  - `lego` drums alone match no better than chance, as expected.
+  - Layering the original melody stem 6 dB under a cover-nofsq take gives the highest recognisability (lift +0.23) but leans orchestral. That take mixes a stem of the recording directly.
+- **Mastering** (`src/master.sh`: EQ, compression, limiter): about −10 LUFS against −14 unmastered. An unmastered A/B copy is on the page.
+- **Pick:** `v3s-a30-s14`. Rock 0.77, pulse 0.71, the fullest low end of the batch, lift +0.16, mastered.
+- **Page:** `design/remix-tests/v3/`. v1, v2 and v3 link to each other.
+- **Clean-up:** reference audio and stems deleted from spark-b, spark-d and pico after the run.
