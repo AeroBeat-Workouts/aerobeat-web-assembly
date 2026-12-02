@@ -46,5 +46,7 @@
       "aerobeat-web-assembly-l17o"
     ]
   },
-  "stable": {}
+  "stable": {
+    "0.1.0": "2026-12-02"
+  }
 }
