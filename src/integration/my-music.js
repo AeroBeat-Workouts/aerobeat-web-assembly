@@ -176,6 +176,15 @@ export async function addYouTubeLink({ request, url, title, artist, attest }) {
 }
 
 /**
+ * "Try again" for a song whose maps failed (POST /v1/music/:sha/retry). Resolves to its new state.
+ * @param {{request: Request, sha: string}} o
+ */
+export async function retrySong({ request, sha }) {
+  const r = await request(`/v1/music/${encodeURIComponent(sha)}/retry`, { method: "POST", body: {} });
+  return String(obj(r.body).state ?? "generating");
+}
+
+/**
  * Polls GET /v1/music until `match` finds a song that is ready (or failed/removed), up to `timeoutMs`.
  * @param {{request: Request, match: (s: MusicSong) => boolean, onView?: (v: MusicView) => void, intervalMs?: number, timeoutMs?: number, sleep?: (ms: number) => Promise<unknown>}} o
  * @returns {Promise<MusicSong>}
@@ -338,12 +347,33 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
             match = (s) => Boolean(s.sha) && (s.youtubeId === r.youtubeId || s.sha === r.sha);
           }
           if (state.progress !== "Already in your library.") progress(line, "Making your maps…");
-          const song = await waitForSong({ request, match, onView: (v) => { state.view = v; } });
-          await draw();
-          if (song.state === "ready") { progress(line, `Ready: ${song.title}. Find it in My Music → Songs.`); say(`${song.title} is ready in My Music.`, 6000); }
-          else progress(line, `Could not make maps for ${song.title}${song.error ? `: ${song.error}` : "."}`);
+          await waitAndShow(match);
         } catch (error) { state.error = error instanceof Error ? error.message : String(error); progress(line, state.error); }
         finally { state.busy = false; update(); }
+      })();
+    });
+  }
+
+  /**
+   * Polls until the song is ready; a failed song (with a hash) gets a "Try again" button
+   * (POST /v1/music/:sha/retry), which polls again.
+   * @param {(s: MusicSong) => boolean} match @param {HTMLElement} line @param {HTMLElement} form
+   */
+  async function waitAndShow(match, line = /** @type {HTMLElement} */ (overlay?.querySelector("[data-mm=progress]")), form = /** @type {HTMLElement} */ (overlay?.querySelector("form"))) {
+    form.querySelector("[data-mm=retry]")?.remove();
+    const song = await waitForSong({ request, match, onView: (v) => { state.view = v; } });
+    await draw();
+    if (song.state === "ready") { progress(line, `Ready: ${song.title}. Find it in My Music → Songs.`); say(`${song.title} is ready in My Music.`, 6000); return; }
+    progress(line, `Could not make maps for ${song.title}${song.error ? `: ${song.error}` : "."}`);
+    if (song.state !== "failed" || !song.sha) return;
+    const again = /** @type {HTMLButtonElement} */ (el(/** @type {HTMLElement} */ (form.querySelector(".mm-row")), "button", { type: "button", "data-mm": "retry" }, "Try again"));
+    form.querySelector(".mm-row")?.prepend(again);
+    again.addEventListener("click", () => {
+      again.disabled = true; state.busy = true;
+      void (async () => {
+        try { await retrySong({ request, sha: song.sha }); progress(line, "Making your maps…"); await waitAndShow((s) => s.sha === song.sha, line, form); }
+        catch (error) { progress(line, error instanceof Error ? error.message : String(error)); again.disabled = false; }
+        finally { state.busy = false; }
       })();
     });
   }
