@@ -6,7 +6,8 @@
 import pw from '/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js';
 const { chromium } = pw;
 const URL_ = process.argv[2] ?? 'https://pico.tail613fcb.ts.net:8460/theme-demo/index.html';
-const MENU_TARGETS = 12;
+// Twelve theme targets, the runtime's always-registered Exit VR, and the host picker.
+const EXPECTED_TARGETS = ['hero', 'rec-1', 'rec-2', 'rec-3', 'bubble-1', 'bubble-2', 'bubble-3', 'bubble-4', 'library', 'back', 'more', 'play', 'exit-vr', 'theme-picker'].sort();
 const browser = await chromium.launch();
 let failed = false;
 const ok = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) failed = true; };
@@ -42,8 +43,9 @@ async function waitTheme(page, id) {
   await idle(page);
 }
 async function registered(page, label) {
-  const r = await page.evaluate(() => ({ names: window.__hands.targets.map((t) => t.name), onScreen: Object.keys(window.__hands.targetsOnScreen()), canvases: document.querySelectorAll('canvas').length, listeners: window.__listenerCount() }));
-  ok(r.names.length === MENU_TARGETS + 1 && r.names.includes('theme-picker') && r.names.includes('hero'), `${label}: ${r.names.length} targets registered (12 menu + picker)`);
+  const r = await page.evaluate(() => ({ names: window.__hands.targets.map((t) => t.name), exitVrDisabled: window.__hands.targets.find(t => t.name === 'exit-vr')?.disabled, onScreen: Object.keys(window.__hands.targetsOnScreen()), canvases: document.querySelectorAll('canvas').length, listeners: window.__listenerCount() }));
+  ok(JSON.stringify([...r.names].sort()) === JSON.stringify(EXPECTED_TARGETS), `${label}: exact registered target roster (12 menu + Exit VR + picker): ${[...r.names].sort().join(', ')}`);
+  ok(r.exitVrDisabled === true && !r.onScreen.includes('exit-vr'), `${label}: Exit VR stays registered but disabled and offscreen in flat view`);
   ok(r.onScreen.includes('theme-picker') && r.onScreen.includes('hero'), `${label}: picker and hero on screen (${r.onScreen.join(', ')})`);
   ok(r.canvases === 1, `${label}: one canvas in the page (${r.canvases})`);
   // The real createMenu wrapper once omitted this method despite green controller fixtures.
