@@ -24,7 +24,7 @@ import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
-import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
+import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
@@ -106,6 +106,7 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
   prefs: /** @type {{regionOptOut?: boolean}} */ ({}),
   /** The signed-in athlete's inbox, or null (guest, no inbox, failed). */
   inbox: /** @type {import("./dmca-ui.js").Inbox | null} */ (null),
+  messageId: /** @type {string | null} */ (null),
   /** The hero card per DMCA place (removed playlist, removed song, an opened message). */
   cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}) };
 
@@ -198,6 +199,7 @@ function onItem(item) {
   if (item.screen === "removed" && data?.action === "similar") { void playSimilar(data.replacementId, item.xr); return; }
   if (item.screen === "library" && data?.action === "inbox") { void openInbox(); return; }
   if (item.screen === "message" && data?.action === "inbox") { void openInbox(); return; }
+  if (item.screen === "message" && data?.action === "message-page") { void showMessagePage(data.page); return; }
   if (item.screen === "inbox" && data?.messageId) { void openMessage(data.messageId); return; }
   if (item.screen === "library" && data?.action === "removed-song") { void openRemovedSong(data.removedSong); return; }
   if (data?.href && (data.action === "learn-more" || data.action === "link")) { openLink(data.href, item.xr); return; }
@@ -1022,11 +1024,19 @@ async function openInbox() {
   await menu.goTo({ id: "inbox" });
 }
 
+/** Page turns only redraw the current message; they never reload or mark it read. @param {number} page */
+async function showMessagePage(page) {
+  const m = state.inbox?.items.find((x) => x.id === state.messageId); if (!m) return;
+  const card = messagePageCard(m, page);
+  state.cards.message = card;
+  await menu.setPlace("message", messagePlace(m, card));
+}
+
 /** Opens one message (its body on the card) and marks it read. @param {string} id */
 async function openMessage(id) {
   const m = state.inbox?.items.find((x) => x.id === id); if (!m || !state.inbox) return;
-  state.cards.message = messageCard(m);
-  await menu.setPlace("message", messagePlace(m));
+  state.messageId = id;
+  await showMessagePage(0);
   await menu.goTo({ id: "message" });
   if (m.read) return;
   markReadLocally(state.inbox, id);

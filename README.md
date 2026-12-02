@@ -33,6 +33,16 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 - API playlists (`src/integration/api-content.js`): the playlist of the day is the AeroBeat API daily (`GET /v1/playlists/daily`) when there is one, else the BeatSaver catalog (`__integration.content.sources` says which). The three recommendations stay the BeatSaver catalog. Reviewers open a playlist by id with `?playlist=<id>&review=1` and hand the page a token with `__integration.setApiToken(token)` (memory only). A song from an API playlist downloads its charts (`GET /v1/maps/:provider/:mapId/package`) and its audio (the BeatSaver archive, or `GET …/audio`), becomes AEROPKG1 (`renderGeneratedSong`, `exportConvertedPackages`, ffmpeg.wasm loaded only when the audio needs edits) and goes into the game's library. `<aero-game>` has no import method for that yet, so `src/integration/library-import.js` writes the collection through the authoring persistence until the game offers `importAuthoredPackages`. A package the athlete may not download (403/404/410/422) falls back to the BeatSaver import with a note. Signed in, the page posts `playlist_play` and `song_play` activity; guests send nothing.
 - E2E: `npm run test:e2e-integration` runs the local build with the public CSP, served on `http://localhost:5173` (the API's CORS allows only that origin and the public site). `npm run test:e2e-integration-api` checks the API paths on the built page against the real API (no daily → fallback, review by id, an API song into the library and Play, a guest 403 → BeatSaver import); the API-song step needs `AEROBEAT_API_TOKEN` for an athlete entitled to the song. Pass the URL to test the published copy: `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`. Journeys: home, flat-play, flat-test, touch, settings-theme, library, vr (IWER), webcam (fake camera), advance, controls, auth. The auth journey checks what a guest, a free athlete and a paid athlete each see. The tokens come from `AEROBEAT_API_TOKEN_FREE` (free1) and `AEROBEAT_API_TOKEN` (dev3). It also checks that "Sign in" opens the Cognito hosted page, but does not complete the sign-in. The vr-signin journey (emulated Quest 3) starts device sign-in and checks that the live code and QR show and that the poll stays `authorization_pending`. It then cancels. Approving in a browser is covered by `aerobeat-web-api` `scripts/validate-device-link.mjs`. Candidate goldens are in `design/integration-goldens/`.
 
+## In development: complete inbox notices (0.1.3)
+
+Long inbox messages use Previous / Next on the existing flat and VR card, with a
+page count beside the date. Text keeps its existing size; long notice IDs and URLs
+wrap without losing characters. Short messages keep the same card and controls.
+Page turns do not make inbox/read requests. Opening a message starts at page one.
+Focused source check: `node --test test/dmca-ui-pagination.test.js` (also included
+by the existing integration DMCA unit suite). Actual built flat/VR traversal and
+release publication remain separate QA; this change is not deployed.
+
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 
 Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.
