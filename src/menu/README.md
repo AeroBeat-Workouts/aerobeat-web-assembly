@@ -195,7 +195,7 @@ Every AeroBeat menu has the same screens, the same twelve targets and the same i
 - **The runtime owns behaviour** (this folder): screen flow, hit areas, every input (wrists, mouse, touch, VR controllers and hands) and its rules, the resting-wrist gate, input lockout while things move, wrist-to-screen alignment, fitting to any window size or rotation, entering VR, content loading and all menu text. Never put menu or input logic in a theme.
 - **The theme owns looks**: everything in the slots below.
 
-**Action contrast (Derrick, December 2):** Keep corner Back/Play bubbles, with the theme's contrast background **inside** each bubble around its text and icon. Aqua's background is white, matching its other elements. Text and icons must not float directly over the scene. This supersedes the layouts round 3 direct-on-glass treatment; the shared mock kit still awaits approval before extraction.
+**Text and icon contrast (Derrick, December 2):** All UI text and icons need their own theme's contrast backing. For every round bubble with a label or icon—including Library, Search and corner Back/Play—place that backing **inside** the bubble around the content; never float the content directly over the scene. Aqua's backing is white, matching its other elements. Empty decorative glass stays clear. This supersedes the layouts round 3 direct-on-glass treatment; the shared mock kit still awaits approval before extraction.
 
 A theme is one JavaScript object. The runtime calls it only through the contract, so any theme that passes the contract check runs in any AeroBeat menu and can be switched in and out at runtime.
 
