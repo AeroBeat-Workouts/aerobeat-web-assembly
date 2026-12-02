@@ -3,7 +3,13 @@
 Status: in progress. Bead `aerobeat-web-assembly-1vnn`. Owner: DMCA Task Lead, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Design: `.plans/2026-12-02-music-sourcing-research.md` §"DMCA tombstone mechanism". Proof: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 
-## RESUME — latest 2026-12-02 14:05 Eastern
+## RESUME — latest 2026-12-02 15:19 Eastern
+
+- **Current action:** combined public build **b058771**, bundle `integration-CJ4n5EMd.js`, published15:09. Integration Lead **session-4672642e-3b18-4eaa-b364-1df9269fb221** shares existing Spark-c Playwright browser **15:25–15:45 Eastern**, Center approved; must also await explicit release, no concurrent connection. Credentials/runner stay Pico; `AEROBEAT_E2E_BROWSER_WS` seam prepared in dmca-ui runner (uncommitted until actual test). Same Playwright1.62.1. Run **realAPI first**, then fixture flat/VR against published URL. Coordinator says keep all rendering remote.
+- **Active job bash-195:** fresh rehearsal **rehearsal-mx6k9x3l** is held after removal. Log `.dmca-run/published-rehearsal.log`; protected uploader token `.dmca-run/published-hold.token`. Hold expires about15:41, so finish real check before then. Create `.dmca-run/published-hold` to restore/cleanup; collect job output. Do not kill held job. Two test accounts/one uniqueSHA/two curated synthetic playlists exist until cleanup.
+- Tracker reconfigured current build **api-9c62e73-aws-00d8e6e_ui-b058771_help-b4f7144**. Old evidence now stale, refresh all6rows from current final run; no required scope removed. My Music Lead supplies genuine removed-library row proof separately. Help already live200; runner now checks real help too.
+
+### Earlier milestones (superseded where noted)
 
 - Coordinator assigned missing copyright help document at14:01. Written website main **b4f7144**, including deploy staging and README; browser/local heading checks pass, screenshot `.dmca-run/copyright-help-local.png`. H1 exact **Copyright notices and removals**, counter-notice section anchor, repeat policy, explicit designated agent **Pending registration**. Sent publication request to bsgen Lead **session-6364dc40-67fe-4170-9abf-f676429d7b6c**; do not deploy website from this lane. My Music Lead has exact assertion. **Published14:05** by bsgen Lead folder-only; parent independently verified real public browser HTTP200, H1, counter-notice anchor and Pending registration. Screenshot `.dmca-run/copyright-help-published.png`. Added native required key `copyright-help`, now pass (3/6 at required levels; remaining3 are published-game removal/inbox/library).
 - My Music Lead building genuine synthetic-owned removed-row browser check, with scoped notice harness **f7add9c9**. Supplied exact song-only notice/action/counter/run/purge sequence; no new current test data created by this lane.
