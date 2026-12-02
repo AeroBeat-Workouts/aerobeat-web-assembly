@@ -97,7 +97,8 @@ export default {
     __AEROBEAT_BUILD_STAMP__: JSON.stringify(`integration:${fingerprint}`),
     __AEROBEAT_CACHE_BUST__: JSON.stringify(`${pkg.version}-${fingerprint.slice(0, 16)}`),
     __AEROBEAT_PACKAGE_VERSION__: JSON.stringify(pkg.version),
-    __AEROBEAT_INTEGRATION_SOURCES__: JSON.stringify(sources)
+    __AEROBEAT_INTEGRATION_SOURCES__: JSON.stringify(sources),
+    __AEROBEAT_PAGE_MEDIAPIPE__: "true"
   },
   resolve: { alias: aliases, preserveSymlinks: false },
   optimizeDeps: { exclude: packages.map(({ name }) => name) },
