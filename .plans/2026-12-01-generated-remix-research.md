@@ -210,3 +210,57 @@ About 40 new takes. Checks are the same as before: chroma lift against the real 
 - Scripts in `design/remix-tests/src/`: guide, remix, evalmel, refmatch, judge, beat, stems, mix, master.
 - Review pages v1, v2 and v3 under /review/remix-tests/.
 - Weights in `~/aerobeat-remix` on spark-b. The Spark Center may delete them.
+
+## Addendum: can an AI "ear" close the loop? (2026-12-02, research only)
+
+Derrick asked: are developers getting AI music that people actually like by letting a model that can hear audio judge each take and iterate, or is the missing "ear" an industry-wide problem?
+
+**Short answer:** it is an industry-wide, known-unsolved problem.
+- A critic model can reliably catch broken output and pick better than random from many takes.
+- No critic yet tracks human taste well enough to replace a human pick.
+- The commercial leader (Suno) gets its quality signal from **human** choices: it makes two takes per request, and the user's pick feeds training.
+
+### How well critics agree with people
+
+Rank agreement with expert scores (1.0 is perfect). For scale, a single human expert agrees with the expert panel at about 0.61 on MusicEval (arXiv 2610.13247).
+
+| Critic | Licence for commercial use | Runs locally on a Spark? | Cost per round (100 × 3 min) | Agreement with people |
+|---|---|---|---|---|
+| Gemini 3 Pro (API) | Proprietary API | No | ≈ $1.5–4 | **0.60**; ~69% pairwise. Best zero-shot judge (CMI-RewardBench) |
+| Gemini 2.5 Pro (API) | Proprietary API | No | ≈ $1–3 | 0.49; ~70% pairwise |
+| Gemini 3.x Flash (OpenRouter / Google) | Proprietary API | No | ≈ $0.3–1 | No published music-judge number |
+| Qwen3-Omni-30B-A3B | Apache-2.0 ✔ | Yes, tight: ~70 GB BF16; community Spark vLLM recipes; chunk audio to 30–60 s | ≈ $0 local; Flash API ≈ $1 | 0.31 (best open judge); 60% pairwise |
+| Qwen2-Audio / Qwen2.5-Omni 7B | Apache-2.0 ✔ | Yes | $0 | 0.11–0.13 |
+| Audio Flamingo 3 / Music Flamingo | **Non-commercial** weights | Yes (17 GB) | $0 | 0.21–0.24 |
+| Meta Audiobox Aesthetics (production quality, enjoyment, etc.) | CC-BY-4.0 ✔ | Yes (1 GB) | $0 | High on its own data; **only 0.20–0.26 on generated-music preference pairs**; overrates AI music |
+| SongEval, MuQ-Eval, other MOS predictors | **Non-commercial** (MuQ weights); SongEval needs vocals | Yes | $0 | 0.84–0.91 on their own test sets; drop sharply on other music |
+| LAION-CLAP (our style check) | CC0 ✔ | Yes | $0 | Prompt match only; a CLAP-based scorer reaches ~70% pairwise |
+
+### Real generate, critique, regenerate pipelines
+
+- **MusicRL (Google):** reward models plus 300k human preference pairs raised listener scores from 3.07 to 3.82. Pushing one reward too hard over-optimised the output.
+- **DiffRhythm+ and SongBloom:** preference training (DPO) on SongEval/Audiobox or lyric-error rewards. This improved correctness, and Audiobox rated some AI output *above* real recordings.
+- **ACE-Step 1.5 (our model):** deliberately avoids external reward models because of their bias.
+- **TuneJury best-of-N:** picking the best of up to 32 takes helps, with diminishing gains. Under heavy optimisation the reward kept rising while the music drifted.
+- **SMART:** using an aesthetic score as a reinforcement-learning reward collapsed output into repetition while the score climbed.
+- **Rubric scoring with Qwen3-Omni (7 dimensions):** the only reward that improved several metrics at once.
+- **ComposerX (multi-agent with a review agent):** beat single-agent prompting, but listeners judged it human 32% of the time, versus 55% for real music.
+- **Open judges barely use the audio:** they score about the same without it, follow slot order in pairwise tests, and react to prompt wording as much as to which judge is used.
+
+### What it would cost us
+
+- **Local on the Spark:** $0 per round. Qwen3-Omni needs about a day of setup and 30–90 min of scoring per round.
+- **Gemini via API:** under $5 per round, so cost is not the constraint. Accuracy is.
+
+### Recommendation: stay closed, with one optional cheap test
+
+A critic loop is unlikely to turn our remixes into something Derrick likes. The best judge picks the wrong winner about 1 time in 3, and generating text feedback and regenerating from it is the weakest link. Our v3 takes already failed on quality, not on picking.
+
+If Derrick wants a one-day falsification test, it needs no Spark and costs a few dollars:
+1. **Human ratings:** he blind-rates about 30 of the existing v2/v3 takes (pass/fail plus 1–5).
+2. **Critic scores:** run Gemini 3 Pro (rubric, both A/B orders) and Audiobox on the same takes.
+3. **Compare:** if the critic's top 5 holds his favourites well above chance, a critic is worth using as a pre-filter for any future generation work.
+
+Even then, the evidence says a critic narrows the field; a human makes the final pick.
+
+Sources: arXiv 2610.13247 (audio-LLM judges); github.com/Haiwen-Xia/CMI-RewardBench; arXiv 2502.05139 and 2504.21815 (Audiobox); arXiv 2505.10793 (SongEval); arXiv 2402.04229 (MusicRL); arXiv 2507.12890 (DiffRhythm+); arXiv 2606.17006 (TuneJury); arXiv 2610.03589 (rubric RL); arXiv 2404.18081 (ComposerX); ACM 10.1145/3769106 (evaluation survey); Suno human-preference statements (Music Business Worldwide, 2026-11); OpenRouter /api/v1/models (Gemini audio input $0.15–4 per M tokens).
