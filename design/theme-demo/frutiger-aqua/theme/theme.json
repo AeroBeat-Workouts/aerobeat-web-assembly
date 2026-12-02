@@ -304,9 +304,9 @@
     "measured": {
       "coreBytes": 563946,
       "totalBytes": 563946,
-      "gpuTextureBytes": 58915372,
-      "triangles": 82866,
-      "drawCalls": 24,
+      "gpuTextureBytes": 18269552,
+      "triangles": 72152,
+      "drawCalls": 47,
       "frameMsQuest2": 0.9,
       "heroAssets": []
     }

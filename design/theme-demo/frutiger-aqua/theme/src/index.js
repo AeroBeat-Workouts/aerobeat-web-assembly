@@ -38,12 +38,14 @@ const SECONDARY = [{ spec: DOME_L, order: ORDER.dome }, { spec: DOME_R, order: O
 
 // Theme-wide state, created in load().
 let fontsReady = null;
-const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uYaw: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null };
+const S = { skyTex: null, skyLoTex: null, noiseTex: null, uTime: null, uYaw: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, SPHERE_REFL: null, RIPPLE_QUAD: null, tmp: null };
 
-function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
+// `vs` and `attributes`: a different vertex shader and extra vertex streams (the batched glass shapes,
+// src/surroundings.js); by default every theme mesh uses VS with position, normal and uv0.
+function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {}, vs = VS, attributes = {} } = {}) {
   const { pc } = ctx;
-  const m = new pc.ShaderMaterial({ uniqueName: 'ha-' + name, vertexGLSL: VS, fragmentGLSL: fs,
-    attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aUv0: pc.SEMANTIC_TEXCOORD0 } });
+  const m = new pc.ShaderMaterial({ uniqueName: 'ha-' + name, vertexGLSL: vs, fragmentGLSL: fs,
+    attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aUv0: pc.SEMANTIC_TEXCOORD0, ...attributes } });
   if (blend) m.blendType = pc.BLEND_PREMULTIPLIED;
   m.depthTest = depthTest; m.depthWrite = depthWrite; m.cull = cull;
   m.setParameter('uWob', 0);
@@ -149,7 +151,8 @@ function buildRing(ctx, o) {
   ctx.addRender(ring, torus, gm, ORDER.ring + 2);
   const refl = ctx.entity('ring-refl');
   const rm = glassMat(ctx, 0, 0.62, px, floor, { refl: true, fade: 110 });
-  ctx.addRender(refl, torus, rm, ORDER.refl);
+  // the reflection is a low-segment copy (rippled water hides the facets): 1,344 triangles, not 7,168
+  ctx.addRender(refl, torusMesh(ctx.mesh, (RING.R - RING.tube) * px, RING.tube * px, 48, 14), rm, ORDER.refl);
   // the content disc; it swaps content by sinking into the water inside the ring and bubbling up again
   const disc = plate(ctx, 'ring-disc', RING.discD, RING.discD, px, ORDER.ring, o.root, { depthWrite: true, sink: RING.R * 0.12 * px, floor });
   const top = RING.home[1] - RING.R, topAbove = RING.water - top;
@@ -168,7 +171,7 @@ function buildSphere(ctx, o, s, order) {
   ctx.addRender(ball, S.SPHERE, gm, order + 1);
   const refl = ctx.entity(o.name + '-refl');
   const rm = glassMat(ctx, 1, 0.07, px, floor, { refl: true, fade: 70 });
-  ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
+  ctx.addRender(refl, S.SPHERE_REFL, rm, ORDER.refl);
   const disc = plate(ctx, o.name + '-disc', DISC_D, DISC_D, px, order, o.root, { depthWrite: true, sink, floor });
   disc.e.setLocalPosition(0, 0, 0.1 * s.R * px);
   const topAbove = s.water - (s.cy - s.R);
@@ -186,7 +189,7 @@ function buildDome(ctx, o, spec, order) {
   ctx.addRender(ball, S.SPHERE, gm, order + 1);
   const refl = ctx.entity(o.name + '-refl');
   const rm = glassMat(ctx, 2, 0.10, px, floor, { refl: true, fade: 60 });
-  ctx.addRender(refl, S.SPHERE, rm, ORDER.refl);
+  ctx.addRender(refl, S.SPHERE_REFL, rm, ORDER.refl);
   const lw = spec.R * 1.8, lh = spec.R * 0.9;
   const label = plate(ctx, o.name + '-label', lw, lh, px, order, o.root, { sink, floor });
   label.e.setLocalPosition(0, lh / 2 * px + 6 * px, 0.25 * spec.R * px);
@@ -310,7 +313,10 @@ export const frutigerAqua = {
     S.skyTex = ctx.texture(skyImg, { repeat: true, mips: false });
     S.noiseTex = makeNoiseTexture(pc, device);
     S.skyLoTex = ctx.texture(makeCanvas(512, 128, (c2) => c2.drawImage(skyImg, 0, 0, 512, 128), 1), { repeat: true, mips: false });
-    S.SPHERE = sphereMesh(ctx.mesh);
+    // Quest 2 budget (theme kit meter: whole scene <= 100k triangles): balls and domes 30x46 (2,760
+    // triangles; under half a pixel off a true sphere at their size), their reflections 20x30 (1,200)
+    S.SPHERE = sphereMesh(ctx.mesh, 30, 46);
+    S.SPHERE_REFL = sphereMesh(ctx.mesh, 20, 30);
     S.RIPPLE_QUAD = quadXZ(ctx.mesh, 1);
     S.ripples = Array.from({ length: 36 }, () => {
       const e = ctx.entity('ripple');

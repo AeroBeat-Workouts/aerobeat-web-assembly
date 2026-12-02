@@ -20,9 +20,13 @@
 // 16:10 design view keeps the menu as it was; very wide windows (32:9) and VR show the shapes at the
 // sides. Two small bubbles rise in the open water between the domes in front, so flat screens (mouse,
 // webcam wrists) have something to pop too; the rest rise all round outside the menu area.
-// Light for Quest 3: 28 shapes and 12 bubbles, every mesh built once and shared, placement seeded
-// (stable screenshots), no allocation per frame, sea reflections only for the shapes near the water.
-import { VS, FS_GLASS, FS_REFL, FS_GLASS_TINT, FS_EDGE, FS_BUBBLE, VS_BURST, FS_BURST } from './shaders.js';
+// Light for Quest 2/3: 28 shapes and 12 bubbles, placement seeded (stable screenshots), no allocation
+// per frame, sea reflections only for the shapes near the water. The shapes are batched: all their
+// glass is one static mesh, their edges another, and their sea reflections two more (4 draw calls in
+// all, not about 60). Each shape keeps its own entities (root: position, bob, tumble; turn: the
+// runtime's spin), and the vertex shader places its part of the batch from their world transforms
+// every frame (VS_SHAPES in shaders.js).
+import { VS_SHAPES, FS_SHAPE_GLASS, FS_SHAPE_REFL, FS_SHAPE_EDGE, SHAPES_MAX, FS_BUBBLE, VS_BURST, FS_BURST } from './shaders.js';
 import { SOLIDS, edgeMesh, sphereMesh } from './geometry.js';
 
 const DEG = Math.PI / 180;
@@ -58,50 +62,30 @@ export function build(ctx, { material, ripple }) {
   const at = (az, dist, y) => new pc.Vec3(Math.sin(az * DEG) * dist, y, -Math.cos(az * DEG) * dist);
   const randomAxis = () => new pc.Vec3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize();
   const slowSpin = () => ({ axis: randomAxis(), period: rr(20, 60) });   // the scripted tumble
-  S = { shapes: [], bubbles: [], bursts: [], mats: [], ripple, rnd, rr, q: new pc.Quat(), mq: new pc.Quat(), v: new pc.Vec3(), v2: new pc.Vec3(), up: new pc.Vec3(0, 1, 0) };
+  S = { shapes: [], bubbles: [], bursts: [], mats: [], ripple, rnd, rr, q: new pc.Quat(), v: new pc.Vec3(), v2: new pc.Vec3(), up: new pc.Vec3(0, 1, 0) };
 
   // Meshes, once: each solid, and its edge rods (neon, and thin glints on clear glass).
+  // (raw geometry: they are batched below, see buildBatches)
+  const raw = (p, n, uv, idx) => ({ p, n, uv, idx });
   const kinds = {};
   for (const k of Object.keys(SOLIDS)) {
-    const s = SOLIDS[k](ctx.mesh);
-    kinds[k] = { mesh: s.mesh, neon: s.edges && edgeMesh(ctx.mesh, s.edges, 0.06), glint: s.edges && edgeMesh(ctx.mesh, s.edges, 0.012) };
+    const s = SOLIDS[k](raw);
+    kinds[k] = { mesh: s.mesh, neon: s.edges && edgeMesh(raw, s.edges, 0.06), glint: s.edges && edgeMesh(raw, s.edges, 0.012) };
   }
-  const keep = (m, alpha = 1) => { S.mats.push([m, alpha]); return m; };
-  const glass = (size, base, tint) => keep(material(ctx, tint ? 'glass-tint' : 'glass', tint ? FS_GLASS_TINT : FS_GLASS, {
-    depthWrite: true, cull: pc.CULLFACE_BACK,
-    params: { uTube: 1, uBand: 0, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: 1, uRefl: 0, uBase: base,
-      uPx: 0.03 * Math.max(1, size), uSink: size * 2.2, uFloor: 0, ...(tint ? { uTint: tint } : {}) },
-  }));
-  const edge = (color, alpha, refl) => keep(material(ctx, 'edge', FS_EDGE, { params: { uColor: color, uRefl: refl ? 1 : 0, uAlpha: alpha } }), alpha);
 
   /**
    * One shape: root (position, bob and the scripted tumble) > turn (the runtime's spin, when
-   * `spinnable`) > glass and edges. Only shapes near the water get a reflection (high ones would
-   * mirror far down a wavy sea); it has the same root > turn > glass structure.
+   * `spinnable`). It has no render of its own: its glass and edges (and, near the water, their sea
+   * reflection) are parts of the batched meshes, placed from turn's world transform each frame.
    */
   const add = ({ kind, s, pos, spin, bob, base, tint = null, neon = null, glint = false, spinnable = true }) => {
-    const K = kinds[kind];
-    const dist = Math.hypot(pos.x, pos.y - EYE, pos.z);
-    const order = 20 + 9 * (1 - Math.min(dist, 120) / 120);        // far first, all before the menu targets (30+)
     const root = ctx.entity('aqs-shape');
     const turn = ctx.entity('aqs-spin', root);
-    const g = ctx.entity('aqs-glass', turn); g.setLocalScale(s, s, s);
-    ctx.addRender(g, K.mesh, glass(s, base, tint), order);
-    const mirror = pos.y < s * 2.2 + 0.5 ? ctx.entity('aqs-refl') : null;
-    const mirrorTurn = mirror && ctx.entity('aqs-refl-spin', mirror);
-    if (mirror) {
-      mirror.setLocalScale(1, -1, 1);
-      const gr = ctx.entity('aqs-glass', mirrorTurn); gr.setLocalScale(s, s, s);
-      ctx.addRender(gr, K.mesh, keep(material(ctx, 'refl', FS_REFL, { params: { uProg: 0, uMode: 1, uHover: 0, uFade: s * 2.5, uFloor: 0 } })), 16 + order / 10);
-    }
-    const lines = neon ? K.neon : glint ? K.glint : null;
-    if (lines) {
-      const color = neon ?? [0.75, 0.9, 1.0], alpha = neon ? 1 : 0.4;
-      const ln = ctx.entity('aqs-edges', turn); ln.setLocalScale(s, s, s);
-      ctx.addRender(ln, lines, edge(color, alpha, false), order + 0.001);
-      if (mirror) { const lr = ctx.entity('aqs-edges', mirrorTurn); lr.setLocalScale(s, s, s); ctx.addRender(lr, lines, edge(color, 0.8, true), 16 + order / 10 + 0.001); }
-    }
-    const o = { root, turn, mirror, mirrorTurn, pos, tumble: spin, bob, phase: rr(0, 6.283), radius: BOUND[kind] * s,
+    const mirror = pos.y < s * 2.2 + 0.5;    // near the water: it has a reflection in the sea
+    const lines = neon ? 'neon' : glint ? 'glint' : null;
+    const part = { kind, s, base, tint: tint ?? [1, 1, 1], lines, edgeColor: neon ?? [0.75, 0.9, 1.0], edgeAlpha: neon ? 1 : 0.4,
+      dist: Math.hypot(pos.x, pos.y - EYE, pos.z) };
+    const o = { root, turn, mirror, part, pos, tumble: spin, bob, phase: rr(0, 6.283), radius: BOUND[kind] * s,
       rot: new pc.Quat().setFromEulerAngles(rr(0, 360), rr(0, 360), rr(0, 360)), tumbleQ: new pc.Quat(), p: new pc.Vec3(),
       clock: 0, rate: 1, held: false, coastUntil: -1, handle: null, peak: 0 };
     // Spin (runtime input and inertia): its own tumble pauses while it is held or coasting (see update).
@@ -142,6 +126,8 @@ export function build(ctx, { material, ripple }) {
       tint: style === 1 ? PASTEL[i] : null, neon: style === 2 ? NEON[i] : null, glint: style !== 2 });
   }
 
+  buildBatches(ctx, material, kinds);
+
   // Bubbles: one low-poly sphere, each with its own film material (pop state) and a runtime poppable.
   const sphere = sphereMesh(ctx.mesh, 14, 22);
   for (let i = 0; i < BUBBLES; i++) {
@@ -178,6 +164,71 @@ export function build(ctx, { material, ripple }) {
     S.bursts.push({ e, m, c, r, u, t: 10 });
   }
   update(ctx, 0);
+}
+
+/**
+ * The batched shapes: one static mesh per material (glass; edges; and for the shapes near the water,
+ * their glass and edges again as the sea reflection). Shapes go far to near in each mesh, so the
+ * nearer glass draws over the farther, as with one draw per shape. Every vertex carries its shape's
+ * index and per-shape values (aShape, aExtra; see VS_SHAPES).
+ */
+function buildBatches(ctx, material, kinds) {
+  const { pc, device } = ctx;
+  if (S.shapes.length > SHAPES_MAX) throw new Error(`surroundings: ${S.shapes.length} shapes, the batch holds ${SHAPES_MAX}`);
+  S.shapePos = new Float32Array(SHAPES_MAX * 4);
+  S.shapeRot = new Float32Array(SHAPES_MAX * 4);
+  const order = S.shapes.map((o, i) => i).sort((a, b) => S.shapes[b].part.dist - S.shapes[a].part.dist);
+  // geom(o) -> raw geometry; shape(o, i) -> [aShape (4), aExtra (4)] for its vertices
+  const batch = (pick, geom, values) => {
+    const p = [], n = [], uv = [], idx = [], a = [], e = [];
+    for (const i of order) {
+      const o = S.shapes[i];
+      if (!pick(o)) continue;
+      const g = geom(o), base = p.length / 3, [va, ve] = values(o, i);
+      p.push(...g.p); n.push(...g.n); uv.push(...g.uv);
+      for (const k of g.idx) idx.push(base + k);
+      for (let v = 0; v < g.p.length / 3; v++) { a.push(...va); e.push(...ve); }
+    }
+    if (!idx.length) return null;
+    const m = new pc.Mesh(device);
+    m.setPositions(p); m.setNormals(n); m.setUvs(0, uv);
+    m.setVertexStream(pc.SEMANTIC_ATTR8, a, 4); m.setVertexStream(pc.SEMANTIC_ATTR9, e, 4);
+    m.setIndices(idx); m.update();
+    return m;
+  };
+  const attributes = { aShape: pc.SEMANTIC_ATTR8, aExtra: pc.SEMANTIC_ATTR9 };
+  const shapeParams = { 'uShapePos[0]': S.shapePos, 'uShapeRot[0]': S.shapeRot };
+  const add = (name, mesh, fs, drawOrder, params, opts = {}) => {
+    if (!mesh) return;
+    const m = material(ctx, name, fs, { vs: VS_SHAPES, attributes, params: { ...shapeParams, ...params }, ...opts });
+    S.mats.push([m, 1]);
+    const e = ctx.entity(name);
+    const mi = ctx.addRender(e, mesh, m, drawOrder);
+    mi.cull = false;     // the shader places it: the mesh's own bounds are not where it draws
+  };
+  const glassVals = (o, i) => { const q = o.part; return [[i, q.base, 0.03 * Math.max(1, q.s), q.s * 2.2], [...q.tint, 1]]; };
+  const reflVals = (o, i) => [[i, o.part.s * 2.5, 0, 0], [0, 0, 0, 0]];
+  const edgeVals = (alpha) => (o, i) => [[i, 0, 0, 0], [...o.part.edgeColor, alpha ?? o.part.edgeAlpha]];
+  const glassGeom = (o) => kinds[o.part.kind].mesh, edgeGeom = (o) => kinds[o.part.kind][o.part.lines];
+  const hasLines = (o) => Boolean(o.part.lines && kinds[o.part.kind][o.part.lines]);
+  // far first, all before the menu targets (30+); reflections after the sea's own (15)
+  add('aqs-glass', batch(() => true, glassGeom, glassVals), FS_SHAPE_GLASS, 20,
+    { uTube: 1, uBand: 0, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: 1, uRefl: 0, uFloor: 0, uMirror: 0 },
+    { depthWrite: true, cull: pc.CULLFACE_BACK });
+  add('aqs-edges', batch(hasLines, edgeGeom, edgeVals()), FS_SHAPE_EDGE, 28.9, { uRefl: 0, uMirror: 0 });   // before the bubbles (29)
+  // the reflection flips y, so its faces turn inside out: draw both sides (as the mirror entity with -1 y scale did)
+  add('aqs-refl', batch((o) => o.mirror, glassGeom, reflVals), FS_SHAPE_REFL, 16, { uProg: 0, uMode: 1, uHover: 0, uFloor: 0, uMirror: 1 });
+  add('aqs-edges-refl', batch((o) => o.mirror && hasLines(o), edgeGeom, edgeVals(0.8)), FS_SHAPE_EDGE, 16.5, { uRefl: 1, uMirror: 1 });
+}
+
+/** Copies every shape's world transform (its spin entity: tumble and the runtime's spin) into the batch uniforms. */
+function writeShapes() {
+  const P = S.shapePos, R = S.shapeRot;
+  S.shapes.forEach((o, i) => {
+    const p = o.turn.getPosition(), r = o.turn.getRotation(), j = i * 4;
+    P[j] = p.x; P[j + 1] = p.y; P[j + 2] = p.z; P[j + 3] = o.part.s;
+    R[j] = r.x; R[j + 1] = r.y; R[j + 2] = r.z; R[j + 3] = r.w;
+  });
 }
 
 /** A bubble (re)starts at a new seeded spot, rising out of the sea; `k` is how far along its rise it begins. */
@@ -231,7 +282,7 @@ function pop(ctx, b, point) {
  */
 export function update(ctx, dt) {
   if (!S) return;
-  const t = ctx.time, still = ctx.reduced, { q, mq } = S, ease = 1 - Math.exp(-dt / TUMBLE_EASE);
+  const t = ctx.time, still = ctx.reduced, { q } = S, ease = 1 - Math.exp(-dt / TUMBLE_EASE);
   for (const o of S.shapes) {
     o.rate += ((o.held || t < o.coastUntil ? 0 : 1) - o.rate) * ease;
     o.clock += dt * o.rate;
@@ -239,13 +290,8 @@ export function update(ctx, dt) {
     o.tumbleQ.setFromAxisAngle(o.tumble.axis, still ? o.phase * 57.3 : (o.clock / o.tumble.period) * 360 + o.phase * 57.3);
     q.mul2(o.tumbleQ, o.rot);
     o.root.setPosition(o.p); o.root.setRotation(q);
-    if (o.mirror) {   // mirrored in the sea plane y = 0: (x, -y, z), rotation (-x, y, -z, w), y scale -1
-      o.mirror.setPosition(o.p.x, -o.p.y, o.p.z);
-      mq.set(-q.x, q.y, -q.z, q.w); o.mirror.setRotation(mq);
-      // under the mirror's y flip, the same local spin rotation draws as its reflection
-      o.mirrorTurn.setLocalRotation(o.turn.getLocalRotation());
-    }
   }
+  writeShapes();
   for (const b of S.bubbles) {
     if (b.popT >= 0) {
       b.popT += dt;
@@ -285,7 +331,7 @@ export function warmUp(ctx, on) {
   const pos = S.v.copy(ctx.worldAt(800, 700, 5));
   if (on) {
     S.warm = [];
-    for (const o of S.shapes) for (const e of [o.root, o.mirror]) if (e) { S.warm.push([e, e.getPosition().clone()]); e.setPosition(pos); }
+    // the batched shapes are always drawn (one mesh each, never culled): alpha 0 is enough
     const b = S.bubbles[0]; S.warm.push([b.e, b.e.getPosition().clone()]); b.e.setPosition(pos);
     for (const [m] of S.mats) m.setParameter('uAlpha', 0);
     b.m.setParameter('uAlpha', 0);
