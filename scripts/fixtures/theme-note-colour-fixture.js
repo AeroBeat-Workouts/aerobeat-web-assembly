@@ -43,7 +43,7 @@ function silentWav(seconds) {
 
 /**
  * Author + persist one song through the real authoring Worker and persistence.
- * @param {any} element connected <aero-game>
+ * @param {import("../../src/index.js").AeroGame} element connected <aero-game>
  * @param {{songName:string, sourceId:string, sourceHash:string, palette:{left:string,right:string}}} spec
  */
 export async function authorPaletteSong(element, spec) {
@@ -87,7 +87,7 @@ const until = async (predicate, label, timeoutMs = 15000) => {
 
 /**
  * Select a persisted song in the library and start Visual Test frozen at songMs.
- * @param {any} element @param {{collectionId:string, packageId:string}} song @param {number} songMs
+ * @param {import("../../src/index.js").AeroGame} element @param {{collectionId:string, packageId:string}} song @param {number} songMs
  */
 export async function startTestAt(element, song, songMs) {
   const graph = element.graph;
@@ -111,7 +111,7 @@ export async function startTestAt(element, song, songMs) {
 
 const shots = () => (window.__themeShots ??= new Map());
 
-/** Copy the renderer canvas synchronously after a render. @param {any} element */
+/** Copy the renderer canvas synchronously after a render. @param {import("../../src/index.js").AeroGame} element */
 function readCanvas(element) {
   const canvas = element.canvasElement(), copy = document.createElement("canvas");
   copy.width = canvas.width; copy.height = canvas.height;
@@ -123,7 +123,7 @@ function readCanvas(element) {
  * Render the real frame (renderGameplay) and a note-free control frame at the
  * same song time, keep both framebuffers, and return the screen boxes of the
  * left/right notes beating at beatMs.
- * @param {any} element @param {string} label @param {number} beatMs
+ * @param {import("../../src/index.js").AeroGame} element @param {string} label @param {number} beatMs
  */
 export function captureFrame(element, label, beatMs) {
   const renderer = element.graph.renderer;
