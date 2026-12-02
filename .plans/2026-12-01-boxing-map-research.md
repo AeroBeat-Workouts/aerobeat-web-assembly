@@ -40,6 +40,18 @@ Status: three songs analysed; second-batch worker finished 2026-12-02 noon. Inte
 
 **Git hygiene:** shared assembly main has other Leads' dirty files and divergent commits. Never reset/rebase it. Make plan-only commits through a clean temporary worktree from origin/main; stage only this Markdown path, push non-force and rebase only that isolated worktree if needed. Scratch data is not pushed, so keep its paths in this section. Historical sections below contain preliminary findings superseded here.
 
+## Second batch: checked findings — 2026-12-02
+
+Parent reviewed energy, thinning, Hard-comparison and panel-interval logs, calibration frames at 10.5/17.0 s, and Shelter's footsteps frame at video 88.5 s. These checks support the conclusions below; they do not recover proprietary code or eliminate tracker errors.
+
+- **Energy:** Crab Rave section loudness/output-density correlation is 0.64, but source/output density is 0.90. Shelter loudness/output is −0.05; quiet beats 516–548 still produce 3.33 events/s. No cross-song evidence for an extra conversion-stage boost at drops or thinning in breakdowns. Musical structure may still help upstream bsgen generation.
+- **Difficulty:** detected events/s Expert→Hard: Crab 2.65→2.01; Shelter 2.10→1.83. Crab uses its authored Hard source; Shelter's absent Hard is apparently derived from Expert. Sequential time-thinning at 0.20 s fits Expert with 87%/90%/84% agreement across Back 2 Back/Crab/Shelter; 0.35 s fits Hard with 95%/81% on Crab/Shelter. Broad threshold plateaus and tracker errors remain: these are approximate models, not recovered constants. Regenerated Hard need not be a strict subset of observed Expert.
+- **Approach:** visible lifetime Expert→Hard is 1.09→1.26 s (Crab), 1.10→1.36 s (Shelter), consistent with slower Hard targets. Relative positions and broad family mix remain similar. Absolute metres are unmeasured.
+- **Correction:** periodic footsteps cards around each 60 s explain the previously misattributed wall gaps. Shelter's card is visually confirmed at song time about 60 s. Panel detection also has short false positives; only repeated roughly 3 s intervals support this finding. Dynamic Stance Mode was enabled: do not force breaks into every AeroBeat chart from this observation.
+- **Calibration:** independent Height, Arms and Controller Offset controls. Arms explicitly asks hands straight forward and both grips held; no T-pose instruction. The shown 0 Meters is a manual offset, not measured height. No target preview observed. UI alone does not establish measurement internals.
+
+**Generator recommendation:** collapse simultaneous candidates; preserve source musical timing; use difficulty-specific elapsed-time thinning plus separate hand-recovery constraints; prefer authored easier sources where present; allow slower Hard approach independently of density. Do not add loudness-based boxing conversion rules or periodic interruptions without a product decision. Source cut-direction/family correlation does not establish an audio-to-family classifier.
+
 ## Goals
 
 1. **Positioning.** Estimate where ShadowBoxr targets appear relative to head and shoulders (height, reach, lateral spread per punch type), plus approach speed and timing. Compare with AeroBeat's VR Boxing geometry (`2026-11-30-vr-gameplay-input-audit.md`, "VR play-space geometry") and send value changes to the VR gameplay Lead (session-c19cd218).
