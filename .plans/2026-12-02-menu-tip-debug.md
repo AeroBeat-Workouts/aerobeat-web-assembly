@@ -15,6 +15,10 @@ On settled guest Home, aim at popular for150ms, click, leave, wait3s. Expected: 
 ## Recommended fix
 Exclude the originating locked target from the modal mute filter; keep all other background targets disabled. This lets click/hold upgrade the hover tip into a pinned tip without restoring unrelated neighbours.
 
+## Round3 full-run follow-up (13:49 ET)
+
+Spark run completed230 passes/4 failures, no page errors. Three are test expectation mismatches: guest chip asserted on setup (where chrome is deliberately hidden), and two Library icon assertions still expect music rather than the new library glyph. Move guest assertion to real guest Home and match library glyph; retain noninteractive assertion. Remaining real symptom: after selecting premium-close, a live prompt remains. Suspected re-opening from originating locked target's residual hover, now intentionally unmuted to permit pinning. Confirmed14:01 on actual Spark: Close removes premium-tip#16, but50ms later a NEW premium-tip#24 is rising; it eventually expires. Thus Close hit succeeds and unmuting exposes a bubble to residual close-position hover. Product fix: explicit Close marks locked bubbles as needing hover exit after the400ms sink interval before auto-tip; intentional taps still pin immediately. This prevents click-through hover reopening without muting the originating target again. Rebuilt full Spark E2E rerun completed14:12 (bash-127),234 passed/0 failed. This includes immediate Close and6s pin retention, plus actual creation/calibration/Home/My Music journeys. Full flat/IWER capture sweep started14:12 (bash-138).
+
 ## Debugging record
 Problem: tapped Premium tip expires.
 Observed symptom: source hover tip gone after3s despite click.

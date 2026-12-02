@@ -367,7 +367,7 @@ export function createKit(menu, pc) {
   // ---- the Premium tip: "Part of AeroBeat Premium" and one Upgrade button --------------------
   let onUpgrade = () => {};
   function showTip(it, pinned = false) {
-    if (!it.alive || it.removing || it.want < 1) return;
+    if (!it.alive || it.removing || it.want < 1 || (!pinned && it.tipNeedsExit)) return;
     // a tapped (pinned) tip stays until Upgrade or close; a hovered one fades 1.8 s after the pointer leaves
     const until = pinned ? Infinity : performance.now() + 1800;
     if (tip && tip.of === it) { tip.until = Math.max(tip.until, until); return; }
@@ -383,7 +383,7 @@ export function createKit(menu, pc) {
         T(g, 'Part of AeroBeat Premium', 70, 59, { size: 21, max: w - 96 });
       } });
     const close = add({ kind: 'bubble', x: x + w / 2 + 6, y: y - h / 2 - 6, w: 56, depth: (it.depth ?? 1.75) - 0.09, order: 430, icon: 'close', name: 'premium-close',
-      onSelect: () => hideTip() });
+      onSelect: () => hideTip(true) });
     const btn = add({ kind: 'pill', x, y: y + 40, w: 200, h: 52, depth: (it.depth ?? 1.75) - 0.08, order: 420, accent: true, label: 'Upgrade', name: 'premium-upgrade',
       onSelect: () => { hideTip(); onUpgrade(it); } });
     // Manual draw order alone cannot beat depth written by foreground glass.
@@ -397,7 +397,15 @@ export function createKit(menu, pc) {
     tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== it.id && t.name !== btn.id && t.name !== close.id);
     for (const t of tip.muted) t.disabled = true;
   }
-  function hideTip() { if (!tip) return; for (const p of tip.parts) remove(p); for (const t of tip.muted ?? []) t.disabled = false; tip = null; }
+  function hideTip(dismissed = false) {
+    if (!tip) return;
+    // Closing exposes muted bubbles beneath the close control. Require an exit
+    // after the sinking animation before their hover can reopen another tip.
+    if (dismissed) for (const it of items) if (it.locked) { it.tipNeedsExit = true; it.tipExitAfter = performance.now() + 400; }
+    for (const p of tip.parts) remove(p);
+    for (const t of tip.muted ?? []) t.disabled = false;
+    tip = null;
+  }
 
   function remove(it) {
     it.want = 0; it.removing = true;
@@ -427,6 +435,7 @@ export function createKit(menu, pc) {
       it.hoverAmt = approach(it.hoverAmt, hover, dt, 10);
       it.armSm = approach(it.armSm, t && !it.disabled ? t.arm : 0, dt, 12);
       it.flash = Math.max(0, it.flash - dt * 2.5);
+      if (it.tipNeedsExit && now > it.tipExitAfter && !hover) it.tipNeedsExit = false;
       if (it.locked && hover && !it.removing && it.want === 1 && it.show > 0.99) showTip(it);
       const s = it.want >= it.show ? easeOutBack(it.show) : it.show;
       const lift = (s - 1) * 90 + it.hoverAmt * 8 + it.armSm * 14;

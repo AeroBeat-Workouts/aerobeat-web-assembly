@@ -96,7 +96,7 @@ async function checkHome(signedIn) {
   ok(signedIn ? Boolean(week && week.text.includes(`Athlete score ${await page.evaluate(() => window.__ml.state.score)}`)
     && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].every((d) => week.text.includes(d))) : week === null,
     signedIn ? 'signed-in Home shows athlete score and Mon–Sun stamps' : 'guest Home has no personal week panel');
-  for (const [name, icon] of [['library', 'music'], ['search', 'search']]) {
+  for (const [name, icon] of [['library', 'library'], ['search', 'search']]) {
     const p = await part(name);
     ok(p?.kind === 'bubble' && p.icon === icon && !p.sub, `${name} is an icon bubble without a subtitle`);
   }
@@ -119,8 +119,6 @@ async function checkBirthdayConfirmation() {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 await settle(); await checkText();
-const guestChip = await part('account-chip');
-ok(guestChip?.text.includes('Guest Athlete') && !guestChip.interactive, 'guest chip says Guest Athlete and is noninteractive');
 await step('setup-signin', 'signin');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'welcome sign-in Back preserves uncalibrated guest setup');
@@ -140,6 +138,8 @@ await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 15
 ok(await screen() === 'home', 'T-pose completes → home');
 
 console.log('Home (guest)');
+const guestChip = await part('account-chip');
+ok(guestChip?.text.includes('Guest Athlete') && !guestChip.interactive, 'guest chip says Guest Athlete and is noninteractive');
 await checkHome(false);
 await guestSignin();
 await step('back', 'home');
