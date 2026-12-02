@@ -2,10 +2,10 @@
   "schema": "aerobeat/release_tuple",
   "version": 1,
   "product": "0.1.0",
-  "createdAt": "2026-12-02T12:07:30.805Z",
+  "createdAt": "2026-12-02T12:20:56.024Z",
   "assembly": {
     "name": "@aerobeat/web-assembly",
-    "commit": "5c14c514d41cb6d92cbd5127b8ae2003c3a2f570",
+    "commit": "5bf2c26efa09eaae09c30d25d81b59271b8cda76",
     "branch": "release/0.1.0",
     "dirty": false
   },
