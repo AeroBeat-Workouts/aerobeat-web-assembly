@@ -25,6 +25,7 @@ const variants = Object.freeze([
   variant("flow", gameplayRulesetIds.flow, null),
   variant("boxing", gameplayRulesetIds.boxingCollider, null),
   variant("boxing-knee", gameplayRulesetIds.boxingColliderKnee, null),
+  variant("boxing-vr", gameplayRulesetIds.boxingColliderVr, null),
   variant("semantic-row", gameplayRulesetIds.boxingLanes, boxingRecipeIds.balancedHeight),
   variant("spatial-row", gameplayRulesetIds.boxingGrid, boxingRecipeIds.balancedHeight),
   variant("semantic-cut", gameplayRulesetIds.boxingLanes, boxingRecipeIds.sourceHeight),
@@ -35,7 +36,12 @@ const variants = Object.freeze([
 // Lanes/Grid rulesets are hidden but still resolvable for stored packages.
 assert.deepEqual(visibleGameplayRulesetIds, [gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider], "visible modes are exactly Flow and Boxing");
 assert.deepEqual(hiddenBoxingGameplayRulesetIds, [gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "hidden legacy modes are exactly Lanes + Grid");
-assert.deepEqual(boxingGameplayRulesetIds, [gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderKnee, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "all boxing resolvable modes = collider + hidden pair");
+assert.deepEqual(boxingGameplayRulesetIds, [gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderKnee, gameplayRulesetIds.boxingColliderVr, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "all boxing resolvable modes = collider (webcam, knee, VR) + hidden pair");
+// 0.1.1 (m5ix.25): VR controllers take the VR chart; webcam keeps no-knee/knee; packages without a VR chart fall back to no-knee.
+assert.equal(preferredBoxingColliderVariant(variants, true, true)?.variantId, "boxing-vr", "VR picks the VR chart even with knee strikes on");
+assert.equal(preferredBoxingColliderVariant(variants, false, false)?.variantId, "boxing", "webcam without knees keeps the 250 ms chart");
+assert.equal(preferredBoxingColliderVariant(variants, true, false)?.variantId, "boxing-knee", "webcam with knees keeps the knee chart");
+assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId !== "boxing-vr"), false, true)?.variantId, "boxing", "older packages without a VR chart: VR falls back to the no-knee chart");
 
 assert.equal(firstUseBoxingRecipeId, boxingRecipeIds.balancedHeight, "Balanced Height is only the neutral first-use experimental default");
 const matrix = [

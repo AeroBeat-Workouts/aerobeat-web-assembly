@@ -80,7 +80,7 @@ case "$CMD" in
     run rm -f "$ZIP"
     run bash -c "cd '$BUILD' && zip -qr '$ROOT/$ZIP' ."
     run node scripts/release/notes.js --version="$V" --out="$NOTES"
-    TARGET="$( [ -f "$REL/tuple.json" ] && node -p "require('./$REL/tuple.json').assembly.commit" || echo '<assembly commit from tuple>')"
+    TARGET="${TARGET:-$( [ -f "$REL/tuple.json" ] && node -p "require('./$REL/tuple.json').assembly.commit" || echo '<assembly commit from tuple>')}"
     run gh release create "v$V" --repo "$GH_REPO" --target "$TARGET" --title "AeroBeat $V" --notes-file "$NOTES" "$ZIP" "$REL/tuple.json"
     echo "Released: $SITE/releases/$V/ and $SITE/review/latest/ (the site root is unchanged; see promote-stable)"
     echo "Next: scripts/release/publish.sh verify $V --apply"

@@ -1,6 +1,6 @@
 # Generated remix research (AeroBeat)
 
-Status: **test 1 v2 ready for Derrick to listen.** v1 (MIDI sketch input) did not pass Derrick's quality bar; v2 uses the real recording as input (research only). Test 2 (lyrics) waits for Derrick's approval of test 1.
+Status: **closed: dead end (2026-12-02).** Derrick listened to v1, v2 and v3, and none reached his quality bar. Test 2 (lyrics) was not started. See Conclusion.
 Owner: Task Lead session (pico), reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Review page: `design/remix-tests/index.html` (reads `manifest.json`; published copy at https://www.aerobeat-workouts.com/review/remix-tests/ once the bsgen Lead publishes it).
 
@@ -177,3 +177,36 @@ About 40 new takes. Checks are the same as before: chroma lift against the real 
 - **Pick:** `v3s-a30-s14`. Rock 0.77, pulse 0.71, the fullest low end of the batch, lift +0.16, mastered.
 - **Page:** `design/remix-tests/v3/`. v1, v2 and v3 link to each other.
 - **Clean-up:** reference audio and stems deleted from spark-b, spark-d and pico after the run.
+
+## Conclusion (2026-12-02)
+
+**Outcome:** remix generation for AeroBeat is closed as a dead end for now. Derrick listened to all three rounds and none was good enough to use.
+
+**What was tried**
+
+- **v1:** a hand-transcribed MIDI melody, rendered and fed to ACE-Step 1.5 cover mode. About 70 takes.
+- **v2:** the real recording as input, with cover-noise. About 50 takes.
+- **v3:** applied creator workflows: cover-nofsq with a corrected strength, seed curation, mastering, and stem separation with an AI band built around the original melody. About 40 takes.
+- **Album covers:** FLUX.2 klein 4B worked well every time. Cover art is not the bottleneck.
+
+**Why it falls short**
+
+- **One dial, no good setting.** With today's best commercially licensed open model (ACE-Step 1.5, MIT), one dial trades "recognisable" against "sounds like a new produced track", and no setting delivered both to Derrick's ear.
+  - High fidelity reproduces the game track.
+  - Low fidelity loses the tune, or the model re-voices it.
+- **Weaker than the closed services.** Open audio-to-audio quality is behind closed services (Suno, Udio), which creators rely on for good covers.
+- **Melody-conditioned open models aren't usable.** The ones with strong explicit melody conditioning (MusicGen-melody, JASCO) have non-commercial weights.
+- **No ears in the loop.** The agent cannot listen. The automatic checks (melody match, style classifier, beat) tracked the trends but could not predict Derrick's ear check.
+- **Copyright blocks shipping anyway.** Remixes of franchise themes are derivative works and need licences. v2 and v3 also used Nintendo's recording.
+
+**When to revisit**
+
+- An open model with commercial-use weights and explicit melody or MIDI conditioning reaches roughly Suno/Udio cover quality. Watch ACE-Step 2.x, YuE successors, and DiffRhythm.
+- The direction shifts to licence-clean content where recognisability matters less: original "inspired-by" workout tracks, or public-domain themes.
+- A human producer is in the loop to curate, repaint and master the best AI sections.
+
+**What's kept**
+
+- Scripts in `design/remix-tests/src/`: guide, remix, evalmel, refmatch, judge, beat, stems, mix, master.
+- Review pages v1, v2 and v3 under /review/remix-tests/.
+- Weights in `~/aerobeat-remix` on spark-b. The Spark Center may delete them.

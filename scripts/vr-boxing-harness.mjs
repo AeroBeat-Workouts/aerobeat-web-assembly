@@ -1,5 +1,5 @@
 // @ts-check
-// VR Boxing data harness (node, no browser): realistic punches (scripts/vr-boxing-kinematics.js) at
+// VR Boxing data harness (node, no browser; judges the VR chart ruleset boxing_collider_vr_v1, m5ix.25): realistic punches (scripts/vr-boxing-kinematics.js) at
 // 72 Hz through the REAL xrTposeCalibration + xrModeCalibration + xrEquipmentFrame and the REAL gameplay
 // coordinator in camera-free XR Play (input "xr"), with the assembly's real Boxing collider settings.
 // For every punch it reports the verdict and, for misses, which gate rejects it (no geometric contact,
@@ -24,11 +24,11 @@ const LEASE = Object.freeze({ schema: "aerobeat/media_lease_snapshot", version: 
 const FRAME_MS = 1000 / (arg("hz", [72])[0]), BEAT_MS = 2000; // Quest 2: 72 Hz (--hz=15 approximates the headless emulator)
 const SETTINGS = gameplayBoxingColliderSettings(defaultAeroGameSetupSnapshot);
 const VOLUME = { scale: SETTINGS.colliderScale, depthForward: SETTINGS.colliderDepthForward, depthBackward: SETTINGS.colliderDepthBackward, depthBackwardAthleteFacing: SETTINGS.colliderDepthBackwardAthleteFacing };
-/** Converter columns (aerobeat-web-content-authoring converter spatialTarget): hooks cross to the other lane. */
-const COLUMN = { straight: { left: 1, right: 2 }, hook: { left: 2, right: 1 }, uppercut: { left: 1, right: 2 } };
+/** Converter columns (aerobeat-web-content-authoring converter spatialTarget): every family on the punching hand's own side (0.1.1: hooks too, inner column). */
+const COLUMN = { straight: { left: 1, right: 2 }, hook: { left: 1, right: 2 }, uppercut: { left: 1, right: 2 } };
 const ROWS = { straight: [0], hook: [0, 1, 2], uppercut: [0, 1] };
 
-function variant() { return { variantId: "h", chartId: "h-chart", mode: "boxing", rulesetId: "boxing_collider_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } }; }
+function variant() { return { variantId: "h", chartId: "h-chart", mode: "boxing", rulesetId: "boxing_collider_vr_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } }; }
 
 /**
  * Run one punch through the real coordinator. Returns the verdict, the pose histories it built and
@@ -96,7 +96,7 @@ export function diagnose(run, family, hand) {
     const dx = Math.max(0, Math.abs(c.start.x - target.x) - target.halfSize - c.radius), dy = Math.max(0, Math.abs(c.start.y - target.y) - target.halfSize - c.radius), d = Math.hypot(dx, dy, zIn);
     if (d < closest) { closest = d; closestT = t; }
   }
-  const at = (t) => { const v = velocityAt(history, t), s = share(family, hand, v); return { t: t - BEAT_MS, speedWu: +s.speed.toFixed(2), speedMs: +(s.speed * cal.cellMetres).toFixed(2), share: +s.share.toFixed(2), qualifies: s.speed >= 3 && s.share >= 0.45 }; };
+  const at = (t) => { const v = velocityAt(history, t), s = share(family, hand, v); return { t: t - BEAT_MS, speedWu: +s.speed.toFixed(2), speedMs: +(s.speed * cal.cellMetres).toFixed(2), share: +s.share.toFixed(2), qualifies: s.speed >= 3 && s.share >= (family === "hook" ? 0.4 : 0.45) }; };
   const first = contacts.length ? at(contacts[0]) : null;
   const anyQualifying = contacts.map(at).find((c) => c.qualifies) ?? null;
   // Where the glove is when it passes the target height/lane (body metres), for geometry reporting.

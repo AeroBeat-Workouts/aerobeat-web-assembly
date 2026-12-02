@@ -187,3 +187,24 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   assert.equal(flow.input, "webcam");
   assert.equal(songPlayEvent({ result: /** @type {ReturnType<typeof recordAdaptiveSong>} */ (/** @type {unknown} */ ({ counted: false })), sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 0, combo: 0 }, judgements: [], eventTypes: new Map() }), null);
 });
+
+// 0.1.1 (m5ix.25): a VR Boxing run plays the VR chart (boxing_collider_vr_v1, 200 ms floor), so its
+// difficulty switches may cut where the old and new charts are 200 ms apart; the webcam chart needs 250 ms.
+test("VR Boxing seams use the VR chart's 200 ms floor; webcam Boxing seams keep 250 ms", async () => {
+  // Old chart: a left punch 0.6 beat after every beat; new chart: a right punch on every beat. On a whole
+  // beat T the last old punch is 0.4 beat (200 ms) before the first new one: VR may cut there, webcam slides half a beat.
+  const punches = (d, offset, hand) => Object.freeze(Array.from({ length: 380 }, (_, i) => 4 + i + offset).map((b) => Object.freeze({ eventId: `${d}-${b}`, centerTimestampMs: b * BEAT, type: `straight_${hand}`, authoredBeat: { type: `straight_${hand}` } })));
+  const firstSwap = async (rulesetId) => {
+    const s = song(() => true);
+    for (const [d] of DIFFS) s.charts.set(String(d), d === "Easy" ? punches("Easy", 0.6, "left") : punches(String(d), 0, "right"));
+    const plan = planAdaptiveSong({ store: createGuestAthleteRatingStore(memoryStorage()), nowMs: 5_000, mode: "boxing", input: rulesetId === "boxing_collider_vr_v1" ? "xr" : "camera", collection: s.collection });
+    assert.equal(live(plan).start.difficultyId, "Easy");
+    const runner = run(s, plan);
+    s.content.getSnapshot = () => ({ selectedVariant: { mode: "boxing", rulesetId }, resolvedEvents: s.events });
+    await s.playTo(runner, 120_000);
+    return s.swaps[0] ?? null;
+  };
+  const vr = await firstSwap("boxing_collider_vr_v1"), webcam = await firstSwap("boxing_collider_v1");
+  assert.ok(vr && webcam && vr.to === webcam.to, `both runs step up the same way: ${JSON.stringify({ vr, webcam })}`);
+  assert.equal(webcam.switchAtMs - vr.switchAtMs, BEAT / 2, `VR cuts on the beat (200 ms after the last old punch); webcam slides half a beat: ${JSON.stringify({ vr, webcam })}`);
+});

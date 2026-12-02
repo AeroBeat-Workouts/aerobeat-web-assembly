@@ -395,8 +395,8 @@ const playableState = (game) => game.evaluate((g) => {
  * along the punch): a 160 ms eased path start -> through the target -> follow-through ~0.3 m past the hit
  * plane, timed so the glove reaches the target on the beat:
  * straight = from the guard 0.25 m behind the hit plane, at the target, straight forward (-Z);
- * hook = from 0.6 m out to the hand's side and 0.1 m behind, sweeping inward across the target and on
- * across the body; uppercut = from 0.5 m below the target rising up through it.
+ * hook = from 0.6 m out to the hand's side and 0.1 m behind, sweeping inward across the target (0.1.1: on the
+ * punching hand's own side, inner column) and on across the body; uppercut = from 0.5 m below the target rising up through it.
  * The emulated headset hands the judge each controller pose about one XR frame late (headless SwiftShader
  * renders ~15 frames/s), so punches start early by the measured frame interval. Target heights follow the judge
  * (element.boxingHeightTuning: in VR row targets sit at the T-pose shoulders). A 'held' plan parks the
@@ -802,16 +802,43 @@ async function journeyBoxing(J, captureMenu) {
   const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
   console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
   const variantNow = await game.evaluate((g) => g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null);
-  must(`${j} 4k VR Play uses the non-knee Boxing variant (controllers cannot strike knee targets)`, variantNow === 'boxing_collider_v1', String(variantNow));
+  must(`${j} 4k VR Play uses the VR Boxing chart (boxing_collider_vr_v1: no knees, 200 ms floor; m5ix.25)`, variantNow === 'boxing_collider_vr_v1', String(variantNow));
+  // 0.1.1 (m5ix.25): per-input Boxing charts. The stored package carries the webcam chart (250 ms between events)
+  // and the VR chart (200 ms); both keep 400 ms between punches of one hand. Gaps in song ms from the authored beats.
+  const chartGaps = await game.evaluate(async (g) => {
+    const c = g.libraryView.collections.find((x) => x.collectionId === g.libraryView.selectedCollectionId), playing = g.graph.content.getSnapshot().packageId;
+    const gapsOf = (pkg, rulesetId) => {
+      const chart = pkg.charts.find((x) => x.prototype?.rulesetId === rulesetId); if (!chart) return null;
+      const bpm = pkg.song.timing.tempoSegments[0].bpm, ms = (b) => Number(b.start) * 60000 / bpm, events = chart.beats.filter((b) => /^(straight|hook|uppercut)_|^guard$|^knee_/u.test(b.type)).sort((a, b) => a.start - b.start);
+      let minAny = Infinity, minSame = Infinity, under250 = 0; const last = {};
+      for (let i = 0; i < events.length; i++) {
+        if (i) { const d = ms(events[i]) - ms(events[i - 1]); minAny = Math.min(minAny, d); if (d < 249.999) under250++; }
+        const hand = /_left$/u.test(events[i].type) ? 'left' : /_right$/u.test(events[i].type) ? 'right' : null;
+        if (hand && /^(straight|hook|uppercut)_/u.test(events[i].type)) { if (last[hand] !== undefined) minSame = Math.min(minSame, ms(events[i]) - last[hand]); last[hand] = ms(events[i]); }
+      }
+      return { events: events.length, minGapMs: +minAny.toFixed(1), minSameHandMs: +minSame.toFixed(1), under250 };
+    };
+    const rows = [];
+    for (const d of c?.difficulties ?? []) {
+      const pkg = (await g.graph.authoring.loadPackage({ key: d.packageKey, packageId: d.packageId })).package;
+      rows.push({ difficulty: pkg.source.difficulty, loaded: d.packageId === playing, webcam: gapsOf(pkg, 'boxing_collider_v1'), vr: gapsOf(pkg, 'boxing_collider_vr_v1') });
+    }
+    return rows;
+  });
+  console.log(`  Boxing charts per difficulty (webcam vs VR): ${JSON.stringify(chartGaps)}`);
+  const floorsHold = chartGaps.length > 0 && chartGaps.every((r) => r.vr && r.webcam && r.vr.minGapMs >= 199.999 && r.vr.minSameHandMs >= 399.999 && r.webcam.minGapMs >= 249.999 && r.webcam.under250 === 0 && r.webcam.minSameHandMs >= 399.999 && r.vr.events >= r.webcam.events);
+  must(`${j} 4l every imported difficulty: the VR chart keeps >= 200 ms between events and >= 400 ms same hand, the webcam chart >= 250 ms (loaded: ${chartGaps.find((r) => r.loaded)?.difficulty})`, floorsHold, JSON.stringify(chartGaps));
+  // The denser VR floor is really used on this song: some VR gaps are under 250 ms and the VR chart has more events.
+  must(`${j} 4m the VR chart uses its 200 ms floor (gaps under 250 ms, more events than webcam) on the song's densest difficulty`, chartGaps.some((r) => r.vr.under250 > 0 && r.vr.minGapMs < 249.999 && r.vr.events > r.webcam.events), JSON.stringify(chartGaps.map((r) => ({ difficulty: r.difficulty, webcam: r.webcam.events, vr: r.vr.events, vrUnder250: r.vr.under250, vrMin: r.vr.minGapMs }))));
   must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
-  const nextTarget = (minAheadMs, triedIds) => game.evaluate((g, [ahead, tried]) => {
+  const nextTarget = (minAheadMs, triedIds, family = null, maxAheadMs = Infinity) => game.evaluate((g, [ahead, tried, fam, maxAhead]) => {
     const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, swing = /** @type {any} */ (window).__swing, targets = swing.targets().filter((t) => t.kind === 'punch');
-    const ok = (t, i) => t.event.centerTimestampMs > now + ahead && !tried.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450);
+    const ok = (t, i) => t.event.centerTimestampMs > now + ahead && t.event.centerTimestampMs < now + (maxAhead ?? Infinity) && (!fam || t.event.authoredBeat.type.startsWith(`${fam}_`)) && !tried.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450);
     const pick = targets.find(ok);
     return { now, pick: pick ? { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs, hand: pick.hand, type: pick.event.authoredBeat.type, cell: pick.event.spatialTarget?.targetCell ?? pick.event.authoredBeat?.spatialTarget?.targetCell } : null, remaining: targets.filter((t) => t.event.centerTimestampMs > now).length };
-  }, [minAheadMs, triedIds]);
+  }, [minAheadMs, triedIds, family, Number.isFinite(maxAheadMs) ? maxAheadMs : null]);
   const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; const b = (p) => [p.right, p.up, p.forward].map((v) => +v.toFixed(3)); if (plan.kind === 'kin') return { plan: { kind: plan.kind, family: plan.family, strokeMs: plan.strokeMs, aimMissM: plan.aimMissM, from: plan.from, to: plan.to }, fromM: b(plan.from), toM: b(plan.held ? plan.heldSample.p : plan.to) }; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
   const tried = [];
   // Diagnostics: the glove anchors the judge saw on each XR frame (song ms), to explain any miss.
@@ -838,8 +865,10 @@ async function journeyBoxing(J, captureMenu) {
   const punchDeadline = Date.now() + 75000;
   let attempts = 0;
   while (Date.now() < punchDeadline && attempts < 45) {
-    const { now, pick, remaining } = await nextTarget(500, tried);
-    if (now > 62000 && (tally.hook.attempted + tally.uppercut.attempted > 0 || now > 90000)) break;
+    // Own-side hooks (0.1.1) are this slice's point: take a hook coming up within 2.5 s until one scores.
+    const hookFirst = tally.hook.hit === 0 ? await nextTarget(500, tried, 'hook', 2500) : null;
+    const { now, pick, remaining } = hookFirst?.pick ? hookFirst : await nextTarget(500, tried);
+    if (now > 62000 && ((tally.hook.hit > 0 && tally.uppercut.attempted > 0) || now > 90000)) break;
     if (!pick) { if (remaining === 0) break; await sleep(300); continue; }
     tried.push(pick.eventId); attempts++;
     const aimed = await aimAt(pick.eventId, false);
@@ -860,6 +889,11 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 6a a real straight punch (forward from the guard) scores`, tally.straight.hit >= 1, JSON.stringify(tally));
   const curved = tally.hook.attempted + tally.uppercut.attempted;
   must(`${j} 6b a real hook or uppercut scores${curved ? '' : ' (none in the first 60 s: not applicable)'}`, curved === 0 || tally.hook.hit + tally.uppercut.hit >= 1, JSON.stringify(tally));
+  // 0.1.1 (m5ix.23, ShadowBoxr): every hook sits on the punching hand's own side, inner column (left -> 1, right -> 2),
+  // and a real hook swung inward at that own-side target scores.
+  const hookCells = await game.evaluate((g) => g.graph.content.getSnapshot().resolvedEvents.flatMap((e) => /^hook_(left|right)$/u.test(e.authoredBeat?.type ?? '') ? [{ hand: e.authoredBeat.type.slice(5), column: (e.spatialTarget?.targetCell ?? e.authoredBeat.spatialTarget.targetCell) % 4, sourceCell: e.authoredBeat.spatialTarget.sourceCell }] : []));
+  must(`${j} 6d every hook target is on its own hand's side, inner column, with no start cell (${hookCells.length} hooks)`, hookCells.length > 0 && hookCells.every((h) => h.column === (h.hand === 'left' ? 1 : 2) && h.sourceCell === -1), JSON.stringify(hookCells.filter((h) => h.column !== (h.hand === 'left' ? 1 : 2) || h.sourceCell !== -1).slice(0, 5)));
+  must(`${j} 6e a real own-side hook (swung inward) scores`, tally.hook.hit >= 1, JSON.stringify(tally));
   const after = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { partitions: s.scorePartitions.map((p) => ({ partitionId: String(p.partitionId), score: Number(p.score ?? 0), combo: p.combo })), pulses: /** @type {any} */ (window).__pulses.length }; });
   step(`${j} 6c score > 0 in the XR partition (…|input:xr); haptics requested`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0) && after.pulses > 0, JSON.stringify({ partitions: after.partitions.map(partitionLabel), pulses: after.pulses }));
 

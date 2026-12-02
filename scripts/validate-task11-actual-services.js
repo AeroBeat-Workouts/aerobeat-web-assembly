@@ -37,9 +37,9 @@ for (const [formatIndex, format] of ["v2", "v3", "v4"].entries()) for (const [pa
   const audioPath=authored.package.song.audio.filePath;const persistedAudio=await authoring.readAsset(authored.handle,audioPath);const declaredHash=`sha256:${authored.handle.packageHash.value}`;
   const content = pathway === "local" ? createAeroContentRuntime({ persistenceResolver: { loadPackage: (handle) => authoring.loadPackage(handle), readAsset: (handle, path) => authoring.readAsset(handle, path), exportPackage: (handle) => authoring.exportPackage(handle) } }) : pathway === "online" ? createAeroContentRuntime({ fetch: async (url) => String(url).endsWith("package.json") ? new Response(JSON.stringify({package:authored.package,packageHash:declaredHash,assets:[{path:audioPath,url:"https://assembly.invalid/song.ogg"}]}),{status:200,headers:{"content-type":"application/json"}}) : new Response(persistedAudio,{status:200}) }) : createAeroContentRuntime();
   if(pathway==="local")await content.loadPersistenceHandle(authored.handle);else if(pathway==="online")await content.loadExternalPackage("https://assembly.invalid/package.json");else await content.loadPackage({package:authored.package,packageHash:declaredHash,assets:[{path:audioPath,bytes:persistedAudio}]});
-  // New imports carry Flow plus the no-knee/knee Boxer pair; legacy Lanes/Grid stays retired.
-  assert.equal(content.getSnapshot().variants.length, 3);
-  for (const rulesetId of ["boxing_collider_v1", "boxing_collider_knee_v1"]) {
+  // New imports carry Flow plus the no-knee/knee/VR Boxer charts (0.1.1 m5ix.25); legacy Lanes/Grid stays retired.
+  assert.equal(content.getSnapshot().variants.length, 4);
+  for (const rulesetId of ["boxing_collider_v1", "boxing_collider_knee_v1", "boxing_collider_vr_v1"]) {
     const boxingVariant = content.getSnapshot().variants.find((entry) => entry.rulesetId === rulesetId);
     assert.ok(boxingVariant && (boxingVariant.recipeId === null || boxingVariant.recipeId === undefined), `new-import package carries no-recipe ${rulesetId}`);
   }
@@ -60,8 +60,8 @@ function assertPackageProfile(packageValue, profile) {
   assert.equal(canonicalJson(packageValue.conversionTrace.converterProfile),expected);
   assert.equal(packageValue.conversionTrace.flow.every((entry)=>entry.converterProfile===undefined),true);
   const boxing=packageValue.charts.filter((entry)=>entry.mode==="boxing");
-  assert.deepEqual(boxing.map((entry)=>entry.prototype.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1"]);
-  assert.deepEqual(packageValue.conversionTrace.boxing.map((entry)=>entry.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1"]);
+  assert.deepEqual(boxing.map((entry)=>entry.prototype.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1","boxing_collider_vr_v1"]);
+  assert.deepEqual(packageValue.conversionTrace.boxing.map((entry)=>entry.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1","boxing_collider_vr_v1"]);
   assert.equal(boxing.every((entry)=>canonicalJson(entry.prototype.converterProfile)===expected),true);
   assert.equal(packageValue.conversionTrace.boxing.every((entry)=>canonicalJson(entry.converterProfile)===expected),true);
   assert.ok(!boxing.some((entry)=>["boxing_semantic_track_v1","boxing_spatial_grid_v1"].includes(entry.prototype.rulesetId)),"legacy Lanes/Grid boxing charts must not be authored for new imports");
