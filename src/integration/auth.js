@@ -43,7 +43,7 @@ export function authRedirect(loc) {
 }
 
 /**
- * @typedef {{beginSignIn(o?: {provider?: string}): Promise<void>, completeSignIn(url: string): Promise<void>, getToken(): Promise<string | null>, signOut(): Promise<void>, isSignedIn(): boolean}} CognitoSignIn
+ * @typedef {{beginSignIn(o?: {provider?: string, returnPath?: string}): Promise<void>, completeSignIn(url: string): Promise<void>, getToken(): Promise<string | null>, signOut(): Promise<void>, isSignedIn(): boolean}} CognitoSignIn
  * @typedef {ReturnType<typeof createAeroWebApi>} AeroWebApi
  */
 
@@ -64,7 +64,9 @@ export function createAuth({ location = globalThis.location, history = globalThi
   const cognito = createSignIn({ ...AEROBEAT_COGNITO, redirectUri: redirect.redirectUri, logoutUri: redirect.logoutUri });
   const provider = {
     /** @param {{provider?: string}} [o] */
-    beginSignIn: (o) => cognito.beginSignIn(o),
+    // Unregistered pages (release paths): the shared /auth/callback forwarder finishes the sign-in on
+    // this origin and sends the athlete back to this page, carried in `state` (web-vendor-cognito 5730d85).
+    beginSignIn: (o) => cognito.beginSignIn(redirect.registered ? o : { ...o, returnPath: location.pathname + location.search }),
     /** @param {string} url */
     completeSignIn: (url) => cognito.completeSignIn(url),
     getToken: async () => override ?? (await device.getToken()) ?? cognito.getToken(),
