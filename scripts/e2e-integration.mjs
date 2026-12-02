@@ -41,6 +41,10 @@
 //                   takes no password sign-in in E2E; tokens are never printed): free sees themes locked,
 //                   "Sign out" (Free) and Premium locked; paid sees themes unlocked, "Sign out" (Premium),
 //                   and the archive / For You loaded from the API.
+//   vr-signin       IWER Quest 3: Enter VR; More -> Settings -> Sign in (ray + trigger) shows the device-code
+//                   place: the user code from the live POST /v1/auth/device on the hero with a QR code of the
+//                   approval link (made locally); the poll answers authorization_pending; Cancel stops it.
+//                   Approval in a browser is not done here (aerobeat-web-api scripts/validate-device-link.mjs).
 //   goldens         stable states compared with design/integration-goldens (accepted, else candidate;
 //                   a missing one is written as a candidate): a state fails when more than 5% of compared
 //                   pixels differ. Diff images + metrics: .tmp/integration-e2e/<run>/.
@@ -65,7 +69,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -206,10 +210,12 @@ const I = '(/** @type {any} */ (window)).__integration';
 /**
  * Chromium logs every non-OK fetch as a console error. The AeroBeat API answers 404 for "no daily
  * today" and 403/404/410/422 for a song package the athlete cannot download; the page handles
- * those (BeatSaver fallback), so they are not page errors.
+ * those (BeatSaver fallback), so they are not page errors. The device-code poll answers 400
+ * authorization_pending (429 slow_down) until the athlete approves: expected too.
  * @param {import('playwright').ConsoleMessage} m
  */
-const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|playlists|playlists\/mine|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url);
+const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|playlists|playlists\/mine|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url)
+  || (/^Failed to load resource: the server responded with a status of (400|429)/u.test(m.text()) && m.location().url === 'https://api.aerobeat-workouts.com/v1/auth/device/token');   // device-code poll: authorization_pending / slow_down
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
@@ -764,9 +770,49 @@ async function auth(J) {
   step(`${J.j} 7 the page CSP lets sign-in reach the Cognito token endpoint (connect-src)`, connect.includes('https://aerobeat-workouts.auth.us-east-1.amazoncognito.com'), connect.join(' '));
 }
 
+/** VR device-code sign-in: start it in emulated VR; the code and QR show and the poll stays pending. */
+async function vrSignin(J) {
+  const { page, ev, sleep } = J;
+  await openPage(J);
+  const trigger = (v) => ev((val) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue('trigger', val), v);
+  const aim = (name) => ev((n) => {
+    const m = (/** @type {any} */ (window)).__integration.menu, dev = /** @type {any} */ (window).__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition(), h = dev.position;
+    c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+    const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z }, t = m.targets.find((x) => x.name === n).hit.getPosition();
+    let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
+    let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn); c.quaternion.set(q[0], q[1], q[2], q[3]);
+  }, name);
+  const select = async (name, done, arg) => { await until(page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null, 10000); await aim(name); await sleep(400); await trigger(1); await until(page, done, arg, 6000); await sleep(150); await trigger(0); await sleep(300); };
+  await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null, 10000);
+  await page.locator('button.aerobeat-vr-button').click();
+  const active = await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 10000);
+  await ev(() => { const d = /** @type {any} */ (window).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+  await sleep(1200);
+  must(`${J.j} 2 Enter VR on the menu`, active, '');
+  // Record what the host puts on the sign-in place.
+  await ev(() => { const w = /** @type {any} */ (window), m = w.__integration.menu, set = m.setPlace.bind(m); w.__places = {}; m.setPlace = (id, spec) => { w.__places[id] = spec; return set(id, spec); }; });
+  await select('more', () => (/** @type {any} */ (window)).__integration.menu.screen.id === 'more');
+  await select('bubble-1', () => (/** @type {any} */ (window)).__integration.menu.screen.id === 'settings');
+  const signIn = await ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.findIndex((it) => it.action === 'sign-in'));
+  await select(`bubble-${signIn + 1}`, () => (/** @type {any} */ (window)).__integration.menu.screen.id === 'sign-in');
+  const shown = await until(page, () => { const w = /** @type {any} */ (window); return Boolean(w.__integration.deviceFlow.start && w.__places['sign-in']?.art); }, null, 20000);
+  const view = await ev(() => { const w = /** @type {any} */ (window), f = w.__integration.deviceFlow, p = w.__places['sign-in'], art = p?.art; return { screen: w.__integration.menu.screen.id, xr: w.__integration.menu.xr.active, userCode: f.start?.userCode ?? null, title: p?.title ?? null, lines: p?.lines ?? [], link: f.start?.verificationUriComplete ?? null, qr: art ? { w: art.width, h: art.height, dark: (() => { const d = art.getContext('2d').getImageData(0, 0, art.width, art.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n / (d.length / 4); })() } : null, items: p?.items.map((it) => it.title) ?? [] }; });
+  must(`${J.j} 3 VR Settings -> Sign in shows the device code and a QR of the approval link (made locally), still in VR`, shown && view.screen === 'sign-in' && view.xr && /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/u.test(view.userCode ?? '') && view.title === view.userCode && /^https:\/\/www\.aerobeat-workouts\.com\/link\/\?/u.test(view.link ?? '') && view.qr && view.qr.w === 512 && view.qr.dark > 0.2 && view.qr.dark < 0.6 && view.items.includes('Open in browser'), JSON.stringify(view));
+  await settle(J, 600);
+  { let buf = Buffer.alloc(0); for (let i = 0; i < 40 && buf.length <= 30000; i++) { buf = await page.screenshot(); if (buf.length <= 30000) await sleep(100); } writeFileSync(path.join(outDir, 'vr-signin-code.png'), buf); }   // evidence image, not a golden (a blank XR frame is retried, as in shot())
+  const pending = await until(page, () => (/** @type {any} */ (window)).__integration.deviceFlow.polls.length > 0, null, 20000);
+  const polls = await ev(() => (/** @type {any} */ (window)).__integration.deviceFlow.polls);
+  must(`${J.j} 4 the poll asks every interval and stays authorization_pending (not approved here)`, pending && polls.every((c) => c === 'authorization_pending'), JSON.stringify(polls));
+  const cancelIndex = await ev(() => (/** @type {any} */ (window)).__places['sign-in'].items.findIndex((it) => it.action === 'cancel'));
+  await select(`bubble-${cancelIndex + 1}`, () => (/** @type {any} */ (window)).__integration.menu.screen.id === 'settings');
+  const after = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { screen: x.menu.screen.id, running: Boolean(x.deviceFlow.signal), signedIn: x.auth.signedIn }; });
+  must(`${J.j} 5 Cancel stops the poll and returns to Settings, still a guest`, after.screen === 'settings' && !after.running && !after.signedIn, JSON.stringify(after));
+  noErrors(J, '6');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth };
-const OPTIONS = { touch: { touch: true }, vr: { xr: true }, webcam: { camera: true } };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin };
+const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 
 try {

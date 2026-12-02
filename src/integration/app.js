@@ -23,6 +23,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
 import { createAuth } from "./auth.js";
+import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
 
@@ -135,8 +136,10 @@ function onItem(item) {
   }
   if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "theme") { void pickTheme(data.themeId); return; }
-  // VR: the hosted page would end the XR session; VR sign-in (device code) comes after 0.1.0.
-  if (item.screen === "settings" && data?.action === "sign-in" && item.xr) { say("Leave VR to sign in."); return; }
+  // VR: device-code sign-in (a code + QR to approve on a phone), or "Open in browser".
+  if (item.screen === "settings" && data?.action === "sign-in" && item.xr) { void startDeviceSignIn(); return; }
+  if (item.screen === "sign-in" && data?.action === "open-browser") { void openBrowserSignIn(); return; }
+  if (item.screen === "sign-in" && data?.action === "cancel") { cancelDeviceSignIn(); void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "sign-in") { say("Opening sign-in…", 0); void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`)); return; }
   if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
@@ -498,6 +501,71 @@ async function applyApiToken(token) {
 }
 
 // ---------------------------------------------------------------------------
+// VR sign-in: device code (device-sign-in.js)
+// ---------------------------------------------------------------------------
+
+/** The running device sign-in: its cancel flag, the code shown and the last poll answer (E2E). */
+const deviceFlow = { signal: /** @type {{cancelled: boolean} | null} */ (null), start: /** @type {null | import("./device-sign-in.js").DeviceStart} */ (null), polls: /** @type {string[]} */ ([]), result: /** @type {string | null} */ (null) };
+
+/**
+ * Settings → Sign in in VR: show the user code and a QR code of the approval link (drawn locally)
+ * on a "sign-in" place, and poll until the athlete approves on /link/. Then the athlete reloads
+ * (tier, Settings, home theme) and Settings shows again.
+ */
+async function startDeviceSignIn() {
+  cancelDeviceSignIn();
+  const signal = { cancelled: false };
+  Object.assign(deviceFlow, { signal, start: null, polls: [], result: null });
+  await menu.setPlace("sign-in", { title: "Sign in", lines: ["Getting a code…"], items: [{ title: "Open in browser", sub: "Leaves VR", action: "open-browser" }, { title: "Cancel", sub: "Settings", action: "cancel" }] });
+  await menu.goTo({ id: "sign-in" });
+  const result = await runDeviceSignIn({
+    session: auth.device, signal,
+    onStart: (start) => {
+      deviceFlow.start = start;
+      const link = start.verificationUri.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
+      void menu.setPlace("sign-in", {
+        // The hero's art slot is small: the code is the title, the short link the first line.
+        title: start.userCode, lines: [link.replace(/^www\./u, ""), "Scan or type the code"], art: qrCanvas(start.verificationUriComplete),
+        items: [{ title: "Open in browser", sub: "Leaves VR", action: "open-browser" }, { title: "Cancel", sub: "Settings", action: "cancel" }]
+      });
+    },
+    onPoll: (code) => { deviceFlow.polls.push(code); }
+  }).catch(() => /** @type {const} */ ("error"));
+  deviceFlow.result = result;
+  if (signal.cancelled || deviceFlow.signal !== signal) return;
+  deviceFlow.signal = null;
+  if (result === "approved") { await auth.deviceSignedIn(); await applyAthlete(); say(`Signed in · ${tierLabel(state.athleteTier)}`); if (menu.screen?.id === "sign-in") void menu.goTo({ id: "settings" }); return; }
+  say(result === "expired" ? "The sign-in code expired. Try again." : "Sign-in did not work. Try again.");
+  if (menu.screen?.id === "sign-in") void menu.goTo({ id: "settings" });
+}
+
+function cancelDeviceSignIn() {
+  if (deviceFlow.signal) deviceFlow.signal.cancelled = true;
+  deviceFlow.signal = null;
+}
+
+/**
+ * "Open in browser": end the VR session, then open the hosted sign-in in a new tab. The flat page
+ * keeps running; signing in there stores the Cognito session, which this page picks up on reload.
+ */
+async function openBrowserSignIn() {
+  cancelDeviceSignIn();
+  const url = new URL(location.href);
+  url.search = ""; url.searchParams.set("signin", "1");
+  if (menu.xr?.active) await menu.xr.exit().catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  window.open(url.href, "_blank", "noopener");
+  say("Sign in in the new tab, then come back.", 8000);
+}
+
+// A page opened by "Open in browser" (?signin=1): go straight to the hosted sign-in page.
+if (new URLSearchParams(location.search).get("signin") === "1" && !auth.signedIn) {
+  history.replaceState(null, "", location.pathname);
+  say("Opening sign-in…", 0);
+  void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`));
+}
+
+// ---------------------------------------------------------------------------
 // "Play in this playlist's theme" (paid): a pill on the playlist preview
 // ---------------------------------------------------------------------------
 
@@ -592,5 +660,5 @@ function placeholderContent() {
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
-  setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady,
+  setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings and Library places as the host draws them now. */ settingsPlace, libraryPlace } });

@@ -182,3 +182,9 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - `resolveTheme("home")` runs at load, after sign-in or a tier change, and on returning home after a run. `resolveTheme("playlist")` runs at playlist start and passes the toggle.
   - Catalog `previewUrl` points to `src/integration/theme-previews/<id>.jpg`, a 640x360 home shot shipped by the build. The pinned themes have no manifest `preview` yet.
   - Local E2E: auth, home, flat-play, settings-theme, vr and advance pass 70/70, with goldens at 0.17–2.14%. A separate auth run passes 14/14. The pill screenshot was checked by eye.
+- **VR device sign-in (after 0.1.0 scope; landed early because sign-in and themes were green):**
+  - VR Settings → Sign in shows the device code and a locally made QR code (vendored MIT `qrcode-generator`). It polls every `interval` and stores the AeroBeat session, refreshing it near expiry.
+  - "Open in browser" ends XR and opens the hosted sign-in in a new tab.
+  - `auth.js` adapter token order: override, then device session, then Cognito. The README lists what `aerobeat-web-api` would need to replace the adapter.
+  - E2E `vr-signin`: 6/6. The live code and QR show, the poll stays pending, and Cancel stops it. `vr` still passes.
+  - Follow-up: the QR is small, because it sits in the theme's hero art slot. A bigger QR needs a dedicated place layout from the menu themes Lead.

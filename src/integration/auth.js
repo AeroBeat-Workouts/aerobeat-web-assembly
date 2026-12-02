@@ -11,11 +11,16 @@
 //              OAuth `state`. The Cognito provider does not carry a return path yet, so sign-in
 //              completes only on the registered pages. Follow-up: a return path in the provider's
 //              state plus a forwarding /auth/callback page.
-//   Tokens     One token source for every API call on the page: the Cognito session, or an
-//              override set through __integration.setApiToken (E2E only, memory only, never
-//              logged). The override also drives /v1/me, so `tier` follows it.
+//   Tokens     One token source for every API call on the page, first that has one: an override
+//              set through __integration.setApiToken (E2E only, memory only, never logged), the
+//              VR device-code session (device-sign-in.js, an AeroBeat session token), then the
+//              Cognito session. /v1/me follows the same source, so `tier` does too.
+//              aerobeat-web-api takes one injected provider and has no device flow, so the device
+//              session is added here as an adapter in front of Cognito (see README for what
+//              web-api would need: a device flow and a custom session token in its provider).
 import { AEROBEAT_COGNITO, createCognitoSignIn } from "@aerobeat/web-vendor-cognito";
 import { createAeroWebApi } from "@aerobeat/web-api";
+import { createDeviceSession } from "./device-sign-in.js";
 
 /** Pages the Cognito app client accepts as callback and logout URLs (origin + path). */
 export const REGISTERED_AUTH_PAGES = Object.freeze([
@@ -47,9 +52,9 @@ export function authRedirect(loc) {
  * @param {{location?: {href: string, origin: string, pathname: string, assign(url: string): void},
  *   history?: {replaceState(d: unknown, t: string, u: string): void}, fetch?: typeof fetch,
  *   createSignIn?: (o: {domain: string, clientId: string, redirectUri: string, logoutUri: string}) => CognitoSignIn,
- *   createApi?: typeof createAeroWebApi}} [options]
+ *   createApi?: typeof createAeroWebApi, device?: import("./device-sign-in.js").DeviceSessionStore}} [options]
  */
-export function createAuth({ location = globalThis.location, history = globalThis.history, fetch: fetchImpl, createSignIn = createCognitoSignIn, createApi = createAeroWebApi } = {}) {
+export function createAuth({ location = globalThis.location, history = globalThis.history, fetch: fetchImpl, createSignIn = createCognitoSignIn, createApi = createAeroWebApi, device = createDeviceSession(fetchImpl ? { fetch: fetchImpl } : {}) } = {}) {
   /** @type {string | null} */
   let override = null;
   /** @type {() => void} */
@@ -62,8 +67,9 @@ export function createAuth({ location = globalThis.location, history = globalThi
     beginSignIn: (o) => cognito.beginSignIn(o),
     /** @param {string} url */
     completeSignIn: (url) => cognito.completeSignIn(url),
-    getToken: async () => override ?? cognito.getToken(),
-    signOut: async () => { override = null; await cognito.signOut(); }
+    getToken: async () => override ?? (await device.getToken()) ?? cognito.getToken(),
+    // A device (VR) session signs out locally; only a Cognito session goes to the hosted logout page.
+    signOut: async () => { override = null; const wasDevice = device.signedIn; device.clear(); if (!wasDevice || cognito.isSignedIn()) await cognito.signOut(); }
   };
   const api = createApi({
     signIn: provider, callbackPath: redirect.callbackPath, location,
@@ -78,7 +84,11 @@ export function createAuth({ location = globalThis.location, history = globalThi
     /** The signed-in athlete's tier from /v1/me ("free" | "paid" | "admin"), or null for a guest. */
     get tier() { return api.athlete?.tier ?? null; },
     get athlete() { return api.athlete; },
-    get signedIn() { return override !== null || cognito.isSignedIn(); },
+    get signedIn() { return override !== null || device.signedIn || cognito.isSignedIn(); },
+    /** The VR device-code session store (device-sign-in.js). */
+    device,
+    /** A device sign-in was approved and stored: reload the athlete. */
+    async deviceSignedIn() { tokenSet(); await api.refresh().catch(() => {}); return api.athlete?.tier ?? null; },
     getToken: provider.getToken,
     /** Resolves once a token is available (signed in, or the E2E override was set). */
     tokenReady,
