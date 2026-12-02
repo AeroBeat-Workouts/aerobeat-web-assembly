@@ -264,6 +264,8 @@ function ensureApiToken() {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  // Suites run `npm pack --dry-run`; give npm a writable cache under .tmp (the home cache can be read-only in agent sandboxes).
+  process.env.npm_config_cache ??= path.join(tooling, '.tmp', 'npm-cache');
   const tokenSource = opts.dryRun ? 'not fetched (dry run)' : ensureApiToken();
   const mode = opts.url ? 'public' : 'local';
   const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);
