@@ -24,8 +24,14 @@ export { lockedProductionCvProfile };
  */
 export function createLockedProductionPoseAdapter() {
   const publicFriendGame = typeof __AEROBEAT_PUBLIC_FRIEND_GAME__ !== "undefined" && __AEROBEAT_PUBLIC_FRIEND_GAME__ === true;
+  // The menu integration build (relative base, e.g. /review/integration/) ships MediaPipe under its
+  // own assets/mediapipe/ and its CSP allows only 'self' scripts: resolve them against the page base.
+  const pageMediaPipe = typeof __AEROBEAT_PAGE_MEDIAPIPE__ !== "undefined" && __AEROBEAT_PAGE_MEDIAPIPE__ === true;
   let localAssets = {};
-  if (publicFriendGame) {
+  if (pageMediaPipe) {
+    const at = (/** @type {string} */ path) => new URL(`assets/mediapipe/${path}`, globalThis.document?.baseURI ?? globalThis.location?.href).href;
+    localAssets = { modelUrl: at("pose_landmarker_lite.task"), modelSha256: mediaPipeDefaultModelSha256, modelSizeBytes: mediaPipeDefaultModelSizeBytes, bufferModelDownload: true, wasmRootUrl: at("wasm"), tasksVisionScriptUrl: at("vision_bundle.js") };
+  } else if (publicFriendGame) {
     const origin = globalThis.location?.origin;
     let validOrigin = false;
     try { validOrigin = typeof origin === "string" && /^https?:\/\//u.test(origin) && new URL(origin).origin === origin; }

@@ -640,6 +640,9 @@ async function webcam(J) {
   const cam = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { button: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, session: Boolean(x.camera?.session), mode: x.state.mode, tracking: x.menu.hands.tracking }; });
   must(`${J.j} 5 Play: the menu camera stops (button reads "Use camera", CV session gone, wrists back to the mouse)`, cam.mode === 'game' && cam.button === 'Use camera' && !cam.session && !cam.tracking, JSON.stringify(cam));
   await waitForRun(J, 'play', '6 the game starts the Play session (it takes the camera itself)');
+  // The game's own CV runs on the page's MediaPipe (same origin; the review CSP blocks CDN scripts).
+  const gameCv = await until(page, () => { const s = (/** @type {any} */ (document.querySelector('aero-game'))).graph?.cv.getStatus(); return (s?.poseFrameCount ?? 0) > 3; }, null, 120000);
+  must(`${J.j} 6a the game's camera CV produces poses during Play`, gameCv, JSON.stringify(await ev(() => { const s = (/** @type {any} */ (document.querySelector('aero-game'))).graph?.cv.getStatus(); return { running: s?.running, poses: s?.poseFrameCount, error: s?.lastError ?? s?.error ?? null }; })));
   noErrors(J, '7');
 }
 
