@@ -3,7 +3,10 @@
 Status: in progress. Bead `aerobeat-web-assembly-1vnn`. Owner: DMCA Task Lead, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Design: `.plans/2026-12-02-music-sourcing-research.md` §"DMCA tombstone mechanism". Proof: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 
-## RESUME — latest 2026-12-02 12:17 Eastern
+## RESUME — latest 2026-12-02 14:05 Eastern
+
+- Coordinator assigned missing copyright help document at14:01. Written website main **b4f7144**, including deploy staging and README; browser/local heading checks pass, screenshot `.dmca-run/copyright-help-local.png`. H1 exact **Copyright notices and removals**, counter-notice section anchor, repeat policy, explicit designated agent **Pending registration**. Sent publication request to bsgen Lead **session-6364dc40-67fe-4170-9abf-f676429d7b6c**; do not deploy website from this lane. My Music Lead has exact assertion. Public path was403 at14:01; verify after publication. Added native required key `copyright-help` (2/6 passing now; help and published game remain pending).
+- My Music Lead building genuine synthetic-owned removed-row browser check, with scoped notice harness **f7add9c9**. Supplied exact song-only notice/action/counter/run/purge sequence; no new current test data created by this lane.
 
 - **Current dependency confirmed:** published review/integration serves build **7b54b1a**, missing `__integration.dmca`. Actual published fixture E2E opens page then fails reading DMCA cards. Log `.dmca-run/published-flat.log` (job bash-38, collected exit1). Coordinator asked to integrate/publish origin/dmca-ui **bbedb83** plus My Music row wiring and return URL/build. Do not rerun against unchanged published build. Coordinator confirms integration Lead (4672642e) will merge DMCA bbedb83, friends-ui and my-music after the **14:05 Eastern freeze** and send published build. Explicit direction: wait until then. No further implementation/publication attempts before that window.
 
