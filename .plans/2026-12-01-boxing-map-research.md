@@ -169,3 +169,24 @@ Targets approach at constant speed and are visible for about 1.0 s (punches) or 
 **Decided:** for 0.1.1, hooks go in the punching hand's own inner column and the hit check is direction only.
 
 Raw data: `.research/sbx/hook_path.json`.
+
+### Status (2026-12-02 07:22)
+
+**Playtest entry is live.**
+- URL: https://www.aerobeat-workouts.com/review/integration/?research=1
+- Path: Library → "Research: Back 2 Back (ShadowBoxr)".
+- Verified with Playwright against the public URL:
+  - the BeatSaver download and SHA check pass;
+  - the map imports, then Boxing Play and Test both run;
+  - no page errors with the flag on or off.
+- Default variant is knee Boxing. Turn knee strikes off to compare with ShadowBoxr.
+
+**Converter changes for 0.1.1, owned by the VR gameplay Lead (Bead m5ix.23):**
+- Split spacing floors:
+  - opposite hand ≈ 200 ms in VR, 250 ms on webcam;
+  - same hand 400–450 ms.
+- Two hands at once → one punch, replacing the guard.
+- Hooks on the punching hand's own side, accepted within ±65° of inward.
+- A sweep over 5 maps is in the Bead. Tool: `scripts/measure-spacing.mjs` on branch `research/boxing-events-cli`.
+
+**Next:** analyse Derrick's 2–3 extra recordings (songs with drops or breakdowns, standing still, obstacles off) to confirm the audio rules, then write the final bsgen rules.
