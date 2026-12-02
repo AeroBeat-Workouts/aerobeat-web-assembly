@@ -17,6 +17,7 @@ node theme-demo/mediapipe-assets.mjs >/dev/null
 "$AWS" "${P[@]}" s3 sync hand-ui/assets "$B/hand-ui/assets" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 sync vr-visual-test "$B/vr-visual-test" --delete --cache-control no-cache
 "$AWS" "${P[@]}" s3 sync vr-menu-handoff "$B/vr-menu-handoff" --delete --cache-control no-cache
+"$AWS" "${P[@]}" s3 sync remix-tests "$B/remix-tests" --delete --cache-control no-cache --exclude "src/*"
 for c in aqua-surroundings frutiger-aero-panels frutiger-aero-360 frutiger-aero-360-v2 frutiger-aero-360-v3 frutiger-aero-360-v4; do "$AWS" "${P[@]}" s3 sync "theme-concepts/$c" "$B/theme-concepts/$c" --delete --cache-control no-cache --exclude "shots.mjs" --exclude "sheets.py" --exclude "reference/*.mp4" --exclude "scripts/*" --exclude "e2e*" --exclude "*/e2e.mjs" --exclude "work/*" --exclude "*.py"; done
 "$AWS" "${P[@]}" s3 sync components "$B/components" --delete --cache-control no-cache --exclude "*.mjs" --exclude "shots/*/*" --exclude ".gitignore" --exclude "kit/costs.json"
 "$AWS" "${P[@]}" s3 sync gameplay-hud-proposal "$B/gameplay-hud-proposal" --delete --cache-control no-cache --exclude "shots.mjs"

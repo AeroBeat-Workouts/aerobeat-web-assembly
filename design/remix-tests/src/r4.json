@@ -1,0 +1,89 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/guide-lead/overworld-guide.wav",
+ "jobs": [
+  {
+   "id": "r4-n05",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.05
+   }
+  },
+  {
+   "id": "r4-n10",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "r4-n15",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.15
+   }
+  },
+  {
+   "id": "r4-n15-orch",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral trance workout anthem, 140 BPM, huge drums, pounding kick, rolling offbeat bass, soaring French horns and trumpets carry the heroic adventure melody, string ostinatos, cinematic risers, polished professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.15
+   }
+  },
+  {
+   "id": "r4-n10-orch",
+   "strength": 1.0,
+   "seed": 4,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral trance workout anthem, 140 BPM, huge drums, pounding kick, rolling offbeat bass, soaring French horns and trumpets carry the heroic adventure melody, string ostinatos, cinematic risers, polished professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "r4-2pass",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {},
+   "src": "/home/derrick/aerobeat-remix/out/r3x/r3xL-n20.flac"
+  },
+  {
+   "id": "r4-2pass-orch",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral trance workout anthem, 140 BPM, huge drums, pounding kick, rolling offbeat bass, soaring French horns and trumpets carry the heroic adventure melody, string ostinatos, cinematic risers, polished professional mix, instrumental",
+   "extra": {},
+   "src": "/home/derrick/aerobeat-remix/out/r3x/r3xL-n20.flac"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{"dit": "acestep-v15-turbo", "lm": null, "src": "/home/derrick/aerobeat-remix/guide/overworld-guide.wav",
+ "jobs": [
+  {"id": "r1-s90-a", "strength": 0.9, "seed": 1, "bpm": 140, "steps": 8, "cfg": 7.0, "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental"},
+  {"id": "r1-s75-a", "strength": 0.75, "seed": 1, "bpm": 140, "steps": 8, "cfg": 7.0, "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental"},
+  {"id": "r1-s60-a", "strength": 0.6, "seed": 1, "bpm": 140, "steps": 8, "cfg": 7.0, "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental"},
+  {"id": "r1-s75-b", "strength": 0.75, "seed": 2, "bpm": 140, "steps": 8, "cfg": 7.0, "caption": "Energetic electro-rock workout anthem, 140 BPM, driving distorted guitars and live drums, synth arpeggios, epic fantasy orchestral hits, bright lead melody, instrumental"}
+ ]}

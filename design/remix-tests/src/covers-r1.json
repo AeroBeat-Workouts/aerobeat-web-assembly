@@ -1,0 +1,13 @@
+{
+  "style": "Square album cover art, bold graphic composition, vibrant saturated colours, high energy, clean negative space at the top for a title, no text, no letters, no logos, no characters, no people.",
+  "images": [
+    {"id": "c1-s11", "seed": 11, "prompt": "A glowing neon running track spirals over rolling emerald fantasy hills at sunrise, ancient mossy stone ruins and a distant castle silhouette, motion streaks and light trails, synthwave meets storybook fantasy."},
+    {"id": "c1-s12", "seed": 12, "prompt": "A glowing neon running track spirals over rolling emerald fantasy hills at sunrise, ancient mossy stone ruins and a distant castle silhouette, motion streaks and light trails, synthwave meets storybook fantasy."},
+    {"id": "c2-s21", "seed": 21, "prompt": "An ornate golden fantasy sword planted in a grassy hill, its blade pulsing with neon cyan equaliser bars like a sound wave, wind-swept grass, sunlit clouds, epic adventure poster."},
+    {"id": "c2-s22", "seed": 22, "prompt": "An ornate golden fantasy sword planted in a grassy hill, its blade pulsing with neon cyan equaliser bars like a sound wave, wind-swept grass, sunlit clouds, epic adventure poster."},
+    {"id": "c3-s31", "seed": 31, "prompt": "Low-poly papercraft fantasy landscape: green field, winding path, waterfall and distant volcano, overlaid with bright fitness-club neon rings and dumbbell-shaped clouds, playful and energetic, flat vector illustration."},
+    {"id": "c3-s32", "seed": 32, "prompt": "Low-poly papercraft fantasy landscape: green field, winding path, waterfall and distant volcano, overlaid with bright fitness-club neon rings and dumbbell-shaped clouds, playful and energetic, flat vector illustration."},
+    {"id": "c4-s41", "seed": 41, "prompt": "A pair of glowing green running sneakers leaping over a fantasy field of tall grass, an old stone archway and floating fairy lights behind, dynamic sports photography lighting, epic sky."},
+    {"id": "c4-s42", "seed": 42, "prompt": "A pair of glowing green running sneakers leaping over a fantasy field of tall grass, an old stone archway and floating fairy lights behind, dynamic sports photography lighting, epic sky."}
+  ]
+}

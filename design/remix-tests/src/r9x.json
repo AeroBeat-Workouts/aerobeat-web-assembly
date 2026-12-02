@@ -1,0 +1,79 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/guide-softd/overworld-guide.wav",
+ "jobs": [
+  {
+   "id": "r9x-orchedm-s45-3",
+   "strength": 0.45,
+   "seed": 3,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, full live symphony orchestra, soaring French horns and trumpets play the heroic adventure melody, cinematic, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-orchedm-s45-4",
+   "strength": 0.45,
+   "seed": 4,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, full live symphony orchestra, soaring French horns and trumpets play the heroic adventure melody, cinematic, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-orchedm-s60-3",
+   "strength": 0.6,
+   "seed": 3,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, full live symphony orchestra, soaring French horns and trumpets play the heroic adventure melody, cinematic, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-orchedm-s60-4",
+   "strength": 0.6,
+   "seed": 4,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, full live symphony orchestra, soaring French horns and trumpets play the heroic adventure melody, cinematic, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-rock-s45-3",
+   "strength": 0.45,
+   "seed": 3,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-rock-s45-4",
+   "strength": 0.45,
+   "seed": 4,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-rock-s60-3",
+   "strength": 0.6,
+   "seed": 3,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, no chiptune, no 8-bit, instrumental"
+  },
+  {
+   "id": "r9x-rock-s60-4",
+   "strength": 0.6,
+   "seed": 4,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, no chiptune, no 8-bit, instrumental"
+  }
+ ]
+}
