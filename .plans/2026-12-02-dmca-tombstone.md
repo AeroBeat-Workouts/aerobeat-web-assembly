@@ -3,6 +3,21 @@
 Status: in progress. Bead `aerobeat-web-assembly-1vnn`. Owner: DMCA Task Lead, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Design: `.plans/2026-12-02-music-sourcing-research.md` §"DMCA tombstone mechanism". Proof: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 
+## RESUME — 2026-12-02 11:55 Eastern
+
+- Owner: DMCA Lead; Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`. Bead `aerobeat-web-assembly-1vnn` remains in progress.
+- Backend deployed: bsgen `8acec5a`, AWS `67d583f`. Live rehearsal passed **29/29**, guard **68/68**. Source suite **196/196**. Later bsgen cosmetic plan-output commit was pushed (look up current main); not necessarily deployed.
+- Rehearsal script now has `--hold <file>` (AWS main `a6fe015`). It pauses after takedown, writes a short-lived uploader token to `<file>.token`, and continues to restore/cleanup when `<file>` exists. Never commit that token.
+- **Active job `bash-15`:** rehearsal held in removed state. State/log/token are under `/home/derrick/.dsh/projects/aerobeat/.dmca-run/` (`rehearse-hold.log`, `hold.token`). Create `hold` to release it; collect job output afterward. It times out its hold after 30 minutes and then cleans up. Finish the live game check before releasing it.
+- **Cleanup debt:** earlier job `bash-14` was killed mid-hold using private `/tmp`. Its throwaway users, notice, playlists and future calendar row may remain. Discover ONLY `rehearsal-` notice/test-account rows from that run; restore then remove those exact test records. Do not delete other Leads' data. Job output may identify the run; list notices if not. This is mandatory before completion.
+- UI worker `d3ad41a4-f0a6-46ea-b531-b6db16cdd897` resumed after reboot. Worktree `/home/derrick/.dsh/projects/aerobeat/.wt-dmca-ui`, branch `dmca-ui`, commits `887b902` and `a3e0f0b` pushed. Fixture E2E **13 pass/0 fail/1 skip** with `--no-play`; 158 unit tests pass, integration build passes. Three candidate screenshots in `design/integration-goldens/candidates/dmca-*.png`; inspected, not human-approved goldens.
+- UI gaps: actual replacement playback fails with converter provenance mismatch (sibling web-content-authoring checkout differs from pin); VR card screenshot missing; published/live game proof missing. Do not claim completion from fixture checks.
+- **Next check:** run UI `scripts/e2e-integration-dmca.mjs --api=real --no-play` with `AEROBEAT_API_TOKEN` read privately from held token. Last attempt failed because localhost port 5173 is busy. Script supports `AEROBEAT_E2E_PORT`; live API CORS may require 5173. Identify/contact current port owner; do not kill foreign processes. Coordinate test window or use approved published review build.
+- Source docs pushed: aerobeat-docs `f873f1a` covers DMCA/inbox/cards. Vendor README and final plan/Bead results remain.
+- Production dry run correctly finds no replacement if today's playlist is removed: archive contains **only today's playlist**, not merely a recent-gap problem. Rehearsal supplies its own past playlist, allowing the replacement path to pass.
+- Contacts: My Music Lead `session-71d8bc10-4bf4-41e3-b90f-b1b1e0cb8f53` owns music.js and shares deployments; notify before deploying. Coordinator owns menu-integration merge/publication.
+- Remaining: real game check + playback/VR gaps; clean killed rehearsal; acceptance_tracker (not yet configured); update docs/plan/Bead, commit/push, send QA/completion milestone to Coordinator. One hourly timer remains armed; disarm only on actual completion.
+
 ## Goal
 
 One admin action takes a song or playlist off AeroBeat everywhere. Stored audio is deleted. Today's daily and future calendar days are re-pointed from the archive. Owners are told. The notice, any counter-notice and any restore are recorded.
