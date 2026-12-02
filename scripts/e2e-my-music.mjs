@@ -18,6 +18,7 @@
 //   npx vite build --config vite.integration.config.js && flock ~/.dsh/projects/aerobeat/.browser.lock node scripts/e2e-my-music.mjs
 // AEROBEAT_BROWSER_WS connects to an allocated remote Playwright browser (no local Chromium).
 // Forward Pico localhost:5173 to the browser host's localhost:5173 through SSH; keep AWS credentials local.
+// Pass the published page URL as argv[2] to test that installed page instead (no local server/forward needed).
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -115,8 +116,8 @@ const server = http.createServer(async (req, res) => {
   try { const body = await readFile(file); res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "content-security-policy": CSP, "cache-control": "no-cache" }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 });
-await new Promise((resolve) => server.listen(5173, "localhost", () => resolve(undefined)));
-const base = "http://localhost:5173/review/integration/";
+const base = process.argv[2] ?? "http://localhost:5173/review/integration/";
+if (!process.argv[2]) await new Promise((resolve) => server.listen(5173, "localhost", () => resolve(undefined)));
 // Fake webcam: hold a real recorded T-pose frame through the normal camera/CV pipeline.
 // The menu's shifted wrist fixture cuts the nose off and cannot satisfy gameplay calibration.
 // A remote browser must use this same generated Y4M on its host; no pose/game state is injected.
@@ -147,7 +148,7 @@ async function open(label) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 240)}`); });
   page.on("response", (r) => { const u = new URL(r.url()); if ((u.host === "api.aerobeat-workouts.com" || u.host.includes("amazonaws.com")) && r.request().method() !== "OPTIONS") net.push({ method: r.request().method(), url: `${u.host}${u.pathname}${u.search && u.host.includes("amazonaws") ? "?…" : u.search}`, status: r.status(), auth: Boolean(r.request().headers().authorization), ...(r.headers().location ? { location: "(presigned)" } : {}) }); });
   page.on("requestfailed", (r) => { const u = new URL(r.url()); if (u.host.includes("aerobeat") || u.host.includes("amazonaws")) net.push({ method: r.method(), url: `${u.host}${u.pathname}`, status: -1, auth: Boolean(r.headers().authorization), failure: r.failure()?.errorText ?? "" }); });
-  await page.route("https://api.aerobeat-workouts.com/v1/activity", (route) => route.request().method() === "POST" ? route.fulfill({ status: 201, headers: { "access-control-allow-origin": "http://localhost:5173", "content-type": "application/json" }, body: '{"id":"intercepted"}' }) : route.continue());
+  await page.route("https://api.aerobeat-workouts.com/v1/activity", (route) => route.request().method() === "POST" ? route.fulfill({ status: 201, headers: { "access-control-allow-origin": new URL(base).origin, "content-type": "application/json" }, body: '{"id":"intercepted"}' }) : route.continue());
   const response = await page.goto(base, { waitUntil: "load", timeout: 90000 });
   await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__integration?.menu), null, { timeout: 90000 });
   await page.evaluate(() => (/** @type {any} */ (window)).__integration.contentShown);
@@ -394,7 +395,7 @@ try {
   }
 }
 finally {
-  await browser.close(); server.close();
+  await browser.close(); if (server.listening) server.close();
   await cleanup();
   if (adminFlow) setFlows(flowsBefore);
   rmSync(work, { recursive: true, force: true });
