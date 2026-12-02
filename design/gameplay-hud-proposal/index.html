@@ -3,26 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AeroBeat gameplay HUD panel: layout proposal</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#4F9BF0}canvas{width:100%;height:100%;display:block}</style>
-<!-- Layout proposal only (Bead aerobeat-web-assembly-3r8t.4). Not game code.
-     Paths assume the AeroBeat repos sit side by side, served from their parent folder
-     (for example `node ../../../aerobeat-theme-frutiger-aero/tools/serve.mjs`, or shots.mjs here).
-     Query: ?theme=aero|aqua &mode=2d|vr|closeup &state=playing|paused|stepup|hold &zone=1 -->
-<meta name="aerobeat-covers" content="../hand-ui/assets/">
-<script type="importmap">
-{ "imports": {
-  "playcanvas": "../../../aerobeat-theme-frutiger-aero/node_modules/playcanvas/build/playcanvas.min.mjs",
-  "@aerobeat/web-contracts/menu-theme-contracts": "../../../aerobeat-web-contracts/src/menu-theme-contracts.js",
-  "@aerobeat/menu": "../../src/menu/index.js",
-  "@aerobeat/theme-frutiger-aero": "../../../aerobeat-theme-frutiger-aero/src/index.js",
-  "@aerobeat/theme-helvetica-aqua": "../../../aerobeat-theme-helvetica-aqua/src/index.js"
-} }
-</script>
+<title>AeroBeat gameplay panel proposal</title>
+<!-- Built by build.mjs from dev.html + src/. Layout proposal only (Bead aerobeat-web-assembly-3r8t.4). Not game code. -->
+<meta name="aerobeat-covers" content="./app/content/covers/">
+<meta name="aerobeat-gameplay-assets" content="./app/gameplay/">
+  <script type="module" crossorigin src="./app/index-DqGGLD__.js"></script>
+  <link rel="modulepreload" crossorigin href="./app/draw-BaDkYqnk.js">
+  <link rel="stylesheet" crossorigin href="./app/index-6QOA8MeY.css">
 </head>
 <body>
 <canvas id="c"></canvas>
-<script src="../hand-ui/assets/data.js"></script>
-<script type="module" src="./hud.js"></script>
+<nav id="bar" hidden>
+  <span>Theme</span><a data-theme="aero">Aero</a><a data-theme="aqua">Aqua</a>
+  <span>State</span><button data-state="playing">Playing</button><button data-state="paused">Paused</button><button data-state="stepup">Level step-up</button><button data-state="results">Results card</button>
+  <span>Visibility</span><button data-focus="auto">Auto</button><button data-focus="idle">Idle</button><button data-focus="on">Focused</button>
+  <span>Layout</span><a data-layout="auto">Auto</a><a data-layout="full">Full</a><a data-layout="compact">Phone</a>
+</nav>
+<script src="./app/content/data.js"></script>
 </body>
 </html>

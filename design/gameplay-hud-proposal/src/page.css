@@ -1,0 +1,7 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#4F9BF0}
+canvas{width:100%;height:100%;display:block}
+#bar{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;max-width:calc(100vw - 20px);padding:6px 10px;border-radius:14px;background:rgba(10,40,90,.55);backdrop-filter:blur(8px);font:600 13px system-ui,sans-serif;color:#fff;z-index:20}
+#bar[hidden]{display:none}
+#bar span{opacity:.7;margin:0 2px 0 8px}
+#bar a,#bar button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:9px;padding:5px 9px;text-decoration:none;cursor:pointer}
+#bar .on{background:#fff;color:#0A4FB8}
