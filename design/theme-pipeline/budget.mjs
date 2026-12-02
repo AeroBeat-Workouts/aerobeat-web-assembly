@@ -12,11 +12,13 @@
 //      (otherwise the declared bytes, flagged), summed by tier: core <= 8 MiB, total <= 25 MiB.
 //   2. In the browser (real GPU, 1600x1000, the menu's home screen), from the PlayCanvas app the
 //      page exposes as window.__menu.app:
-//        - scenery: every enabled mesh instance outside the menu targets (window.__menu.targets[].root),
-//          the VR exit button, the webcam wrist markers and the athlete rig: triangles (index count / 3) and draw calls
-//          (one per mesh instance per view) vs <= 100k triangles and <= 80 draw calls, at the peak of
-//          about 80 samples over 8 s (ambient things such as bubbles and ripples come and go);
-//        - whole frame, for reference: app.stats draw calls as rendered (menu included);
+//        - triangles (index count / 3) and draw calls (one per mesh instance per view) of everything
+//          visible at once, menu included (the contract counts the whole visible scene, not only theme
+//          scenery) vs <= 100k triangles and <= 80 draw calls, at the peak of about 80 samples over 8 s
+//          (ambient things such as bubbles and ripples come and go). The JSON keeps a per-group
+//          breakdown: scenery (the theme), menu (the menu targets, window.__menu.targets[].root) and
+//          other (the VR exit button, the webcam wrist markers and the athlete rig);
+//        - whole frame, for reference: app.stats draw calls as rendered;
 //        - GPU texture memory: PlayCanvas's own count of texture bytes on the GPU (device._vram.tex),
 //          is the whole page; the gated figure is the theme's: every texture a scenery mesh instance
 //          samples plus the global shader uniforms (where themes bind the panorama and its masks),
@@ -69,9 +71,12 @@ try {
   const heroes = (manifest.elements ?? []).filter((e) => e.placement !== 'skybox').map((e) => ({ id: e.id, names: map[e.id] ?? [e.id] }));
   const scene = await page.evaluate(async (heroes) => {
     const m = window.__menu, app = m.app, device = app.graphicsDevice;
-    const menuRoots = new Set([...m.targets.map((o) => o.root), app.root.findByName('exit-vr'), app.root.findByName('athlete')].filter(Boolean));
-    app.root.forEach((e) => { if (e.name === 'wrist' && e.parent === app.root) menuRoots.add(e); });   // webcam wrist markers: runtime UI (theme.wrist.build)
-    const isMenu = (e) => { for (let p = e; p; p = p.parent) if (menuRoots.has(p)) return true; return false; };
+    // Groups: menu = the menu targets; other = runtime meshes that are neither theme nor menu target
+    // (VR exit button, webcam wrist markers from theme.wrist.build, athlete rig); scenery = the rest.
+    const menuRoots = new Set(m.targets.map((o) => o.root).filter(Boolean));
+    const otherRoots = new Set([app.root.findByName('exit-vr'), app.root.findByName('athlete')].filter(Boolean));
+    app.root.forEach((e) => { if (e.name === 'wrist' && e.parent === app.root) otherRoots.add(e); });
+    const groupOf = (e) => { for (let p = e; p; p = p.parent) { if (menuRoots.has(p)) return 'menu'; if (otherRoots.has(p)) return 'other'; } return 'scenery'; };
     const tris = (mi) => { const pr = mi.mesh.primitive[0]; const n = pr.count ?? 0; return pr.type === 4 ? n / 3 : Math.max(0, n - 2); };
     const texturesOf = (mi) => {
       const out = new Set(), mat = mi.material;
@@ -81,15 +86,23 @@ try {
       return out;
     };
     // Ambient things come and go (bubbles regrow, ripples fade): sample the enabled set over ~8 s
-    // and keep the peak frame's scenery (the most mesh instances) for the counts.
-    const scan = () => { const list = []; app.root.forEach((e) => { if (e.render && e.enabled && e.render.enabled && e.enabledInHierarchy !== false) for (const mi of e.render.meshInstances) if (mi.visible !== false) list.push({ e, mi }); }); return list; };
-    let instances = scan(), scenery = instances.filter((x) => !isMenu(x.e)), samples = 1;
+    // and keep the peak frame (the most mesh instances, all groups) for the counts.
+    const scan = () => { const list = []; app.root.forEach((e) => { if (e.render && e.enabled && e.render.enabled && e.enabledInHierarchy !== false) for (const mi of e.render.meshInstances) if (mi.visible !== false) list.push({ e, mi, group: groupOf(e) }); }); return list; };
+    let instances = scan(), samples = 1;
     for (const until = performance.now() + 8000; performance.now() < until; samples++) {
       await new Promise((ok) => setTimeout(ok, 100));
-      const now = scan(), sc = now.filter((x) => !isMenu(x.e));
-      if (sc.length > scenery.length) { instances = now; scenery = sc; }
+      const now = scan();
+      if (now.length > instances.length) instances = now;
     }
-    let sceneryTris = 0; for (const x of scenery) sceneryTris += tris(x.mi);
+    const scenery = instances.filter((x) => x.group === 'scenery');
+    const groups = {};
+    for (const g of ['scenery', 'menu', 'other']) groups[g] = { triangles: 0, drawCalls: 0, byEntity: {} };
+    for (const x of instances) {
+      const g = groups[x.group], t = tris(x.mi), k = x.e.name;
+      g.triangles += t; g.drawCalls++;
+      g.byEntity[k] ??= { n: 0, tris: 0 }; g.byEntity[k].n++; g.byEntity[k].tris += t;
+    }
+    let totalTris = 0; for (const g of Object.values(groups)) { g.triangles = Math.round(g.triangles); totalTris += g.triangles; }
     // Theme scenery textures: every texture a scenery mesh instance samples (its material and instance
     // parameters) plus the global shader uniforms (device.scope), where themes bind shared maps such as
     // the panorama. Menu content textures (covers, titles, text) are the runtime's and are reported apart.
@@ -97,8 +110,6 @@ try {
     const sceneryTex = new Set(); for (const x of scenery) for (const tx of texturesOf(x.mi)) sceneryTex.add(tx);
     for (const v of (device.scope.variables?.values?.() ?? Object.values(device.scope.variables ?? {}))) if (isTex(v?.value)) sceneryTex.add(v.value);
     let sceneryTexBytes = 0; for (const tx of sceneryTex) sceneryTexBytes += tx.gpuSize;
-    const byName = {};
-    for (const x of scenery) { const k = x.e.name; byName[k] ??= { n: 0, tris: 0 }; byName[k].n++; byName[k].tris += tris(x.mi); }
     // whole rendered frame (both menu and scenery), averaged over a few frames
     let calls = 0, k = 0;
     await new Promise((ok) => { const on = () => { calls = Math.max(calls, app.stats.drawCalls.total); if (++k >= 30) { app.off('frameend', on); ok(); } }; app.on('frameend', on); });
@@ -109,7 +120,7 @@ try {
       return { id: h.id, entities: h.names, meshInstances: list.length, triangles: Math.round(t), textureSize: size, textureGpuBytes: gpu };
     });
     return {
-      sceneryTriangles: Math.round(sceneryTris), sceneryDrawCalls: scenery.length, sceneryByEntity: byName,
+      triangles: totalTris, drawCalls: instances.length, groups,
       frameDrawCalls: calls, allTextureBytes: device._vram?.tex ?? null, sceneryTextures: sceneryTex.size, textureBytes: sceneryTexBytes,
       textures: device.textures?.length ?? null, hero, samples,
     };
@@ -124,8 +135,8 @@ try {
   check('coreBytes', coreBytes, limits.coreBytes);
   check('totalBytes', totalBytes, limits.totalBytes);
   check('gpuTextureBytes', scene.textureBytes, limits.gpuTextureBytes);
-  check('triangles', scene.sceneryTriangles, limits.triangles);
-  check('drawCalls', scene.sceneryDrawCalls, limits.drawCalls);
+  check('triangles', scene.triangles, limits.triangles);
+  check('drawCalls', scene.drawCalls, limits.drawCalls);
   if (frameMsQuest2 !== null) check('frameMsQuest2', frameMsQuest2, limits.frameMs);
   for (const h of scene.hero) {
     check(`hero ${h.id} triangles`, h.triangles, limits.heroAsset.triangles);
@@ -137,7 +148,7 @@ try {
   const result = {
     tool: 'budget', manifest: resolve(manifestPath), theme: manifest.id, url: t.url, limitsFrom,
     measured: {
-      coreBytes, totalBytes, gpuTextureBytes: scene.textureBytes, triangles: scene.sceneryTriangles, drawCalls: scene.sceneryDrawCalls,
+      coreBytes, totalBytes, gpuTextureBytes: scene.textureBytes, triangles: scene.triangles, drawCalls: scene.drawCalls,
       frameMsQuest2, heroAssets: scene.hero.map((h) => ({ id: h.id, triangles: h.triangles, textureSize: h.textureSize })),
     },
     limits: { coreBytes: limits.coreBytes, totalBytes: limits.totalBytes, gpuTextureBytes: limits.gpuTextureBytes, triangles: limits.triangles, drawCalls: limits.drawCalls, heroAsset: limits.heroAsset, frameMs: limits.frameMs },
@@ -145,7 +156,9 @@ try {
       assets, coreMiB: round(coreBytes / MiB), totalMiB: round(totalBytes / MiB), gpuTextureMiB: scene.textureBytes === null ? null : round(scene.textureBytes / MiB),
       texturesOnGpu: scene.textures, allTextureMiB: scene.allTextureBytes === null ? null : round(scene.allTextureBytes / MiB),
       sceneryTextures: scene.sceneryTextures, wholeFrameDrawCalls: scene.frameDrawCalls,
-      sceneryByEntity: scene.sceneryByEntity, heroAssets: scene.hero,
+      groups: Object.fromEntries(Object.entries(scene.groups).map(([g, v]) => [g, { triangles: v.triangles, drawCalls: v.drawCalls }])),
+      sceneryByEntity: scene.groups.scenery.byEntity, menuByEntity: scene.groups.menu.byEntity, otherByEntity: scene.groups.other.byEntity,
+      heroAssets: scene.hero,
       heroesNotFound: missingHeroes, declaredOnly: assets.filter((a) => a.source === 'declared').map((a) => a.url),
     },
     over, pass, errors,
@@ -153,7 +166,7 @@ try {
   const json = JSON.stringify(result, null, 1);
   console.log(json);
   if (out) writeFileSync(out, json + '\n');
-  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), scenery ${scene.sceneryTriangles} tris / ${scene.sceneryDrawCalls} draws${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
+  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), visible ${scene.triangles} tris / ${scene.drawCalls} draws (${Object.entries(scene.groups).map(([g, v]) => `${g} ${v.triangles}/${v.drawCalls}`).join(', ')})${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
   await browser.close(); server?.close();
   process.exit(pass ? 0 : 1);
 } catch (e) {

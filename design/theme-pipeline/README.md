@@ -122,12 +122,22 @@ flock ~/.dsh/projects/aerobeat/.browser.lock node design/theme-pipeline/budget.m
 The limits come from `themeKitQuest2Budget` in the contract (`aerobeat-web-contracts` `src/theme-kit-contracts.js`), with the plan's numbers as a fallback.
 
 - **Download.** Every manifest asset, sized from the file on disk when it is found (otherwise its declared size), summed by tier: core ≤ 8 MiB, total ≤ 25 MiB.
-- **Scenery.** Measured on the home screen at 1600×1000. Every enabled mesh instance that is not a menu target, the VR exit button, a webcam wrist marker or the athlete rig counts: triangles ≤ 100k, draw calls ≤ 80 (one per mesh instance). The meter samples for 8 s and keeps the busiest moment, because ambient things such as ripples and bubbles come and go.
-- **Texture memory ≤ 96 MiB.** Every texture a scenery mesh samples, plus textures bound as global shader uniforms (where themes put the panorama and its masks). The page total from PlayCanvas (`device._vram.tex`, which includes menu covers and text) is reported alongside.
+- **Triangles and draw calls: the whole visible scene, menu included.** The contract's 100k triangles and 80 draw calls cover everything visible at once, not only theme scenery (Coordinator ruling, 2026-12-01). Measured on the home screen at 1600×1000: every enabled mesh instance counts, one draw call per mesh instance. The meter samples for 8 s and keeps the busiest moment, because ambient things such as ripples and bubbles come and go.
+- **Per-group breakdown.** `detail.groups` splits the gated totals into `scenery` (the theme), `menu` (the menu targets, `window.__menu.targets[].root`) and `other` (the VR exit button, the webcam wrist markers and the athlete rig), each with `triangles` and `drawCalls`. `detail.sceneryByEntity`, `menuByEntity` and `otherByEntity` list the entities in each group.
+- **Texture memory ≤ 96 MiB.** Theme textures only: every texture a scenery mesh samples, plus textures bound as global shader uniforms (where themes put the panorama and its masks). The page total from PlayCanvas (`device._vram.tex`, which includes menu covers and text) is reported alongside.
 - **Hero props.** For each manifest element that is not in the skybox, the meter finds the entities named by `--map` (default: an entity named like the element id) and checks ≤ 20k triangles and a largest texture ≤ 2048 px and ≤ 8 MiB. An element with no matching entity is listed under `heroesNotFound`.
 - **Folding in the frame gate.** `--frame quest2.json` adds the gate's `frameMs` as `frameMsQuest2`. Copy `measured` into the manifest's `budget.measured`.
 
-Results, 2026-12-01 (llvmpipe; these counts do not depend on the GPU), with the manifests `aerobeat-web-contracts-theme-kit/test/fixtures/theme-kit/*.json`:
+Results with whole-scene counting, 2026-12-01 evening (real GPU on pico; triangle and draw counts do not depend on the GPU). frutiger-aero used the contract fixture `aerobeat-web-contracts/test/fixtures/theme-kit/frutiger-aero.json` and the `--map` below; helvetica-aqua used its repo's `theme.json`:
+
+| Theme | Core | Total | Theme textures (page) | Visible triangles (scenery / menu / other) | Visible draws (scenery / menu / other) | Result |
+|---|---|---|---|---|---|---|
+| frutiger-aero | 3.28 MiB | 12.63 MiB | 40.14 MiB (116.79) | 15,484 (15,460 / 24 / 0) | 60 (48 / 12 / 0) | PASS (exit 0) |
+| helvetica-aqua | 0.54 MiB | 0.54 MiB | 17.42 MiB (56.19) | **112,324** (81,128 / 31,192 / 4) | **104** (84 / 18 / 2) | **FAIL** (exit 1): over on triangles and draw calls |
+
+helvetica-aqua's menu targets alone cost 31k triangles (three 4,800-triangle balls, two 4,800-triangle domes and a 7,168-triangle ring), which pushes it over the triangle limit; its scenery was already at or over 80 draws at peak. That is a finding for the menu themes Lead.
+
+Earlier results, scenery only (before the whole-scene ruling), 2026-12-01 (llvmpipe), with the manifests `aerobeat-web-contracts-theme-kit/test/fixtures/theme-kit/*.json`:
 
 | Theme | Core | Total | Theme textures (page) | Scenery triangles | Scenery draws | Result |
 |---|---|---|---|---|---|---|
