@@ -22,6 +22,112 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 
 import { join, resolve, relative, basename } from 'node:path';
 import { here, projectsDir, arg } from './lib.mjs';
 
+// --- negation-aware text scans (lines 7 and 15) ---
+// A word is not a hit when a negation ("no", "not", "without", "never", "avoid", "exclude", "free of") comes before
+// it in the same clause, within 6 words, or opens a comma list that runs up to it ("no trademarks, brands, people or
+// animals"). Clauses end at . ; : ! ? newlines, brackets and quotes; a list item that starts with an article
+// ("no clouds, a deer") or "but" ends the negation.
+const NEGATIONS = new Set(['no', 'not', 'without', 'never', 'avoid', 'avoiding', 'exclude', 'excluding', 'freeof', 'nor', 'none']);
+const LIST_BREAK = new Set(['a', 'an', 'the', 'one', 'two', 'some', 'this', 'that', 'these', 'those', 'there', 'with', 'its', 'their']);
+const MAX_GAP = 6, MAX_ITEM = 4;
+/** True when the hit at `index` in `text` sits inside a negation. */
+export function isNegated(text, index) {
+  const start = Math.max(...[...'.;:!?\n\r()[]{}"'].map((c) => text.lastIndexOf(c, index - 1)));
+  const tokens = text.slice(start + 1, index).toLowerCase().replace(/\bfree\s+of\b/g, ' freeof ').match(/[a-z0-9'’-]+|,/g) ?? [];
+  // Walk back from the hit. An article or "with" in the stretch means a new, un-negated phrase started.
+  let words = 0, itemWords = 0, crossedComma = false;
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const t = tokens[i];
+    if (t === ',') {
+      if (itemWords > MAX_ITEM) return false;
+      crossedComma = true; itemWords = 0;
+    } else if (NEGATIONS.has(t)) {
+      return crossedComma ? itemWords <= MAX_ITEM : words <= MAX_GAP;
+    } else if (t === 'but' || LIST_BREAK.has(t)) return false;
+    else { words++; itemWords++; }
+  }
+  return false;
+}
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Blocked names (`candidates`) with at least one occurrence in `text` that is not negated. */
+export function blockedHits(text, candidates) {
+  return [...new Set(candidates)].filter((w) => {
+    const body = w.split(/[^a-z0-9™®]+/i).filter(Boolean).map(escapeRe).join('[^a-z0-9]+');
+    const re = new RegExp(`${/^[a-z0-9]/i.test(w) ? '\\b' : ''}${body}`, 'gi');
+    return [...text.matchAll(re)].some((m) => !isNegated(text, m.index));
+  });
+}
+// 15: living things a text asks for.
+const LIVING = ['person', 'people', 'human', 'humans', 'man', 'men', 'woman', 'women', 'child', 'children', 'kid', 'kids', 'crowd',
+  'couple', 'figure', 'figures', 'silhouette', 'skier', 'skater', 'santa', 'elf', 'elves', 'snowman', 'animal', 'animals',
+  'creature', 'creatures', 'dog', 'cat', 'bird', 'birds', 'deer', 'reindeer', 'horse', 'fish', 'duck', 'swan', 'gull', 'seagull', 'squirrel',
+  'owl', 'fox', 'rabbit', 'bear', 'penguin', 'butterfly', 'butterflies', 'insect'];
+const livingRe = new RegExp(`\\b(${LIVING.join('|')})s?\\b`, 'gi');
+// "from a standing person's height / eye level" places the camera; it does not paint a person.
+const viewpointAfter = /^['’]s\s+(height|eye[- ]?level|eye[- ]?height|eyes?|point of view|viewpoint|perspective)\b/i;
+/** Living-thing words in `text` that are neither negated nor a camera-height phrase. */
+export function livingHits(text) {
+  const hits = new Set();
+  for (const m of text.matchAll(livingRe)) {
+    if (isNegated(text, m.index) || viewpointAfter.test(text.slice(m.index + m[0].length))) continue;
+    hits.add(m[0].toLowerCase());
+  }
+  return [...hits];
+}
+/** The prompts a file really sends: in JSON, every *prompt string plus the style that applies to it (as klein360.py does). */
+export function effectivePrompts(s) {
+  let json;
+  try { json = JSON.parse(s); } catch { /* not JSON */ }
+  const out = [];
+  const walk = (o, style) => {
+    if (Array.isArray(o)) { o.forEach((v) => walk(v, style)); return; }
+    if (!o || typeof o !== 'object') return;
+    const st = typeof o.style === 'string' ? o.style : style;
+    for (const [k, v] of Object.entries(o)) {
+      if (typeof v === 'string' && /prompt$/i.test(k) && !/negative/i.test(k)) out.push(st ? `${v} ${st}` : v);
+      else if (v && typeof v === 'object') walk(v, st);
+    }
+  };
+  if (json !== undefined) walk(json, '');
+  if (out.length) return out;
+  const found = [...s.matchAll(/"(?:prompt|style)"\s*:\s*"((?:[^"\\]|\\.)*)"/gi)].map((m) => m[1]);
+  return found.length ? found : [s];
+}
+
+if (process.argv.includes('--selftest')) {
+  const cases = [
+    // [kind, text, expected hits]
+    ['living', 'no people', []], ['living', 'no person', []], ['living', 'No animals.', []], ['living', 'no birds', []],
+    ['living', 'without people', []], ['living', 'no people, animals, birds', []], ['living', 'free of people', []],
+    ['living', 'avoid animals', []], ['living', 'never any people near the tree', []], ['living', 'exclude all birds', []],
+    ['living', 'Generic: no trademarks, brands, named characters, real landmarks, people or animals.', []],
+    ['living', 'No falling snow, no smoke, no people, no animals, no birds, no text.', []],
+    ['living', 'Photographed at eye level from a standing person\'s height, camera level.', []],
+    ['living', 'a person walking', ['person']], ['living', 'a deer by the frozen pond', ['deer']],
+    ['living', 'No smoke, a deer by the pond', ['deer']], ['living', 'No snow. A person walks the path', ['person']],
+    ['living', 'no clouds but a flock of birds', ['birds']], ['living', 'Rudolph the red-nosed reindeer', ['reindeer']],
+    ['living', 'snowy hills with no lights in the forest and a fox at the edge of the long frozen creek', ['fox']],
+    ['blocked', 'no trademarks', []], ['blocked', 'NO trademarks, brands, named characters', []],
+    ['blocked', 'Christmas week. Generic: no trademarks, brands, named characters, real landmarks, people or animals.', []],
+    ['blocked', 'no Rudolph, no logos', []],
+    ['blocked', 'Rudolph pulls the sleigh', ['rudolph']], ['blocked', 'a trademark on the sign', ['trademark']],
+    ['blocked', 'Snowy Brand™ cocoa', ['™']], ['blocked', 'no logos. Rudolph on the roof', ['rudolph']],
+  ];
+  let failed = 0;
+  for (const [kind, text, want] of cases) {
+    const got = kind === 'living' ? livingHits(text) : blockedHits(text, ['rudolph', 'trademark', '™', '®']);
+    const ok = JSON.stringify([...got].sort()) === JSON.stringify([...want].sort());
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${kind} ${JSON.stringify(text)} -> ${JSON.stringify(got)}${ok ? '' : ` (want ${JSON.stringify(want)})`}`);
+  }
+  const ep = effectivePrompts(JSON.stringify({ style: 'No people, no animals.', views: { N: { prompt: 'A tree.' } }, pano_prompt: 'A village.' }));
+  const epOk = ep.length === 2 && ep.every((p) => p.endsWith('No people, no animals.'));
+  if (!epOk) failed++;
+  console.log(`${epOk ? 'ok  ' : 'FAIL'} effectivePrompts joins each prompt with its style -> ${JSON.stringify(ep)}`);
+  console.log(failed ? `${failed} failed` : `all ${cases.length + 1} passed`);
+  process.exit(failed ? 1 : 0);
+}
+
 const themeDir = arg('--theme') && resolve(arg('--theme'));
 const manifestPath = arg('--manifest') && resolve(arg('--manifest'));
 if (!themeDir || !manifestPath) { console.error('usage: node checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts F,F] [--out D] [--skip a,b]'); process.exit(2); }
@@ -91,28 +197,20 @@ const prompts = [];
 for (const f of promptFiles) {
   const s = readFileSync(f, 'utf8');
   texts.push([f, s]);
-  // every "prompt" string in a JSON prompt file, or the whole file as one prompt
-  const found = [...s.matchAll(/"(?:prompt|style|negative[_a-z]*)"\s*:\s*"((?:[^"\\]|\\.)*)"/gi)].map((m) => m[1]);
-  if (found.length) prompts.push(...found.map((p) => ({ file: f, p }))); else prompts.push({ file: f, p: s });
+  // every prompt in the file as sent (JSON: each *prompt plus its style), or the whole file as one prompt
+  prompts.push(...effectivePrompts(s).map((p) => ({ file: f, p })));
 }
 const LOCAL_BLOCK = ['trademark', '™', '®'];   // extra words beyond the contract seed list
 const blocked = [];
 for (const [where, s] of texts) {
   const words = contract?.themeKitBlockedNames ? contract.themeKitBlockedNames(s) : [];
-  for (const w of LOCAL_BLOCK) if (s.toLowerCase().includes(w)) words.push(w);
-  for (const w of words) blocked.push(`${where}: "${w}"`);
+  for (const w of blockedHits(s, [...words, ...LOCAL_BLOCK])) blocked.push(`${where}: "${w}"`);
 }
 const promptsNoPeople = prompts.filter((x) => !/no (people|person|humans)|without (people|humans)/i.test(x.p));
 // 15: no humans or animals. Every prompt says "no people" and "no animals"; no brief/prompt/manifest text asks
-// for one (negated mentions such as "no people, no birds" are removed first); no scene entity is named like one.
-const LIVING = ['person', 'people', 'human', 'humans', 'man', 'men', 'woman', 'women', 'child', 'children', 'kid', 'kids', 'crowd',
-  'couple', 'figure', 'figures', 'silhouette', 'skier', 'skater', 'santa', 'elf', 'elves', 'snowman', 'animal', 'animals',
-  'creature', 'creatures', 'dog', 'cat', 'bird', 'birds', 'deer', 'reindeer', 'horse', 'fish', 'duck', 'swan', 'gull', 'seagull', 'squirrel',
-  'owl', 'fox', 'rabbit', 'bear', 'penguin', 'butterfly', 'butterflies', 'insect'];
-const livingRe = new RegExp(`\\b(${LIVING.join("|")})s?\\b`, "gi");
-const stripNegated = (t) => t.replace(/\b(no|without|not any|never)\s+[a-z-]+(\s*(,|and|or|nor)\s*(no\s+)?[a-z-]+)*/gi, ' ');
+// for one (negated mentions such as "no people, animals or birds" do not count); no scene entity is named like one.
 const livingText = [];
-for (const [where, t] of texts) for (const m of new Set((stripNegated(t).match(livingRe) ?? []).map((w) => w.toLowerCase()))) livingText.push(`${where}: "${m}"`);
+for (const [where, t] of texts) for (const m of livingHits(t)) livingText.push(`${where}: "${m}"`);
 const promptsNoAnimals = prompts.filter((x) => !/no (animals|creatures)|without (animals|creatures)/i.test(x.p));
 
 // --- browser checks ---
