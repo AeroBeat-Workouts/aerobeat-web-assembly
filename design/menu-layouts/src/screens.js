@@ -60,11 +60,19 @@ function setupWebcam({ kit, nav, params, state: st }) {
     }
     // a mirrored camera stand-in with the framing box and a body outline (knees out of view when torso-only)
     rr(g, 20, 20, W - 40, H - 96, 18); g.fillStyle = '#3C5A6B'; g.fill();
-    g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 96); g.clip(); g.translate(W / 2, torso ? 150 : 120); g.scale(torso ? 1.35 : 0.85, torso ? 1.35 : 0.85);
+    const guide = { x: W / 2 - 130, y: 34, w: 260, h: H - 124 }, margin = 16, guideStroke = 3;
+    // Include the head's radius and round stroke caps, not just joint positions.
+    const top = -120, bottom = torso ? 23 : 103, halfWidth = 63;
+    const scale = Math.min(0.85, (guide.w - guideStroke - margin * 2) / (halfWidth * 2), (guide.h - guideStroke - margin * 2) / (bottom - top));
+    g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 96); g.clip();
+    g.translate(guide.x + guide.w / 2, guide.y + guide.h / 2 - (top + bottom) / 2 * scale); g.scale(scale, scale);
     g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.lineCap = 'round';
     g.beginPath(); g.arc(0, -95, 22, 0, 7); g.stroke();
-    g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20); g.moveTo(-60, -40); g.lineTo(0, -55); g.lineTo(60, -40); g.moveTo(0, 20); g.lineTo(-30, 100); g.moveTo(0, 20); g.lineTo(30, 100); g.stroke(); g.restore();
-    g.setLineDash([10, 8]); g.lineWidth = 3; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, W / 2 - 130, 34, 260, H - 124, 14); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20); g.moveTo(-60, -40); g.lineTo(0, -55); g.lineTo(60, -40);
+    // Torso-only remains an upper-body stand-in: do not imply knees were detected.
+    if (!torso) { g.moveTo(0, 20); g.lineTo(-30, 100); g.moveTo(0, 20); g.lineTo(30, 100); }
+    g.stroke(); g.restore();
+    g.setLineDash([10, 8]); g.lineWidth = guideStroke; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
     // the status line sits on the panel's own mat, below the camera picture
     const msg = ok ? 'Body in view: starting the T-pose' : torso ? 'Knees not in view: you can play torso-only' : 'Step back until your body is in view';
     sunPill(g, msg, W / 2, H - 62, 17, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
@@ -134,15 +142,27 @@ function tpose({ kit, nav, state: st, params }) {
 function home({ kit, nav, state: st }) {
   const d = PLAYLISTS.daily, paid = isPaid();
   const parts = [];
-  // the daily playlist: the hero ring, centred (free, guests can play it). Derrick 2026-12-02: no For You
-  // on Home, and no separate week strip (the Mon-Sun stamps live in the account chip, main.js).
-  parts.push(kit.add({ kind: 'ring', x: 800, y: 430, w: 520, name: 'daily', onSelect: () => nav.go('playlist', { id: 'daily' }), draw: (g, W) => {
+  // The original daily hero and three playlist cards remain. Only the For You heading
+  // is removed; Mon–Sun stamps live in the account chip rather than a separate Home panel.
+  parts.push(kit.add({ kind: 'ring', x: 430, y: 420, w: 500, name: 'daily', onSelect: () => nav.go('playlist', { id: 'daily' }), draw: (g, W) => {
     const r = W / 2;
     coverDisc(g, cover(d.cover), r, 108, 74);
     T(g, d.name, r, 228, { size: 40, align: 'center', max: W - 60 });
     T(g, "Today's playlist", r, 266, { size: 24, weight: 400, align: 'center', max: W - 80 });
     T(g, `${d.songs.length} songs · ${d.total}`, r, 300, { size: 22, weight: 400, align: 'center', color: SOFT, max: W - 80 });
   } }));
+  // Restore the original three cards, without the separate For You header control.
+  [['recommended', 950], ['popular', 1190], ['newToYou', 1430]].forEach(([id, x]) => {
+    const p = PLAYLISTS[id];
+    parts.push(kit.add({ kind: 'bubble', x, y: 340, w: 210, name: 'foryou-' + id, locked: !paid,
+      onSelect: () => nav.go('playlist', { id }), draw: (g, W) => {
+        const r = W / 2;
+        coverDisc(g, cover(p.cover), r, 46, 28);
+        const lines = wrapLines(g, p.name, W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
+        lines.forEach((l, i) => T(g, l, r, 102 + i * 22, { size: 20, align: 'center', max: W * 0.68 }));
+        T(g, p.kind, r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
+      } }));
+  });
   // Library = My Music (screens-music.js): Premium gets it all; a signed-in free athlete gets it for
   // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).
   parts.push(kit.add({ kind: 'bubble', x: 300, y: 820, w: 210, label: 'Library', icon: 'library', name: 'library', locked: !signedIn(), onSelect: () => nav.go('library') }));

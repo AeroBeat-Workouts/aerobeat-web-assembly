@@ -16,6 +16,7 @@ await build({
     { find: /^playcanvas$/, replacement: resolve(demo, 'lib/playcanvas.min.mjs') },
     { find: '@aerobeat/web-contracts/menu-theme-contracts', replacement: resolve(demo, 'lib/contracts/menu-theme-contracts.js') },
     { find: /^@aerobeat\/menu$/, replacement: resolve(demo, 'lib/menu/index.js') },
+    { find: /^@aerobeat\/menu\/preview-look$/, replacement: resolve(here, '../../src/menu/preview-look.js') },
     { find: /^@aerobeat\/theme-aqua$/, replacement: resolve(demo, 'theme/src/index.js') },
     { find: /^@aerobeat\/theme-aqua\//, replacement: resolve(demo, 'theme/src') + '/' },
   ] },

@@ -7,9 +7,14 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, pw, GPU_ARGS, iwerPath } from '../../components/serve.mjs';
+import { checkWebcamBounds } from './webcam-bounds.mjs';
+import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, '../shots');
+// Public-boundary captures may be retained separately from the published gallery.
+const out = process.env.SHOTS_OUT || join(here, '../shots');
+// Recheck all real states without rewriting already-current images; all validators remain active.
+const checksOnly = process.env.SHOTS_CHECKS_ONLY === '1';
 mkdirSync(out, { recursive: true });
 const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
 const only = process.argv.slice(arg ? 3 : 2);
@@ -175,30 +180,47 @@ async function checkBackBounds(page, label) {
 const rows = [];
 try {
 const flat = await open(false);
+if (!await flat.locator('#test-mode').isVisible()) throw new Error('Test mode must be visible in flat view');
 const vr = await open(true);
 await vr.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
 await vr.locator('#vr').click();
 await vr.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
+if (await vr.locator('#test-mode').isVisible()) throw new Error('Flat Test mode must hide in XR');
 await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
 for (const s of SHOTS) {
   const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
   await checkCornerGeometry(flat, `${s[0]} flat`);
   await checkBackBounds(flat, `${s[0]} flat`);
+  await checkWebcamBounds(flat, `${s[0]} flat`);
+  await checkAccountChipBounds(flat, `${s[0]} flat`);
   // text-overflow check (kit.js T): every label on this screen fits its part
   const over = await flat.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
   if (over.length) errors.push(`text overflow on ${s[0]}: ${JSON.stringify(over.slice(0, 6))}`);
-  const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
+  if (!checksOnly) {
+    const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
+  }
   await show(vr, s);
   await checkCornerGeometry(vr, `${s[0]} VR`);
   await checkBackBounds(vr, `${s[0]} VR`);
+  await checkWebcamBounds(vr, `${s[0]} VR`);
+  await checkAccountChipBounds(vr, `${s[0]} VR`);
   const vrOver = await vr.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
   if (vrOver.length) errors.push(`text overflow on ${s[0]} VR: ${JSON.stringify(vrOver.slice(0, 6))}`);
-  const vp = join(out, `${id}-vr.png`);
-  for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
-  jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);
+  if (!checksOnly) {
+    const vp = join(out, `${id}-vr.png`);
+    for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
+    jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);
+  }
+  // The green success state auto-advances after1.6s: check its actual draw immediately.
+  if (s[0] === 'setup-webcam-framing') {
+    for (const [page, mode] of [[flat, 'flat'], [vr, 'VR']]) {
+      await page.evaluate(() => window.__ml.nav.go('setup-webcam', { step: 'framing-ok' }));
+      await checkWebcamBounds(page, `framing-ok ${mode}`);
+    }
+  }
   rows.push(id);
-  console.log('shot', id);
+  console.log(checksOnly ? 'checked (images retained)' : 'shot', id);
 }
 if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>

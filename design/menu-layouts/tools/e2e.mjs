@@ -4,6 +4,7 @@
 // to run on the published page. Each step clicks a named part where it is drawn (its projected
 // screen rectangle from the runtime's hit test) and checks the screen that follows. Exit 1 on failure.
 import { serve, pw, GPU_ARGS } from '../../components/serve.mjs';
+import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
 const arg = process.argv[2];
 let server = null, url = arg;
@@ -24,6 +25,16 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
+  window.__mlInputClicks = [];
+  // Observe navigation at the end of the real click dispatch, not after an RPC wait
+  // that might accidentally allow a 520ms hover hold to masquerade as immediate input.
+  window.addEventListener('click', (e) => {
+    const at = performance.now();
+    setTimeout(() => window.__mlInputClicks.push({
+      trusted: e.isTrusted, button: e.button, pointerType: e.pointerType,
+      screen: window.__screen, logLength: window.__screenLog?.length, elapsed: performance.now() - at,
+    }), 0);
+  }, true);
   const fill = CanvasRenderingContext2D.prototype.fill;
   CanvasRenderingContext2D.prototype.fill = function (...args) {
     const colours = window.__mlDrawnFills.get(this.canvas) ?? [];
@@ -122,21 +133,60 @@ const part = (name) => page.evaluate((n) => {
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
 async function checkHome(signedIn) {
+  await settle();
   ok(await part('strip-account') === null, 'no duplicate Account strip button');
   const homeText = await page.evaluate(() => [...window.__ml.kit.items].filter((i) => i.alive && !i.removing)
     .flatMap((i) => window.__mlDrawnText.get(i.canvas) ?? []));
   ok(await part('progress') === null && await part('home-progress') === null && !homeText.includes('Your progress'), 'Home has no detailed progress panel');
   ok(!homeText.includes('Daily Free'), 'Home has no Daily Free badge');
   ok(await part('home-week') === null, 'Home has no separate week panel');
-  ok((await Promise.all(['recommended', 'popular', 'newToYou'].map((id) => part('foryou-' + id)))).every((p) => p === null)
-    && !homeText.includes('For You'), 'Home has no For You section');
+  ok(!homeText.includes('For You'), 'Home omits only the For You heading');
+  const paid = await page.evaluate(() => window.__ml.state.account === 'premium');
+  for (const id of ['recommended', 'popular', 'newToYou']) {
+    const card = await part('foryou-' + id);
+    ok(Boolean(card?.interactive) && card.locked === !paid, `${id} Home card is present and ${paid ? 'unlocked for Premium' : 'crowned/locked for guest or free athlete'}`);
+  }
+  const homeRects = await page.evaluate(() => {
+    const rects = window.__ml.menu.hands.targetsOnScreen();
+    return ['daily', 'foryou-recommended', 'foryou-popular', 'foryou-newToYou'].map((key) => {
+      const it = [...window.__ml.kit.items].find((i) => i.key === key && i.alive && !i.removing);
+      return it ? rects[it.id] ?? null : null;
+    });
+  });
+  ok(homeRects.every((r) => r && [r.left, r.right, r.top, r.bottom].every(Number.isFinite))
+    && homeRects.every((a, i) => homeRects.slice(i + 1).every((b) => a && b
+      && (a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top))),
+    'Daily hero and all three paid Home cards have nonoverlapping actual projected targets');
   const chip = await part('account-chip');
+  // The shared helper measures the live drawing against the actual Aqua capsule,
+  // including transparent padding and rounded ends; metadata height alone is not proof.
+  await checkAccountChipBounds(page, `Home ${signedIn ? (paid ? 'Premium' : 'free') : 'guest'}`);
+  ok(true, `actual ${signedIn ? (paid ? 'Premium' : 'free') : 'guest'} account-chip drawing stays inside the Aqua capsule with 4px inset`);
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   ok(signedIn ? Boolean(chip && chip.h >= 120 && chip.text.includes(String(await page.evaluate(() => window.__ml.state.score))) && days.every((d) => chip.text.includes(d))) : !days.some((d) => chip?.text.includes(d)),
     signedIn ? 'signed-in account chip includes Mon–Sun week stamps' : 'guest account chip has no personal week stamps');
   for (const [name, icon] of [['library', 'library'], ['search', 'search']]) {
     const p = await part(name);
     ok(p?.kind === 'bubble' && p.icon === icon && !p.sub, `${name} is an icon bubble without a subtitle`);
+  }
+}
+async function checkLockedHomeCard(id, tier) {
+  const start = await page.evaluate(() => window.__screenLog.length);
+  await click('foryou-' + id); await settle();
+  ok(Boolean(await part('premium-tip')) && await screen() === 'home'
+    && await page.evaluate((n) => window.__screenLog.length === n, start), `${tier} ${id} card opens Premium feedback without navigating to a paid preview or gameplay`);
+  await click('premium-close'); await settle();
+  ok(await part('premium-tip') === null, `${tier} card Premium feedback closes`);
+}
+async function checkPaidHomePreviews() {
+  for (const [id, title] of [['recommended', 'Lagoon Drive'], ['popular', 'Cloud Steps'], ['newToYou', 'Night Lights']]) {
+    const start = await page.evaluate(() => window.__screenLog.length);
+    await step('foryou-' + id, 'playlist');
+    ok(await page.evaluate(([id, start, title]) => window.__ml.nav.params.id === id
+      && JSON.stringify(window.__screenLog.slice(start)) === JSON.stringify(['playlist'])
+      && [...window.__ml.kit.items].some((i) => i.alive && !i.removing && (window.__mlDrawnText.get(i.canvas) ?? []).includes(title)), [id, start, title])
+      && Boolean(await part('play')), `Premium ${id} card opens its real ${title} preview with explicit Play, not gameplay`);
+    await step('back', 'home');
   }
 }
 async function songEndsBetween() {
@@ -254,6 +304,139 @@ async function birthdayToday() {
 
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
+// Exercise the actual flat input path before the retained journeys. All gestures below are
+// browser mouse/touch input; the scene hooks only locate targets and read camera/navigation.
+const testMode = page.locator('#test-mode');
+async function targetPoint(name) {
+  return page.evaluate((name) => {
+    const it = [...window.__ml.kit.items].find((i) => i.key === name && i.alive && !i.removing);
+    const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+    return r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+  }, name);
+}
+async function emptyPoint(near = null) {
+  // Match the shared helper's two real hit boundaries (targets and finite verb rays).
+  return page.evaluate((near) => {
+    const { menu } = window.__ml, { camera, pc } = menu.context;
+    const canvas = menu.app.graphicsDevice.canvas, rect = canvas.getBoundingClientRect();
+    const targets = Object.values(menu.hands.targetsOnScreen());
+    const origin = camera.getPosition().clone(), direction = new pc.Vec3();
+    const candidates = [];
+    for (let y = 130; y < rect.height - 80; y += 30) for (let x = 80; x < rect.width - 80; x += 30) candidates.push({ x, y });
+    if (near) candidates.sort((a, b) => Math.hypot(a.x - near.x, a.y - near.y) - Math.hypot(b.x - near.x, b.y - near.y));
+    for (const p of candidates) {
+      if (targets.some((r) => p.x >= r.left - 12 && p.x <= r.right + 12 && p.y >= r.top - 12 && p.y <= r.bottom + 12)) continue;
+      camera.camera.screenToWorld(p.x, p.y, 1, direction); direction.sub(origin).normalize();
+      if (!Number.isFinite(menu.verbs.nearestOnRay(origin, direction))) return { x: rect.left + p.x, y: rect.top + p.y };
+    }
+    return null;
+  }, near);
+}
+const cameraAngles = () => page.evaluate(() => {
+  const a = window.__ml.menu.context.camera.getLocalEulerAngles(); return [a.x, a.y, a.z];
+});
+const angleDistance = (a, b) => Math.max(...a.map((v, i) => Math.abs(((v - b[i] + 540) % 360) - 180)));
+async function resetView() {
+  const p = await emptyPoint();
+  if (!p) { ok(false, 'empty scenery is available for physical double-click reset'); return; }
+  await page.mouse.dblclick(p.x, p.y);
+  await page.mouse.move(-10, -10); await settle();
+}
+console.log('Test mode and scenery look (physical input)');
+await settle();
+ok(await testMode.isVisible(), 'Test mode toggle is visible in flat mode');
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode defaults ON');
+const toggleBounds = await testMode.boundingBox();
+ok(Boolean(toggleBounds) && Math.abs(toggleBounds.x - 16) <= 1 && Math.abs(toggleBounds.y - 16) <= 1, 'Test mode is at the approved top-left 16px inset');
+let inputTarget = await targetPoint('setup-signin');
+ok(Boolean(inputTarget), 'immediate-click regression uses the actual setup Sign In target');
+if (inputTarget) {
+  const before = await page.evaluate(() => window.__screenLog.length);
+  await page.mouse.click(inputTarget.x, inputTarget.y);
+  await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
+  // A click must navigate before the 520ms hold could complete, not merely eventually.
+  await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0 && e.logLength === n + 1), before, { timeout: 2000 }).catch(() => {});
+  ok(await screen() === 'signin' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.button === 0
+    && e.pointerType === 'mouse' && e.screen === 'signin' && e.logLength === n + 1 && e.elapsed < 520), before), 'short left click navigates immediately with Test mode ON (before a hold can complete)');
+  await page.waitForTimeout(1000); await settle();
+  ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['signin']), before), 'one short click causes exactly one activation, including after the hold interval');
+  await step('back', 'setup');
+}
+const lookLog = await page.evaluate(() => window.__screenLog.length);
+const initialAngles = await cameraAngles();
+inputTarget = await targetPoint('setup-signin');
+const rightStart = await emptyPoint(inputTarget);
+ok(Boolean(rightStart && inputTarget), 'right-drag starts in genuinely empty scenery beside a live UI target');
+if (rightStart && inputTarget) {
+  await page.mouse.move(rightStart.x, rightStart.y); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(rightStart.x + 12, rightStart.y, { steps: 3 });
+  // Cross the currently projected UI, not a stale design-coordinate approximation.
+  const crossing = await targetPoint('setup-signin');
+  ok(Boolean(crossing), 'right-drag crosses a currently projected Sign In target');
+  if (crossing) await page.mouse.move(crossing.x, crossing.y, { steps: 6 });
+  await page.waitForTimeout(1000);
+  await page.mouse.up({ button: 'right' }); await page.mouse.move(-10, -10);
+  ok(angleDistance(await cameraAngles(), initialAngles) > 0.2, 'actual right-mouse drag rotates the scene camera');
+  await settle();
+  ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'right-drag across UI never selects it, even after a full hold interval');
+  await resetView();
+  ok(angleDistance(await cameraAngles(), initialAngles) < 0.05, 'physical scenery double-click restores the initial camera');
+}
+const touch = await context.newCDPSession(page);
+try {
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const sendTouch = (type, p) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
+  const touchStart = await emptyPoint();
+  ok(Boolean(touchStart), 'touch-drag starts in genuinely empty scenery');
+  if (touchStart) {
+    const before = await cameraAngles();
+    await sendTouch('touchStart', touchStart);
+    await sendTouch('touchMove', { x: touchStart.x + 70, y: touchStart.y + 25 });
+    await sendTouch('touchEnd'); await page.waitForTimeout(100);
+    ok(angleDistance(await cameraAngles(), before) > 0.2, 'empty-space touch drag rotates the actual camera');
+    await settle();
+    ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'completed touch scenery drag causes no accidental activation');
+    await resetView();
+  }
+  const cancelStart = await emptyPoint();
+  ok(Boolean(cancelStart), 'canceled touch-drag has an empty-scene starting point');
+  if (cancelStart) {
+    await sendTouch('touchStart', cancelStart);
+    await sendTouch('touchMove', { x: cancelStart.x + 45, y: cancelStart.y + 15 });
+    await sendTouch('touchCancel'); await page.waitForTimeout(800);
+    ok(await screen() === 'setup' && await page.evaluate((n) => window.__screenLog.length === n, lookLog), 'canceled scenery drag never activates UI');
+    const canceledAngles = await cameraAngles();
+    await page.mouse.move(cancelStart.x + 90, cancelStart.y + 30);
+    ok(angleDistance(await cameraAngles(), canceledAngles) < 0.05, 'ordinary mouse motion after touch cancel does not rotate the camera');
+    await page.mouse.move(-10, -10); await resetView();
+  }
+  const tapTarget = await targetPoint('setup-signin');
+  ok(Boolean(tapTarget), 'touch tap uses the actual projected UI target after cancel');
+  if (tapTarget) {
+    const before = await cameraAngles(), log = await page.evaluate(() => window.__screenLog.length);
+    await sendTouch('touchStart', tapTarget); await sendTouch('touchEnd');
+    await page.waitForFunction((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch' && e.logLength === n + 1), log, { timeout: 2000 }).catch(() => {});
+    ok(await screen() === 'signin' && await page.evaluate((n) => window.__mlInputClicks.some((e) => e.trusted && e.pointerType === 'touch'
+      && e.screen === 'signin' && e.logLength === n + 1 && e.elapsed < 520), log), 'short touch tap immediately selects UI instead of starting scenery look (before a hold can complete)');
+    ok(angleDistance(await cameraAngles(), before) < 0.05, 'touch tap on UI leaves the camera unchanged');
+    await page.waitForTimeout(800); await settle();
+    ok(await page.evaluate((n) => JSON.stringify(window.__screenLog.slice(n)) === JSON.stringify(['signin']), log), 'tap after canceled drag activates exactly once without inherited suppression');
+    await step('back', 'setup');
+  }
+} finally {
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await touch.detach();
+}
+// Restore the default flat camera and input policy through product gestures before
+// the retained 643 + 48 checks, rather than assigning camera or hands state.
+await resetView();
+ok(angleDistance(await cameraAngles(), initialAngles) < 0.05, 'default camera is restored before the retained journeys');
+await testMode.click(); await page.mouse.move(-10, -10);
+await testMode.click(); await page.mouse.move(-10, -10);
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles restore default Test mode before the retained journeys');
+
+// Optional focused local input smoke; default still runs every retained journey.
+if (!process.argv.includes('--test-mode-only')) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -294,6 +477,7 @@ console.log('Home (guest)');
 const guestChip = await part('account-chip');
 ok(guestChip?.text.includes('Guest Athlete') && !guestChip.interactive, 'guest chip says Guest Athlete and is noninteractive');
 await checkHome(false);
+await checkLockedHomeCard('recommended', 'guest');
 await guestSignin();
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && window.__ml.state.calibrated), 'sign-in Back returns to Home only after real webcam setup and calibration');
@@ -317,13 +501,24 @@ await click('search'); await settle();
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'clicking crowned Search shows "Part of AeroBeat Premium"');
 await click('premium-close'); await settle();
 ok(await page.evaluate(() => ![...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'Premium tip closes');
+await testMode.click(); await page.mouse.move(-10, -10);
+ok(await testMode.getAttribute('aria-pressed') === 'false', 'Test mode can be switched OFF for the retained wrist-hold path');
 if (lockedSearch) {
+  await page.mouse.click(lockedSearch.x, lockedSearch.y);
+  await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
+  ok(await part('premium-tip') === null, 'Test mode OFF suppresses an actual short native click');
+  await page.mouse.move(lockedSearch.x, lockedSearch.y);
+  await page.waitForTimeout(150);
+  ok(await part('premium-tip') === null, 'Test mode OFF hover alone does not select before the hold completes');
+  await page.mouse.move(-10, -10); await page.waitForTimeout(100);
   await page.mouse.move(lockedSearch.x, lockedSearch.y);
   await page.waitForTimeout(1000);
   await page.mouse.move(-10, -10); await settle();
   ok(Boolean(await part('premium-tip')), 'a completed simulated wrist hold opens Premium');
-  await click('premium-close'); await settle();
 }
+await testMode.click(); await page.mouse.move(-10, -10);
+ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode toggles back ON after the legacy hold regression');
+if (lockedSearch) { await click('premium-close'); await settle(); }
 await click('search'); await page.waitForTimeout(6000);
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'a tapped tip stays open');
 await step('premium-upgrade', 'upgrade');
@@ -431,6 +626,7 @@ ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.st
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#') && window.__ml.state.avatar === 'leaf'), 'new Handle→Avatar→Birthday signup returns signed-in to its Account origin');
 await step('back', 'home');
 await checkHome(true);
+await checkLockedHomeCard('popular', 'free athlete');
 ok((await part('account-chip'))?.interactive === true, 'signed-in account chip is the Account entry');
 await step('account-chip', 'account');
 ok(Boolean(await part('account-progress')), 'detailed progress lives in Account');
@@ -479,6 +675,8 @@ await step('pay-send-link', 'upgrade');
 await step('mock-paid-on-phone', 'upgrade-done');
 ok(await page.evaluate(() => window.__ml.state.account === 'premium'), 'tier is Premium after payment');
 await step('upgrade-home', 'home');
+await checkHome(true);
+await checkPaidHomePreviews();
 await step('strip-settings', 'settings');
 await step('settings-theme', 'settings-theme');
 const themeLogStart = await page.evaluate(() => window.__screenLog.length);
@@ -582,6 +780,7 @@ ok(await page.evaluate(() => window.__ml.nav.params.tab === 'playlists' && Strin
 await step('music-tab-shared', 'library');
 await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
+} // full retained journeys
 
 } finally {
   try { await context.close(); }

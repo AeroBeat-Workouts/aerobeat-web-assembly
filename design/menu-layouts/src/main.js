@@ -6,6 +6,7 @@
 // back; gameplay and results happen in the same place. Nothing changes scene.
 import * as pc from 'playcanvas';
 import { createMenu } from '@aerobeat/menu';
+import { mountPreviewLook } from '@aerobeat/menu/preview-look';
 import theme from '@aerobeat/theme-aqua';
 import { createKit } from './kit.js';
 import { state } from './data.js';
@@ -87,21 +88,23 @@ const chrome = (() => {
       onSelect: guest ? undefined : () => { if (nav.current !== 'signin') nav.go('account'); },
       draw: (g, W, H) => {
         if (guest) {
-          kitGlyph(g, 'account', 40, H / 2, 15);
-          kitT(g, 'Guest Athlete', 68, H / 2 + 8, { size: 22, max: W - 90 });
+          kitGlyph(g, 'account', 44, H / 2, 15);
+          kitT(g, 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
         } else {
-          drawMockAvatar(g, 38, 35, 22);
-          kitT(g, state.handle.split('#')[0], 72, 32, { size: 20, max: W - 150 });
-          kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 72, 54, { size: 14, weight: 400, color: '#4E7A93' });
-          g.beginPath(); g.arc(W - 40, 35, 25, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
-          kitT(g, String(state.score), W - 40, 43, { size: 22, align: 'center' });
+          // The mat is a capsule, not a rectangle: inset the top circles and the end
+          // day stamps so all content keeps breathing room around its curved corners.
+          drawMockAvatar(g, 48, 43, 22);
+          kitT(g, state.handle.split('#')[0], 80, 34, { size: 20, max: W - 170 });
+          kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 80, 56, { size: 14, weight: 400, color: '#4E7A93' });
+          g.beginPath(); g.arc(W - 50, 43, 24, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
+          kitT(g, String(state.score), W - 50, 51, { size: 22, align: 'center' });
           const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
           const worked = [true, true, false, true, true, false, false]; // mock workout-day stamps
           days.forEach((day, i) => {
-            const x = 28 + i * (W - 56) / 6;
-            kitT(g, day, x, 88, { size: 11, weight: 400, align: 'center', max: 34 });
-            g.beginPath(); g.arc(x, 109, 10, 0, Math.PI * 2); g.fillStyle = worked[i] ? '#2EC9CF' : '#E8F0F4'; g.fill();
-            if (worked[i]) kitGlyph(g, 'check', x, 109, 5);
+            const x = 56 + i * (W - 112) / 6;
+            kitT(g, day, x, 86, { size: 11, weight: 400, align: 'center', max: 32 });
+            g.beginPath(); g.arc(x, 103, 9, 0, Math.PI * 2); g.fillStyle = worked[i] ? '#2EC9CF' : '#E8F0F4'; g.fill();
+            if (worked[i]) kitGlyph(g, 'check', x, 103, 5);
           });
         }
       } }));
@@ -135,6 +138,82 @@ vrBtn.addEventListener('click', (e) => { e.stopPropagation(); (menu.xr.active ? 
 menu.xr.onChange(syncVr); syncVr();
 
 // ---------------------------------------------------------------------------------------------
+// Flat mockup Test mode. Keep the runtime and kit's actual guarded select callbacks; do not use
+// the scratch __ml.select hook (which deliberately bypasses the normal input path).
+// ---------------------------------------------------------------------------------------------
+const testBtn = document.getElementById('test-mode');
+let testMode = true, previewLook = null;
+const flat = () => !menu.xr.active;
+const canvasPoint = (e) => {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+};
+function onFlatClick(e) {
+  // ON uses hands.js's existing click/tap handler and its guarded target wrapper unchanged.
+  // OFF suppresses direct canvas clicks, leaving selection to the real hold path.
+  if (flat() && !testMode) { e.stopImmediatePropagation(); e.preventDefault(); }
+}
+// Reuse the public unpressed-ray path for hover without dwell, after canvas listeners run.
+// This is flat-only: once XR starts its tracked rays retain exclusive authority.
+function onFlatMove(e) {
+  if (!flat() || e.target !== canvas) return;
+  const p = canvasPoint(e);
+  if (testMode) {
+    menu.hands.setPointer(null);
+    if (e.pointerType !== 'touch') menu.hands.setRay({ ...p, pressed: false });
+  } else if (e.pointerType === 'touch' && e.buttons) menu.hands.setPointer(p.x, p.y);
+}
+function onFlatLeave() {
+  if (flat()) { menu.hands.setRay(null); menu.hands.setPointer(null); }
+}
+function onTouchDown(e) {
+  if (!flat() || testMode || e.pointerType !== 'touch' || !e.isPrimary) return;
+  const p = canvasPoint(e); menu.hands.setPointer(p.x, p.y);
+}
+function onTouchEnd(e) {
+  if (flat() && e.pointerType === 'touch') menu.hands.setPointer(null);
+}
+function syncTestMode() {
+  menu.hands.setPointer(null);
+  menu.hands.setRay(null);
+  previewLook?.dispose(); previewLook = null;
+  testBtn.hidden = !flat();
+  testBtn.textContent = `Test mode: ${testMode ? 'ON' : 'OFF'}`;
+  testBtn.setAttribute('aria-pressed', String(testMode));
+  // Always mount the shared helper before the click gate: it suppresses the tap generated
+  // after a camera drag before that tap can reach any actual menu target.
+  canvas.removeEventListener('click', onFlatClick, true);
+  if (testMode && flat()) previewLook = mountPreviewLook(menu);
+  canvas.addEventListener('click', onFlatClick, true);
+}
+const onTestToggle = () => { testMode = !testMode; syncTestMode(); };
+testBtn.addEventListener('click', onTestToggle);
+canvas.addEventListener('pointerdown', onTouchDown);
+canvas.addEventListener('pointerleave', onFlatLeave);
+window.addEventListener('blur', onFlatLeave);
+window.addEventListener('pointermove', onFlatMove);
+window.addEventListener('pointerup', onTouchEnd);
+window.addEventListener('pointercancel', onTouchEnd);
+const offTestXr = menu.xr.onChange(syncTestMode);
+syncTestMode();
+// Dispose before the runtime destroys the canvas/camera. No runtime-copy replacement needed:
+// this older hands API already supports setPointer(null), setRay and guarded click handlers.
+const destroyMenu = menu.destroy.bind(menu);
+menu.destroy = () => {
+  previewLook?.dispose(); previewLook = null;
+  offTestXr();
+  testBtn.removeEventListener('click', onTestToggle);
+  canvas.removeEventListener('click', onFlatClick, true);
+  canvas.removeEventListener('pointerdown', onTouchDown);
+  canvas.removeEventListener('pointerleave', onFlatLeave);
+  window.removeEventListener('blur', onFlatLeave);
+  window.removeEventListener('pointermove', onFlatMove);
+  window.removeEventListener('pointerup', onTouchEnd);
+  window.removeEventListener('pointercancel', onTouchEnd);
+  destroyMenu();
+};
+
+// ---------------------------------------------------------------------------------------------
 // Start: the loading screen, then setup (or straight home for a returning athlete)
 // ---------------------------------------------------------------------------------------------
 setProgress(1, 'Ready');
@@ -148,6 +227,7 @@ nav.go(start && screens[start] ? start : 'setup', Q.get('params') ? JSON.parse(Q
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, screens: Object.keys(screens),
+  get testMode() { return testMode; },
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */
