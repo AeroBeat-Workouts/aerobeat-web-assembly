@@ -10,6 +10,7 @@
 
 ## Known issues
 
+- Friend privacy controls coming: on/off controls and choices about what is shared are not available yet.
 - Email and SMS notification sending remain disabled.
 - Updated chart-generation rules apply to newly generated or reprocessed songs, not every stored song automatically.
 
