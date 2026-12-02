@@ -102,7 +102,7 @@
       "name": "@aerobeat/web-renderer",
       "directory": "aerobeat-web-renderer",
       "version": "0.0.0",
-      "commit": "b5933b6fcd11b6aa2030cd9baf4405a36ad2363f",
+      "commit": "c0a94f3eb850e9f441157b11e3c2185a659986e6",
       "branch": "main",
       "dirty": false
     },
