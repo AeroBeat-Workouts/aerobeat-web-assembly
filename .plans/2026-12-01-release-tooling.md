@@ -1,8 +1,18 @@
 # AeroBeat release tooling, slice 1
 
-Status: IN PROGRESS (2026-12-01). Owner: Release Lead (Task Lead session-4c3a4f76), Coordinator Pico (session-43415b9f).
+Status: COMPLETE (2026-12-02). Owner: Release Lead (Task Lead session-4c3a4f76), Coordinator Pico (session-43415b9f).
 Parent process plan: `.plans/2026-12-01-release-process.md` (Derrick's decisions 1–7). Verification rules: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 Branch: `release-tooling` (worktree `aerobeat-web-assembly-release-tooling`), fast-forwarded into `main` when done. Epic Bead `aerobeat-web-assembly-otnf`.
+
+## COMPLETE — 2026-12-02 12:40 ET
+
+Release tooling and releases 0.1.0/0.1.1 delivered. Stable root is 0.1.1, build `44f69ea`; GitHub v0.1.1 targets `0950299`. Root public integration passed **135/135** using corrected test `44bbd4e` (report `.tmp/release-gates/0.1.1/public-20261202-170041/report.md`). Root performance passed: load 5953 ms, menu XR p95 19.1 ms, play XR p95 25 ms, heap 17.9/34.8 MB (software-emulated Quest, not physical headset evidence).
+
+Bsgen reported actual Settings → Sign in → Cognito → shared callback → exact requested page login **4/4 at root and 4/4 at immutable 0.1.1**, website runner `d6d17de`. Sign out and API tier verified; temporary users cleaned. Staging previously passed 4/4. Browser-lock timeouts were runner failures, not product results. All required affected checks now pass across recorded runs. The `verify`/`verify-stable` wrappers were not invoked literally: live product HTTP checks plus explicit public integration/performance commands supplied boundary verification.
+
+Spark CPU work finished and window returned to Spark Center; reports retained locally. Rollback copies 0.1.0 and 0.0.158 preserved. Root includes own-side/denser Boxing (.23), reliable hosted Play (.24), and separate 200 ms VR Boxing (.25); theme colour/track-floor changes (.22) are NOT included. Chart conversion changes require generated/reprocessed packages. Follow-up `fhst` (snapshot all siblings) remains outside this completed slice.
+
+Historical checkpoint follows; pending steps below are superseded by these completion results.
 
 ## RESUME — 2026-12-02 11:59 ET
 
