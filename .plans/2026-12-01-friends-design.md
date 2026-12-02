@@ -1,6 +1,6 @@
 # AeroBeat friends and community totals: design
 
-Status: **APPROVED (revision 3), 2026-12-01. Slices 2, 3, 4 and 7 done and live (service). Remaining: 5 (game UI, with the integration Lead), 8 (trend chart UI), 6 (notifications), 9.** Derrick answered both rounds through the
+Status: **APPROVED (revision 3), 2026-12-01. Service side of slices 2, 3, 4, 6 and 7 done and live; notification sending stays off until Derrick's SES and toll-free steps. Next: slice 5 UI after the 0.1.0 freeze (22:00), placed with the menu layouts Lead's mockups and reviewed by the integration Lead.** Derrick answered both rounds through the
 Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
 its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
@@ -587,7 +587,7 @@ changes.
 | 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | **Done, live.** bsgen `1fcb46b`, vendor-aws `e792250`. TTL on `aerobeat-social.exp`. |
 | 4 | **Summaries, feed, reactions, news** | 1.5 d | **Done, live.** bsgen `9b919c3`, plus `707541c` (opaque workout ids: the live E2E caught exact timestamps leaking through activity ids). `GET /v1/me/trends` (paid) is the service half of slice 8. |
 | 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
-| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
+| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | **Service done, live, sending off.** bsgen `cf146e3`, vendor-aws `d49c8e4`. A fix for empty-prefix queries came from the live nightly run. Waiting on Derrick: an SES domain identity with DKIM, SES production access, and a toll-free number with registration. Pico has his steps. Then the providers are wired and the `notify.*.enabled` settings turned on. |
 | 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | **Done, live.** vendor-stripe `cd5b9d5`, bsgen `e545dec`, vendor-aws `0e84ca0`. EventBridge `aerobeat-nightly` (07:30 UTC) runs it. The credit path is unit-tested with a fake clock. Not yet run against Stripe test mode with a test clock (see gaps). |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
 | 9 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
@@ -597,7 +597,8 @@ changes.
 **Evidence so far:**
 - Service unit tests: 164/164.
 - `aerobeat-vendor-stripe` tests: 7/7.
-- Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh`: 55/55 against api.aerobeat-workouts.com.
+- Service unit tests (with slice 6): 170/170.
+- Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh`: 62/62 against api.aerobeat-workouts.com.
 
 **Known gaps:**
 - The referral credit hasn't been exercised against real Stripe. The live account is the
