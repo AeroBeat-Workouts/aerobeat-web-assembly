@@ -77,7 +77,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'sms-consent'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -155,6 +155,10 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
+  'friends-privacy-adult': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Real adult Friends privacy: on, all categories shared and searchable; immediate-save checkboxes' },
+  'friends-privacy-custom': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Real adult persisted unchecked sharing categories and searchable, with Friends still on' },
+  'friends-privacy-off': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Friends disabled: privacy controls remain available and social content is cleared' },
+  'friends-privacy-teen': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Teen Friends privacy: score and searchable visibly locked off, 18+; other choices available' },
   'friends-code': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[560, 190, 330, 90], [1150, 155, 190, 190]], what: 'Friends tab (glass kit), Your code: section pills, code panel with QR, Invite and New code, Back (code and QR masked: per account)' },
   'friends-requests': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 860, 120]], what: 'Friends tab, Requests: one request with Accept and Decline (handle masked)' },
   'friends-feed': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 600, 110]], what: 'Friends tab, Feed: a friend\'s workout (handle masked), today, five reaction bubbles' },
@@ -1212,8 +1216,84 @@ async function smsConsent(J) {
   noErrors(J, '7');
 }
 
+/** Normal privacy UI against two disposable actors; B becomes a teen through the real age API. */
+async function friendsPrivacy(J) {
+  const ta = process.env.AEROBEAT_API_TOKEN_A ?? '', tb = process.env.AEROBEAT_API_TOKEN_B ?? '';
+  if (!ta || !tb) { console.log(`SKIP ${J.j}: requires two owned actor tokens`); return; }
+  const ids = ['workouts', 'streak', 'week', 'bests', 'score'];
+  const api = (token, path = '/v1/friends/me', method = 'GET', body = undefined) => J.ev(async ([t, p, m, b]) => {
+    const r = await fetch(`https://api.aerobeat-workouts.com${p}`, { method: m, headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, ...(b === undefined ? {} : { body: JSON.stringify(b) }) });
+    return { status: r.status, body: await r.json() };
+  }, [token, path, method, body]);
+  const openPrivacy = async () => {
+    await press(J, 'more'); await waitScreen(J, 'more');
+    await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+    const actions = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
+    await press(J, `bubble-${actions.indexOf('privacy') + 1}`); await waitScreen(J, 'privacy');
+    await press(J, 'bubble-3');
+    return until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost.open && (/** @type {any} */ (window)).__integration.friends.state.section === 'privacy', null, 15000);
+  };
+  const backHome = async () => {
+    await pressKit(J, 'friends-back'); await waitScreen(J, 'privacy');
+    for (const screen of ['settings', 'more', 'home']) { await press(J, 'back'); await waitScreen(J, screen); }
+  };
+  const settled = () => until(J.page, () => !(/** @type {any} */ (window)).__integration.friends.state.privacySaving, null, 15000);
+  await openPage(J);
+  await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
+  const initial = await api(ta);
+  must(`${J.j} adult defaults are Friends on, all five categories shared and searchable`, initial.status === 200 && initial.body.ageBand === 'adult' && initial.body.enabled && initial.body.searchable && ids.every((id) => initial.body.share[id] === true));
+  must(`${J.j} Settings → Privacy → Friends opens real controls`, await openPrivacy());
+  await settle(J, 1500); await shot(J, 'friends-privacy-adult');
+  const adultRects = await rects(J);
+  const rowRect = (key) => adultRects[Object.keys(adultRects).filter((n) => n.startsWith(key + '#')).sort((a, b) => Number(b.split('#')[1]) - Number(a.split('#')[1]))[0]];
+  const lockedRowRects = [rowRect('share-score'), rowRect('share-search')];
+  must(`${J.j} adult score/search checkboxes are real interactive parts`, lockedRowRects.every(Boolean));
+  for (const id of ids) {
+    await pressKit(J, 'share-' + id); await settled();
+    const saved = await api(ta);
+    must(`${J.j} ${id} unchecked click persists without Save`, saved.status === 200 && saved.body.share[id] === false && await J.ev((key) => (/** @type {any} */ (window)).__integration.friends.privacy().switches.find((s) => s.id === key)?.on === false, id));
+  }
+  await pressKit(J, 'share-search'); await settled();
+  must(`${J.j} searchable unchecked click persists`, (await api(ta)).body.searchable === false);
+  await settle(J, 1500); await shot(J, 'friends-privacy-custom');
+  await backHome();
+  must(`${J.j} normal re-entry retains unchecked server choices`, await openPrivacy() && await J.ev(() => { const v = (/** @type {any} */ (window)).__integration.friends.privacy(); return v.switches.every((s) => !s.on) && !v.search.on; }));
+  await pressKit(J, 'friends-enabled'); await settled();
+  must(`${J.j} Friends off persists and clears stale social data`, (await api(ta)).body.enabled === false && await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.friends.state; return !s.me.enabled && !s.list && !s.feed && !s.news && !s.invite; }));
+  await settle(J, 1500); await shot(J, 'friends-privacy-off');
+  await backHome(); await pressKit(J, 'home-friends');
+  must(`${J.j} Home card opens privacy when Friends is off`, await until(J.page, () => (/** @type {any} */ (window)).__integration.friends.state.section === 'privacy' && !(/** @type {any} */ (window)).__integration.friends.privacy().friendsOn, null, 15000));
+  await pressKit(J, 'friends-enabled'); await settled();
+  must(`${J.j} Friends can be re-enabled through its normal control`, (await api(ta)).body.enabled === true);
+  for (const id of ids) { await pressKit(J, 'share-' + id); await settled(); }
+  await pressKit(J, 'share-search'); await settled();
+  const restored = (await api(ta)).body;
+  must(`${J.j} all adult choices restore through real checkbox clicks`, restored.searchable && ids.every((id) => restored.share[id] === true));
+  await backHome(); await pressKit(J, 'home-friends');
+  must(`${J.j} enabled Home card preserves normal Your code entry`, await until(J.page, () => (/** @type {any} */ (window)).__integration.friends.state.section === 'code', null, 15000));
+  await backHome();
+  const age = await api(tb, '/v1/me/age', 'PUT', { year: new Date().getUTCFullYear() - 15, month: 1 });
+  must(`${J.j} owned B is a real server-enforced teen fixture`, age.status === 200 && (await api(tb)).body.ageBand === 'teen');
+  await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), tb);
+  must(`${J.j} teen can enter the same normal privacy screen`, await openPrivacy());
+  await settle(J, 1500); await shot(J, 'friends-privacy-teen');
+  let puts = 0;
+  const countPut = (r) => { if (new URL(r.url()).pathname === '/v1/friends/me' && r.method() === 'PUT') puts++; };
+  J.page.on('request', countPut);
+  try {
+    // Fixed-layout checkbox row centers captured from the enabled adult screen above.
+    // The teen's same drawn rows are locked; real pointer clicks must not issue a PUT.
+    for (const r of lockedRowRects) { await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2); await rest(J); }
+    const teen = (await api(tb)).body;
+    must(`${J.j} teen score/search stay visibly locked off and cannot submit`, puts === 0 && teen.share.score === false && teen.searchable === false && await J.ev(() => { const v = (/** @type {any} */ (window)).__integration.friends.privacy(); return v.switches.find((s) => s.id === 'score').locked && !v.switches.find((s) => s.id === 'score').on && v.search.locked && !v.search.on; }));
+  } finally { J.page.off('request', countPut); }
+  await pressKit(J, 'friends-back');
+  must(`${J.j} teen Back returns to Privacy with kit closed`, await waitScreen(J, 'privacy') && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.open)));
+  noErrors(J, 'final');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'sms-consent': smsConsent };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 

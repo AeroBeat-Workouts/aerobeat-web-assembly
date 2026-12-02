@@ -168,7 +168,7 @@ function onItem(item) {
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
   // First sign-in: age (month/year steppers, then confirm) and handle (pick one of 4 suggestions).
-  if (item.screen === "privacy" && data?.action === "friends") { void openFriends(); return; }
+  if (item.screen === "privacy" && data?.action === "friends") { void openFriends("privacy"); return; }
   if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
   if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
 }
@@ -569,9 +569,13 @@ function syncFriendsOverlays() {
   overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends() });
   void overlays.sync();
 }
-async function openFriends() {
+/** Settings opens choices; Home opens the normal tab unless Friends is off.
+ * @param {string} [section]
+ */
+async function openFriends(section = "code") {
   kitHost ??= createKitHost({ menu, pc });
   await friendsCtl.refresh();
+  friendsCtl.section(friendsCtl.state.me?.enabled ? section : "privacy");
   showFriendsTab();
 }
 

@@ -169,11 +169,42 @@ const backDome = (kit, onBack) => kit.add({ kind: "dome", x: 230, y: 820, w: 300
 export function friendsTab({ kit, host }, f, nav) {
   const sec = f.state.section;
   const parts = [heading(kit, 800, 80, "Friends", f.state.note || undefined)];
-  SECTIONS.forEach(([id, label], i) => parts.push(kit.add({ kind: "pill", x: 260, y: 170 + i * 76, w: 260, h: 60, label, size: 20, accent: id === sec, name: "friends-" + id,
+  SECTIONS.forEach(([id, label], i) => parts.push(kit.add({ kind: "pill", x: 260, y: id === "privacy" ? 690 : 170 + i * 76, w: 260, h: id === "privacy" ? 50 : 60, label, size: 20, accent: id === sec, name: "friends-" + id,
     onSelect: () => { f.section(id); host.refresh(); } })));
   const panel = (/** @type {number} */ h, /** @type {(g: CanvasRenderingContext2D) => void} */ draw, name = "friends-panel") => kit.add({ kind: "panel", x: X, y: 150 + h / 2, w: W, h, depth: 1.8, name, draw });
   const me = f.state.me;
-  if (sec === "code") {
+  if (sec === "privacy") {
+    if (!me) {
+      parts.push(panel(130, (g) => T(g, "Could not load your Friends choices. Retry to continue.", 30, 70, { size: 23, weight: 400, max: W - 60 })));
+      parts.push(kit.add({ kind: "pill", x: X, y: 370, w: 260, h: 64, label: "Retry", name: "friends-privacy-retry", onSelect: async () => { await f.refresh(); host.refresh(); } }));
+    } else {
+      const v = f.privacy();
+      /** Rebuild once immediately to disable controls, then display only the saved result.
+       * @param {() => Promise<unknown>} action
+       */
+      const change = async (action) => { const pending = action(); host.refresh(); await pending; host.refresh(); };
+      const rows = [
+        { id: "enabled", label: "Friends", on: v.friendsOn, locked: false, lockLabel: null },
+        ...v.switches,
+        { id: "search", ...v.search },
+      ];
+      rows.forEach((row, i) => parts.push(kit.add({ kind: "pill", x: X, y: 210 + i * 72, w: W, h: 62,
+        name: row.id === "enabled" ? "friends-enabled" : `share-${row.id}`, disabled: row.locked || f.state.privacySaving,
+        onSelect: () => { if (!row.locked && !f.state.privacySaving) void change(() => row.id === "enabled" ? f.setFriendsOn(!row.on) : f.setShare(row.id, !row.on)); },
+        draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+          g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(24, 16, 28, 28);
+          if (row.on) { g.beginPath(); g.moveTo(29, 28); g.lineTo(36, 37); g.lineTo(47, 21); g.stroke(); }
+          T(g, row.label, 74, 40, { size: 24 });
+          T(g, row.locked ? "18+ · Locked off" : row.on ? "On" : "Off", w - 26, 40, { size: 22, align: "right", color: SOFT });
+        } })));
+      parts.push(kit.add({ kind: "plate", x: X, y: 745, w: W, h: 60, name: "friends-privacy-status", draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+        T(g, f.state.privacySaving ? "Saving…" : f.state.note || "Changes save immediately.", w / 2, 37, { size: 20, weight: 400, align: "center", max: w - 30 });
+      } }));
+    }
+  } else if (!me?.enabled) {
+    parts.push(panel(130, (g) => T(g, me ? "Friends is off. Your sharing choices are kept in Privacy." : "Could not load Friends. Open Privacy to retry.", 30, 65, { size: 23, weight: 400, max: W - 60 })));
+    parts.push(kit.add({ kind: "pill", x: X, y: 370, w: 300, h: 64, label: "Privacy", name: "friends-open-privacy", onSelect: () => { f.section("privacy"); host.refresh(); } }));
+  } else if (sec === "code") {
     const code = me?.code ?? "";
     parts.push(panel(240, (g) => { T(g, "Your friend code", 36, 56, { size: 22, weight: 400 }); T(g, code, 36, 130, { size: 70 }); T(g, "Share it, or let a friend scan the QR.", 36, 190, { size: 18, weight: 400, color: SOFT });
       if (code) qr(g, `https://www.aerobeat-workouts.com/f/${code.replace("-", "")}`, W - 220, 20, 200); }));
