@@ -55,7 +55,9 @@ export const SHOTS = [
   ['friends-add-keypad', 'friends', { sec: 'add', code: 'K7Q' }, { account: 'premium' }],
   ['friends-week', 'friends', { sec: 'week' }, { account: 'premium' }],
   ['invite', 'invite', {}, { account: 'premium' }],
-].filter(([l]) => !only.length || only.includes(l));
+];
+const ALL = SHOTS.map(([l]) => l);
+SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
 
 const browser = await pw.chromium.launch({ args: GPU_ARGS });
 const errors = [];
@@ -90,7 +92,7 @@ await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quater
 const rows = [];
 let n = 0;
 for (const s of SHOTS) {
-  const id = `${String(++n).padStart(2, '0')}-${s[0]}`;
+  const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
   const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
   await show(vr, s);
@@ -100,7 +102,7 @@ for (const s of SHOTS) {
   rows.push(id);
   console.log('shot', id);
 }
-writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
+if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
 <h1>Menu layouts mockup: every screen, flat and VR (IWER Quest 3)</h1>
 ${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (emulated Quest 3, both eyes)</figcaption></figure>`).join('\n')}`);

@@ -338,19 +338,23 @@ export function createKit(menu, pc) {
   let onUpgrade = () => {};
   function showTip(it, pinned = false) {
     if (!it.alive || it.removing || it.want < 1) return;
-    if (tip && tip.of === it) { tip.until = performance.now() + (pinned ? 4000 : 1800); return; }
+    // a tapped (pinned) tip stays until Upgrade or close; a hovered one fades 1.8 s after the pointer leaves
+    const until = pinned ? Infinity : performance.now() + 1800;
+    if (tip && tip.of === it) { tip.until = Math.max(tip.until, until); return; }
     hideTip();
     const right = it.x < 1100;
     const w = 320, h = 132, x = Math.max(w / 2 + 20, Math.min(1600 - w / 2 - 20, right ? it.x + (it.w / 2) + w / 2 + 10 : it.x - it.w / 2 - w / 2 - 10));
     const y = Math.max(h / 2 + 20, Math.min(1000 - h / 2 - 60, it.y));
     const panel = add({ kind: 'panel', x, y, w, h, depth: (it.depth ?? 1.75) - 0.05, order: 180, name: 'premium-tip',
       draw: (g) => { crown(g, 36, 40, 16); T(g, 'Part of AeroBeat Premium', 62, 47, { size: 21 }); } });
+    const close = add({ kind: 'bubble', x: x + w / 2 + 6, y: y - h / 2 - 6, w: 56, depth: (it.depth ?? 1.75) - 0.09, order: 186, icon: 'close', name: 'premium-close',
+      onSelect: () => hideTip() });
     const btn = add({ kind: 'pill', x, y: y + 26, w: 200, h: 52, depth: (it.depth ?? 1.75) - 0.08, order: 185, accent: true, label: 'Upgrade', name: 'premium-upgrade',
       onSelect: () => { hideTip(); onUpgrade(it); } });
-    tip = { of: it, parts: [panel, btn], until: performance.now() + (pinned ? 4000 : 1800) };
-    panel.want = 1; btn.want = 1;
+    tip = { of: it, parts: [panel, btn, close], until };
+    panel.want = 1; btn.want = 1; close.want = 1;
     // while the tip is open it is the only target (it overlaps its neighbours)
-    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== btn.id && !t.name.startsWith('premium-'));
+    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== btn.id && t.name !== close.id);
     for (const t of tip.muted) t.disabled = true;
   }
   function hideTip() { if (!tip) return; for (const p of tip.parts) remove(p); for (const t of tip.muted ?? []) t.disabled = false; tip = null; }
