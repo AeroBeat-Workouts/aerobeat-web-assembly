@@ -1247,9 +1247,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
      * Interactable verbs a theme registered with ctx.verbs (probe hooks): `supported` ({pop, draw,
      * launch, spin} versions), `active` (false while hidden), `poppables`, `surfaces` (entity, enabled, drawing), `skies`,
      * `spinnables` (entity, radius, enabled, grabbed, angularVelocity [x, y, z] rad/s).
+     * `nearestOnRay(origin, direction)` is the read-only hit query: finite distance for a
+     * pop/spin/draw hit, Infinity for launch sky, null for none. Direction must be unit length.
      */
     get verbs() {
-      return { supported: verbs.supported, active: verbs.active, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies, spinnables: verbs.spinnables };
+      return { supported: verbs.supported, active: verbs.active, nearestOnRay: verbs.nearestOnRay, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies, spinnables: verbs.spinnables };
     },
     /** How many times Play has fired. */
     get playCount() { return playCount; },
