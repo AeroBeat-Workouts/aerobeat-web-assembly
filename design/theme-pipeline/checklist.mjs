@@ -21,7 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, basename } from 'node:path';
 import { here, projectsDir, arg } from './lib.mjs';
-import { overflowProblems, droppedWithoutEllipsis, backing, cornersOutside } from './textcheck.mjs';
+import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside } from './textcheck.mjs';
 
 // --- negation-aware text scans (lines 7 and 15) ---
 // A word is not a hit when a negation ("no", "not", "without", "never", "avoid", "exclude", "free of") comes before
@@ -125,22 +125,31 @@ if (process.argv.includes('--selftest')) {
   const epOk = ep.length === 2 && ep.every((p) => p.endsWith('No people, no animals.'));
   if (!epOk) failed++;
   console.log(`${epOk ? 'ok  ' : 'FAIL'} effectivePrompts joins each prompt with its style -> ${JSON.stringify(ep)}`);
-  // overflow math (line 24): a recorded fillText as textcheck.mjs stores it; T is the context transform
-  const R = (o) => ({ x: 100, y: 50, maxWidth: null, width: 80, abL: 0, abR: 80, asc: 20, desc: 5, T: [1, 0, 0, 1, 0, 0], cw: 400, ch: 200, ...o });
+  // overflow math (line 24), menu-layouts kit.js rules: a recorded fillText as textcheck.mjs stores it
+  // (x, alphabetic baseline ya, advance width, font size; T is the context transform; cw/ch the canvas in px)
+  const R = (o) => ({ x: 100, ya: 50, align: 'left', width: 80, size: 20, maxWidth: null, T: [1, 0, 0, 1, 0, 0], cw: 400, ch: 200, round: false, ...o });
   const ov = [
     ['fits', R({}), 0],
-    ['wider than maxWidth', R({ maxWidth: 60 }), 1],
-    ['exactly maxWidth', R({ maxWidth: 80 }), 0],
+    ['squeezed by maxWidth', R({ maxWidth: 60 }), 1],
+    ['maxWidth within 0.5 px', R({ maxWidth: 79.6 }), 0],
     ['past the right edge', R({ x: 350 }), 1],
-    ['centred past the left edge', R({ x: 20, abL: 40, abR: 40 }), 1],
-    ['right-aligned inside', R({ x: 390, abL: 80, abR: 0 }), 0],
-    ['above the top', R({ y: 10 }), 1],
-    ['below the bottom', R({ y: 198 }), 1],
-    ['1 px over is tolerated', R({ x: 321 }), 0],
-    ['2x scale pushes it out', R({ x: 150, T: [2, 0, 0, 2, 0, 0] }), 1],
-    ['2x scale fits', R({ x: 100, T: [2, 0, 0, 2, 0, 0] }), 0],
+    ['0.5 px over is tolerated', R({ x: 320.4 }), 0],
+    ['0.6 px over is not', R({ x: 320.6 }), 1],
+    ['centred past the left edge', R({ x: 30, align: 'center' }), 1],
+    ['right-aligned inside', R({ x: 390, align: 'right' }), 0],
+    ['end-aligned past the left edge', R({ x: 60, align: 'end' }), 1],
+    ['above the top (size*0.8)', R({ ya: 15.4 }), 1],
+    ['top exactly 0.5 px over is tolerated', R({ ya: 15.5 }), 0],
+    ['top just inside', R({ ya: 16 }), 0],
+    ['below the bottom (size*0.25)', R({ ya: 195.6 }), 1],
+    ['2x canvas, text fits in design px', R({ x: 100, T: [2, 0, 0, 2, 0, 0], cw: 800, ch: 400 }), 0],
+    ['2x canvas, past the right edge', R({ x: 330, T: [2, 0, 0, 2, 0, 0], cw: 800, ch: 400 }), 1],
     ['translated off the canvas', R({ T: [1, 0, 0, 1, 300, 0] }), 1],
-    ['wider than maxWidth and off the edge', R({ x: 380, maxWidth: 50 }), 2],
+    ['squeezed and off the edge', R({ x: 380, maxWidth: 50 }), 2],
+    ['disc: centred label inside', R({ x: 86, ya: 90, align: 'center', width: 100, size: 24, cw: 172, ch: 172, round: true }), 0],
+    ['disc: wide label out of the disc', R({ x: 86, ya: 90, align: 'center', width: 166, size: 24, cw: 172, ch: 172, round: true }), 1],
+    ['disc: label low in the disc', R({ x: 86, ya: 160, align: 'center', width: 60, size: 24, cw: 172, ch: 172, round: true }), 1],
+    ['same label on a square plate', R({ x: 86, ya: 90, align: 'center', width: 166, size: 24, cw: 172, ch: 172, round: false }), 0],
   ];
   for (const [name, r, want] of ov) {
     const got = overflowProblems(r).length, ok = got === want;
@@ -163,6 +172,18 @@ if (process.argv.includes('--selftest')) {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} truncation ${name} -> ${got} dropped${ok ? '' : ` (want ${want})`}`);
   }
+  const cu = [
+    ['ellipsised cut', ['Supercalifr…'], ['Supercalifragilistic', 'Supercalifr…'], 1],
+    ['three-dot cut', ['Long Tit...'], ['Long Title'], 1],
+    ['uncut label', ['Short'], ['Short'], 0],
+    ['content that ends in an ellipsis', ['Wait for it…'], ['Wait for it…'], 0],
+    ['last wrap line ellipsised', ['The Longest', 'Song Ti…'], ['The Longest Song Title Ever', 'Song Title Ever…', 'Song Ti…'], 1],
+  ];
+  for (const [name, drawn, measured, want] of cu) {
+    const got = cutLines(drawn, measured).length, ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} cut ${name} -> ${got} cut${ok ? '' : ` (want ${want})`}`);
+  }
   // backing (line 23): pixel counts under a text box before it is drawn
   const bk = [
     [{ total: 100, inside: 100, fill: 100, image: 0 }, 'backed'], [{ total: 100, inside: 100, fill: 99, image: 1 }, 'backed'],
@@ -181,7 +202,7 @@ if (process.argv.includes('--selftest')) {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} panel outline ${JSON.stringify(rect)} -> ${got} corners outside${ok ? '' : ` (want ${want})`}`);
   }
-  const total = cases.length + 1 + ov.length + dr.length + bk.length + pc.length;
+  const total = cases.length + 1 + ov.length + dr.length + cu.length + bk.length + pc.length;
   console.log(failed ? `${failed} of ${total} failed` : `all ${total} passed`);
   process.exit(failed ? 1 : 0);
 }

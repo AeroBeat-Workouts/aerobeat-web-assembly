@@ -19,9 +19,12 @@
 //   a transparent canvas, so text over clear canvas pixels is checked on screen instead: in every state its
 //   box must lie inside its panel's outline (window.__themeProbe.edges(), 4 design px outside the edge).
 //   A panel theme whose probe gives no outline makes the line manual (state screenshots attached).
-// Line 24, text overflow: fails when the measured width exceeds the fillText maxWidth, when the glyph box
-//   runs past the canvas, or when a truncation helper drops characters without an ellipsis (a drawn line is
-//   a strict prefix of a string the theme measured on that canvas, and the rest is not the next drawn line).
+// Line 24, text overflow, by the menu layouts mockup's rules (aerobeat-web-assembly menu-layouts,
+//   design/menu-layouts/src/kit.js T(), whose E2E fails on window.__mlOverflow): a label cut (ellipsised, or
+//   squeezed by fillText maxWidth), spilling past its part (the canvas: advance width, size*0.8 above and size*0.25
+//   below the baseline, 0.5 design px tolerance) or out of a bubble's disc (radius w/2 - 3). With the demo content
+//   every cut fails, as in kit.js; with the long-content fixtures a cut with an ellipsis is expected (listed, not a
+//   failure), and a truncation that drops characters without an ellipsis fails.
 // Line 25, preview with no UI: captures the theme at the preview size with the menu shown and with it
 //   hidden (menu.setHidden(true): no targets, content, wrist markers or Exit VR), and compares the preview
 //   with both inside the menu's area. Closer to the capture with the menu: fail. Close to the capture
@@ -48,15 +51,36 @@ export function textBox(r) {
   return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
 const r1 = (v) => Math.round(v * 10) / 10;
-/** Overflow problems of one recorded text: wider than its maxWidth, or its box past the canvas (tolerance in canvas px). */
-export function overflowProblems(r, tol = 1) {
-  const out = [];
-  if (r.maxWidth !== null && r.maxWidth !== undefined && r.width > r.maxWidth + 0.01) out.push(`measured ${r1(r.width)} px, wider than maxWidth ${r1(r.maxWidth)}`);
-  const b = textBox(r);
-  if (b.left < -tol) out.push(`runs ${r1(-b.left)} px past the canvas's left edge`);
-  if (b.right > r.cw + tol) out.push(`runs ${r1(b.right - r.cw)} px past the canvas's right edge (canvas ${r.cw} px wide)`);
-  if (b.top < -tol) out.push(`runs ${r1(-b.top)} px past the canvas's top edge`);
-  if (b.bottom > r.ch + tol) out.push(`runs ${r1(b.bottom - r.ch)} px past the canvas's bottom edge (canvas ${r.ch} px tall)`);
+/**
+ * Overflow problems of one recorded text, by the same rules as the menu layouts mockup's T()
+ * (aerobeat-web-assembly branch menu-layouts, design/menu-layouts/src/kit.js), so both tools agree on clipping:
+ *   - the text box is its advance width (placed by textAlign) from size * 0.8 above the alphabetic baseline to
+ *     size * 0.25 below it; it must stay inside its canvas (its part) within 0.5 design px;
+ *   - on a round part (a bubble's disc: a square canvas whose corners are clear and centre is filled), every corner
+ *     of the box from size * 0.72 above to size * 0.2 below the baseline must sit within (width / 2 - 3) design px
+ *     of the centre;
+ *   - a fillText maxWidth narrower than the text squeezes it: a cut.
+ * r: {x, ya (alphabetic baseline y), align, width, size, maxWidth, T (context transform), cw, ch (canvas px), round}.
+ * Distances are reported in design px (canvas px over the context scale).
+ */
+export function overflowProblems(r) {
+  const out = [], [a, b, c, d, e, f] = r.T, S = Math.hypot(a, b) || 1;
+  const tx = ([x, y]) => [a * x + c * y + e, b * x + d * y + f];
+  const left = r.align === 'center' ? r.x - r.width / 2 : r.align === 'right' || r.align === 'end' ? r.x - r.width : r.x, right = left + r.width;
+  if (r.maxWidth !== null && r.maxWidth !== undefined && r.width > r.maxWidth + 0.5) out.push(`cut: ${r1(r.width)} px wide, squeezed into maxWidth ${r1(r.maxWidth)}`);
+  const edge = [[left, r.ya - r.size * 0.8], [right, r.ya - r.size * 0.8], [left, r.ya + r.size * 0.25], [right, r.ya + r.size * 0.25]].map(tx);
+  const xs = edge.map((p) => p[0]), ys = edge.map((p) => p[1]), tol = 0.5 * S;
+  const L = Math.min(...xs), R = Math.max(...xs), Tp = Math.min(...ys), B = Math.max(...ys);
+  if (L < -tol) out.push(`runs ${r1(-L / S)} px past its part's left edge`);
+  if (R > r.cw + tol) out.push(`runs ${r1((R - r.cw) / S)} px past its part's right edge (part ${r1(r.cw / S)} px wide)`);
+  if (Tp < -tol) out.push(`runs ${r1(-Tp / S)} px past its part's top edge`);
+  if (B > r.ch + tol) out.push(`runs ${r1((B - r.ch) / S)} px past its part's bottom edge (part ${r1(r.ch / S)} px tall)`);
+  if (r.round) {
+    const r0 = r.cw / 2 - 3 * S;
+    const worst = Math.max(...[[left, r.ya - r.size * 0.72], [right, r.ya - r.size * 0.72], [left, r.ya + r.size * 0.2], [right, r.ya + r.size * 0.2]]
+      .map(tx).map(([x, y]) => Math.hypot(x - r.cw / 2, y - r.ch / 2) - r0));
+    if (worst > 0) out.push(`out of its bubble's disc by ${r1(worst / S)} px`);
+  }
   return out;
 }
 const ELLIPSIS = /(…|\.\.\.)\s*$/;
@@ -92,6 +116,20 @@ export function droppedWithoutEllipsis(drawn, measured) {
     };
     if (!longer.some(continues) && !seen.has(last)) { seen.add(last); out.push({ text: last, from: longer.sort((x, y) => y.length - x.length)[0] }); }
   });
+  return out;
+}
+/**
+ * Labels a truncation helper cut with an ellipsis (kit.js counts every cut label as clipping): a drawn line that
+ * ends in an ellipsis whose stem starts a longer string the theme measured on that canvas. Returns [{text, from}].
+ */
+export function cutLines(drawn, measured) {
+  const full = [...new Set(measured.map(stripDots))], out = [], seen = new Set();
+  for (const raw of drawn) {
+    const t = raw.trim();
+    if (!ELLIPSIS.test(t) || seen.has(t)) continue;
+    const stem = stripDots(t), from = full.filter((m) => m.length > stem.length && m.startsWith(stem)).sort((x, y) => y.length - x.length)[0];
+    if (from) { seen.add(t); out.push({ text: t, from }); }
+  }
   return out;
 }
 /**
@@ -163,9 +201,23 @@ const INSTRUMENT = `(() => {
     tc.busy = true;
     try {
       const s = st(c), str = String(text), m = og.measureText.call(ctx, str), t = ctx.getTransform();
+      const size = parseFloat((/(\d+(?:\.\d+)?)px/.exec(ctx.font) || [0, '16'])[1]);
+      let ya = y;
+      if (ctx.textBaseline !== 'alphabetic') {   // the alphabetic baseline: the same glyph top under both baselines
+        const bl = ctx.textBaseline; ctx.textBaseline = 'alphabetic';
+        const aa = og.measureText.call(ctx, str).actualBoundingBoxAscent; ctx.textBaseline = bl;
+        ya = y - m.actualBoundingBoxAscent + aa;
+      }
+      if (s.round === undefined) {   // a bubble's disc: a square canvas, clear corners, filled centre (when its first text is drawn)
+        try {
+          const at = (px, py) => px32(ctx, px, py, 1, 1)[0] >>> 24, W = c.width - 2, H = c.height - 2;
+          s.round = c.width === c.height && [at(1, 1), at(W, 1), at(1, H), at(W, H)].every((v) => v < 10) && at(c.width >> 1, c.height >> 1) >= 230;
+        } catch { s.round = false; }
+      }
       const r = { canvas: s.id, phase: tc.phase, kind, text: str, font: ctx.font, align: ctx.textAlign, baseline: ctx.textBaseline, x, y,
         maxWidth: maxWidth === undefined ? null : maxWidth, width: m.width, abL: m.actualBoundingBoxLeft, abR: m.actualBoundingBoxRight,
-        asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent, T: [t.a, t.b, t.c, t.d, t.e, t.f], cw: c.width, ch: c.height };
+        asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent, T: [t.a, t.b, t.c, t.d, t.e, t.f], cw: c.width, ch: c.height,
+        size, ya, round: s.round };
       const b = textBox(r);
       const x0 = Math.floor(b.left), x1 = Math.ceil(b.right), y0 = Math.floor(b.top), y1 = Math.ceil(b.bottom);
       const u = { total: Math.max(0, x1 - x0) * Math.max(0, y1 - y0), inside: 0, opaque: 0, fill: 0, image: 0, transparent: 0, translucent: 0 };
@@ -187,7 +239,7 @@ const INSTRUMENT = `(() => {
   }
   P.fillText = function (text, x, y, maxWidth) { rec(this, 'fill', text, x, y, maxWidth); return og.fillText.apply(this, arguments); };
   P.strokeText = function (text, x, y, maxWidth) { rec(this, 'stroke', text, x, y, maxWidth); return og.strokeText.apply(this, arguments); };
-  window.__tcDump = () => ({ records: tc.records, canvases: [...tc.canvases.values()].map((s) => ({ id: s.id, w: s.w, h: s.h, drawn: s.drawn, measured: [...s.measured] })) });
+  window.__tcDump = () => ({ records: tc.records, canvases: [...tc.canvases.values()].map((s) => ({ id: s.id, w: s.w, h: s.h, round: Boolean(s.round), drawn: s.drawn, measured: [...s.measured] })) });
 })();`;
 
 /** Long-content fixtures (runs in the page before data.js): the demo playlists renamed with very long titles, owners and song names. */
@@ -280,16 +332,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const item = { text: r.text, backing: b, under: r.under, canvas: `${r.cw}x${r.ch}`, states: where(r) };
         if (panelTheme && b === 'clear') glass.push(item); else floating.push(item);
       }
-      const dropped = [];
-      for (const c of dump.canvases) for (const d of droppedWithoutEllipsis(c.drawn, c.measured)) {
-        dropped.push({ ...d, problems: [`characters dropped without an ellipsis (cut from "${d.from}")`], canvas: `${c.w}x${c.h}`, states: where({ text: d.text, phase: recs.find((r) => r.canvas === c.id)?.phase ?? '?' }) });
+      const dropped = [], cut = [];
+      for (const c of dump.canvases) {
+        const phase = recs.find((r) => r.canvas === c.id)?.phase ?? '?';
+        for (const d of droppedWithoutEllipsis(c.drawn, c.measured)) dropped.push({ ...d, problems: [`characters dropped without an ellipsis (cut from "${d.from}")`], canvas: `${c.w}x${c.h}`, states: where({ text: d.text, phase }) });
+        for (const d of cutLines(c.drawn, c.measured)) cut.push({ ...d, problems: [`label cut with an ellipsis (from "${d.from}")`], canvas: `${c.w}x${c.h}`, states: where({ text: d.text, phase }) });
       }
       const uniq = (list) => { const m = new Map(); for (const x of list) { const k = x.text + '|' + (x.problems ?? [x.backing]).join(';'); if (!m.has(k)) m.set(k, x); } return [...m.values()]; };
       const offMap = new Map();
       for (const x of offPanel) { const k = x.text + '|' + x.problem; if (offMap.has(k)) offMap.get(k).states.push(...x.states); else offMap.set(k, { ...x }); }
-      result.fixtures[fixture] = { texts: recs.length, canvases: dump.canvases.length, overflow: uniq(overflow), dropped: uniq(dropped), floating: uniq(floating),
+      result.fixtures[fixture] = { texts: recs.length, canvases: dump.canvases.length, roundCanvases: dump.canvases.filter((c) => c.round).length,
+        overflow: uniq(overflow), dropped: uniq(dropped), cut: uniq(cut), floating: uniq(floating),
         panelGlass: uniq(glass), panelOutlines: outlines, offPanel: [...offMap.values()], shots };
-      console.error(`${fixture}: ${recs.length} texts on ${dump.canvases.length} canvases; overflow ${result.fixtures[fixture].overflow.length}, dropped ${result.fixtures[fixture].dropped.length}, floating ${result.fixtures[fixture].floating.length}, on panel glass ${result.fixtures[fixture].panelGlass.length} (off panel ${offMap.size}, ${outlines} outlines)`);
+      console.error(`${fixture}: ${recs.length} texts on ${dump.canvases.length} canvases (${result.fixtures[fixture].roundCanvases} round); overflow ${result.fixtures[fixture].overflow.length}, dropped ${result.fixtures[fixture].dropped.length}, cut with ellipsis ${result.fixtures[fixture].cut.length}, floating ${result.fixtures[fixture].floating.length}, on panel glass ${result.fixtures[fixture].panelGlass.length} (off panel ${offMap.size}, ${outlines} outlines)`);
     }
 
     // --- line 25: the preview against captures with and without the menu ---
@@ -357,10 +412,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       : noOutlines && glass.length ? { status: 'manual',
         note: `No text sits on cover art or off its canvas, but the theme's probe gives no panel outline (edges()), so text on its shader panel cannot be checked: the reviewer checks it in the state screenshots. Checked ${total}.`, evidence: shotsOf() }
         : { status: 'pass', note: `Every text sits on a theme background: a fill on its canvas (>= 98% of its box opaque fill before it is drawn)${panelTheme ? ' or its panel (box inside the panel outline in every state)' : ''}. Checked ${total}.${panelNote}`, evidence: shotsOf() };
-    const clipped = fx.flatMap(([k, f]) => [...f.overflow, ...f.dropped].map((x) => ({ ...x, fixture: k })));
+    // the demo content is real content (kit.js's E2E runs on its own): any cut label is clipping there. The
+    // long-content fixtures must be cut; with them only a cut without an ellipsis is clipping (cuts are listed).
+    const clipped = fx.flatMap(([k, f]) => [...f.overflow, ...f.dropped, ...(k === 'demo' ? f.cut : [])].map((x) => ({ ...x, fixture: k })));
+    const longCuts = result.fixtures.long?.cut ?? [];
     result.line24 = clipped.length ? { status: 'fail',
       note: `${clipped.length} clipped strings: ${list(clipped, (x) => `"${x.text}" ${x.problems.join(', ')} [${x.fixture}; ${at(x)}]`, 20)}.`, evidence: shotsOf() }
-      : { status: 'pass', note: `No text is wider than its maxWidth, runs past its canvas or loses characters without an ellipsis: ${total}, every state in tools/states.mjs.`, evidence: shotsOf() };
+      : { status: 'pass', note: `No label is cut in the demo content, and none spills past its part or out of a bubble's disc or loses characters without an ellipsis in either content (menu-layouts kit.js rules): ${total}, every state in tools/states.mjs. The long-content fixtures are cut with an ellipsis ${longCuts.length} times, as they should be.`, evidence: shotsOf() };
     result.line25 = result.preview;
   }
   writeFileSync(join(outDir, 'textcheck.json'), JSON.stringify(result, null, 1) + '\n');
