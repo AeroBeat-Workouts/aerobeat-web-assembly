@@ -66,6 +66,7 @@ The factor is the measuring GPU's FP32 throughput divided by the Adreno 650's (Q
 | GPU | FP32 TFLOPS | Clock it assumes | Factor |
 |---|---|---|---|
 | NVIDIA GeForce RTX 3080 (cookie, returned to Derrick 2026-12-01) | 29.8 (8704 CUDA cores × 2 × 1.71 GHz) | 1710 MHz | **24.83** |
+| NVIDIA GB10 (DGX Spark, e.g. spark-c; Blackwell, aarch64) | 29.5 (6144 CUDA cores × 2 × 2.4 GHz; NVIDIA's [GB10 whitepaper](https://www.nvidia.com/content/dam/en-zz/Solutions/dgx-spark/nvidia-gb10-superchip-whitepaper.pdf) gives 6144 cores and a 2.4 GHz boost, and NVIDIA quotes about 31 TFLOPS) | 2400 MHz | **24.58** |
 | AMD Radeon 780M (pico, Ryzen Z1 Extreme) | 8.9 (RDNA 3 dual-issue; 4.15 single-issue) | 2700 MHz | 7.42 |
 
 **Why the clock correction exists.** A desktop GPU drawing a light scene at 60 Hz drops to an idle power state: the RTX 3080 sat at P8, 210 MHz. That made frames look about 8× slower, and the first cookie runs reported 125–170 ms. Uncapping the frame rate keeps the GPU busy and boosted (1725–1905 MHz in the runs below). The measured time is then scaled to 1710 MHz, so a GPU that boosts higher is not credited for it.
@@ -80,8 +81,27 @@ The factor is the measuring GPU's FP32 throughput divided by the Adreno 650's (Q
 |---|---|---|---|---|
 | cookie | Intel i7-12700KF | 398.6 | 54.9 at rate 8; **42.9 at rate 10** | **10** |
 | pico | AMD Ryzen Z1 Extreme | 91.6 | **40.2 at rate 2** | **2** |
+| spark-c (DGX Spark) | Arm Cortex-X925 + Cortex-A725 (Node reports `unknown`; the gate reads `lscpu`) | 314.6 | 61.8 at rate 7; **45.8 at rate 8** (rates 9–10 not measured: the window ran out) | **8** |
 
 Rerun the calibration after a Chromium or machine change: `node calibration/jetstream2.mjs [--rate N]` (it needs internet).
+
+### Results: real GPU (spark-c, NVIDIA GB10), 2026-12-02
+
+Both runs: theme repos synced from pico at 07:15 (without `node_modules`, then `npm ci`) into `spark-c:~/theme-kit-pano/gate/`, served locally from `demo/`. Playwright 1.62.1 with its aarch64 Chrome Headless Shell 151. Renderer `ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GB10 (0x00002E12)), NVIDIA)`, not llvmpipe. Timer queries available. CPU rate 8, GPU factor 24.58, GPU clock 2398–2405 MHz (scale ≈ 1.00). `GPU_LOCK=~/theme-kit-pano/gpu.lock`, the lock every panorama job on spark-c took.
+
+| Theme | cpuMs p95 | gpuMsScaled p95 | **frameMs** | Budget | Result |
+|---|---|---|---|---|---|
+| new-years (0.1.0, 56b37d7) | 3.1 | 24.78 | **24.78** | 13.9 | **FAIL (exit 1)** |
+| winter-holidays | 3.1 | 23.71 | **23.71** | 13.9 | **FAIL (exit 1)** |
+
+Per view (gpuMsScaled p95 / cpuMs p95 / draw calls):
+
+| Theme | N (menu) | E | S | W |
+|---|---|---|---|---|
+| new-years | 25.43 / 3.2 / 66 | 22.61 / 3.0 / 20 | 22.40 / 2.9 / 20 | 22.57 / 3.8 / 18 |
+| winter-holidays | 23.88 / 3.4 / 64 | 22.49 / 3.8 / 22 | 22.61 / 3.0 / 18 | 22.51 / 2.5 / 20 |
+
+**Reading the results.** The raw GPU time is about 0.9 ms per stereo frame in every view, even E/S/W with 18–22 draw calls. That flat floor across views and themes suggests a fixed per-frame cost on this GPU (the IWER copy to the page canvas, or the unified-memory GB10 under ANGLE/Vulkan) rather than theme content. GB10 has about 273 GB/s of shared LPDDR5x, a tenth of an RTX 3080's bandwidth, so pure FLOPS scaling overstates the Quest 2 cost of this fill-bound work. Do not treat these two FAILs as theme verdicts until the same theme has been compared on GB10 and another calibrated GPU; frutiger-aqua (10.9 ms on cookie) is the obvious cross-check.
 
 ### Results: real GPU (cookie, RTX 3080), 2026-12-01
 

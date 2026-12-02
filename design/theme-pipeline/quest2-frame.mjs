@@ -37,15 +37,18 @@ try { ({ themeKitQuest2Budget: { frameMs: budgetMs } } = await import('../../../
 const [where] = positional();
 if (!where) { console.error('usage: node quest2-frame.mjs <url | theme dir> [--cpu-rate N] [--gpu-factor N] [--seconds S] [--out FILE]'); process.exit(2); }
 // CPU throttle rate per host CPU, from calibration/jetstream2.mjs (README "CPU throttle rate").
-const cpuModel = cpus()[0]?.model ?? '';
-const CPU_RATE = [[/Ryzen Z1 Extreme/i, 2], [/i7-12700/i, 10]];
+// Node reports "unknown" for Arm CPUs (DGX Spark), so fall back to lscpu's model names there.
+let cpuModel = cpus()[0]?.model ?? '';
+if (!cpuModel || cpuModel === 'unknown') cpuModel = [...new Set(String(spawnSync('lscpu').stdout ?? '').split('\n').filter((l) => /^Model name:/.test(l)).map((l) => l.split(':')[1].trim()))].join(' + ') || cpuModel;
+const CPU_RATE = [[/Ryzen Z1 Extreme/i, 2], [/i7-12700/i, 10], [/Cortex-X925/i, 8]];
 const cpuRate = Number(arg('--cpu-rate', (CPU_RATE.find(([re]) => re.test(cpuModel)) ?? [null, 2])[1]));
 // FP32 throughput (TFLOPS) of the GPUs we measure on, against Quest 2's Adreno 650 (about 1.2 TFLOPS
 // at 587 MHz). The factor is measuring GPU / Adreno 650: GPU time measured here x factor = Quest 2 class.
 // Radeon 780M: 8.9 counted with RDNA 3 dual-issue (4.15 single-issue); the dual-issue figure is the strict end.
 // RTX 3080: 29.8 (8704 CUDA cores x 2 x 1.71 GHz boost). README "GPU factor" explains the limits.
+// GB10 (DGX Spark, Blackwell): 29.5 (6144 CUDA cores x 2 x 2.4 GHz boost, NVIDIA GB10 whitepaper; NVIDIA quotes ~31).
 const ADRENO_650 = 1.2;
-const GPU_TFLOPS = [[/RTX 3080/i, 29.8, 'NVIDIA GeForce RTX 3080', 1710], [/780M|Radeon.*(Graphics|gfx1103)|RADV PHOENIX/i, 8.9, 'AMD Radeon 780M', 2700]];
+const GPU_TFLOPS = [[/RTX 3080/i, 29.8, 'NVIDIA GeForce RTX 3080', 1710], [/\bGB10\b/i, 29.5, 'NVIDIA GB10', 2400], [/780M|Radeon.*(Graphics|gfx1103)|RADV PHOENIX/i, 8.9, 'AMD Radeon 780M', 2700]];
 // GPU clock during the GPU pass (NVIDIA: nvidia-smi). A desktop GPU drawing a light scene at 60 Hz drops
 // to an idle power state (RTX 3080: P8, 210 MHz), which makes every frame look ~8x slower than at boost.
 // The page runs uncapped (no vsync, no frame-rate limit) so the GPU stays busy and boosts. The GPU time is
