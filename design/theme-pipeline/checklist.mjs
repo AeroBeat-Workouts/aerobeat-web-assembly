@@ -1,5 +1,5 @@
 // Checklist runner: fills in the theme kit common-issues checklist (plan 2026-12-01-theme-kit.md,
-// section 4, 19 lines) for one theme, with evidence per line. Writes checklist.md and checklist.json.
+// section 4, 22 lines) for one theme, with evidence per line. Writes checklist.md and checklist.json.
 //
 //   node design/theme-pipeline/checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [options]
 //     --pano FILE        the panorama (default: the manifest's quest-tier panorama, relative to the theme)
@@ -46,10 +46,19 @@ const tail = (s, n = 6) => s.trim().split('\n').slice(-n).join('\n');
 
 // --- contract validator (when the contract can be imported) ---
 let contract = null;
-for (const p of ['../../../aerobeat-web-contracts-theme-kit/src/theme-kit-contracts.js', '../../../aerobeat-web-contracts/src/theme-kit-contracts.js']) {
+// The contract is on aerobeat-web-contracts main; the old theme-kit worktree is a fallback.
+for (const p of ['../../../aerobeat-web-contracts/src/theme-kit-contracts.js', '../../../aerobeat-web-contracts-theme-kit/src/theme-kit-contracts.js']) {
   try { contract = await import(p); if (contract.themeKitProblems) break; contract = null; } catch { /* next */ }
 }
 const validator = contract ? contract.themeKitProblems(manifest) : null;
+// Lines 17, 20, 21, 22 come straight from the validator: its problems about one top-level manifest field.
+const fieldProblems = (field) => (validator ?? []).filter((p) => new RegExp(`^(missing key |unknown key )?${field}\\b`).test(p));
+/** Pass when the validator reports no problem about `field`; fail (listing them) otherwise, or when the contract is missing. */
+function fromValidator(field, passNote) {
+  if (!contract) return { status: 'fail', note: 'contract not found (clone aerobeat-web-contracts next to aerobeat-web-assembly)' };
+  const ps = fieldProblems(field);
+  return ps.length ? { status: 'fail', note: `validator: ${ps.join('; ')}` } : { status: 'pass', note: passNote };
+}
 
 // --- 1, 3, 4, 8, 9, 12: crops and numbers ---
 let crops = null;
@@ -142,7 +151,7 @@ const notRun = (k) => ({ status: 'not-run', note: `skipped (--skip ${k})` });
 let livingEntities = [];
 try { livingEntities = Object.keys(JSON.parse(readFileSync(join(outDir, 'budget.json'), 'utf8')).detail.sceneryByEntity).filter((n) => n.split(/[^a-z]+/i).some((w) => LIVING.includes(w.toLowerCase()))); } catch { /* budget not run */ }
 
-// --- the 19 lines ---
+// --- the 22 lines ---
 const cropNote = crops?.error ? `crops failed: ${crops.error}` : null;
 const visual = (note, ev) => cropNote ? { status: 'fail', note: cropNote } : { status: 'manual', note, evidence: ev };
 const moving = (manifest.elements ?? []).filter((e) => e.moves);
@@ -195,17 +204,18 @@ const lines = [
   [16, 'Smear at the equirect wrap seam once on the skybox', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
     note: `Reviewer: the joint at heading S (bearing 180, where the panorama's left and right edges meet), 30 deg FOV, pitch +15/0/-15: look for smeared trees, clouds or ground. Joint step per row band: ${seamcheck.check.length ? 'CHECK in ' + seamcheck.check.join('; ') : 'no band over 2.5x its neighbours'}.`,
     evidence: [seamcheck.sheet, ...sheetLinks('seam')] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
-  [17, 'Gameplay HUD parts missing or unstyled', (() => {
-    const parts = ['panel', 'button', 'timeline', 'row', 'pips'], keys = ['fill', 'stroke', 'ink', 'radius', 'fontSize', 'glow'];
-    const missing = parts.filter((p) => !manifest.hud?.[p]), partial = parts.filter((p) => manifest.hud?.[p] && keys.some((k) => !(k in manifest.hud[p])));
-    return missing.length || partial.length
-      ? { status: 'fail', note: `manifest hud: ${missing.length ? 'missing ' + missing.join(', ') : ''}${partial.length ? ' unstyled (missing ' + keys.join('/') + ') ' + partial.join(', ') : ''}` }
-      : { status: 'pass', note: `manifest hud styles all ${parts.length} parts (${parts.join(', ')}). Screenshot of pips, end card and HUD panel in the theme: not captured by this script (gameplay does not render in the menu demo yet); attach it from the gameplay E2E.` };
-  })()],
+  [17, 'Gameplay HUD parts missing or unstyled', fromValidator('hud',
+    `validator: hud styles all ${contract?.themeKitHudParts?.length ?? '?'} contract parts (${(contract?.themeKitHudParts ?? []).join(', ')}), every slot and state valid. Screenshot of the HUD panel, level indicator and end card in the theme: not captured by this script; attach it from the gameplay E2E.`)],
   [18, 'Seam shows duplicated/cloned objects or patch rectangles', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
     note: `Reviewer: in the seam sheet, look for duplicated or cloned objects (the same tree or cloud on both sides of the joint) and patch rectangles (a block of different texture or sharpness). A bad seam is fixed only by re-outpainting with the wrap-aware 360 LoRA, never by clone or patch.${seamcheck.check.length ? ' Bands flagged CHECK: ' + seamcheck.check.length + '.' : ''}`,
     evidence: [seamcheck.sheet] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
   [19, 'Cloud and sky type changes between horizon and zenith', skip.has('crops') ? notRun('crops') : visual('Reviewer: in the sky sheet, read each column from the horizon (+10) through +45 and +60 to UP: the same cloud and sky type all the way up (no cirrus fan at the zenith over cumulus, no swirl or radial streaks, no change of cloud scale or colour).', sheetLinks('sky', 'crops'))],
+  [20, 'Theme changes gameplay shapes, or sets colours beyond noteColors/playfieldColor', fromValidator('gameplay',
+    `validator: gameplay sets only ${(contract?.themeKitGameplayKeys ?? ['noteColors', 'playfieldColor']).join(' and ')} (left ${manifest.gameplay?.noteColors?.left}, right ${manifest.gameplay?.noteColors?.right}, playfield ${manifest.gameplay?.playfieldColor}).`)],
+  [21, 'No floor, floor rotates, or the playfield track does not run onto the floor', fromValidator('floor',
+    `validator: floor "${manifest.floor?.elementId}" (${manifest.floor?.shape}, radius ${manifest.floor?.radius} m, top ${manifest.floor?.topHeight} m) is geometry, never rotates, track joins at north (${manifest.floor?.trackJoin?.width} m wide). Reviewer: VR screenshot looking down the track at the floor join (theme tools/floor-shots.mjs).`)],
+  [22, 'No preview image, or preview not representative (wrong theme, menu missing)', fromValidator('preview',
+    `validator: preview ${manifest.preview?.url} (${manifest.preview?.width}x${manifest.preview?.height}, ${manifest.preview?.bytes} bytes) within limits and listed in assets as core with the same bytes and hash. Reviewer: compare it with a real capture of the theme.`)],
 ];
 
 const bad = lines.filter(([, , r]) => ['fail', 'not-run', 'no-verdict'].includes(r.status));

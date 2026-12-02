@@ -9,7 +9,7 @@ New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme".
 | `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). |
 | `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
-| `checklist.mjs` | **Checklist runner**: all 19 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
+| `checklist.mjs` | **Checklist runner**: all 22 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
 | `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
 | `crops.py` | Crop sheets of the panorama (10 directions, the floor, the seam, horizon to zenith) plus seam and pole numbers. Ported from `theme-concepts/frutiger-aero-360-v2/scripts/crops.py`. |
 | `reviewer-prompt.md` | Instructions for the **adversarial reviewer**: a fresh agent that hunts for faults and returns JSON. |
@@ -25,7 +25,7 @@ Python needs `opencv-python-headless` and `numpy`. The runner uses `~/.dsh/proje
 Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=aerobeat-theme-<id>`.
 
 1. **Brief.** One page: occasion, place, what is at N/E/S/W, what moves, menu style, verbs, palette. Scan it for blocked names before any image is made: `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --skip crops,contrast,xr,budget,quest2` (line 7).
-2. **Reference views.** FLUX.2 klein base 4B on a GPU assigned by the Coordinator, one view per heading, horizon band only, wide gaps, "no people" in every prompt (`theme-concepts/frutiger-aero-360-v2/scripts/klein360.py`).
+2. **Reference views.** FLUX.2 klein base 4B on a GPU assigned by the Coordinator, one view per heading, horizon band only, wide gaps, "no people, no animals" in every prompt (`theme-concepts/frutiger-aero-360-v2/scripts/klein360.py`).
 3. **Panorama.** One-pass outpaint with the nomadoor 360 ERP LoRA on a GPU assigned by the Coordinator, 4–8 seeds a round. Log every round as defect → change → result.
 4. **Crops and numbers.** `python $P/crops.py pano.png out/pano`. Fix passes as needed (`polish.py` for the upper sky, `detrain.py`-style clone-outs for painted things that must move).
 5. **Upscale and measure.** Equirect-aware upscale to 4096×2048. Measure the sun and key bearings. Make the water, snow or floor masks.
@@ -157,9 +157,9 @@ frutiger-aero used `--map waterfall=fall+mist,lagoon-and-pool=ground+ripple,ambi
 node design/theme-pipeline/checklist.mjs --theme <theme repo> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts a.json,b.txt] [--map …] [--skip crops,contrast,xr,budget,quest2]
 ```
 
-One row per plan section-4 line (19 lines), each with a status and evidence links:
+One row per plan section-4 line (22 lines), each with a status and evidence links:
 
-- **Automatic:** 2 contrast (the theme's `tools/contrast.mjs`), 6 VR scale (the theme's `tools/xr.mjs`), 7 names (the contract blocklist run over the manifest, brief and prompts), 8 seam and poles (`crops.py` numbers: seam step ≤ 1.1× inside detail, zenith row spread ≤ 4, nadir hidden by floor geometry), 10 budget, 12 moving skybox (manifest `elements`), 14 Quest 2 frame, 17 HUD parts (manifest `hud` styles `panel`, `button`, `timeline`, `row` and `pips`).
+- **Automatic:** 2 contrast (the theme's `tools/contrast.mjs`), 6 VR scale (the theme's `tools/xr.mjs`), 7 names (the contract blocklist run over the manifest, brief and prompts), 8 seam and poles (`crops.py` numbers: seam step ≤ 1.1× inside detail, zenith row spread ≤ 4, nadir hidden by floor geometry), 10 budget, 12 moving skybox (manifest `elements`), 14 Quest 2 frame. From the contract's validator (`themeKitProblems`, problems about one manifest field): 17 HUD parts (`hud` styles every part in the contract's `themeKitHudParts`), 20 gameplay keys (`gameplay` sets only `noteColors` and `playfieldColor`), 21 floor (`floor` present, geometry, never rotates, track join at north; attach the floor-join VR shot) and 22 preview (`preview` present, within limits, listed as a core asset).
 - **Automatic, then manual:** 15 humans or animals. It fails on a person or animal element kind, a living-thing word in the brief, prompts or manifest (negated phrases such as "no people, no birds" are ignored), a scene entity named like one (from `budget.json`), or a prompt missing "no people" or "no animals". Otherwise the reviewer checks the crops and VR shots.
 - **Manual,** with crop sheets attached for the reviewer: 1 blending regions, 3 painted movers, 4 smeared floors (floor sheet), 5 floating effects (crops plus VR shots), 9 unwanted people (it also counts prompts missing "no people"), 11 verbs vs targets (the E2E result), 13 viewpoint height (the recorded `viewpoint` plus VR shots), 16 wrap-seam smear and 18 duplicated/cloned objects or patch rectangles at the seam (`seamcheck.py` sheet, with the row bands where the joint step is over 2.5× its neighbours; a bad seam is fixed only by re-outpainting with the wrap-aware 360 LoRA), 19 cloud and sky type from horizon to zenith (`pano_sky.jpg`: N, E, S and W at +10° and +45°, then +60° and UP).
 - **Exit code:** 0 when no line is fail, no-verdict or not-run.

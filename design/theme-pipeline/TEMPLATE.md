@@ -18,9 +18,9 @@ The two existing themes are the two menu styles. Start from the one that matches
 | menuStyle | Reference repo | What it has |
 |---|---|---|
 | `panels` | `aerobeat-theme-frutiger-aero` | Frosted-glass panels (`FS_PANEL`), ray-cast floor, panorama sky |
-| `bubbles` | `aerobeat-theme-helvetica-aqua` | Glass spheres, ring and domes; poppable bubbles in `src/surroundings.js` |
+| `bubbles` | `aerobeat-theme-frutiger-aqua` (formerly helvetica-aqua) | Glass spheres, ring and domes; poppable bubbles in `src/surroundings.js` |
 
-Winter Holidays uses `panels` (start from frutiger-aero, as below). New Year's uses `bubbles` (start from helvetica-aqua; the same steps apply, with its file names).
+Winter Holidays uses `panels` (start from frutiger-aero, as below). New Year's uses `bubbles` (start from frutiger-aqua; the same steps apply, with its file names).
 Clone all repos side by side under `~/.dsh/projects/aerobeat/`: the theme, `aerobeat-web-assembly` and `aerobeat-web-contracts`. The demo and tools load them by relative path.
 
 ## 1. Copy
@@ -47,7 +47,7 @@ Do not copy `node_modules/`, `shots/`, `.extract/`, `tests/goldens/` (goldens ar
 - Delete `assets/sky/frutiger-aero-360-A.jpg` and rewrite `assets/sky/README.md` for the new panorama.
 - Delete `ASSET-INVENTORY.md`; the manifest's `elements` table replaces it.
 - In `src/index.js`, remove the scene pieces that belong to the lagoon place: the cliff and waterfall (`CLIFF`, `POOL`), the fish, the balloons, the lagoon floor mask. Re-measure `SUN` on the new panorama.
-- Bubbles: frutiger-aero's soap bubbles are ambient decor that use the `pop` verb. Remove them unless the brief keeps `pop`. A `bubbles` theme takes its bubble code from helvetica-aqua instead.
+- Bubbles: frutiger-aero's soap bubbles are ambient decor that use the `pop` verb. Remove them unless the brief keeps `pop`. A `bubbles` theme takes its bubble code from frutiger-aqua instead.
 - Rewrite `README.md` for the new theme (place, menu, motion, licences).
 
 ## 3. Rename
@@ -67,14 +67,14 @@ Do not copy `node_modules/`, `shots/`, `.extract/`, `tests/goldens/` (goldens ar
 
 ## 5. Add `theme.json`
 
-The contract lives in `aerobeat-web-contracts` `src/theme-kit-contracts.js`, branch `theme-kit-schema` (being written). Fields follow plan section 1:
+The contract is on `aerobeat-web-contracts` main: `src/theme-kit-contracts.js`, rationale in `docs/decisions/theme-kit-contract.md`. The contract wins where it differs from plan section 1.
 
-Start from the worked example `aerobeat-web-contracts/test/fixtures/theme-kit/frutiger-aero.json` (bubbles: `helvetica-aqua.json`) and change every value. It shows every required key: `schema`, `version`, `id`, `name`, `themeVersion`, `occasion`, `minClient`, `viewpoint` (`panoramaEyeHeight` in metres, `scale` note), `environment` (`panorama` tiers `quest`/`desktop`, `sun`), `elements`, `palette`, `typography`, `menuStyle`, `worldUi`, `hud`, `gameplay.tokens`, `verbs`, `budget.measured`, `assets`, `provenance`.
+Start from the worked example `aerobeat-web-contracts/test/fixtures/theme-kit/frutiger-aero.json` (bubbles: `frutiger-aqua.json`), or the most complete one, `aerobeat-theme-winter-holidays/theme.json`, and change every value. It shows every required key: `schema`, `version`, `id`, `name`, `themeVersion`, `occasion`, `minClient`, `viewpoint` (`panoramaEyeHeight` in metres, `scale` note), `environment` (`panorama` tiers `quest`/`desktop`, `sun`), `elements`, `palette`, `typography`, `menuStyle`, `worldUi`, `hud`, `gameplay` (`noteColors.left`/`.right` and `playfieldColor` only; any other key is refused), `floor`, `verbs`, `budget.measured`, `assets`, `preview`, `provenance`.
 
 - `elements`: one row per scene element, `placement` is `skybox`, `geometry` or `impostor`. If it moves, it is not in the skybox.
 - `assets`: every shipped file, tier `core` (needed to show the menu) or `lazy` (loaded after).
 - `budget.measured` is copied from `budget.mjs` and `quest2-frame.mjs` output (`measured`, `frameMs`), not guessed.
-- Run the contract's validator on `theme.json` once the branch lands, and add it to `tools/check-theme.mjs` so `npm run check` runs it.
+- Run the contract's validator on `theme.json`: copy `tools/check-kit.mjs` and the `check:kit` script from `aerobeat-theme-winter-holidays` (`npm run check:kit`; `-- --fix` refreshes asset bytes and hashes).
 
 ## 6. Keep the probe hooks
 

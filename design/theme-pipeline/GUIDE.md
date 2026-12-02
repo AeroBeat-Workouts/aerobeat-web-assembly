@@ -394,10 +394,7 @@ Each line is checked with evidence, a crop or a measurement, not by eye alone. T
 | 21 | No floor, the floor rotates, or the playfield track does not run onto the floor | Validator requires `floor`, `rotates: false` and a north track join. A VR screenshot looking down the track at the floor join (`tools/floor-shots.mjs` in the Winter Holidays repo). |
 | 22 | No preview image, or a preview that is not representative (wrong theme, menu missing) | Validator requires `preview`. Reviewer compares the preview with a real capture. |
 
-Known gaps in the tools today:
-
-- The runner fills lines 1–19 only. Check lines 20–22 with `npm run check:kit` and the screenshots named above.
-- The runner's line 17 checks the old HUD part names. Trust `npm run check:kit` for line 17 until the runner is updated.
+The runner fills all 22 lines. Lines 17, 20, 21 and 22 come straight from the contract's validator, so they agree with `npm run check:kit`. The screenshots named above still go to the reviewer.
 
 ## 7. Theme resolution and the picker
 
