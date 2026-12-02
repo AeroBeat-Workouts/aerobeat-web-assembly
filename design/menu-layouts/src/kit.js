@@ -15,6 +15,8 @@ import { C, FONT } from '@aerobeat/theme-aqua/palette.js';
 
 export { C, FONT };
 export const SOFT = '#4E7A93';
+/** The part whose canvas is being drawn (for the text-overflow check). */
+export const TEXT_BOX = { current: null };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const approach = (cur, to, dt, rate = 10) => cur + (to - cur) * Math.min(1, dt * rate);
 const easeOutBack = (x) => { x = clamp01(x); const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
@@ -34,10 +36,21 @@ export function T(g, s, x, y, { size = 20, weight = 700, color = C.ink, align = 
   g.save();
   g.font = `${weight} ${size}px ${font}`;
   let t = String(s);
-  if (g.measureText(t).width > max) { while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); t += '…'; }
+  const full = g.measureText(t).width;
+  if (full > max) { while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); t += '…'; }
   g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillStyle = color;
   g.fillText(t, x, y);
   const w = g.measureText(t).width; g.restore();
+  // text-overflow check: a label that had to be cut, or that runs past its part's edges, is recorded
+  // (window.__mlOverflow, read by the E2E) so clipping fails a test instead of hiding in a screenshot
+  const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  const box = TEXT_BOX.current;
+  // round parts (bubbles, rings): every corner of the text must sit inside the white disc
+  const r0 = box?.round ? box.w / 2 - 3 : 0, top = y - size * 0.72, bot = y + size * 0.2;
+  const outOfDisc = box?.round && [[left, top], [left + w, top], [left, bot], [left + w, bot]].some(([px, py]) => Math.hypot(px - box.w / 2, py - box.h / 2) > r0);
+  if (box && (full > max + 0.5 || outOfDisc || left < -0.5 || left + w > box.w + 0.5 || y - size * 0.8 < -0.5 || y + size * 0.25 > box.h + 0.5)) {
+    (globalThis.__mlOverflow ??= []).push({ part: box.name, text: String(s), cut: full > max + 0.5, x: Math.round(left), w: Math.round(w), boxW: Math.round(box.w), boxH: Math.round(box.h), y: Math.round(y) });
+  }
   return w;
 }
 /** Word wrap into lines of at most maxW. */
@@ -133,6 +146,7 @@ export function glyph(g, kind, cx, cy, u, ink = C.ink) {
   else if (kind === 'flow') { g.lineWidth = u * 0.26; g.beginPath(); g.moveTo(cx - u, cy + u * 0.5); g.bezierCurveTo(cx - u * 0.3, cy - u * 1.2, cx + u * 0.3, cy + u * 1.2, cx + u, cy - u * 0.5); g.stroke(); }
   else if (kind === 'boxing') { rr(g, cx - u * 0.75, cy - u * 0.9, u * 1.5, u * 1.3, u * 0.55); g.fill(); rr(g, cx - u * 0.5, cy + u * 0.45, u * 1.0, u * 0.5, u * 0.12); g.fill(); }
   else if (kind === 'friends') { for (const [dx, k] of [[-0.45, 0.8], [0.5, 1]]) { g.beginPath(); g.arc(cx + dx * u, cy - u * 0.35, u * 0.32 * k, 0, 7); g.fill(); g.beginPath(); g.arc(cx + dx * u, cy + u * 0.85, u * 0.62 * k, Math.PI * 1.1, Math.PI * 1.9); g.closePath(); g.fill(); } }
+  else if (kind === 'mic') { rr(g, cx - u * 0.35, cy - u, u * 0.7, u * 1.3, u * 0.35); g.fill(); g.lineWidth = u * 0.18; g.beginPath(); g.arc(cx, cy - u * 0.05, u * 0.65, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke(); line(0, 0.6, 0, 1.0); line(-0.4, 1.0, 0.4, 1.0); }
   else if (kind === 'crown') crown(g, cx, cy, u);
   else if (kind === 'lock') { g.lineWidth = u * 0.22; g.beginPath(); g.arc(cx, cy - u * 0.25, u * 0.5, Math.PI, 0); g.stroke(); rr(g, cx - u * 0.75, cy - u * 0.25, u * 1.5, u * 1.15, u * 0.2); g.fill(); }
   g.restore();
@@ -256,7 +270,10 @@ export function createKit(menu, pc) {
     it.redraw = (draw = it.draw) => {
       it.draw = draw;
       const [pw, ph] = it.plateSize;
+      TEXT_BOX.current = { name: it.key ?? it.id, w: pw, h: ph, round: o.kind === 'bubble' || o.kind === 'ring' };
+      if (globalThis.__mlOverflow) globalThis.__mlOverflow = globalThis.__mlOverflow.filter((r) => r.part !== (it.key ?? it.id));
       const c = makeCanvas(pw, ph, (g) => drawContent(g, pw, ph, it), o.kind === 'panel' || o.kind === 'plate' ? 2 : 3);
+      TEXT_BOX.current = null;
       const old = it.tex;
       it.canvas = c; it.tex = ctx.texture(c, { mips: true });
       it.plateMat.setParameter('uTex', it.tex);
@@ -304,13 +321,20 @@ export function createKit(menu, pc) {
     if (k === 'dome') {
       if (it.draw) it.draw(g, w, h, it);
       else {
-        const size = Math.round(Math.min(46, h * 0.3));
+        // the label sits on a white mat (text never floats on glass), centred with its icon
+        const size = Math.round(Math.min(44, h * 0.28));
         g.font = `700 ${size}px ${FONT}`;
-        const tw = g.measureText(it.label ?? '').width, iw = it.icon ? size * 0.7 : 0, gap = it.icon ? 14 : 0, x0 = (w - tw - iw - gap) / 2;
-        const ty = it.sub ? h * 0.5 : h * 0.62;
+        const tw = g.measureText(it.label ?? '').width, iw = it.icon ? size * 0.7 : 0, gap = it.icon ? 12 : 0, x0 = (w - tw - iw - gap) / 2;
+        const subSize = Math.round(size * 0.58);
+        let sw = 0; if (it.sub) { g.font = `400 ${subSize}px ${FONT}`; sw = g.measureText(it.sub).width; }
+        const mw = Math.min(w - 8, Math.max(tw + iw + gap, sw) + 48), mh = it.sub ? size * 1.95 + 16 : size * 1.5 + 12;
+        const my = (h - mh) / 2 + 4;
+        rr(g, (w - mw) / 2, my, mw, mh, Math.min(mh / 2, 26)); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.stroke();
+        const ty = my + size * 1.08 + 4;
         if (it.icon) glyph(g, it.icon, x0 + iw / 2, ty - size * 0.35, size * 0.36);
         T(g, it.label ?? '', x0 + iw + gap, ty, { size });
-        if (it.sub) T(g, it.sub, w / 2, ty + size * 0.85, { size: Math.round(size * 0.62), weight: 400, align: 'center', max: w * 0.8 });
+        if (it.sub) T(g, it.sub, w / 2, ty + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: mw - 24 });
       }
       if (it.locked) crownBadge(g, w * 0.82, h * 0.25, 20);
       return;

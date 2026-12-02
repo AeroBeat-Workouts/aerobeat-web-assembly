@@ -41,19 +41,39 @@ async function click(name) {
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
   return true;
 }
+/** Text-overflow check: every label drawn on the current screen fits its part (kit.js records any
+ *  that was cut or spills past its panel or out of its bubble's disc in window.__mlOverflow). */
+const seenScreens = new Set();
+async function checkText() {
+  const s = await screen();
+  if (seenScreens.has(s)) return;
+  seenScreens.add(s);
+  const bad = await page.evaluate(() => {
+    const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id));
+    return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
+  });
+  ok(bad.length === 0, `text fits on ${s}${bad.length ? ': ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+}
 async function step(name, expect) {
   await click(name);
   await settle();
   const s = await screen();
   ok(s === expect, `${name} → ${expect}${s === expect ? '' : ` (got ${s})`}`);
+  if (s === expect) await checkText();
 }
 
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
+await settle(); await checkText();
 await step('setup-webcam', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
-await step('mock-athlete-steps-back', 'setup-webcam');
-await step('to-tpose', 'tpose');
+await step('mock-only-torso-in-view', 'setup-webcam');
+await step('back', 'setup');
+await step('setup-webcam', 'setup-webcam');
+await step('allow-camera', 'setup-webcam');
+await click('mock-whole-body-in-view');
+await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
+ok(await screen() === 'tpose', 'body in view → T-pose starts on its own');
 await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 15000 }).catch(() => {});
 ok(await screen() === 'home', 'T-pose completes → home');
 
@@ -67,11 +87,16 @@ ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'p
 await step('premium-upgrade', 'upgrade');
 await step('back', 'home');
 await step('daily', 'playlist');
+const plBuilds = await page.evaluate(() => window.__screenLog.length);
 await step('mode-boxing', 'playlist');
-ok(await page.evaluate(() => window.__ml.state.modes.daily === 'boxing'), 'Boxing remembered');
+ok(await page.evaluate(() => window.__ml.state.prefs.mode === 'boxing'), 'Boxing remembered per athlete');
+ok(await page.evaluate((n) => window.__screenLog.length === n, plBuilds), 'Flow/Boxing redraws only its panel');
 await step('options', 'options');
 await step('opt-seated', 'options');
 await step('opt-done', 'playlist');
+await step('back', 'home');
+await step('daily', 'playlist');
+ok(await page.evaluate(() => [...window.__ml.kit.items].find((i) => i.key === 'mode-boxing' && i.alive && !i.removing)?.accent === true), 'next playlist opens with Boxing preselected');
 await step('songs-down', 'playlist');
 
 console.log('Play, pause, results');
@@ -82,6 +107,14 @@ await step('rewind', 'pause');
 await step('jump-3', 'confirm');
 await step('confirm-yes', 'pause');
 await step('pause-resume', 'play');
+await page.evaluate(() => { window.__mlFast = 400; });
+await page.waitForFunction(() => window.__screen === 'between', null, { timeout: 15000 }).catch(() => {});
+await page.evaluate(() => { window.__mlFast = 1; });
+ok(await screen() === 'between', 'a song ending shows the between-songs screen');
+await settle(); await checkText();
+await step('mock-stats-option', 'between');
+await step('between-pause', 'between');
+await step('between-next', 'play');
 await step('hud-pause', 'pause');
 await step('pause-quit', 'confirm');
 await step('confirm-yes', 'results');
@@ -105,7 +138,9 @@ await step('strip-settings', 'settings');
 await step('settings-theme', 'settings-theme');
 await step('back', 'settings');
 await step('settings-comfort', 'settings-comfort');
+const comfortBuilds = await page.evaluate(() => window.__screenLog.length);
 await step('comfort-reduced', 'settings-comfort');
+ok(await page.evaluate((n) => window.__screenLog.length === n, comfortBuilds), 'a toggle redraws only its row');
 await step('back', 'settings');
 await step('back', 'home');
 await step('strip-account', 'account');
@@ -126,6 +161,8 @@ await step('strip-account', 'account');
 await step('account-friends', 'friends');
 await step('friends-add', 'friends');
 await step('kp-2', 'friends');
+await step('friends-you', 'friends');
+await step('friends-activity', 'friends');
 await step('friends-code', 'friends');
 await step('friends-invite', 'invite');
 

@@ -18,22 +18,26 @@ if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/co
 
 // [label, screen, params, state patch, setup js]
 export const SHOTS = [
-  ['setup', 'setup', {}, { account: 'guest' }],
+  ['welcome', 'setup', {}, { account: 'guest', returning: false }],
+  ['welcome-back', 'setup', {}, { account: 'free', returning: false }],
   ['setup-webcam-permission', 'setup-webcam', {}, {}],
   ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
-  ['setup-none', 'setup-none', {}, {}],
+  ['setup-webcam-torso-only', 'setup-webcam', { step: 'torso' }, {}],
   ['tpose', 'tpose', {}, {}],
   ['home-guest', 'home', {}, { account: 'guest' }],
   ['home-free', 'home', {}, { account: 'free' }],
   ['home-premium', 'home', {}, { account: 'premium' }],
-  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}, { push: false }); setTimeout(() => window.__ml.select('foryou-popular'), 1500)"],
+  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => window.__ml.select('foryou-popular'), 1500)"],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
   ['options', 'options', { id: 'daily' }, {}],
   ['library', 'library', {}, { account: 'premium' }],
   ['play', 'play', { id: 'daily' }, { account: 'premium' }, "window.__mlStart('daily')"],
+  ['between-stats-a', 'between', {}, { account: 'premium' }, "window.__mlBetween({ paused: true, option: 'A' })"],
+  ['between-stats-b', 'between', {}, { account: 'premium' }, "window.__mlBetween({ paused: true, option: 'B' })"],
+  ['between-stats-c', 'between', {}, { account: 'premium' }, "window.__mlBetween({ paused: true, option: 'C' })"],
   ['pause', 'pause', {}, {}, "window.__mlStart('daily', true)"],
-  ['confirm-quit', 'confirm', {}, {}, "window.__mlStart('daily', true); window.__ml.nav.go('pause', {}, { push: false }); window.__ml.nav.go('confirm', { title: 'Quit this playlist?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Quit', onYes: () => {} })"],
+  ['confirm-exit', 'confirm', {}, {}, "window.__mlStart('daily', true); window.__ml.nav.go('pause', {}); window.__ml.nav.go('confirm', { title: 'Exit this workout?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Exit', onYes: () => {} })"],
   ['results', 'results', { played: 4, quit: false }, { account: 'premium' }, "window.__mlStart('daily', true)"],
   ['settings', 'settings', {}, { account: 'premium' }],
   ['settings-theme', 'settings-theme', {}, { account: 'free' }],
@@ -48,12 +52,13 @@ export const SHOTS = [
   ['age', 'age', {}, { account: 'free' }],
   ['age-confirm', 'age', { confirm: true }, { account: 'free' }],
   ['handle', 'handle', { name: 'tidal_fox' }, { account: 'free', age: 'adult' }],
+  ['handle-vr', 'handle', { name: 'tidal_fox', vr: true }, { account: 'free', age: 'adult' }],
   ['upgrade-flat', 'upgrade', {}, { account: 'free' }],
   ['upgrade-vr', 'upgrade', { vr: true }, { account: 'free' }],
   ['upgrade-link', 'upgrade', { vr: true, link: true }, { account: 'free' }],
-  ['friends-feed', 'friends', { sec: 'feed' }, { account: 'premium' }],
+  ['friends-activity', 'friends', { sec: 'activity' }, { account: 'premium' }],
+  ['friends-you', 'friends', { sec: 'you' }, { account: 'premium' }],
   ['friends-add-keypad', 'friends', { sec: 'add', code: 'K7Q' }, { account: 'premium' }],
-  ['friends-week', 'friends', { sec: 'week' }, { account: 'premium' }],
   ['invite', 'invite', {}, { account: 'premium' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
@@ -74,9 +79,9 @@ async function open(xr) {
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
 async function show(page, [, screen, params, patch, js]) {
   await page.evaluate(([screen, params, patch, js]) => {
-    const ml = window.__ml; Object.assign(ml.state, patch); ml.state.chrome.rebuild(); ml.nav.history = [];
-    if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params, { push: false }); else if (screen === 'pause') ml.nav.go('pause', {}, { push: false }); }
-    else ml.nav.go(screen, params, { push: false });
+    const ml = window.__ml; Object.assign(ml.state, patch); ml.state.chrome.rebuild(); 
+    if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', {}); }
+    else ml.nav.go(screen, params);
   }, [screen, params, patch, js ?? null]);
   await page.waitForTimeout(400);
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
@@ -94,6 +99,9 @@ let n = 0;
 for (const s of SHOTS) {
   const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
+  // text-overflow check (kit.js T): every label on this screen fits its part
+  const over = await flat.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
+  if (over.length) errors.push(`text overflow on ${s[0]}: ${JSON.stringify(over.slice(0, 6))}`);
   const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
   await show(vr, s);
   const vp = join(out, `${id}-vr.png`);

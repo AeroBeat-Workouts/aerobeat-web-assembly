@@ -4,7 +4,9 @@
 // (rounded square, white rim, arrow) in the theme's two note colours on the theme's playfield
 // colour, scrolling toward the athlete. The gameplay panel follows the athlete-score Lead's HUD
 // proposal with Derrick's review decisions: lower left, no "song # of #" header, song score and
-// combo top right, 5 level dots, Pause/Calibrate/Volume plus Fullscreen (flat) or Recenter/Exit VR.
+// combo top right, 5 level dots. Derrick's menu review (2026-12-02): one large "Pause workout"
+// button under the panel (everything else lives in the pause panel), "Exit workout" instead of
+// "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from './kit.js';
 import { state, signedIn, FRIENDS } from './data.js';
 import { cover } from './data.js';
@@ -16,7 +18,10 @@ const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
 const run = {
   playlist: null, mode: 'flow', song: 0, t: 0, playing: false, paused: false, score: 0, combo: 1, level: 3,
   skipped: false, rewound: false, played: 0, world: null, notes: [], volume: { music: 8, sfx: 6 },
+  statsOption: 'A',      // between songs: which stats option the mockup shows (A Workout, B Streak & score, C Effort)
+  between: null,         // between songs: { left (s), paused, last: { sec, moves, level } } while on the 'between' screen
 };
+const EXIT_CONFIRM = { title: 'Exit this workout?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Exit' };
 
 function noteCanvas(color, dir, boxing) {
   return makeCanvas(128, 128, (g) => {
@@ -131,8 +136,8 @@ function songRows(g, W, y0, songs, cur, progress, { rows = 4, big = true } = {})
   return y;
 }
 
-function buildPlaying({ kit, nav, menu }) {
-  const p = run.playlist, vr = menu.xr.active;
+function buildPlaying({ kit, nav }) {
+  const p = run.playlist;
   const parts = [];
   const H = 380;
   const panel = kit.add({ kind: 'panel', x: PANEL.x, y: PANEL.y, w: PANEL.w, h: H, depth: 1.6, name: 'hud-panel', fade: 0.55, glance: true, draw: (g, W) => {
@@ -143,13 +148,10 @@ function buildPlaying({ kit, nav, menu }) {
     songRows(g, W, 84, p.songs, run.song, songProgress());
   } });
   parts.push(panel);
-  // buttons under the panel: Pause, Calibrate, Volume + Fullscreen (flat) or Recenter, Exit VR (VR)
-  const btns = [['pause', 'Pause', () => pause(nav)], ['calibrate', 'Calibrate', () => { pause(nav); nav.go('tpose', { then: 'back' }); }], ['volume', 'Volume', () => pause(nav, 'volume')]];
-  if (vr) btns.push(['recenter', 'Recenter', () => {}], ['exitvr', 'Exit VR', () => menu.xr.exit().catch(() => {})]);
-  else btns.push(['fullscreen', 'Fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})]);
-  const bw = PANEL.w / btns.length;
-  btns.forEach(([icon, label, on], i) => parts.push(kit.add({ kind: 'bubble', x: PANEL.x - PANEL.w / 2 + bw * (i + 0.5), y: PANEL.y + H / 2 + 62, w: 84, depth: 1.55, icon, name: 'hud-' + icon, fade: 0.6, glance: true,
-    draw: (g, W) => { glyph(g, icon, W / 2, W / 2 - 6, W * 0.16); T(g, label, W / 2, W * 0.8, { size: W * 0.13, align: 'center', max: W * 0.8 }); }, onSelect: on })));
+  // one large button under the panel: Pause workout (Calibrate, volume, Fullscreen/Recenter/Exit VR
+  // and Exit workout are all in the pause panel)
+  parts.push(kit.add({ kind: 'pill', x: PANEL.x, y: PANEL.y + H / 2 + 62, w: PANEL.w, h: 74, depth: 1.55, icon: 'pause', label: 'Pause workout', size: 26,
+    name: 'hud-pause', fade: 0.6, glance: true, onSelect: () => pause(nav) }));
   // the panel redraws as the song plays
   run.redraw = () => panel.alive && panel.redraw();
   // glance: semi-transparent until the pointer is over it (VR: near-transparent until looked at)
@@ -166,13 +168,13 @@ function buildPaused({ kit, nav, menu, params }) {
   const parts = [];
   const W = 720, H = 640, x = 560, y = 470;
   parts.push(kit.add({ kind: 'panel', x, y, w: W, h: H, depth: 1.6, name: 'pause-panel', draw: (g) => {
-    T(g, p.name, 30, 46, { size: 28, max: 380 }); sunPill(g, 'Paused', 30 + Math.min(380, g.measureText(p.name).width * 1.3) + 16, 20, 15);
+    const nameW = T(g, p.name, 30, 46, { size: 28, max: 380 }); sunPill(g, 'Paused', 30 + nameW + 14, 22, 15);
     T(g, run.score.toLocaleString('en-US'), W - 30, 44, { size: 26, align: 'right' });
     hairline(g, 26, 70, W - 52);
     T(g, 'Jump to a song', 30, 102, { size: 16, weight: 400, color: SOFT });
     // song rows are drawn by the row targets below; here the timeline for the current song
     const s = p.songs[run.song], ty = 470, tx = 40, tw = W - 80;
-    T(g, s.title, 30, ty - 40, { size: 20 });
+    T(g, s.title, 30, ty - 40, { size: 20, max: W - 220 });
     T(g, `${fmt(run.t)} / ${s.length}`, W - 30, ty - 40, { size: 16, weight: 400, align: 'right' });
     rr(g, tx, ty, tw, 14, 7); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
     rr(g, tx + 1.5, ty + 1.5, Math.max(4, tw * songProgress()), 11, 5.5); g.fillStyle = C.sun; g.fill();
@@ -185,7 +187,7 @@ function buildPaused({ kit, nav, menu, params }) {
   for (let i = start; i < Math.min(songs.length, start + 5); i++) {
     const s = songs[i];
     parts.push(kit.add({ kind: 'pill', x: x, y: y - H / 2 + 140 + (i - start) * 54, w: W - 70, h: 46, depth: 1.56, name: 'jump-' + i, accent: i === run.song,
-      onSelect: () => { if (i !== run.song) nav.go('confirm', { title: `Jump to “${s.title}”?`, body: 'The song you skip is not counted, and this run is marked partial.', yes: 'Jump', onYes: () => { run.song = i; run.t = 0; run.skipped = true; nav.go('pause'); } }); },
+      onSelect: () => { if (i !== run.song) nav.go('confirm', { title: `Jump to “${s.title}”?`, body: 'The song you skip is not counted, and this run is marked partial.', yes: 'Jump', onYes: () => { run.song = i; run.t = 0; run.skipped = true; nav.go('pause', {}, {}); }, onNo: () => nav.go('pause', {}, {}) }); },
       draw: (g, Wd, Hd) => {
         T(g, String(i + 1), 26, Hd / 2 + 6, { size: 15, color: SOFT, align: 'center' });
         coverDisc(g, cover(s.cover), 62, Hd / 2, 15);
@@ -193,22 +195,107 @@ function buildPaused({ kit, nav, menu, params }) {
       } }));
   }
   // timeline scrub: three seek points and rewind 10 s
-  parts.push(kit.add({ kind: 'pill', x: x - 260, y: y + 175, w: 140, h: 50, icon: 'rewind', label: '10 s', size: 18, name: 'rewind', onSelect: () => { run.t = Math.max(0, run.t - 10); run.rewound = true; nav.go('pause', {}, { push: false }); } }));
+  parts.push(kit.add({ kind: 'pill', x: x - 260, y: y + 175, w: 140, h: 50, icon: 'rewind', label: '10 s', size: 18, name: 'rewind', onSelect: () => { run.t = Math.max(0, run.t - 10); run.rewound = true; nav.go('pause', {}, {}); } }));
   [0.25, 0.5, 0.75].forEach((k, i) => parts.push(kit.add({ kind: 'pill', x: x - 90 + i * 130, y: y + 175, w: 110, h: 50, label: `${Math.round(k * 100)}%`, size: 17, name: 'seek-' + Math.round(k * 100),
-    onSelect: () => { const s = p.songs[run.song]; if (s.sec * k < run.t) run.rewound = true; else run.skipped = true; run.t = s.sec * k; nav.go('pause', {}, { push: false }); } })));
+    onSelect: () => { const s = p.songs[run.song]; if (s.sec * k < run.t) run.rewound = true; else run.skipped = true; run.t = s.sec * k; nav.go('pause', {}, {}); } })));
   // volumes: minus / plus
   for (const [key, vx] of [['music', 150], ['sfx', 500]]) {
     parts.push(kit.add({ kind: 'pill', x: x - W / 2 + vx + 140, y: y + 270, w: 150, h: 46, depth: 1.56, name: 'vol-' + key, draw: (g, Wd, Hd) => {
       for (let k = 0; k < 10; k++) { rr(g, 14 + k * 12.5, Hd / 2 - 8, 9, 16, 3); g.fillStyle = k < run.volume[key] ? C.lagoon : 'rgba(11,69,102,0.15)'; g.fill(); }
-    }, onSelect: () => { run.volume[key] = (run.volume[key] + 2) % 12; nav.go('pause', {}, { push: false }); } }));
+    }, onSelect: () => { run.volume[key] = (run.volume[key] + 2) % 12; nav.go('pause', {}, {}); } }));
   }
-  // the right column: Resume (accent), Restart song, Calibrate, Quit playlist; Fullscreen (flat) or Recenter + Exit VR (VR)
-  const col = [['resume', 'Resume', () => { run.paused = false; nav.go('play', {}, { push: false }); }, true],
-    ['restart', 'Restart song', () => { run.t = 0; run.paused = false; nav.go('play', {}, { push: false }); }],
-    ['calibrate', 'Calibrate', () => nav.go('tpose', { then: 'back' })],
+  // the right column: Resume (accent), Restart song, Calibrate, Fullscreen (flat) or Recenter + Exit VR (VR), Exit workout
+  const col = [['resume', 'Resume', () => { run.paused = false; nav.go('play', {}, {}); }, true],
+    ['restart', 'Restart song', () => { run.t = 0; run.paused = false; nav.go('play', {}, {}); }],
+    ['calibrate', 'Calibrate', () => nav.go('tpose', { then: 'pause' })],
     ...(vr ? [['recenter', 'Recenter', () => {}], ['exitvr', 'Exit VR', () => menu.xr.exit().catch(() => {})]] : [['fullscreen', 'Fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})]]),
-    ['quit', 'Quit playlist', () => nav.go('confirm', { title: 'Quit this playlist?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Quit', onYes: () => finish(nav, true) })]];
+    ['quit', 'Exit workout', () => nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => finish(nav, true), onNo: () => nav.go('pause', {}, {}) })]];
   col.forEach(([icon, label, on, accent], i) => parts.push(kit.add({ kind: 'pill', x: 1150, y: 230 + i * 92, w: 300, h: 70, icon, label, accent, size: 22, name: 'pause-' + icon, onSelect: on })));
+  return parts;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Between songs: Up next, playlist progress, the finished song's stats (3 mock options) and a
+// 10-second countdown that starts the next song at 0. Pause holds the countdown.
+// ---------------------------------------------------------------------------------------------
+const BETWEEN_S = 10;
+const STATS = {
+  A: { name: 'Workout', rows: (b) => {
+    const mins = Math.round(run.playlist.songs.slice(0, run.song).reduce((a, s) => a + s.sec, 0) / 60);
+    return [['Minutes so far', String(mins)], [run.mode === 'boxing' ? 'Punches this song' : 'Swings this song', String(b.last.moves)], ['Calories (estimate)', String(Math.round(mins * 8.5))]];
+  } },
+  B: { name: 'Streak & score', rows: () => {
+    const mins = Math.round(run.playlist.songs.slice(0, run.song).reduce((a, s) => a + s.sec, 0) / 60);
+    return [['Day streak', `${state.streak + 1} days`], ['Athlete score so far', signedIn() ? '+4' : 'Sign in'], ['Minutes', String(mins)]];
+  } },
+  C: { name: 'Effort', rows: (b) => [['Level reached', null], ['Moves this song', String(b.last.moves)], ['Active time', fmt(Math.round(b.last.sec * 0.92))]] },
+};
+/** Ends the current song and opens the interstitial (or Results after the last song). */
+function songDone(nav) {
+  const s = run.playlist.songs[run.song];
+  run.between = { left: BETWEEN_S, paused: false, last: { sec: s.sec, moves: Math.round(s.sec * (run.mode === 'boxing' ? 1.1 : 0.9)), level: run.level } };
+  run.t = 0; run.song++; run.level = Math.min(5, run.level + (run.song % 2));
+  if (run.song >= run.playlist.songs.length) { run.song = run.playlist.songs.length - 1; run.between = null; finish(nav); return; }
+  nav.go('between', {}, {});
+}
+function startNext(nav) { run.between = null; run.paused = false; nav.go('play', {}, {}); }
+
+function buildBetween({ kit, nav }) {
+  const p = run.playlist, b = run.between, next = p.songs[run.song];
+  const parts = [];
+  const W = 720, H = 460, x = 800, y = 430;
+  const panel = kit.add({ kind: 'panel', x, y, w: W, h: H, depth: 1.6, name: 'between-panel', draw: (g) => {
+    // up next
+    T(g, 'Up next', 32, 46, { size: 18, weight: 400, color: SOFT });
+    coverDisc(g, cover(next.cover), 70, 100, 36);
+    T(g, next.title, 124, 94, { size: 28, max: 330 });
+    T(g, `${next.artist} · ${next.length}`, 124, 122, { size: 17, weight: 400, max: 330 });
+    // countdown: a big number on a sun pill, with a band of sunlight round it
+    const cx = W - 104, cy = 96, r = 64, k = b.left / BETWEEN_S;
+    g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = b.paused ? '#EEF2F4' : C.sun; g.fill();
+    g.lineWidth = 8; g.strokeStyle = 'rgba(11,69,102,0.12)'; g.beginPath(); g.arc(cx, cy, r - 4, 0, 7); g.stroke();
+    g.strokeStyle = C.lagoon; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke(); g.lineCap = 'butt';
+    T(g, String(Math.ceil(b.left)), cx, cy + 22, { size: 60, align: 'center', max: r * 1.6 });
+    T(g, b.paused ? 'Paused' : 'Starts in', cx, cy + r + 24, { size: 15, weight: 400, align: 'center', color: SOFT, max: 2 * r + 30 });
+    // playlist progress: song N of M and a dot per song
+    hairline(g, 26, 196, W - 52);
+    T(g, `Song ${run.song + 1} of ${p.songs.length}`, 32, 232, { size: 20 });
+    T(g, p.name, W - 32, 232, { size: 16, weight: 400, align: 'right', color: SOFT, max: 300 });
+    const n = p.songs.length, dx = Math.min(30, (W - 80) / Math.max(1, n - 1));
+    for (let i = 0; i < n; i++) {
+      g.beginPath(); g.arc(40 + i * dx, 256, i === run.song ? 8 : 6, 0, 7);
+      g.fillStyle = i < run.song ? C.lagoon : i === run.song ? C.sun : 'rgba(11,69,102,0.12)'; g.fill();
+      if (i === run.song) { g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke(); }
+    }
+    // stats for the song just finished: the chosen mock option
+    hairline(g, 26, 284, W - 52);
+    const opt = STATS[run.statsOption];
+    T(g, `Last song: ${p.songs[run.song - 1].title}`, 32, 316, { size: 17, max: W - 310 });
+    T(g, `Stats option ${run.statsOption} · ${opt.name}`, W - 32, 316, { size: 14, weight: 400, align: 'right', color: SOFT, max: 240 });
+    opt.rows(b).forEach(([k, v], i) => {
+      const cx2 = 32 + i * ((W - 64) / 3);
+      T(g, k, cx2, 352, { size: 15, weight: 400, color: SOFT, max: (W - 64) / 3 - 16 });
+      if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(cx2 + 10 + d * 26, 386, 9, 0, 7); if (d < b.last.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
+      else T(g, v, cx2, 398, { size: 34, max: (W - 64) / 3 - 16 });
+    });
+    T(g, 'Workout numbers only: no hits or misses here.', 32, H - 24, { size: 14, weight: 400, color: SOFT, max: W - 64 });
+  } });
+  parts.push(panel);
+  // Pause/Resume (holds the countdown), Start now (accent), Exit workout (confirm → Results)
+  const by = y + H / 2 + 60;
+  const pauseBtn = kit.add({ kind: 'pill', x: x - 250, y: by, w: 220, h: 70, icon: b.paused ? 'resume' : 'pause', label: b.paused ? 'Resume' : 'Pause', size: 22, name: 'between-pause',
+    onSelect: (it) => { b.paused = !b.paused; it.set({ icon: b.paused ? 'resume' : 'pause', label: b.paused ? 'Resume' : 'Pause' }); panel.redraw(); } });
+  parts.push(pauseBtn);
+  parts.push(kit.add({ kind: 'pill', x, y: by, w: 240, h: 70, icon: 'play', label: 'Start now', accent: true, size: 22, name: 'between-next', onSelect: () => startNext(nav) }));
+  parts.push(kit.add({ kind: 'pill', x: x + 260, y: by, w: 240, h: 70, icon: 'quit', label: 'Exit workout', size: 22, name: 'between-exit',
+    onSelect: () => { const was = b.paused; b.paused = true;
+      nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: () => { b.paused = was; nav.go('between', {}, {}); } }); } }));
+  // a mock control: flip between the three stats options
+  parts.push(kit.add({ kind: 'pill', x: 1400, y: 960, w: 300, h: 44, depth: 1.9, name: 'mock-stats-option', size: 15, noMat: true,
+    draw: (g, Wd, Hd) => { rr(g, 2, 2, Wd - 4, Hd - 4, Hd / 2); g.fillStyle = '#E4ECF1'; g.fill(); g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); g.setLineDash([]);
+      T(g, `Mock · stats option ${run.statsOption}`, Wd / 2, Hd / 2 + 6, { size: 15, align: 'center', color: SOFT, max: Wd - 24 }); },
+    onSelect: (it) => { run.statsOption = { A: 'B', B: 'C', C: 'A' }[run.statsOption]; it.redraw(); panel.redraw(); } }));
+  run.redrawBetween = () => panel.alive && panel.redraw();
   return parts;
 }
 
@@ -219,7 +306,7 @@ function buildConfirm({ kit, nav, params }) {
       T(g, params.title, W / 2, 70, { size: 28, align: 'center', max: W - 40 });
       wrapLines(g, params.body, W - 80, { size: 19 }).forEach((l, i) => T(g, l, W / 2, 116 + i * 26, { size: 19, weight: 400, align: 'center' }));
     } }),
-    kit.add({ kind: 'pill', x: 680, y: 610, w: 220, h: 64, label: 'Cancel', depth: 1.45, name: 'confirm-no', onSelect: () => nav.back() }),
+    kit.add({ kind: 'pill', x: 680, y: 610, w: 220, h: 64, label: 'Cancel', depth: 1.45, name: 'confirm-no', onSelect: () => (params.onNo ? params.onNo() : nav.back()) }),
     kit.add({ kind: 'pill', x: 920, y: 610, w: 220, h: 64, label: params.yes ?? 'Yes', accent: true, depth: 1.45, name: 'confirm-yes', onSelect: () => params.onYes() }),
   ];
 }
@@ -257,7 +344,7 @@ function buildResults({ kit, nav, params }) {
     T(g, p.community, 30, 456, { size: 18, max: W - 60 });
   } }));
   parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Home', icon: 'back', name: 'results-home', onSelect: () => { run.world.root.enabled = false; nav.home(); } }));
-  parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play again', icon: 'play', accent: true, name: 'play-again', onSelect: () => { gameplay.start(p, run.mode); nav.go('play', {}, { push: false }); } }));
+  parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play again', icon: 'play', accent: true, name: 'play-again', onSelect: () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); } }));
   return parts;
 }
 
@@ -268,10 +355,12 @@ export const gameplay = {
   },
   screens: {
     play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishMock(a)]; }, strip: false, transient: true,
-      onXr: ({ nav }) => nav.go('play', {}, { push: false }) },
-    pause: { build: (a) => { run.paused = true; return buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, { push: false }) },
-    confirm: { build: buildConfirm, strip: false },
-    results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); } },
+      onXr: ({ nav }) => nav.go('play', {}, {}) },
+    pause: { build: (a) => { run.paused = true; return buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, {}) },
+    between: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = true; return buildBetween(a); }, strip: false, transient: true,
+      onXr: ({ nav }) => nav.go('between', {}, {}) },
+    confirm: { build: buildConfirm, strip: false, back: (p) => (p.backTo ?? ['home', {}]) },
+    results: { build: (a) => { run.world && (run.world.root.enabled = false); return buildResults(a); }, back: () => ['home', {}] },
   },
   /** Called every frame by main.js: the song clock, score, notes, panel redraws, glance fade. */
   tick(kit, nav, dt) {
@@ -280,7 +369,7 @@ export const gameplay = {
       run.t += dt * (window.__mlFast ?? 1);
       run.score += Math.round(dt * 900 * (window.__mlFast ?? 1)); run.combo = 1 + Math.floor((run.t % 20) / 5);
       const s = run.playlist.songs[run.song];
-      if (run.t >= s.sec) { run.t = 0; run.song++; run.level = Math.min(5, run.level + (run.song % 2)); if (run.song >= run.playlist.songs.length) { run.song = run.playlist.songs.length - 1; finish(nav); return; } }
+      if (run.t >= s.sec) { songDone(nav); return; }
       run.redrawT = (run.redrawT ?? 0) - dt;
       if (run.redrawT <= 0) { run.redraw?.(); run.redrawT = 0.5; }
       // glance: the panel is semi-transparent until a pointer is over it
@@ -288,8 +377,28 @@ export const gameplay = {
       const fly = Boolean(window.__mlHudFocus);
       for (const it of run.glanceParts ?? []) it.fade = over || fly ? 1 : 0.5;
     }
+    // between songs: the countdown runs unless paused, then the next song starts
+    if (nav.current === 'between' && run.between && !run.between.paused) {
+      const before = Math.ceil(run.between.left);
+      run.between.left = Math.max(0, run.between.left - dt * (window.__mlFast ?? 1));
+      if (Math.ceil(run.between.left) !== before) run.redrawBetween?.();
+      if (run.between.left <= 0) { startNext(nav); return; }
+    }
     placeNotes(kit, dt);
   },
+};
+/**
+ * Probe hook (shots, E2E): puts the current run in the between-songs state after song 1 (starts a
+ * Morning-Mix-like run first if none is running). `opts.paused` holds the countdown; `opts.option`
+ * picks stats option A, B or C.
+ */
+window.__mlBetween = (opts = {}) => {
+  const ml = window.__ml;
+  if (!run.playlist) { const id = 'daily'; window.__mlStart?.(id, true); }
+  if (opts.option) run.statsOption = opts.option;
+  run.song = 0; run.t = run.playlist.songs[0].sec; run.score = Math.max(run.score, 9200); run.playing = true; run.paused = false;
+  songDone(ml.nav);
+  if (opts.paused && run.between) { run.between.paused = true; ml.nav.go('between', {}, {}); }
 };
 function finishMock({ kit, nav }) {
   return kit.add({ kind: 'pill', x: 1420, y: 960, w: 250, h: 44, depth: 1.9, name: 'mock-finish', size: 15, noMat: true,

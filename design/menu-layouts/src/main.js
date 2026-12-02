@@ -37,27 +37,29 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // ---------------------------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------------------------
+// No history: each screen names its own back target (`back(params, state) => [id, params]`),
+// so Back always goes to the same place however the athlete arrived.
 const nav = {
-  current: null, params: {}, history: [],
+  current: null, params: {},
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
-  go(id, params = {}, { push = true } = {}) {
+  go(id, params = {}) {
     if (!screens[id]) { console.warn('no screen', id); return false; }
-    if (push && nav.current && nav.current !== id && !screens[nav.current].transient) nav.history.push({ id: nav.current, params: nav.params });
     kit.clear();
     nav.current = id; nav.params = params;
     const built = screens[id].build({ kit, nav, ctx, menu, state, params, pc }) ?? [];
     kit.reveal(built, { delay: 0.3 });
-    const strip = screens[id].strip !== false;
-    chrome.sync(strip);
+    chrome.sync(screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
     document.body.dataset.screen = id;
     return true;
   },
-  back() { const h = nav.history.pop(); if (h) nav.go(h.id, h.params, { push: false }); else nav.go('home', {}, { push: false }); },
-  /** Re-renders the current screen in place (after a state change). */
-  refresh() { if (nav.current) nav.go(nav.current, nav.params, { push: false }); },
-  home() { nav.history = []; nav.go('home', {}, { push: false }); },
+  /** The screen's own back target (default home). */
+  backTarget() { return screens[nav.current]?.back?.(nav.params, state) ?? ['home', {}]; },
+  back() { const [id, params] = nav.backTarget(); nav.go(id, params ?? {}); },
+  /** Re-renders the current screen (only for changes that alter the layout). */
+  refresh() { if (nav.current) nav.go(nav.current, nav.params); },
+  home() { nav.go('home', {}); },
 };
 window.__screenLog = [];
 
@@ -81,7 +83,7 @@ const chrome = (() => {
       name: s.name, keep: true, onSelect: s.on }));
     // the account chip: always the same corner
     const guest = state.account === 'guest';
-    parts.push(kit.add({ kind: 'pill', x: 1400, y: 66, w: 300, h: guest ? 78 : 70, depth: 1.75, name: 'account-chip', keep: true, accent: guest,
+    parts.push(kit.add({ kind: 'pill', x: 1390, y: 66, w: 320, h: guest ? 78 : 70, depth: 1.75, name: 'account-chip', keep: true, accent: guest,
       onSelect: () => nav.go(state.account === 'guest' ? 'signin' : 'account'),
       draw: (g, W, H) => {
         if (guest) {
@@ -91,7 +93,7 @@ const chrome = (() => {
         } else {
           g.beginPath(); g.arc(38, H / 2, 22, 0, 7); g.fillStyle = '#2EC9CF'; g.fill();
           kitT(g, state.handle[0].toUpperCase(), 38, H / 2 + 8, { size: 22, align: 'center', color: '#fff' });
-          kitT(g, state.handle, 72, H / 2 - 3, { size: 20, max: 150 });
+          kitT(g, state.handle.split('#')[0], 72, H / 2 - 3, { size: 20, max: W - 150 });
           kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 72, H / 2 + 19, { size: 14, weight: 400, color: '#4E7A93' });
           g.beginPath(); g.arc(W - 40, H / 2, 25, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
           kitT(g, String(state.score), W - 40, H / 2 + 8, { size: 22, align: 'center' });
@@ -146,6 +148,6 @@ window.__ml = {
 /** Starts a run on a playlist without navigating (shots); `paused` freezes it at 40% of song 2. */
 window.__mlStart = (id, paused = false) => {
   const p = playlistById(id); gameplay.start(p, 'flow'); gameplay.run.song = 1; gameplay.run.t = p.songs[1].sec * 0.4; gameplay.run.score = 18420; gameplay.run.combo = 3;
-  if (!paused) nav.go('play', { id }, { push: false }); else { gameplay.run.paused = true; nav.go('play', { id }, { push: false }); }
+  if (!paused) nav.go('play', { id }); else { gameplay.run.paused = true; nav.go('play', { id }); }
 };
 window.__mlReady = true;
