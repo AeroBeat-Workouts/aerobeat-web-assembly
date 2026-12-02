@@ -841,7 +841,14 @@ async function auth(J) {
   await press(J, `bubble-${signInIndex + 1}`).catch(() => {});
   await until(J.page, () => location.hostname.endsWith('amazoncognito.com'), null, 15000);
   const q = hosted ? new URL(hosted) : null;
-  must(`${J.j} 6 "Sign in" opens the Cognito hosted page (client_id, redirect_uri this page, PKCE S256)`, Boolean(q) && q.pathname === '/oauth2/authorize' && q.hostname === 'aerobeat-workouts.auth.us-east-1.amazoncognito.com' && q.searchParams.get('client_id') === '5muqonff85cduklpdd0941qftn' && q.searchParams.get('redirect_uri') === url && q.searchParams.get('response_type') === 'code' && q.searchParams.get('code_challenge_method') === 'S256', q ? JSON.stringify({ host: q.hostname, path: q.pathname, client_id: q.searchParams.get('client_id'), redirect_uri: q.searchParams.get('redirect_uri'), response_type: q.searchParams.get('response_type'), method: q.searchParams.get('code_challenge_method') }) : 'no navigation');
+  // Registered pages (/review/integration/, localhost) return to themselves; any other page (release
+  // paths) goes through the shared /auth/callback forwarder with this page's path in `state`.
+  const REGISTERED = ['https://www.aerobeat-workouts.com/review/integration/', 'http://localhost:5173/review/integration/'];   // = auth.js REGISTERED_AUTH_PAGES
+  const pageUrl = new URL(url); const registered = REGISTERED.includes(pageUrl.origin + pageUrl.pathname);
+  const st = q?.searchParams.get('state') ?? ''; const dot = st.indexOf('.');
+  let returnPath = null; try { returnPath = dot > 0 ? Buffer.from(st.slice(dot + 1), 'base64url').toString('utf8') : null; } catch { returnPath = null; }
+  const redirectOk = registered ? q?.searchParams.get('redirect_uri') === url : q?.searchParams.get('redirect_uri') === 'https://www.aerobeat-workouts.com/auth/callback' && returnPath === pageUrl.pathname + pageUrl.search;
+  must(`${J.j} 6 "Sign in" opens the Cognito hosted page (client_id, PKCE S256; redirect_uri this page when registered, else /auth/callback with this page in state)`, Boolean(q) && q.pathname === '/oauth2/authorize' && q.hostname === 'aerobeat-workouts.auth.us-east-1.amazoncognito.com' && q.searchParams.get('client_id') === '5muqonff85cduklpdd0941qftn' && redirectOk && q.searchParams.get('response_type') === 'code' && q.searchParams.get('code_challenge_method') === 'S256', q ? JSON.stringify({ registered, host: q.hostname, path: q.pathname, client_id: q.searchParams.get('client_id'), redirect_uri: q.searchParams.get('redirect_uri'), returnPath, response_type: q.searchParams.get('response_type'), method: q.searchParams.get('code_challenge_method') }) : 'no navigation');
   await J.page.unroute(/amazoncognito\.com\//u);
   // Finishing sign-in POSTs the code to the Cognito token endpoint (fetch): the page's CSP connect-src
   // must allow that origin (the published /review/ header is CloudFront's, owned by the bsgen Lead).
