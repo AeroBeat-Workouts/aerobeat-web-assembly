@@ -617,7 +617,39 @@ service-only and can run while the menu UI is built.
 - It needs a curated bonus playlist per challenge, from the curator Lead.
 - Effort is about 1.5 days once slice 1 is live. It needs its own approval.
 
-## 13. Decisions, round 3 (Derrick, 2026-12-01)
+## 12a. Plan vs code reconciliation (2026-12-01, after the docs gardener's review)
+
+**Fixed in code:** bsgen `d4cb319`, web-api client, website, live E2E 66/66.
+- **Activity v3.** `playlist_play` accepts `partial`. The game sends one `playlist_play` at
+  the start and a second at the finish, with `completed: true`, `partial` and the total
+  `score.points`. Only a finished, non-partial play sets a best, which now works through the
+  real route.
+- **Teen email:** friend requests only. Teens can't turn on other email.
+- **SMS:**
+  - An alert goes by SMS *instead of* email.
+  - Over the cap, it falls back to email when that email is on.
+  - Consent proof gets a 5-year expiry at opt-out.
+  - The time zone comes from the browser, with no New York default. SMS start requires it.
+- **Self-service delete:** `DELETE /v1/friends/me` removes all friends data, both sides. Only
+  the age band stays, so a teen can't re-answer as an adult.
+- **Privacy policy published**, effective 2026-12-02. It covers Friends, age, teen limits,
+  invites and free months, and email/SMS. The old "never show one person's activity" line
+  is replaced.
+
+**Code is right; plan wording updated:**
+- **Five reactions** (Derrick, round 3).
+- **Two-sided referral:** the inviter's credit comes about 60 days after the friend
+  subscribes.
+- **Monthly referral cap:** the 4th waits until next month, not refused.
+- **Weekly window** uses the game's 05:00 UTC day boundary.
+- **`age_required`** covers only Friends and notification routes. Other features don't need
+  an age.
+- **Handle** is set in the step after age. The game shows it as required, so Friends shows
+  no handle until one is chosen.
+- **Routes:** `GET /v1/friends` is the list, `/v1/friends/view` the summaries. The feed
+  returns the newest 50.
+
+ (Derrick, 2026-12-01)
 
 1. **Health sync:** deferred. No Google Health beta, and no iOS app plan for now.
 2. **SMS:** approved. A toll-free number with a cap of 3 texts a week. Derrick registers
