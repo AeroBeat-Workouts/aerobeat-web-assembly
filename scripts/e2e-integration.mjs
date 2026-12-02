@@ -1235,7 +1235,8 @@ async function friendsPrivacy(J) {
   };
   const backHome = async () => {
     await pressKit(J, 'friends-back'); await waitScreen(J, 'privacy');
-    for (const screen of ['settings', 'more', 'home']) { await press(J, 'back'); await waitScreen(J, screen); }
+    await press(J, 'back');
+    must(`${J.j} ordinary menu Back returns Home`, await waitScreen(J, 'home'));
   };
   const settled = () => until(J.page, () => !(/** @type {any} */ (window)).__integration.friends.state.privacySaving, null, 15000);
   await openPage(J);
