@@ -29,7 +29,7 @@ import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveT
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { createKitHost } from "./kit/adapter.js";
-import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays } from "./friends-screens.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -534,7 +534,14 @@ async function applyAthlete() {
   await applyHomeTheme();
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
-  if (auth.athlete?.ageRequired && menu && !menu.destroyed) await showAgePlace();
+  if (auth.athlete && menu && !menu.destroyed) {
+    if (auth.athlete.ageRequired) await showAgePlace();
+    else {
+      const profile = await auth.api.friends.me();
+      if (!profile?.handle) await showHandlePlace();
+      else await checkRightsSetup();
+    }
+  }
   return state.athleteTier;
 }
 
@@ -570,7 +577,42 @@ async function openFriends() {
 // First sign-in: age (once) and handle (friends plan §2; places until the glass kit lands)
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, page: "year" };
+const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, page: "year", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+
+/** @param {boolean} [goHome] */
+async function checkRightsSetup(goHome = false) {
+  try {
+    const { body: music, status } = await auth.api.request("/v1/music");
+    if (status !== 200 || !music) throw new Error("Music account unavailable");
+    if (!auth.athlete) return;
+    setup.rightsAcceptedAt = music.rightsAcceptedAt ?? null;
+    if (!setup.rightsAcceptedAt) {
+      setup.rightsChecked = false; setup.rightsError = "";
+      showRightsSetup();
+    } else if (goHome) await menu.goTo({ id: "home" });
+  } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
+}
+function showRightsSetup() {
+  setup.rightsOpen = true;
+  overlays?.reset();
+  kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => rightsScreen(a, { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
+    toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
+    save: () => { void saveRightsSetup(); },
+  }));
+}
+async function saveRightsSetup() {
+  if (!setup.rightsChecked || setup.rightsSaving) return;
+  setup.rightsSaving = true; setup.rightsError = ""; showRightsSetup();
+  try {
+    const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
+    if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
+    setup.rightsAcceptedAt = result.rightsAcceptedAt;
+    setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
+    await menu.goTo({ id: "home" });
+  } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
+  finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
+}
 async function showAgePlace() {
   const v = ageView(setup);
   await menu.setPlace("age", setup.confirming
@@ -607,7 +649,7 @@ async function showHandlePlace() {
 }
 /** @param {string} handle */
 async function chooseHandle(handle) {
-  try { const me = await auth.api.friends.update({ handle }); say(`You're ${me.handle}`, 4000); void menu.goTo({ id: "home" }); }
+  try { const me = await auth.api.friends.update({ handle }); say(`You're ${me.handle}`, 4000); await checkRightsSetup(true); }
   catch (error) { say(`That handle isn't available (${message(error)}).`); await showHandlePlace(); }
 }
 

@@ -8,6 +8,25 @@ import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
 
+/** Account attestation, separate from the per-upload attestation.
+ * @param {{kit: any}} a
+ * @param {{checked: boolean, saving: boolean, error: string}} state
+ * @param {{toggle: () => void, save: () => void}} actions
+ */
+export function rightsScreen({ kit }, state, actions) {
+  return [
+    heading(kit, 800, 160, "Music rights", "One last account step"),
+    kit.add({ kind: "panel", x: 800, y: 430, w: 1120, h: 190, name: "rights-checkbox", onSelect: state.saving ? undefined : actions.toggle,
+      draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+        g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(30, 59, 40, 40);
+        if (state.checked) { g.beginPath(); g.moveTo(38, 79); g.lineTo(47, 89); g.lineTo(63, 68); g.stroke(); }
+        T(g, "I have the rights to upload the music I add", 94, 87, { size: 28 });
+        T(g, state.error || "Required. Confirm only if this is true for music you add.", 30, 150, { size: 20, weight: 400, color: SOFT });
+      } }),
+    kit.add({ kind: "pill", x: 800, y: 640, w: 320, h: 70, name: "rights-continue", label: state.saving ? "Saving…" : "Continue", disabled: !state.checked || state.saving, accent: state.checked, onSelect: actions.save }),
+  ];
+}
+
 /** @param {Record<string, any>} kit @param {number} x @param {number} y @param {string} text @param {string} [sub] */
 function heading(kit, x, y, text, sub) {
   return kit.add({ kind: "plate", x, y, w: 760, h: sub ? 110 : 70, depth: 1.9, noMat: true, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {

@@ -155,6 +155,8 @@ const STATES = {
   'friends-add': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Friends tab, Add friend: six code boxes (K7 typed), the paged 6-key keypad, Keys n/6, backspace, Send request (disabled until 6)' },
   'friends-home-card': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[170, 110, 400, 350], [930, 520, 420, 130]], what: 'Home, signed in: the Friends half-card between the recommendations and More (card text masked: per account; hero masked: the daily changes)' },
   'friends-preview-progress': { compare: 'loose', threshold: MENU_THRESHOLD, masks: [[0, 0, 1280, 450]], what: 'Playlist detail (today\'s API playlist): the Your progress block bottom centre between Back and Play with a friend\'s best (upper screen masked: the daily and its art change)' },
+  'friends-rights-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: exact rights statement, empty checkbox and disabled Continue' },
+  'friends-rights-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: explicit checked checkbox and enabled Continue before save' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
   'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
@@ -963,7 +965,27 @@ async function friendsSetup(J) {
   await shot(J, 'friends-handle');
   const pickName = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.screen && (/** @type {any} */ (window)).__places?.handle?.items?.[0]?.title);
   await press(J, 'bubble-1');
-  must(`${J.j} 4 back home after choosing a handle`, await waitScreen(J, 'home', null, 20000), JSON.stringify(await screenOf(J)));
+  must(`${J.j} 4 rights step follows handle, unchecked`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.rightsOpen && !s.rightsChecked; }, null, 20000));
+  await settle(J, 1500); await shot(J, 'friends-rights-unchecked');
+  let saves = 0;
+  const rightsRequest = (req) => { if (req.method() === 'PUT' && req.url().endsWith('/v1/me/rights')) saves++; };
+  J.page.on('request', rightsRequest);
+  await pressKit(J, 'rights-continue');
+  const before = await J.ev(async () => (await (/** @type {any} */ (window)).__integration.auth.api.request('/v1/music')).body.rightsAcceptedAt);
+  must(`${J.j} 4a unchecked Continue cannot accept`, saves === 0 && !before && await J.ev(() => (/** @type {any} */ (window)).__integration.setup.rightsOpen));
+  await pressKit(J, 'rights-checkbox');
+  must(`${J.j} 4b checkbox is explicitly checked`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.rightsChecked, null, 5000));
+  await settle(J, 1500); await shot(J, 'friends-rights-checked');
+  await pressKit(J, 'rights-continue');
+  must(`${J.j} 4c accepted rights returns home`, await waitScreen(J, 'home', null, 20000) && await until(J.page, () => !(/** @type {any} */ (window)).__integration.setup.rightsOpen, null, 10000));
+  const saved = await J.ev(async () => (await (/** @type {any} */ (window)).__integration.auth.api.request('/v1/music')).body.rightsAcceptedAt);
+  must(`${J.j} 4d one explicit save persists rightsAcceptedAt`, saves === 1 && Number.isFinite(Date.parse(saved)), String(saved));
+  J.page.off('request', rightsRequest);
+  await J.page.reload();
+  await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 30000);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await settle(J, 1500);
+  must(`${J.j} 4e next sign-in skips accepted rights`, await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.setup; return !s.rightsOpen && Boolean(s.rightsAcceptedAt); }));
   const me = await J.ev(async () => { const a = (/** @type {any} */ (window)).__integration.auth; return { me: await a.api.friends.me(), athlete: a.api.athlete }; });
   must(`${J.j} 5 live API: adult band, handle set, everything shared`, me.me.ageBand === 'adult' && /^[a-z]+_[a-z]+#\d{4}$/.test(me.me.handle) && Object.values(me.me.share).every(Boolean), JSON.stringify(me.me));
   void pickName;
@@ -998,6 +1020,10 @@ async function friendsJourney(J) {
   if (!ta || !tb) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_A/_B not set`); return; }
   await openPage(J);
   await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
+  if (await J.ev(() => (/** @type {any} */ (window)).__integration.setup.rightsOpen)) {
+    await pressKit(J, 'rights-checkbox'); await pressKit(J, 'rights-continue');
+    await until(J.page, () => !(/** @type {any} */ (window)).__integration.setup.rightsOpen, null, 15000);
+  }
   const api = (path, opts = {}) => J.ev(async ([p, o, t]) => { const r = await fetch(`https://api.aerobeat-workouts.com${p}`, { method: o.method ?? 'GET', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [path, opts, tb]);
   must(`${J.j} 0 Home shows the Friends card when signed in`, await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 20000));
   await J.sleep(1500); await shot(J, 'friends-home-card');
