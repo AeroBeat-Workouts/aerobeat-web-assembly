@@ -55,13 +55,17 @@ One admin action takes a song or playlist off AeroBeat everywhere. Stored audio 
 
 | # | Task | State |
 |---|---|---|
-| 1 | dmca.js + playlists removal/replace + handler routes + inbox + notify transactional + unit tests | in progress |
-| 2 | vendor-aws wiring (lambda nightly) and deploy | pending |
-| 3 | ops/dmca-rehearsal.mjs dry-run + rehearse, live run | pending |
-| 4 | Game: removed card, swapped line, inbox, library row (integration branch) + real-game E2E with screenshots | pending |
-| 5 | My Music hook-up (library dep) once that Lead's music.js lands | pending |
+| 1 | dmca.js + playlists removal/replace + handler routes + inbox + notify transactional + unit tests | done (bsgen 08e7477…8acec5a, 196 tests) |
+| 2 | vendor-aws wiring (lambda nightly) and deploy | done (6f03ba2; deployed 11:24, guard 68/68) |
+| 3 | ops/dmca-rehearsal.mjs dry-run + rehearse, live run | in progress: dry run on prod works; rehearse 26/29 (replacement gap fix 8acec5a needs deploy + rerun) |
+| 4 | Game: removed card, swapped line, inbox, library row (integration branch) + real-game E2E with screenshots | in progress (worker, branch dmca-ui) |
+| 5 | My Music hook-up (library dep) once that Lead's music.js lands | done (vendor-aws ff4d6b3 library: music.forDmca) |
 | 6 | Docs: bsgen README, vendor-aws README, this plan's results | pending |
 
 ## Results
 
-(filled in as slices land)
+Resume point (11:36, before Pico reboot):
+- Deploy bsgen 8acec5a (vendor-aws ops/deploy.sh). Tell the My Music Lead (session-71d8bc10) first so its deploy doesn't overlap.
+- Rerun `AWS_PROFILE=aerobeat node ops/dmca-rehearsal.mjs --rehearse` in aerobeat-vendor-aws. Expect 29/29.
+- Collect the game UI worker's branch `dmca-ui` (aerobeat-web-assembly, from menu-integration). Then run the real-game E2E with `--keep` rehearsal data and take screenshots.
+- Dry run on production: the notice "beatsaver:13760" (today's daily) printed the plan and failed loudly, "no replacement for 2026-12-02". Every archive playlist was within 14 days, which is the reason the replacement-gap fallback was added.
