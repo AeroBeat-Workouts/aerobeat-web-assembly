@@ -1,0 +1,732 @@
+{
+  "url": "http://localhost:5173/review/integration/",
+  "journeys": [
+    "home",
+    "flat-play",
+    "flat-test",
+    "controls",
+    "library",
+    "advance",
+    "vr",
+    "webcam",
+    "settings-theme",
+    "touch",
+    "auth"
+  ],
+  "journeySeconds": {
+    "home": 9,
+    "flat-play": 39,
+    "flat-test": 35,
+    "controls": 25,
+    "library": 44,
+    "advance": 36,
+    "vr": 39,
+    "webcam": 69,
+    "settings-theme": 26,
+    "touch": 15,
+    "auth": 26
+  },
+  "build": {
+    "@aerobeat/web-assembly": "2fc0b8f",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "93da740",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "2fc0b8f",
+  "date": "2026-12-02T20:05:29.302Z",
+  "steps": [
+    {
+      "journey": "home",
+      "name": "home 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "home",
+      "name": "home 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "home",
+      "name": "home 2 home shows the playlist of the day (API daily, else Silver Songs) and the three catalog recommendations (Linkin Park, Mega Man, Game Grumps)",
+      "pass": true
+    },
+    {
+      "journey": "home",
+      "name": "home 3 hero, three recommendations, Library and More on screen; Use camera button; no error note",
+      "pass": true
+    },
+    {
+      "journey": "home",
+      "name": "home 4 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 2 mouse click on rec-1 opens its playlist preview",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 3a gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 3 Play imports \"In The End - Linkin Park\" (26a) from BeatSaver through the game and starts a Play session",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 3a the run is the playlist's first map",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 3c playlist start resolved the theme (guest, no playlist theme: default frutiger-aqua)",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 3b the map is in the game's library and selected",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 4 Menu button: the run stops, the menu is back on results with this run",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 5 Back returns home",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 5a rec-2 opens its preview",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 5ba gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 5b the first song bubble on the preview imports and plays that song",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 5c the song is from rec-2's playlist",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 6 Menu button: results for the bubble song",
+      "pass": true
+    },
+    {
+      "journey": "flat-play",
+      "name": "flat-play 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 2a mouse click on rec-1 opens its playlist preview",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 2ba gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 2b Play imports \"In The End - Linkin Park\" (26a) from BeatSaver through the game and starts a Play session",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 3 Menu button: results",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 4a gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 4 the Test bubble on results runs a Visual Test of the same song (playing)",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 4a the Test run is the same map",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 5 Menu button: results of the Test run",
+      "pass": true
+    },
+    {
+      "journey": "flat-test",
+      "name": "flat-test 6 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 2a mouse click on rec-1 opens its playlist preview",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 2ba gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 2b Play imports \"In The End - Linkin Park\" (26a) from BeatSaver through the game and starts a Play session",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 3 the game's own controls are hidden, the gameplay HUD stays",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 3a the calibration HUD is visible above the menu world",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 4 the integration Menu button still returns to results",
+      "pass": true
+    },
+    {
+      "journey": "controls",
+      "name": "controls 5 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 2 Library opens",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 2a a fresh browser has no downloaded songs",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 3a mouse click on rec-1 opens its playlist preview",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 3ba gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 3b Play imports \"In The End - Linkin Park\" (26a) from BeatSaver through the game and starts a Play session",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 3c Menu button: results",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 4 Library opens again",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 4a Library lists the downloaded song, sign-in-only My Music and locked Premium entries",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 5a gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 5 selecting the downloaded song plays it",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 5a the run comes from the library",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 6 Menu button returns to results",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 6aa gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 6a Test on a library song's results replays it from the library (Visual Test)",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 6b the Test run is the same library song",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 6c Menu button returns to results",
+      "pass": true
+    },
+    {
+      "journey": "library",
+      "name": "library 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 2a gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 2 a two-song run starts with 26a",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 3 song 1 completes: song-end event names the next song",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 4 song 2 imports and plays automatically (no menu in between)",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 4a song 2's music is playing (audio clock advances)",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 5 after the last song: run-end event with both songs completed",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 6 the menu returns on the playlist's results",
+      "pass": true
+    },
+    {
+      "journey": "advance",
+      "name": "advance 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 2 Enter VR on the menu: the menu presents (requestSession 1)",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 3 controller ray on rec-1 + trigger hold opens its preview in VR",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 4 Play (ray + trigger) in VR: ONE session, the menu hides, the game plays hosted in the menu's scene",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 4a in-world \"Loading song\" while \"In The End - Linkin Park\" imports from BeatSaver",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 4b camera-free Play waits for a T-pose (in-world prompt)",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 5 T-pose -> countdown -> playing with the in-world Score HUD",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 6 B pauses: the hosted pause panel offers \"B / Y: menu\"",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 7 \"menu\" -> aerobeat-hosted-play-end {reason: menu}: the menu is back IN VR on results (same session)",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 8 the in-VR Exit VR pill leaves VR: flat menu, exactly one session ended",
+      "pass": true
+    },
+    {
+      "journey": "vr",
+      "name": "vr 9 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 2 \"Use camera\": the production CV runs on the (fake) webcam",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 3 both wrists seen and moving; they drive the menu's wrist markers",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 3a a two-wrist hold (the athlete's raised wrists, mouse off the canvas) selects a target",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 4 a preview is open with the camera on (wrist hold or click)",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 5 Play: the menu camera stops (button reads \"Use camera\", CV session gone, wrists back to the mouse)",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 6a gameplay shares the menu world and canvas, with no DOM gameplay world",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 6 the game starts the Play session (it takes the camera itself)",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 6a the game's camera CV produces poses during Play",
+      "pass": true
+    },
+    {
+      "journey": "webcam",
+      "name": "webcam 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 2 More opens the More place",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 3 the Settings bubble opens Settings",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked \"Premium\"",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 4 guest: picking frutiger-aero shows the Premium note and does NOT switch or save",
+      "pass": true
+    },
+    {
+      "journey": "settings-theme",
+      "name": "settings-theme 4a no page errors",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 2 a touchscreen tap on rec-1 opens its playlist preview",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 3 a tap on Back returns home",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 4 a tap on More opens More",
+      "pass": true
+    },
+    {
+      "journey": "touch",
+      "name": "touch 5 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 2 guest: themes locked, \"Sign in\" in Settings, Archive and For You locked (Premium)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 3 guest: picking the locked Archive shows the Premium note and stays on Library",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 3a no page errors",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth developer mode clears with the signed-in account",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 6 \"Sign in\" opens the Cognito hosted page (client_id, PKCE S256; redirect_uri this page when registered, else /auth/callback with this page in state)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 7 the page CSP lets sign-in reach the Cognito token endpoint (connect-src)",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden home-frutiger-aqua",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden preview-frutiger-aqua",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden results-flat",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden game-test-flat",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden vr-home",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden vr-results",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden settings-frutiger-aqua",
+      "pass": true
+    }
+  ],
+  "metrics": [
+    {
+      "state": "home-frutiger-aqua",
+      "golden": "design/integration-goldens/candidates/home-frutiger-aqua.png",
+      "compare": "strict",
+      "ratio": 0.0199,
+      "differing": 15572,
+      "compared": 781600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/home-frutiger-aqua-diff.png"
+    },
+    {
+      "state": "preview-frutiger-aqua",
+      "golden": "design/integration-goldens/candidates/preview-frutiger-aqua.png",
+      "compare": "strict",
+      "ratio": 0.02,
+      "differing": 18475,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/preview-frutiger-aqua-diff.png"
+    },
+    {
+      "state": "results-flat",
+      "golden": "design/integration-goldens/candidates/results-flat.png",
+      "compare": "strict",
+      "ratio": 0.0247,
+      "differing": 22763,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/results-flat-diff.png"
+    },
+    {
+      "state": "game-test-flat",
+      "golden": "design/integration-goldens/candidates/game-test-flat.png",
+      "compare": "loose",
+      "ratio": 0,
+      "differing": 0,
+      "compared": 5565,
+      "note": "loose 160x90 channel>25",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/game-test-flat-diff.png"
+    },
+    {
+      "state": "vr-home",
+      "golden": "design/integration-goldens/candidates/vr-home.png",
+      "compare": "loose",
+      "ratio": 0.0054,
+      "differing": 42,
+      "compared": 7810,
+      "note": "loose 160x90 channel>25",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/vr-home-diff.png"
+    },
+    {
+      "state": "vr-results",
+      "golden": "design/integration-goldens/candidates/vr-results.png",
+      "compare": "loose",
+      "ratio": 0.0047,
+      "differing": 37,
+      "compared": 7810,
+      "note": "loose 160x90 channel>25",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/vr-results-diff.png"
+    },
+    {
+      "state": "settings-frutiger-aqua",
+      "golden": "design/integration-goldens/candidates/settings-frutiger-aqua.png",
+      "compare": "strict",
+      "ratio": 0.0192,
+      "differing": 17663,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/local-20261202-195917/settings-frutiger-aqua-diff.png"
+    }
+  ],
+  "pageErrors": []
+}
