@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 const live = (plan) => { assert.equal(plan.disabled, false); return /** @type {LivePlan} */ (plan); };
 /** @param {ReturnType<typeof recordAdaptiveSong>} r @returns {CountedResult} */
 const counted = (r) => { assert.equal(r.counted, true); return /** @type {CountedResult} */ (r); };
-import { athleteRatingKeyFor, beginAthleteSong, createAdaptiveSongRun, createGuestAthleteRatingStore, emptyAthleteRatingState, guestAthleteRatingStorageKey, nearestDifficulty, planAdaptiveSong, recordAdaptiveSong } from "../src/athlete-adaptive.js";
+import { songPlayEvent, athleteRatingKeyFor, beginAthleteSong, createAdaptiveSongRun, createGuestAthleteRatingStore, emptyAthleteRatingState, guestAthleteRatingStorageKey, nearestDifficulty, planAdaptiveSong, recordAdaptiveSong } from "../src/athlete-adaptive.js";
 /** @typedef {Exclude<ReturnType<typeof planAdaptiveSong>, {disabled: true}>} LivePlan */
 /** @typedef {Extract<ReturnType<typeof recordAdaptiveSong>, {counted: true}>} CountedResult */
 /** @param {ReturnType<typeof planAdaptiveSong>} plan @returns {LivePlan} */
@@ -165,4 +165,25 @@ test("a song stopped in its first minute does not change the rating", async () =
 test("malformed guest storage starts fresh", () => {
   const storage = memoryStorage(); storage.setItem(guestAthleteRatingStorageKey, "{not json");
   assert.deepEqual(createGuestAthleteRatingStore(storage).load().ratings, {});
+});
+
+test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing only, region from the host", () => {
+  const result = /** @type {ReturnType<typeof recordAdaptiveSong>} */ (Object.freeze({ counted: true, reason: "completed", ratingKey: "boxing-vr", songSeconds: 181.4, accuracy: 97.234, avgStars: 4.567, rating: { before: 4.1, after: 4.3, sigmaAfter: 0.4 }, ratingKeyScore: { before: 52, after: 56 }, athleteScore: { before: 52, after: 56, blendedR: 4.3 } }));
+  const judgements = [{ eventId: "a", result: "hit" }, { eventId: "b", result: "hit" }, { eventId: "c", result: "miss" }, { eventId: "g", result: "hit" }, { eventId: "k", result: "hit" }, { eventId: "a2", result: "hit", shadow: true }];
+  const eventTypes = new Map([["a", "straight_left"], ["b", "hook_right"], ["c", "uppercut_left"], ["g", "guard"], ["k", "knee_left"], ["a2", "straight_left"]]);
+  const boxing = songPlayEvent({ result, sections: [{ stars: 4, notes: 20, s: 0.95123 }], song: "beatsaver:1dcf4", completed: true, mode: "boxing", input: "xr", score: { points: 12345, combo: 40 }, judgements, eventTypes, region: "US" });
+  assert.ok(boxing);
+  assert.equal(boxing.accuracy, 97.2, "accuracy is a percent");
+  assert.equal(boxing.score.accuracy, 97.2);
+  assert.equal(boxing.sections[0].s, 0.951, "section s stays 0..1");
+  assert.equal(boxing.punches, 2, "hit straights/hooks/uppercuts only; guards, knees, misses and shadow judgements do not count");
+  assert.equal(boxing.region, "US");
+  assert.equal(boxing.input, "vr"); assert.equal(boxing.mode, "boxing"); assert.equal(boxing.ratingKey, "boxing-vr"); assert.equal(boxing.durationSec, 181);
+  const flow = songPlayEvent({ result: { ...result, ratingKey: "flow-webcam" }, sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 1, combo: 1 }, judgements, eventTypes, region: "nope" });
+  assert.ok(flow);
+  assert.equal("punches" in flow, false, "Flow omits punches");
+  assert.equal("region" in flow, false, "an invalid region is omitted");
+  assert.equal("song" in flow, false);
+  assert.equal(flow.input, "webcam");
+  assert.equal(songPlayEvent({ result: /** @type {ReturnType<typeof recordAdaptiveSong>} */ (/** @type {unknown} */ ({ counted: false })), sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 0, combo: 0 }, judgements: [], eventTypes: new Map() }), null);
 });

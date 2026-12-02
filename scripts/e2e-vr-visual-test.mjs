@@ -943,6 +943,8 @@ async function journeyAdaptive(J, struggle) {
   const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
   const debug = () => game.evaluate((g) => { const d = g.athleteScoreDebug, s = g.graph.gameplay.getSnapshot(), c = g.graph.content.getSnapshot(); return { d: JSON.parse(JSON.stringify(d)), state: s.session?.state, t: s.session?.timelinePositionMs, score: s.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0), judged: s.judgements.filter((x) => !x.shadow).length, hits: s.judgements.filter((x) => !x.shadow && x.result === 'hit').length, swaps: s.chartSwaps, siblings: c.siblingCharts ? c.siblingCharts.charts.map((x) => x.difficulty) : null, active: c.siblingCharts?.activeDifficulty ?? null, chartId: c.selectedVariant?.chartId }; });
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  // A signed-in host attaches its web-api client (stand-in recording postPlay) and browserRegion's value.
+  await game.evaluate((g) => { /** @type {any} */ (window).__posted = []; g.setAthleteApi({ postPlay: async (event) => { /** @type {any} */ (window).__posted.push(JSON.parse(JSON.stringify(event))); return { ok: true }; } }, { region: () => 'US' }); });
   const playButton = game.locator('[data-role="vr-play-button"]');
   await playButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
   await playButton.click();
@@ -999,6 +1001,9 @@ async function journeyAdaptive(J, struggle) {
   const stored = await page.evaluate(() => JSON.parse(sessionStorage.getItem('aerobeat.athleteScore.guest.v1') ?? 'null'));
   console.log(`  result: ${JSON.stringify(result)}`);
   must(`${j} 6a stopping after a minute publishes the song result: accuracy, average stars, rating before/after, athlete score 0-100`, result?.counted === true && Number.isFinite(result.accuracy) && result.avgStars > 0 && Number.isFinite(result.rating.before) && Number.isFinite(result.rating.after) && result.athleteScore.after >= 0 && result.athleteScore.after <= 100 && events.length >= 1, JSON.stringify({ result, events: events.length }));
+  const posted = await page.evaluate(() => /** @type {any} */ (window).__posted);
+  const p = posted[0];
+  must(`${j} 6c the signed-in host's postPlay receives one song_play: accuracy as a percent, sections s 0-1, region, no punches in Flow`, posted.length === 1 && p.kind === 'song_play' && p.ratingKey === 'flow-vr' && p.input === 'vr' && p.mode === 'flow' && Math.abs(p.accuracy - result.accuracy) < 0.06 && p.accuracy > 1 && p.sections.length > 0 && p.sections.every((x) => x.s >= 0 && x.s <= 1) && p.region === 'US' && !('punches' in p) && /^beatsaver:/u.test(p.song ?? '') && Math.abs(p.rating.after - result.rating.after) < 1e-9, JSON.stringify(p && { ...p, sections: `${p.sections.length} sections` }));
   must(`${j} 6b the rating ${struggle ? 'drops' : 'rises'} and the guest rating is kept in sessionStorage (flow-vr)`, (struggle ? result.rating.after < result.rating.before : result.rating.after > result.rating.before) && Math.abs((stored?.ratings?.['flow-vr']?.R ?? NaN) - result.rating.after) < 1e-9, JSON.stringify({ before: result.rating.before, after: result.rating.after, stored: stored?.ratings }));
 }
 

@@ -278,7 +278,7 @@ export function createAdaptiveSongRun(plan, deps) {
     feed(Infinity);
     const summary = controller.finishSong(songSeconds);
     log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: accuracy ${summary.accuracy.toFixed(1)}%, avg stars ${summary.avgStars.toFixed(2)}, rating ${plan.ratingBefore.R.toFixed(2)} -> ${summary.rating.R.toFixed(2)}`);
-    return { counted: true, songSeconds, summary };
+    return { counted: true, songSeconds, summary, sections: controller.getSnapshot().sections.filter((x) => x.counted).map((x) => ({ stars: x.stars, notes: x.notes, s: x.s })) };
   }
 
   return Object.freeze({
@@ -316,5 +316,36 @@ export function recordAdaptiveSong(store, plan, finished, nowMs, reason) {
     rating: Object.freeze({ before: plan.ratingBefore.R, after: finished.summary.rating.R, sigmaAfter: finished.summary.rating.sigma }),
     ratingKeyScore: Object.freeze({ before: athleteScore(plan.ratingBefore.R), after: athleteScore(finished.summary.rating.R) }),
     athleteScore: Object.freeze({ before: plan.scoreBefore.score0to100, after: after.score0to100, blendedR: after.blendedR })
+  });
+}
+
+/** Boxing punch families the judge can register as hits (guards and knee strikes are not punches). */
+const PUNCH_TYPE = /^(straight|hook|uppercut)_(left|right)$/u;
+
+/**
+ * The `song_play` activity event for a counted song (web-api `postPlay`, server schema v2).
+ * `accuracy` is a percent (0–100); each section's `s` is 0–1. `punches` (Boxing only) counts the
+ * punch targets the judge scored as hits. `region` is the ISO country the host derived from the
+ * browser locale (web-api `browserRegion()`), omitted when unknown.
+ * @param {{
+ *   result: ReturnType<typeof recordAdaptiveSong>, sections: readonly {stars: number, notes: number, s: number}[],
+ *   song: string | null, completed: boolean, mode: "flow" | "boxing", input: "xr" | "camera",
+ *   score: {points: number, combo: number}, judgements: readonly {shadow?: boolean, result?: string, eventId: string}[],
+ *   eventTypes: ReadonlyMap<string, string>, region?: string
+ * }} o
+ */
+export function songPlayEvent(o) {
+  if (!o.result.counted || !("accuracy" in o.result)) return null;
+  const r = o.result;
+  const punches = o.mode === "boxing" ? o.judgements.filter((j) => !j.shadow && j.result === "hit" && PUNCH_TYPE.test(o.eventTypes.get(String(j.eventId)) ?? "")).length : undefined;
+  return Object.freeze({
+    kind: "song_play", ...(o.song ? { song: o.song } : {}), durationSec: Math.round(r.songSeconds), completed: o.completed,
+    mode: o.mode, input: o.input === "xr" ? "vr" : "webcam",
+    score: { points: o.score.points, accuracy: Math.round(r.accuracy * 10) / 10, combo: o.score.combo },
+    ratingKey: r.ratingKey, sections: o.sections.slice(0, 64).map((x) => ({ stars: x.stars, notes: x.notes, s: Math.round(x.s * 1000) / 1000 })),
+    accuracy: Math.round(r.accuracy * 10) / 10, avgStars: Math.round(r.avgStars * 100) / 100,
+    rating: { before: r.rating.before, after: r.rating.after },
+    ...(punches === undefined ? {} : { punches }),
+    ...(typeof o.region === "string" && /^[A-Z]{2}$/u.test(o.region) ? { region: o.region } : {})
   });
 }

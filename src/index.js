@@ -72,7 +72,7 @@ import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
-import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong } from "./athlete-adaptive.js";
+import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -264,6 +264,12 @@ export class AeroGame extends HTMLElement {
     this.adaptivePrepared = null;
     /** @type {string | null} */
     this.adaptiveNote = null;
+    /** @type {{postPlay:(event: Readonly<Record<string, unknown>>)=>Promise<unknown>} | null} */
+    this.athleteApi = null;
+    /** @type {string | (() => string | undefined) | undefined} */
+    this.athleteRegion = undefined;
+    /** @type {ReturnType<typeof songPlayEvent>} */
+    this.lastAthletePlayEvent = null;
     /** @type {(() => void) | null} */
     this.playMovementUnsubscribe = null;
     this.playMovementCameraSurface = null;
@@ -2660,12 +2666,44 @@ export class AeroGame extends HTMLElement {
   finishAdaptiveSong(reason) {
     const run = this.adaptiveRun; if (!run) return null;
     this.adaptiveRun = null; this.adaptiveLastRun = run;
-    let result = null;
-    try { result = recordAdaptiveSong(this.athleteRatingStore, run.plan, run.finish(reason), Date.now(), reason); }
+    let result = null, finished = null;
+    try { finished = run.finish(reason); result = recordAdaptiveSong(this.athleteRatingStore, run.plan, finished, Date.now(), reason); }
     catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); return null; }
     this.lastAthleteResult = result;
+    this.postAthletePlay(result, finished, reason);
     if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
     return result;
+  }
+
+  /**
+   * Report a counted song to the athlete's activity (web-api `postPlay`, song_play) when the host attached
+   * a signed-in client with setAthleteApi. Signed-out clients send nothing. Never blocks or fails the game.
+   */
+  postAthletePlay(result, finished, reason) {
+    const api = this.athleteApi, graph = this.graph;
+    if (!api || !graph || !result?.counted || !finished?.counted) return;
+    try {
+      const content = graph.content.getSnapshot(), gameplay = graph.gameplay.getSnapshot(), lineage = content.lineage ?? null;
+      const partition = Array.isArray(gameplay.scorePartitions) ? gameplay.scorePartitions[0] : null;
+      const provider = lineage?.sourceProvider ?? lineage?.provider ?? "beatsaver", sourceId = lineage?.sourceId ?? null;
+      const eventTypes = new Map(content.resolvedEvents.map((event) => [String(event.eventId), String(event.authoredBeat?.type ?? "")]));
+      const region = typeof this.athleteRegion === "function" ? this.athleteRegion() : this.athleteRegion;
+      const event = songPlayEvent({ result, sections: finished.sections ?? [], song: sourceId ? `${provider}:${sourceId}` : null, completed: reason === "completed", mode: result.ratingKey.startsWith("boxing") ? "boxing" : "flow", input: result.ratingKey.endsWith("-vr") ? "xr" : "camera", score: { points: Number(partition?.score ?? 0), combo: Number(partition?.maxCombo ?? 0) }, judgements: gameplay.judgements, eventTypes, region });
+      if (!event) return;
+      this.lastAthletePlayEvent = event;
+      void Promise.resolve(api.postPlay(event)).catch((error) => console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)));
+    } catch (error) { console.warn("Athlete activity:", error instanceof Error ? error.message : String(error)); }
+  }
+
+  /**
+   * Attach the signed-in athlete's web-api client (null on sign-out). Counted Play songs are then posted
+   * as song_play activity. `region` is web-api's `browserRegion` (or its value): the ISO country from
+   * the browser locale, for community totals; no geolocation prompt.
+   * @param {{postPlay:(event: Readonly<Record<string, unknown>>)=>Promise<unknown>} | null} api @param {{region?: string | (() => string | undefined)}} [options]
+   */
+  setAthleteApi(api, options = {}) {
+    if (api !== null && (!api || typeof api.postPlay !== "function")) throw new TypeError("athlete_api_invalid");
+    this.athleteApi = api; this.athleteRegion = options.region;
   }
 
   /** The results of the last finished Play song (null before one counts): the menu's results place reads this. */
