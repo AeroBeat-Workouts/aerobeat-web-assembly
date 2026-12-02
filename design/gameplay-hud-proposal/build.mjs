@@ -33,6 +33,7 @@ await build({
   resolve: {
     alias: [
       { find: 'playcanvas', replacement: join(repos, 'aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas.mjs') },
+      { find: '@aerobeat/theme-frutiger-aero/parts', replacement: join(repos, 'aerobeat-theme-frutiger-aero/src/parts.js') },
       { find: /^@aerobeat\/web-contracts\/(.+)$/, replacement: `${contracts}/$1.js` },
     ],
   },
@@ -59,7 +60,7 @@ cpSync(join(here, '../hand-ui/assets/data.js'), join(out, 'content/data.js'));
 // The themes load their sky, cards and fonts with new URL('../' + path, import.meta.url): from a
 // chunk in app/ that is this folder's assets/ and fonts/ (the two themes' files do not collide).
 for (const t of ['aerobeat-theme-frutiger-aero', 'aerobeat-theme-frutiger-aqua']) {
-  for (const d of ['assets', 'fonts']) cpSync(join(repos, t, d), join(here, d), { recursive: true, filter: (p) => !/README\.md$|\.mp4$|contact-sheet\.png$|preview\.jpg$/.test(p) });
+  for (const d of ['assets', 'fonts']) cpSync(join(repos, t, d), join(here, d), { recursive: true, filter: (p) => !/README\.md$|\.mp4$|contact-sheet\.png$|preview\.(jpg|json)$/.test(p) });
 }
 for (const lic of ['aerobeat-web-renderer/LICENSE-ASSETS.md']) if (existsSync(join(repos, lic))) cpSync(join(repos, lic), join(out, 'gameplay', 'LICENSE-ASSETS.md'));
 rmSync(stage, { recursive: true, force: true });

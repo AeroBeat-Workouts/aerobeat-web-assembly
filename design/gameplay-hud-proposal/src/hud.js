@@ -8,9 +8,8 @@
 //     (buildGameplaySceneModel) and tinted the way the renderer tints them (only `note_fill` takes the
 //     note colour; the theme sets only the left/right note colours and the playfield colour);
 //   - the gameplay panel, drawn per theme:
-//       frutiger-aero: PLACEHOLDER frosted glass (the REFERENCE.md recipe, FS_FROST below) until the
-//         menu themes Lead's reworked FS_PANEL lands in aerobeat-theme-frutiger-aero; PLACEHOLDER
-//         Aero icon tiles (icon in a circle, in a rounded square, label below);
+//       frutiger-aero: the theme's frosted panel glass (FS_PANEL) and its Aero icon buttons
+//         (aeroIconButton from @aerobeat/theme-frutiger-aero/parts);
 //       frutiger-aqua: the theme's own clear glass slab around a white mat, glass bubbles as buttons.
 //
 // Query: ?theme=aero|aqua &mode=2d|vr|closeup &state=playing|paused|stepup|results
@@ -203,8 +202,9 @@ function buttonLabels(g, L, state) {
   const list = state === 'results' ? BUTTONS.results : BUTTONS[L.set];
   for (const { b, cx } of buttonCells(L, list)) {
     const kind = kindOf(b, state);
-    theme.button?.(g, kind, cx, L.btnY + L.TILE / 2, L.TILE, kind === 'resume' || kind === 'next');   // aero: drawn into the canvas
-    text(g, LABEL[kind], cx, L.labelY, { size: L.variant === 'compact' ? 12 : 13.5, weight: 700, align: 'center' });
+    const size = L.variant === 'compact' ? 12 : 13.5, accent = kind === 'resume' || kind === 'next';
+    if (theme.button) theme.button(g, kind, cx, L.btnY, L.TILE, LABEL[kind], size, accent);   // aero: the theme's icon button, label included
+    else text(g, LABEL[kind], cx, L.labelY, { size, weight: 700, align: 'center' });            // aqua: 3D bubble buttons, label in the mat
   }
 }
 function paint(L, state) {

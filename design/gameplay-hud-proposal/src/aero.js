@@ -1,14 +1,14 @@
 // frutiger-aero drawing for the gameplay HUD proposal mock (not game code).
 //
-// PLACEHOLDER: the frosted glass below (FS_FROST) implements the recipe in
-// design/theme-concepts/frutiger-aero-panels/REFERENCE.md directly, because the theme's own
-// FS_PANEL (aerobeat-theme-frutiger-aero/src/shaders.js) is still the old dark-blue frost with a
-// white outer stroke and navy inner band. The menu themes Lead is reworking FS_PANEL toward this
-// recipe; it replaces FS_FROST here once it lands.
-// PLACEHOLDER: the Aero icon tile (icon in a circle, in a rounded square, label below) is drawn
-// here until the theme adds a real `iconButton` part.
+// The panel glass and the icon buttons are the theme's own parts (aerobeat-theme-frutiger-aero 0.4.0):
+//   - the glass is the theme's FS_PANEL (src/shaders.js), the same frosted panel as its menu targets;
+//   - the buttons are aeroIconButton from @aerobeat/theme-frutiger-aero/parts (tile, lens, glyph, label).
+// The theme's ICON_KINDS has no glyph yet for pause, calibrate, volume, fullscreen, recenter, exitVr,
+// next or replay: those buttons show the real tile with an empty lens until the theme adds them.
 export { default } from '../../../../aerobeat-theme-frutiger-aero/src/index.js';
-import { rr, glyph, shaderMat } from './draw.js';
+import { aeroIconButton } from '@aerobeat/theme-frutiger-aero/parts';
+import { makeShaders } from '../../../../aerobeat-theme-frutiger-aero/src/shaders.js';
+import { rr, shaderMat } from './draw.js';
 
 export const FONT = 'Selawik';
 /** Text: white, bold, with a soft dark shadow (contrast from weight + shadow + the frost patch). */
@@ -57,68 +57,27 @@ export function step(g, cx, cy, r, on, fresh) {
   if (on) { const pg = g.createRadialGradient(cx - 2, cy - 3, 1, cx, cy, r); pg.addColorStop(0, '#FFF2B0'); pg.addColorStop(1, '#FFC21A'); g.fillStyle = pg; g.fill(); }
   else { g.fillStyle = 'rgba(0,40,120,0.28)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke(); }
 }
-/** PLACEHOLDER Aero icon tile: a glossy rounded square, a white circle in it, the icon in the circle. */
-export function button(g, kind, cx, cy, size, accent) {
-  const s = size, x = cx - s / 2, y = cy - s / 2, r = s * 0.24;
-  g.save(); g.shadowColor = 'rgba(0,30,100,0.30)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
-  const sq = g.createLinearGradient(0, y, 0, y + s);
-  if (accent) { sq.addColorStop(0, '#5FC8FF'); sq.addColorStop(1, '#0B62E0'); }
-  else { sq.addColorStop(0, 'rgba(150,225,255,0.62)'); sq.addColorStop(1, 'rgba(30,130,230,0.50)'); }
-  rr(g, x, y, s, s, r); g.fillStyle = sq; g.fill(); g.restore();
-  const gl = g.createLinearGradient(0, y, 0, y + s * 0.5); gl.addColorStop(0, 'rgba(255,255,255,0.45)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
-  rr(g, x + 3, y + 2, s - 6, s * 0.46, [r * 0.9, r * 0.9, r * 0.4, r * 0.4]); g.fillStyle = gl; g.fill();
-  const R = s * 0.33;
-  g.save(); g.shadowColor = 'rgba(0,30,100,0.25)'; g.shadowBlur = 4; g.shadowOffsetY = 1;
-  g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill(); g.restore();
-  glyph(g, kind, cx, cy, R * 0.5, accent ? '#0B62E0' : '#0A5BE0');
+/** HUD button -> theme icon kind. Resume is the theme's Play glyph; kinds the theme lacks draw no glyph. */
+const KIND = { resume: 'play' };
+/** The theme's Aero icon button: tile top at y, label below it. */
+export function button(g, kind, cx, y, size, label, labelSize, accent) {
+  aeroIconButton(g, { kind: KIND[kind] ?? kind, x: cx, y, size, label, labelSize, accent });
 }
 
-// ---- PLACEHOLDER frosted glass (REFERENCE.md recipe) ---------------------------------------------
-const VS = `
-attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
-uniform mat4 matrix_model; uniform mat4 matrix_viewProjection;
-varying vec2 vUv; varying vec3 vWorld;
-void main(){ vec4 w = matrix_model * vec4(aPosition, 1.0); vWorld = w.xyz + aNormal * 0.0; vUv = aUv0; gl_Position = matrix_viewProjection * w; }`;
-// uBlur is the theme's pre-blurred panorama (a strong blur, set once on the device scope by the theme),
-// sampled along the view ray. Recipe: mix(blurred, #0273f5, 0.15) + white 0.08, top a touch more
-// saturated and bottom a touch whiter; corner radius 13% of the short side; a 1 px top rim at 30%
-// white fading to 15% at the bottom; no outer stroke, no bevel; separation from a soft shadow only.
-const FS_FROST = `
-uniform vec3 view_position; uniform sampler2D uBlur; uniform float uPanoYaw; uniform float uPanoTilt;
-uniform sampler2D uTex; uniform vec2 uSize; uniform float uMargin; uniform float uRadius; uniform float uAlpha; uniform float uPx;
-varying vec2 vUv; varying vec3 vWorld;
-float sdRR(vec2 p, vec2 h, float r){ vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-void main(){
-  vec2 full = uSize + 2.0 * uMargin;
-  vec2 p = (vUv - 0.5) * full, h = uSize * 0.5;
-  float d = sdRR(p, h, uRadius);
-  float aa = max(uPx, 0.6);
-  float inside = 1.0 - smoothstep(-aa, aa, d);
-  vec3 V = normalize(vWorld - view_position);
-  vec2 uv = vec2(atan(V.x, -V.z) / 6.2831853 + 0.5 + uPanoYaw, clamp(acos(clamp(V.y, -1.0, 1.0)) / 3.14159265 - uPanoTilt, 0.001, 0.999));
-  vec3 bg = texture2D(uBlur, uv).rgb;
-  float ty = clamp(0.5 - p.y / uSize.y, 0.0, 1.0);                  // 0 top .. 1 bottom
-  vec3 g = mix(bg, vec3(0.008, 0.451, 0.961), 0.15 + 0.05 * (1.0 - ty)) + vec3(0.08 + 0.05 * ty);
-  // 1 px top rim: white 30% at the top edge fading to 15% at the bottom
-  float rim = exp(-pow((d + aa) / aa, 2.0)) * mix(0.30, 0.15, ty);
-  g = mix(g, vec3(1.0), rim);
-  vec2 cuv = (p + h) / uSize;
-  vec4 c = texture2D(uTex, vec2(cuv.x, 1.0 - cuv.y));
-  c.a *= step(0.0, cuv.x) * step(cuv.x, 1.0) * step(0.0, cuv.y) * step(cuv.y, 1.0);
-  g = mix(g, c.rgb, c.a);
-  // soft contact shadow (black <= 10%), blurred over about 2x the corner radius
-  float sd = sdRR(p + vec2(0.0, uRadius * 0.35), h, uRadius);
-  float sh = (1.0 - smoothstep(-uRadius * 0.4, uRadius * 2.0, sd)) * 0.10 * (1.0 - inside);
-  vec4 o = vec4(g, 1.0) * inside + vec4(0.0, 0.02, 0.08, 1.0) * sh;
-  gl_FragColor = o * uAlpha;
-}`;
+// ---- the theme's frosted panel glass (FS_PANEL) --------------------------------------------------
+// FS_PANEL reads the theme's device-scope uniforms (uBlur: the pre-blurred panorama, uPano, uBub, ...),
+// which the theme sets in load(). SUNDIR is the theme's sun (bearing 120, elevation 48 degrees); the
+// panel shader does not use it, but makeShaders needs it.
+const DEG = Math.PI / 180;
+const SH = makeShaders({ SUNDIR: { x: Math.sin(120 * DEG) * Math.cos(48 * DEG), y: Math.sin(48 * DEG), z: -Math.cos(120 * DEG) * Math.cos(48 * DEG) } });
+/** Quad margin around the panel (design px) for its outer shadow, as in the theme. */
 const MARGIN = 60;
-/** Builds the panel: one frosted quad with the content canvas (text, tiles) on it. */
+/** Builds the panel: one FS_PANEL quad with the content canvas (text, buttons) on it. */
 export function buildPanel({ pc, ctx, root, L, canvas }) {
-  const radius = 0.13 * Math.min(L.W, L.H);
-  const m = shaderMat(pc, 'hud-aero-frost', VS, FS_FROST, { params: {
-    uTex: ctx.texture(canvas), uSize: [L.W, L.H], uMargin: MARGIN, uRadius: Math.min(radius, 40), uAlpha: 1, uPx: 1 } });
-  const e = ctx.entity('hud-frost', root);
+  const m = shaderMat(pc, 'hud-aero-panel', SH.VS, SH.FS_PANEL, { params: {
+    uWob: 0, uTex: ctx.texture(canvas), uSize: [L.W, L.H], uMargin: MARGIN, uRadius: 0.13 * Math.min(L.W, L.H),   // the theme's panelMat
+    uAlpha: 1, uHover: 0, uProg: 0, uHead: 0, uBand: 1, uGlow: 0, uAccent: 0, uCAlpha: 1, uCOff: 0 } });
+  const e = ctx.entity('hud-panel', root);
   ctx.addRender(e, ctx.quad, m, 150);
   e.setLocalScale(L.W + 2 * MARGIN, L.H + 2 * MARGIN, 1);
   return { setAlpha: (a) => m.setParameter('uAlpha', a) };
