@@ -10,7 +10,7 @@
 // aqua-360 and aero-360 pages. Each theme switch builds a new menu, so both are mounted again; a
 // switch ends a running VR session or camera (enter again after the switch).
 import * as pc from 'playcanvas';
-import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from '@aerobeat/menu';
+import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton, mountPreviewLook } from '@aerobeat/menu';
 import frutigerAqua from '@aerobeat/theme-frutiger-aqua';
 import frutigerAero from '@aerobeat/theme-frutiger-aero';
 
@@ -104,6 +104,9 @@ const switcher = createThemeSwitcher({
     });
     picker = addPicker(menu);
     mountVrButton(menu);
+    const look = window.__look = mountPreviewLook(menu);
+    const destroy = menu.destroy.bind(menu);
+    menu.destroy = () => { look.dispose(); destroy(); };
     if (mediapipe) {
       const { mountCameraButton } = await import('@aerobeat/menu/webcam');
       window.__camera = mountCameraButton(menu, {
