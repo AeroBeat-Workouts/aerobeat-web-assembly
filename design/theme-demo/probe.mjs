@@ -46,6 +46,8 @@ async function registered(page, label) {
   ok(r.names.length === MENU_TARGETS + 1 && r.names.includes('theme-picker') && r.names.includes('hero'), `${label}: ${r.names.length} targets registered (12 menu + picker)`);
   ok(r.onScreen.includes('theme-picker') && r.onScreen.includes('hero'), `${label}: picker and hero on screen (${r.onScreen.join(', ')})`);
   ok(r.canvases === 1, `${label}: one canvas in the page (${r.canvases})`);
+  // The real createMenu wrapper once omitted this method despite green controller fixtures.
+  ok(await page.evaluate(() => typeof window.__menu.verbs.nearestOnRay === 'function' && typeof window.__look?.reset === 'function'), `${label}: real menu exposes the ray query required by its mounted preview look`);
   return r;
 }
 const centre = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
