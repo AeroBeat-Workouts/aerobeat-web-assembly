@@ -1,0 +1,151 @@
+{
+ "dit": "acestep-v15-turbo",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "g-n10-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "g-n10-s60",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "g-n10-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "g-n15-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.15
+   }
+  },
+  {
+   "id": "g-n15-s60",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.15
+   }
+  },
+  {
+   "id": "g-n15-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.15
+   }
+  },
+  {
+   "id": "g-n20-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "g-n20-s60",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "g-n20-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "g-n25-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.25
+   }
+  },
+  {
+   "id": "g-n25-s60",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.25
+   }
+  },
+  {
+   "id": "g-n25-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.25
+   }
+  }
+ ]
+}

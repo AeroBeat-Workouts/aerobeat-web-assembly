@@ -1,0 +1,86 @@
+{
+ "pick": {
+  "title": "Hyrule Field \u00d7 Workout v2 \u2014 stadium rock",
+  "subtitle": "152 BPM \u00b7 3:00 \u00b7 instrumental \u00b7 ACE-Step 1.5 XL (MIT) cover mode on the original recording \u00b7 cover art FLUX.2 klein 4B (Apache-2.0)",
+  "audio": "audio/v2x-rock-n12.mp3",
+  "cover": "covers/v2c1-s52.jpg",
+  "notes": "My pick, ranked by automatic checks only (I can't listen). The style check calls it rock at 0.89 with almost no chiptune or orchestral left. The beat is steady at the original's 152 BPM (pulse 0.80, stronger than the original's 0.72). The harmony and melody follow the original recording at about two-thirds of the maximum possible match (lift +0.20 out of +0.29 for the original itself). It runs bar for bar with the original: same structure and timing, new instruments."
+ },
+ "listen": "Two questions for your ear. (1) Is it immediately recognisable as Hyrule Field? (2) Does it sound like a produced workout track rather than the game? The takes form a dial between the two. 'n8' is the most remix and least original; 'n16' keeps more of the original's notes and also more of its sound. On the automatic checks, 'n12' is the best balance.",
+ "takes": [
+  {
+   "title": "Rock, more remix (n8)",
+   "settings": "XL sft \u00b7 cover-noise 0.08 \u00b7 seed 1",
+   "audio": "audio/v2x-rock-n8.mp3",
+   "notes": "Pure rock on the style check (1.00) with the strongest beat (pulse 0.87). Melody match is lower (lift +0.14), so the tune may be harder to hear."
+  },
+  {
+   "title": "Rock, more original (n16)",
+   "settings": "XL sft \u00b7 cover-noise 0.16 \u00b7 seed 1",
+   "audio": "audio/v2x-rock-n16.mp3",
+   "notes": "Closest melody match (lift +0.22), but half the style check reads orchestral or chiptune, so it sounds more like the game."
+  },
+  {
+   "title": "Rock n12, different seed",
+   "settings": "XL sft \u00b7 cover-noise 0.12 \u00b7 seed 3",
+   "audio": "audio/v2y-hf-rock-n12-3.mp3",
+   "notes": "Same settings as the pick with a different random seed: rock 0.86, lift +0.19. Shows how much takes vary."
+  },
+  {
+   "title": "EDM caption (n12)",
+   "settings": "XL sft \u00b7 cover-noise 0.12 \u00b7 EDM caption",
+   "audio": "audio/v2x-edm-n12.mp3",
+   "notes": "Asked for festival EDM, but the style check still hears rock (0.79). The model keeps the original's live-band feel at this setting."
+  },
+  {
+   "title": "Main theme (25th Anniversary orchestra) as source",
+   "settings": "XL sft \u00b7 cover-noise 0.14 \u00b7 sped up to 140 BPM \u00b7 source: Legend of Zelda main theme medley",
+   "audio": "audio/v2y-mt-rock-n14.mp3",
+   "notes": "A different Zelda source: the classic overworld main theme. It stays mostly orchestral (0.54) and the beat detector is unsure. Weaker than the Hyrule Field takes."
+  }
+ ],
+ "covers": [
+  {
+   "src": "covers/v2c1-s52.jpg",
+   "caption": "v2c1 seed 52 \u2014 pick: crystal guitar on a fantasy hilltop"
+  },
+  {
+   "src": "covers/v2c1-s51.jpg",
+   "caption": "v2c1 seed 51"
+  },
+  {
+   "src": "covers/v2c2-s61.jpg",
+   "caption": "v2c2 seed 61 \u2014 stone ruin speaker stacks"
+  },
+  {
+   "src": "covers/v2c2-s62.jpg",
+   "caption": "v2c2 seed 62"
+  }
+ ],
+ "method": [
+  [
+   "Source",
+   "The original game recording (Ocarina of Time, Hyrule Field, first 3:00 at its native 152 BPM), fetched through the home YouTube mirror for internal research only. It is not published here and was deleted from the machines afterwards."
+  ],
+  [
+   "Model",
+   "ACE-Step 1.5 XL sft (MIT). Cover mode alone ignored the recording: the takes matched it no better than chance. It worked with 'cover-noise', which starts generation from the recording itself instead of from pure noise. That single dial trades remix against the original."
+  ],
+  [
+   "Tuning",
+   "About 50 takes. Noise 0.08\u20130.16 gives a new production with the original tune; 0.2 and above mostly reproduces the original orchestra. The caption decides the genre at low noise; rock captions worked best, while EDM captions still came out as live rock."
+  ],
+  [
+   "Ranking (no ears)",
+   "Harmony and melody match against the real recording (chroma correlation versus a pitch-shifted chance level); a CLAP style classifier (chiptune, EDM, orchestral, rock, piano); beat pulse at the target BPM; and timbre similarity to the original (lower means more transformed)."
+  ],
+  [
+   "Album cover",
+   "FLUX.2 [klein] 4B (Apache-2.0): generic original fantasy and rock art, with no logos, characters or text."
+  ]
+ ],
+ "copyright": [
+  "This version uses the actual Nintendo recording as model input, so it carries both rights: the composition and the sound recording. It is research only, at Derrick's request; nothing ships.",
+  "Version 1 (MIDI sketch input) avoids the recording right but not the composition right. For a product, the options in the plan still apply: inspired-by originals, public-domain themes, or licensed remixes."
+ ]
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat — generated remix tests</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --acc:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.7rem; }
+  h2 { margin-top: 2.2rem; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .dim { color: var(--dim); }
+  .hero { display:grid; grid-template-columns: 300px 1fr; gap: 20px; align-items:start; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .hero img { width:100%; border-radius:10px; display:block; }
+  .tag { display:inline-block; font-size:.8rem; padding:2px 8px; border-radius:99px; background:#23863633; color:var(--acc); border:1px solid #2386366b; }
+  audio { width:100%; margin: 8px 0; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .card h3 { margin: 0 0 4px; font-size: 1rem; }
+  .covers { display:grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 10px; }
+  .covers figure { margin:0; } .covers img { width:100%; border-radius:8px; display:block; }
+  .covers figcaption { font-size:.8rem; color:var(--dim); }
+  table { border-collapse: collapse; width:100%; font-size:.9rem; }
+  td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Generated remix tests</h1>
+<p class="dim">Test 1, version 2: the same idea, but this time the model hears a <b>real Zelda recording</b> (Ocarina of Time, Hyrule Field) instead of our MIDI sketch. Only generated audio is on this page; the original recording is not published. <a href="../index.html" style="color:#58a6ff">← version 1 (MIDI sketch input)</a></p>
+<div id="app"><p class="dim">Loading…</p></div>
+</main>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('manifest.json', {cache:'no-store'}).then(r => r.json()).then(m => {
+  const pick = m.pick;
+  let h = '';
+  if (pick) h += `<div class="hero"><img src="${esc(pick.cover)}" alt="Album cover"><div>
+      <span class="tag">Recommended take</span><h2 style="border:0;margin:.4rem 0 0">${esc(pick.title)}</h2>
+      <p class="dim">${esc(pick.subtitle)}</p><audio controls preload="metadata" src="${esc(pick.audio)}"></audio>
+      <p>${esc(pick.notes)}</p></div></div>`;
+  h += `<h2>What to listen for</h2><p>${esc(m.listen)}</p>`;
+  h += `<h2>Other takes</h2><div class="grid">` + m.takes.map(t => `<div class="card"><h3>${esc(t.title)}</h3>
+      <div class="dim">${esc(t.settings)}</div><audio controls preload="none" src="${esc(t.audio)}"></audio><div>${esc(t.notes)}</div></div>`).join('') + `</div>`;
+  if (m.guide) h += `<h2>The melody guide (input)</h2><p>${esc(m.guide.notes)}</p><audio controls preload="none" src="${esc(m.guide.audio)}"></audio>`;
+  h += `<h2>Album cover candidates</h2><div class="covers">` + m.covers.map(c => `<figure><img loading="lazy" src="${esc(c.src)}" alt=""><figcaption>${esc(c.caption)}</figcaption></figure>`).join('') + `</div>`;
+  h += `<h2>How it was made</h2><table>` + m.method.map(([k,v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + `</table>`;
+  h += `<h2>Copyright — your decision</h2>` + m.copyright.map(p => `<p>${esc(p)}</p>`).join('');
+  document.getElementById('app').innerHTML = h;
+}).catch(e => { document.getElementById('app').textContent = 'Could not load manifest.json: ' + e; });
+</script>
+</body>
+</html>

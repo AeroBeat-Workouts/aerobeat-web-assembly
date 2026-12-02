@@ -1,0 +1,111 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "v2y-hf-rock-n12-2",
+   "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+   "strength": 1.0,
+   "seed": 2,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2y-hf-rock-n12-3",
+   "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+   "strength": 1.0,
+   "seed": 3,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2y-mt-rock-n10",
+   "src": "/home/derrick/aerobeat-remix/ref/srcB-maintheme-140.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "v2y-mt-rock-n14",
+   "src": "/home/derrick/aerobeat-remix/ref/srcB-maintheme-140.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.14
+   }
+  },
+  {
+   "id": "v2y-hf-edm-n12-2",
+   "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+   "strength": 1.0,
+   "seed": 2,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2y-hf-edm-n12-3",
+   "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+   "strength": 1.0,
+   "seed": 3,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2y-mt-edm-n10",
+   "src": "/home/derrick/aerobeat-remix/ref/srcB-maintheme-140.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "v2y-mt-edm-n14",
+   "src": "/home/derrick/aerobeat-remix/ref/srcB-maintheme-140.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.14
+   }
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "v2-rock-n20",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "v2-rock-n30",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.3
+   }
+  },
+  {
+   "id": "v2-rock-n40",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.4
+   }
+  },
+  {
+   "id": "v2-edm-n20",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "v2-edm-n30",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.3
+   }
+  },
+  {
+   "id": "v2-edm-n40",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.4
+   }
+  },
+  {
+   "id": "v2-orchedm-n20",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 152 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring French horns and strings play the heroic melody, cinematic, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.2
+   }
+  },
+  {
+   "id": "v2-orchedm-n30",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 152 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring French horns and strings play the heroic melody, cinematic, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.3
+   }
+  },
+  {
+   "id": "v2-orchedm-n40",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 152 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring French horns and strings play the heroic melody, cinematic, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.4
+   }
+  }
+ ]
+}
