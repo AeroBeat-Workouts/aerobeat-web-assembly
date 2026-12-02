@@ -18,6 +18,9 @@
 //             playlist song's package is downloaded (playlist songs are free picks).
 //   Premium   Paid athletes: the playlist archive (GET /v1/playlists) and For You
 //             (GET /v1/playlists/mine), as extra playlists (fetchPremiumPlaylists).
+//   DMCA      A removed playlist (`removed`, `replacement`, no songs) keeps its `removed` (with the
+//             replacement) so the menu shows the removed card; a daily with `swapped: true` keeps
+//             `swapped` (dmca-ui.js).
 //   Activity  Signed in only: playlist_play when a playlist starts, song_play when a song ends.
 //             Fire-and-forget; guests send nothing.
 //
@@ -26,6 +29,7 @@
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { libraryImporter } from "./library-import.js";
+import { playlistRemoval } from "./dmca-ui.js";
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
 /** @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist */
@@ -33,7 +37,7 @@ import { libraryImporter } from "./library-import.js";
  * A song of an API playlist, as the menu and the run use it. `id` is the BeatSaver map id for
  * BeatSaver songs (so the BeatSaver fallback import works) and `provider:mapId` otherwise.
  * @typedef {CatalogMap & {provider: string, mapId: string, bpm: number | null, seconds: number | null}} ApiMap
- * @typedef {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources: {playlistOfTheDay: "api-daily" | "api-review" | "beatsaver", recommended: "beatsaver"}}} MenuContent
+ * @typedef {{playlistOfTheDay: CatalogPlaylist, recommended: CatalogPlaylist[], sources: {playlistOfTheDay: "api-daily" | "api-review" | "beatsaver", recommended: "beatsaver"}, removedReview?: CatalogPlaylist & {removed: import("./dmca-ui.js").PlaylistRemoval}}} MenuContent
  * @typedef {{status: number, body: Record<string, unknown> | null}} ApiResponse
  */
 
@@ -82,7 +86,7 @@ const songKey = (provider, mapId) => `${provider}:${provider === "beatsaver" ? m
  * An API playlist ({id, title, songs: [{provider, mapId, title, bpm, seconds}]}) as a menu playlist.
  * `beatsaverMaps` (by lower-case BeatSaver id) adds names, artists and covers for BeatSaver songs.
  * @param {Record<string, unknown>} playlist @param {Map<string, CatalogMap>} [beatsaverMaps]
- * @returns {CatalogPlaylist & {maps: ApiMap[], themeId: string | null}}
+ * @returns {CatalogPlaylist & {maps: ApiMap[], themeId: string | null, removed?: import("./dmca-ui.js").PlaylistRemoval, swapped?: true}}
  */
 export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
   const songs = Array.isArray(playlist.songs) ? playlist.songs.map(obj) : [];
@@ -100,7 +104,10 @@ export function toMenuPlaylist(playlist, beatsaverMaps = new Map()) {
     });
   }
   // themeId: the playlist's catalog theme (theme kit contract playlistThemeFieldName), when it names one.
-  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null };
+  // A removed playlist (DMCA) never plays: no maps, and `removed` says why and what replaces it.
+  const removed = playlistRemoval(playlist);
+  return { id: String(playlist.id ?? ""), name: String(playlist.title ?? playlist.id ?? "AeroBeat"), owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: removed ? [] : maps, themeId: typeof playlist.themeId === "string" && playlist.themeId ? playlist.themeId : null,
+    ...(removed ? { removed } : {}), ...(playlist.swapped === true ? { swapped: /** @type {const} */ (true) } : {}) };
 }
 
 /**
@@ -154,14 +161,17 @@ export async function loadMenuContentFromApi({ api, fetch: fetchImpl = globalThi
   const recommendedLoad = Promise.all(catalog.slice(1, 4).map((entry) => resolveCatalogEntry(entry, fetchImpl)));
   recommendedLoad.catch(() => {});
   const fromApi = await fetchApiPlaylist(api, reviewId);
+  if (fromApi.playlist && playlistRemoval(fromApi.playlist)) fromApi.note = "";
   if (fromApi.note) onNote(`${fromApi.note}. Showing the BeatSaver catalog.`);
   const apiPlaylist = fromApi.playlist ? toMenuPlaylist(fromApi.playlist, await beatsaverDetails(fromApi.playlist, fetchImpl)) : null;
   const usable = apiPlaylist && apiPlaylist.maps.length > 0 ? apiPlaylist : null;
+  // A removed playlist opened by id (a shared link): the menu shows its removed card.
+  const removedReview = apiPlaylist?.removed ? /** @type {NonNullable<MenuContent["removedReview"]>} */ (apiPlaylist) : null;
   const [recommended, fallbackDaily] = await Promise.all([recommendedLoad, usable ? null : resolveCatalogEntry(catalog[0], fetchImpl)]);
   const playlistOfTheDay = usable ?? /** @type {CatalogPlaylist} */ (fallbackDaily);
   const empty = [playlistOfTheDay, ...recommended].find((p) => p.maps.length === 0);
   if (empty) throw new Error(`Playlist "${empty.name}" has no playable maps`);
-  return { playlistOfTheDay, recommended, sources: { playlistOfTheDay: usable ? fromApi.source : "beatsaver", recommended: "beatsaver" } };
+  return { playlistOfTheDay, recommended, sources: { playlistOfTheDay: usable ? fromApi.source : "beatsaver", recommended: "beatsaver" }, ...(removedReview ? { removedReview } : {}) };
 }
 
 /**
@@ -246,21 +256,22 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
 /**
  * The paid extras: the newest archive playlists (GET /v1/playlists) and the For You picks
  * (GET /v1/playlists/mine), as menu playlists with songs. A failed or forbidden call gives an
- * empty list (the athlete is not paid, or the service has none).
+ * empty list (the athlete is not paid, or the service has none). A removed playlist (DMCA) stays
+ * in the list, with no songs and its `removed` (the menu shows the removed card).
  * @param {(path: string) => Promise<{status: number, body: unknown}>} request authenticated GET
  * @param {{limit?: number}} [options]
- * @returns {Promise<{archive: (CatalogPlaylist & {maps: ApiMap[], themeId: string | null})[], forYou: {slot: string, title: string, playlist: CatalogPlaylist & {maps: ApiMap[], themeId: string | null}}[]}>}
+ * @returns {Promise<{archive: ReturnType<typeof toMenuPlaylist>[], forYou: {slot: string, title: string, playlist: ReturnType<typeof toMenuPlaylist>}[]}>}
  */
 export async function fetchPremiumPlaylists(request, { limit = 4 } = {}) {
   const get = async (/** @type {string} */ path) => { try { const r = await request(path); return r.status === 200 ? obj(r.body) : {}; } catch { return {}; } };
   const [archiveBody, mineBody] = await Promise.all([get("/v1/playlists"), get("/v1/playlists/mine")]);
   const archive = (Array.isArray(archiveBody.playlists) ? archiveBody.playlists.map(obj) : [])
     .sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")))
-    .map((p) => toMenuPlaylist(p)).filter((p) => p.maps.length > 0).slice(0, limit);
+    .map((p) => toMenuPlaylist(p)).filter((p) => p.maps.length > 0 || p.removed).slice(0, limit);
   const forYou = (Array.isArray(mineBody.playlists) ? mineBody.playlists.map(obj) : [])
     .filter((x) => x.playlist && typeof x.playlist === "object")
     .map((x) => ({ slot: String(x.slot ?? ""), title: String(x.title ?? x.slot ?? "For You"), playlist: toMenuPlaylist(obj(x.playlist)) }))
-    .filter((x) => x.playlist.maps.length > 0).slice(0, limit);
+    .filter((x) => x.playlist.maps.length > 0 || x.playlist.removed).slice(0, limit);
   return { archive, forYou };
 }
 

@@ -1,0 +1,40 @@
+{
+  "playlists": [
+    {
+      "id": "2026-07-01-summer-hits",
+      "title": "Summer Hits",
+      "date": "2026-07-01",
+      "status": "removed",
+      "removed": {
+        "reason": "copyright",
+        "at": "2026-12-02T14:00:00.000Z"
+      },
+      "replacement": {
+        "id": "2026-11-05-cardio-classics",
+        "title": "Cardio Classics"
+      },
+      "songs": []
+    },
+    {
+      "id": "2026-11-05-cardio-classics",
+      "title": "Cardio Classics",
+      "date": "2026-11-05",
+      "songs": [
+        {
+          "provider": "beatsaver",
+          "mapId": "2144",
+          "title": "Shut Up and Dance",
+          "bpm": 128,
+          "seconds": 200
+        },
+        {
+          "provider": "beatsaver",
+          "mapId": "8553",
+          "title": "Blinding Lights",
+          "bpm": 171,
+          "seconds": 200
+        }
+      ]
+    }
+  ]
+}

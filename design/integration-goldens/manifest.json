@@ -1125,6 +1125,230 @@
       ],
       "what": "Back in the VR menu after \"B / Y: menu\" on the hosted pause panel: results of the song, same XR session",
       "source": "local-20261201-145153"
+    },
+    {
+      "state": "dmca-daily-swapped",
+      "viewport": "1280x720",
+      "build": "246ec56+",
+      "sources": {
+        "@aerobeat/web-assembly": "246ec56+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "b5933b6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        {
+          "x": 340,
+          "y": 0,
+          "w": 600,
+          "h": 70,
+          "why": "status note (#note) text varies"
+        }
+      ],
+      "what": "Flat home, frutiger-aqua, fixture API: the daily was swapped after a copyright notice; the small line under the daily's title (DMCA, Bead 1vnn)",
+      "source": "dmca-fixtures-20261202-164653",
+      "writer": "scripts/e2e-integration-dmca.mjs"
+    },
+    {
+      "state": "dmca-removed-card",
+      "viewport": "1280x720",
+      "build": "246ec56+",
+      "sources": {
+        "@aerobeat/web-assembly": "246ec56+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "b5933b6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        {
+          "x": 340,
+          "y": 0,
+          "w": 600,
+          "h": 70,
+          "why": "status note (#note) text varies"
+        }
+      ],
+      "what": "Flat, frutiger-aqua, fixture API: Library -> Archive -> a removed playlist: grey card, title struck through, \"This playlist was removed after a copyright notice.\", bubble \"Play a similar playlist\" (DMCA, Bead 1vnn)",
+      "source": "dmca-fixtures-20261202-164653",
+      "writer": "scripts/e2e-integration-dmca.mjs"
+    },
+    {
+      "state": "dmca-inbox-open",
+      "viewport": "1280x720",
+      "build": "246ec56+",
+      "sources": {
+        "@aerobeat/web-assembly": "246ec56+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "b5933b6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        {
+          "x": 340,
+          "y": 0,
+          "w": 600,
+          "h": 70,
+          "why": "status note (#note) text varies"
+        }
+      ],
+      "what": "Flat, frutiger-aqua, fixture API: Library -> Inbox -> the unread message opened: its title, body and date on the card (DMCA, Bead 1vnn)",
+      "source": "dmca-fixtures-20261202-164653",
+      "writer": "scripts/e2e-integration-dmca.mjs"
+    },
+    {
+      "state": "dmca-removed-card-vr",
+      "viewport": "1280x720",
+      "build": "b6fd5ba",
+      "sources": {
+        "@aerobeat/web-assembly": "b6fd5ba",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "445e1d1",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        {
+          "x": 340,
+          "y": 0,
+          "w": 600,
+          "h": 70,
+          "why": "status note (#note) text varies"
+        },
+        {
+          "x": 0,
+          "y": 470,
+          "w": 1280,
+          "h": 250,
+          "why": "animated water / ground ripples"
+        }
+      ],
+      "what": "VR (IWER Quest 3, left eye), frutiger-aqua, fixture API: controller ray + trigger Library -> Archive -> the removed playlist: the grey card in the headset with \"Play a similar playlist\" (DMCA, Bead 1vnn)",
+      "source": "dmca-fixtures-20261202-170130",
+      "writer": "scripts/e2e-integration-dmca.mjs"
+    },
+    {
+      "state": "dmca-daily-swapped-vr",
+      "viewport": "1280x720",
+      "build": "b6fd5ba",
+      "sources": {
+        "@aerobeat/web-assembly": "b6fd5ba",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "445e1d1",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        {
+          "x": 340,
+          "y": 0,
+          "w": 600,
+          "h": 70,
+          "why": "status note (#note) text varies"
+        },
+        {
+          "x": 0,
+          "y": 470,
+          "w": 1280,
+          "h": 250,
+          "why": "animated water / ground ripples"
+        }
+      ],
+      "what": "VR (IWER Quest 3, left eye), frutiger-aqua, fixture API: home just after Enter VR with a swapped daily: the copyright line under the daily (DMCA, Bead 1vnn)",
+      "source": "dmca-fixtures-20261202-170601",
+      "writer": "scripts/e2e-integration-dmca.mjs"
     }
   ],
   "description": "Menu integration build (integration.html: the shared menu in front of the real <aero-game>) journey goldens. Written by scripts/e2e-integration.mjs. A pixel differs when any channel differs by more than the state threshold; a state fails when more than 5% of compared pixels differ. strict = full resolution; loose = both images box-averaged to 1/8 resolution first; masks (x, y, w, h at 1280x720) are not compared. Candidates become accepted only when Derrick approves them (copy to accepted/ and set status). history lists intentional candidate changes.",
