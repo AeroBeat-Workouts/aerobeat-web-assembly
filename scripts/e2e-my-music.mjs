@@ -253,7 +253,7 @@ try {
   const started = await waitRun(P);
   const g1 = await gameState(P);
   const audio = P.net.filter((r) => r.url.includes("/v1/maps/upload/") || (r.url.includes("amazonaws.com") && r.method === "GET"));
-  must("paid 9 Songs plays the uploaded song in the game (package + audio from the API, imported, session started)", started && g1.run?.song === title && Boolean(g1.run?.map.startsWith("upload:")), JSON.stringify({ g1, audio, notes: await notes(P) }));
+  must("paid 9 Songs plays the uploaded song in the game (package + audio from the API, imported, session started)", started && g1.run?.song === title && Boolean(g1.run?.map.startsWith("upload:")), JSON.stringify({ g1, audio, notes: await notes(P), errors: P.errors }));
   await P.page.waitForTimeout(4000);
   const g2 = await gameState(P);
   await shot(P, "06-gameplay-uploaded-song");
