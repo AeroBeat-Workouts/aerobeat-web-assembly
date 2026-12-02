@@ -168,3 +168,7 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - Settings shows Sign in or Sign out with the tier. The tier gates the theme picker and the Premium Library items (Archive, For You). Signed-in athletes pick a song (`POST /v1/picks`) before downloading its package.
   - New E2E journey `auth`: 8/8 PASS locally with the free1 and dev3 tokens.
   - Unpinned page paths (future releases) cannot complete sign-in yet. The provider needs to carry a return path, and `/auth/callback` needs to forward the athlete back.
+- **Sign-in verified at `e4e4d70`:**
+  - In VR, Sign in asks the athlete to leave VR; device-code sign-in comes after 0.1.0.
+  - Local E2E: `settings-theme`, `flat-play`, `auth` and `home` pass 44/44, with goldens at 0.5–2.1%. API E2E `fallback,review` passes 8/8. Unit tests pass 121/121. The game builds still link exactly 14 packages.
+  - Before 0.1.0 is published: the bsgen Lead must add `https://aerobeat-workouts.auth.us-east-1.amazoncognito.com` to the CSP `connect-src` on CloudFront /review/*. Without it, the browser blocks the token exchange and sign-in cannot complete. The auth journey's step 7 checks the target's real header.
