@@ -19,10 +19,12 @@
 //          breakdown: scenery (the theme), menu (the menu targets, window.__menu.targets[].root) and
 //          other (the VR exit button, the webcam wrist markers and the athlete rig);
 //        - whole frame, for reference: app.stats draw calls as rendered;
-//        - GPU texture memory: PlayCanvas's own count of texture bytes on the GPU (device._vram.tex),
-//          is the whole page; the gated figure is the theme's: every texture a scenery mesh instance
-//          samples plus the global shader uniforms (where themes bind the panorama and its masks),
-//          vs <= 96 MiB. Menu content (covers, titles: the runtime's) is in the page figure only;
+//        - GPU texture memory: peak PlayCanvas device allocation (device._vram.tex), <= 96 MiB
+//          for the WHOLE page, including menu canvases, covers, scenery and runtime textures.
+//          Shared maps (including the panorama) are allocated once, not summed per material.
+//          Scenery-only texture bytes remain diagnostic, never the gated value. Missing device
+//          allocation is a harness error, not a pass. Coordinator ruling 2026-12-02 (Bead qoql):
+//          Winter's 111.8 MiB page exceeded the cap despite its ~36 MiB scenery-only result;
 //        - hero assets: for each manifest element placed as geometry or impostor, the triangles and the
 //          largest texture on its entities' materials vs <= 20k triangles and <= 2048 px, <= 8 MiB.
 //          The theme's environment panorama is not a hero texture: many materials sample it for
@@ -46,6 +48,13 @@ export function isPanoramaUrl(textureUrl, panoramaUrl) {
   return Boolean(tex && want && (tex === '/' + want || tex.endsWith('/' + want)));
 }
 
+/** Use actual whole-device allocation, never scenery-only bytes or per-material sums. */
+export function wholePageTextureBytes(scene) {
+  const bytes = scene.allTextureBytes;
+  if (!Number.isFinite(bytes) || bytes < 0) throw new Error('PlayCanvas whole-page GPU texture allocation unavailable');
+  return bytes;
+}
+
 if (process.argv.includes('--selftest')) {
   const cases = [
     ['http://127.0.0.1:4000/aerobeat-theme-frutiger-aqua/assets/sky-kloofendal48-upper.jpg', 'assets/sky-kloofendal48-upper.jpg', true],
@@ -58,7 +67,22 @@ if (process.argv.includes('--selftest')) {
   ];
   let failed = 0;
   for (const [u, p, want] of cases) { const got = isPanoramaUrl(u, p), ok = got === want; if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${u} vs ${p} -> ${got}`); }
-  console.log(failed ? `${failed} failed` : `all ${cases.length} passed`);
+  const textureCases = [
+    ['Winter over cap despite small scenery', { allTextureBytes: 111.8 * MiB, textureBytes: 36 * MiB }, 111.8 * MiB, true],
+    ['shared panorama is not added again', { allTextureBytes: 80 * MiB, textureBytes: 36 * MiB }, 80 * MiB, false],
+    ['exact cap is allowed', { allTextureBytes: 96 * MiB }, 96 * MiB, false],
+  ];
+  for (const [name, scene, want, over] of textureCases) {
+    const got = wholePageTextureBytes(scene), ok = got === want && (got > 96 * MiB) === over;
+    if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+  }
+  const invalid = [undefined, null, NaN, Infinity, -1];
+  for (const allTextureBytes of invalid) {
+    let rejected = false;
+    try { wholePageTextureBytes({ allTextureBytes, textureBytes: 36 * MiB }); } catch { rejected = true; }
+    if (!rejected) failed++; console.log(`${rejected ? 'ok  ' : 'FAIL'} unavailable/invalid allocation rejected: ${allTextureBytes}`);
+  }
+  console.log(failed ? `${failed} failed` : `all ${cases.length + textureCases.length + invalid.length} passed`);
   process.exit(failed ? 1 : 0);
 }
 let limits = {
@@ -118,10 +142,18 @@ try {
     // Ambient things come and go (bubbles regrow, ripples fade): sample the enabled set over ~8 s
     // and keep the peak frame (the most mesh instances, all groups) for the counts.
     const scan = () => { const list = []; app.root.forEach((e) => { if (e.render && e.enabled && e.render.enabled && e.enabledInHierarchy !== false) for (const mi of e.render.meshInstances) if (mi.visible !== false) list.push({ e, mi, group: groupOf(e) }); }); return list; };
+    let allTextureBytes = 0;
+    const sampleTextureBytes = () => {
+      const bytes = device._vram?.tex;
+      if (!Number.isFinite(bytes) || bytes < 0) throw new Error('PlayCanvas whole-page GPU texture allocation unavailable');
+      allTextureBytes = Math.max(allTextureBytes, bytes);
+    };
+    sampleTextureBytes();
     let instances = scan(), samples = 1;
     for (const until = performance.now() + 8000; performance.now() < until; samples++) {
       await new Promise((ok) => setTimeout(ok, 100));
       const now = scan();
+      sampleTextureBytes();
       if (now.length > instances.length) instances = now;
     }
     const scenery = instances.filter((x) => x.group === 'scenery');
@@ -135,7 +167,7 @@ try {
     let totalTris = 0; for (const g of Object.values(groups)) { g.triangles = Math.round(g.triangles); totalTris += g.triangles; }
     // Theme scenery textures: every texture a scenery mesh instance samples (its material and instance
     // parameters) plus the global shader uniforms (device.scope), where themes bind shared maps such as
-    // the panorama. Menu content textures (covers, titles, text) are the runtime's and are reported apart.
+    // the panorama. Diagnostic only: the cap uses peak whole-device allocation, menu included.
     const isTex = (d) => d && typeof d === 'object' && 'width' in d && 'gpuSize' in d;
     const sceneryTex = new Set(); for (const x of scenery) for (const tx of texturesOf(x.mi)) sceneryTex.add(tx);
     for (const v of (device.scope.variables?.values?.() ?? Object.values(device.scope.variables ?? {}))) if (isTex(v?.value)) sceneryTex.add(v.value);
@@ -143,6 +175,7 @@ try {
     // whole rendered frame (both menu and scenery), averaged over a few frames
     let calls = 0, k = 0;
     await new Promise((ok) => { const on = () => { calls = Math.max(calls, app.stats.drawCalls.total); if (++k >= 30) { app.off('frameend', on); ok(); } }; app.on('frameend', on); });
+    sampleTextureBytes();
     // Texture table for the hero check and the panorama match (Node decides which one is the panorama).
     const texIds = new Map(), texInfo = [];
     const idOf = (tx) => {
@@ -171,10 +204,11 @@ try {
     });
     return {
       triangles: totalTris, drawCalls: instances.length, groups,
-      frameDrawCalls: calls, allTextureBytes: device._vram?.tex ?? null, sceneryTextures: sceneryTex.size, textureBytes: sceneryTexBytes,
+      frameDrawCalls: calls, allTextureBytes, sceneryTextures: sceneryTex.size, sceneryTextureBytes: sceneryTexBytes,
       textures: device.textures?.length ?? null, hero, samples, texInfo, skyIds,
     };
   }, heroes);
+  scene.textureBytes = wholePageTextureBytes(scene);
 
   // The environment panorama is counted once, under theme textures, never against a hero prop.
   const panoUrls = (manifest.environment?.panorama ?? []).map((p) => p.url).filter(Boolean);
@@ -220,7 +254,8 @@ try {
     detail: {
       assets, coreMiB: round(coreBytes / MiB), totalMiB: round(totalBytes / MiB), gpuTextureMiB: scene.textureBytes === null ? null : round(scene.textureBytes / MiB),
       texturesOnGpu: scene.textures, allTextureMiB: scene.allTextureBytes === null ? null : round(scene.allTextureBytes / MiB),
-      sceneryTextures: scene.sceneryTextures, wholeFrameDrawCalls: scene.frameDrawCalls,
+      sceneryTextures: scene.sceneryTextures, sceneryTextureMiB: round(scene.sceneryTextureBytes / MiB),
+      textureBudgetScope: 'whole-page peak device allocation (menu included)', wholeFrameDrawCalls: scene.frameDrawCalls,
       groups: Object.fromEntries(Object.entries(scene.groups).map(([g, v]) => [g, { triangles: v.triangles, drawCalls: v.drawCalls }])),
       sceneryByEntity: scene.groups.scenery.byEntity, menuByEntity: scene.groups.menu.byEntity, otherByEntity: scene.groups.other.byEntity,
       heroAssets: scene.hero, environmentPanorama,
@@ -231,7 +266,7 @@ try {
   const json = JSON.stringify(result, null, 1);
   console.log(json);
   if (out) writeFileSync(out, json + '\n');
-  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), visible ${scene.triangles} tris / ${scene.drawCalls} draws (${Object.entries(scene.groups).map(([g, v]) => `${g} ${v.triangles}/${v.drawCalls}`).join(', ')}); panorama ${environmentPanorama.textures.map((x) => `${x.width}x${x.height}`).join('+') || 'none'} (${panoBy}, counted in theme textures, not heroes)${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
+  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB whole page (${result.detail.sceneryTextureMiB} MiB scenery diagnostic), visible ${scene.triangles} tris / ${scene.drawCalls} draws (${Object.entries(scene.groups).map(([g, v]) => `${g} ${v.triangles}/${v.drawCalls}`).join(', ')}); panorama ${environmentPanorama.textures.map((x) => `${x.width}x${x.height}`).join('+') || 'none'} (${panoBy}, counted in theme textures, not heroes)${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
   await browser.close(); server?.close();
   process.exit(pass ? 0 : 1);
 } catch (e) {
