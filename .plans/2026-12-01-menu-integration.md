@@ -208,3 +208,4 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
 - For 0.1.1 (docs gardener differences from menu-design, via the Coordinator):
   - (a) The playlist-theme toggle is remembered per athlete, not per playlist; today it is keyed per playlist.
   - (b) Webcam or VR is required to reach home, with no mouse-only path.
+- For 0.1.1: activity schema v3 (Coordinator). The host sends a finishing `playlist_play` at Results with `completed: true`, `partial`, and the total `score.points`, so that playlist bests are set.
