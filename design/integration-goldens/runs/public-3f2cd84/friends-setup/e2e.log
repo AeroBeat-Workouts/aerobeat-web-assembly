@@ -1,0 +1,31 @@
+target https://www.aerobeat-workouts.com/review/integration/; journeys: friends-setup; out .tmp/integration-e2e/public-20261202-210222
+--- journey: friends-setup ---
+PASS friends-setup 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS friends-setup 1 first sign-in shows birthday editor
+PASS friends-setup 1a Cancel returns to guest without saving
+PASS friends-setup 2 steppers move (Feb, 11 years back) :: {"month":2,"year":1990,"confirming":false,"ageOpen":true,"handleOpen":false,"editing":false,"ageSaving":false,"ageError":"","rightsOpen":false,"rightsChecked":false,"rightsSaving":false,"rightsError":"","rightsAcceptedAt":null}
+PASS friends-setup 2a confirmation has no editing controls and no save yet
+PASS friends-setup 2b Change returns to editor without saving
+PASS friends-setup 3 handle step after explicit birthday confirmation
+PASS friends-setup 3a handle Cancel returns to guest
+PASS friends-setup 4 rights step follows handle, unchecked
+PASS friends-setup 4a unchecked Continue cannot accept
+PASS friends-setup 4b checkbox is explicitly checked
+PASS friends-setup 4c accepted rights returns to visible Home Library target
+PASS friends-setup 4d one explicit save persists rightsAcceptedAt :: 2026-12-02T21:03:06.018Z
+PASS friends-setup 4e next sign-in skips accepted rights
+PASS friends-setup 5 live API: adult band, handle set, everything shared :: {"enabled":true,"handle":"zesty_pixel#5956","code":"FC8A-YP","searchable":true,"share":{"bests":true,"score":true,"streak":true,"week":true,"workouts":true},"ageBand":"adult","locks":[],"handleChangeableAt":"2027-01-01T21:02:57.612Z"}
+PASS friends-setup 6 Account opens Edit birthday
+PASS friends-setup 6a Cancel edit keeps account and saves nothing
+PASS friends-setup 6b explicit edit saves again and returns to Account
+PASS friends-setup 6c adult birthday edit preserves existing handle :: {"enabled":true,"handle":"zesty_pixel#5956","code":"FC8A-YP","searchable":true,"share":{"bests":true,"score":true,"streak":true,"week":true,"workouts":true},"ageBand":"adult","locks":[],"handleChangeableAt":"2027-01-01T21:02:57.612Z"}
+PASS friends-setup 7 no page errors
+--- goldens ---
+PASS golden friends-birthday :: 0.00% differ (0/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-birthday.png; diff .tmp/integration-e2e/public-20261202-210222/friends-birthday-diff.png
+PASS golden friends-birthday-confirm :: 0.00% differ (0/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-birthday-confirm.png; diff .tmp/integration-e2e/public-20261202-210222/friends-birthday-confirm-diff.png
+PASS golden friends-handle-cancellable :: 0.42% differ (3886/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-handle-cancellable.png; diff .tmp/integration-e2e/public-20261202-210222/friends-handle-cancellable-diff.png
+PASS golden friends-rights-unchecked :: 1.68% differ (15468/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-rights-unchecked.png; diff .tmp/integration-e2e/public-20261202-210222/friends-rights-unchecked-diff.png
+PASS golden friends-rights-checked :: 1.50% differ (13825/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-rights-checked.png; diff .tmp/integration-e2e/public-20261202-210222/friends-rights-checked-diff.png
+PASS golden friends-birthday-account :: 0.73% differ (6753/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-birthday-account.png; diff .tmp/integration-e2e/public-20261202-210222/friends-birthday-account-diff.png
+PASS golden friends-birthday-edit :: 0.00% differ (0/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-birthday-edit.png; diff .tmp/integration-e2e/public-20261202-210222/friends-birthday-edit-diff.png
+ORACLE integration-e2e PASS (27/27 steps; journeys friends-setup; target https://www.aerobeat-workouts.com/review/integration/; build 3f2cd84; test @79a3d48; seconds {"friends-setup":71})
