@@ -28,7 +28,7 @@ export const SHOTS = [
   ['home-guest', 'home', {}, { account: 'guest' }],
   ['home-free', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
   ['home-premium', 'home', {}, { account: 'premium', score: 54, handle: 'tidal_fox#4821' }],
-  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => window.__ml.select('foryou-popular'), 1500)"],
+  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => { const it = [...window.__ml.kit.items].find(i => i.key === 'foryou-popular' && !i.removing); window.__ml.kit.showTip(it, true); }, 1500)"],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
   ['options', 'options', { id: 'daily' }, {}],

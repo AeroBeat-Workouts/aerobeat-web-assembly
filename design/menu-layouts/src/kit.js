@@ -375,7 +375,7 @@ export function createKit(menu, pc) {
     const right = it.x < 1100;
     const w = 400, h = 184, x = Math.max(w / 2 + 60, Math.min(1600 - w / 2 - 60, right ? it.x + (it.w / 2) + w / 2 + 10 : it.x - it.w / 2 - w / 2 - 10));
     const y = Math.max(h / 2 + 60, Math.min(1000 - h / 2 - 60, it.y));
-    const dim = add({ kind: 'plate', x: 800, y: 500, w: 4800, h: 3000, canvasScale: 0.125, depth: 1, order: 400, noMat: true, name: 'premium-dim',
+    const dim = add({ kind: 'plate', x: 800, y: 500, w: 9600, h: 6000, canvasScale: 0.0625, depth: 1, order: 400, noMat: true, name: 'premium-dim',
       draw: (g, W, H) => { g.fillStyle = 'rgba(0,15,30,0.48)'; g.fillRect(0, 0, W, H); } });
     const panel = add({ kind: 'panel', x, y, w, h, depth: (it.depth ?? 1.75) - 0.05, order: 410, name: 'premium-tip',
       draw: (g) => {
