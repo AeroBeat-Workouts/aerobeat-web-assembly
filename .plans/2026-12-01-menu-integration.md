@@ -1,6 +1,44 @@
 # Menu integration branch
 
-Status: IN PROGRESS, slice 1 (plumbing). Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
+Status: slices 1 and 2 COMPLETE; 0.1.1 integration queue pending after 14:00 ET freeze. Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
+
+## RESUME — 2026-12-02 12:00 ET
+
+### Current truth
+- Worktree: `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration`, branch `menu-integration`. Latest pushed code/test commit **a947573**; this checkpoint adds only this plan. Protect other Leads' trees. Do not switch main to the menu without Derrick's approval.
+- Slice 2 Bead **aerobeat-web-assembly-19v9 closed**. Goal **goal-868445a7-8a2c-4e56-881c-98c6516909c7 complete**, rev 3. No running workers/jobs at checkpoint.
+- Published `/review/integration/` is **7b54b1a**, E2E **135/135**, 13 journeys; screenshots 0.23–2.05% against candidate goldens. Evidence `design/integration-goldens/runs/public-7b54b1a/`, committed **b91da04**. Candidates are NOT Derrick-approved goldens. Acceptance tracker still describes older slice 1; do not cite it as slice 2 proof.
+- **cbf4324** updates API E2E: host posts playlist_play; game owns counted song_play via setAthleteApi. The old test stopped during calibration. Its first run failed 11/12 under the old expectation; isolated rerun was port-blocked. Release Lead subsequently reports integration-api passes.
+- **1f21105** fixes actual webcam Play: integration-only `__AEROBEAT_PAGE_MEDIAPIPE__` makes game CV resolve MediaPipe from the page's local assets rather than CSP-blocked CDN. Webcam 9/9 includes game poses >3; pose/backend and assembly validators pass. Sent to Release Lead.
+- **246ec56** pins cognito **5730d85** and passes returnPath on unregistered pages to shared `/auth/callback`. Registered integration/local pages unchanged. Auth unit 6/6 and local E2E 23/23.
+- **a947573** updates auth E2E step 6: registered pages use themselves; release paths use `/auth/callback` with base64url return path in state. Verified 23/23 local and 23/23 staged `/review/release/0.1.1/` (**44f69eaa**). Sent to Release Lead for cherry-pick. Release branch versions are independent; ask that Lead for current status, do not infer deployment.
+
+### Next executable slice (after freeze; reminder schedule-13 at 14:05 ET)
+1. Confirm Release Lead's freeze status. Merge owner-landed main (at least **076c98c**, includes hosted-start fix **871005b**). Integrate parked branch `menu-integration-hosted-flat` (**09edf39**) but DROP its import/pending-selection workaround. Use plain `await game.playInHosted(host,{maps:[{id,name}]},{purpose})`, or `{collectionId,packageId}` for Library. E2E must wait for `game.hostedFlat && game.sessionStartRequested`. VR calls unchanged. Test flat-play/flat-test/controls/library; game-test-flat candidate must change intentionally to the theme world, not mask the change.
+2. Merge **friends-ui 43a28f2** (not earlier heads). It contains age/year/month + handle onboarding; finished playlist activity v3; friends controller; glass-kit Friends screens; Home card, playlist progress and Results lines. Kit is temporary vendored source with provenance in `src/integration/kit/README.md`; only adapter imports it. Replace with shared kit when it ships. Friends Lead reports live friends 18/18, setup passed earlier unchanged, 42 node tests; 10 golden candidates 0–1.25%. Independently validate merged build. Need sanctioned adult A/B tokens for friends journey, NEW account token for setup; never log tokens. Test data reset belongs to test owners.
+3. Build review copy with `scripts/build-integration-review.sh`; ask Coordinator/bsgen to publish ONLY `/review/integration/` via `design/publish-integration.sh`. Pico approved publishing unfinished Friends there for review (not layout approval). Send friends Lead exact merge commit + URL; they will run public friends journeys.
+4. My Music Lead is building branch `my-music` from **246ec56**, must rebase after our merges. Own module `src/integration/my-music.js`, minimal app hooks, reuse API prepare/buildSongPackages; paid uploads/YouTube/playlists provider `upload`, audio URL follows 302. Plan `.plans/2026-12-02-my-music.md`, Bead **g23q**. Review later, no direct commits into our branch.
+5. Deferred approved product work: playlist-theme toggle per athlete (currently per playlist); webcam/VR entry gate and once-only calibration; community totals; shared glass kit once layouts approved. Age/handle and playlist activity finish are supplied by friends branch—do not duplicate.
+
+### Binding boundaries and execution notes
+- Derrick: **never change scenes in VR or 2D**; only theme swaps in VR may fade to black. Current published flat mode still violates that; hosted-flat is the next fix. Do not claim whole-product compliance or real Quest/human webcam proof.
+- Runtime stays `src/menu`; future shared kit `src/menu/kit/` co-owned with themes Lead. Layout approval still pending. Menu layouts mockup kit imports Aqua internals; production themes must supply visuals.
+- Only one Pico browser at a time. Local API CORS requires localhost:5173; do not kill another Lead's server. Pico disk was 99%: Coordinator says heavy builds/E2E on Spark via Spark Center/hardware claim. Own old temp runs were pruned. Never delete other active work.
+- `.tmp/with-tokens.sh` runs sanctioned dev tokens without printing them. API test writes are intercepted where appropriate. No credentials in plans/logs/URLs. Review CSP permits self scripts; preserve local MediaPipe fix across merges.
+- E2E: `scripts/e2e-integration.mjs [public URL] --journey=...`; API: `scripts/e2e-integration-api.mjs`. Published latest 7b54b1a lacks newer MediaPipe/returnPath fixes until republished.
+- Hourly timer schedule-1 remains armed. schedule-13 is the post-freeze reminder. Slice-2 goal is complete; do not reopen it just to execute new work—align new queue/Beads with Coordinator.
+
+### Exact contacts (local Pico independent sessions)
+- Self menu integration: **session-4672642e-3b18-4eaa-b364-1df9269fb221**.
+- Assigned Coordinator: **session-43415b9f-d800-4133-977e-393b093a76a8**. Report only milestones/questions/blockers, not acknowledgements.
+- Release: **session-4c3a4f76-3b21-4ed8-8d63-f2aa8b810958**.
+- bsgen/API/publisher: **session-6364dc40-67fe-4170-9abf-f676429d7b6c**.
+- VR/game host: **session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc** (m5ix.24 fixed).
+- Friends: **session-ce35fc1e-a1ed-4f9f-a4e3-7aca101cac2f**.
+- My Music: **session-71d8bc10-4bf4-41e3-b90f-b1b1e0cb8f53**.
+- Menu themes: **session-f68f86c2-3be7-4e7a-af0b-65670940c67e**; theme kit: **session-92c70166-d9d1-4bfd-bc39-71e66ccde096**.
+- Menu layouts: **session-81394790-6fbe-47f5-96ee-ccb07274e792**; athlete score: **session-dda2cd23-21bd-417f-9011-c0a31f515d82**; research: **session-10760dfa-bedb-466f-ad9c-9f4232e5d9a7**.
+
 
 ## Why
 
