@@ -70,8 +70,8 @@ export function createAuth({ location = globalThis.location, history = globalThi
     /** @param {string} url */
     completeSignIn: (url) => cognito.completeSignIn(url),
     getToken: async () => override ?? (await device.getToken()) ?? cognito.getToken(),
-    // A device (VR) session signs out locally; only a Cognito session goes to the hosted logout page.
-    signOut: async () => { override = null; const wasDevice = device.signedIn; device.clear(); if (!wasDevice || cognito.isSignedIn()) await cognito.signOut(); }
+    // Device and E2E-only sessions sign out locally; Cognito sessions use hosted logout.
+    signOut: async () => { const wasOverride = override !== null; override = null; const wasDevice = device.signedIn; device.clear(); if ((!wasDevice && !wasOverride) || cognito.isSignedIn()) await cognito.signOut(); }
   };
   const api = createApi({
     signIn: provider, callbackPath: redirect.callbackPath, location,

@@ -39,7 +39,7 @@
 //                   redirect_uri (intercepted, not completed). Free (AEROBEAT_API_TOKEN_FREE) and paid
 //                   (AEROBEAT_API_TOKEN) ID tokens go in through __integration.setApiToken (the hosted page
 //                   takes no password sign-in in E2E; tokens are never printed): free sees themes locked,
-//                   "Sign out" (Free) and Premium locked; paid sees themes unlocked, "Sign out" (Premium),
+//                   "Account" (Free) and Premium locked; paid sees themes unlocked, "Account" (Premium),
 //                   and the archive / For You loaded from the API.
 //   vr-signin       IWER Quest 3: Enter VR; More -> Settings -> Sign in (ray + trigger) shows the device-code
 //                   place: the user code from the live POST /v1/auth/device on the hero with a QR code of the
@@ -74,7 +74,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -121,7 +121,7 @@ async function startServer() {
   // page's real API calls (daily playlist) answer here as they do on the published copy.
   // Port 5173 is shared with dev servers and other runs: wait for it (up to 2 min) instead of failing.
   for (let attempt = 0; ; attempt++) {
-    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), 'localhost', () => { server.off('error', reject); resolve(undefined); }); }); break; }
+    try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), '127.0.0.1', () => { server.off('error', reject); resolve(undefined); }); }); break; }
     catch (error) { if (/** @type {any} */ (error).code !== 'EADDRINUSE' || attempt >= 24) throw error; console.log('port 5173 busy; waiting 5 s'); await new Promise((r) => setTimeout(r, 5000)); }
   }
   return { server, url: `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}/review/integration/` };
@@ -149,6 +149,23 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
+  'friends-code': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[560, 190, 330, 90], [1150, 155, 190, 190]], what: 'Friends tab (glass kit), Your code: section pills, code panel with QR, Invite and New code, Back (code and QR masked: per account)' },
+  'friends-requests': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 860, 120]], what: 'Friends tab, Requests: one request with Accept and Decline (handle masked)' },
+  'friends-feed': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 600, 110]], what: 'Friends tab, Feed: a friend\'s workout (handle masked), today, five reaction bubbles' },
+  'friends-add': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Friends tab, Add friend: six code boxes (K7 typed), the paged 6-key keypad, Keys n/6, backspace, Send request (disabled until 6)' },
+  'friends-home-card': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[170, 110, 400, 350], [930, 520, 420, 130]], what: 'Home, signed in: the Friends half-card between the recommendations and More (card text masked: per account; hero masked: the daily changes)' },
+  'friends-preview-progress': { compare: 'loose', threshold: MENU_THRESHOLD, masks: [[0, 0, 1280, 450]], what: 'Playlist detail (today\'s API playlist): the Your progress block bottom centre between Back and Play with a friend\'s best (upper screen masked: the daily and its art change)' },
+  'friends-rights-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: exact rights statement, empty checkbox and disabled Continue' },
+  'friends-rights-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Third account step: explicit checked checkbox and enabled Continue before save' },
+  'friends-birthday': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday editor: centered month row, -10/<year>/+10 row, Continue and Cancel; December 2 approved revision' },
+  'friends-birthday-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday confirm only: full month/year question, Change and Confirm, Cancel; no steppers' },
+  'friends-birthday-edit': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Account birthday re-entry explicitly says date is not retained; Cancel and Continue' },
+  'friends-birthday-account': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Account settings: Edit birthday and Sign out' },
+  'friends-handle-cancellable': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 185, 480, 230]], what: 'Handle suggestions (random names masked), More and Cancel' },
+  'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
+  'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
+  'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
+  'friends-handle': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[200, 150, 160, 90], [200, 350, 160, 90], [940, 150, 160, 90]], what: 'Handle step: three suggested names (random, masked) and More around "Pick a handle"' },
   'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
   'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
@@ -204,7 +221,9 @@ if (!url) { const started = await startServer(); server = started.server; url = 
 const y4m = fakeCamera();
 console.log(`target ${url}${server ? ' (local static server for dist-integration, public CSP)' : ''}; journeys: ${journeys.join(', ')}; out .tmp/integration-e2e/${runLabel}`);
 const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const browser = await chromium.launch({
+// A shared Spark Playwright server keeps heavy rendering off the coordinator host.
+// browser.close() on a connected Browser disposes this connection/its contexts, not BrowserServer.
+const browser = process.env.AEROBEAT_E2E_BROWSER_WS ? await chromium.connect(process.env.AEROBEAT_E2E_BROWSER_WS) : await chromium.launch({
   headless: flag('headed') !== true,
   args: [...gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(y4m ? [`--use-file-for-fake-video-capture=${y4m}`] : [])]
 });
@@ -718,13 +737,13 @@ async function auth(J) {
   if (free) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free);
     const v = await view();
-    must(`${J.j} 4 free (token): tier free, themes locked, "Sign out" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'sign-out')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
+    must(`${J.j} 4 free (token): tier free, themes locked, "Account" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'account')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
   } else console.log(`SKIP ${J.j} 4 free: AEROBEAT_API_TOKEN_FREE not set`);
   if (paid) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
     const v = await view();
     const premiumOk = v.library.every((it) => !it.locked) && v.library.length === (v.premium.archive > 0 ? 1 : 0) + (v.premium.forYou > 0 ? 1 : 0);
-    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Sign out" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'sign-out')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
+    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Account" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'account')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
     if (v.library.length) {
       await press(J, 'library'); await waitScreen(J, 'library');
       const first = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.action === 'premium'));
@@ -744,7 +763,7 @@ async function auth(J) {
     const prefsCalls = [];
     J.page.on('request', (r) => { if (r.url().endsWith('/v1/me/prefs') && r.method() === 'PUT') prefsCalls.push(r.postData()); });
     const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
-    must(`${J.j} 12 signed in: Settings lists Privacy after Sign out (4 items)`, settingsItems.length === 4 && settingsItems.at(-2) === 'sign-out' && settingsItems.at(-1) === 'privacy', JSON.stringify(settingsItems));
+    must(`${J.j} 12 signed in: Settings lists Privacy after Sign out (4 items)`, settingsItems.length === 4 && settingsItems.at(-2) === 'account' && settingsItems.at(-1) === 'privacy', JSON.stringify(settingsItems));
     const before = { share: await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut), me: await meOf() };
     await rest(J);
     await press(J, 'more'); await waitScreen(J, 'more');
@@ -932,8 +951,181 @@ async function vrAdvance(J) {
   noErrors(J, '7');
 }
 
+/**
+ * friends-setup (AEROBEAT_API_TOKEN_NEW: a brand-new account that hasn't answered the age step):
+ * first sign-in shows the age place; real clicks step the month and year, confirm, then pick a
+ * suggested handle; the live API then has the adult band and the handle. The caller's script
+ * resets the account (aerobeat-vendor-aws/ops/e2e-friends-ui.sh).
+ */
+async function friendsSetup(J) {
+  const t = process.env.AEROBEAT_API_TOKEN_NEW ?? '';
+  if (!t) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_NEW not set`); return; }
+  await openPage(J);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  must(`${J.j} 1 first sign-in shows birthday editor`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.ageOpen, null, 20000));
+  let ageSaves = 0;
+  const ageRequest = (req) => { if (req.method() === 'PUT' && req.url().endsWith('/v1/me/age')) ageSaves++; };
+  J.page.on('request', ageRequest);
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 1a Cancel returns to guest without saving`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.auth.signedIn && !x.setup.ageOpen && x.menu.screen.id === 'home'; }, null, 15000) && ageSaves === 0);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.ageOpen, null, 20000);
+  await settle(J, 2000); await shot(J, 'friends-birthday');
+  await pressKit(J, 'age-year-down-10'); await pressKit(J, 'age-year-up-10');
+  await pressKit(J, 'age-year-down-10'); await pressKit(J, 'age-year-down');
+  await pressKit(J, 'age-year-up'); await pressKit(J, 'age-year-down');
+  await pressKit(J, 'age-month-prev'); await pressKit(J, 'age-month-next');
+  await pressKit(J, 'age-month-next'); // January → February
+  const set = await J.ev(() => ({ ...(/** @type {any} */ (window)).__integration.setup }));
+  must(`${J.j} 2 steppers move (Feb, 11 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 36, JSON.stringify(set));
+  await pressKit(J, 'age-continue');
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.confirming === true, null, 5000);
+  await settle(J);
+  must(`${J.j} 2a confirmation has no editing controls and no save yet`, ageSaves === 0 && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.names())).some((n) => /^age-(month|year)-/.test(n)));
+  await shot(J, 'friends-birthday-confirm');
+  await pressKit(J, 'age-change');
+  must(`${J.j} 2b Change returns to editor without saving`, ageSaves === 0 && await J.ev(() => !(/** @type {any} */ (window)).__integration.setup.confirming));
+  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  must(`${J.j} 3 handle step after explicit birthday confirmation`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.handleOpen, null, 20000) && ageSaves === 1);
+  await settle(J, 2000); await shot(J, 'friends-handle-cancellable');
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 3a handle Cancel returns to guest`, await until(J.page, () => !(/** @type {any} */ (window)).__integration.auth.signedIn, null, 15000));
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.handleOpen, null, 20000);
+  await pressKit(J, 'handle-0');
+  must(`${J.j} 4 rights step follows handle, unchecked`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.rightsOpen && !s.rightsChecked; }, null, 20000));
+  await settle(J, 1500); await shot(J, 'friends-rights-unchecked');
+  let saves = 0;
+  const rightsRequest = (req) => { if (req.method() === 'PUT' && req.url().endsWith('/v1/me/rights')) saves++; };
+  J.page.on('request', rightsRequest);
+  await pressKit(J, 'rights-continue');
+  const before = await J.ev(async () => (await (/** @type {any} */ (window)).__integration.auth.api.request('/v1/music')).body.rightsAcceptedAt);
+  must(`${J.j} 4a unchecked Continue cannot accept`, saves === 0 && !before && await J.ev(() => (/** @type {any} */ (window)).__integration.setup.rightsOpen));
+  await pressKit(J, 'rights-checkbox');
+  must(`${J.j} 4b checkbox is explicitly checked`, await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.rightsChecked, null, 5000));
+  await settle(J, 1500); await shot(J, 'friends-rights-checked');
+  await pressKit(J, 'rights-continue');
+  must(`${J.j} 4c accepted rights returns to visible Home Library target`, await waitScreen(J, 'home', null, 20000) && await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.setup.rightsOpen && Boolean(x.menu.hands.targetsOnScreen().library); }, null, 15000));
+  const saved = await J.ev(async () => (await (/** @type {any} */ (window)).__integration.auth.api.request('/v1/music')).body.rightsAcceptedAt);
+  must(`${J.j} 4d one explicit save persists rightsAcceptedAt`, saves === 1 && Number.isFinite(Date.parse(saved)), String(saved));
+  J.page.off('request', rightsRequest);
+  await J.page.reload();
+  await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 30000);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  await settle(J, 1500);
+  must(`${J.j} 4e next sign-in skips accepted rights`, await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.setup; return !s.rightsOpen && Boolean(s.rightsAcceptedAt); }));
+  const me = await J.ev(async () => { const a = (/** @type {any} */ (window)).__integration.auth; return { me: await a.api.friends.me(), athlete: a.api.athlete }; });
+  must(`${J.j} 5 live API: adult band, handle set, everything shared`, me.me.ageBand === 'adult' && /^[a-z]+_[a-z]+#\d{4}$/.test(me.me.handle) && Object.values(me.me.share).every(Boolean), JSON.stringify(me.me));
+  await press(J, 'more'); await waitScreen(J, 'more');
+  await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+  const accountIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.findIndex((it) => it.action === 'account'));
+  await press(J, `bubble-${accountIndex + 1}`); await waitScreen(J, 'account');
+  await shot(J, 'friends-birthday-account');
+  await press(J, 'bubble-1');
+  must(`${J.j} 6 Account opens Edit birthday`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.ageOpen && s.editing; }, null, 15000));
+  await settle(J, 2000); await shot(J, 'friends-birthday-edit');
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 6a Cancel edit keeps account and saves nothing`, await waitScreen(J, 'account', null, 15000) && ageSaves === 1 && await J.ev(() => (/** @type {any} */ (window)).__integration.auth.signedIn));
+  await press(J, 'bubble-1'); await pressKit(J, 'age-month-next');
+  await pressKit(J, 'age-continue'); await pressKit(J, 'age-confirm');
+  must(`${J.j} 6b explicit edit saves again and returns to Account`, await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return !x.setup.ageOpen && x.menu.screen.id === 'account'; }, null, 20000) && ageSaves === 2);
+  const afterEdit = await J.ev(async () => (/** @type {any} */ (window)).__integration.auth.api.friends.me());
+  must(`${J.j} 6c adult birthday edit preserves existing handle`, afterEdit.handle === me.me.handle && afterEdit.ageBand === 'adult', JSON.stringify(afterEdit));
+  J.page.off('request', ageRequest);
+  noErrors(J, '7');
+}
+
+/** Press a glass-kit part by its stable name (kit target names are "<name>#<n>"). */
+async function pressKit(J, key, timeout = 15000) {
+  const ok = await until(J.page, (k) => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith(k + '#')), key, timeout);
+  if (!ok) throw new StepFailure(`${J.j}: kit part ${key} not on screen (${JSON.stringify(Object.keys(await rects(J)))})`);
+  await J.sleep(700);   // parts bubble up; the resting-pointer rule needs them settled
+  // Newest part with that name (a rebuilt screen's old parts are still sinking).
+  const all = await rects(J); const name = Object.keys(all).filter((n) => n.startsWith(key + '#')).sort((x, y) => Number(y.split('#')[1]) - Number(x.split('#')[1]))[0];
+  const r = all[name]; await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2); await rest(J);
+}
+
+/**
+ * friends (AEROBEAT_API_TOKEN_A / _B: two adult dev accounts with handles; the caller resets their
+ * social state): Settings → Privacy → Friends opens the glass-kit tab; B sends A a request by code
+ * through the API; A accepts in Requests by a real click; B plays; A reacts 🔥 in Feed; the API shows it.
+ */
+/** Open a Friends section by click and wait until it is the shown one. */
+async function kitSection(J, id) {
+  for (let i = 0; i < 3; i++) {
+    await pressKit(J, 'friends-' + id);
+    if (await until(J.page, (s) => (/** @type {any} */ (window)).__integration.friends.state.section === s, id, 4000)) { await settle(J, 1500); return; }
+  }
+  throw new StepFailure(`${J.j}: section ${id} did not open`);
+}
+async function friendsJourney(J) {
+  const ta = process.env.AEROBEAT_API_TOKEN_A ?? '', tb = process.env.AEROBEAT_API_TOKEN_B ?? '';
+  if (!ta || !tb) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_A/_B not set`); return; }
+  await openPage(J);
+  await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
+  if (await J.ev(() => (/** @type {any} */ (window)).__integration.setup.rightsOpen)) {
+    await pressKit(J, 'rights-checkbox'); await pressKit(J, 'rights-continue');
+    await until(J.page, () => !(/** @type {any} */ (window)).__integration.setup.rightsOpen, null, 15000);
+  }
+  const api = (path, opts = {}) => J.ev(async ([p, o, t]) => { const r = await fetch(`https://api.aerobeat-workouts.com${p}`, { method: o.method ?? 'GET', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [path, opts, tb]);
+  must(`${J.j} 0 Home shows the Friends card when signed in`, await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 20000));
+  await J.sleep(1500); await shot(J, 'friends-home-card');
+  await press(J, 'more'); await waitScreen(J, 'more');
+  must(`${J.j} 0a the card sinks away off Home`, await until(J.page, () => !Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 10000));
+  await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+  const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
+  await press(J, `bubble-${settingsItems.indexOf('privacy') + 1}`); await waitScreen(J, 'privacy');
+  const privacy = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.screen);
+  void privacy;
+  await press(J, 'bubble-3');
+  must(`${J.j} 1 Privacy → Friends opens the glass-kit tab`, await until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost?.open === true, null, 15000));
+  await kitSection(J, 'code');
+  await shot(J, 'friends-code');
+  const code = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.state.me.code);
+  const sent = await api('/v1/friends/requests', { method: 'POST', body: { code } });
+  must(`${J.j} 2 B requests A by code (API)`, sent.status === 200 && sent.body.sent === true, JSON.stringify(sent));
+  await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+  await kitSection(J, 'requests');
+  await shot(J, 'friends-requests');
+  await pressKit(J, 'req-accept-0');
+  const list = await until(J.page, () => ((/** @type {any} */ (window)).__integration.friends.state.list?.friends ?? []).length === 1, null, 15000);
+  must(`${J.j} 3 A accepts by click; both are friends`, list && (await api('/v1/friends')).body.friends.length === 1);
+  const play = await api('/v1/activity', { method: 'POST', body: { kind: 'song_play', song: 'beatsaver:562b2', durationSec: 180, completed: true, score: { points: 5000 } } });
+  must(`${J.j} 4 B plays`, play.status === 201);
+  await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+  await kitSection(J, 'feed');
+  await shot(J, 'friends-feed');
+  await pressKit(J, 'react-0-fire');
+  const reacted = await until(J.page, () => ((/** @type {any} */ (window)).__integration.friends.state.feed?.items ?? []).some((i) => i.mine === 'fire'), null, 15000);
+  const own = (await api('/v1/friends/feed')).body.items.find((i) => i.self);
+  must(`${J.j} 5 A reacts 🔥 by click; B sees it on their own workout`, reacted && own?.reactions?.some((r) => r.emoji === 'fire'), JSON.stringify(own));
+  // Your progress on Playlist detail: B finishes today's API playlist; A opens its preview.
+  const daily = await J.ev(() => { const p = (/** @type {any} */ (window)).__integration.content.playlistOfTheDay; return p?.source === 'aerobeat-api' ? p.id : null; });
+  if (daily) {
+    await api('/v1/activity', { method: 'POST', body: { kind: 'playlist_play', playlist: daily, completed: true, partial: false, durationSec: 1200, score: { points: 48200 } } });
+    await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+    await pressKit(J, 'friends-back'); await waitScreen(J, 'privacy');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.menu.goTo({ id: 'preview', index: 0 }));
+    const shown = await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).length > 0 && (/** @type {any} */ (window)).__integration.kitHost.kit && [...(/** @type {any} */ (window)).__integration.kitHost.kit.items].some((it) => it.alive && it.key === 'preview-friends' && !it.removing), null, 20000);
+    must(`${J.j} 5a Playlist detail shows friends' bests (Your progress)`, shown);
+    await settle(J, 1500); await shot(J, 'friends-preview-progress');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.menu.goTo({ id: 'home' })); await waitScreen(J, 'home');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.openFriends());
+    await until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost?.open === true, null, 15000);
+  } else console.log(`SKIP ${J.j} 5a: today's daily is not an API playlist`);
+  await kitSection(J, 'add');
+  for (const ch of ['K', '7']) { await J.ev((c) => { const f = (/** @type {any} */ (window)).__integration.friends; while (!f.keypad().keys.includes(c)) f.nextKeys(); (/** @type {any} */ (window)).__integration.kitHost.refresh(); }, ch); await pressKit(J, `kp-${ch}`); }
+  await settle(J, 1500);
+  const typed = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.keypad().entered);
+  must(`${J.j} 6 keypad types by click`, typed === 'K7', typed);
+  await shot(J, 'friends-add');
+  await pressKit(J, 'friends-back');
+  must(`${J.j} 7 Back returns to the menu (Privacy)`, await waitScreen(J, 'privacy', null, 15000) && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.open)));
+  noErrors(J, '7');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 

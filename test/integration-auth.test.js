@@ -54,6 +54,8 @@ test("signed in (stored session): tier from /v1/me; the token goes on API calls"
   assert.equal(auth.signedIn, true);
   assert.deepEqual(f.calls, ["/v1/me auth"]);
   await auth.tokenReady;
+  await auth.signOut();
+  assert.ok(f.calls.includes("signout"), "a stored Cognito session still uses hosted logout");
 });
 
 test("E2E override token: drives /v1/me and getToken; sign-out clears it", async () => {
@@ -67,7 +69,7 @@ test("E2E override token: drives /v1/me and getToken; sign-out clears it", async
   await auth.signOut();
   assert.equal(auth.tier, null);
   assert.equal(await auth.getToken(), null);
-  assert.ok(f.calls.includes("signout"));
+  assert.ok(!f.calls.includes("signout"), "synthetic override signs out locally without hosted logout");
 });
 
 test("a sign-in redirect back to the registered page completes and keeps the page path", async () => {

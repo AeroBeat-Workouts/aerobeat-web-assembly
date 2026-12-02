@@ -27,6 +27,9 @@ import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
+import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
+import { createKitHost } from "./kit/adapter.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -147,7 +150,9 @@ function onItem(item) {
   if (item.screen === "settings" && data?.action === "privacy") { void menu.setPlace("privacy", privacyPlace()).then(() => menu.goTo({ id: "privacy" })); return; }
   if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
-  if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
+  if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
+  if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
+  if (item.screen === "account" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
     if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
     void menu.goTo({ id: data.place }); return;
@@ -161,6 +166,8 @@ function onItem(item) {
     else if (r.total > 1 && purpose === "play") startRun(purpose, r.playlist, r.playlist.maps[0], item.xr, r.playlist.maps);
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
+  // First sign-in: age (month/year steppers, then confirm) and handle (pick one of 4 suggestions).
+  if (item.screen === "privacy" && data?.action === "friends") { void openFriends(); return; }
   if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
   if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
 }
@@ -344,6 +351,12 @@ backButton.addEventListener("click", () => {
 function backToMenu() {
   const run = state.run;
   state.mode = "menu"; state.run = null;
+  // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
+  // ended early). Friends' playlist bests come only from a non-partial one.
+  if (run && run.purpose === "play") {
+    const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {Record<string, any>} */ r) => r.end !== "completed");
+    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
+  }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showGame(false);
   menu.setHidden(false);
@@ -353,10 +366,13 @@ function backToMenu() {
 
 async function showResults() {
   const r = /** @type {Record<string, any>} */ (state.lastResult);
+  // Friends: one line after a finished API playlist ("You beat sam's best…" / "sam's best: 48,200").
+  const total = r.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ x) => t + (x.score ?? 0), 0);
+  const friendLine = r.total > 1 && r.playlist?.source === "aerobeat-api" ? await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null) : null;
   await menu.setPlace("results", {
     title: r.total > 1 ? r.playlist.name : r.map.songName,
     lines: r.total > 1
-      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${r.songs.reduce((t, x) => t + x.score, 0)}`]
+      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${total}`, ...(friendLine ? [friendLine] : [])]
       : [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
     art: r.map.cover,
     items: [
@@ -398,7 +414,7 @@ function settingsPlace() {
   return {
     ...spec,
     lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
-    items: [...spec.items, ...(signedIn ? [{ title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" }, { title: "Privacy", sub: "Play data, country", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
+    items: [...spec.items, ...(signedIn ? [{ title: "Account", sub: tierLabel(state.athleteTier), action: "account" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
   };
 }
 
@@ -415,7 +431,8 @@ function privacyPlace() {
     title: "Privacy", lines: ["Your data choices", tierLabel(state.athleteTier)],
     items: [
       { title: "Share my play data", sub: share ? "On" : "Off", action: "capture", on: share },
-      { title: "Show my country", sub: region ? "On · community totals" : "Off · community totals", action: "region", on: region }
+      { title: "Show my country", sub: region ? "On · community totals" : "Off · community totals", action: "region", on: region },
+      ...(auth.athlete && !auth.athlete.ageRequired ? [{ title: "Friends", sub: "Code, requests, feed", action: "friends" }] : [])
     ], more: true
   };
 }
@@ -514,7 +531,147 @@ async function applyAthlete() {
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
   await applyHomeTheme();
+  friendsCtl ??= createFriendsController({ api: auth.api });
+  void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
+  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; kitHost?.close(); }
+  if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
+    if (auth.athlete.ageRequired) await showAgePlace();
+    else {
+      const profile = await auth.api.friends.me();
+      if (!profile?.handle) await showHandlePlace();
+      else await checkRightsSetup();
+    }
+  }
   return state.athleteTier;
+}
+
+// ---------------------------------------------------------------------------
+// Friends tab (glass kit over the hidden menu; friends-screens.js, controller friends.js)
+// ---------------------------------------------------------------------------
+
+/** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
+/** @type {ReturnType<typeof createFriendsController> | undefined} */ var friendsCtl;   // var: applyAthlete (hoisted) may run first
+friendsCtl ??= createFriendsController({ api: auth.api });
+const friendsNav = {
+  onBack: () => { kitHost?.close({ id: "privacy" }); overlays?.reset(); },
+  onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },
+  onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
+};
+function showFriendsTab() { overlays?.reset(); kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
+/** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+/** Home card and Your progress block: start once the menu is up (signed in only). */
+function syncFriendsOverlays() {
+  if (!menu || menu.destroyed) return;
+  if (!auth.athlete || auth.athlete.ageRequired) { if (overlays) { overlays.reset(); void overlays.sync(); } }
+  kitHost ??= createKitHost({ menu, pc });
+  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends() });
+  void overlays.sync();
+}
+async function openFriends() {
+  kitHost ??= createKitHost({ menu, pc });
+  await friendsCtl.refresh();
+  showFriendsTab();
+}
+
+// ---------------------------------------------------------------------------
+// Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
+// ---------------------------------------------------------------------------
+
+const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+
+async function showAccountPlace() {
+  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band only", action: "birthday" }, { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
+  if (kitHost?.open) kitHost.close({ id: "account" });
+  else await menu.goTo({ id: "account" });
+}
+async function editBirthday() {
+  setup.editing = true; setup.confirming = false; setup.ageError = "";
+  // Only the age band is retained, so this is a new entry, not a saved-date prefill.
+  setup.month = 1; setup.year = new Date().getUTCFullYear() - 25;
+  await showAgePlace();
+}
+async function cancelSetup() {
+  if (setup.ageSaving || setup.rightsSaving) return;
+  const editing = setup.editing;
+  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false;
+  overlays?.reset();
+  if (editing) { await showAccountPlace(); return; }
+  await auth.signOut();
+  await applyAthlete(); kitHost?.close();
+}
+
+/** @param {boolean} [goHome] */
+async function checkRightsSetup(goHome = false) {
+  try {
+    const { body: music, status } = await auth.api.request("/v1/music");
+    if (status !== 200 || !music) throw new Error("Music account unavailable");
+    if (!auth.athlete) return;
+    setup.rightsAcceptedAt = music.rightsAcceptedAt ?? null;
+    if (!setup.rightsAcceptedAt) {
+      setup.rightsChecked = false; setup.rightsError = "";
+      showRightsSetup();
+    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); }
+  } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
+}
+function showRightsSetup() {
+  setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
+  overlays?.reset();
+  kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => rightsScreen(a, { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
+    toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
+    save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
+  }));
+}
+async function saveRightsSetup() {
+  if (!setup.rightsChecked || setup.rightsSaving) return;
+  setup.rightsSaving = true; setup.rightsError = ""; showRightsSetup();
+  try {
+    const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
+    if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
+    setup.rightsAcceptedAt = result.rightsAcceptedAt;
+    setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
+  } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
+  finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
+}
+async function showAgePlace() {
+  setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
+  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => birthdayScreen(a, { ...setup, saving: setup.ageSaving, error: setup.ageError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } }));
+}
+/** @param {string} action */
+async function ageAction(action) {
+  if (setup.ageSaving) return;
+  setup.ageError = "";
+  if (action === "month") setup.month = setup.month % 12 + 1;
+  if (action === "year-down") setup.year -= 1;
+  if (action === "year-down-10") setup.year -= 10;
+  if (action === "month-down") setup.month = (setup.month + 10) % 12 + 1;
+  if (action === "year-up") setup.year += 1;
+  if (action === "year-up-10") setup.year += 10;
+  setup.year = ageView(setup).year;
+  if (action === "continue") setup.confirming = true;
+  if (action === "edit") setup.confirming = false;
+  if (action !== "confirm") { await showAgePlace(); return; }
+  setup.ageSaving = true; await showAgePlace();
+  try {
+    const r = await auth.api.friends.setAge(setup.month, setup.year);
+    setup.confirming = false; setup.ageOpen = false;
+    if (r.band === "under13") { setup.editing = false; await auth.signOut().catch(() => {}); await applyAthlete(); kitHost?.close(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); return; }
+    if (setup.editing) { setup.editing = false; say("Birthday updated. We keep only your age band."); await showAccountPlace(); }
+    else await showHandlePlace();
+  } catch (error) { setup.ageError = `Could not save your age (${message(error)}).`; }
+  finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
+}
+async function showHandlePlace() {
+  const names = handleSuggestions();
+  setup.ageOpen = false; setup.handleOpen = true;
+  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => setupHandleScreen(a, names, { pick: (handle) => { void chooseHandle(handle); }, more: () => { void showHandlePlace(); }, cancel: () => { void cancelSetup(); } }));
+}
+/** @param {string} handle */
+async function chooseHandle(handle) {
+  try { const me = await auth.api.friends.update({ handle }); say(`You're ${me.handle}`, 4000); await checkRightsSetup(true); }
+  catch (error) { say(`That handle isn't available (${message(error)}).`); await showHandlePlace(); }
 }
 
 /**
@@ -688,7 +845,8 @@ function mountPlaylistThemeToggle(m) {
       pill.setLocalScale(w * px * k, -h * px * k, 1);
     }
     const id = m.screen?.id ?? "";
-    if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); }
+    if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); syncFriendsOverlays(); }
+    else if (overlays && (state.mode !== "menu" || m.hidden) && overlays.parts.length && !kitHost?.open) void overlays.sync();
   });
 }
 
@@ -722,7 +880,7 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });

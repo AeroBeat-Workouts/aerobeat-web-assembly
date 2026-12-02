@@ -124,6 +124,9 @@ test("activity: playlist_play and song_play bodies; guests send nothing; failure
   assert.deepEqual(activityBody({ kind: "playlist_play", playlist }), { kind: "playlist_play", playlist: daily.id });
   const catalogPlaylist = { id: "1262082", name: "BS", owner: "", source: "beatsaver", cover: null, maps: [] };
   assert.equal(activityBody({ kind: "playlist_play", playlist: catalogPlaylist }), null, "only API playlists have an id the API knows");
+  assert.deepEqual(activityBody({ kind: "playlist_play", playlist, finished: { partial: false, points: 48200, durationSec: 1201.4 } }),
+    { kind: "playlist_play", playlist: daily.id, completed: true, partial: false, score: { points: 48200 }, durationSec: 1201 }, "activity v3: finished playlist sets bests");
+  assert.equal(activityBody({ kind: "playlist_play", playlist, finished: { partial: true, points: 9, durationSec: null } })?.partial, true);
   assert.deepEqual(activityBody({ kind: "song_play", playlist, map: playlist.maps[3], end: "completed", score: 4200, maxCombo: 31, durationSec: 270.6, xr: true }),
     { kind: "song_play", song: "beatsaver:fb", playlist: daily.id, completed: true, input: "vr", durationSec: 271, score: { points: 4200, combo: 31 } });
   const fromCatalog = activityBody({ kind: "song_play", playlist: catalogPlaylist, map: { id: "3E175", name: "", songName: "", artist: "", mapper: "", cover: null }, end: "stopped", score: 0, maxCombo: 0, durationSec: null, xr: false });
