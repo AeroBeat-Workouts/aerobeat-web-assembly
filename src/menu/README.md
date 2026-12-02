@@ -264,6 +264,12 @@ Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerob
 
 `package.json` scripts: `check`, `test:align`, `test:flow`, `test:xr`, `capture`, `serve`, and `test` running the checks and probes. `test:xr` needs `iwer` (the Immersive Web Emulation Runtime, MIT) as a dev dependency.
 
+## Preview camera
+
+Theme demo hosts opt into the shared controller with `mountPreviewLook(menu)` from `@aerobeat/menu`. Right-button drag or a one-finger drag on empty scenery rotates the flat camera; yaw is free and pitch is limited to ±60°. Menu targets, bubbles, spinnables and drawing surfaces keep input priority. A sky click can still launch a toy; a view drag cannot. The controller does not run in XR and is never automatically mounted by `createMenu` or gameplay.
+
+The result exposes `reset()`, `yaw`, `pitch`, `looking` and `dispose()`. Dispose it before destroying the menu. Hosts may keep an existing reset control; the helper adds no visible UI. Aero uses `{ leftButton: true }` to preserve its earlier left-button scenery drag as well. Use this helper rather than copying a controller into each theme.
+
 ## Review copies
 
 The design review server is rooted at `aerobeat-web-assembly/design/` and may only load files inside it. It is served over HTTPS on the tailnet at https://pico.tail613fcb.ts.net:8460/ (tailscale serve in front of a static server on 127.0.0.1:4230), so a Quest browser can open a review copy and enter VR. `node tools/review-copy.mjs` in a theme repo writes a self-contained copy to `design/theme-demo/<id>/`: the theme, the shared runtime (`lib/menu`), the contract (`lib/contracts`) and PlayCanvas, with content from `design/hand-ui/assets`. Never edit a review copy; change the source repos and regenerate.
