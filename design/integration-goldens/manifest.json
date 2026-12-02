@@ -686,9 +686,9 @@
     {
       "state": "friends-birthday-account",
       "viewport": "1280x720",
-      "build": "a2280c8+",
+      "build": "6c489e4+",
       "sources": {
-        "@aerobeat/web-assembly": "a2280c8+",
+        "@aerobeat/web-assembly": "6c489e4+",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
@@ -720,8 +720,114 @@
           70
         ]
       ],
-      "what": "Account settings: Edit birthday and Sign out",
-      "source": "local-20261202-182542"
+      "what": "Account settings: Edit birthday, SMS notifications and Sign out (intentional layout change; existing golden retained)",
+      "source": "local-20261202-200854",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a2280c8+",
+          "change": "Approved real SMS consent and code screens; adult Account gains SMS entry; settled unmasked first candidates"
+        }
+      ]
+    },
+    {
+      "state": "sms-consent-unchecked",
+      "viewport": "1280x720",
+      "build": "6c489e4+",
+      "sources": {
+        "@aerobeat/web-assembly": "6c489e4+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "SMS opt-in: consent text, initially unchecked checkbox, empty phone and disabled Send",
+      "source": "local-20261202-200854"
+    },
+    {
+      "state": "sms-consent-checked",
+      "viewport": "1280x720",
+      "build": "6c489e4+",
+      "sources": {
+        "@aerobeat/web-assembly": "6c489e4+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "SMS opt-in: entered test phone, explicit checked consent and browser time zone, Send enabled before start",
+      "source": "local-20261202-200854"
+    },
+    {
+      "state": "sms-consent-code",
+      "viewport": "1280x720",
+      "build": "6c489e4+",
+      "sources": {
+        "@aerobeat/web-assembly": "6c489e4+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "471902d",
+        "@aerobeat/web-content-authoring": "d500752",
+        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "10b294c",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "5730d85",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [],
+      "what": "SMS verification after real sent:false: editable code, Confirm, Change phone and Cancel; no confirmation submitted",
+      "source": "local-20261202-200854"
     },
     {
       "state": "friends-handle-cancellable",

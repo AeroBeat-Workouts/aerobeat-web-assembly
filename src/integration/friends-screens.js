@@ -3,7 +3,7 @@
 // layouts mockup (design/menu-layouts/src/screens-account.js): section pills down the left
 // (x≈260), content panel on the right (x 510–1410), Back dome bottom left. Data and words come
 // from the controller (friends.js); these functions only lay it out.
-import { T, rr, crown, SOFT, C, qr } from "./kit/adapter.js";
+import { T, rr, crown, SOFT, C, qr, wrapLines } from "./kit/adapter.js";
 import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
@@ -91,6 +91,61 @@ export function rightsScreen({ kit }, state, actions) {
     kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", disabled: state.saving, onSelect: actions.cancel,
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }),
   ];
+}
+
+/** US mobile-number shape accepted by the notification API. @param {string} phone */
+export function validSmsPhone(phone) {
+  return /^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(phone.replace(/[^\d+]/g, ""));
+}
+
+/** @param {Record<string, any>} state */
+export function canStartSms(state) {
+  return state.available === true && state.checked === true && validSmsPhone(state.phone) && Boolean(state.tz && state.consentText) && !state.saving;
+}
+
+/** Consent and code entry use the same in-world targets in flat, hand and VR input.
+ * @param {{kit: any}} a @param {Record<string, any>} state
+ * @param {{key: (key: string) => void, toggle: () => void, submit: () => void, change: () => void, cancel: () => void, stop: () => void}} actions
+ */
+export function smsScreen({ kit }, state, actions) {
+  const code = state.step === "code", enabled = state.step === "enabled";
+  const parts = [heading(kit, 800, 100, code ? "Confirm your number" : "SMS text alerts")];
+  const button = (/** @type {string} */ name, /** @type {string} */ label, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {() => void} */ onSelect, disabled = false) => kit.add({ kind: "pill", name, label, x, y, w, h: 60, size: 24, disabled: disabled || state.saving, onSelect });
+  if (enabled) {
+    parts.push(kit.add({ kind: "panel", x: 800, y: 310, w: 1000, h: 180, draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+      T(g, `Text alerts enabled: ${state.maskedPhone || "your verified number"}`, 30, 64, { size: 28 });
+      T(g, "You can turn them off at any time.", 30, 120, { size: 24, weight: 400 });
+    } }));
+    parts.push(button("sms-stop", "Turn off texts", 800, 480, 340, actions.stop));
+  } else if (state.available || code) {
+    parts.push(kit.add({ kind: "panel", name: code ? "sms-code-input" : "sms-phone-input", x: 800, y: 220, w: 1080, h: 110,
+      draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+        T(g, code ? "6-digit code" : "US mobile number (digits, with optional +1)", 30, 34, { size: 21, weight: 400 });
+        T(g, (code ? state.code : state.phone) || (code ? "_ _ _ _ _ _" : "Enter number"), 30, 84, { size: 34 });
+      } }));
+    if (!code) parts.push(kit.add({ kind: "panel", name: "sms-consent", x: 800, y: 385, w: 1080, h: 190, disabled: state.saving, onSelect: actions.toggle,
+      draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+        g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(24, 30, 34, 34);
+        if (state.checked) { g.beginPath(); g.moveTo(30, 46); g.lineTo(39, 56); g.lineTo(53, 36); g.stroke(); }
+        wrapLines(g, state.consentText, 950, { size: 24 }).forEach((line, i) => T(g, line, 80, 38 + i * 31, { size: 24, weight: 400 }));
+      } }));
+    else parts.push(kit.add({ kind: "plate", x: 800, y: 350, w: 1100, h: 100, draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+      const text = state.sent === true ? "A code was sent. Enter the 6-digit code." : "Texts aren't being sent yet. No text was sent.";
+      T(g, text, 24, 35, { size: 26 });
+      T(g, state.sent === true ? "Use Change phone to start again." : "Your request is pending; delivery awaits registration.", 24, 78, { size: 22, weight: 400 });
+    } }));
+    "1234567890".split("").forEach((key, i) => parts.push(button("sms-key-" + key, key, 380 + (i % 5) * 140, 550 + Math.floor(i / 5) * 78, 110, () => actions.key(key))));
+    parts.push(button("sms-key-backspace", "⌫", 1120, 550, 180, () => actions.key("Backspace")));
+    parts.push(button("sms-key-clear", "Clear", 1120, 628, 180, () => actions.key("Clear")));
+    parts.push(button(code ? "sms-confirm" : "sms-send", state.saving ? "Saving…" : code ? "Confirm" : "Send code", 800, 745, 300, actions.submit, code ? !/^\d{6}$/.test(state.code) : !canStartSms(state)));
+    if (code) parts.push(button("sms-change-phone", "Change phone / Back", 430, 745, 350, actions.change));
+  }
+  parts.push(kit.add({ kind: "plate", x: 800, y: 860, w: 1220, h: 60, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+    const note = state.error || (state.saving && !state.consentText ? "Loading text alert settings…" : !state.available && !enabled && !code ? "Text alerts are available only to adults (18+)." : !state.tz && !enabled ? "Browser time zone unavailable. Enable it before requesting a code." : !code && !enabled ? `Time zone: ${state.tz}. Use the keypad or your keyboard.` : "");
+    T(g, note, w / 2, 35, { size: 21, weight: 400, align: "center", max: w - 40 });
+  } }));
+  parts.push(button("sms-cancel", "Cancel", 800, 950, 240, actions.cancel));
+  return parts;
 }
 
 /** @param {Record<string, any>} kit @param {number} x @param {number} y @param {string} text @param {string} [sub] */
