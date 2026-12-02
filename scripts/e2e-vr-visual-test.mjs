@@ -1008,18 +1008,18 @@ async function journeyCapture(J, captureMenu) {
   // Signed-in athlete, account API stand-in (the real one is bsgen's; this checks the game's client):
   // GET /v1/me {capture:true}, POST /v1/captures, presigned PUT, POST .../complete, PUT /v1/me/prefs.
   const api = { calls: [], uploaded: null, complete: null, createBytes: null };
-  await page.route('https://capture-api.test/**', async (route) => {
+  await page.route('https://api.aerobeat-workouts.com/**', async (route) => {
     const req = route.request(), u = new URL(req.url()); api.calls.push(`${req.method()} ${u.pathname}`);
     if (u.pathname === '/v1/me') return route.fulfill({ json: { capture: true } });
     if (u.pathname === '/v1/me/prefs') return route.fulfill({ json: {} });
     if (u.pathname === '/v1/captures') { api.createBytes = req.postDataJSON()?.bytes ?? null; }
-    if (u.pathname === '/v1/captures') return route.fulfill({ status: 201, json: { captureId: 'cap-1', uploadUrl: 'https://capture-api.test/s3/cap-1', expiresIn: 3600, maxBytes: 10485760 } });
+    if (u.pathname === '/v1/captures') return route.fulfill({ status: 201, json: { captureId: 'cap-1', uploadUrl: 'https://api.aerobeat-workouts.com/s3/cap-1', expiresIn: 3600, maxBytes: 10485760 } });
     if (u.pathname === '/s3/cap-1') { api.uploaded = req.postDataBuffer(); return route.fulfill({ status: 200, body: '' }); }
     if (u.pathname.endsWith('/complete')) { api.complete = req.postDataJSON(); return route.fulfill({ status: 201, json: {} }); }
     return route.fulfill({ status: 404, body: '' });
   });
   const { mode } = await openAndImport(J, captureMenu, true);
-  const signedIn = await game.evaluate((g) => g.setCaptureAccount({ apiBase: 'https://capture-api.test', getAccessToken: () => 'athlete-token' }));
+  const signedIn = await game.evaluate((g) => g.setCaptureAccount({ apiBase: 'https://api.aerobeat-workouts.com', getAccessToken: () => 'athlete-token' }));
   const settings = await game.evaluate((g) => ({ optedOut: g.captureSettings.optedOut, setter: typeof g.captureSettings.setOptedOut }));
   must(`${j} 2g signed in: GET /v1/me capture:true makes the athlete eligible; game.captureSettings exposed`, signedIn === true && settings.optedOut === false && settings.setter === 'function' && api.calls.includes('GET /v1/me'), JSON.stringify({ signedIn, settings, calls: api.calls }));
   const state = () => game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state ?? null, presenting: g.graph.renderer.describe().xr.presenting, capturing: Boolean(g.xrCapture), xrFrames: g.xrCapture?.xrFrames ?? 0, advances: g.xrCapture?.advances ?? 0 }));
