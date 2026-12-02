@@ -18,12 +18,16 @@ export const launchGpu = (extra = []) => pw.chromium.launch({
   args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl-draft-extensions', ...extra],
 });
 
-/** IWER build: from any repo that has it installed (the theme repos do). */
-export function iwerSource() {
-  const tries = [process.env.IWER, ...['aerobeat-theme-frutiger-aero', 'aerobeat-theme-helvetica-aqua', 'aerobeat-web-assembly']
-    .map((r) => join(projectsDir, r, 'node_modules/iwer/build/iwer.min.js'))].filter(Boolean);
+/**
+ * IWER build: $IWER, else node_modules/iwer in one of `dirs` (the theme under test), else in a starting
+ * theme repo next to this one (GUIDE step 0 clones one and runs npm ci in it; iwer is a devDependency).
+ */
+export function iwerSource(dirs = []) {
+  const repos = ['aerobeat-theme-winter-holidays', 'aerobeat-theme-new-years', 'aerobeat-theme-frutiger-aqua', 'aerobeat-theme-frutiger-aero'].map((r) => join(projectsDir, r));
+  const tries = [process.env.IWER, ...[...dirs, ...dirs.map((d) => resolve(d, '..')), ...repos]
+    .map((r) => join(r, 'node_modules/iwer/build/iwer.min.js'))].filter(Boolean);
   const f = tries.find((p) => existsSync(p));
-  if (!f) throw new Error('IWER not found; run npm install in a theme repo or set IWER=/path/iwer.min.js');
+  if (!f) throw new Error('IWER not found; run npm ci in your starting theme repo (GUIDE step 0) or set IWER=/path/iwer.min.js');
   return readFileSync(f, 'utf8');
 }
 

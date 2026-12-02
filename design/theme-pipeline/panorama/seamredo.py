@@ -1,7 +1,9 @@
 # Wrap-joint re-outpaint (pipeline step 4). The rule: a seam is fixed only by re-outpainting with the
 # wrap-aware 360 LoRA, never by clone or patch (checklist row 18). Canonical copy of the Winter Holidays script.
-# The gen step loads the whole model onto the GPU (~24 GB, or a unified-memory GPU such as the GB10).
-#   MODELS   folder holding klein-base-4b/ and klein-360-lora/ (see README.md, "Models"). Required for gen.
+# The gen step loads the whole model onto the GPU by default (~24 GB, or a unified-memory GPU such as the GB10).
+#   MODELS    folder holding klein-base-4b/ and klein-360-lora/ (see README.md, "Models"). Required for gen.
+#   OFFLOAD=1 gen streams the transformer and text encoder from CPU memory, for a GPU with about 10 GB
+#             (an RTX 3080), exactly as klein360.py does. The VAE and the latents stay on the GPU.
 # jobs.json fields: README.md, "Seam jobs".
 #
 #   prep   raw.png canvas.png half_width        roll raw by W/2 (joint -> mid-image), paint a FULL-HEIGHT
@@ -59,7 +61,16 @@ elif step == "gen":
     TRIG = ("Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). "
             "Keep the horizon level. Match left and right edges.")
     jobs = json.load(open(sys.argv[2])); t0 = time.time()
-    pipe = Flux2KleinPipeline.from_pretrained(os.path.join(K, "klein-base-4b"), torch_dtype=torch.bfloat16).to("cuda")
+    pipe = Flux2KleinPipeline.from_pretrained(os.path.join(K, "klein-base-4b"), torch_dtype=torch.bfloat16)
+    if os.environ.get("OFFLOAD") == "1":
+        # ~10 GB GPU: the same group offload as klein360.py (transformer by block, text encoder by leaf; VAE on the GPU)
+        pipe.transformer.enable_group_offload(onload_device=torch.device("cuda"), offload_device=torch.device("cpu"), offload_type="block_level", num_blocks_per_group=1, use_stream=True)
+        pipe.text_encoder.to(torch.bfloat16)
+        from diffusers.hooks import apply_group_offloading
+        apply_group_offloading(pipe.text_encoder, onload_device=torch.device("cuda"), offload_device=torch.device("cpu"), offload_type="leaf_level", use_stream=True)
+        pipe.vae.to("cuda")
+    else:
+        pipe.to("cuda")
     pipe.load_lora_weights(os.path.join(K, "klein-360-lora"), weight_name="flux-2-klein-4B-360-erp-outpaint-lora_V1.safetensors", adapter_name="pano")
     lw = None
     print("STAGE loaded", round(time.time() - t0), flush=True)
