@@ -700,13 +700,13 @@ async function auth(J) {
   if (free) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free);
     const v = await view();
-    must(`${J.j} 4 free (token): tier free, themes locked, "Sign out" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.at(-1)?.action === 'sign-out' && v.settings.at(-1)?.sub === 'Free' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
+    must(`${J.j} 4 free (token): tier free, themes locked, "Sign out" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'sign-out')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
   } else console.log(`SKIP ${J.j} 4 free: AEROBEAT_API_TOKEN_FREE not set`);
   if (paid) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
     const v = await view();
     const premiumOk = v.library.every((it) => !it.locked) && v.library.length === (v.premium.archive > 0 ? 1 : 0) + (v.premium.forYou > 0 ? 1 : 0);
-    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Sign out" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && v.settings.at(-1)?.action === 'sign-out' && /Premium|Admin/u.test(v.settings.at(-1)?.sub ?? '') && premiumOk, JSON.stringify(v));
+    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Sign out" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'sign-out')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
     if (v.library.length) {
       await press(J, 'library'); await waitScreen(J, 'library');
       const first = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.action === 'premium'));
@@ -717,6 +717,58 @@ async function auth(J) {
     }
     noErrors(J, '5b');
   } else console.log(`SKIP ${J.j} 5 paid: AEROBEAT_API_TOKEN not set`);
+
+  // Privacy (signed in, dev3): Capture Data account set; "Share my play data" and "Show my country"
+  // toggle against the real API (PUT /v1/me/prefs), then go back to what they were.
+  if (paid) {
+    await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
+    const meOf = () => J.ev(async () => { const x = (/** @type {any} */ (window)).__integration; return (await x.auth.api.request('/v1/me')).body; });
+    const prefsCalls = [];
+    J.page.on('request', (r) => { if (r.url().endsWith('/v1/me/prefs') && r.method() === 'PUT') prefsCalls.push(r.postData()); });
+    const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
+    must(`${J.j} 12 signed in: Settings lists Privacy after Sign out (4 items)`, settingsItems.length === 4 && settingsItems.at(-2) === 'sign-out' && settingsItems.at(-1) === 'privacy', JSON.stringify(settingsItems));
+    const before = { share: await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut), me: await meOf() };
+    await rest(J);
+    await press(J, 'more'); await waitScreen(J, 'more');
+    await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+    await press(J, 'bubble-4'); 
+    must(`${J.j} 13 Settings → Privacy opens the privacy place`, await waitScreen(J, 'privacy'), JSON.stringify(await screenOf(J)));
+    const place = await J.ev(() => (/** @type {any} */ (window)).__integration.privacyPlace().items.map((it) => ({ title: it.title, sub: it.sub, on: it.on })));
+    must(`${J.j} 13a Privacy shows "Share my play data" (= !captureSettings.optedOut) and "Show my country"`, place[0]?.title === 'Share my play data' && place[0].on === before.share && place[1]?.title === 'Show my country' && place[1].on === (before.me?.prefs?.regionOptOut !== true), JSON.stringify({ place, before: { share: before.share, capture: before.me?.capture, prefs: before.me?.prefs } }));
+    // PUT /v1/me/prefs needs the API's CORS to allow PUT (2026-12-01 it allows DELETE,GET,OPTIONS,POST
+    // only: bsgen Lead asked). Until then the toggles must fail visibly (a note), not silently.
+    const putAllowed = await J.ev(async () => { try { const r = await fetch('https://api.aerobeat-workouts.com/v1/me/prefs', { method: 'OPTIONS' }); return /PUT/u.test(r.headers.get('access-control-allow-methods') ?? ''); } catch { return false; } });
+    if (!putAllowed) {
+      await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
+      await press(J, 'bubble-1');
+      const noted = await until(J.page, () => (/** @type {any} */ (window)).__notes.some((n) => /play data sharing \(/iu.test(n)), null, 15000);
+      const local = await J.ev(() => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut);
+      step(`${J.j} 14 KNOWN BLOCKER: the API's CORS does not allow PUT /v1/me/prefs (bsgen); the toggle shows a note`, false, JSON.stringify({ noted, notes: await J.ev(() => (/** @type {any} */ (window)).__notes), shareNow: local }));
+      // Put the local opt-out back as it was (the game persists it locally even when the PUT fails).
+      await J.ev(async (b) => { try { await (/** @type {any} */ (window)).__integration.game.captureSettings.setOptedOut(!b); } catch { /* same CORS failure */ } }, before.share);
+      J.errors.splice(0, J.errors.length, ...J.errors.filter((e) => !/v1\/me\/prefs|ERR_FAILED/u.test(e)));
+      await press(J, 'back'); await waitScreen(J, 'home');
+    } else {
+    // Share my play data: flip and back (real API).
+    await press(J, 'bubble-1');
+    const flipped = await until(J.page, (b) => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut !== b, before.share, 15000);
+    const mid = await meOf();
+    must(`${J.j} 14 "Share my play data" flips Capture Data (PUT /v1/me/prefs captureOptOut; /v1/me capture follows)`, flipped && mid?.capture === !before.share && prefsCalls.some((c) => c?.includes('captureOptOut')), JSON.stringify({ capture: mid?.capture, prefs: mid?.prefs, puts: prefsCalls }));
+    await press(J, 'bubble-1');
+    await until(J.page, (b) => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut === b, before.share, 15000);
+    // Show my country: flip and back.
+    await press(J, 'bubble-2');
+    const regionSet = await until(J.page, (was) => (/** @type {any} */ (window)).__integration.state.prefs.regionOptOut === !was, before.me?.prefs?.regionOptOut === true, 15000);
+    const mid2 = await meOf();
+    must(`${J.j} 15 "Show my country" sets regionOptOut on the account (PUT /v1/me/prefs)`, regionSet && (mid2?.prefs?.regionOptOut === true) === !(before.me?.prefs?.regionOptOut === true) && prefsCalls.some((c) => c?.includes('regionOptOut')), JSON.stringify({ prefs: mid2?.prefs, puts: prefsCalls }));
+    await press(J, 'bubble-2');
+    await until(J.page, (was) => (/** @type {any} */ (window)).__integration.state.prefs.regionOptOut === was, before.me?.prefs?.regionOptOut === true, 15000);
+    const after = await meOf();
+    step(`${J.j} 15a both settings are back as they were`, after?.capture === before.me?.capture && (after?.prefs?.regionOptOut === true) === (before.me?.prefs?.regionOptOut === true), JSON.stringify({ before: { capture: before.me?.capture, prefs: before.me?.prefs }, after: { capture: after?.capture, prefs: after?.prefs } }));
+    await press(J, 'back'); await waitScreen(J, 'home');
+    }
+    noErrors(J, '15b');
+  }
 
   // "Play in this playlist's theme" (paid): the pill on a preview; home shows the personal theme.
   if (paid) {
@@ -741,6 +793,8 @@ async function auth(J) {
     await press(J, 'back'); await waitScreen(J, 'home');
     // Signed out (free): no pill on the preview.
     await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free || 'e2e-invalid-token');
+    const freeView = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { settings: x.settingsPlace().items.map((it) => it.action) }; });
+    step(`${J.j} 11a after switching to the free athlete Settings still shows Sign out and Privacy (signed in)`, free ? freeView.settings.includes('privacy') : !freeView.settings.includes('privacy'), JSON.stringify(freeView));
     await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return m && !m.destroyed && m.theme.id === 'frutiger-aqua' && !m.moving; }, null, 60000);
     await waitScreen(J, 'home', null, 20000); await rest(J);
     await press(J, 'rec-1'); await waitScreen(J, 'preview', 1); await settle(J, 300);

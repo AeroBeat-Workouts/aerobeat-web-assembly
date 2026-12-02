@@ -74,10 +74,11 @@ registry.register(frutigerAero);
 
 /** Where the athlete is: the menu, or a run of the game. */
 /** athleteTier: GET /v1/me tier when a token is set, else null (guest). theme: the last playlist-start resolution ({themeId, source, reason}). */
-/** premium: the paid playlists (archive, For You) once loaded for a paid athlete. homeTheme: the last home/menu resolution. */
+/** premium: the paid playlists (archive, For You) once loaded for a paid athlete. homeTheme: the last home/menu resolution. prefs: the athlete's /v1/me prefs (regionOptOut). */
 const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
   premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }),
-  homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null) };
+  homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
+  prefs: /** @type {{regionOptOut?: boolean}} */ ({}) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -141,6 +142,9 @@ function onItem(item) {
   if (item.screen === "sign-in" && data?.action === "open-browser") { void openBrowserSignIn(); return; }
   if (item.screen === "sign-in" && data?.action === "cancel") { cancelDeviceSignIn(); void menu.goTo({ id: "settings" }); return; }
   if (item.screen === "settings" && data?.action === "sign-in") { say("Opening sign-in…", 0); void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`)); return; }
+  if (item.screen === "settings" && data?.action === "privacy") { void menu.setPlace("privacy", privacyPlace()).then(() => menu.goTo({ id: "privacy" })); return; }
+  if (item.screen === "privacy" && data?.action === "capture") { void toggleCapture(); return; }
+  if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
   if (item.screen === "settings" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
     if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
@@ -391,7 +395,25 @@ function settingsPlace() {
   return {
     ...spec,
     lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
-    items: [...spec.items, signedIn ? { title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" } : { title: "Sign in", sub: "Account", action: "sign-in" }]
+    items: [...spec.items, ...(signedIn ? [{ title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" }, { title: "Privacy", sub: "Play data, country", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
+  };
+}
+
+/**
+ * Privacy place, for signed-in athletes (Settings → Privacy; a place holds at most four items, and
+ * Settings already shows two themes and Sign out): "Share my play data" (Capture Data, state
+ * !game.captureSettings.optedOut) and "Show my country in community totals" (PUT /v1/me/prefs
+ * {regionOptOut}).
+ */
+function privacyPlace() {
+  const share = !game.captureSettings?.optedOut;
+  const region = !state.prefs.regionOptOut;
+  return {
+    title: "Privacy", lines: ["Your data choices", tierLabel(state.athleteTier)],
+    items: [
+      { title: "Share my play data", sub: share ? "On" : "Off", action: "capture", on: share },
+      { title: "Show my country", sub: region ? "On · community totals" : "Off · community totals", action: "region", on: region }
+    ], more: true
   };
 }
 
@@ -480,14 +502,50 @@ async function applyHomeTheme() {
  */
 async function applyAthlete() {
   state.athleteTier = auth.tier;
+  await applyCaptureAccount();
   state.premium = isPremium(state.athleteTier) ? await fetchPremiumPlaylists((path) => auth.api.request(path)) : { archive: [], forYou: [] };
   if (menu && !menu.destroyed) {
     await menu.setPlace("settings", settingsPlace());
     await menu.setPlace("library", libraryPlace());
     for (const [id, spec] of premiumPlaces()) await menu.setPlace(id, spec);
+    if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
   await applyHomeTheme();
   return state.athleteTier;
+}
+
+/**
+ * Capture Data account: signed in → game.setCaptureAccount({apiBase, getAccessToken}) (the game
+ * reads /v1/me capture and resends queued uploads), plus the athlete's prefs for the Privacy
+ * place; signed out → setCaptureAccount(null). Failures only lose capture uploads, never sign-in.
+ */
+async function applyCaptureAccount() {
+  if (state.athleteTier === null) {
+    state.prefs = {};
+    await Promise.resolve(game.setCaptureAccount?.(null)).catch(() => {});
+    return;
+  }
+  await Promise.resolve(game.setCaptureAccount?.({ apiBase: "https://api.aerobeat-workouts.com", getAccessToken: () => auth.getToken() })).catch((error) => console.warn("aerobeat capture account:", message(error)));
+  try { const me = await auth.api.request("/v1/me"); const prefs = me.body?.prefs; state.prefs = prefs && typeof prefs === "object" ? { regionOptOut: prefs.regionOptOut === true } : {}; } catch { state.prefs = {}; }
+}
+
+/** "Share my play data": flips Capture Data opt-out through the game (local + PUT /v1/me/prefs). */
+async function toggleCapture() {
+  const share = !game.captureSettings?.optedOut;
+  try { await game.captureSettings.setOptedOut(share); say(share ? "Play data sharing is off." : "Play data sharing is on.", 3000); }
+  catch (error) { say(`Could not change play data sharing (${message(error)}).`, 6000); }
+  if (menu && !menu.destroyed) await menu.setPlace("privacy", privacyPlace());
+}
+
+/** "Show my country in community totals": PUT /v1/me/prefs {regionOptOut}. */
+async function toggleRegion() {
+  const optOut = !state.prefs.regionOptOut;
+  try {
+    await auth.api.request("/v1/me/prefs", { method: "PUT", body: { regionOptOut: optOut } });
+    state.prefs = { ...state.prefs, regionOptOut: optOut };
+    say(optOut ? "Your country is hidden from community totals." : "Your country counts in community totals.", 3000);
+  } catch (error) { say(`Could not change the country setting (${message(error)}).`, 6000); }
+  if (menu && !menu.destroyed) await menu.setPlace("privacy", privacyPlace());
 }
 
 /**
@@ -661,4 +719,4 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
-  /** The Settings and Library places as the host draws them now. */ settingsPlace, libraryPlace } });
+  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });
