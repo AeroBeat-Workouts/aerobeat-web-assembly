@@ -4,7 +4,9 @@ Status: APPROVED by Derrick 2026-11-29. Owner Pico (session 43415b9f). Builds on
 
 Rename (2026-12-01): the helvetica-aqua theme is now **frutiger-aqua** (repo `aerobeat-theme-frutiger-aqua`, id `frutiger-aqua`, review copy `design/theme-demo/frutiger-aqua`, font files `aqua-sans-*.otf`), because Helvetica is a paid font name. Older lines below keep the old name as history.
 
-## RESUME — updated 2026-12-02 12:55 ET
+## RESUME — updated 2026-12-02 14:30 ET
+
+**Extraction ON HOLD (Coordinator 14:30):** Layouts candidate `61d6e88` (source `46a8358`, `design/menu-layouts/src/kit.js`) delivered with234mouse checks/54flat+IWER captures. Parent inspected the design-only module but did not extract it. Coordinator explicitly says wait until Derrick approves a layouts round; round3 remains iterative. No production extraction, `/parts` API, broad `theme.parts` contract or fallback work is authorized now. Layouts Lead informed. Await Derrick's Aero glass verdict; keep3uqv ready for real Quest2/RTX3080 measurement, not another shared-GB10 proxy run.
 
 **RESUME 14:00 ET — public QA PASS, human decisions remain:** Public suite rerun **65/65 PASS**, public mouse/touch look **17/17 PASS**, all8goldens within5% (worst3.55% AeroVR; new2Aero flat refs0.15/0.28%). Parent refreshed only `aero-flat-home` and `picker-frutiger-aero` after inspecting actuals; these remain CANDIDATES, not human-approved. Other6PNG refs AND manifest entries unchanged. Final evidence in `docs/desktop-public-qa-20261202/`; complete scratch evidence retained `.qa-hdov-20261202/`. Spark software-only run (--disable-gpu+SwiftShader), NOT performance acceptance. QA worker settled; all jobs collected; owned temp deleted/absence checked13:56:17; Spark Center notified release, deadline reminder canceled. NO parent browser jobs.
 
