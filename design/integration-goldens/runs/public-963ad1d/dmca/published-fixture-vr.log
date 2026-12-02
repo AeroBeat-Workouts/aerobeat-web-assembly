@@ -1,0 +1,9 @@
+--- DMCA (fixture API) on https://www.aerobeat-workouts.com/review/integration/ ---
+PASS 0 the built page opens; playlists shown :: ok
+PASS vr 1 Enter VR (IWER Quest 3): the menu presents
+PASS vr 1a home in VR: the swapped-daily line shows under the daily :: {"line":true,"where":{"xr":true,"screen":"home","swapped":true,"caption":{"x":470,"y":665},"hero":{"x":470,"y":430}}}
+PASS vr 2 ray + trigger: Library -> Archive -> the removed playlist opens its card in VR (shown, one bubble), no run :: {"lib":true,"arc":true,"ri":2,"screen":"removed","vis":{"xr":true,"card":true,"bubbles":["bubble-1"]},"card":{"title":"Summer Hits","body":"This playlist was removed after a copyright notice.","strike":true,"grey":true,"foot":"Similar: Cardio Classics"},"mode":"menu"}
+PASS vr 3 no page errors
+PASS golden dmca-daily-swapped-vr :: 1.60% differ (8950/559600) vs design/integration-goldens/candidates/dmca-daily-swapped-vr.png; actual .tmp/integration-e2e/dmca-fixtures-20261202-204022/dmca-daily-swapped-vr.png
+PASS golden dmca-removed-card-vr :: 0.13% differ (731/559600) vs design/integration-goldens/candidates/dmca-removed-card-vr.png; actual .tmp/integration-e2e/dmca-fixtures-20261202-204022/dmca-removed-card-vr.png
+ORACLE integration-dmca PASS (7 pass, 0 fail, 0 skip; api fixtures; page https://www.aerobeat-workouts.com/review/integration/; build 963ad1d; shots .tmp/integration-e2e/dmca-fixtures-20261202-204022)
