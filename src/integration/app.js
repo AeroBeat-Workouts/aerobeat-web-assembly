@@ -92,6 +92,7 @@ const switcher = createThemeSwitcher({
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
     mountPlaylistThemeToggle(m);
+    if (new URLSearchParams(location.search).get("research") === "1") (await import("./research.js")).installResearch(m, game, say);   // ?research=1 only (research.js); remove with it
     await installPlaces(m);
     return m;
   }
