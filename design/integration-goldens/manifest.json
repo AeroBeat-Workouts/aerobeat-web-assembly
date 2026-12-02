@@ -1,6 +1,138 @@
 {
   "states": [
     {
+      "state": "friends-age",
+      "viewport": "1280x720",
+      "build": "6af5768+",
+      "sources": {
+        "@aerobeat/web-assembly": "6af5768+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "8b371ab",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          460,
+          300,
+          360,
+          80
+        ]
+      ],
+      "what": "First sign-in, age step: Month, Year -1, Year +1, Next around the hero \"When were you born?\" (the default year follows the current year, masked)",
+      "source": "local-20261202-122801"
+    },
+    {
+      "state": "friends-age-confirm",
+      "viewport": "1280x720",
+      "build": "6af5768+",
+      "sources": {
+        "@aerobeat/web-assembly": "6af5768+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "8b371ab",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          500,
+          260,
+          280,
+          80
+        ]
+      ],
+      "what": "Age confirm: \"Born February <year>?\" with Yes and Change (year masked)",
+      "source": "local-20261202-122801"
+    },
+    {
+      "state": "friends-handle",
+      "viewport": "1280x720",
+      "build": "6af5768+",
+      "sources": {
+        "@aerobeat/web-assembly": "6af5768+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "8b371ab",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "c0a94f3",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          200,
+          150,
+          160,
+          90
+        ],
+        [
+          200,
+          350,
+          160,
+          90
+        ],
+        [
+          940,
+          150,
+          160,
+          90
+        ]
+      ],
+      "what": "Handle step: three suggested names (random, masked) and More around \"Pick a handle\"",
+      "source": "local-20261202-122801"
+    },
+    {
       "state": "home-frutiger-aqua",
       "viewport": "1280x720",
       "build": "b4f4a61+",

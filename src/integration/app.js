@@ -27,6 +27,7 @@ import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
+import { ageView, handleSuggestions } from "./friends.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -161,6 +162,10 @@ function onItem(item) {
     else if (r.total > 1 && purpose === "play") startRun(purpose, r.playlist, r.playlist.maps[0], item.xr, r.playlist.maps);
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
+  // First sign-in: age (month/year steppers, then confirm) and handle (pick one of 4 suggestions).
+  if (item.screen === "age" && data?.action) { void ageAction(data.action); return; }
+  if (item.screen === "handle" && data?.handle) { void chooseHandle(data.handle); return; }
+  if (item.screen === "handle" && data?.action === "more") { void showHandlePlace(); return; }
   if (item.screen === "results" && data?.action === "again" && state.lastResult) { replay(String(state.lastResult.purpose) === "visual_test" ? "visual_test" : "play"); return; }
   if (item.screen === "results" && data?.action === "test" && state.lastResult) { replay("visual_test"); return; }
 }
@@ -520,7 +525,46 @@ async function applyAthlete() {
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
   await applyHomeTheme();
+  if (auth.athlete?.ageRequired && menu && !menu.destroyed) await showAgePlace();
   return state.athleteTier;
+}
+
+// ---------------------------------------------------------------------------
+// First sign-in: age (once) and handle (friends plan §2; places until the glass kit lands)
+// ---------------------------------------------------------------------------
+
+const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false };
+async function showAgePlace() {
+  const v = ageView(setup);
+  await menu.setPlace("age", setup.confirming
+    ? { title: v.confirm, lines: ["This can't be changed later.", "We keep only 13–17 or adult."], items: [{ title: "Yes", sub: "Continue", action: "confirm" }, { title: "Change", sub: "Go back", action: "edit" }] }
+    : { title: "When were you born?", lines: [`${v.monthLabel} ${v.year}`, "Month and year only"], items: [{ title: "Month", sub: v.monthLabel, action: "month" }, { title: "Year −1", sub: String(v.year), action: "year-down" }, { title: "Year +1", sub: String(v.year), action: "year-up" }, { title: "Next", sub: "Confirm", action: "continue" }] });
+  await menu.goTo({ id: "age" });
+}
+/** @param {string} action */
+async function ageAction(action) {
+  if (action === "month") setup.month = setup.month % 12 + 1;
+  if (action === "year-down") setup.year -= 1;
+  if (action === "year-up") setup.year = Math.min(new Date().getUTCFullYear(), setup.year + 1);
+  if (action === "continue") setup.confirming = true;
+  if (action === "edit") setup.confirming = false;
+  if (action !== "confirm") { await showAgePlace(); return; }
+  try {
+    const r = await auth.api.friends.setAge(setup.month, setup.year);
+    setup.confirming = false;
+    if (r.band === "under13") { await auth.signOut().catch(() => {}); await applyAthlete(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); void menu.goTo({ id: "home" }); return; }
+    await showHandlePlace();
+  } catch (error) { say(`Could not save your age (${message(error)}).`); }
+}
+async function showHandlePlace() {
+  const names = handleSuggestions();
+  await menu.setPlace("handle", { title: "Pick a handle", lines: ["Friends see this", "Never your real name"], items: [...names.slice(0, 3).map((h) => ({ title: h.split("_")[0], sub: h.split("_")[1], handle: h })), { title: "More", sub: "Other names", action: "more" }] });
+  await menu.goTo({ id: "handle" });
+}
+/** @param {string} handle */
+async function chooseHandle(handle) {
+  try { const me = await auth.api.friends.update({ handle }); say(`You're ${me.handle}`, 4000); void menu.goTo({ id: "home" }); }
+  catch (error) { say(`That handle isn't available (${message(error)}).`); await showHandlePlace(); }
 }
 
 /**
@@ -728,7 +772,7 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, setup, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });

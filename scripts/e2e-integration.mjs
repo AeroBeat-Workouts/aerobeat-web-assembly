@@ -74,7 +74,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -149,6 +149,9 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
+  'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 300, 360, 80]], what: 'First sign-in, age step: Month, Year -1, Year +1, Next around the hero "When were you born?" (the default year follows the current year, masked)' },
+  'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
+  'friends-handle': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[200, 150, 160, 90], [200, 350, 160, 90], [940, 150, 160, 90]], what: 'Handle step: three suggested names (random, masked) and More around "Pick a handle"' },
   'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
   'preview-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat preview of rec-1 (Linkin Park): hero info, three song bubbles + "more songs", Back, Play' },
   'results-flat': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Flat results after a Play stopped with the Menu button: song title, "Stopped", hits/misses, Play again and Test bubbles' },
@@ -922,8 +925,41 @@ async function vrAdvance(J) {
   noErrors(J, '7');
 }
 
+/**
+ * friends-setup (AEROBEAT_API_TOKEN_NEW: a brand-new account that hasn't answered the age step):
+ * first sign-in shows the age place; real clicks step the month and year, confirm, then pick a
+ * suggested handle; the live API then has the adult band and the handle. The caller's script
+ * resets the account (aerobeat-vendor-aws/ops/e2e-friends-ui.sh).
+ */
+async function friendsSetup(J) {
+  const t = process.env.AEROBEAT_API_TOKEN_NEW ?? '';
+  if (!t) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_NEW not set`); return; }
+  await openPage(J);
+  await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
+  must(`${J.j} 1 first sign-in shows the age step`, await waitScreen(J, 'age', null, 20000), JSON.stringify(await screenOf(J)));
+  await shot(J, 'friends-age');
+  await press(J, 'bubble-1');   // Month: January → February
+  for (let i = 0; i < 3; i++) await press(J, 'bubble-2');   // Year −1 ×3
+  const set = await J.ev(() => ({ ...(/** @type {any} */ (window)).__integration.setup }));
+  must(`${J.j} 2 steppers move (Feb, 3 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 28, JSON.stringify(set));
+  await press(J, 'bubble-4');   // Continue
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.confirming === true, null, 5000);
+  await settle(J);
+  await shot(J, 'friends-age-confirm');
+  await press(J, 'bubble-1');   // Yes
+  must(`${J.j} 3 handle step after age`, await waitScreen(J, 'handle', null, 20000), JSON.stringify(await screenOf(J)));
+  await shot(J, 'friends-handle');
+  const pickName = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.screen && (/** @type {any} */ (window)).__places?.handle?.items?.[0]?.title);
+  await press(J, 'bubble-1');
+  must(`${J.j} 4 back home after choosing a handle`, await waitScreen(J, 'home', null, 20000), JSON.stringify(await screenOf(J)));
+  const me = await J.ev(async () => { const a = (/** @type {any} */ (window)).__integration.auth; return { me: await a.api.friends.me(), athlete: a.api.athlete }; });
+  must(`${J.j} 5 live API: adult band, handle set, everything shared`, me.me.ageBand === 'adult' && /^[a-z]+_[a-z]+#\d{4}$/.test(me.me.handle) && Object.values(me.me.share).every(Boolean), JSON.stringify(me.me));
+  void pickName;
+  noErrors(J, '5');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 
