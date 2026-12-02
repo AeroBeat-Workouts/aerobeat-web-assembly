@@ -190,10 +190,11 @@ await step('results-home', 'home');
 console.log('Sign in (device code), birthday, cancellation, handle');
 await guestSignin(); await codeApproved();
 ok((await part('heading'))?.text.includes('What is your birthday?'), 'birthday editor asks What is your birthday?');
-const initialYear = await page.evaluate(() => window.__ml.nav.params.y);
+const initialYear = Number((await part('year'))?.text[0]);
+ok(Number.isInteger(initialYear) && initialYear > 1900, 'birthday editor renders an initial year');
 for (const [name, delta] of [['year-dec', -10], ['year-prev', -11], ['year-next', -10], ['year-inc', 0]]) {
   await step(name, 'age');
-  ok(await page.evaluate(() => window.__ml.nav.params.y) === initialYear + delta, `${name} changes the year by the expected amount`);
+  ok(Number((await part('year'))?.text[0]) === initialYear + delta, `${name} changes the displayed year by the expected amount`);
 }
 const years = await Promise.all(['year-dec', 'year-prev', 'year', 'year-next', 'year-inc'].map((name) => page.evaluate((n) =>
   [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing)?.x, name)));
