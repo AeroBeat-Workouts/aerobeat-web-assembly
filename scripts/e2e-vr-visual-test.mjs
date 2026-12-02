@@ -59,6 +59,13 @@
 //           it is the game's own (input calibration, equipment, judge). 3 a new guest starts on Easy, key flow-webcam;
 //           4 T-pose -> calibrated -> playing; 5 the wrists swing through every note: Easy -> Normal mid-song, nothing
 //           lost or doubled, score keeps rising; 6 Stop after a minute: rating rises, stored under flow-webcam.
+//   dev-overlay (athlete score dev mode, Bead 3r8t.6) A dev mode off (the default; a signed-in host passes /v1/me devMode
+//           to setDevMode): Play in VR, T-pose, play: no overlay element and no VR panel. B dev mode on (setDevMode(true)):
+//           no overlay in the menu; Play in VR: the world-space panel to the right shows the four ratings (R x 100, sigma),
+//           the blend and 0-100 score, the level now playing, the next switch point and, once a 4-bar boundary passes, a
+//           logged controller decision (golden vr-dev-overlay); B pauses, B leaves VR: the paused Play shows the DOM panel top
+//           right, monospace, semi-transparent, click-through (golden flat-dev-overlay); the overlay never changed the
+//           rating; setDevMode(false) removes it at once.
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
@@ -99,7 +106,7 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song' };
+const JOURNEYS = { forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : journeyFlag.split(',');
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${Object.keys(JOURNEYS).join(' | ')} | all, or a comma list)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
@@ -188,6 +195,8 @@ const STATES = {
   'vr-hands-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Tracked hands, Boxing: right after the first scored bare-hand punch, both hands held in front again' },
   'vr-boxing-tpose': { compare: 'loose', masks: LANE, optional: true, what: 'Boxing Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides (Boxing variant selected)' },
   'vr-boxing-playing': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)' },
+  'vr-dev-overlay': { compare: 'loose', masks: [...LANE, { x: 0, y: 300, w: 430, h: 420, why: 'outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times' }], what: 'Dev mode on, Play in VR, playing: world-space dev panel to the right of the view (four ratings R x 100 and sigma, blend and score, level now, next switch, controller log); numbers change, so compared loosely' },
+  'flat-dev-overlay': { compare: 'loose', masks: FLAT_MASKS, what: 'Dev mode on, after Exit VR: Play paused in the flat view with the dev overlay panel in the top-right corner (monospace, semi-transparent)' },
   'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: frutiger-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene and one session: menu targets sunk away, the aqua sea and sky kept, gameplay lane under the athlete, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene: first map imported, camera-free Play calibrating in the aqua world, in-world "Hold a T-pose" prompt, controllers at the sides' },
@@ -1267,6 +1276,80 @@ async function journeyAdaptiveWebcam(J) {
   await checkSongResult(J, { struggle: false, ratingKey: 'flow-webcam', input: 'webcam' }, () => game.evaluate((g) => g.stop()));
 }
 
+// ---------- journey: athlete score dev mode overlay (Bead aerobeat-web-assembly-3r8t.6) ----------
+const DEV_RATING_KEYS = ['flow-webcam', 'flow-vr', 'boxing-webcam', 'boxing-vr'];
+async function journeyDevOverlay(J) {
+  const { page, game, sleep, shot, j } = J;
+  const overlay = () => game.evaluate((g) => {
+    const el = g.shadowRoot.querySelector('[data-role="athlete-dev-overlay"]'), xr = g.graph.renderer.describe().xr;
+    const out = { exists: Boolean(el), text: el?.textContent ?? '', panel: { visible: Boolean(xr.devPanel?.visible), lines: [...(xr.devPanel?.lines ?? [])] }, devMode: g.devMode, state: g.graph.gameplay.getSnapshot().session?.state ?? null };
+    if (el) { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); out.box = { left: r.left, top: r.top, right: r.right, width: r.width, height: r.height, viewW: innerWidth, hidden: el.hidden, display: cs.display, pointerEvents: cs.pointerEvents, font: cs.fontFamily, bg: cs.backgroundColor }; }
+    return out;
+  });
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (p, hand, buttonId) => { await p.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await p.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+  const playInVr = async (P) => {
+    await P.page.evaluate(() => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(-0.2, 1.0, -0.2); d.controllers.right.position.set(0.2, 1.0, -0.2); });
+    const button = P.game.locator('[data-role="vr-play-button"]');
+    await button.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+    await button.click();
+    await P.page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 30000 }).catch(() => {});
+    await P.page.evaluate(() => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(-0.8, 1.4, -0.05); d.controllers.right.position.set(0.8, 1.4, -0.05); });
+    await P.page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
+  };
+
+  // A. Dev mode off (default): a normal athlete sees no overlay anywhere.
+  const off = await openJourney(`${j}-off`);
+  try {
+    await openAndImport({ ...off, j: `${j} A` }, false);
+    const before = await off.game.evaluate((g) => g.devMode);
+    await playInVr(off);
+    await installEveryNoteDriver(off.game, { missFrom: null, missRatio: 0 });
+    await off.page.waitForTimeout(12000);
+    const o = await off.game.evaluate((g) => ({ exists: Boolean(g.shadowRoot.querySelector('[data-role="athlete-dev-overlay"], .athlete-dev-overlay')), panel: g.graph.renderer.describe().xr.devPanel ?? null, state: g.graph.gameplay.getSnapshot().session?.state, decisions: (g.athleteScoreDebug.song?.controllerDecisions ?? []).length }));
+    must(`${j} A1 dev mode off by default: Play in VR runs with no overlay element and no VR dev panel`, before === false && o.state === 'playing' && !o.exists && o.panel?.visible === false && o.panel.lines.length === 0 && o.decisions >= 1, JSON.stringify({ devModeBefore: before, ...o }));
+  } finally { await off.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await off.context.close(); }
+
+  // B. Dev mode on (an admin or dev account: the host passes /v1/me devMode).
+  await openAndImport({ ...J, j: `${j} B` }, false);
+  await game.evaluate((g) => g.setDevMode(true));
+  let o = await overlay();
+  must(`${j} B1 setDevMode(true): nothing shown outside Play (menu)`, o.devMode === true && !o.exists && !o.panel.visible, JSON.stringify(o));
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await playInVr(J);
+  await installEveryNoteDriver(game, { missFrom: null, missRatio: 0 });
+  // Wait until a 4-bar boundary has been decided (the log shows "bar N: ...").
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.devPanel.lines.some((l) => /^bar \d+:/u.test(l)), null, { timeout: 60000 }).catch(() => {});
+  await sleep(400);
+  o = await overlay();
+  const debugNow = await game.evaluate((g) => JSON.parse(JSON.stringify(g.athleteScoreDebug)));
+  const panelText = o.panel.lines.join('\n');
+  console.log(`  VR dev panel:\n    ${o.panel.lines.join('\n    ')}`);
+  must(`${j} B2 Play in VR: the world-space dev panel shows the four ratings (R x 100, sigma), blend and score, the level now playing`, o.state === 'playing' && o.panel.visible && DEV_RATING_KEYS.every((k) => o.panel.lines.some((l) => l.startsWith(k))) && /flow-vr\* +R +\d+ +σ \d\.\d\d/u.test(panelText) && /blend R \d\.\d\d \(\d+\) +score \d+\/100/u.test(panelText) && new RegExp(`now ${debugNow.song?.servedDifficulty} \\(level ${debugNow.song?.servedLevel}\\)`, 'u').test(panelText) && /next switch: |no switch planned/u.test(panelText), JSON.stringify(o.panel.lines));
+  must(`${j} B3 the panel logs at least one controller decision ("bar N: ...")`, o.panel.lines.some((l) => /^bar \d+:/u.test(l)), JSON.stringify(o.panel.lines.slice(-8)));
+  must(`${j} B4 in VR the DOM copy stays hidden (invisible in the headset)`, o.exists && o.box?.hidden === true, JSON.stringify(o.box));
+  await shot('vr-dev-overlay');
+  // Leave VR: B pauses, B leaves; the paused Play shows the DOM panel in the flat view.
+  await page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer));
+  const ratingInRun = debugNow.song?.rating?.R;
+  // Park both controllers at rest so the paused flat frame (frozen sabers) is the same every run.
+  await grips([-0.25, 1.0, -0.3], [0.25, 1.0, -0.3]); await sleep(300);
+  await press(page, 'right', 'b-button'); await sleep(400); await press(page, 'right', 'b-button');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  await sleep(800);
+  o = await overlay();
+  const b = o.box ?? {};
+  must(`${j} B5 2D: paused Play shows the DOM panel top right, monospace, semi-transparent, click-through, with the four keys, level and a decision`, o.state === 'paused_manual' && o.exists && !b.hidden && b.display !== 'none' && b.right > b.viewW - 40 && b.left > b.viewW / 2 && b.top < 120 && b.pointerEvents === 'none' && /mono/iu.test(b.font) && /rgba\(.*0\.\d+\)/u.test(b.bg) && DEV_RATING_KEYS.every((k) => o.text.includes(k)) && /now \w+ \(level \d\)/u.test(o.text) && /\nbar \d+:/u.test(o.text), JSON.stringify({ state: o.state, box: b, text: o.text }));
+  const through = await game.evaluate((g) => { const el = g.shadowRoot.querySelector('[data-role="athlete-dev-overlay"]'), r = el.getBoundingClientRect(); return g.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== el; });
+  must(`${j} B6 the panel does not block input (hit testing passes through it)`, through === true, String(through));
+  await shot('flat-dev-overlay');
+  const after = await game.evaluate((g) => JSON.parse(JSON.stringify(g.athleteScoreDebug)));
+  must(`${j} B7 read only: showing the overlay changed neither the rating nor the stored ratings`, after.song?.rating?.R === ratingInRun && JSON.stringify(after.ratings) === JSON.stringify(debugNow.ratings), JSON.stringify({ inRun: ratingInRun, now: after.song?.rating?.R, stored: after.ratings }));
+  await game.evaluate((g) => g.setDevMode(false));
+  o = await overlay();
+  must(`${j} B8 setDevMode(false) removes the overlay at once`, !o.exists && !o.panel.visible && o.devMode === false, JSON.stringify({ exists: o.exists, devMode: o.devMode }));
+}
+
 // ---------- journey: Capture Data (m5ix.17): record a VR Play run, download it, replay it offline ----------
 async function journeyCapture(J, captureMenu) {
   const { page, game, sleep, j } = J;
@@ -1563,7 +1646,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); }).catch(() => {}); await J.context.close(); }
   }

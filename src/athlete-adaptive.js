@@ -293,7 +293,7 @@ export function createAdaptiveSongRun(plan, deps) {
         servedDifficulty: served, servedLevel: difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (served)],
         controllerLevel: c.level, rating: c.rating, ratingBefore: plan.ratingBefore,
         sessionMinutesAtStart: plan.sessionMinutesAtStart, firstSongOfSession: plan.firstSongOfSession, siblingLoadMs: /** @type {{siblingLoadMs?: number}} */ (plan).siblingLoadMs ?? null,
-        siblings: Object.freeze([...deps.siblings.keys()]), nextSwitch, swaps: Object.freeze([...swaps]),
+        siblings: Object.freeze([...deps.siblings.keys()]), nextSwitch, nextCheck: Object.freeze({ bar: boundaryIndex * adaptiveBarsPerCheck, atMs: deps.timing.offsetMs + boundaryIndex * msPerBoundary }), swaps: Object.freeze([...swaps]),
         sections: c.sections, controllerDecisions: c.decisions, log: Object.freeze([...log]), disabled: disabledReason
       });
     }

@@ -336,6 +336,12 @@ including the Test and Visual Test pages. In its place:
     88%"; "bar 96: switch delayed, wall crosses the boundary").
 - Dev mode only reads. It cannot set a rating or force a level; tests drive the game with
   scripted input like an athlete does.
+- **Built (slice 4b, Bead 3r8t.6, 2026-12-02).** The game takes the flag from the host:
+  `element.setDevMode(bool)`. The menu integration host calls `setDevMode(me.devMode)` on sign-in
+  (and `false` on sign-out); if it adds the Settings toggle, it passes `me.devMode && toggle`.
+  `?dev=1` works only on a dev build or a localhost page. The overlay shows only during Play:
+  a DOM panel top right in 2D, the renderer's `setXrDevPanel` world-space panel to the right
+  in VR. E2E: `node scripts/e2e-vr-visual-test.mjs --journey=dev-overlay` (`--dev` or `--local`).
 
 **Game UI, no menus:**
 - **Home menu:** the athlete score badge, with a small arrow and change since last session.
