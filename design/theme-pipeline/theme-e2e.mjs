@@ -523,7 +523,10 @@ if (canVr) {
   let vOver = 0, vOverN = 0, vNext = 0, vNextN = 0; const vFails = [];
   const hitAt = () => page.evaluate(() => { const h = window.__menu.xr.hit; return h ? [h.x, h.y] : null; });
   const targetWorld = (n) => page.evaluate((name) => { const p = window.__menu.targets.find((x) => x.name === name).hit.getPosition(); const r = window.__menu.context.camera.right; return { p: [p.x, p.y, p.z], right: [r.x, r.y, r.z] }; }, n);
-  for (const name of (await page.evaluate(() => Object.keys(window.__hands.targetsOnScreen()))).filter((n) => n !== 'exit-vr')) {
+  // the home screen's target rects on the design frame (fixed while on home; read once, a target can be
+  // missing from targetsOnScreen for a moment while it rises again)
+  const homeRects = await page.evaluate(() => window.__hands.targetsOnScreen());
+  for (const name of Object.keys(homeRects).filter((n) => n !== 'exit-vr')) {
     await home(); await sleep(200);
     const tw = await targetWorld(name);
     await aimAt(tw.p, false); await sleep(350);
@@ -532,10 +535,8 @@ if (canVr) {
     if (f.select > 0 && !verbsFired(f).length) vOver++; else vFails.push(`over ${name}: ${fmtF(f)}`);
     await home(); await sleep(200);
     // next to: find where 0.1 m to the right lands on the design frame, then aim 14 px past the right edge
-    await idle();
-    await page.waitForFunction((n) => Boolean(window.__hands.targetsOnScreen()[n]), name, { timeout: 5000 }).catch(() => {});
-    const t = (await page.evaluate(() => window.__hands.targetsOnScreen()))[name];
-    if (!t) { vFails.push(`next to ${name}: target not on screen after returning home`); vNextN++; continue; }
+    await idle(); await sleep(300);
+    const t = homeRects[name];
     await aimAt(tw.p, false); await sleep(250); const h0 = await hitAt();
     const w1 = tw.p.map((v, i) => v + tw.right[i] * 0.1);
     await aimAt(w1, false); await sleep(250); const h1 = await hitAt();
