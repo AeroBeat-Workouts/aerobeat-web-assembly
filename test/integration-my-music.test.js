@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { addYouTubeLink, audioExt, retrySong, libraryItem, musicPlaces, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
+import { createMyMusic, addYouTubeLink, audioExt, retrySong, libraryItem, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
 
 const SHA_A = "a".repeat(64), SHA_B = "b".repeat(64), SHA_C = "c".repeat(64);
 /** GET /v1/music as the live API answers it (bsgen-service src/domain/music.js view). */
@@ -42,21 +42,14 @@ test("songs become API maps: provider upload, mapId = sha, title from the librar
   assert.equal(shared.name, "Friend mix");
 });
 
-test("Library item and places by tier: guest locked, free Shared with me only, paid everything", () => {
+test("Library item by tier: guest locked; free can open shares; paid sees ready song count", () => {
   const v = readView(body);
   assert.deepEqual(libraryItem(null, null), { title: "My Music", sub: "Sign in", mm: "locked", locked: true });
   assert.equal(libraryItem("free", null).mm, "open");
   assert.equal(libraryItem("paid", v).sub, "1 song");
-  const paid = Object.fromEntries(musicPlaces({ tier: "paid", view: v }));
-  assert.deepEqual(paid["my-music"].items.map((i) => [i.title, i.mm]), [["Songs", "songs"], ["My playlists", "playlists"], ["Shared with me", "shared"], ["Add song", "add"]]);
-  assert.equal(paid["my-music"].lines[0], "3 of 500 songs");
-  for (const [, spec] of Object.entries(paid)) assert.ok(spec.items.length >= 1 && spec.items.length <= 4);
-  const free = Object.fromEntries(musicPlaces({ tier: "free", view: { ...v, tier: "free", playlists: [] } }));
-  assert.deepEqual(free["my-music"].items.map((i) => [i.title, i.locked ?? false]), [["Songs", true], ["My playlists", true], ["Shared with me", false], ["Add song", true]]);
-  assert.deepEqual(free["mm-shared"].items.map((i) => [i.title, i.sub, i.mm]), [["Friend mix", "From dj", "play-shared"]]);
-  const vr = Object.fromEntries(musicPlaces({ tier: "paid", view: v, xr: true, playlistId: "p1" }));
-  assert.equal(vr["my-music"].items[3].sub, "From a browser");
-  assert.deepEqual(vr["mm-playlist"].items.map((i) => i.mm), ["play-mine", "share"]);
+  const removed = readView({ songs: [{ sha: SHA_A, state: "ready", removed: { reason: "copyright" } }] });
+  assert.deepEqual(removed.songs[0].removed, { reason: "copyright" });
+  assert.deepEqual(readySongs(removed), []);
 });
 
 test("audioExt and titleFromFileName", () => {
@@ -123,6 +116,77 @@ test("waitForSong polls GET /v1/music until the song is ready", async () => {
   const song = await waitForSong({ request, match: (s) => s.sha === SHA_A, sleep: async () => {} });
   assert.equal(song.state, "ready");
   assert.equal(n, 3);
+});
+
+/** Controller with a recording renderer, no DOM and no menu place fallback. */
+function controller(tierValue = "paid", xr = false) {
+  const events = [], plays = [], requests = [];
+  let callbacks, currentTier = tierValue, made = 0;
+  const renderer = { open: false, tab: "songs", show(tab) { this.tab = currentTier === "free" ? "shared" : tab; this.open = true; events.push("show"); }, refresh() { events.push("refresh"); }, close() { this.open = false; events.push("close"); } };
+  const ctl = createMyMusic({
+    request: async (path, options) => { requests.push([path, options]); return { status: 200, body }; },
+    say: (text) => events.push(text), getMenu: () => ({ xr: { active: xr }, goTo: ({ id }) => events.push(id) }),
+    tier: () => currentTier,
+    createRenderer: (c) => { callbacks = c; made++; return renderer; },
+    learnCopyright: () => events.push("copyright"),
+    play: (p, inXr) => { events.push("play"); plays.push([p, inXr]); }
+  });
+  return { ctl, events, plays, requests, renderer, get callbacks() { return callbacks; }, get made() { return made; }, setTier: (t) => { currentTier = t; } };
+}
+
+test("Library opens lazy renderer; refresh redraws kit without installing old places", async () => {
+  const c = controller();
+  await c.ctl.refresh();
+  assert.equal(c.made, 0, "early account refresh does not touch the late shared host");
+  assert.equal(c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: false }), true);
+  assert.equal(c.made, 1);
+  assert.equal(c.renderer.open, true);
+  assert.equal(c.callbacks.getView().songs[0].title, "Beat One");
+  await c.ctl.refresh();
+  assert.equal(c.renderer.tab, "songs");
+  assert.ok(c.events.includes("refresh"));
+  c.callbacks.onClose();
+  assert.equal(c.events.at(-1), "library");
+});
+
+test("renderer Play uses existing music conversion and closes before the game starts", async () => {
+  const c = controller("paid", true);
+  await c.ctl.refresh();
+  c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: true });
+  c.callbacks.onPlaySong(c.ctl.state.view.songs[0]);
+  assert.deepEqual(c.events.slice(-2), ["close", "play"]);
+  assert.equal(c.plays[0][0].maps[0].id, `upload:${SHA_A}`);
+  assert.equal(c.plays[0][0].maps[0].songName, "Beat One");
+  assert.equal(c.plays[0][1], true);
+  c.callbacks.onPlaySong(c.ctl.state.view.songs[3]);
+  assert.equal(c.plays.length, 1, "removed song cannot start a run");
+  c.callbacks.onLearnCopyright(c.ctl.state.view.songs[3]);
+  assert.equal(c.events.at(-1), "copyright");
+});
+
+test("free renderer plays original shared API songs but refuses paid song playback", async () => {
+  const c = controller("free");
+  await c.ctl.refresh();
+  c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: false });
+  assert.equal(c.renderer.tab, "shared");
+  c.callbacks.onPlaySong(c.ctl.state.view.songs[0]);
+  assert.equal(c.plays.length, 0);
+  c.callbacks.onPlayPlaylist(c.ctl.state.view.sharedWithMe[0], { shared: true });
+  assert.equal(c.plays[0][0].source, "my-music");
+  assert.equal(c.plays[0][0].maps[0].id, `upload:${SHA_C}`);
+  assert.equal(c.plays[0][0].name, "Friend mix");
+  c.callbacks.onPlayPlaylist({ ...c.ctl.state.view.sharedWithMe[0], owner: "other" }, { shared: true });
+  assert.equal(c.plays.length, 1, "owner remains part of shared identity");
+});
+
+test("renderer retry calls existing POST then redraws ready result", async () => {
+  const c = controller();
+  await c.ctl.refresh();
+  c.ctl.onItem({ screen: "library", data: { mm: "open" }, xr: false });
+  c.callbacks.onRetry(c.ctl.state.view.songs[0]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(c.requests.some(([path, o]) => path === `/v1/music/${SHA_A}/retry` && o?.method === "POST"));
+  assert.ok(c.events.includes("refresh"));
 });
 
 test("retrySong posts /v1/music/:sha/retry", async () => {

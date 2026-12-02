@@ -1,8 +1,8 @@
 // @ts-check
 // My Music for the integration build (plan .plans/2026-12-02-my-music.md, slice M3).
 //
-//   Library   A "My Music" item on the Library place. Paid athletes open the my-music place:
-//             Songs (the library played as one playlist), My playlists, Shared with me, Add song.
+//   Library   A "My Music" item opens the glass kit: Songs, Add song, My playlists, Shared with me.
+//             The renderer is constructed lazily by the app on the shared Friends kit host.
 //             Free athletes get Shared with me only (the rest locked with Premium); guests see
 //             the item locked.
 //   Songs     A library song is an API song: provider "upload", mapId = the file's SHA-256. It plays
@@ -22,11 +22,10 @@ import { toMenuPlaylist } from "./api-content.js";
  * @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist
  * @typedef {{status: number, body: Record<string, unknown> | null}} ApiAnswer
  * @typedef {(path: string, options?: {method?: string, body?: unknown}) => Promise<ApiAnswer>} Request
- * @typedef {{sha: string, provider: string, mapId: string, title: string, artist: string, state: string, source?: string, youtubeId?: string, error?: string}} MusicSong
+ * @typedef {{sha: string, provider: string, mapId: string, title: string, artist: string, state: string, removed?: unknown, source?: string, youtubeId?: string, error?: string}} MusicSong
  * @typedef {{id: string, owner: string, title: string, songs: {provider: string, mapId: string}[], shares?: string[], ownerHandle?: string | null}} MusicPlaylist
  * @typedef {{tier: string, limits: Record<string, number>, usage: {songs: number, bytes: number}, rightsAcceptedAt: string | null, songs: MusicSong[], playlists: MusicPlaylist[], sharedWithMe: MusicPlaylist[]}} MusicView
  * @typedef {{title: string, sub: string | null, mm?: string, locked?: boolean, playlistId?: string, owner?: string}} PlaceItem
- * @typedef {{title: string, lines: string[], items: PlaceItem[], more: boolean}} PlaceSpec
  */
 
 /** File extensions the API accepts, and the browser MIME types that mean them. */
@@ -56,13 +55,13 @@ export function readView(body) {
   return {
     tier: String(b.tier ?? ""), limits: /** @type {Record<string, number>} */ (obj(b.limits)), usage: { songs: Number(obj(b.usage).songs ?? 0), bytes: Number(obj(b.usage).bytes ?? 0) },
     rightsAcceptedAt: typeof b.rightsAcceptedAt === "string" ? b.rightsAcceptedAt : null,
-    songs: list(b.songs).map((s) => ({ sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}) })),
+    songs: list(b.songs).map((s) => ({ sha: String(s.sha ?? ""), provider: String(s.provider ?? "upload"), mapId: String(s.mapId ?? s.sha ?? ""), title: String(s.title ?? "Song"), artist: String(s.artist ?? ""), state: String(s.state ?? ""), ...(s.source ? { source: String(s.source) } : {}), ...(s.youtubeId ? { youtubeId: String(s.youtubeId) } : {}), ...(s.error ? { error: String(s.error) } : {}), ...(s.removed ? { removed: s.removed } : {}) })),
     playlists: list(b.playlists).map(playlist), sharedWithMe: list(b.sharedWithMe).map(playlist)
   };
 }
 
 /** Ready (playable) library songs. @param {MusicView | null} view */
-export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state === "ready" && s.sha);
+export const readySongs = (view) => (view?.songs ?? []).filter((s) => s.state === "ready" && !s.removed && s.sha);
 
 /**
  * A My Music playlist as a menu playlist. API songs get their title and artist from the athlete's
@@ -91,39 +90,6 @@ export function libraryItem(tier, view) {
   if (tier === null) return { title: "My Music", sub: "Sign in", mm: "locked", locked: true };
   if (!premium(tier)) return { title: "My Music", sub: "Shared with me", mm: "open" };
   return { title: "My Music", sub: plural(readySongs(view).length, "song"), mm: "open" };
-}
-
-/**
- * The my-music place and its sub-places, as [id, spec] (a place holds at most four items).
- * @param {{tier: string | null, view: MusicView | null, xr?: boolean, playlistId?: string | null}} o
- * @returns {[string, PlaceSpec][]}
- */
-export function musicPlaces({ tier, view, xr = false, playlistId = null }) {
-  const paid = premium(tier);
-  const shared = view?.sharedWithMe ?? [], mine = view?.playlists ?? [], ready = readySongs(view);
-  const working = (view?.songs ?? []).filter((s) => ["uploading", "generating", "fetching"].includes(s.state)).length;
-  const lock = (/** @type {string} */ title) => ({ title, sub: "Premium", mm: "locked", locked: true });
-  const max = Number(view?.limits?.maxSongs ?? 0);
-  /** @type {PlaceSpec} */
-  const home = paid
-    ? { title: "My Music", lines: [`${view?.usage.songs ?? 0} of ${max} songs`, working ? `${working} making maps` : "Your songs and playlists"], more: true, items: [
-      { title: "Songs", sub: ready.length ? `Play all ${ready.length}` : "No songs yet", mm: "songs" },
-      { title: "My playlists", sub: plural(mine.length, "playlist"), mm: "playlists" },
-      { title: "Shared with me", sub: plural(shared.length, "playlist"), mm: "shared" },
-      { title: "Add song", sub: xr ? "From a browser" : "File or link", mm: "add" }] }
-    : { title: "My Music", lines: ["Playlists friends shared", "Premium: your own songs"], more: true, items: [
-      lock("Songs"), lock("My playlists"), { title: "Shared with me", sub: plural(shared.length, "playlist"), mm: "shared" }, lock("Add song")] };
-  const playlists = { title: "My playlists", lines: [plural(mine.length, "playlist"), "Select one to play or share"], more: true,
-    items: [...mine.slice(0, 3).map((p) => ({ title: p.title, sub: `${plural(p.songs.length, "song")}${p.shares?.length ? ` · shared` : ""}`, mm: "playlist", playlistId: p.id })),
-      { title: "New playlist", sub: xr ? "From a browser" : "From my songs", mm: "new" }] };
-  const sharedPlace = { title: "Shared with me", lines: [plural(shared.length, "playlist"), "Hold one to play"], more: true,
-    items: shared.length ? shared.slice(0, 4).map((p) => ({ title: p.title, sub: p.ownerHandle ? `From ${p.ownerHandle.replace(/#\d+$/u, "")}` : "From a friend", mm: "play-shared", playlistId: p.id, owner: p.owner })) : [{ title: "Nothing yet", sub: "Friends can share playlists" }] };
-  const open = mine.find((p) => p.id === playlistId) ?? null;
-  const playlist = open
-    ? { title: open.title, lines: [plural(open.songs.length, "song"), open.shares?.length ? `Shared with ${plural(open.shares.length, "friend")}` : "Not shared"], more: true,
-      items: [{ title: "Play", sub: plural(open.songs.length, "song"), mm: "play-mine", playlistId: open.id }, { title: "Share", sub: xr ? "From a browser" : "With friends", mm: "share", playlistId: open.id }] }
-    : { title: "Playlist", lines: ["Not found"], more: true, items: [{ title: "Empty", sub: "No playlist" }] };
-  return [["my-music", home], ["mm-playlists", playlists], ["mm-shared", sharedPlace], ["mm-playlist", playlist]];
 }
 
 // ---------------------------------------------------------------------------
@@ -222,19 +188,53 @@ const OVERLAY_CSS = `
 .mm-card .mm-progress{min-height:1.3em;margin:10px 0 0;font-weight:600}`;
 
 /**
- * The page's My Music: places on the menu, item selection, and the flat overlays.
+ * The page's My Music: live controller, lazy glass renderer and flat forms.
  * @param {{request: Request, say: (text: string, ms?: number) => void, getMenu: () => Record<string, any> | null, tier: () => string | null,
- *   play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
+ *   createRenderer: (callbacks: Omit<import('./my-music-kit.js').MusicKitOptions, 'host'>) => Pick<ReturnType<typeof import('./my-music-kit.js').createMusicKit>, 'show' | 'refresh' | 'close' | 'open' | 'tab'>,
+ *   learnCopyright: () => void, play: (playlist: CatalogPlaylist, xr: boolean) => void, onChange?: () => void, fetch?: typeof fetch, document?: Document}} o
  */
-export function createMyMusic({ request, say, getMenu, tier, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
-  const state = { view: /** @type {MusicView | null} */ (null), playlistId: /** @type {string | null} */ (null), progress: "", busy: false, error: "" };
+export function createMyMusic({ request, say, getMenu, tier, createRenderer, learnCopyright, play, onChange = () => {}, fetch: fetchImpl = globalThis.fetch.bind(globalThis), document: doc = globalThis.document }) {
+  const state = { view: /** @type {MusicView | null} */ (null), progress: "", busy: false, error: "" };
   const xrActive = () => Boolean(getMenu()?.xr?.active);
-
-  async function install(/** @type {Record<string, any>} */ m) {
-    for (const [id, spec] of musicPlaces({ tier: tier(), view: state.view, xr: xrActive(), playlistId: state.playlistId })) await m.setPlace(id, spec);
+  /** @type {ReturnType<typeof createRenderer> | null} */
+  let renderer = null;
+  async function draw() { renderer?.refresh(); onChange(); }
+  const browserAction = (/** @type {() => void} */ action) => {
+    if (!premium(tier())) { say("Your own songs and playlists are part of AeroBeat Premium."); return; }
+    if (xrActive()) { say("Do this from a browser."); return; }
+    action();
+  };
+  function ensureRenderer() {
+    return (renderer ??= createRenderer({
+      getView: () => state.view, getTier: tier, isXr: xrActive,
+      onAdd: () => browserAction(openAdd), onNewPlaylist: () => browserAction(openNewPlaylist),
+      onShare: (p) => browserAction(() => openShare(p.id)),
+      onPlaySong: (s) => {
+        const song = readySongs(state.view).find((x) => x.sha === s.sha);
+        if (!premium(tier()) || !song) return;
+        playMusic(toMusicPlaylist({ id: `my-music-${song.sha}`, title: song.title, songs: [{ provider: song.provider, mapId: song.mapId }] }, state.view?.songs ?? []));
+      },
+      onPlayPlaylist: (p, { shared }) => {
+        const list = shared ? state.view?.sharedWithMe : premium(tier()) ? state.view?.playlists : [];
+        const found = list?.find((x) => x.id === p.id && x.owner === p.owner);
+        if (found) playMusic(toMusicPlaylist(found, state.view?.songs ?? []));
+      },
+      onRetry: (s) => { if (premium(tier()) && s.sha) void retry(s.sha); },
+      onLearnCopyright: learnCopyright,
+      onClose: () => { closeOverlay(); void getMenu()?.goTo({ id: "library" }); }
+    }));
   }
-  async function draw() { const m = getMenu(); if (m && !m.destroyed) await install(m); onChange(); }
-  /** Reloads GET /v1/music (signed in) and redraws the places. */
+  function playMusic(/** @type {CatalogPlaylist} */ playlist) {
+    if (!playlist.maps.length) { say("This playlist has no songs."); return; }
+    close(); play(playlist, xrActive());
+  }
+  async function retry(/** @type {string} */ sha) {
+    try {
+      await retrySong({ request, sha }); await refresh();
+      await waitForSong({ request, match: (s) => s.sha === sha, onView: (v) => { state.view = v; void draw(); } });
+    } catch (error) { say(error instanceof Error ? error.message : String(error)); }
+  }
+  /** Reloads GET /v1/music (signed in) and redraws the open kit without changing its tab. */
   async function refresh() {
     if (tier() === null) state.view = null;
     else { try { state.view = readView((await request("/v1/music")).body); } catch (error) { console.warn("aerobeat my music:", error instanceof Error ? error.message : String(error)); } }
@@ -246,31 +246,8 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
   function onItem(item) {
     const d = obj(item.data), mm = typeof d.mm === "string" ? d.mm : "";
     if (!mm) return false;
-    const m = getMenu();
-    if (mm === "locked") { say(tier() === null ? "Sign in to use My Music (Settings → Sign in)." : `${String(d.title)} is part of AeroBeat Premium.`); return true; }
-    if (mm === "open") { void refresh(); void m?.goTo({ id: "my-music" }); return true; }
-    if (mm === "playlists") { void m?.goTo({ id: "mm-playlists" }); return true; }
-    if (mm === "shared") { void refresh(); void m?.goTo({ id: "mm-shared" }); return true; }
-    if (mm === "songs") {
-      const p = songsPlaylist(state.view);
-      if (!p.maps.length) say("No songs ready yet. Add a song from a browser.");
-      else play(p, item.xr);
-      return true;
-    }
-    if (mm === "playlist") { state.playlistId = String(d.playlistId ?? ""); void draw().then(() => m?.goTo({ id: "mm-playlist" })); return true; }
-    if (mm === "play-mine" || mm === "play-shared") {
-      const list = mm === "play-mine" ? state.view?.playlists : state.view?.sharedWithMe;
-      const found = list?.find((p) => p.id === d.playlistId && (mm === "play-mine" || p.owner === d.owner));
-      const p = found ? toMusicPlaylist(found, state.view?.songs ?? []) : null;
-      if (!p || !p.maps.length) say("This playlist has no songs.");
-      else play(p, item.xr);
-      return true;
-    }
-    if (mm === "add" || mm === "new" || mm === "share") {
-      if (item.xr || xrActive()) { say(mm === "add" ? "Add songs from a browser." : "Do this from a browser."); return true; }
-      if (mm === "add") openAdd(); else if (mm === "new") openNewPlaylist(); else openShare(String(d.playlistId ?? ""));
-      return true;
-    }
+    if (mm === "locked" || tier() === null) { say(tier() === null ? "Sign in to use My Music (Settings → Sign in)." : `${String(d.title)} is part of AeroBeat Premium.`); return true; }
+    if (mm === "open") { ensureRenderer().show("songs"); void refresh(); return true; }
     return false;
   }
 
@@ -289,7 +266,8 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
     overlay.appendChild(c); overlay.hidden = false;
     return c;
   }
-  function close() { if (overlay) { overlay.hidden = true; overlay.replaceChildren(); } }
+  function closeOverlay() { if (overlay) { overlay.hidden = true; overlay.replaceChildren(); } }
+  function close() { closeOverlay(); renderer?.close(); }
   /** @param {HTMLElement} parent @param {string} tag @param {Record<string, unknown>} [props] @param {string} [text] */
   function el(parent, tag, props = {}, text = "") {
     const e = /** @type {HTMLElement & Record<string, unknown>} */ (/** @type {unknown} */ (/** @type {Document} */ (doc).createElement(tag)));
@@ -302,7 +280,7 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
     const row = el(c, "div", { class: "mm-row" });
     const cancel = /** @type {HTMLButtonElement} */ (el(row, "button", { type: "button", "data-mm": "cancel" }, "Close"));
     const ok = /** @type {HTMLButtonElement} */ (el(row, "button", { type: "submit", class: "mm-primary", "data-mm": "submit" }, action));
-    cancel.addEventListener("click", close);
+    cancel.addEventListener("click", closeOverlay);
     return ok;
   }
   /** @param {HTMLElement} line @param {string} text */
@@ -361,7 +339,7 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
    */
   async function waitAndShow(match, line = /** @type {HTMLElement} */ (overlay?.querySelector("[data-mm=progress]")), form = /** @type {HTMLElement} */ (overlay?.querySelector("form"))) {
     form.querySelector("[data-mm=retry]")?.remove();
-    const song = await waitForSong({ request, match, onView: (v) => { state.view = v; } });
+    const song = await waitForSong({ request, match, onView: (v) => { state.view = v; void draw(); } });
     await draw();
     if (song.state === "ready") { progress(line, `Ready: ${song.title}. Find it in My Music → Songs.`); say(`${song.title} is ready in My Music.`, 6000); return; }
     progress(line, `Could not make maps for ${song.title}${song.error ? `: ${song.error}` : "."}`);
@@ -395,11 +373,10 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
       state.busy = true; update();
       void (async () => {
         try {
-          const r = await request("/v1/music/playlists", { method: "POST", body: { title: title.value.trim(), songs: boxes.filter((b) => b.checked).map((b) => ({ provider: "upload", mapId: b.value })) } });
-          state.playlistId = String(obj(r.body).id ?? "");
+          await request("/v1/music/playlists", { method: "POST", body: { title: title.value.trim(), songs: boxes.filter((b) => b.checked).map((b) => ({ provider: "upload", mapId: b.value })) } });
           await refresh();
           progress(line, `Created ${title.value.trim()}.`);
-          close(); void getMenu()?.goTo({ id: "mm-playlist" });
+          closeOverlay(); renderer?.show("playlists");
         } catch (error) { progress(line, error instanceof Error ? error.message : String(error)); }
         finally { state.busy = false; update(); }
       })();
@@ -441,9 +418,8 @@ export function createMyMusic({ request, say, getMenu, tier, play, onChange = ()
   }
 
   return {
-    state, refresh, install, onItem, close,
-    /** The places as drawn now, by id (E2E). */
-    places: () => Object.fromEntries(musicPlaces({ tier: tier(), view: state.view, xr: xrActive(), playlistId: state.playlistId })),
+    state, refresh, onItem, close,
+    get renderer() { return renderer; },
     /** The Library item (synchronous; uses the last loaded view). */
     libraryItem: () => libraryItem(tier(), state.view)
   };

@@ -27,6 +27,8 @@ import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-c
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic } from "./my-music.js";
+import { createMusicKit } from "./my-music-kit.js";
+import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
@@ -68,8 +70,17 @@ const apiContent = createApiContent({ game, say, getToken: auth.getToken, signed
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
-// My Music (my-music.js): a Library item, its places and the flat Add song / Share overlays. Plays through startRun.
-const myMusic = createMyMusic({ request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier, play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace() });
+// My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
+const myMusic = createMyMusic({
+  request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
+  createRenderer: (callbacks) => {
+    overlays?.reset();
+    kitHost ??= createKitHost({ menu, pc });
+    return createMusicKit({ host: kitHost, ...callbacks });
+  },
+  learnCopyright: () => { window.open(new URL(HELP_COPYRIGHT_PATH, "https://aerobeat-workouts.com").href, "_blank", "noopener,noreferrer"); },
+  play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
+});
 const authReady = auth.ready();
 const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
   say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
@@ -428,7 +439,6 @@ async function installPlaces(m) {
   await m.setPlace("settings", settingsPlace());
   await m.setPlace("library", libraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
-  await myMusic.install(m);
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
@@ -605,6 +615,7 @@ function syncFriendsOverlays() {
   void overlays.sync();
 }
 async function openFriends() {
+  myMusic.close();
   kitHost ??= createKitHost({ menu, pc });
   await friendsCtl.refresh();
   showFriendsTab();
@@ -651,6 +662,7 @@ async function checkRightsSetup(goHome = false) {
   } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
 }
 function showRightsSetup() {
+  myMusic.close();
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
   overlays?.reset();
   kitHost ??= createKitHost({ menu, pc });

@@ -12,6 +12,7 @@
 // me; Songs, Add song and My playlists carry the Premium crown (the kit shows "Part of AeroBeat
 // Premium" + Upgrade, wired by the host's kit.onUpgrade). A guest (null) gets a sign-in note.
 import { T, rr, crown, SOFT, C } from "./kit/adapter.js";
+import { REMOVED_SONG_TEXT, isRemovedSong } from "./dmca-ui.js";
 
 /**
  * @typedef {{sha: string, title: string, artist: string, state: string, source?: string, error?: string, removed?: unknown, mapId?: string, provider?: string}} KitSong
@@ -36,7 +37,7 @@ import { T, rr, crown, SOFT, C } from "./kit/adapter.js";
  */
 
 export const TABS = /** @type {const} */ ([["songs", "Songs"], ["add", "Add song"], ["playlists", "My playlists"], ["shared", "Shared with me"]]);
-export const REMOVED_TEXT = "Removed after a copyright notice.";
+export const REMOVED_TEXT = REMOVED_SONG_TEXT;
 const X = 960, W = 900;            // the content column, right of the tabs
 export const SONGS_PER_PAGE = 5, LISTS_PER_PAGE = 4;
 const MINT = "#BFF3E3", ROSE = "#F8C9C4";
@@ -44,7 +45,7 @@ const MINT = "#BFF3E3", ROSE = "#F8C9C4";
 /** Paid athletes (and admins) have all of My Music. @param {string | null} tier */
 export const isPremium = (tier) => tier === "paid" || tier === "admin";
 /** A removed song (API state "removed" or a `removed` record). @param {KitSong} s */
-export const isRemoved = (s) => s.state === "removed" || Boolean(s.removed);
+export const isRemoved = (s) => isRemovedSong(s);
 /** The status pill of a library song: [label, fill] (null when removed). @param {KitSong} s @returns {[string, string] | null} */
 export function songStatus(s) {
   if (isRemoved(s)) return null;

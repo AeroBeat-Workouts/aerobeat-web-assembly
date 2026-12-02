@@ -5,9 +5,10 @@
 //
 //   paid    Library → My Music → Add song: a beat file made here goes through the real file input
 //           with the rights box (Add stays disabled until it is ticked), uploads (presigned PUT),
-//           waits for its maps, then My Music → Songs plays it in the game. My playlists → New
-//           playlist, then Share with the free friend (friend checklist from GET /v1/friends).
-//   free    Library → My Music: only Shared with me is open; the friend's playlist plays.
+//           waits for its maps, then Songs → ready row → Play starts it in the game. My playlists
+//           → New playlist, then Share with the free friend (checklist from GET /v1/friends).
+//   free    Library → My Music opens Shared with me; the friend's playlist's Play starts the game.
+// Library → My Music remains a menu bubble; tabs, song rows and Play/Share are genuine kit mouse targets.
 //
 // Accounts are throwaway (like aerobeat-vendor-aws ops/e2e-music.sh: Cognito admin create, admin
 // tier change by email, friend request by code) and deleted at the end with their songs, playlists
@@ -177,13 +178,56 @@ const gameState = (/** @type {Journey} */ J) => J.page.evaluate(() => {
 });
 /** Wait for the run's song to import and its Play session to start (calibrating or playing). */
 const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
-const placeItems = (/** @type {Journey} */ J, /** @type {string} */ id) => J.page.evaluate((i) => (/** @type {any} */ (window)).__integration.myMusic.places()[i]?.items ?? null, id);
-/** Click a place item by its title (the menu bubble with that index). */
-async function pressTitle(/** @type {Journey} */ J, /** @type {string} */ placeId, /** @type {string} */ title) {
-  const items = placeId === "library" ? await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items) : await placeItems(J, placeId);
-  const index = (items ?? []).findIndex((/** @type {any} */ it) => it.title === title);
-  if (index < 0) throw new StepFailure(`${J.label}: no "${title}" on ${placeId}: ${JSON.stringify(items)}`);
+/** Library is still a menu place; everything after its My Music bubble uses the glass kit. */
+async function openMusic(/** @type {Journey} */ J) {
+  const items = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items);
+  const index = items.findIndex((/** @type {any} */ it) => it.title === "My Music");
+  if (index < 0) throw new StepFailure(`${J.label}: no My Music item in Library`);
   await press(J, `bubble-${index + 1}`);
+}
+const waitMusic = (/** @type {Journey} */ J, /** @type {string} */ tab, timeout = 20000) => until(J, (/** @type {string} */ t) => {
+  const x = (/** @type {any} */ (window)).__integration;
+  return x.myMusic?.renderer?.open === true && x.myMusic.renderer.tab === t && x.menu.hidden === true && Boolean(x.myMusic.state.view);
+}, tab, timeout);
+const musicView = (/** @type {Journey} */ J) => J.page.evaluate(() => (/** @type {any} */ (window)).__integration.myMusic.state.view);
+/** Only observe real kit parts; never invoke their callbacks or inject a view. */
+const musicParts = (/** @type {Journey} */ J) => J.page.evaluate(() => {
+  const h = (/** @type {any} */ (window)).__integration.kitHost;
+  return [...(h?.kit?.items ?? [])].filter((/** @type {any} */ it) => it.alive && !it.removing).map((/** @type {any} */ it) => ({ key: it.key, locked: Boolean(it.locked), disabled: Boolean(it.disabled) }));
+});
+async function settleKit(/** @type {Journey} */ J) {
+  const settled = await until(J, () => {
+    const h = (/** @type {any} */ (window)).__integration.kitHost;
+    const parts = [...(h?.kit?.items ?? [])].filter((/** @type {any} */ it) => it.alive && !it.removing);
+    return h?.open && parts.length > 0 && parts.every((/** @type {any} */ it) => it.want === 1 && it.show >= 0.99);
+  }, null, 20000);
+  if (!settled) throw new StepFailure(`${J.label}: glass-kit parts did not settle`);
+}
+/** Press the newest live part at its real mouse hit rectangle, not a sinking prior render. */
+async function pressKit(/** @type {Journey} */ J, /** @type {string} */ key) {
+  await settleKit(J);
+  const shown = await until(J, (/** @type {string} */ k) => {
+    const x = (/** @type {any} */ (window)).__integration, rects = x.menu.hands.targetsOnScreen();
+    return [...(x.kitHost?.kit?.items ?? [])].some((/** @type {any} */ it) => it.key === k && it.alive && !it.removing && it.show >= 0.99 && Boolean(rects[it.id]));
+  }, key);
+  if (!shown) throw new StepFailure(`${J.label}: kit part ${key} not on screen (${JSON.stringify(await musicParts(J))})`);
+  const r = await J.page.evaluate((k) => {
+    const x = (/** @type {any} */ (window)).__integration, rects = x.menu.hands.targetsOnScreen();
+    const part = [...x.kitHost.kit.items].filter((/** @type {any} */ it) => it.key === k && it.alive && !it.removing && rects[it.id]).sort((/** @type {any} */ a, /** @type {any} */ b) => Number(b.id.split("#").at(-1)) - Number(a.id.split("#").at(-1)))[0];
+    return rects[part.id];
+  }, key);
+  await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  await J.page.mouse.move(2, 2, { steps: 2 });
+}
+/** Fresh accounts may first need the genuine account-level rights screen. */
+async function acceptAccountRights(/** @type {Journey} */ J) {
+  if (!await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.setup?.rightsOpen === true)) return;
+  await pressKit(J, "rights-checkbox");
+  await pressKit(J, "rights-continue");
+  must(`${J.label}: account rights accepted through the checkbox`, await until(J, () => {
+    const s = (/** @type {any} */ (window)).__integration.setup;
+    return !s.rightsOpen && Boolean(s.rightsAcceptedAt);
+  }, null, 20000));
 }
 /** Back to the menu from a run (Menu button), the results screen shows. */
 async function stopRun(/** @type {Journey} */ J) {
@@ -219,12 +263,18 @@ try {
   must("paid 1 open the built page", P.ok);
   const t = await P.page.evaluate((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), paid.token);
   must("paid 2 signed in as paid", t === "paid", String(t));
+  await acceptAccountRights(P);
   await press(P, "library");
   must("paid 3 Library opens with My Music", await waitScreen(P, "library"), JSON.stringify(await P.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.map((/** @type {any} */ i) => i.title))));
-  await pressTitle(P, "library", "My Music");
-  must("paid 4 My Music opens (Songs, My playlists, Shared with me, Add song)", await waitScreen(P, "my-music") && JSON.stringify((await placeItems(P, "my-music")).map((/** @type {any} */ i) => i.title)) === JSON.stringify(["Songs", "My playlists", "Shared with me", "Add song"]), JSON.stringify(await placeItems(P, "my-music")));
-  await settle(P, 800); await shot(P, "01-my-music-paid");
-  await pressTitle(P, "my-music", "Add song");
+  await openMusic(P);
+  const paidOpen = await waitMusic(P, "songs");
+  await settleKit(P);
+  const paidParts = await musicParts(P);
+  must("paid 4 My Music glass kit opens with four unlocked tabs", paidOpen && ["songs", "add", "playlists", "shared"].every((tab) => paidParts.some((p) => p.key === `music-tab-${tab}` && !p.locked)), JSON.stringify(paidParts));
+  await shot(P, "01-my-music-paid");
+  await pressKit(P, "music-tab-add");
+  must("paid 4a Add song tab opens", await waitMusic(P, "add"));
+  await pressKit(P, "music-add-open");
   must("paid 5 Add song opens the overlay", await P.page.locator(".mm-overlay:not([hidden]) [data-mm=file]").isVisible());
   await P.page.locator("[data-mm=file]").setInputFiles(beat);
   await P.page.locator("[data-mm=title]").fill(title);
@@ -246,10 +296,15 @@ try {
   must(`paid 8 the maps are made and the overlay says ready (${((Date.now() - t0) / 1000).toFixed(0)} s)`, ready && /^Ready/u.test(progressText ?? ""), String(progressText));
   await shot(P, "04-add-song-ready");
   await P.page.locator("[data-mm=cancel]").click();
-  await P.page.waitForFunction(() => (/** @type {any} */ (window)).__integration.myMusic.places()["my-music"].items[0].sub !== "No songs yet", null, { timeout: 20000 }).catch(() => {});
-  await settle(P, 600);
+  must("paid 8a the live library contains the ready upload", await until(P, (/** @type {string} */ name) => (/** @type {any} */ (window)).__integration.myMusic.state.view?.songs.some((/** @type {any} */ s) => s.title === name && s.state === "ready"), title, 20000));
+  await pressKit(P, "music-tab-songs");
+  must("paid 8b Songs tab opens", await waitMusic(P, "songs"));
+  await settleKit(P);
+  const songIndex = (await musicView(P)).songs.findIndex((/** @type {any} */ s) => s.title === title && s.state === "ready");
+  must("paid 8c the disposable library has exactly the uploaded song", songIndex === 0 && (await musicView(P)).songs.length === 1);
   await shot(P, "05-my-music-with-song");
-  await pressTitle(P, "my-music", "Songs");
+  await pressKit(P, `music-row-${songIndex}`);
+  await pressKit(P, "music-song-play");
   const started = await waitRun(P);
   const g1 = await gameState(P);
   const audio = P.net.filter((r) => r.url.includes("/v1/maps/upload/") || (r.url.includes("amazonaws.com") && r.method === "GET"));
@@ -263,15 +318,21 @@ try {
   console.log("--- paid: New playlist → Share with the free friend ---");
   await press(P, "back"); await waitScreen(P, "home");
   await press(P, "library"); await waitScreen(P, "library");
-  await pressTitle(P, "library", "My Music"); await waitScreen(P, "my-music");
-  await pressTitle(P, "my-music", "My playlists");
-  must("paid 10 My playlists opens", await waitScreen(P, "mm-playlists"), JSON.stringify(await placeItems(P, "mm-playlists")));
-  await pressTitle(P, "mm-playlists", "New playlist");
+  await openMusic(P);
+  must("paid 10 My Music reopens", await waitMusic(P, "songs"));
+  await pressKit(P, "music-tab-playlists");
+  must("paid 10a My playlists tab opens", await waitMusic(P, "playlists"));
+  await pressKit(P, "music-pl-new");
   await P.page.locator("[data-mm=playlist-title]").fill("E2E Game Mix");
   must("paid 11 New playlist lists my ready song, checked", (await P.page.locator("[data-mm=song]").count()) === 1 && await P.page.locator("[data-mm=song]").isChecked());
   await P.page.locator("[data-mm=submit]").click();
-  must("paid 12 the playlist is created and opens", await waitScreen(P, "mm-playlist", 20000), JSON.stringify(await placeItems(P, "mm-playlist")));
-  await pressTitle(P, "mm-playlist", "Share");
+  const playlistCreated = await until(P, () => (/** @type {any} */ (window)).__integration.myMusic.state.view?.playlists.some((/** @type {any} */ p) => p.title === "E2E Game Mix"), null, 20000);
+  await P.page.locator(".mm-overlay").waitFor({ state: "hidden", timeout: 20000 });
+  must("paid 12 the playlist is created on the live My playlists tab", playlistCreated && await waitMusic(P, "playlists"), JSON.stringify((await musicView(P)).playlists));
+  const playlistIndex = (await musicView(P)).playlists.findIndex((/** @type {any} */ p) => p.title === "E2E Game Mix");
+  must("paid 12a the disposable library has exactly the new playlist", playlistIndex === 0 && (await musicView(P)).playlists.length === 1);
+  await pressKit(P, `music-pl-${playlistIndex}`);
+  await pressKit(P, "music-pl-share");
   await P.page.locator("[data-mm=friend]").first().waitFor({ timeout: 15000 });
   const friendRows = await P.page.locator(".mm-list .mm-check").allTextContents();
   must("paid 13 Share lists the friend from GET /v1/friends", friendRows.some((x) => x.startsWith("e2e_mmfree")), JSON.stringify(friendRows));
@@ -288,16 +349,21 @@ try {
   const F = await open("free");
   const ft = await F.page.evaluate((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), free.token);
   must("free 1 signed in as free", ft === "free", String(ft));
+  await acceptAccountRights(F);
   await press(F, "library"); await waitScreen(F, "library");
-  await pressTitle(F, "library", "My Music");
-  const fItems = await placeItems(F, "my-music");
-  must("free 2 My Music: Shared with me open, Songs / My playlists / Add song locked (Premium)", await waitScreen(F, "my-music") && fItems.filter((/** @type {any} */ i) => i.locked).map((/** @type {any} */ i) => i.title).join() === "Songs,My playlists,Add song" && fItems[2].title === "Shared with me" && !fItems[2].locked, JSON.stringify(fItems));
-  await settle(F, 800); await shot(F, "08-my-music-free");
-  await pressTitle(F, "my-music", "Shared with me");
-  const sItems = await placeItems(F, "mm-shared");
-  must("free 3 Shared with me shows the friend's playlist", await waitScreen(F, "mm-shared") && sItems[0]?.title === "E2E Game Mix" && /e2e_mmgame/u.test(sItems[0]?.sub ?? ""), JSON.stringify(sItems));
-  await settle(F, 800); await shot(F, "09-shared-with-me-free");
-  await pressTitle(F, "mm-shared", "E2E Game Mix");
+  await openMusic(F);
+  const freeOpen = await waitMusic(F, "shared");
+  await settleKit(F);
+  const freeParts = await musicParts(F);
+  must("free 2 My Music: Shared with me open, Songs / My playlists / Add song locked (Premium)", freeOpen && ["songs", "playlists", "add"].every((tab) => freeParts.some((p) => p.key === `music-tab-${tab}` && p.locked)) && freeParts.some((p) => p.key === "music-tab-shared" && !p.locked), JSON.stringify(freeParts));
+  await shot(F, "08-my-music-free");
+  await pressKit(F, "music-tab-shared");
+  await settleKit(F);
+  const sItems = (await musicView(F)).sharedWithMe;
+  const sharedIndex = sItems.findIndex((/** @type {any} */ p) => p.title === "E2E Game Mix" && p.owner === paid?.athleteId && /e2e_mmgame/u.test(p.ownerHandle ?? ""));
+  must("free 3 Shared with me shows the friend's playlist and a playable kit control", await waitMusic(F, "shared") && sharedIndex === 0 && sItems.length === 1 && (await musicParts(F)).some((p) => p.key === `music-shared-play-${sharedIndex}` && !p.disabled), JSON.stringify(sItems));
+  await settleKit(F); await shot(F, "09-shared-with-me-free");
+  await pressKit(F, `music-shared-play-${sharedIndex}`);
   const fStarted = await waitRun(F);
   const f1 = await gameState(F);
   must("free 4 the shared playlist plays the friend's uploaded song (owner's copy)", fStarted && Boolean(f1.run?.map.startsWith("upload:")) && f1.run?.playlist === "E2E Game Mix", JSON.stringify({ f1, net: F.net.filter((r) => r.url.includes("/v1/maps/upload/") || r.url.includes("amazonaws")), notes: await notes(F) }));
