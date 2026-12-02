@@ -33,6 +33,10 @@ Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, ses
 6. **Publish:** promote staging to the live site at the root path through the publish script, never by manual upload. Invalidate the CDN.
 7. **Post-publish check:** a public E2E against the live URL, and a check that the version shown in the game matches the release.
 
+## Frozen dependency verification (Derrick approved, 2026-12-02 17:54 ET)
+
+For an already-frozen release tuple, run the existing gates with `AEROBEAT_FROZEN_RELEASE=1`. Public `main` may advance after the freeze only if the pinned commit remains its ancestor. The exact checked-out commit and tree, cached freeze reference, clean status and canonical public origin checks remain mandatory. Divergent, unrelated or rewound public history fails. The default mode still requires the pinned commit to equal current public `main`. This changes no pins, visual tolerance or other gate; it is not a waiver of a failed check. The Release Lead records the tuple and actual rerun result.
+
 ## Release notes and tracking
 
 - Each release gets release notes: version, a plain "What's new", component versions and known issues.

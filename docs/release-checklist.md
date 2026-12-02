@@ -23,6 +23,10 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 6. **Release (on schedule).** `publish.sh release <v> --apply`: `/review/latest/`, the immutable copy at `/releases/<v>/` (never overwritten) and a GitHub Release `v<v>` on aerobeat-web-assembly with the static build zip, tuple and notes. Then `publish.sh verify <v> --apply` (version and public E2E on `/review/latest/`).
 7. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads and move their ids from `candidates` to `released` in `scripts/ticket-board/releases.json` (the ticket board's Done column). At the candidate cut (step 1), list them under `candidates`. Bugs labelled `known-issue` go in the notes' Known issues.
 
+## Frozen tuple verification
+
+Derrick approved this mode on December 2, 2026, at17:54 ET. For a frozen tuple, prefix the local gate command with `AEROBEAT_FROZEN_RELEASE=1`. The pinned commit must remain an ancestor of live public `main`; exact checkout/tree/cached freeze reference/clean status/canonical origin checks remain mandatory. Divergent, unrelated or rewound history fails. Without this explicit mode, public-tip equality remains required. Never repin a frozen release merely because later work advanced `main`; rerun the affected unit gate and record its result.
+
 ## Proposed candidate-history amendment — awaiting Derrick
 
 The Coordinator approved merge-commit exceptions for 0.1.0 and 0.1.2 to preserve their exact tested trees. The current no-merge rule remains in force except for those explicit exceptions.
