@@ -15,6 +15,8 @@
 // Screenshots: evidence/my-music/.
 //
 //   npx vite build --config vite.integration.config.js && flock ~/.dsh/projects/aerobeat/.browser.lock node scripts/e2e-my-music.mjs
+// AEROBEAT_BROWSER_WS connects to an allocated remote Playwright browser (no local Chromium).
+// Forward Pico localhost:5173 to the browser host's localhost:5173 through SSH; keep AWS credentials local.
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -118,7 +120,11 @@ const base = "http://localhost:5173/review/integration/";
 const y4m = path.join(repo, ".tmp/integration-e2e/cache/person-shifted.y4m");
 const fixture = path.join(projects, "aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4");
 if (!existsSync(y4m) && existsSync(fixture)) { mkdirSync(path.dirname(y4m), { recursive: true }); execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", fixture, "-vf", "scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black", "-pix_fmt", "yuv420p", y4m]); }
-const browser = await chromium.launch({ headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...(existsSync(y4m) ? [`--use-file-for-fake-video-capture=${y4m}`] : [])] });
+// A claimed Spark may host Chromium while account credentials and the HTTP harness stay on Pico.
+// The SSH tunnel must forward the harness's localhost:5173 to the Spark's localhost:5173.
+const browser = process.env.AEROBEAT_BROWSER_WS
+  ? await chromium.connect(process.env.AEROBEAT_BROWSER_WS)
+  : await chromium.launch({ headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...(existsSync(y4m) ? [`--use-file-for-fake-video-capture=${y4m}`] : [])] });
 
 /** @param {string} label */
 async function open(label) {
