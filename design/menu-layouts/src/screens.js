@@ -36,7 +36,7 @@ function setup({ kit, nav, state: st }) {
   return [
     heading(kit, 800, 190, 'How are you playing?', 'AeroBeat is a workout: you need a webcam or a VR headset.', 900),
     kit.add({ kind: 'bubble', x: 590, y: 470, w: 260, icon: 'webcam', label: 'Webcam', sub: 'On a screen', name: 'setup-webcam', onSelect: () => { st.input = 'webcam'; nav.go('setup-webcam'); } }),
-    kit.add({ kind: 'bubble', x: 1010, y: 470, w: 260, icon: 'headset', label: 'VR headset', sub: 'Quest browser', name: 'setup-vr', onSelect: () => { st.input = 'vr'; nav.go('setup-vr'); } }),
+    kit.add({ kind: 'bubble', x: 1010, y: 470, w: 260, icon: 'headset', label: 'VR headset', sub: 'Quest', name: 'setup-vr', onSelect: () => { st.input = 'vr'; nav.go('setup-vr'); } }),
     kit.add({ kind: 'panel', x: 800, y: 700, w: 760, h: 74, depth: 1.8,
       draw: (g, W, H) => T(g, 'Mouse, touch and keyboard work as pointers alongside your webcam.', W / 2, H / 2 + 7, { size: 19, weight: 400, align: 'center' }) }),
     kit.add({ kind: 'pill', x: 800, y: 800, w: 300, h: 56, label: 'I have neither', size: 20, name: 'setup-none', onSelect: () => nav.go('setup-none') }),

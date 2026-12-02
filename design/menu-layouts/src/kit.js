@@ -337,6 +337,7 @@ export function createKit(menu, pc) {
   // ---- the Premium tip: "Part of AeroBeat Premium" and one Upgrade button --------------------
   let onUpgrade = () => {};
   function showTip(it, pinned = false) {
+    if (!it.alive || it.removing || it.want < 1) return;
     if (tip && tip.of === it) { tip.until = performance.now() + (pinned ? 4000 : 1800); return; }
     hideTip();
     const right = it.x < 1100;
@@ -382,7 +383,7 @@ export function createKit(menu, pc) {
       it.hoverAmt = approach(it.hoverAmt, hover, dt, 10);
       it.armSm = approach(it.armSm, t && !it.disabled ? t.arm : 0, dt, 12);
       it.flash = Math.max(0, it.flash - dt * 2.5);
-      if (it.locked && hover) showTip(it);
+      if (it.locked && hover && !it.removing && it.want === 1 && it.show > 0.99) showTip(it);
       const s = it.want >= it.show ? easeOutBack(it.show) : it.show;
       const lift = (s - 1) * 90 + it.hoverAmt * 8 + it.armSm * 14;
       tmp.copy(it.base); it.root.setPosition(tmp.x, tmp.y + lift * it.px, tmp.z);

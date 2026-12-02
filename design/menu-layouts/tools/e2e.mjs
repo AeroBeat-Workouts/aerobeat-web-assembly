@@ -29,7 +29,11 @@ async function click(name) {
     const rect = window.__ml.menu.hands.targetsOnScreen()[it.id];
     return rect ? { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 } : null;
   }, name);
-  if (!r) { ok(false, `click ${name}: not on screen`); return false; }
+  if (!r) {
+    const why = await page.evaluate((n) => { const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing); const h = it && window.__ml.menu.hands.targets.find((t) => t.name === it.id);
+      return it ? { show: it.show, want: it.want, disabled: h?.disabled ?? null, enabled: it.root.enabled } : { missing: true, have: [...window.__ml.kit.items].map((i) => i.key).filter(Boolean) }; }, name);
+    ok(false, `click ${name}: not on screen ${JSON.stringify(why)}`); return false;
+  }
   // the mouse also drives the runtime's simulated wrists (hover, then a 520 ms hold selects), so
   // it leaves the canvas after each click instead of resting on whatever rises there next
   await page.mouse.move(r.x, r.y);
