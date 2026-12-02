@@ -246,14 +246,13 @@ git clone git@github.com:AeroBeat-Workouts/aerobeat-web-video.git               
 
 The pipeline's E2E (step 8) and frame gate (step 7) load IWER from the starting repo's `node_modules/iwer/`, so keep that `npm ci`. Set `IWER=/path/to/iwer.min.js` to use another copy.
 
-**The pipeline tools live on branch `theme-kit-pipeline` of `aerobeat-web-assembly` until it is merged into `main`; `main` does not have this folder yet.** Check the branch out as a second working tree next to the main checkout:
+**The pipeline tools are on `aerobeat-web-assembly` `main` (integrated at `f09ce1a`).** In a clean checkout, update main normally. If your checkout has unrelated work, preserve it and use a separate worktree instead.
 
 ```sh
 cd $AB/aerobeat-web-assembly
-git fetch origin
-git worktree add ../aerobeat-web-assembly-theme-kit-pipeline theme-kit-pipeline
-P=$AB/aerobeat-web-assembly-theme-kit-pipeline/design/theme-pipeline     # the tools (after the merge: $AB/aerobeat-web-assembly/design/theme-pipeline)
-A=$AB/aerobeat-web-assembly                                              # main: menu runtime, review copies, review E2E, publish
+git pull --ff-only origin main
+P=$AB/aerobeat-web-assembly/design/theme-pipeline     # pipeline tools
+A=$AB/aerobeat-web-assembly                           # menu runtime, review copies, publish
 ```
 
 Shorthand used from here on:

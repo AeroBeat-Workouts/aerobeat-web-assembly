@@ -20,7 +20,7 @@ Start from the pilot that matches the brief's `menuStyle`. Both have `theme.json
 
 Both also have `tools/review-copy.mjs` (step 8), `tools/floor-shots.mjs` (checklist line 21) and `tools/env-shots.mjs` (screenshots for the reviewer). Section 1 runs `npm ci` in the copy; that installs IWER, which the pipeline's E2E and frame gate load.
 
-`aerobeat-theme-frutiger-aero` and `aerobeat-theme-frutiger-aqua` are older menu themes. They predate the theme kit and lack `check:kit`, `contrast` and `goldens` scripts, so do not start from them. The code guide in `aerobeat-web-assembly/src/menu/README.md` still says to copy frutiger-aqua; for a kit theme, this file wins.
+`aerobeat-theme-frutiger-aero` and `aerobeat-theme-frutiger-aqua` are older menu themes. They predate the theme kit and lack `check:kit`, `contrast` and `goldens` scripts, so do not start from them. The code reference in `aerobeat-web-assembly/src/menu/README.md` also points to these pilots and the pipeline guide.
 
 Clone the theme next to `aerobeat-web-assembly` and `aerobeat-web-contracts` (`GUIDE.md` step 0). The demo and the tools load them by relative path.
 
