@@ -1,0 +1,109 @@
+{
+ "pick": {
+  "title": "Hyrule Field \u00d7 Workout \u2014 stadium rock take",
+  "subtitle": "140 BPM \u00b7 2:39 \u00b7 instrumental \u00b7 ACE-Step 1.5 XL (MIT) \u00b7 cover: FLUX.2 klein 4B (Apache-2.0)",
+  "audio": "audio/r9x-rock-s45-4.mp3",
+  "cover": "covers/c1-s11.jpg",
+  "notes": "The style check rates this clearly as rock, with guitars and live drums rather than chiptune. It has the strongest steady 140 BPM pulse of all the takes, and its melody match is as good as the others. The intro is 8 bars of drums and chords; the theme enters at about 0:14 and returns twice more, with a quieter breakdown in the middle."
+ },
+ "listen": "Does the theme read as the Zelda overworld within a few bars? Is it fun to work out to (drive, punch)? Does it sound produced, or like a plain synth demo? I can't listen to audio myself. I ranked these with objective checks (melody pitch match against the MIDI, beat strength at 140 BPM, an audio-style classifier), so your ear decides.",
+ "takes": [
+  {
+   "title": "Orchestral EDM take (XL)",
+   "settings": "XL sft \u00b7 strength 0.6 \u00b7 seed 1 \u00b7 soft-lead guide with drums",
+   "audio": "audio/r8x-orchedm-s60-1.mp3",
+   "notes": "Mostly orchestral, with a strong 140 BPM pulse; some chiptune character remains."
+  },
+  {
+   "title": "Rock take (XL)",
+   "settings": "ACE-Step 1.5 XL sft \u00b7 cover strength 0.6 \u00b7 seed 1 \u00b7 soft-lead guide with drums",
+   "audio": "audio/r8x-rock-s60-1.mp3",
+   "notes": "Classified as rock (guitars and drums) with a strong 140 BPM pulse. The melody match is similar to the pick."
+  },
+  {
+   "title": "Synthwave take (XL)",
+   "settings": "XL sft \u00b7 strength 0.6 \u00b7 seed 2",
+   "audio": "audio/r8x-synthwave-s60-2.mp3",
+   "notes": "Leans rock and synth, with a weaker kick."
+  },
+  {
+   "title": "Rock take, closest melody (XL, no-drum guide)",
+   "settings": "XL sft \u00b7 strength 0.6 \u00b7 seed 1 \u00b7 guide without drums",
+   "audio": "audio/r7x-rock-s60-1.mp3",
+   "notes": "The tightest melody match of all the takes (the right note is dominant 86% of the time). The beat is weaker because the guide had no drums."
+  },
+  {
+   "title": "Turbo rock (fast model)",
+   "settings": "ACE-Step 1.5 turbo (8 steps, ~9 s per song) \u00b7 strength 0.55",
+   "audio": "audio/r6-rock-s55.mp3",
+   "notes": "Turbo model for comparison: much faster, and usually closer to the guide's sound."
+  },
+  {
+   "title": "Faithful but plain (noise-init)",
+   "settings": "XL sft \u00b7 cover-noise 0.15 (starts from the guide audio itself)",
+   "audio": "audio/r4-n15.mp3",
+   "notes": "Follows the guide almost note for note but keeps its plain synth/chiptune sound. Included to show the limit: higher fidelity means less remix."
+  }
+ ],
+ "guide": {
+  "audio": "audio/guide.mp3",
+  "notes": "The model's only musical input: a hand-written MIDI transcription of the overworld melody and chords (audio/overworld-guide.mid), rendered at 140 BPM with a simple synth and drums. No recording of the original game music was used."
+ },
+ "covers": [
+  {
+   "src": "covers/c1-s11.jpg",
+   "caption": "c1 seed 11 \u2014 pick: neon running track over fantasy hills and ruins"
+  },
+  {
+   "src": "covers/c1-s12.jpg",
+   "caption": "c1 seed 12"
+  },
+  {
+   "src": "covers/c3-s31.jpg",
+   "caption": "c3 seed 31 \u2014 papercraft land with fitness rings"
+  },
+  {
+   "src": "covers/c3-s32.jpg",
+   "caption": "c3 seed 32"
+  },
+  {
+   "src": "covers/c2-s21.jpg",
+   "caption": "c2 seed 21 \u2014 rejected: the sword reads too close to a franchise prop"
+  },
+  {
+   "src": "covers/c4-s41.jpg",
+   "caption": "c4 seed 41 \u2014 rejected: the shoes show a brand-like swoosh"
+  }
+ ],
+ "method": [
+  [
+   "Melody input",
+   "A hand transcription of the theme as MIDI (notes plus chords), rendered to audio at 140 BPM. No copyrighted recording goes into the model."
+  ],
+  [
+   "Music model",
+   "ACE-Step 1.5 (code and weights MIT, commercial use allowed). Cover mode: the guide becomes semantic codes that keep melody and structure, and a text caption sets the new style. Strength 0.6 was the best balance. Lower is freer, higher sounds more like the guide."
+  ],
+  [
+   "Takes tried",
+   "About 70 takes over 9 rounds: strength 0.2\u20131.0, cover-noise 0.05\u20130.7, 4 styles, 2 models (turbo and XL), and 3 guide timbres. What worked best: a softer flute-like guide lead with full drums, strength about 0.45\u20130.6, and a caption that names real instruments and says 'no chiptune, no 8-bit'."
+  ],
+  [
+   "Album cover",
+   "FLUX.2 [klein] 4B (Apache-2.0). Generic original art: no logos, no characters, and no text in the image."
+  ],
+  [
+   "Hardware and time",
+   "One DGX Spark (GB10). Turbo takes ~9 s per 2:40 song; XL ~55 s. Covers ~3 s each."
+  ],
+  [
+   "Rejected models",
+   "MusicGen-melody and JASCO have the best melody control, but their weights are non-commercial (CC-BY-NC). Stable Audio Open is capped at US$1M revenue. FLUX.2 klein 9B is non-commercial."
+  ]
+ ],
+ "copyright": [
+  "A remix of a composition is still a derivative work of that composition. Being transformative, or being AI-generated, does not clear it by itself. Nintendo owns the overworld theme, so shipping this remix would need a licence.",
+  "Feeding a MIDI transcription instead of the recording avoids the sound-recording right, but not the composition right. A permissive model licence (MIT/Apache) covers use of the model only, not the melody we feed it.",
+  "Options: (1) original 'inspired-by' pieces with franchise feel but new melodies, lowest risk; (2) licensed remixes, most recognisable but costly per title, and Nintendo rarely licenses; (3) public-domain themes (classical, folk), no composition risk; (4) unlicensed franchise remixes, technically what this test shows, but not shippable without (2). The pipeline here works for options 1\u20133 unchanged."
+ ]
+}

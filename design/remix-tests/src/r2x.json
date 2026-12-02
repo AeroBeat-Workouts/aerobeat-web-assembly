@@ -1,0 +1,39 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/guide/overworld-guide.wav",
+ "jobs": [
+  {
+   "id": "r2x-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r2x-s100-n50",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.5
+   }
+  },
+  {
+   "id": "r2x-s90",
+   "strength": 0.9,
+   "seed": 2,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  }
+ ]
+}

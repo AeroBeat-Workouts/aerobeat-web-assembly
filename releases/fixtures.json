@@ -1,0 +1,162 @@
+{
+  "schema": "aerobeat/release_regression_fixtures",
+  "version": 1,
+  "why": "Every release check plays the same songs, so a regression shows up as a change, not as a different song. Maps are pinned by BeatSaver version hash; a changed hash fails the gate until the fixture is re-pinned on purpose. Playlist-review maps must be in the AeroBeat API package cache (the suite checks the API package) and found by in-game BeatSaver search.",
+  "maps": [
+    {
+      "id": "short",
+      "mapId": "238a",
+      "versionHash": "6b901c30686a9fa2935271177fc1b57dd072aae8",
+      "title": "Dance of the Sugar Plum Fairy",
+      "seconds": 158,
+      "difficulties": [
+        "Normal",
+        "Hard",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "short",
+        "flow",
+        "boxing",
+        "vr",
+        "full-length"
+      ],
+      "suites": {
+        "playlist-review": {
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "full": true
+        }
+      }
+    },
+    {
+      "id": "vr-default",
+      "mapId": "1dcf4",
+      "versionHash": "ebcf0c8780551bfe0feb96fbc255accad548798b",
+      "title": "Bad Hatter",
+      "seconds": 122,
+      "difficulties": [
+        "Easy",
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "flow",
+        "boxing",
+        "vr",
+        "tracked-hands",
+        "all-difficulties"
+      ],
+      "suites": {
+        "vr-visual-test": {
+          "journeys": [
+            "test",
+            "play",
+            "hands",
+            "boxing",
+            "handoff"
+          ]
+        }
+      }
+    },
+    {
+      "id": "api-song",
+      "mapId": "2144",
+      "versionHash": "89cf8bb07afb3c59ae7b5ac00337d62261c36fb4",
+      "title": "Shut Up and Dance",
+      "seconds": 200,
+      "difficulties": [
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "flow",
+        "boxing",
+        "api-package",
+        "webcam"
+      ],
+      "suites": {
+        "integration-api": {
+          "song": true
+        },
+        "playlist-review": {
+          "modes": [
+            "flow",
+            "boxing"
+          ],
+          "full": false
+        }
+      }
+    },
+    {
+      "id": "guest",
+      "mapId": "5aa2",
+      "versionHash": "a75fc983d97415ffdea815586449dca97cc51965",
+      "title": "Numb",
+      "seconds": 186,
+      "difficulties": [
+        "Expert"
+      ],
+      "covers": [
+        "single-difficulty",
+        "guest-403",
+        "flow"
+      ],
+      "suites": {
+        "integration-api": {
+          "guestSong": true
+        }
+      }
+    },
+    {
+      "id": "long",
+      "mapId": "16894",
+      "versionHash": "d30db93f2c3c5a152b84ca364a691ef10c4efdb9",
+      "title": "Merry-Go-Round of Life",
+      "seconds": 312,
+      "difficulties": [
+        "Easy",
+        "Normal",
+        "Hard",
+        "Expert",
+        "ExpertPlus"
+      ],
+      "covers": [
+        "long",
+        "flow",
+        "boxing",
+        "full-length",
+        "memory"
+      ],
+      "suites": {
+        "playlist-review": {
+          "modes": [
+            "flow"
+          ],
+          "full": true
+        },
+        "perf": {
+          "memory": true
+        }
+      }
+    }
+  ],
+  "daily": {
+    "why": "The playlist of the day from the live API (GET /v1/playlists/daily). Until the API serves one (404), the recorded fixture in the same contract shape is used and the report says so.",
+    "url": "https://api.aerobeat-workouts.com/v1/playlists/daily",
+    "fallbackFixture": "test/fixtures/api-daily-playlist.json"
+  },
+  "webcam": {
+    "why": "Chromium's fake camera plays a recorded athlete (the integration suite builds it from the camera-tracking fixture).",
+    "suite": "integration",
+    "journeys": [
+      "webcam"
+    ]
+  }
+}

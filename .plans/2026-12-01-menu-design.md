@@ -1,0 +1,67 @@
+# AeroBeat menu design (screens, contents, interactions)
+
+Status: agreed with Derrick on 2026-12-01. These are the rules every menu, theme and integration Lead builds to. Owner: Pico (AeroBeat Coordinator).
+
+Global rules:
+- **One scene.** Menu, gameplay and results all happen in the same theme world, in VR and in 2D. The only transition is a fade to black when the theme changes in VR.
+- **Shared gameplay visuals.** Note, arrow and equipment shapes are the same in every theme. A theme only sets the note colours and the playfield colour.
+- **Crowns mark paid features.** A paid feature is visible but locked for guests and free athletes. Hovering or aiming at it shows "Part of AeroBeat Premium" and one Upgrade button. There is no nagging anywhere else.
+- **System strip.** Every theme has a required, fixed slot for the system strip: Exit VR or Fullscreen, Settings and Account. It appears on every menu screen, so there is always a visible way in and out.
+
+## 1. Loading and setup
+1. Progress indicator while assets load.
+2. **How are you playing?** Webcam or VR. AeroBeat is a workout, so a webcam or a VR headset is **required** to reach the home screen.
+   - Webcam: camera permission, framing check, then T-pose.
+   - VR: Enter VR, then T-pose.
+   - If neither is available: explain what's needed. There is no mouse-only mode. Mouse, touch and keyboard still work as menu pointers alongside webcam.
+3. Calibration happens here, once per session, so starting a playlist never asks you to recalibrate. Recalibrate stays available in Settings and in the pause panel.
+4. Returning athletes skip ahead using their last choice.
+5. No sign-in prompt here.
+
+## 2. Home
+- **Daily playlist** as the hero. It's free, and guests can play it.
+- **For You** (Recommended, Popular, New To You), **Library**, and later **Search**: each shows a crown when locked.
+- **Account chip**, always in the same corner.
+  - Guest: an eye-catching "Sign in to keep your athlete score".
+  - Signed in: name and athlete score.
+- System strip.
+
+## 3. Playlist detail
+- **Left:** songs, each song's length, total time, and a one-line theme note.
+- **Centre:** the playlist art as a backdrop (not interactive), the **Flow or Boxing** choice (remembered per athlete), and a large **Play**.
+- **Right:** **Your progress**: your last and best result on this playlist, plus a community line such as "1,240 athletes · 52k punches this week". Friends come later.
+- A small **Options** button for modifiers (obstacles off, one-handed, seated). There's no difficulty setting; the athlete score sets it.
+- **Playlist theme toggle** (paid): "Play in this playlist's theme" on or off, showing the playlist theme's preview thumbnail. It defaults to on and is remembered per athlete. When it's off, the athlete's personal theme is used.
+- Back and Play stay where they are today.
+
+## 4. Gameplay panel (lower left in VR, same panel in 2D)
+- **While playing:** glanceable only. Playlist rows, current song timeline, level dots, song score and combo multiplier (top right), and Pause.
+- **Visibility:** in VR it's near transparent until looked at, and grows when focused with the laser or wrists. In webcam and 2D it's semi transparent until the cursor or a wrist is over it.
+- **On pause:**
+  - The notes freeze and the world dims with a soft blur.
+  - The panel expands to: Resume, Restart song, jump to any song (with confirm), scrub the timeline, rewind 10 s, music and sound volume, Calibrate, Quit playlist (with confirm, goes to Results).
+  - In 2D the panel also offers Fullscreen. In VR it offers Recenter and Exit VR.
+- Seeking and skipping are available only while paused.
+- The athlete score counts only the sections actually played. Results marks a run with skips or rewinds as partial.
+
+## 5. Results
+- Minutes played, accuracy, athlete score change (+12 → 54), and estimated calories.
+- Streak and community totals; friends come later.
+- Play again, Home.
+
+## 6. Settings
+- Audio: music and sound effects.
+- Input: recalibrate, camera or VR setup.
+- Comfort: seated mode, recenter, reduced motion.
+- **Personal theme** picker (crown): a grid of each theme's **preview image**. The personal theme is used for the home and menu screens, and for playlists when the playlist-theme toggle is off. Every theme ships a generated preview image as part of the theme kit.
+- Account: sign in or out, manage subscription, privacy (capture opt-out).
+- Dev mode (admin and dev accounts only).
+
+## 7. Sign-in and payment from VR
+Card entry can't be drawn inside the 3D world. Stripe requires its own hosted card fields for card security (PCI), and a browser can't show those inside an immersive WebXR session. So:
+- **Sign-in in VR:** a device code. The world shows "Go to aerobeat-workouts.com/link and enter **K7QM**", with a QR code for phones. The athlete can type the code on any phone or PC, and no scanning is needed. As a second option, **Open in browser** leaves immersive mode and opens the login page in a new tab of the Quest Browser.
+- **Payment in VR:** **Open in browser**, which goes to Stripe Checkout in a new tab, or **Send me a link**, which emails or shows a link and QR code to finish on a phone. After payment the account's tier updates and the game picks it up on return.
+- **Flat (webcam):** the normal login page and Stripe Checkout, in a popup or a redirect.
+
+## Later
+- A friends system with accounts, friend progress and friend comparisons. It needs its own design and architecture plan before anything is built.

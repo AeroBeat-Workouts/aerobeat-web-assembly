@@ -59,3 +59,8 @@ Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, ses
 5. Every feature or bug fix comes with one or more E2E tests on real AeroBeat, both before it reaches main and again in the release checks.
 6. Regression fixtures: a common set of songs, maps, difficulties and modes used in every release check, as in Apex.
 7. Performance E2E checks are part of the release gates: frame time on emulated Quest 2, load time and memory.
+8. **Release candidates are built ahead of each freeze.** A candidate contains only what is proven: its regression E2E passes, and every feature or bug fix in it passes its own E2E. Anything unfinished, unproven or untested moves to the next patch window. A release may be delayed, or two combined, when a prioritised fix needs it.
+9. The Coordinator decides when to bump the minor version.
+10. **GitHub Release notes** are brief, non-developer bullets: what changed and known issues.
+11. **Ticket tracking.** A dedicated ticket Lead runs a kanban board over the Beads, as GitHub Projects on the AeroBeat-Workouts org since there is no Jira. It shows work in progress and known bugs, and gives Leads context when they pick up a ticket. A ticket is **done only when it is in a live release**, which means it passed the release E2E.
+12. **Two separate decisions.** Releases (minor and patch) ship at regular intervals to `/review/latest/` and `/releases/<version>/`. Which version is the **stable game on the aerobeat-workouts.com home page** is decided by Derrick and the Coordinator together. Releasing a version does not change the stable home-page version.

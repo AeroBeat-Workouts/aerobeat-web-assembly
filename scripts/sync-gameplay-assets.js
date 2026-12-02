@@ -6,13 +6,16 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, renameSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateReleaseDependencyStatus } from "./release-fingerprint.js";
+import { releaseDependencyPins, validateReleaseDependencyStatus } from "./release-fingerprint.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const parent = resolve(root, "..");
 const canonicalRenderer = resolve(parent, "aerobeat-web-renderer");
-const rendererCommit = "77c57d6fa79cacd60b7982bb2056339ca021f556";
-const rendererTree = "5c03212cbdc12182410d6d161418850ff3c9f84c";
+// The renderer pin is the release pin (scripts/release-fingerprint.js, rewritten by scripts/release/tuple.js pin).
+const rendererPin = releaseDependencyPins.find((pin) => pin.name === "@aerobeat/web-renderer");
+if (!rendererPin) throw new Error("no @aerobeat/web-renderer release pin");
+const rendererCommit = rendererPin.commit;
+const rendererTree = rendererPin.tree;
 const earlierRelease = "0.0.11";
 const earlierTree = "06fb120939b17326c558b8a698025d6ab8bd093d";
 const historicalRelease = "0.0.12";

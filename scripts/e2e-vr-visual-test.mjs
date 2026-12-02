@@ -17,12 +17,13 @@
 //           the headset to tracked hands (no controllers); 4 both equipment pieces follow the hands;
 //           5 a bare hand punches / swings through a real upcoming note -> hit, score; 6 Exit VR.
 //   boxing  3 Boxing via the mode radio (the map yields a Boxing variant), "Play in VR"; 4 controller
-//           T-pose -> countdown -> playing, the page logs "[aerobeat] VR T-pose calibration: ..." and the
-//           Boxing geometry is cell = span/4, hit plane = 0.875 * (span/2 - 0.18) m; 5 HELD: a glove parked
-//           in a real target through its whole window is a miss (VR Play needs a real punch); 6 REAL
-//           PUNCHES: 3D motions per family (straight forward from the guard, hook sweeping inward from
-//           the side, uppercut rising from below), each through the target to ~0.3 m past the hit plane:
-//           at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
+//           T-pose (a 1.71 m athlete under the 1.6 m headset) -> countdown -> playing, the page logs
+//           "[aerobeat] VR T-pose calibration: ..."; shoulders come from the headset (eyes x 0.818/0.936),
+//           cell = span/4, hit plane = 0.875 * (span/2 - 0.18) m; 5 HELD: a glove parked in a real target
+//           through its whole window is a miss (VR Play needs a real punch); 6 REAL PUNCHES with realistic
+//           kinematics (scripts/vr-boxing-kinematics.js, 4 m/s peak, minimum-jerk): straight from the guard
+//           in line to 95% extension, hook arcing across at shoulder height (elbow 90 deg), uppercut rising
+//           from the chest: at least one straight and (when the first 60 s have them) one hook/uppercut score; 7 B pauses
 //           (golden), B again leaves VR.
 //   handoff (design/vr-menu-handoff: frutiger-aqua menu + the built game in one document)
 //           1 open the page; 2 Enter VR on the menu; 3 aim the controller ray at the playlist of the
@@ -35,6 +36,10 @@
 //           the water with the lane between them and the water (shadows on); 7 an aimed swing scores in
 //           the XR partition; 8 Exit VR ends that one session: the run pauses, the game goes back to its
 //           own canvas and the menu is back (home screen, flat view).
+//   capture (Bead m5ix.17) 3 Boxing when the map has it (else Flow), Play in VR; 4 T-pose -> playing; 5 punches /
+//           swings at upcoming targets for ~25 s (hits and misses); 6 B pauses, B leaves VR; 7 menu Download Data
+//           saves the VR capture (.abxc.gz); 8 scripts/replay-vr-capture.mjs re-judges it offline through the same
+//           gameplay coordinator and XR source: every judgement, the score and the final state are identical.
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
@@ -57,6 +62,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { athlete as boxingAthlete, tposeGrips as boxingTposeGrips } from './vr-boxing-kinematics.js';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -73,7 +79,7 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR' };
+const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | boxing | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
@@ -193,6 +199,8 @@ mkdirSync(path.join(goldensDir, 'candidates'), { recursive: true });
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`); process.exit(1); }
 const iwer = readFileSync(iwerPath, 'utf8');
+// Realistic VR Boxing kinematics (m5ix.16), the same module the node harness and unit tests use, injected as window.__vrBoxing.
+const vrBoxingKinematics = `;window.__vrBoxing = (() => { ${readFileSync(path.resolve(repo, 'scripts/vr-boxing-kinematics.js'), 'utf8').replace(/^export /gmu, '')}; return { athlete, tposeGrips, headPose, guardPoint, punchMotion, bodyToGrip }; })();`;
 
 let server = null;
 let url = urlArg;
@@ -249,7 +257,7 @@ async function openJourney(journey) {
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   const consoleLines = [];
   page.on('console', (m) => { const t = m.text(); consoleLines.push(t); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
-  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;(${recordXrActivation.toString()})();` });
+  await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n${vrBoxingKinematics}\n;(${recordXrActivation.toString()})();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
   const shot = async (state) => {
@@ -267,9 +275,9 @@ async function openAndImport({ page, game, sleep, shot, j }, captureMenu, prefer
   const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await game.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return Boolean(g?.graph && g.shadowRoot?.querySelector('aero-beatsaver-browser')); }, null, { timeout: 60000 });
-  releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
+  releaseProof = await page.evaluate(() => fetch(new URL('version.json', location.href)).then((r) => (r.ok ? r.json() : null)).then((v) => v?.product ?? null).catch(() => null)).catch(() => null);
   const bundle = await page.locator('script[type="module"][src]').first().getAttribute('src').catch(() => null);
-  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} release-proof ${releaseProof} bundle ${bundle}`);
+  must(`${j} 1 open page`, response?.ok() === true, `HTTP ${response?.status()} version ${releaseProof} bundle ${bundle}`);
 
   // 2. Music: open the menu if needed, search BeatSaver, pick the map, Download, wait for the library.
   const menuButton = game.locator('[data-role="menu-button"]');
@@ -317,7 +325,9 @@ async function openAndImport({ page, game, sleep, shot, j }, captureMenu, prefer
     await sleep(800);
   }
   const difficultyLabel = await library.locator('[part="difficulty-select"]').first().evaluate((e) => (e instanceof HTMLSelectElement ? e.selectedOptions[0]?.textContent : e.textContent) ?? '').catch(() => '');
-  step(`${j} 2e Easy difficulty chosen`, /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
+  // web-ui efa45a6 (3r8t.4) removed the Difficulty select: the game then picks the difficulty itself.
+  const hasDifficultyUi = (await libDifficulty.count()) > 0 || (await difficultySelect.count()) > 0;
+  step(`${j} 2e Easy difficulty chosen${hasDifficultyUi ? '' : ' (no Difficulty select in this build: not applicable)'}`, !hasDifficultyUi || /easy/iu.test(difficultyLabel), difficultyLabel.replace(/\s+/gu, ' ').trim());
 
   // 2f. Start and Test enable once the imported song is selected and playable (no camera needed).
   // Both stay disabled while !element.downloadedPlayable(); if they do, capture why, then select the
@@ -425,9 +435,21 @@ async function installSwingDriver(game, input = 'controllers') {
         this.watchFrames();
         const p = this.plan; if (!p || !g.xrPresentation) return;
         const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
-        if (p.kind === 'punch' || p.kind === 'held') this.followPath(p, now);
+        if (p.kind === 'kin') this.kinPose(p, now);
+        else if (p.kind === 'punch' || p.kind === 'held') this.followPath(p, now);
         else { const t = Math.max(0, Math.min(1, (now - (p.atMs - p.durationMs / 2)) / p.durationMs)), s = (t - 0.5) * p.lengthCells; this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 60); }
         this.pose(p.hand === 'left' ? 'right' : 'left', p.hand === 'left' ? 3.6 : -0.6, -0.7, 0);
+      },
+      /** Athlete for the realistic Boxing motions: stature from the emulated headset's eye height (eyes = 0.936 H). */
+      athlete() { const head = w.__xrDevice.position; return w.__vrBoxing.athlete(head.y / 0.936); },
+      /** T-pose grips of that athlete (arms level at the shoulders), under the headset. */
+      tposeGrips() { const head = w.__xrDevice.position, t = w.__vrBoxing.tposeGrips(this.athlete()); return [t.left, t.right].map((g) => [head.x + g.position.x, g.position.y, head.z + 0.08 + g.position.z]); },
+      /** A body-frame sample (right, up, forward from the calibrated body centre) -> controller pose in the reference space. */
+      kinPose(p, now) {
+        const c = g.xrPresentation.calibration, sample = p.held ? p.heldSample : p.motion.at(now - p.atMs + p.leadMs), grip = w.__vrBoxing.bodyToGrip(p.athlete, p.hand, sample);
+        const s = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), r = grip.position.x, f = -grip.position.z;
+        const d = w.__xrDevice.controllers[p.hand]; d.position.set(c.bodyCentreM.x + r * co - f * s, grip.position.y, c.bodyCentreM.z - r * s - f * co);
+        const q = mul(yawQ(c.facingYawRad), [grip.orientation.x, grip.orientation.y, grip.orientation.z, grip.orientation.w]); d.quaternion.set(...q);
       },
       /** Flow notes and Boxing punches of the selected variant: [{event, hand, kind}]. */
       targets() {
@@ -447,7 +469,18 @@ async function installSwingDriver(game, input = 'controllers') {
       },
       aim(target, held = false) {
         const e = target.event, b = e.authoredBeat;
-        if (target.kind === 'punch') {
+        if (target.kind === 'punch' && this.input === 'controllers' && w.__vrBoxing) {
+          // Realistic punch (scripts/vr-boxing-kinematics.js): guard -> minimum-jerk stroke at 4 m/s peak
+          // (straight in line to 95% extension, hook arcing across at shoulder height with the elbow at 90 deg,
+          // uppercut rising from the chest) -> retract. It reaches the target on the beat, one XR frame early.
+          const { jx, jy, family } = this.punchTarget(target), c = g.xrPresentation.calibration, a = this.athlete();
+          const tb = { right: (jx - 1.5) * c.cellMetres, up: c.shoulderHeightM + (jy - 1) * c.cellMetres };
+          const motion = w.__vrBoxing.punchMotion(a, family, target.hand, tb, c.hitPlaneDistanceM, 4);
+          const heldSample = { p: { right: tb.right, up: tb.up, forward: c.hitPlaneDistanceM - 0.06 }, thumb: { right: 0, up: 1, forward: 0 } };
+          const leadMs = Math.min(150, this.frameMs);
+          this.plan = { kind: 'kin', held, family, eventId: e.eventId, hand: target.hand, athlete: a, motion, heldSample, atMs: e.centerTimestampMs, leadMs: +leadMs.toFixed(1), strokeMs: Math.round(motion.strokeMs), aimMissM: +motion.aimDistanceM.toFixed(3),
+            from: motion.at(motion.startMs).p, to: motion.aimPoint };
+        } else if (target.kind === 'punch') {
           const { jx, jy, family } = this.punchTarget(target), m = (metres) => metres / g.xrPresentation.calibration.cellMetres, out = target.hand === 'left' ? -1 : 1;
           // Hooks and uppercuts cross the target just in front of the hit plane, so the glove still overlaps the
           // target's depth when it arrives sideways / from below (the target keeps flying toward the athlete).
@@ -742,8 +775,10 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 3b Boxing Play from XR input waits in calibrating with the in-world T-pose prompt`, s.presenting && s.purpose === 'play' && s.input === 'xr' && /^boxing_collider/u.test(s.variant ?? '') && s.state === 'calibrating' && s.hud.join(' ').includes('T-pose'), JSON.stringify(s));
   await shot('vr-boxing-tpose');
 
-  // 4. Controller T-pose (arms out at 1.4 m, 1.6 m apart) -> countdown -> playing.
-  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  // 4. Controller T-pose of the realistic athlete under the IWER headset (eyes 1.6 m: stature 1.71 m,
+  //    shoulders 1.40 m, grips 1.48 m apart, on the shoulder line 8 cm behind the eyes) -> countdown -> playing.
+  const boxer = boxingAthlete(1.6 / 0.936), tposeAt = boxingTposeGrips(boxer), onLine = (gp) => [gp.position.x, gp.position.y, gp.position.z + 0.08];
+  await grips(onLine(tposeAt.left), onLine(tposeAt.right));
   await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 8000 }).catch(() => {});
   s = await playState();
   must(`${j} 4a T-pose held: countdown`, s.state === 'countdown' || s.state === 'playing', JSON.stringify({ state: s.state, hud: s.hud }));
@@ -753,13 +788,13 @@ async function journeyBoxing(J, captureMenu) {
   s = await playState();
   must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
   const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
-  const expectHitPlane = 0.875 * (1.6 / 2 - 0.18);
-  step(`${j} 4c Boxing geometry from the T-pose: cell = span/4 (0.4 m), hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m, shoulders 1.4 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
+  const expectSpan = 2 * (boxer.halfShoulderM + boxer.reachM), expectHitPlane = 0.875 * (expectSpan / 2 - 0.18), expectShoulder = 1.6 * 0.818 / 0.936;
+  step(`${j} 4c Boxing geometry from the T-pose + headset: shoulders = eyes x 0.818/0.936 = ${expectShoulder.toFixed(3)} m, span ${expectSpan.toFixed(3)} m, cell = span/4, hit plane = 0.875 * (span/2 - 0.18) = ${expectHitPlane.toFixed(3)} m`, Boolean(cal) && Math.abs(cal.armSpanM - expectSpan) < 0.03 && Math.abs(cal.shoulderHeightM - expectShoulder) < 0.01 && Math.abs(cal.cellMetres - cal.armSpanM / 4) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.875 * (cal.armSpanM / 2 - 0.18)) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - expectHitPlane) < 0.03, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: +cal.hitPlaneDistanceM.toFixed(3), facingYawRad: +cal.facingYawRad.toFixed(3) }));
   const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
   console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
   const variantNow = await game.evaluate((g) => g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null);
   must(`${j} 4k VR Play uses the non-knee Boxing variant (controllers cannot strike knee targets)`, variantNow === 'boxing_collider_v1', String(variantNow));
-  must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.4\d\d m, hit plane 0\.5\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
+  must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
   const nextTarget = (minAheadMs, triedIds) => game.evaluate((g, [ahead, tried]) => {
@@ -768,7 +803,7 @@ async function journeyBoxing(J, captureMenu) {
     const pick = targets.find(ok);
     return { now, pick: pick ? { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs, hand: pick.hand, type: pick.event.authoredBeat.type, cell: pick.event.spatialTarget?.targetCell ?? pick.event.authoredBeat?.spatialTarget?.targetCell } : null, remaining: targets.filter((t) => t.event.centerTimestampMs > now).length };
   }, [minAheadMs, triedIds]);
-  const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
+  const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; const b = (p) => [p.right, p.up, p.forward].map((v) => +v.toFixed(3)); if (plan.kind === 'kin') return { plan: { kind: plan.kind, family: plan.family, strokeMs: plan.strokeMs, aimMissM: plan.aimMissM, from: plan.from, to: plan.to }, fromM: b(plan.from), toM: b(plan.held ? plan.heldSample.p : plan.to) }; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
   const tried = [];
   // Diagnostics: the glove anchors the judge saw on each XR frame (song ms), to explain any miss.
   await page.evaluate(() => { const w = /** @type {any} */ (window), g = /** @type {any} */ (document.querySelector('aero-game')); w.__frames = []; let last = null; clearInterval(w.__frameTimer); w.__frameTimer = setInterval(() => { const poses = g.currentEquipmentPoses; if (!poses || poses === last) return; last = poses; w.__frames.push({ t: +(g.graph.audio.getClockSnapshot().positionSeconds * 1000).toFixed(1), a: Object.fromEntries(poses.map((p) => [p.role, [+p.anchor.x.toFixed(3), +p.anchor.y.toFixed(3), +(p.anchor.z ?? 0).toFixed(3)]])) }); if (w.__frames.length > 6000) w.__frames.shift(); }, 2); });
@@ -835,6 +870,105 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
+// ---------- journey: Capture Data (m5ix.17): record a VR Play run, download it, replay it offline ----------
+async function journeyCapture(J, captureMenu) {
+  const { page, game, sleep, j } = J;
+  // Signed-in athlete, account API stand-in (the real one is bsgen's; this checks the game's client):
+  // GET /v1/me {capture:true}, POST /v1/captures, presigned PUT, POST .../complete, PUT /v1/me/prefs.
+  const api = { calls: [], uploaded: null, complete: null, createBytes: null };
+  await page.route('https://capture-api.test/**', async (route) => {
+    const req = route.request(), u = new URL(req.url()); api.calls.push(`${req.method()} ${u.pathname}`);
+    if (u.pathname === '/v1/me') return route.fulfill({ json: { capture: true } });
+    if (u.pathname === '/v1/me/prefs') return route.fulfill({ json: {} });
+    if (u.pathname === '/v1/captures') { api.createBytes = req.postDataJSON()?.bytes ?? null; }
+    if (u.pathname === '/v1/captures') return route.fulfill({ status: 201, json: { captureId: 'cap-1', uploadUrl: 'https://capture-api.test/s3/cap-1', expiresIn: 3600, maxBytes: 10485760 } });
+    if (u.pathname === '/s3/cap-1') { api.uploaded = req.postDataBuffer(); return route.fulfill({ status: 200, body: '' }); }
+    if (u.pathname.endsWith('/complete')) { api.complete = req.postDataJSON(); return route.fulfill({ status: 201, json: {} }); }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  const { mode } = await openAndImport(J, captureMenu, true);
+  const signedIn = await game.evaluate((g) => g.setCaptureAccount({ apiBase: 'https://capture-api.test', getAccessToken: () => 'athlete-token' }));
+  const settings = await game.evaluate((g) => ({ optedOut: g.captureSettings.optedOut, setter: typeof g.captureSettings.setOptedOut }));
+  must(`${j} 2g signed in: GET /v1/me capture:true makes the athlete eligible; game.captureSettings exposed`, signedIn === true && settings.optedOut === false && settings.setter === 'function' && api.calls.includes('GET /v1/me'), JSON.stringify({ signedIn, settings, calls: api.calls }));
+  const state = () => game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state ?? null, presenting: g.graph.renderer.describe().xr.presenting, capturing: Boolean(g.xrCapture), xrFrames: g.xrCapture?.xrFrames ?? 0, advances: g.xrCapture?.advances ?? 0 }));
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 15000 }).catch(() => {});
+  let s = await state();
+  must(`${j} 3 ${mode} Play in VR: calibrating, and the run is being captured`, s.presenting && s.state === 'calibrating' && s.capturing, JSON.stringify(s));
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  await installSwingDriver(game);
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
+  await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
+  s = await state();
+  must(`${j} 4 T-pose -> playing`, s.state === 'playing', JSON.stringify(s));
+  // 5. Swing / punch at successive upcoming targets for ~25 s of song: a real mix of hits and misses.
+  const tried = [];
+  const deadline = Date.now() + 40000;
+  let attempts = 0;
+  while (Date.now() < deadline && attempts < 14) {
+    const next = await game.evaluate((g, triedIds) => {
+      const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, swing = /** @type {any} */ (window).__swing, targets = swing.targets();
+      const pick = targets.find((t, i) => t.event.centerTimestampMs > now + 700 && !triedIds.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450));
+      if (!pick) return { now, pick: null };
+      swing.aim(pick);
+      return { now, pick: { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs } };
+    }, tried);
+    if (!next.pick) { await sleep(500); continue; }
+    tried.push(next.pick.eventId); attempts++;
+    await sleep(Math.max(0, next.pick.centerTimestampMs - next.now + 350));
+    await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; w.__swing.rest(); });
+    if (next.now > 45000) break;
+  }
+  await sleep(1500);
+  const judged = () => game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { judgements: s.judgements.map((x) => ({ eventId: x.eventId, result: x.result, diagnostics: x.diagnostics })), score: s.scorePartitions[0]?.score ?? 0 }; });
+  let live = await judged();
+  const results = live.judgements.reduce((a, x) => ({ ...a, [x.result]: (a[x.result] ?? 0) + 1 }), {});
+  must(`${j} 5 swings at ${attempts} targets: judgements recorded (hits and misses)`, live.judgements.length > 0 && Boolean(results.hit), JSON.stringify(results));
+  // 6. B pauses, B on the pause panel leaves VR.
+  await press('right', 'b-button'); await sleep(400);
+  await press('right', 'b-button');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  s = await state();
+  must(`${j} 6 B pauses, B leaves VR; the capture holds every XR frame and judge advance`, !s.presenting && s.state === 'paused_manual' && s.xrFrames > 100 && s.advances > 100, JSON.stringify(s));
+  live = await judged();
+  const queuedWhilePaused = await game.evaluate(async (g) => (await g.captureSink.pending()).length);
+  // 6b. The run was left paused (not finished): nothing is uploaded for an unfinished run.
+  step(`${j} 6b an unfinished (paused) run is not uploaded`, queuedWhilePaused === 0 && !api.calls.includes('POST /v1/captures'), JSON.stringify({ queuedWhilePaused, calls: api.calls }));
+  // 7. Menu -> Download Data saves the VR capture.
+  const menuButton = game.locator('[data-role="menu-button"]');
+  if ((await menuButton.getAttribute('data-menu-state')) !== 'open') await menuButton.click();
+  const download = game.locator("[data-role='download-data']");
+  await page.waitForFunction(() => { const b = document.querySelector('aero-game')?.shadowRoot?.querySelector("[data-role='download-data']"); return b instanceof HTMLButtonElement && !b.disabled && /notes/u.test(b.textContent ?? ''); }, null, { timeout: 10000 }).catch(() => {});
+  const label = (await download.textContent()) ?? '';
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), download.click()]);
+  const savedPath = path.join(outDir, `capture-${file.suggestedFilename()}`);
+  await file.saveAs(savedPath);
+  const bytes = readFileSync(savedPath).length;
+  must(`${j} 7 menu "Download Data" saves the VR capture`, /\.abxc\.gz$/u.test(file.suggestedFilename()) && bytes > 1000, `${label} -> ${path.relative(repo, savedPath)} (${(bytes / 1024).toFixed(0)} KiB)`);
+  // 8. Offline replay through the same judge (node, no browser).
+  let out = '', code = 0;
+  try { out = execFileSync(process.execPath, [path.join(repo, 'scripts/replay-vr-capture.mjs'), savedPath], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch (error) { out = String(/** @type {any} */ (error).stdout ?? ''); code = /** @type {any} */ (error).status ?? 1; }
+  console.log(out.split('\n').map((l) => `  | ${l}`).join('\n'));
+  const json = JSON.parse(execFileSync(process.execPath, [path.join(repo, 'scripts/replay-vr-capture.mjs'), savedPath, '--json'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).toString() || '{}');
+  const sameAsPage = json.events?.length === live.judgements.length && json.events.every((e, i) => e.eventId === live.judgements[i].eventId && e.replayed?.result === live.judgements[i].result);
+  must(`${j} 8 offline replay reproduces the run exactly (every judgement, score, state)`, code === 0 && /REPLAY IDENTICAL/u.test(out) && json.identical === true && sameAsPage, `exit ${code}; ${json.events?.length} judgements vs page ${live.judgements.length}; page score ${live.score}; checks ${JSON.stringify(json.checks)}`);
+  // 9. End the run (the public stop: the session completes, as at the song's end): the capture is queued and
+  //    uploaded in idle time.
+  await game.evaluate((g) => g.stop());
+  const finished = await game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session.state, summary: g.lastXrCapture?.describe().summary ?? null }));
+  const t0 = Date.now(); while (!api.complete && Date.now() - t0 < 20000) await sleep(250);
+  must(`${j} 9 idle upload: POST /v1/captures {bytes}, PUT exactly those bytes, POST complete {map, mode, input, durationSec, bytes}`, api.uploaded !== null && api.uploaded.length > 1000 && api.uploaded[0] === 0x1f && api.complete?.map === `beatsaver:${mapId}` && api.complete?.input === 'vr' && api.complete?.bytes === api.uploaded.length && api.createBytes === api.uploaded.length && ['flow', 'boxing'].includes(api.complete?.mode), JSON.stringify({ calls: api.calls, createBytes: api.createBytes, bytes: api.uploaded?.length ?? null, complete: api.complete, finished }));
+  // 10. Account-settings toggle: opting out persists locally and PUTs /v1/me/prefs.
+  const optOut = await game.evaluate(async (g) => { await g.captureSettings.setOptedOut(true); return { optedOut: g.captureSettings.optedOut, stored: localStorage.getItem('aerobeat.captureOptOut'), eligible: g.captureSink.eligible }; });
+  must(`${j} 10 captureSettings.setOptedOut(true): PUT /v1/me/prefs, persisted, no longer eligible`, optOut.optedOut && optOut.stored === 'true' && !optOut.eligible && api.calls.includes('PUT /v1/me/prefs'), JSON.stringify(optOut));
+  await game.evaluate((g) => g.captureSettings.setOptedOut(false));
+}
+
 // ---------- journey: VR menu -> Play in VR without leaving VR (design/vr-menu-handoff) ----------
 async function journeyHandoff(J) {
   const { page, game, sleep, shot, j } = J;
@@ -856,7 +990,7 @@ async function journeyHandoff(J) {
   await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 20000 }).catch(() => {});
-  releaseProof = await page.locator('meta[name="aerobeat-release-proof"]').getAttribute('content').catch(() => null);
+  releaseProof = await page.evaluate(() => fetch(new URL('version.json', location.href)).then((r) => (r.ok ? r.json() : null)).then((v) => v?.product ?? null).catch(() => null)).catch(() => null);
   const opened = await page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), r = g?.getBoundingClientRect(), c = document.getElementById('c')?.getBoundingClientRect(); return { menu: Boolean(/** @type {any} */ (window).__menu), screen: /** @type {any} */ (window).__menu?.screen?.id ?? null, game: { connected: Boolean(g?.isConnected), lifecycle: g?.lifecycle ?? null, w: Math.round(r?.width ?? 0), h: Math.round(r?.height ?? 0), pointerEvents: g ? getComputedStyle(g.parentElement).pointerEvents : null }, canvas: { w: Math.round(c?.width ?? 0), h: Math.round(c?.height ?? 0) }, bundle: document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null }; });
   must(`${j} 1 open the handoff page: menu home screen, game connected and full size behind it`, response?.ok() === true && opened.menu && opened.screen === 'home' && opened.game.connected && opened.game.lifecycle === 'connected' && opened.game.w === viewport.width && opened.game.h === viewport.height && opened.game.pointerEvents === 'none' && opened.canvas.w === viewport.width, `HTTP ${response?.status()} ${JSON.stringify(opened)}`);
 
@@ -987,9 +1121,9 @@ async function journeyHandoff(J) {
     await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0));
     await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__hostedEnd), null, { timeout: 8000 }).catch(() => {});
     await sleep(800);
-    const back = await page.evaluate(() => { const w = /** @type {any} */ (window); return { end: w.__hostedEnd, menuActive: w.__menu.xr.active, hosted: Boolean(w.__game.hostedVr), gamePresenting: w.__game.graph.renderer.describe().xr.presenting, worldInHost: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')), sessionState: w.__game.graph.gameplay.getSnapshot().session.state }; });
+    const back = await page.evaluate(() => { const w = /** @type {any} */ (window); return { end: w.__hostedEnd, menuActive: w.__menu.xr.active, hosted: Boolean(w.__game.hostedVr), gamePresenting: w.__game.graph.renderer.describe().xr.presenting, worldInHost: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')), worldShown: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')?.enabled), parked: Boolean(w.__game.graph.renderer.describe().hosted?.parked), apps: w.__game.graph.renderer.describe().applicationsCreated, sessionState: w.__game.graph.gameplay.getSnapshot().session.state }; });
     xrs = await sessions();
-    must(`${j} 7e "menu" ends gameplay inside VR: session still running (ends 0), gameplay world removed, hosted-play-end {reason: menu}`, back.end?.reason === 'menu' && back.menuActive && !back.hosted && !back.gamePresenting && !back.worldInHost && xrs.ends === 0 && xrs.requestSession === 1, JSON.stringify({ ...back, xrs }));
+    must(`${j} 7e "menu" ends gameplay inside VR: session still running (ends 0), gameplay world parked (hidden, kept for the next song; no own-canvas app: m5ix.19), hosted-play-end {reason: menu}`, back.end?.reason === 'menu' && back.menuActive && !back.hosted && !back.gamePresenting && back.parked && !back.worldShown && back.apps === 1 && xrs.ends === 0 && xrs.requestSession === 1, JSON.stringify({ ...back, xrs }));
     await page.evaluate(() => /** @type {any} */ (window).__menu.setHidden?.(false)); await sleep(600);
     await page.evaluate(() => /** @type {any} */ (window).__menu.xr.end()); await sleep(1200);
     xrs = await sessions();
@@ -1019,7 +1153,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }

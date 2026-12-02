@@ -1,0 +1,367 @@
+{
+  "schema": "aerobeat/theme_kit",
+  "version": 1,
+  "id": "frutiger-aqua",
+  "name": "Frutiger Aqua",
+  "themeVersion": "0.1.0",
+  "occasion": {
+    "kind": "evergreen",
+    "from": "2026-11-29",
+    "to": "2099-12-31"
+  },
+  "minClient": "0.1.0",
+  "viewpoint": {
+    "panoramaEyeHeight": 1.7,
+    "scale": "Photographed at standing height; the sea plane is real geometry at y = 0, 1 unit = 1 m."
+  },
+  "environment": {
+    "panorama": [
+      {
+        "tier": "quest",
+        "url": "assets/sky-kloofendal48-upper.jpg",
+        "width": 4096,
+        "height": 1024,
+        "bytes": 234395
+      }
+    ],
+    "sun": {
+      "bearing": 214,
+      "elevation": 46
+    }
+  },
+  "elements": [
+    {
+      "id": "sky-and-clouds",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama",
+      "reason": "Upper half of an equirectangular photo, mapped once around the circle (one sun); clouds are static at this distance.",
+      "kind": "sky"
+    },
+    {
+      "id": "sea",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "ground y = 0",
+      "reason": "Ray-cast in the sky shader in every direction, plus an 80 m near-water disc at y = 0 (the same shader): it ripples and reflects the sky.",
+      "kind": "water"
+    },
+    {
+      "id": "ripples-and-drops",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "sea surface",
+      "reason": "Effects attached to the water surface.",
+      "kind": "effect"
+    },
+    {
+      "id": "ambient-bubbles",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "rising out of the sea 3-12 m around the athlete",
+      "reason": "Twelve clear bubbles rise and fade; the athlete pops them (verb pop).",
+      "kind": "effect"
+    },
+    {
+      "id": "glass-shapes",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "around the athlete 8-30 m, outside the menu area (north +-50 deg below 25 deg elevation); 5 overhead",
+      "reason": "28 floating clear-glass Trapper Keeper solids that tumble and bob; the 23 within reach spin when flicked (verb spin).",
+      "kind": "prop"
+    },
+    {
+      "id": "glass-disc-floor",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "under the athlete, top at y = 0.012",
+      "reason": "A still clear-glass disc (1.0 m radius, bright rim) standing in the shallow sea; it never rotates and the playfield track meets it from the north.",
+      "kind": "structure"
+    }
+  ],
+  "floor": {
+    "elementId": "glass-disc-floor",
+    "shape": "disc",
+    "radius": 1.0,
+    "topHeight": 0.012,
+    "rotates": false,
+    "trackJoin": {
+      "bearing": 0,
+      "width": 1.2
+    }
+  },
+  "palette": {
+    "sky": "#8DBDE6",
+    "ink": "#0B4566",
+    "accent": "#FFD978",
+    "panel": "#F6F9FC",
+    "panelInk": "#0B4566",
+    "cue": "#FFD978",
+    "guard": "#3FDDB0",
+    "obstacle": "#D9435A",
+    "receptor": "#F6F9FC"
+  },
+  "typography": {
+    "family": "Aqua Sans",
+    "weights": [
+      400,
+      700
+    ],
+    "url": "fonts/aqua-sans-regular.otf",
+    "licence": "GUST Font License (TeX Gyre Heros 2.004, renamed; fonts/GUST-FONT-LICENSE.txt)"
+  },
+  "menuStyle": "bubbles",
+  "worldUi": {
+    "menuDistance": [
+      1.5,
+      2
+    ],
+    "eyeHeight": 1.6,
+    "textBacking": "mat",
+    "minContrast": {
+      "normal": 4.5,
+      "large": 3
+    }
+  },
+  "hud": {
+    "panel": {
+      "fill": "#FFFFFFF2",
+      "stroke": "#0B4566",
+      "ink": "#0B4566",
+      "radius": 0.03,
+      "fontSize": 0.022,
+      "glow": null,
+      "states": {
+        "stepUp": {
+          "glow": "#FFD978"
+        },
+        "dimmed": {
+          "fill": "#FFFFFF99",
+          "ink": "#0B456680"
+        }
+      }
+    },
+    "header": {
+      "fill": "#00000000",
+      "stroke": "#00000000",
+      "ink": "#0B4566",
+      "radius": 0.01,
+      "fontSize": 0.026,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#2EC9CF"
+        },
+        "scoreChanged": {
+          "glow": "#FFD978"
+        }
+      }
+    },
+    "row": {
+      "fill": "#FFFFFF00",
+      "stroke": "#0B456633",
+      "ink": "#0B4566",
+      "radius": 0.012,
+      "fontSize": 0.02,
+      "glow": null,
+      "states": {
+        "played": {
+          "ink": "#0B456699"
+        }
+      }
+    },
+    "rowActive": {
+      "fill": "#2EC9CF1A",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.016,
+      "fontSize": 0.024,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#2EC9CF80"
+        }
+      }
+    },
+    "timeline": {
+      "track": {
+        "fill": "#0B45661F",
+        "stroke": "#0B456633",
+        "ink": "#0B4566",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "fill": {
+        "fill": "#FFD978",
+        "stroke": "#FFFFFFCC",
+        "ink": "#0B4566",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "head": {
+        "fill": "#FFFFFF",
+        "stroke": "#0B4566",
+        "ink": "#0B4566",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": "#FFD978",
+        "states": {
+          "paused": {
+            "glow": null
+          }
+        }
+      }
+    },
+    "level": {
+      "step": {
+        "fill": "#FFFFFF66",
+        "stroke": "#2EC9CF99",
+        "ink": "#0B4566",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "on": {
+            "fill": "#FFD978"
+          }
+        }
+      },
+      "indicator": {
+        "fill": "#FFD978",
+        "stroke": "#FFFFFFCC",
+        "ink": "#0B4566",
+        "radius": 0.01,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "stepUp": {
+            "glow": "#FFD978"
+          },
+          "stepDown": {
+            "fill": "#FFD97866"
+          }
+        }
+      }
+    },
+    "iconButton": {
+      "fill": "#FFFFFF4D",
+      "stroke": "#2EC9CFB3",
+      "ink": "#0B4566",
+      "radius": 0.018,
+      "fontSize": 0.014,
+      "glow": null,
+      "states": {
+        "hover": {
+          "fill": "#FFFFFF80"
+        },
+        "hold": {
+          "glow": "#FFD978"
+        },
+        "selected": {
+          "glow": "#2EC9CF"
+        },
+        "accent": {
+          "fill": "#FFD978"
+        },
+        "disabled": {
+          "ink": "#0B456659"
+        }
+      }
+    },
+    "icons": {
+      "pause": "builtin",
+      "resume": "builtin",
+      "calibrate": "builtin",
+      "volume": "builtin",
+      "volumeMuted": "builtin",
+      "fullscreen": "builtin",
+      "exitVr": "builtin",
+      "recenter": "builtin"
+    }
+  },
+  "gameplay": {
+    "noteColors": {
+      "left": "#20C4D8",
+      "right": "#F2C14E"
+    },
+    "playfieldColor": "#DFF7FA"
+  },
+  "verbs": [
+    {
+      "name": "pop",
+      "version": 1,
+      "fallback": "off"
+    },
+    {
+      "name": "spin",
+      "version": 1,
+      "fallback": "ambient"
+    }
+  ],
+  "budget": {
+    "measured": {
+      "coreBytes": 563946,
+      "totalBytes": 563946,
+      "gpuTextureBytes": 58915372,
+      "triangles": 82866,
+      "drawCalls": 24,
+      "frameMsQuest2": 0.9,
+      "heroAssets": []
+    }
+  },
+  "assets": [
+    {
+      "url": "assets/sky-kloofendal48-upper.jpg",
+      "bytes": 234395,
+      "sha256": "611faeae3baf0d832743d8b12ca6bb7494234e27ce36eacdb69e100253023b7f",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/aqua-sans-regular.otf",
+      "bytes": 133600,
+      "sha256": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/aqua-sans-bold.otf",
+      "bytes": 135204,
+      "sha256": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/GUST-FONT-LICENSE.txt",
+      "bytes": 1417,
+      "sha256": "5eb61bb836bb1845ef668717cb15b382e997748ce2629e4388cc5e4c3fa4e433",
+      "tier": "core"
+    },
+    {
+      "url": "assets/preview.jpg",
+      "bytes": 59330,
+      "sha256": "47e1db3aea07d834be8bf25481dee059249dddb3a068abac35fbe293925a1c07",
+      "tier": "core"
+    }
+  ],
+  "preview": {
+    "url": "assets/preview.jpg",
+    "width": 640,
+    "height": 360,
+    "bytes": 59330,
+    "sha256": "47e1db3aea07d834be8bf25481dee059249dddb3a068abac35fbe293925a1c07"
+  },
+  "provenance": {
+    "models": [
+      {
+        "name": "Poly Haven Kloofendal 48d Partly Cloudy (Pure Sky), photo by Greg Zaal, sky edits by Jarod Guest",
+        "licence": "CC0-1.0"
+      },
+      {
+        "name": "TeX Gyre Heros 2.004 (GUST e-foundry), files renamed aqua-sans-*.otf",
+        "licence": "GUST Font License"
+      }
+    ],
+    "checklist": "pending",
+    "reviewer": ""
+  }
+}

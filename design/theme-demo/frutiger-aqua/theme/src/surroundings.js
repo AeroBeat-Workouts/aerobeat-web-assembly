@@ -10,6 +10,12 @@
 // point to a bright crescent (0.12 s), then a ring of droplets drifts outward and fades with a faint
 // expanding ring (REFERENCE.md "Bubble pop" in design/theme-concepts/frutiger-aero-panels).
 //
+// The athlete can spin the shapes (Derrick's "spin" verb): each one within reach is registered with
+// ctx.verbs.spin, and the runtime owns the input (mouse or touch flick, webcam wrist swipe, VR squeeze)
+// and turns it with inertia. The runtime turns a child entity (`turn`) under the shape's root, so it
+// composes with the scripted tumble on the root instead of fighting it; while a shape is held or still
+// coasting, its tumble eases to a stop, and it eases back in once the spin has died down.
+//
 // No shape enters the menu area in front (north +-50 degrees below 25 degrees elevation), so the
 // 16:10 design view keeps the menu as it was; very wide windows (32:9) and VR show the shapes at the
 // sides. Two small bubbles rise in the open water between the domes in front, so flat screens (mouse,
@@ -26,6 +32,11 @@ const NEON = [[1.0, 0.25, 0.85], [0.2, 0.95, 1.0], [1.0, 0.9, 0.2], [0.55, 1.0, 
 const BUBBLES = 12, FRONT = 2, BURSTS = 4, DROPS = 32;
 const POP_TEAR = 0.12, BURST_LIFE = 0.8;
 const ORDER_BURST = 110;   // after the targets (30-70), before the theme's droplets (120)
+// Spin: bounding radius of each solid (unit size, see SOLIDS in geometry.js), the slow-down after a
+// flick (per second), the spin below which a shape counts as still again (rad/s), and how fast its own
+// tumble eases out and back in (time constant, s).
+const BOUND = { cube: 1.74, rcube: 1.66, tetra: 1.65, octa: 1.25, pyramid: 1.63, torus: 1.32 };
+const SPIN_FRICTION = 1.5, SPIN_STILL = 0.05, TUMBLE_EASE = 0.6;
 
 /** True when a point is clear of the menu area in front (north +-50 deg, below 25 deg elevation). */
 export function clearOfMenu(x, y, z) {
@@ -46,7 +57,7 @@ export function build(ctx, { material, ripple }) {
   const rr = (a, b) => a + (b - a) * rnd();
   const at = (az, dist, y) => new pc.Vec3(Math.sin(az * DEG) * dist, y, -Math.cos(az * DEG) * dist);
   const randomAxis = () => new pc.Vec3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize();
-  const slowSpin = () => ({ axis: randomAxis(), period: rr(20, 60) });
+  const slowSpin = () => ({ axis: randomAxis(), period: rr(20, 60) });   // the scripted tumble
   S = { shapes: [], bubbles: [], bursts: [], mats: [], ripple, rnd, rr, q: new pc.Quat(), mq: new pc.Quat(), v: new pc.Vec3(), v2: new pc.Vec3(), up: new pc.Vec3(0, 1, 0) };
 
   // Meshes, once: each solid, and its edge rods (neon, and thin glints on clear glass).
@@ -63,29 +74,48 @@ export function build(ctx, { material, ripple }) {
   }));
   const edge = (color, alpha, refl) => keep(material(ctx, 'edge', FS_EDGE, { params: { uColor: color, uRefl: refl ? 1 : 0, uAlpha: alpha } }), alpha);
 
-  /** One shape. Only shapes near the water get a reflection (high ones would mirror far down a wavy sea). */
-  const add = ({ kind, s, pos, spin, bob, base, tint = null, neon = null, glint = false }) => {
+  /**
+   * One shape: root (position, bob and the scripted tumble) > turn (the runtime's spin, when
+   * `spinnable`) > glass and edges. Only shapes near the water get a reflection (high ones would
+   * mirror far down a wavy sea); it has the same root > turn > glass structure.
+   */
+  const add = ({ kind, s, pos, spin, bob, base, tint = null, neon = null, glint = false, spinnable = true }) => {
     const K = kinds[kind];
     const dist = Math.hypot(pos.x, pos.y - EYE, pos.z);
     const order = 20 + 9 * (1 - Math.min(dist, 120) / 120);        // far first, all before the menu targets (30+)
     const root = ctx.entity('aqs-shape');
-    const g = ctx.entity('aqs-glass', root); g.setLocalScale(s, s, s);
+    const turn = ctx.entity('aqs-spin', root);
+    const g = ctx.entity('aqs-glass', turn); g.setLocalScale(s, s, s);
     ctx.addRender(g, K.mesh, glass(s, base, tint), order);
     const mirror = pos.y < s * 2.2 + 0.5 ? ctx.entity('aqs-refl') : null;
+    const mirrorTurn = mirror && ctx.entity('aqs-refl-spin', mirror);
     if (mirror) {
       mirror.setLocalScale(1, -1, 1);
-      const gr = ctx.entity('aqs-glass', mirror); gr.setLocalScale(s, s, s);
+      const gr = ctx.entity('aqs-glass', mirrorTurn); gr.setLocalScale(s, s, s);
       ctx.addRender(gr, K.mesh, keep(material(ctx, 'refl', FS_REFL, { params: { uProg: 0, uMode: 1, uHover: 0, uFade: s * 2.5, uFloor: 0 } })), 16 + order / 10);
     }
     const lines = neon ? K.neon : glint ? K.glint : null;
     if (lines) {
       const color = neon ?? [0.75, 0.9, 1.0], alpha = neon ? 1 : 0.4;
-      const ln = ctx.entity('aqs-edges', root); ln.setLocalScale(s, s, s);
+      const ln = ctx.entity('aqs-edges', turn); ln.setLocalScale(s, s, s);
       ctx.addRender(ln, lines, edge(color, alpha, false), order + 0.001);
-      if (mirror) { const lr = ctx.entity('aqs-edges', mirror); lr.setLocalScale(s, s, s); ctx.addRender(lr, lines, edge(color, 0.8, true), 16 + order / 10 + 0.001); }
+      if (mirror) { const lr = ctx.entity('aqs-edges', mirrorTurn); lr.setLocalScale(s, s, s); ctx.addRender(lr, lines, edge(color, 0.8, true), 16 + order / 10 + 0.001); }
     }
-    S.shapes.push({ root, mirror, pos, spin, bob, phase: rr(0, 6.283),
-      rot: new pc.Quat().setFromEulerAngles(rr(0, 360), rr(0, 360), rr(0, 360)), spinQ: new pc.Quat(), p: new pc.Vec3() });
+    const o = { root, turn, mirror, mirrorTurn, pos, tumble: spin, bob, phase: rr(0, 6.283), radius: BOUND[kind] * s,
+      rot: new pc.Quat().setFromEulerAngles(rr(0, 360), rr(0, 360), rr(0, 360)), tumbleQ: new pc.Quat(), p: new pc.Vec3(),
+      clock: 0, rate: 1, held: false, coastUntil: -1, handle: null, peak: 0 };
+    // Spin (runtime input and inertia): its own tumble pauses while it is held or coasting (see update).
+    if (spinnable && typeof ctx.verbs?.spin === 'function') {
+      o.handle = ctx.verbs.spin(turn, { radius: o.radius, axis: 'free', friction: SPIN_FRICTION,
+        onSpin: ({ angularVelocity: w }) => { o.held = true; o.peak = Math.max(o.peak, Math.hypot(w.x, w.y, w.z)); },
+        onRelease: ({ angularVelocity: w }) => {
+          o.held = false;
+          const k = Math.hypot(w.x, w.y, w.z);   // it slows as k * exp(-friction * t): still after this long
+          o.coastUntil = ctx.time + (k > SPIN_STILL ? Math.log(k / SPIN_STILL) / SPIN_FRICTION : 0);
+          S.spins = (S.spins ?? 0) + 1;
+        } });
+    }
+    S.shapes.push(o);
   };
 
   // All round, behind and to the sides (azimuth 60-300); every seventh rests half-sunk in the sea.
@@ -104,10 +134,11 @@ export function build(ctx, { material, ripple }) {
   // Two just outside the menu area, so very wide windows (32:9) see glass at their edges.
   add({ kind: 'octa', s: 1.2, pos: at(51, 15, 2.6), spin: slowSpin(), bob: 0.25, base: 0.28, tint: PASTEL[1], glint: true });
   add({ kind: 'cube', s: 0.95, pos: at(-51, 16, 3.0), spin: slowSpin(), bob: 0.3, base: 0.16, neon: NEON[1] });
-  // A few overhead (allowed in front too: they are well above 25 degrees).
+  // A few overhead (allowed in front too: they are well above 25 degrees). Out of reach (15-23 m up),
+  // so they are not spinnable.
   for (const [kind, az, dist, y, s, style] of [['octa', -15, 8, 17, 1.3, 2], ['torus', 40, 10, 21, 1.8, 1], ['tetra', 170, 6, 15, 1.0, 2], ['cube', 260, 8, 19, 1.2, 1], ['pyramid', 100, 4, 23, 1.5, 2]]) {
     const i = S.shapes.length % 5;
-    add({ kind, s, pos: at(az, dist, y), spin: slowSpin(), bob: 0.3, base: 0.3,
+    add({ kind, s, pos: at(az, dist, y), spin: slowSpin(), bob: 0.3, base: 0.3, spinnable: false,
       tint: style === 1 ? PASTEL[i] : null, neon: style === 2 ? NEON[i] : null, glint: style !== 2 });
   }
 
@@ -192,18 +223,27 @@ function pop(ctx, b, point) {
   if (c.y < b.R * 3) S.ripple(c.x, c.z, b.R * 0.4, b.R * 3.2, 1.0, 0.9, 0.06);
 }
 
-/** Per frame: tumble and bob the shapes (and their reflections), rise and pop the bubbles. */
+/**
+ * Per frame: tumble and bob the shapes (and their reflections), rise and pop the bubbles.
+ * The tumble runs on its own clock, which slows to a stop while the athlete holds a shape or it is
+ * still coasting from a spin, and speeds up again (eased, TUMBLE_EASE) once the spin has died down.
+ * The runtime's spin lives on the child `turn` and is left alone here.
+ */
 export function update(ctx, dt) {
   if (!S) return;
-  const t = ctx.time, still = ctx.reduced, { q, mq } = S;
+  const t = ctx.time, still = ctx.reduced, { q, mq } = S, ease = 1 - Math.exp(-dt / TUMBLE_EASE);
   for (const o of S.shapes) {
+    o.rate += ((o.held || t < o.coastUntil ? 0 : 1) - o.rate) * ease;
+    o.clock += dt * o.rate;
     o.p.set(o.pos.x, o.pos.y + (still ? 0 : Math.sin(t * 0.55 + o.phase) * o.bob), o.pos.z);
-    o.spinQ.setFromAxisAngle(o.spin.axis, still ? o.phase * 57.3 : (t / o.spin.period) * 360 + o.phase * 57.3);
-    q.mul2(o.spinQ, o.rot);
+    o.tumbleQ.setFromAxisAngle(o.tumble.axis, still ? o.phase * 57.3 : (o.clock / o.tumble.period) * 360 + o.phase * 57.3);
+    q.mul2(o.tumbleQ, o.rot);
     o.root.setPosition(o.p); o.root.setRotation(q);
     if (o.mirror) {   // mirrored in the sea plane y = 0: (x, -y, z), rotation (-x, y, -z, w), y scale -1
       o.mirror.setPosition(o.p.x, -o.p.y, o.p.z);
       mq.set(-q.x, q.y, -q.z, q.w); o.mirror.setRotation(mq);
+      // under the mirror's y flip, the same local spin rotation draws as its reflection
+      o.mirrorTurn.setLocalRotation(o.turn.getLocalRotation());
     }
   }
   for (const b of S.bubbles) {
@@ -259,8 +299,19 @@ export function warmUp(ctx, on) {
   }
 }
 
-/** Probe hook (tools/env-shots.mjs): the bubbles' world centres and radii, and a pop without input. */
+/**
+ * Probe hooks (tools/env-shots.mjs, pop.mjs, spin.mjs): the bubbles' world centres and radii, a pop
+ * without input, and the shapes: centre, grab radius, whether spinnable, the spin entity's world and
+ * local rotation [x, y, z, w], the tumble (rate 0..1: paused while held or coasting), and the fastest
+ * spin the runtime reported for it (onSpin, rad/s).
+ */
 export const probe = {
+  shapes: () => (S?.shapes ?? []).map((o) => {
+    const p = o.turn.getPosition(), w = o.turn.getRotation(), l = o.turn.getLocalRotation();
+    return { x: p.x, y: p.y, z: p.z, r: o.radius, spinnable: Boolean(o.handle), held: o.held, rate: o.rate, peak: o.peak,
+      q: [w.x, w.y, w.z, w.w], local: [l.x, l.y, l.z, l.w], mirror: Boolean(o.mirror) };
+  }),
+  spins: () => S?.spins ?? 0,
   bubbles: () => (S?.bubbles ?? []).map((b) => { const p = b.e.getPosition(); return { x: p.x, y: p.y, z: p.z, r: b.R, enabled: b.e.enabled && b.popT < 0 }; }),
   pop: (ctx, i, point = null) => { const b = S?.bubbles[i]; if (b) pop(ctx, b, point); },
 };

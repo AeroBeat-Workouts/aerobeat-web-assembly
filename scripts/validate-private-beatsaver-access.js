@@ -62,7 +62,7 @@ function graph(flag){
     createPrivateBeatSaverFetch,createBrowserVideoMediaFacade:()=>({}),createAeroWebAudioService:()=>({}),
     createLockedProductionCvService:()=>({}),createLockedProductionPoseAdapter:()=>({}),
     createPrivateGameplayCvService:()=>({}),createAeroBodyGridService:()=>({}),
-    createAeroPrototypeProfileRegistry:()=>({}),createAeroGameplaySessionCoordinator:()=>({}),
+    createAeroPrototypeProfileRegistry:()=>({}),createAeroGameplaySessionCoordinator:()=>({}),tapGameplayCoordinator:(coordinator)=>coordinator,
     createAeroPlayCanvasRenderer:()=>({}),lockedProductionCvProfile:{},globalThis:{fetch:async()=>new Response('{}'),location:{pathname:'/index.html',search:''}},URLSearchParams
   };
   const context=vm.createContext({...constructors,...(flag === undefined ? {} : {__AEROBEAT_PRIVATE_BEATSAVER_ACCESS__:flag})});

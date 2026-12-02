@@ -13,6 +13,7 @@ import { C, FONT } from './palette.js';
 import { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_RIPPLE, FS_DROP, FS_WRIST } from './shaders.js';
 import { quadXZ, torusMesh, sphereMesh, makeNoiseTexture, waterDisc } from './geometry.js';
 import * as surroundings from './surroundings.js';
+import * as floor from './floor.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, domeLabelCanvas } from './art.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
@@ -335,6 +336,8 @@ export const frutigerAqua = {
     build(ctx) {
       const e = ctx.entity('near-water');
       ctx.addRender(e, waterDisc(ctx.mesh), material(ctx, 'water', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } }), ORDER.water);
+      // the clear-glass platform under the athlete (src/floor.js)
+      floor.build(ctx, { material });
       // Trapper Keeper glass shapes all round, and bubbles rising out of the sea that pop (src/surroundings.js)
       surroundings.build(ctx, { material, ripple });
     },
@@ -381,7 +384,7 @@ export const frutigerAqua = {
 
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
-    S.uTime.setValue(ctx.time);
+    S.uTime.setValue(ctx.reduced ? 0 : ctx.time);   // reduced motion: the sea and sky stay still
     if (!ready) return;
     const tmp = S.tmp;
     for (const dr of S.drops) {
@@ -412,6 +415,7 @@ export const frutigerAqua = {
   // Draw every material once (submerged, so invisible) so no shader compiles mid-hold.
   warmUp(ctx, { targets, wrists }, on) {
     surroundings.warmUp(ctx, on);
+    floor.warmUp(ctx, on);
     const warm = [...S.ripples.slice(0, 2), ...S.drops.slice(0, 2), ...wrists.map((w) => ({ e: w.entity, m: w.m }))];
     if (on) {
       for (const o of targets) { placeRoot(ctx, o, -o.view.sinkPx * o.px * 0.3); o.view.glass.setParameter('uProg', 0.5); }
@@ -424,5 +428,9 @@ export const frutigerAqua = {
 };
 
 export default frutigerAqua;
+// Gameplay colours, the floor's numbers, verbs and assets are in the theme kit manifest, theme.json
+// (aerobeat/theme_kit v1); the menu theme contract v2 object above has no gameplay key.
 /** Probe hook for tools (bubble positions, and a pop without input): see src/surroundings.js. */
 export const surroundingsProbe = surroundings.probe;
+/** Probe hook for tools (the floor: its style and size; `rebuild(ctx, style)` swaps it for screenshots). */
+export const floorProbe = { ...floor.probe, rebuild: (ctx, style) => { floor.destroy(); floor.build(ctx, { material }, style); } };

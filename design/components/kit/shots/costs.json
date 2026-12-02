@@ -1,0 +1,66 @@
+{
+  "snow-particles": {
+    "meshInstances": 1,
+    "meshTriangles": 2400,
+    "renderedDraws": 1,
+    "renderedTriangles": 2400,
+    "frame": {
+      "without": {
+        "draws": 69,
+        "triangles": 64752
+      },
+      "with": {
+        "draws": 50,
+        "triangles": 67112
+      }
+    }
+  },
+  "snow-draw-surface": {
+    "meshInstances": 1,
+    "meshTriangles": 432,
+    "renderedDraws": 1,
+    "renderedTriangles": 432,
+    "frame": {
+      "without": {
+        "draws": 15,
+        "triangles": 43084
+      },
+      "with": {
+        "draws": 16,
+        "triangles": 43516
+      }
+    }
+  },
+  "aurora": {
+    "meshInstances": 1,
+    "meshTriangles": 384,
+    "renderedDraws": 1,
+    "renderedTriangles": 384,
+    "frame": {
+      "without": {
+        "draws": 13,
+        "triangles": 31054
+      },
+      "with": {
+        "draws": 14,
+        "triangles": 31438
+      }
+    }
+  },
+  "fireworks": {
+    "meshInstances": 1,
+    "meshTriangles": 1920,
+    "renderedDraws": 1,
+    "renderedTriangles": 1920,
+    "frame": {
+      "without": {
+        "draws": 13,
+        "triangles": 31054
+      },
+      "with": {
+        "draws": 14,
+        "triangles": 32974
+      }
+    }
+  }
+}

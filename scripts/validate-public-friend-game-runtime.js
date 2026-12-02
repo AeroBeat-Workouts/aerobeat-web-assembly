@@ -18,7 +18,7 @@ function graph(flag, origin = 'https://friend.example') {
     createMediaPipeWorkerPoseAdapter: options => {adapters.push(options);return {};},
     createAeroBeatSaverVendorService: options => {vendors.push(options);return {};},
     createPrivateBeatSaverFetch, createAeroBodyGridService: () => ({}),
-    createAeroPrototypeProfileRegistry: () => ({}), createAeroGameplaySessionCoordinator: () => ({}),
+    createAeroPrototypeProfileRegistry: () => ({}), createAeroGameplaySessionCoordinator: () => ({}), tapGameplayCoordinator: (coordinator) => coordinator,
     createAeroPlayCanvasRenderer: () => ({}), mediaPipeLiveSourceId: 'aero.mediapipe.live',
     mediaPipeDelegates: {cpuWasm:'cpu-wasm'}, mediaPipeDefaultModelSha256, mediaPipeDefaultModelSizeBytes,
     lockedProductionCvProfile: {minPoseDetectionConfidence:.4,minPosePresenceConfidence:.5,minTrackingConfidence:.3},

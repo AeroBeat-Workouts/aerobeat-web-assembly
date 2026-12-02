@@ -1,0 +1,88 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/guide-softd/overworld-guide.wav",
+ "jobs": [
+  {
+   "id": "r8x-rock-s60-1",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving electro-rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, distorted power-chord guitars, synth bass, a bright lead guitar plays the heroic adventure melody, stadium energy, instrumental"
+  },
+  {
+   "id": "r8x-rock-s60-2",
+   "strength": 0.6,
+   "seed": 2,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving electro-rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, distorted power-chord guitars, synth bass, a bright lead guitar plays the heroic adventure melody, stadium energy, instrumental"
+  },
+  {
+   "id": "r8x-rock-s45-1",
+   "strength": 0.45,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving electro-rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, distorted power-chord guitars, synth bass, a bright lead guitar plays the heroic adventure melody, stadium energy, instrumental"
+  },
+  {
+   "id": "r8x-synthwave-s60-1",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Energetic synthwave fitness track, 140 BPM, punchy gated drums, driving four-on-the-floor kick, pulsing analog bass, lush 80s synth pads, bright saw lead plays the melody, instrumental"
+  },
+  {
+   "id": "r8x-synthwave-s60-2",
+   "strength": 0.6,
+   "seed": 2,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Energetic synthwave fitness track, 140 BPM, punchy gated drums, driving four-on-the-floor kick, pulsing analog bass, lush 80s synth pads, bright saw lead plays the melody, instrumental"
+  },
+  {
+   "id": "r8x-synthwave-s45-1",
+   "strength": 0.45,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Energetic synthwave fitness track, 140 BPM, punchy gated drums, driving four-on-the-floor kick, pulsing analog bass, lush 80s synth pads, bright saw lead plays the melody, instrumental"
+  },
+  {
+   "id": "r8x-orchedm-s60-1",
+   "strength": 0.6,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring brass and strings play the heroic adventure melody, cinematic, instrumental"
+  },
+  {
+   "id": "r8x-orchedm-s60-2",
+   "strength": 0.6,
+   "seed": 2,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring brass and strings play the heroic adventure melody, cinematic, instrumental"
+  },
+  {
+   "id": "r8x-orchedm-s45-1",
+   "strength": 0.45,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Epic orchestral EDM workout anthem, 140 BPM, pounding four-on-the-floor kick, big festival drums, sidechained synth bass, soaring brass and strings play the heroic adventure melody, cinematic, instrumental"
+  }
+ ]
+}

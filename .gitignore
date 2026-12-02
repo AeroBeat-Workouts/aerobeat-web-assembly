@@ -41,3 +41,8 @@ design/attract-flow/vendor/mediapipe/*.txt
 design/theme-demo/*/lib/mediapipe/
 dist-integration/
 design/integration/
+
+# Release tooling outputs
+releases/*/build/
+releases/*/*.zip
+!scripts/release/

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { build } from "vite";
-import { listReleaseFingerprintInputs, validateReleaseDependencyStatus } from "./release-fingerprint.js";
+import { listReleaseFingerprintInputs, releaseDependencyPins, validateReleaseDependencyStatus } from "./release-fingerprint.js";
 import {
   defaultEnvironmentAssetId,
   environmentArtifactComparisonIds,
@@ -51,8 +51,11 @@ const currentGameplayPaths = [...JSON.parse(readFileSync("assets/gameplay/0.0.13
 assert.equal(currentGameplayPaths.length, 23, "additive knee gameplay release inventory drifted");
 const ids = environmentAssetCatalog.map((entry) => entry.descriptor.id);
 const rendererRoot = resolve(root, "../aerobeat-web-renderer");
-const rendererCommit = "77c57d6fa79cacd60b7982bb2056339ca021f556";
-const rendererTree = "5c03212cbdc12182410d6d161418850ff3c9f84c";
+// The renderer pin is the release pin (scripts/release-fingerprint.js, rewritten by scripts/release/tuple.js pin).
+const rendererPin = releaseDependencyPins.find((pin) => pin.name === "@aerobeat/web-renderer");
+if (!rendererPin) throw new Error("no @aerobeat/web-renderer release pin");
+const rendererCommit = rendererPin.commit;
+const rendererTree = rendererPin.tree;
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD"]), rendererCommit, "linked renderer commit drifted");
 assert.equal(git(rendererRoot, ["rev-parse", "HEAD^{tree}"]), rendererTree, "linked renderer tree drifted");
 validateReleaseDependencyStatus(gitRaw(rendererRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]), "linked renderer");

@@ -13,6 +13,7 @@ scripts/validate-friend-game-static.js
 scripts/validate-friend-game-browser.js
 scripts/validate-public-friend-game-runtime.js
 release/
+releases/
 phone-performance.html
 vite.phone.config.js
 dist-phone/

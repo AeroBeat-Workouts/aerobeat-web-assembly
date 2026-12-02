@@ -454,3 +454,173 @@ Derrick's Quest 2 threw him out of VR at the old handoff: the menu ended its ses
 - In the shared scene the gameplay photosphere is not loaded (the menu's sky and sea replace it).
 
 Full local E2E (`--local`, all journeys, `5af3ec6`): 110/111, all 17 goldens under 5%. The one failure is `boxing 4d` (the page should log "[aerobeat] VR T-pose calibration"). It is not from this change: that log line was added in `src` at `2236cb8`, but `design/vr-visual-test` is still built from `f95d5fb`. Rebuilding that page fixes it.
+
+## VR Boxing calibration fix (2026-12-01, Bead `m5ix.16`)
+
+**Playtest symptom (Derrick, Quest 2, camera-free Boxing).** The notes sat too high for his height. Hooks and uppercuts never connected. Straights were unclear.
+
+**How we measured it.** We built a node harness, `scripts/vr-boxing-harness.mjs`, with motions from `scripts/vr-boxing-kinematics.js`. It drives realistic punches through the real pipeline:
+
+- the real `xrTposeCalibration`, `xrModeCalibration` and `xrEquipmentFrame`;
+- the real gameplay coordinator in camera-free XR Play, with the assembly's real Boxing collider settings;
+- controller frames at 72 Hz, as on Quest 2.
+
+For every miss it names the rule that rejected the punch: no geometric contact, direction, or speed. The motion model:
+
+- **Bodies.** Drillis & Contini proportions of stature H: eyes 0.936 H, chin 0.870 H, shoulders 0.818 H, shoulder half-width 0.103 H, arm reach 0.329 H.
+- **Punches.** Each punch moves guard → stroke → retract with a minimum-jerk speed profile.
+- **Speeds.** Peak glove speed is 2–7 m/s. Published in-air jabs and crosses run 5.7–8.1 m/s ([Kimm & Thiel 2015](https://doi.org/10.1016/j.proeng.2015.07.232)). Experienced boxers measure jab 7.9, hook 6.9 and uppercut 6.8 m/s (Baitel & Deliu 2021, MDPI Sensors). VR fitness punches are lighter.
+- **Straights** travel in line to 95% of full arm extension.
+- **Hooks** keep the elbow at 90° and the upper arm horizontal. Long hooks hold the arm 30° out from straight ahead; tight hooks hold it 55° out. The torso turns −15° → +50°.
+- **Uppercuts** keep the elbow at 90°, and the upper arm swings from 10° to 75° off vertical (50° for a short uppercut).
+- **Timing error** is ±120 ms around the beat.
+- **Two T-pose styles.** A clean T-pose, and a sloppy one with the arms 20° forward and the hands 8 cm above the shoulders. People in a headset usually hold the sloppy one.
+- **Grip pose.** The WebXR grip −Z points toward the thumb ([MDN gripSpace](https://developer.mozilla.org/en-US/docs/Web/API/XRInputSource/gripSpace)).
+
+**Findings (before the fix).**
+
+1. **Rendered and judged targets coincide.** A worker ran the real renderer scene model. At the beat, X, Y and Z/time match exactly for every family. Both use z = (t − beat) × 0.006 WU/ms. The only visual-only offset is the approach bounce: +8 cm 200 ms before the beat, 0 at the beat. Positioning was not the bug.
+2. **"Too high" was the T-pose.** The old calibration took shoulder height from the controllers' height and the body centre from their midpoint. With the sloppy T-pose on a 1.75 m athlete:
+   - shoulders came out at 1.51 m instead of the real 1.43 m, so targets sat 8 cm high (at chin height);
+   - the body centre landed 0.20 m ahead of the chest, so the hit plane sat 0.67 m ahead of the shoulders, beyond the 0.58 m arm reach;
+   - the span shrank to 1.44 m, which narrowed the lanes.
+
+   Results with the sloppy T-pose: straights 16/30, long hooks 8/30, tight hooks 10/30, long uppercuts 16/30, tight uppercuts 8/30. Heights 1.6 and 1.9 m look the same.
+3. **Hooks fail on "speed" even with a perfect T-pose.** The swept judge returned only the first contact. The speed/direction check then ran at exactly that one moment.
+
+   A hook usually meets the target late in its arc, when the glove is braking. For example, at contact +42 ms the glove moves at 0.13 m/s, below the 3 WU/s (about 1.1 m/s) minimum, so the punch was rejected. The same hook was moving at 3.8 m/s, well aimed, 60–100 ms earlier.
+
+   Clean T-pose results, 1.75 m athlete: long hooks 18/30, tight hooks 14/30, tight uppercuts 24/30.
+
+   The note was also a zero-thickness rectangle at its moving Z. A hook that crosses the lane a little short of the hit plane only meets the note after the beat, when the glove has already stopped.
+4. **Collider orientation.** The glove cylinder's axis is fixed along world +Z, so a sideways or upward glove is still a forward-pointing cylinder. Because the target is a ±0.65 WU square, this did not cause misses. Sweeps with the target depth showed no contact failures, and we left the collider shape unchanged.
+
+**Fixes (VR only; webcam scoring unchanged).**
+
+- **Calibration** (assembly `src/xr-equipment-source.js`, `xrTposeCalibration`). With a headset, the body comes from the head:
+  - shoulders = eye height × 0.818 / 0.936 (`xrShoulderToEyeRatio`);
+  - body centre = under the head, 8 cm behind the eyes (`xrEyesAheadOfShouldersM`);
+  - arm reach = each grip's distance from its own shoulder joint;
+  - span = 2 × (0.18 + reach).
+
+  The controllers still give the facing. Without a headset, the old controller-only calibration remains.
+- **Judge** (gameplay `session-coordinator.js` and `equipment-pose-collision.js`, `sessionInputKind === "xr"` only):
+  - VR targets get depth: half-depth `xrBoxingTargetHalfDepthWu = 0.35` WU (about 13 cm) around the note's moving Z.
+  - The punch check now runs per contact inside the swept test (`qualifiesHit`), so a later qualifying contact still counts.
+  - A contact also accepts the glove's ±40 ms velocity up to `xrPunchLookbackMs = 120` ms before it.
+  - Speed (≥ 3 WU/s) and direction share (≥ 0.45) are unchanged.
+  - A held glove still never qualifies, because its speed is 0.
+
+  Without `halfDepth` or `qualifiesHit` the code takes the original webcam branches.
+
+**Why these values (harness sweeps).**
+
+- **Half-depth, 1.75 m athlete, 72 Hz, ±80 ms timing error:**
+
+  | Half-depth (WU) | Long hooks | Tight hooks |
+  |---|---|---|
+  | 0 | 18/30 | 14/30 |
+  | 0.2 | 24/30 | 18/30 |
+  | 0.35 | 28/30 | 22/30 |
+  | 0.5 | 30/30 | 26/30 |
+
+- **Lookback, with half-depth 0.35:** 0 ms → tight hooks 22/30; 80 ms → 28/30; 120 ms → 30/30. 160 ms added nothing.
+- We chose 0.35 WU with 120 ms rather than a deeper target, so the box stays near the drawn note.
+
+**Results after the fix.** Heights 1.6, 1.75 and 1.9 m; speeds 2, 2.5, 4, 6 and 7 m/s; timing errors −120 to +120 ms; long and tight styles; 72 Hz. Clean and sloppy T-poses give identical results:
+
+| Family | Hits |
+|---|---|
+| Straights | 70/70 |
+| Long hooks | 70/70 |
+| Long uppercuts | 70/70 |
+| Tight uppercuts | 70/70 |
+| Tight hooks | 64–68/70 |
+| Held glove | 0/1 (miss) |
+
+The remaining tight-hook misses are at ±120 ms off the beat with 7 m/s peaks: the glove crosses the lane while moving mostly forward ("direction"). At 15 and 30 Hz every family is 12/12. At 4 Hz straights reach 8/12, because one or two samples per stroke cannot show the speed.
+
+| Calibrated target, before → after (sloppy T-pose) | 1.6 m athlete | 1.75 m athlete | 1.9 m athlete |
+|---|---|---|---|
+| Target height (shoulders) | 1.39 → 1.31 m | 1.51 → 1.43 m | 1.63 → 1.55 m |
+| Hit plane ahead of the shoulder line | 0.60 → 0.45 m | 0.67 → 0.50 m | 0.74 → 0.56 m |
+| Arm reach | 0.53 m | 0.58 m | 0.63 m |
+
+Targets now sit at the real shoulders, 8–10 cm below the chin, at 87.5% of the real arm reach.
+
+**Tests.**
+
+- `test/xr-equipment-source.test.js` adds two tests:
+  - "realistic straights, hooks and uppercuts hit at two athlete heights; a held glove does not" (1.6 and 1.9 m, sloppy T-pose, 2.5 and 6 m/s, ±60 ms, long and tight). Against the old judge it fails on the first hook.
+  - "targets at the athlete's shoulders even when the T-pose is held high and forward".
+- The T-pose test now covers the headset path and the controller-only fallback.
+- The E2E boxing journey (`scripts/e2e-vr-visual-test.mjs`) T-poses a 1.71 m athlete under the 1.6 m emulated headset and throws the same realistic punches (4 m/s peak). Step 4c asserts the head-based geometry.
+
+## Capture Data: record a VR run and replay it exactly (2026-12-01, Bead `m5ix.17`)
+
+Derrick asked for each run's motion to be recorded so a real miss can be reproduced exactly, and later used for a ghost mode.
+
+**What is recorded (VR Play, and Visual Test started in VR).**
+- Every XR frame the judge sees: head pose, both controller grips and both tracked hands (reference-space metres, quaternions), which source drove each hand, the calibration and body calibration in force, and the evidence identity. The frame timestamp is the one stamped on the judge's evidence. The song clock is stored per frame.
+- Every gameplay coordinator call, in order: content configuration, start, pause, resume, stop, lease, Boxing height tuning and each `advance` (timestamp, audio clock, which XR frame it carried).
+- Map identity (package id, BeatSaver map id, version hash, difficulty, chart and variant ids, ruleset), build, setup, and the final judgements, score partitions and obstacle and hazard outcomes.
+- Webcam runs keep the existing movement recorder (`src/play-movement-recording.js`); VR is the new input kind.
+
+**How.** `src/service-graph.js` wraps the coordinator with a tap (`tapGameplayCoordinator`, no behaviour change). `src/index.js` starts a recorder right before `requestStart` and records each `xrEquipmentFrame` call in `xrPlayFrame` / `xrTestProductionFrame`. Numbers go into preallocated `Float64Array` chunks; objects are kept by reference and serialized once at export. No per-frame JSON. A 44 s Boxing run is 36 KiB gzipped.
+
+**File format** (`.abxc.gz`): gzip of `"ABXC"`, u32 version, u32 header length, header JSON, padding to 8 bytes, then two little-endian Float64 tables (`xr`, `advances`); NaN = absent. Columns are listed in the header.
+
+**Where it goes.** Menu → "Download Data" saves the capture once the run is paused or finished. A finished run also goes to the capture sink: by default the last 5 captures are kept in this browser (IndexedDB `aerobeat-captures-v1`). `element.useAccountCaptureSink({ apiBase, getAccessToken })` switches to the account API when `GET /v1/me` returns `capture: true` (the bsgen Lead's API): `POST /v1/captures` → presigned `PUT` (≤ 10 MB) → `POST /v1/captures/:id/complete { map, difficulty, mode, input, durationSec, bytes }`. Captures stay pending in IndexedDB until `complete` succeeds and are retried on the next connect. Sign-in is not wired into the game yet, so nothing calls it.
+
+**Replay.** `node scripts/replay-vr-capture.mjs <file>` re-judges the capture offline through a fresh `@aerobeat/web-gameplay` coordinator. XR advances are rebuilt from the raw poses with `xrEquipmentFrame` and the recorded calibration, so a change to the XR source or the judge shows up as a divergence. It prints each judgement with its reason and `REPLAY IDENTICAL` or the first diverging frame. `--render [--headed] [--shots=N]` opens the review page with the emulated Quest, imports the same map and drives the head, controllers and hands from the capture to watch it (that page judges live again, so it is a viewer, not the exact check).
+
+**Verification.**
+- Unit: `test/xr-capture.test.js` (record → file → replay identical; a moved controller diverges; account sink retry).
+- E2E: `node scripts/e2e-vr-visual-test.mjs --dev --journey=capture`: Boxing Play in VR, T-pose, 13 punches (13 hits, 20 misses), B pause, B exit, menu Download Data, offline replay: **33/33 judgements identical**, same score and state.
+- Render: `--render --shots=3` on that capture drove the emulated headset through the song (screenshots in `.tmp/vr-capture-render/`).
+
+**Open.**
+- Wiring sign-in so the account sink is used (needs the Cognito sign-in in the game).
+- Ghost mode (render a capture's gloves/sabers alongside a live run) is the next consumer.
+- The bsgen design asks for float32 frames; this format keeps float64 so replay is bit-exact. At 36 KiB per 44 s it fits the 10 MB limit for songs of well over an hour.
+
+### Capture Data for all signed-in athletes, with opt-out (2026-12-01, Derrick's scope change)
+
+Capture Data is no longer a developer flag. Every signed-in athlete's finished runs are uploaded unless they opt out.
+
+- **Gate.** Signed in, and `GET /v1/me` returns `capture: true` (the API's default unless opted out), and not opted out locally. Opted-out athletes are not recorded in VR at all.
+- **What uploads.** A finished Play run with judgements: VR runs as the `.abxc.gz` capture (`input: "vr"`); webcam runs as their existing movement recording (the Download Data `.jsonl.gz` format, `input: "webcam"`). A paused or abandoned run is not uploaded.
+- **When.** Never on the hot path. Serializing the capture and uploading both wait for idle time (`requestIdleCallback`) and for no run in motion. Queued captures live in IndexedDB (`aerobeat-capture-queue-v1`, at most 20) until `complete` succeeds; failures back off (30 s, doubling to 30 min) and the queue is retried on the next sign-in or launch.
+- **API (bsgen, live).** `POST /v1/captures` → `{captureId, uploadUrl, expiresIn, maxBytes}` (403 when opted out: the queue is dropped); `PUT uploadUrl` with the gzip bytes; `POST /v1/captures/:id/complete {map: "beatsaver:<id lowercase>", mode, input, durationSec, bytes, difficulty?}` (idempotent).
+- **Element API** (`<aero-game>`, `src/capture-upload.js`):
+  - `game.setCaptureAccount({ apiBase, getAccessToken })` after sign-in; `null` after sign-out.
+  - `game.captureSettings.optedOut` (boolean) and `await game.captureSettings.setOptedOut(bool)`: persists in `localStorage["aerobeat.captureOptOut"]` and, when signed in, sends `PUT /v1/me/prefs {captureOptOut}`. Opting out drops queued uploads. The integration Lead wires the account-settings toggle and the sign-in call.
+- **Verification.** Unit `test/xr-capture.test.js` (gate, idle queue, retry, opt-out). E2E `--journey=capture` 18/18 with a stand-in account API (Playwright route; the real API is bsgen's): signed-in eligibility, no upload for a paused run, Download Data, offline replay identical (25/25), stop → idle upload (create, PUT 43 KB, complete with the right map/mode/input/bytes), opt-out via `PUT /v1/me/prefs`. `--journey=play` 30/30 (no regression).
+
+
+## Hosted scene: z-fighting, end-of-song spike, flat hosted play, playlist advance (2026-12-01, Beads `m5ix.18`, `m5ix.19`, `m5ix.20`)
+
+Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in one theme world, in VR and flat. The only allowed transition is a fade to black when the theme changes in VR.
+
+**Z-fighting on the lanes (`m5ix.18`).**
+- Cause: the track's opaque cyan lane edges and its blended glass top are both at the track surface (y = 0 of the GLB). Under the menu camera's clip range (0.05 to 600 m) the depth buffer can't separate them, so the glass flickered over and under the edges. The standalone camera (0.1 to 80 m) hides this.
+- Fix (renderer `4f35e9f`): in hosted mode only, the lane edges stop writing depth, so the glass drawn after them always covers them (as in flat). A polygon offset alone left a few pixels.
+- Proof: `scripts/validate-hosted-depth-browser.js` renders the hosted lane from six jittered head poses and counts pixels where the glass loses the depth test: 17,132 before, 0 after. Flat materials are unchanged.
+
+**End-of-song lag spike (`m5ix.19`).**
+- Cause: ending a hosted song called renderer `detach()`, which destroyed pools, materials, layers and the shadow light, then re-attached the game's own canvas, which created a new PlayCanvas application. All of it ran synchronously in one frame.
+- Fix (renderer `c0a94f3`): `parkHosted()` hides the gameplay world in the host scene and takes its layers off the host camera. Nothing is destroyed or allocated. `attachHosted` on the same application brings it back unchanged. The game parks at the end of a song and attaches its own canvas only when it next plays on its own.
+- Counts (`scripts/validate-hosted-lifecycle-browser.js`, counts rather than ms because the machine is loaded): park and reuse create or destroy 0 entities, 0 materials and 0 applications, and link 0 shaders. The old path created 1 application and destroyed 55 entities and 124 materials.
+
+**Flat hosted play and playlist advance (`m5ix.20`).**
+- `game.playInHosted(host, selection, {purpose})`: gameplay draws in the menu's app and canvas from the menu camera, with the menu's sky in view and no gameplay photosphere. Frames come from the host app's `update`. Play uses the webcam; Visual Test uses the pointer.
+- `game.playInHostedVr(host, selection)` can be called again in the same XR session after `aerobeat-hosted-play-end`. The world is reused and the T-pose is kept; a new T-pose is needed only after Exit VR, a new session or a recalibrate. `game.hostedAdvance` is `true`.
+- The handoff page plays every map of a playlist in turn, in VR and flat. `?maps=` sets short maps for tests.
+
+**Verification.**
+- New `scripts/e2e-hosted-scene.mjs`: 17/17 locally on the rebuilt `design/vr-menu-handoff`.
+  - VR: two short BeatSaver maps, requestSession 1 and ends 0 until exit, song 2 without a T-pose, world built once and reused once, no new application, no long frame at the transition.
+  - Flat: one canvas and one app, the menu sky in view, two songs, the world parked at the end and the menu camera restored.
+- Existing `--journey=handoff`: step 7e now expects the world parked, not removed.
+- Golden candidates (awaiting Derrick): `hosted-advance-song1`, `hosted-advance-song2`, `hosted-flat-playing`; `handoff-*` refreshed with a reason in the manifest history.
+- Not yet run: a real Quest 2.

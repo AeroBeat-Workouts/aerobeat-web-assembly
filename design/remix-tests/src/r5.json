@@ -1,0 +1,101 @@
+{
+ "dit": "acestep-v15-turbo",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/guide-soft/overworld-guide.wav",
+ "jobs": [
+  {
+   "id": "r5-soft-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-soft-s70",
+   "strength": 0.7,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-soft-s50",
+   "strength": 0.5,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-soft-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-soft-s20",
+   "strength": 0.2,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-soft-n10",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.1
+   }
+  },
+  {
+   "id": "r5-rock-s50",
+   "strength": 0.5,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "Driving electro-rock workout anthem, 140 BPM, live rock drums with four-on-the-floor kick, distorted power-chord guitars, synth bass, a bright lead guitar plays the heroic adventure melody, stadium energy, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "r5-lead-s50",
+   "strength": 0.5,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {},
+   "src": "/home/derrick/aerobeat-remix/guide-lead/overworld-guide.wav"
+  },
+  {
+   "id": "r5-lead-s35",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 140,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 140 BPM, euphoric festival big-room house, punchy four-on-the-floor kick, sidechained supersaws, heroic brass-synth lead playing the melody, orchestral fantasy adventure strings, instrumental",
+   "extra": {},
+   "src": "/home/derrick/aerobeat-remix/guide-lead/overworld-guide.wav"
+  }
+ ]
+}

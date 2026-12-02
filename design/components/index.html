@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat component gallery</title>
+<!-- Component gallery for approval (design only, not game code). See README.md.
+     Reuses the theme review copies in ../theme-demo/ (do not edit them; regenerate from the theme repos). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #4F9BF0; font: 14px system-ui, sans-serif; color: #0B3470; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .panel { position: fixed; background: rgba(247, 251, 255, 0.86); border: 1px solid rgba(11, 52, 112, 0.25); border-radius: 12px;
+    box-shadow: 0 4px 18px rgba(0, 30, 90, 0.18); backdrop-filter: blur(6px); }
+  #list { left: 12px; top: 12px; bottom: 64px; width: 232px; overflow-y: auto; padding: 8px; box-sizing: border-box; }
+  #list h1 { font-size: 15px; margin: 2px 4px 6px; }
+  #list h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 4px 4px; color: #4a6890; }
+  #list .item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 7px; cursor: pointer; color: inherit; font: inherit; }
+  #list .item .n { display: block; font-weight: 600; }
+  #list .item .t { display: block; font-size: 11px; color: #4a6890; }
+  #list .item:hover { background: rgba(30, 91, 214, 0.08); }
+  #list .item.on { background: #1E5BD6; color: #fff; }
+  #list .item.on .t { color: #d6e6ff; }
+  #controls { left: 256px; top: 12px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; max-width: calc(100% - 290px); }
+  #controls .grp { display: flex; gap: 4px; align-items: center; }
+  #controls .lbl { font-size: 11px; color: #4a6890; margin-right: 2px; }
+  button.b, #states button { border: 1px solid rgba(11, 52, 112, 0.35); background: #fff; color: #0B3470; border-radius: 14px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+  button.b.on, #states button.on { background: #1E5BD6; color: #fff; border-color: #1E5BD6; }
+  #action { background: #FFD23F; border-color: #b8931a; }
+  #approval { left: 12px; right: 12px; bottom: 12px; height: 40px; display: flex; gap: 22px; align-items: center; padding: 0 14px; box-sizing: border-box; }
+  #approval b { color: #4a6890; font-weight: 600; margin-right: 4px; }
+  #vr { position: fixed; right: 16px; bottom: 64px; padding: 12px 20px; font: 600 16px system-ui, sans-serif; color: #0B4566; background: rgba(255, 255, 255, 0.9);
+    border: 2px solid #0B4566; border-radius: 24px; cursor: pointer; z-index: 10; }
+  #errors { left: 256px; bottom: 64px; max-width: 60%; padding: 8px; color: #a00; white-space: pre-wrap; font: 12px ui-monospace, monospace; }
+  .hint { font-size: 11px; color: #4a6890; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "playcanvas": "../theme-demo/frutiger-aqua/lib/playcanvas.min.mjs",
+  "@aerobeat/web-contracts/menu-theme-contracts": "../theme-demo/frutiger-aqua/lib/contracts/menu-theme-contracts.js",
+  "@aerobeat/menu": "../theme-demo/frutiger-aqua/lib/menu/index.js",
+  "@aerobeat/theme-frutiger-aero": "../theme-demo/aero-360/theme/src/index.js",
+  "@aerobeat/theme-aero/": "../theme-demo/aero-360/theme/src/",
+  "@aerobeat/theme-aqua": "../theme-demo/frutiger-aqua/theme/src/index.js",
+  "@aerobeat/theme-aqua/": "../theme-demo/frutiger-aqua/theme/src/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<nav id="list" class="panel"><h1>Components</h1><div id="list-items"></div></nav>
+<div id="controls" class="panel">
+  <div class="grp"><span class="lbl">State</span><span id="states" class="grp"></span><button id="action" class="b" type="button" hidden>Action</button></div>
+  <div class="grp"><span class="lbl">Turn</span><button id="turn-l" class="b" type="button">⟲ 45°</button><button id="turn-0" class="b" type="button">Front</button><button id="turn-r" class="b" type="button">45° ⟳</button><button id="turntable" class="b" type="button">Turntable</button></div>
+  <div class="grp"><span class="lbl">Sky</span><button class="b" data-bg="aero" type="button">Frutiger aero</button><button class="b" data-bg="aqua" type="button">Aqua</button><button class="b" data-bg="night" type="button">Night</button></div>
+  <div class="grp"><span class="lbl">View</span><button class="b" data-zoom="0" type="button">Auto</button><button class="b" data-zoom="1" type="button">1×</button><button class="b" data-zoom="2" type="button">2×</button><button class="b" data-zoom="4" type="button">4×</button></div>
+  <span class="hint">↑↓ component · ←→ state · space action</span>
+</div>
+<div id="approval" class="panel"></div>
+<button id="vr" type="button" hidden>Enter VR</button>
+<div id="errors" class="panel" hidden></div>
+<script type="module" src="./gallery.js"></script>
+</body>
+</html>

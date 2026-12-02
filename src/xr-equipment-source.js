@@ -257,8 +257,25 @@ export function xrTposeCalibration(grips, head) {
   if (head && (shoulder > head.position.y + 0.05 || shoulder < head.position.y - 0.6)) return null;
   // right axis = (dx, dz)/span = (cos yaw, -sin yaw)
   const facingYawRad = Math.atan2(-dz, dx);
-  return createXrCalibration({ shoulderHeightM: shoulder, armSpanM: span, facingYawRad, bodyCentreM: { x: (l.x + r.x) / 2, z: (l.z + r.z) / 2 } });
+  const headPosition = head?.position;
+  if (!headPosition || ![headPosition.x, headPosition.y, headPosition.z].every(finite)) return createXrCalibration({ shoulderHeightM: shoulder, armSpanM: span, facingYawRad, bodyCentreM: { x: (l.x + r.x) / 2, z: (l.z + r.z) / 2 } });
+  // With a headset (Quest playtest: a T-pose held a little high or forward put the targets above the
+  // shoulders and beyond reach), the body comes from the head: shoulders at the standing eye height
+  // times the Drillis & Contini ratio 0.818 / 0.936, the body centre under the head and just behind
+  // the eyes, and the arm reach as each grip's distance from its own shoulder joint. The controllers
+  // still give the facing; their height and midpoint no longer move the targets.
+  const shoulderHeightM = headPosition.y * xrShoulderToEyeRatio;
+  const forward = { x: -Math.sin(facingYawRad), z: -Math.cos(facingYawRad) }, right = { x: Math.cos(facingYawRad), z: -Math.sin(facingYawRad) };
+  const bodyCentreM = { x: headPosition.x - forward.x * xrEyesAheadOfShouldersM, z: headPosition.z - forward.z * xrEyesAheadOfShouldersM };
+  const reach = (/** @type {XrVector3} */ grip, /** @type {number} */ side) => Math.hypot(grip.x - (bodyCentreM.x + right.x * side * xrHalfShoulderWidthM), grip.y - shoulderHeightM, grip.z - (bodyCentreM.z + right.z * side * xrHalfShoulderWidthM));
+  const armReachM = (reach(l, -1) + reach(r, 1)) / 2;
+  return createXrCalibration({ shoulderHeightM, armSpanM: 2 * (xrHalfShoulderWidthM + armReachM), facingYawRad, bodyCentreM });
 }
+
+/** Shoulder height over standing eye height, Drillis & Contini (1966) body proportions (0.818 H / 0.936 H). */
+export const xrShoulderToEyeRatio = 0.818 / 0.936;
+/** The eyes (headset) sit this far ahead of the shoulder line of an upright athlete. */
+export const xrEyesAheadOfShouldersM = 0.08;
 
 /**
  * Per-hand input for VR slice 5: a controller grip when one is held, else the

@@ -141,8 +141,12 @@ test("render poses keep the measured depth; scored poses stay at Z = 0", () => {
 });
 test("controller T-pose: span, shoulder height, facing and centre; non-T-poses rejected", () => {
   const head = { position: { x: 0.1, y: 1.65, z: 0.2 } };
+  const noHead = xrTposeCalibration({ left: { position: { x: -0.7, y: 1.4, z: 0.2 }, orientation: IDENTITY }, right: { position: { x: 0.9, y: 1.42, z: 0.2 }, orientation: IDENTITY } }, null);
+  assert.ok(noHead && Math.abs(noHead.armSpanM - 1.6) < 1e-9 && Math.abs(noHead.shoulderHeightM - 1.41) < 1e-9 && Math.abs(noHead.facingYawRad) < 1e-9 && Math.abs(noHead.bodyCentreM.x - 0.1) < 1e-9, "without a headset the controllers give the body");
+  // With the headset: shoulders from the eye height (0.818/0.936 of it), the body just behind the eyes, reach from each shoulder.
   const cal = xrTposeCalibration({ left: { position: { x: -0.7, y: 1.4, z: 0.2 }, orientation: IDENTITY }, right: { position: { x: 0.9, y: 1.42, z: 0.2 }, orientation: IDENTITY } }, head);
-  assert.ok(cal && Math.abs(cal.armSpanM - 1.6) < 1e-9 && Math.abs(cal.shoulderHeightM - 1.41) < 1e-9 && Math.abs(cal.facingYawRad) < 1e-9 && Math.abs(cal.bodyCentreM.x - 0.1) < 1e-9);
+  assert.ok(cal && Math.abs(cal.shoulderHeightM - 1.65 * 0.818 / 0.936) < 1e-9 && Math.abs(cal.facingYawRad) < 1e-9 && Math.abs(cal.bodyCentreM.x - 0.1) < 1e-9 && Math.abs(cal.bodyCentreM.z - 0.28) < 1e-9, JSON.stringify(cal));
+  assert.ok(Math.abs(cal.armSpanM - 1.6) < 0.03, `span from the shoulders ${cal.armSpanM}`);
   const turned = xrTposeCalibration({ left: { position: { x: 0, y: 1.4, z: 0.8 }, orientation: IDENTITY }, right: { position: { x: 0, y: 1.4, z: -0.8 }, orientation: IDENTITY } }, null);
   assert.ok(turned && Math.abs(turned.facingYawRad - Math.PI / 2) < 1e-9, "left-to-right along -Z means facing -X (turned 90 deg left)");
   assert.equal(xrTposeCalibration({ left: { position: { x: -0.3, y: 1.4, z: 0 }, orientation: IDENTITY }, right: { position: { x: 0.3, y: 1.4, z: 0 }, orientation: IDENTITY } }, head), null, "hands together");
@@ -242,4 +246,34 @@ test("VR geometry per mode: Flow on Beat Saber lanes, Boxing at calibrated punch
   assert.equal(boxing.cellMetres, 1.7 / 4);
   assert.ok(Math.abs(boxing.hitPlaneDistanceM - 0.875 * (0.85 - 0.18)) < 1e-9, `punch lands at 87.5% of arm reach: ${boxing.hitPlaneDistanceM}`);
   assert.deepEqual(xrModeCalibration(flow, "boxing"), boxing, "switching mode keeps the body measurements");
+});
+
+// m5ix.16 (Quest 2 playtest: Boxing notes too high, hooks and uppercuts never connected). Realistic punch
+// kinematics (scripts/vr-boxing-kinematics.js: Drillis & Contini body proportions, minimum-jerk strokes,
+// published peak glove speeds) at 72 Hz through the real T-pose calibration, XR source and coordinator.
+test("VR Boxing: realistic straights, hooks and uppercuts hit at two athlete heights; a held glove does not", async () => {
+  const { runPunch } = await import("../scripts/vr-boxing-harness.mjs");
+  for (const heightM of [1.6, 1.9]) {
+    for (const family of /** @type {const} */ (["straight", "hook", "uppercut"])) for (const hand of /** @type {const} */ (["left", "right"])) for (const speed of [2.5, 6]) for (const errorMs of [-60, 0, 60]) {
+      for (const style of family === "straight" ? [{}] : [{ hookOutDeg: 30, uppercutEndDeg: 75 }, { hookOutDeg: 55, uppercutEndDeg: 50 }]) {
+        const run = runPunch({ heightM, family, hand, row: 0, speed, errorMs, style, sloppy: { forwardDeg: 20, raiseM: 0.08 } });
+        assert.equal(run.verdict, "hit", JSON.stringify({ heightM, family, hand, speed, errorMs, style }));
+      }
+    }
+    assert.equal(runPunch({ heightM, family: "straight", hand: "left", row: 0, speed: 4, errorMs: 0, held: true }).verdict, "miss", "a glove parked in the target is not a punch");
+  }
+});
+test("VR Boxing T-pose with a headset: targets at the athlete's shoulders even when the T-pose is held high and forward", async () => {
+  const { athlete, headPose, tposeGrips } = await import("../scripts/vr-boxing-kinematics.js");
+  const { xrModeCalibration } = await import("../src/xr-equipment-source.js");
+  for (const heightM of [1.6, 1.9]) {
+    const a = athlete(heightM), clean = xrTposeCalibration(tposeGrips(a), headPose(a)), sloppy = xrTposeCalibration(tposeGrips(a, { forwardDeg: 20, raiseM: 0.08 }), headPose(a));
+    assert.ok(clean && sloppy);
+    for (const cal of [clean, sloppy]) {
+      assert.ok(Math.abs(cal.shoulderHeightM - a.shoulderM) < 0.01, `shoulders ${cal.shoulderHeightM} vs ${a.shoulderM}`);
+      assert.ok(Math.abs(cal.bodyCentreM.z) < 0.01, `body centre on the shoulder line: ${cal.bodyCentreM.z}`);
+      const boxing = xrModeCalibration(cal, "boxing");
+      assert.ok(boxing.hitPlaneDistanceM > 0.75 * a.reachM && boxing.hitPlaneDistanceM < 0.95 * a.reachM, `targets within reach: ${boxing.hitPlaneDistanceM} of ${a.reachM}`);
+    }
+  }
 });

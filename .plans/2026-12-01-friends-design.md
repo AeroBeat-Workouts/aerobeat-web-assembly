@@ -1,0 +1,620 @@
+# AeroBeat friends and community totals: design
+
+Status: **APPROVED (revision 3), 2026-12-01. Slice 2 done and live; slice 3 next.** Derrick answered both rounds through the
+Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
+its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
+Coordinator (Pico, session-43415b9f).
+
+Builds on:
+- `2026-12-01-menu-design.md` (screens);
+- `gambit-bsgen/.plans/2026-12-01-aerobeat-tiers-v2.md` (accounts, tiers, activity profile);
+- `2026-12-01-athlete-score.md` (the rating);
+- `2026-11-30-aerobeat-verification-standard.md` (tests).
+
+## Summary
+
+- **The point is encouragement, not ranking.** Friends see each other's workouts, streaks,
+  weekly minutes and playlist bests. They cheer each other with emoji reactions. The game
+  says things like "Sam beat your best on Winter Nights". There are no ranked boards, no
+  position numbers and no global top-athletes list.
+- **Community totals are already live** (bsgen Lead, `GET /v1/community`). Lines like "1,240
+  athletes · 52k punches this week" count signed-in athletes only, and the only region level
+  is country. Section 8 lists the small gaps left: per-song totals, a country opt-out, a
+  small-country floor and Flow note counts.
+- **Friends are free for every signed-in athlete** and are a reason to create an account.
+  **Paid adds trend charts and health-app sync.**
+- **Friends are on by default and everything is shared by default.** Athletes turn
+  categories off in Settings. Athletes under 18 get locked-down defaults instead.
+- **Age is asked once, at account creation:** a birth month and year step on first sign-in.
+  Under-13s get no account (they can still play as guests). The athlete's age band
+  (adult/teen) sets the safety rules.
+- **Adding friends:** a friend code, an invite link or QR code, or exact handle search
+  (adults only). Athletes are shown by handle; real names are never shown.
+- **Home and Your progress show friends.** Signed-in athletes see a friends area on Home next
+  to their own progress, and Playlist detail shows friends' bests.
+- **Activity feed with reactions.** It shows a feed of the friend group's recent workouts.
+  Friends react with one of five emoji: 👍 💯 🙌 ❤️ 🔥. There is no free-text chat; the only text
+  an athlete writes is their word-filtered handle.
+- **Referral reward, both sides:**
+  - The invited friend's first month is free (a Stripe trial on their first subscription).
+  - The inviter gets one free month, a Stripe customer-balance credit, 30 days after the
+    friend's first paid invoice.
+  - A free-tier inviter banks the month until they subscribe.
+  - Abuse rules and caps apply: 12 a year and 3 a month.
+- **Notifications:** email, plus opt-in SMS for adults only (approved: toll-free number, 3 a
+  week), with quiet hours of 9 am–8 pm
+  in the athlete's local time. SMS costs about 1 cent per message.
+- **Health sync (paid):**
+  - Apple Health and Health Connect need a native phone app. A web app can't reach them.
+  - Fitbit's old API was switched off on 2 November 2026. Its replacement, the Google
+    Health API, works from the web, but needs a Google security assessment ($500–4,500 a
+    year).
+  - **Deferred (Derrick).** Trend charts are the paid extra. There is no Google Health
+    beta and no iOS app plan for now.
+- **Effort:** about 15 days in 9 slices. Section 12 lists them.
+
+## Decisions (Derrick, 2026-12-01)
+
+1. **Friends are free** for signed-in athletes, as an incentive to create an account.
+2. **Everything is shared by default.** Athletes turn categories off in Settings.
+3. **A best** is the total points for one full play of a playlist.
+4. **Guests are excluded** from community totals.
+5. **Friends appear on Home** next to your own progress. **Your progress** also shows friends.
+6. **Feed and reactions:** a friend-group activity feed with simple emoji reactions, and no
+   chat.
+7. **Paid extras:** trend charts and health-app sync. Research the options and recommend one.
+8. **Future, plan only:** community challenges.
+9. **Regions:** country only.
+10. **Age:** asked at account sign-up. Friends are on by default for account holders, and
+    under-18s get locked-down defaults.
+11. **Referral:** an invitee who joins, pays and stays subscribed for 30 days earns the
+    inviter one free month.
+12. **Notifications:** email plus SMS, not web push.
+
+## 1. Adding friends
+
+| Way | How it works |
+|---|---|
+| **Friend code** (primary) | Every athlete has a 6-character code with no look-alike characters (no 0/O or 1/I/L), shown as `K7QM-2P`. The other athlete types it in. The owner can make a new code at any time, and the old one stops working. In VR it's entered on a 6-key keypad, the same pattern as the sign-in device code. |
+| **Invite link and QR** | `aerobeat-workouts.com/f/<token>`. Opening the link while signed in sends a request to the inviter. Opening it while signed out leads to sign-up, then the request. Links last 7 days and 10 uses (server settings). The invite link also carries the referral (section 6). |
+| **Handle search** (adults only) | Exact match on the full `handle#1234`, giving one result or none. There is no partial search or browsing. Adults can turn it off, and it is always off for teens. |
+
+Every route ends in a **request** that the other athlete accepts or ignores.
+
+**Handles, never real names.**
+- A handle is 3–16 letters, digits or underscores, plus a random 4-digit number
+  (`sam#4821`).
+- It is chosen at account creation, right after the age step. It is never pre-filled from
+  the email or Google name.
+- It is checked against a blocked-word list and can be changed once every 30 days.
+- An admin can reset an offensive handle to `athlete#<number>`.
+
+**Defaults:**
+- Friends are **on** for every account holder, with every share category on.
+- On first use the Friends tab shows one dismissible line: "Friends can see your workouts.
+  Change what you share in Settings."
+- Turning Friends off hides the athlete from every friend at once but keeps the friend list.
+
+## 2. Age and teen safety
+
+**When:** at account creation.
+- The Cognito pool already exists, and its required sign-up fields can't be changed after
+  creation. Google sign-in also skips Cognito's form. So the game asks the age itself.
+- After the first sign-in, a neutral **birth month and year** screen appears before anything
+  else, with no hint of the age needed.
+- Until the athlete answers, the API returns `age_required` for every account route.
+- Existing accounts are asked on their next sign-in.
+- Only the **age band** is kept (`adult`, or `teen` for 13–17), together with the month and
+  year it becomes `adult`. The birth date itself is not stored.
+
+**Under 13 (COPPA):**
+- The athlete is shown "AeroBeat accounts are for 13 and over. You can keep playing as a
+  guest."
+- The service deletes the Cognito user and creates no athlete record.
+- The browser remembers the answer for 24 hours, so the age can't be immediately re-entered.
+- Guest play is unaffected.
+
+**Teens (13–17): locked-down defaults.** "Locked" means the athlete can't turn it on until
+they turn 18.
+
+| Setting | Teen |
+|---|---|
+| Handle search | Locked off. Friend codes and invite links only. |
+| Athlete score and trend shared | Locked off. |
+| Recent workouts in friends' feed | On, showing only "today", "this week" or "earlier". Never a weekday or time. |
+| Reactions | On: a fixed emoji set, with no text. |
+| SMS | Not offered. Email only, and only for friend requests. |
+| Referral reward | Can invite friends, but no reward is credited (a teen has no billing of their own). |
+
+The band switches to `adult` automatically at the stored month. Defaults don't loosen then:
+the athlete has to turn on handle search and score sharing themselves.
+
+This follows the UK Age Appropriate Design Code and recent US state teen-privacy laws: high
+privacy by default for minors, and no profiling nudges.
+
+## 3. Data model and API
+
+**Where it lives:**
+- **Service:** `aerobeat-bsgen-service`. A new domain module, `src/domain/friends.js`, with
+  routes in `src/api/handler.js`, following the pattern of `activity.js` and `playlists.js`.
+- **Storage:** `aerobeat-vendor-aws`. One new on-demand DynamoDB table, `aerobeat-social`,
+  with keys `pk` and `sk` and a `ttl` attribute. It is created by `ensureTables`, like the
+  existing tables.
+- **Client:** `aerobeat-web-api` (calls `friends.*`, `community.*`, `notify.*`) and UI in
+  `aerobeat-web-ui` / `aerobeat-web-assembly`.
+
+### Records in `aerobeat-social`
+
+| pk | sk | Fields |
+|---|---|---|
+| `ath#<id>` | `profile` | handle, number, enabled, searchable, share {workouts, streak, week, bests, score}, ageBand, adultFrom, handleChangedAt, notify {email, sms, events, tz}, referredBy? |
+| `ath#<id>` | `friend#<otherId>` | since. Written for both athletes in one transaction. |
+| `ath#<id>` | `in#<otherId>` / `out#<otherId>` | at, via. A pending request, written to both sides, with a 30-day `ttl`. |
+| `ath#<id>` | `block#<otherId>` | at. Stored on the blocker's side only, and never revealed. |
+| `ath#<id>` | `summary` | streakDays, lastPlayedDay, week {isoWeek, minutes, songs}, bests {playlistId → {points, at}} (latest 50), recent: the last 20 workouts {eventId, playlist/song, minutes, points, day}, trend (paid): 26 weekly points. Updated on every activity post. Friends read only this item. |
+| `ath#<id>` | `react#<eventId>#<fromId>` | emoji (one of 5), at. Stored on the workout owner's side. One reaction per friend per workout, replaceable or removable. |
+| `ath#<id>` | `ref#<inviteeId>` | state (`joined` → `paid` → `credited` / `void`), dates, Stripe ids. |
+| `code#<CODE>`, `handle#<lower>#<n>`, `invite#<token>` | fixed | athleteId (invites: usesLeft, `ttl` 7 days). |
+| `report#<id>` | `report` | reporter, target, reason (fixed list), at, status. |
+| `sms#<e164>` | `consent` | athleteId, consent text version, at, ip, method. Kept 5 years after opt-out (proof of consent). |
+
+**Cost and access patterns:**
+- The friends view and feed take one query for the friend list (100 friends at most) plus
+  one batch read of their `summary` items.
+- The feed merges those `recent` lists by time.
+- Reactions on your own workouts take one query on your own partition.
+- There is no fan-out on write and no table scan. At AeroBeat's scale this costs fractions
+  of a cent per athlete per month.
+
+**Community totals** are live today as an hourly cached activity scan (section 8). The
+counters below are the **later scaling option**, for when that scan grows expensive, and
+would live in the existing `aerobeat-meta` table:
+- The weekly counters are `tot#<isoWeek>#global`, `tot#<isoWeek>#cc#<country>` and
+  `tot#<isoWeek>#pl#<playlist>`, plus an all-time `tot#all#global`.
+- Each activity post atomically adds its minutes, songs and hits.
+- A nightly job adds the count of unique athletes, the same way the popularity job does.
+
+**Activity change:** schema v3 adds `hits` (notes hit, used for the punches/notes count) and
+`partial` (skips or rewinds). A playlist best counts only when `partial` is false.
+
+### Routes
+
+| Route | Who | What |
+|---|---|---|
+| `GET /v1/community?scope=global\|country\|playlist:<id>` | anyone | This week and all-time: athletes, minutes, hits. Cached 5 minutes. |
+| `PUT /v1/me/age {month, year}` | signed in, once | Sets the age band; under 13 deletes the account. |
+| `GET/PUT /v1/friends/me` | signed in | On/off, handle, share switches, searchable, notification settings. |
+| `POST /v1/friends/code/rotate` · `POST /v1/friends/invites` | signed in | New friend code; new invite link and QR. |
+| `POST /v1/friends/requests {code\|invite\|handle}` | signed in | Send a request. |
+| `POST /v1/friends/requests/:athlete/accept\|decline` | signed in | Answer a request. |
+| `DELETE /v1/friends/:athlete` · `POST/DELETE /v1/friends/:athlete/block` | signed in | Remove; block or unblock. Blocking also removes the friend and any requests. |
+| `GET /v1/friends` | signed in | Friends with their shared summaries, plus pending requests. |
+| `GET /v1/friends/feed?before=` | signed in | Merged recent workouts of friends and self, with reaction counts and your own reaction. |
+| `PUT/DELETE /v1/friends/feed/:athlete/:eventId/reaction {emoji}` | signed in, friends only | React, or remove a reaction. |
+| `GET /v1/friends/playlist/:id` · `GET /v1/friends/news` | signed in | Friends' bests on a playlist; up to 5 news lines. |
+| `GET /v1/me/trends` | paid | Weekly minutes, points and athlete score over 26 weeks. |
+| `POST /v1/notify/sms/start {phone}` · `/confirm {code}` · `DELETE /v1/notify/sms` | adult | SMS double opt-in, and opt-out. |
+| `POST /v1/reports` · `GET /v1/admin/reports` · `POST /v1/admin/athletes/:id/handle-reset` | signed in / admin | Moderation. |
+
+### Limits (all server settings)
+
+- 100 friends; 20 pending outgoing requests; 30 requests sent per day.
+- 10 code or handle lookups per minute.
+- 200 reactions per day.
+- One handle change per 30 days.
+
+### Abuse cases
+
+| Case | Handling |
+|---|---|
+| Request spam | Daily and pending caps apply. A request to someone who blocked you, or who has Friends off, gets the same "sent" response and is silently dropped. |
+| Guessing codes and handles | There are about 1 billion codes, lookups are rate-limited and matches must be exact. Unknown and blocked lookups return identical answers. |
+| Offensive handles | A word filter, a report button and an admin reset. A reset handle can't be reused. |
+| Harassment through reactions | Reactions are a fixed set of five positive emoji, and only friends can react. Removing or blocking a friend deletes their reactions. |
+| Faked bests | Bests come only from server-recorded plays. A play is rejected if hits exceed the chart's note count or points exceed its maximum. An admin can void bests. |
+| Stalking through the feed | Days are shown as "today", "this week" or "earlier", never times. Each category can be turned off, and the feed is never public. |
+| Account deletion | Deletes the profile, codes, handle, invites, both sides of every friendship and request, reactions given and received, and SMS consent (but keeps the consent proof record). Community totals keep the anonymous sums. |
+
+## 4. What friends see
+
+Each category is on by default and can be turned off in **Settings → Account → Privacy**
+(also on the Friends tab).
+
+| Category | Shows | Teen |
+|---|---|---|
+| **Workouts** (feed) | Playlist or song, minutes, points, "today", "this week" or "earlier", plus reactions | as adults |
+| **Streak** | "12-day streak": days with at least one completed song | as adults |
+| **Weekly minutes** | Minutes and songs, Monday–Sunday UTC | as adults |
+| **Playlist bests** | Best total points per playlist and the day it was set | as adults |
+| **Athlete score** | The 0–100 score. Paid athletes also show their trend. | locked off |
+
+**Never shared:** motion capture data, calories, the four hidden ratings, input type, email,
+real name, country, phone and payment status.
+
+## 5. Comparisons, Home and feed: friendly, not ranked
+
+**Best:** total points for one full play of a playlist. Partial runs don't count. Harder
+charts have more notes, so points reflect improvement, and the athlete score already picks
+the chart.
+
+**Home (signed in):**
+- A **Friends** card sits beside your own progress (athlete score, streak, this week).
+- The card shows:
+  - the group total ("You and your friends moved 412 minutes this week");
+  - up to 2 news lines ("Sam beat your best on Winter Nights", "Ana is on a 20-day
+    streak");
+  - the newest 3 feed items, with reaction buttons;
+  - "See all", which opens the Friends tab.
+- With no friends yet, the card shows "Invite a friend": the code, link and QR.
+- Guests see "Sign in to add friends" in the same place.
+
+**Your progress (Playlist detail):**
+- your last and best;
+- **Friends:** up to 3 friends' bests on this playlist ("Sam 48,200 · this week"), with
+  "+4 more";
+- then the community line.
+
+**Feed:**
+- newest first, friends' and your own workouts mixed;
+- reactions show as small emoji counts;
+- your own workouts show who reacted.
+
+**Weekly card:**
+- the group total first;
+- then each friend, ordered by most recent play, never by minutes;
+- no position numbers.
+
+**There is none of:** rankings, "#3 among friends" or "you dropped a place".
+
+## 6. Referral reward: a free month for both
+
+**Rule:** the inviter earns a free month when the invited friend:
+1. creates a **new** account through the inviter's invite link or friend code (within 7 days
+   of opening the link, or by entering the code during account setup);
+2. **subscribes**;
+3. **stays paid for 30 days**, with the first invoice paid and no refund or dispute.
+
+**The invited friend's free month (Derrick, round 3):**
+- A friend who joins through an invite gets **their first month free** when they first
+  subscribe.
+- It is a Checkout `subscription_data.trial_period_days = 30` set only when the athlete has
+  `referredBy` and has never had a subscription.
+- A trial needs no coupon bookkeeping, and the card is collected up front, so the friend
+  rolls into paid automatically.
+- The inviter's 30-day clock starts at the friend's **first paid invoice**, which comes
+  after the trial. The inviter is therefore credited about 60 days after the friend
+  subscribes.
+- A friend who cancels during the trial earns the inviter nothing.
+
+**How the inviter is credited (Stripe):**
+- **Credit method:** a **customer balance credit** of one month's price ($5), as a Customer
+  Balance Transaction.
+  - Stripe applies it automatically to the inviter's next invoice.
+  - Any remainder carries forward, and credits never expire.
+  - It is simpler than coupons, which would stack with other discounts, and works for
+    athletes who are already paying.
+- **Free inviters:** an inviter who isn't paid yet is still credited. It applies to their
+  first invoice if they subscribe, and the game shows "You have a free month waiting".
+- **Timing:** a nightly job finds `ref#` items 30 days past the first paid invoice, checks
+  that the subscription is still active and the invoice isn't refunded or disputed, then
+  credits the inviter.
+  - Each credit uses an idempotency key (`referral-<inviteeId>`) so a retry never pays
+    twice.
+  - The athlete sees "Sam joined. You've earned a free month."
+- **Reversal:** a refund or chargeback on the invitee within 60 days posts an equal debit to
+  the inviter's balance, and the `ref#` item becomes `void`.
+
+**Abuse rules:**
+- The invitee must be a new account that has never had a subscription. Each invitee counts
+  once, and `referredBy` is set once and can't be changed.
+- **No self-referral:**
+  - the invitee's card fingerprint (Stripe `payment_method.card.fingerprint`) must differ
+    from the inviter's;
+  - the invitee's email must differ from the inviter's once normalized: lower-cased,
+    `+tag` removed, and dots removed for Gmail.
+- **Caps (approved):** 12 free months per inviter per year, and 3 per calendar month. Both
+  are server settings. The invited friend's trial isn't capped, because every new account
+  gets at most one trial.
+- Teens can invite friends but earn no credit. Credits go only to an adult inviter's own
+  Stripe customer.
+- An admin can void a referral. The invite and referral state is logged on the `ref#` item.
+
+## 7. Notifications: email and SMS
+
+**Events:**
+
+| Event | In game | Email | SMS |
+|---|---|---|---|
+| Friend request received | ✓ | ✓ | ✓ |
+| Request accepted | ✓ | ✓ | — |
+| Reactions on your workouts | ✓ | daily digest | — |
+| "Sam beat your best" / streak news | ✓ | weekly digest | — |
+| Referral free month earned | ✓ | ✓ | ✓ |
+
+**Defaults:**
+- Email is **on** for friend requests and referrals, and **off** for digests.
+- SMS is **off** until the athlete opts in.
+- Every event has its own switch in Settings.
+
+**Email:**
+- Sent through **Amazon SES** from `@aerobeat-workouts.com`; SES is already planned before
+  launch. It costs about $0.10 per 1,000 emails.
+- Every email has a one-click unsubscribe link (also as a List-Unsubscribe header) and the
+  company's postal address (CAN-SPAM).
+
+**SMS: adults only, explicit opt-in.**
+- **Consent:**
+  - The athlete enters a phone number and ticks an unticked box with this wording: "Text me
+    AeroBeat friend alerts. Up to 3 msgs/week. Msg & data rates may apply. Reply STOP to
+    cancel, HELP for help. Consent is not required to use AeroBeat."
+  - A 6-digit code is sent to the phone. The opt-in counts only once the code is entered
+    (double opt-in).
+  - The consent record is stored (text version, time, IP) and kept for 5 years. That covers
+    the TCPA's 4-year window for lawsuits.
+- **Opt-out:**
+  - Replying STOP or UNSUBSCRIBE opts the number out; AWS keeps the opt-out list.
+  - HELP replies with support contact details.
+  - Opting out in Settings works the same way.
+  - Changing the phone number needs a new opt-in.
+- **Content:**
+  - Friend alerts only, never marketing or upgrade prompts.
+  - Even so, every alert is treated as needing prior written consent.
+  - Messages carry no handle text from other athletes, only "You have a new friend request
+    on AeroBeat", so a stranger's handle can't put abusive words into a text.
+- **Quiet hours:**
+  - Texts go out only between **9 am and 8 pm** in the athlete's time zone, which the game
+    reads from the browser and the athlete can change in Settings.
+  - Anything outside that window waits until 9 am.
+  - The window is stricter than the federal 8 am–9 pm rule and Florida's 8 pm limit for
+    calls. Whether quiet hours apply to consented texts is unsettled at the FCC, so the
+    stricter window avoids the question.
+- **Rate cap:** at most 1 text a day and 3 a week per athlete. Further events go to email or
+  in-game.
+- **Provider:** recommend **AWS End User Messaging SMS** (formerly SNS SMS). It uses the
+  same AWS account, IAM and tag policy as the rest of AeroBeat.
+- **Number:** a **toll-free number** for transactional messages. It costs $2 a month and
+  needs carrier verification before it can send at volume.
+- **10DLC instead:** a $4 one-time brand fee, plus $2 a month for a low-volume campaign or
+  $10 for a standard one, plus $1 a month for the number. It needs weeks of vetting.
+
+**SMS cost per message** (US, one 160-character segment):
+
+| Provider | Base | Carrier fee | About |
+|---|---|---|---|
+| AWS End User Messaging | ~$0.0065 ([AWS pricing](https://aws.amazon.com/sns/sms-pricing/)) | toll-free $0.0025; long code ~$0.003–0.004 | **~$0.009** |
+| Twilio | $0.0083 ([Twilio pricing](https://www.twilio.com/en-us/sms/pricing/us)) | $0.0035–0.005 by carrier | ~$0.012 |
+
+**Example:** 10,000 athletes, 15% opted in, about 6 texts a month each. That is about 9,000
+texts, or roughly **$80 a month on AWS** plus $2 for the number. The rate cap bounds the
+worst case at about $0.12 per opted-in athlete per month.
+
+**Why not web push:** most players won't install the web app, and VR browsers have no push.
+In-game alerts plus email cover everyone; SMS is for adults who want it.
+
+## 8. Community totals (slice 1: already live, built by the bsgen Lead)
+
+**What exists** (`aerobeat-bsgen-service` commit `02e1092`, live, E2E 24/24):
+- `GET /v1/community?window=7d|30d&playlist=&region=` returns `{athletes, plays, minutes,
+  punches}` for global, region and playlist totals.
+- `song_play` events accept `punches` and a client-sent `region` (two capital letters).
+- Totals come from an activity scan every hour, with the result cached in the popularity
+  store. That suits the current scale.
+- Totals cover signed-in athletes only, because guests post no activity. That matches
+  decision 4.
+
+**Gaps against this design.** These are follow-ups for the bsgen and integration Leads, not
+a rebuild:
+1. **Per-song totals:** `?song=` is in the bsgen working tree as uncommitted edits by that
+   Lead, with a test. It needs committing and deploying.
+2. **Country is stored on the event:** it is client-sent and kept with each play. This
+   design said it would not be stored. Options:
+   - keep it, and change the privacy wording to "stored with your plays";
+   - or derive it server-side from CloudFront's viewer-country header, and stop storing it
+     once the totals are counters.
+
+   I recommend keeping it for now and correcting the privacy line. Country alone is
+   low-risk.
+3. **No country opt-out:** add a `prefs.countryOptOut` setting. The client then omits
+   `region`, or the server drops it.
+4. **No small-country floor:** hide a region with fewer than 50 athletes in the window
+   (server-side).
+5. **Only one hit count:** totals count `punches` only. Flow plays should send notes hit
+   too, so the line can say "notes" for Flow. Either add a `hits` field or treat `punches`
+   as hits.
+6. **No `partial` flag yet:** it is needed for friends' bests (slice 4), not for totals.
+
+Product behaviour for the UI lines (integration Lead):
+
+- **Playlist detail, Your progress:** "1,240 athletes · 52k punches this week" for this
+  playlist. It says "notes" for Flow.
+- **Results:** "You added 214 punches to this week's 52,310 worldwide", plus "United States:
+  9,800 minutes this week".
+- **Home:** an optional one-line ticker: "AeroBeat moved 3,100 hours this week".
+- **Signed-in plays only.** Guest plays aren't recorded and aren't counted. Guests still see
+  the totals.
+- **Country:**
+  - Today the client sends it with each play, and it is stored on the event (see gap 2).
+    It is used only for the country totals.
+  - Settings has a "Count my workouts toward my country" switch, on by default.
+  - A country with fewer than 50 athletes this week shows only the global line.
+
+## 9. Paid extras: trend charts and health sync
+
+**Trend charts (recommended now):**
+- Weekly minutes, playlist points and athlete score over 26 weeks, built from the
+  `summary.trend` field and activity events.
+- They appear on Home under your progress and in the Friends tab ("your best vs Sam's over
+  time").
+- They carry a crown for free athletes.
+
+**Health sync research:**
+
+| Target | From a web app? | What it takes | Cost |
+|---|---|---|---|
+| **Apple Health** | **No.** HealthKit is an on-device iOS framework with no web or REST API ([Sahha](https://sahha.ai/blog/can-a-web-app-read-apple-health/), [Stack Overflow](https://stackoverflow.com/questions/70797510/how-to-fetch-user-healthkit-data-from-browser-application)). | A small native iOS companion app (for example Capacitor or Swift) that receives workouts from our API and writes them to HealthKit, plus App Store review. | $99 a year Apple developer fee, about 5–8 days to build, and ongoing upkeep |
+| **Google Health Connect** | **No.** It is an on-device Android store; there is no cloud API ([Android docs](https://developer.android.com/health-and-fitness/health-connect/comparison-guide)). | A native Android companion app, plus Play review. | $25 one-time fee and about 4–6 days (shared work if built alongside the iOS app) |
+| **Fitbit / Google Health API** | **Yes.** The Fitbit Web API was turned off on 2026-11-02 (it now returns `410 Gone`). Its replacement is the cloud **Google Health API**, with OAuth and an `exercise` data point you can write to ([about](https://developers.google.com/health/about), [migration](https://developers.google.com/health/migration)). | Its health scopes are **restricted**. Before verification an app is limited to 100 users; after it, a yearly CASA security assessment is required ([app verification](https://developers.google.com/health/app-verification)). | $500–4,500 a year for the assessment, 2–6 weeks for verification, and about 3 days to build |
+
+**Recommendation:**
+1. Ship **trend charts** as the paid extra now.
+2. **Defer health sync.** If Derrick wants one, start with the **Google Health API** for
+   Fitbit and Pixel Watch athletes:
+   - It is the only target reachable from the web.
+   - We write a workout session (type, start and end, minutes, estimated calories).
+   - Build it under the 100-user unverified limit for a paid beta, then pay for the
+     assessment only if uptake justifies it.
+3. Apple Health is the one most athletes will ask for. It means a native iOS companion app,
+   which is a product decision of its own. A follow-up plan could pair it with Android
+   Health Connect in one Capacitor app.
+
+## 10. UX touchpoints (VR and flat, consistent with the menu design)
+
+Everything lives in the theme world and follows the system strip and crown rules. Flat
+(webcam) and VR use the same panels; VR focuses with the laser or wrists.
+
+| Where | What |
+|---|---|
+| **Home** | Friends card next to your own progress (section 5). Guests see "Sign in to add friends". |
+| **Account chip → Friends tab** | Your code and **Invite** (link and QR), **Add friend** (code or handle), requests, the feed, the weekly card, the friend list with Remove / Block / Report, and "free month waiting" for referrals. |
+| **Playlist detail → Your progress** | Your last and best, friends' bests, then the community line. |
+| **Results** | "You beat Sam's best on Winter Nights" or "Sam's best: 48,200", then the community line. Reactions on this run appear here when friends react before you leave. |
+| **Settings → Account → Privacy** | Capture opt-out (exists), Friends on/off, the share categories, handle search, the country counting switch. |
+| **Settings → Account → Notifications** | The email switches, SMS opt-in (adults), time zone. |
+| **First sign-in** | Birth month and year, then the handle. These are the only two new account-creation steps. |
+
+**Entering a code in VR:** a 6-key keypad with the 31 allowed characters.
+**Showing your code in VR:** a large code plus a QR code.
+**Sharing in flat:** `navigator.share` where available, otherwise copy the link.
+
+**Reactions:** a small row of 5 emoji under each feed item. In VR, focus the row and click.
+In-game alerts are a dot on the account chip and the Friends tab, with no pop-ups during
+gameplay.
+
+## 11. Privacy policy changes
+
+These are drafts for `aerobeat-website/legal/privacy/index.html`. The change updates the
+effective date and shows the in-game notice, as the policy already promises for significant
+changes.
+
+1. **Replace** "Popularity is only ever shown as totals across all athletes; we never show
+   one person's activity to anyone else" with:
+   > Popularity and community totals are only ever shown as totals across many athletes. Your
+   > own activity is shown only to athletes you have accepted as friends, as described under
+   > Friends.
+2. **New section: Friends.**
+   > If you have an account, Friends is on by default. Friends you accept can see your handle
+   > and, unless you turn them off in Settings: your recent workouts (playlist or song, minutes,
+   > points and roughly when), your streak, your weekly minutes, your best score on each
+   > playlist and your athlete score. Friends can react to your workouts with emoji. We never
+   > show friends your real name, email, phone number, country, calories, movement data or
+   > payment status. You can remove or block a friend at any time; blocked athletes are not
+   > told. For athletes aged 13–17, handle search and athlete score sharing are always off.
+3. **Age** (Children section):
+   > When you create an account we ask for your birth month and year. We keep only whether
+   > you are 13–17 or an adult, and the month you turn 18. AeroBeat accounts are not available
+   > under 13; if you tell us you are under 13 we delete the account immediately. You can
+   > still play without an account.
+4. **Community totals:**
+   > We add your workout minutes and hits to anonymous weekly totals for all athletes and for
+   > your country. Your country is recorded with your plays for this purpose only. You can
+   > turn off counting by country in Settings.
+5. **Notifications:**
+   > If you turn on text messages, we keep your phone number and a record of your consent.
+   > We text only the friend alerts you chose, between 9 am and 8 pm your time, at most 3 a
+   > week. Reply STOP to stop. Messages are sent by Amazon Web Services. Emails include an
+   > unsubscribe link.
+6. **Referrals:**
+   > If you join through a friend's invite, we record who invited you so we can give them
+   > a free month if you subscribe; we tell them only that you joined.
+7. **Health sync** (only if built):
+   > If you connect a health service, we send it your workouts (type, time, minutes and
+   > estimated calories). We never read data from it.
+8. **What we collect:** add phone number (optional), age band and handle.
+
+**Moderation:**
+- Reports use a fixed list of reasons: offensive handle, harassment, cheating.
+- The admin queue offers handle reset, voiding bests and suspending an account.
+- The policy commits to acting within 72 hours. A weekly watchdog check flags older open
+  reports to the Coordinator.
+
+## 12. Test plan, slices and effort
+
+**Test plan (verification standard):**
+- Every user-visible slice ships an end-to-end journey against the deployed API and the
+  published game, using dev test accounts: adults A, B and C, and teen T. Network steps are
+  real, not mocked.
+- Visual goldens use a 5% tolerance and are recorded as candidates for Derrick's approval in
+  the goldens manifest. They are captured flat and in VR, in Frutiger Aqua.
+
+| Journey | Pass condition |
+|---|---|
+| **Community totals** (slice 1) | A plays the daily to the end. The global, country and playlist counters each rise by A's minutes and hits. Playlist detail and Results show the new numbers. A guest play leaves the totals unchanged. With country counting off, the country counter doesn't move. |
+| **Age at sign-up** | A new account answers as an adult, then picks a handle. T answers 15: search is absent and score sharing is locked. An under-13 answer deletes the Cognito user and creates no record. |
+| **Add by code (flat) and invite (VR, emulated)** | B enters A's code and A accepts. C opens A's invite in another browser context and A accepts in VR. |
+| **Home and feed** | B plays. A's Home card shows B's workout and "B beat your best". A reacts 🙌. B sees the reaction on the workout. A turns off Workouts: B's feed loses A's items. No friend response contains capture data, calories or ratings (schema check). |
+| **Remove, block and limits** | Removing drops both lists. Blocking makes B's request answer "sent" while A sees nothing. The 31st request in a day is refused. Wrong and blocked codes answer identically. |
+| **Referral** | Using Stripe test mode and a test clock: C joins through A's invite and subscribes. Checkout shows a 30-day trial. The clock advances past the trial and C's first paid invoice, then 30 more days. A's customer balance shows −$5 and A's next invoice is reduced. Same-card self-referral earns no credit. A refund voids the credit. |
+| **Notifications** | Email arrives for a request (SES, real mailbox). SMS double opt-in works with a test number. A text queued at 21:00 local is sent at 9:00. STOP opts out. T is never offered SMS. |
+| **Trends (paid)** | A paid account sees 26-week charts; a free account sees the crown. |
+| **Deletion** | Deleting A removes A from B's lists, feed, reactions and the playlist view. Community totals are unchanged. |
+
+**Goldens:**
+- the Home friends card (empty, guest, with friends);
+- the Friends tab with feed and reactions;
+- code entry and invite QR, in VR and flat;
+- Playlist detail with friends and the community line;
+- Results with a friend line;
+- the age and handle steps;
+- the Notifications settings.
+
+**Unit tests (service):**
+- the request state machine;
+- transactional both-side writes;
+- summary, best and partial rules;
+- feed merge;
+- reaction rules;
+- share filtering and teen locks;
+- limits;
+- referral state, caps and idempotency;
+- the quiet-hours scheduler.
+
+**Slices:**
+
+| # | Slice | Effort | Depends on |
+|---|---|---|---|
+| 1 | **Community totals:** **live** (bsgen `02e1092`). Remaining gaps 1–5 in section 8 (per-song commit, country opt-out, small-country floor, Flow hits, privacy line) | 0.5 d | Owned by the bsgen and integration Leads; not rebuilt here |
+| 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks | 1.5 d | **Done, live 2026-12-01.** bsgen `896ac80`, vendor-aws `eed08d3`/`d62ae9e`, e2e-testing `96966af`. 136 unit tests. Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh` 23/23. Privacy-policy text moves to slice 5, so it publishes when athletes can see Friends. |
+| 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
+| 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
+| 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
+| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
+| 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | 3 |
+| 8 | **Trend charts (paid)** | 1 d | 4 |
+| 9 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
+
+**Total:** about 15 days (health sync deferred). Slices 2–4 and 7 are
+service-only and can run while the menu UI is built.
+
+**Future, plan only: community challenges.**
+- A server setting defines a challenge: a goal ("1,000,000 punches worldwide this week"),
+  a window and a reward (a bonus playlist unlocked for everyone, guests included).
+- Progress reads the same weekly counters as slice 1, so no new tracking is needed.
+- Home shows a progress bar, and Results shows "You added 214".
+- It is the purest form of community over competition: everyone wins together.
+- It needs a curated bonus playlist per challenge, from the curator Lead.
+- Effort is about 1.5 days once slice 1 is live. It needs its own approval.
+
+## 13. Decisions, round 3 (Derrick, 2026-12-01)
+
+1. **Health sync:** deferred. No Google Health beta, and no iOS app plan for now.
+2. **SMS:** approved. A toll-free number with a cap of 3 texts a week. Derrick registers
+   the number when slice 6 starts.
+3. **Referral is two-sided:**
+   - The inviter gets 1 free month, banked if they are on the free tier.
+   - The invited friend gets their first month free.
+   - The inviter's credit is granted 30 days after the friend's first paid invoice.
+4. **Referral caps:** 12 a year and 3 a month.
+5. **Reactions:** 👍 💯 🙌 ❤️ 🔥. No text.
+
+No open questions remain. Build order: slice 2 (age and profile), then 3, 4, 7, 5, 8, 6
+and 9.

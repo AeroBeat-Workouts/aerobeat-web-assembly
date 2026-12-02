@@ -377,6 +377,24 @@ can start alongside slice 1.
    Layout to be proposed with screenshots first (section 5).
 5. **8-bar sections are approved.**
 
+## Gameplay panel review (Derrick, 2026-12-01, via the Coordinator)
+
+1. **Placement:** VR bottom-left approved (headset check pending). 2D reuses the same
+   panel; only narrow or portrait screens get a different layout.
+2. **No "PLAYLIST · Song # of #" header text.**
+3. **Level dots stay** on the song row (the live level). **No athlete score during
+   play**; its change shows on the results card. The top right shows the song's score
+   and combo multiplier.
+4. **VR buttons need clear padding** from the panel edges.
+5. **Visibility:** in VR the panel fades to near-transparent unless gazed or pointed at.
+   In webcam/2D it stays semi-transparent unless the cursor or wrist is over it.
+6. **Aero styling:** real frosted glass (light, translucent, blurred), not dark blue.
+   No heavy outer stroke or bevels. Each icon sits in a circle inside a rounded square,
+   with its label below. Reference with the menu themes Lead (f68f86c2).
+7. **Notes, arrows, playfield and equipment are not themed.** Always use AeroBeat's
+   current shapes. Themes set only the left/right note colours and the playfield colour
+   (no longer per song).
+
 ## Risks
 
 - **Grid not shared on some songs** (tempo warp, off-grid hits). Slice 0 finds out first.

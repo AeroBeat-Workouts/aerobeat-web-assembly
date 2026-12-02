@@ -70,6 +70,8 @@ import { createTestWebcamSampler, normalizeTestWebcamFps } from "./test-webcam-s
 import { canonicalEquipmentConfigIdentityInput, canonicalEquipmentConfigJson, serializeEquipmentConfigYaml, validateEquipmentConfig } from "./equipment-config.js";
 import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
+import { createXrCaptureRecorder } from "./xr-capture.js";
+import { createCaptureSink } from "./capture-upload.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -197,6 +199,12 @@ export class AeroGame extends HTMLElement {
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
     this.hostedPlayEnding = false; /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
+    /** Flat hosted run (playInHosted without XR): the host scene and the purpose. @type {{app:any,camera:any,parent?:any,purpose:"play"|"visual_test"}|null} */
+    this.hostedFlat = null;
+    /** The last hosted VR calibration (T-pose body, mode) kept for the next song in the same host XR session (m5ix.20). @type {{session:unknown,body:any,mode:any,seq:number}|null} */
+    this.hostedVrCalibration = null;
+    /** sessionGeneration when the current hosted run attached; its song ends only once a newer session started. */
+    this.hostedAttachSessionGeneration = -1;
     /** Latest controller frame while presenting (slice 2). @type {{frame:NonNullable<ReturnType<typeof xrEquipmentFrame>>,renderPoses:ReadonlyArray<unknown>,scored?:boolean}|null} */
     this.xrEquipment = null;
     /** @type {HTMLButtonElement|null} */
@@ -230,6 +238,17 @@ export class AeroGame extends HTMLElement {
     /** @type {ReturnType<typeof createPlayMovementRecorder> | null} */
     this.playMovementRecorder = null;
     this.playMovementRecordingSessionGeneration = -1;
+    /** Capture Data (m5ix.17): the VR run being recorded, and where finished captures go. @type {ReturnType<typeof createXrCaptureRecorder> | null} */
+    this.xrCapture = null;
+    /** Signed-in athletes' captures upload in idle time unless they opted out (src/capture-upload.js). */
+    this.captureSink = createCaptureSink({ isBusy: () => this.captureBusy() });
+    /** @type {ReturnType<typeof createXrCaptureRecorder> | null} */
+    this.lastXrCapture = null;
+    this.xrCaptureSessionGeneration = -1;
+    /** @type {number|null} */
+    this.playMovementStartedAtMs = null;
+    /** @type {{grips:unknown,hands:unknown}|null} */
+    this.xrRawInput = null;
     /** @type {(() => void) | null} */
     this.playMovementUnsubscribe = null;
     this.playMovementCameraSurface = null;
@@ -537,6 +556,7 @@ export class AeroGame extends HTMLElement {
   async startSession(purpose, options = {}) {
     const xrInput = purpose === "play" && options.input === "xr";
     this.assertConnected();
+    if (!this.hostedVr && !this.hostedFlat) this.ensureOwnSurface();
     if (purpose !== "play" && purpose !== "visual_test") throw new TypeError("Session purpose is invalid");
     if (this.recordedTestPlayback) { this.recordedTestPlayback.pause(performance.now()); this.stopFrameLoop(); }
     if (this.recordedTestLoadAbort) { this.recordedTestLoadAbort.abort(); this.recordedTestLoadAbort = null; }
@@ -632,7 +652,7 @@ export class AeroGame extends HTMLElement {
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
         if (purpose === "visual_test" && this.recordedTestPrepared) this.beginRecordedTestPlayback(graph);
-        else graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
+        else { this.beginXrCapture(graph, purpose, xrInput); graph.gameplay.requestStart(Math.max(performance.now(), Number(graph.gameplay.getSnapshot().session.timestampMs ?? 0)), purpose === "visual_test" ? VISUAL_TEST_START_REQUEST : xrInput ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST); }
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         if (this.recordedTestPlayback) await graph.audio.pause();
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
@@ -2080,8 +2100,8 @@ export class AeroGame extends HTMLElement {
 
   startFrameLoop() {
     this.stopFrameLoop();
-    // While presenting VR the XR session calls runDisplayFrame once per XRFrame.
-    if (this.xrPresentation) { this.frameTimer = 1; return; }
+    // While presenting VR the XR session calls runDisplayFrame once per XRFrame; in flat hosted play the host's update does.
+    if (this.xrPresentation || this.hostedFlat) { this.frameTimer = 1; return; }
     const generation = this.connectedGeneration; const graph = this.graph;
     this.cadenceStartedAtMs = performance.now(); this.cadenceLatestFrameAtMs = 0; this.displayFrameCount = 0; this.freshPoseConsumptionCount = 0; this.inputAdvanceCount = 0; this.privatePlayEquipmentCounters = null;
     const loop = createAeroDisplayLoop({ callback: () => { if (!this.isCurrent(generation, graph) || document.hidden) { if (this.frameLoop === loop) this.stopFrameLoop(); else loop.stop(); return; } this.runDisplayFrame(graph); } });
@@ -2109,7 +2129,7 @@ export class AeroGame extends HTMLElement {
 
   startReadyPlayMovementRecording(graph) {
     try {
-      this.playMovementCameraSurface = graph.video.describeSurface(this.videoElement());
+      this.playMovementCameraSurface = graph.video.describeSurface(this.videoElement()); this.playMovementStartedAtMs = performance.now();
       this.playMovementRecorder = createPlayMovementRecorder({ metadata: {
         capture: buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: graph.gameplay.getSnapshot(), content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() }),
         configuration: this.activeGameplayConfiguration,
@@ -2193,7 +2213,7 @@ export class AeroGame extends HTMLElement {
           // Sampling affects the visible Test webcam even when feedback is synthetic.
           // Only automatic-feedback OFF admits its evidence to production scoring.
           const productionTestFrame = this.testAutomaticFeedbackEnabled === false ? sampledTestFrame : null;
-          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow) : null;
+          const xrPlayFrame = xrPlay ? this.xrPlayFrame(graph, beforeAdvance, frameNow, audioClock) : null;
           const input = visualTest ? productionTestFrame?.input : xrPlay ? xrPlayFrame?.input : graph.input.getSnapshot();
           const poseInput = visualTest ? (sampledTestFrame?.preview ?? testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : input;
           const measuredTimestampMs = !visualTest && Number.isFinite(input?.latestEvidence?.measurementTimestampMs) ? Number(input.latestEvidence.measurementTimestampMs) : frameNow;
@@ -2225,7 +2245,7 @@ export class AeroGame extends HTMLElement {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
-            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) this.endPlayMovementRecording(resultState);
+            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") this.queueWebcamCapture(graph); }
           }
           const equipmentCounts = this.privatePlayEquipmentCounters;
           if (equipmentCounts && equipmentCounts.graph === graph && equipmentCounts.sessionGeneration === this.sessionGeneration && !visualTest && beforeAdvance.purpose === "play" && beforeAdvance.state === "playing" && freshPlayPose) {
@@ -2330,7 +2350,7 @@ export class AeroGame extends HTMLElement {
       if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
       await this.startSession("play", { requireDownloaded: true, input: "xr" });
       if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
-    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) this.releaseHostedVr(); else await this.exitVr(); } }
+    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) { this.hostedPlayEnding = true; try { graph.renderer.parkHosted?.(); } finally { this.hostedPlayEnding = false; } this.releaseHostedVr(); } else await this.exitVr(); } }
   }
 
   /**
@@ -2339,30 +2359,83 @@ export class AeroGame extends HTMLElement {
    * parent is the camera's rig in reference-space metres (the menu's athlete). The gameplay world is
    * built under that rig (renderer attachHosted), placed by the same VR calibration as standalone VR,
    * and the frames come from the host session's XR update. No new requestSession. When the host's
-   * session ends (Exit VR, B on the pause panel) or the start fails, the renderer returns to this
-   * element's own canvas (releaseHostedVr) and fires aerobeat-xr-change { presenting: false }.
+   * session ends (Exit VR) or the start fails, the gameplay world is parked (hidden in the host scene)
+   * and aerobeat-xr-change { presenting: false } fires.
+   * Playlist advance (m5ix.20): call it again in the same host session after aerobeat-hosted-play-end
+   * (e.g. {reason:"completed"}): the parked world comes back as it was (no rebuild) and the T-pose
+   * calibration of the previous song is kept (a new T-pose only after Exit VR, a new session or a
+   * recalibrate from the pause panel).
    * @param {{app:any,camera:any,parent?:any}} host
    * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
    */
   async playInHostedVr(host, selection = {}) {
     const graph = this.graph;
-    if (!graph || this.xrPresentation || this.hostedVr || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
+    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
     if (!host?.app?.xr?.active) throw new Error("xr_host_not_presenting");
     graph.renderer.attachHosted(host);
-    this.hostedVr = host;
+    this.hostedVr = host; this.hostedAttachSessionGeneration = this.sessionGeneration;
     await this.playInVr(selection);
   }
 
+  /** Whether playInHostedVr can run the next song of a playlist in the same host session (playlist advance). */
+  get hostedAdvance() { return true; }
+
   /**
-   * End a hosted VR run WITHOUT ending the host's XR session (VR menu → results): stops the
-   * session, removes the gameplay world from the host scene, and gives the renderer back to this
-   * element's canvas. Fires aerobeat-xr-change { presenting: false, hosted: true } and
-   * aerobeat-hosted-play-end { reason }. Also called automatically when a hosted song completes
-   * (reason "completed") and from the pause panel's "Menu" (reason "menu").
-   * @param {"completed"|"menu"|"host"} [reason]
+   * Flat hosted play (m5ix.20, no XR): gameplay draws inside the host's PlayCanvas application, seen from
+   * the host camera, so a flat menu and its song stay one scene (the host's sky and world in view, no
+   * gameplay photosphere). `host` = { app, camera, parent } as for playInHostedVr (parent = the camera's
+   * rig, standing on the host's ground y = 0). Frames come from the host app's "update" (the host keeps
+   * ticking and rendering). Input as the element's own Play/Test: Play uses the webcam (camera
+   * permission), Visual Test the pointer. `selection`: {collectionId, packageId} (library) or
+   * {maps:[{id}]} (a BeatSaver map imported first), or {} for the current song. When the run ends
+   * (completed, stopped, or endHostedPlay) the world is parked and aerobeat-hosted-play-end
+   * { reason, summary, hosted: "flat" } fires; the host camera's pose comes back.
+   * @param {{app:any,camera:any,parent?:any}} host
+   * @param {Parameters<AeroGame["playInVr"]>[0]} [selection]
+   * @param {{purpose?:"play"|"visual_test"}} [options]
+   */
+  async playInHosted(host, selection = {}, options = {}) {
+    const graph = this.graph, purpose = options?.purpose === "visual_test" ? "visual_test" : "play";
+    // The next song of a playlist may start before the previous run's automatic end: end it first.
+    if (this.hostedFlat && !this.hostedPlayEnding) await this.endHostedPlay(graph?.gameplay.getSnapshot().session.state === "completed" ? "completed" : "host");
+    if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || typeof graph.renderer.startHostedFlat !== "function") throw new Error("hosted_unavailable");
+    if (!host?.app || !host?.camera?.camera) throw new Error("hosted_requires_app_camera");
+    const generation = this.connectedGeneration;
+    const wanted = typeof selection?.collectionId === "string" ? selection : null;
+    const map = !wanted && Array.isArray(selection?.maps) ? selection.maps.find((entry) => typeof entry?.id === "string" && entry.id) ?? null : null;
+    this.stopFrameLoop();
+    graph.renderer.attachHosted(host);
+    this.hostedFlat = { ...host, purpose }; this.hostedAttachSessionGeneration = this.sessionGeneration;
+    try {
+      graph.renderer.startHostedFlat({ onFrame: () => this.runHostedFlatFrame(graph, generation) });
+      if (wanted) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
+      if (map) { await this.importBeatSaverById(map.id); if (this.pendingLibrarySelection) await this.pendingLibrarySelection; }
+      if (!this.hostedFlat || !this.isCurrent(generation, graph)) return;
+      await this.startSession(purpose, { requireDownloaded: true });
+      if (this.isCurrent(generation, graph) && this.sessionStartRequested) this.setMenuOpen(false, { freshSession: true });
+      if (!this.sessionStartRequested) throw new Error(this.lastError?.message ?? "hosted_start_failed");
+    } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); await this.endHostedPlay("host"); } throw error; }
+  }
+
+  /** Flat hosted: one gameplay frame per host update; a finished run ends the hosted play. */
+  runHostedFlatFrame(graph, generation) {
+    if (!this.hostedFlat || this.hostedPlayEnding || !this.isCurrent(generation, graph) || document.hidden) return;
+    if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph); }
+    if (this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } }
+    else this.hostedCompletedAtMs = null;
+  }
+
+  /**
+   * End a hosted run WITHOUT ending the host's XR session (VR menu → results): stops the session
+   * (unless it completed) and parks the gameplay world: hidden in the host scene, kept for the next
+   * song (no teardown, no new application: m5ix.19). Fires aerobeat-xr-change { presenting: false,
+   * hosted: true } (VR) and aerobeat-hosted-play-end { reason, summary }. Also called automatically
+   * ~1.5 s after a hosted song completes (reason "completed") and from the pause panel's "Menu"
+   * (reason "menu"). The element's own canvas is re-attached only when it plays on its own again.
+   * @param {"completed"|"menu"|"host"|"stopped"} [reason]
    */
   async endHostedPlay(reason = "host") {
-    if (!this.hostedVr || this.hostedPlayEnding) return;
+    if ((!this.hostedVr && !this.hostedFlat) || this.hostedPlayEnding) return;
     this.hostedPlayEnding = true;
     try {
       const graph = this.graph;
@@ -2370,21 +2443,38 @@ export class AeroGame extends HTMLElement {
       // detach() in hosted mode finishes the gameplay presentation without ending the host session;
       // its onEnd handler (see enterVr) clears xrPresentation and fires aerobeat-xr-change.
       this.hostedPlayEndReason = reason;
-      if (this.isConnected && this.lifecycle === "connected" && reason !== "completed") await this.stop().catch(() => {});
+      const flat = Boolean(this.hostedFlat);
+      if (this.isConnected && this.lifecycle === "connected" && reason !== "completed" && reason !== "stopped") await this.stop().catch(() => {});
+      // Keep the T-pose for the next song in this host session (playlist advance).
+      const presentation = this.xrPresentation, xrSession = this.hostedVr?.app?.xr?.session ?? null;
+      if (presentation && presentation.playCalibrationId !== null && xrSession) this.hostedVrCalibration = { session: xrSession, body: presentation.body, mode: presentation.mode, seq: presentation.playCalibrationSeq };
+      if (flat) this.stopFrameLoop();
+      this.graph?.renderer.parkHosted?.();
       this.releaseHostedVr();
-      this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary } }));
+      this.dispatchEvent(new CustomEvent("aerobeat-hosted-play-end", { detail: { reason, summary, ...(flat ? { hosted: "flat" } : {}) } }));
     } finally { this.hostedPlayEnding = false; this.hostedPlayEndReason = null; }
   }
 
   /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
   get playcanvas() { return this.graph?.renderer?.playcanvas ?? null; }
 
-  /** Give the renderer back to this element's own canvas after a hosted VR run (see playInHostedVr). */
+  /**
+   * After a hosted run: forget the host. The renderer keeps the parked world in the host scene; this
+   * element's own canvas (a new PlayCanvas application) is attached again only when it renders on its
+   * own (ensureOwnSurface), never at the end of a hosted song (m5ix.19).
+   */
   releaseHostedVr() {
-    if (!this.hostedVr) return;
-    this.hostedVr = null; this.hostedCompletedAtMs = null;
-    if (this.graph && this.lifecycle === "connected") this.attachStableSurfaces();
+    if (!this.hostedVr && !this.hostedFlat) return;
+    this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null;
     this.syncVrButton();
+  }
+
+  /** Re-attach the element's own canvas if the renderer is still parked in a host scene (flat play, standalone VR). */
+  ensureOwnSurface() {
+    const graph = this.graph;
+    if (!graph || this.hostedVr || this.hostedFlat || this.lifecycle !== "connected") return;
+    const hosted = graph.renderer.describe?.().hosted;
+    if (hosted?.parked || hosted?.active) this.attachStableSurfaces();
   }
 
   /** Enter immersive VR for the running Visual Test. Call from a user gesture. */
@@ -2392,7 +2482,12 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph; if (!graph || this.xrPresentation || !(options.play === true ? (options.anySong === true || this.downloadedPlayable()) : this.vrEligible()) || typeof graph.renderer.startXrPresentation !== "function") return;
     const generation = this.connectedGeneration;
     const startMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
+    if (!this.hostedVr) this.ensureOwnSurface();
     const presentation = { generation, body: createXrCalibration(), mode: startMode, calibration: xrModeCalibration(createXrCalibration(), startMode), recentred: false, automaticFeedback: this.testAutomaticFeedbackEnabled, playCalibrationId: null, playCalibrationSeq: 0, tposeSinceMs: null, lostSinceMs: null, pausePressed: false, resumePressed: false, stickPressed: false, recalibrate: false, menuSinceMs: null, exiting: false, fadeInFromMs: options.fadeIn === true ? -1 : null };
+    // Next song in the same hosted session: keep the athlete's T-pose (no new prompt).
+    const kept = this.hostedVr && this.hostedVrCalibration && this.hostedVrCalibration.session === (this.hostedVr.app?.xr?.session ?? null) ? this.hostedVrCalibration : null;
+    if (kept) { presentation.body = kept.body; presentation.mode = kept.mode; presentation.calibration = xrModeCalibration(kept.body, kept.mode); presentation.recentred = true; presentation.playCalibrationSeq = kept.seq; presentation.keptCalibration = true; }
+    else this.hostedVrCalibration = null;
     this.xrHudKey = "";
     this.xrPresentation = presentation;
     // Controllers score for real in VR: automatic feedback off (restored on exit).
@@ -2413,8 +2508,9 @@ export class AeroGame extends HTMLElement {
           if (this.isCurrent(generation, graph)) this.renderEquipmentConfigControls(false);
           const running = this.frameTimer !== 0;
           this.frameTimer = 0;
-          if (this.hostedVr && !this.hostedPlayEnding) setTimeout(() => this.releaseHostedVr(), 0);
-          if (this.isCurrent(generation, graph) && running && !document.hidden) this.startFrameLoop();
+          // The host session ended (Exit VR) during a hosted run: park the world; a new session asks for a new T-pose.
+          if (this.hostedVr && !this.hostedPlayEnding) { this.hostedVrCalibration = null; setTimeout(() => { if (this.hostedVr) { this.graph?.renderer.parkHosted?.(); this.releaseHostedVr(); } }, 0); }
+          if (this.isCurrent(generation, graph) && running && !document.hidden && !this.hostedVr) this.startFrameLoop();
           this.measureContainer(); this.syncVrButton();
         }
       });
@@ -2426,6 +2522,76 @@ export class AeroGame extends HTMLElement {
   }
 
   exitVr() { return typeof this.graph?.renderer.endXrPresentation === "function" ? this.graph.renderer.endXrPresentation() : Promise.resolve(); }
+
+  /**
+   * Capture Data (Bead m5ix.17): record a VR run (camera-free VR Play, or a Visual Test started while
+   * in VR) so it can be re-judged offline (scripts/replay-vr-capture.mjs). Starts right before requestStart.
+   */
+  beginXrCapture(graph, purpose, xrInput) {
+    this.finishXrCapture();
+    this.lastXrCapture = null;
+    if (!xrInput && !(purpose === "visual_test" && this.xrPresentation)) return;
+    // Opted-out athletes are not recorded (signed out: recorded for Download Data only, never uploaded).
+    if (this.captureSink.settings.optedOut) return;
+    try {
+      const content = graph.content.getSnapshot(), variant = content.selectedVariant, lineage = content.lineage ?? null, session = graph.gameplay.getSnapshot().session;
+      const recorder = createXrCaptureRecorder({ coordinator: graph.gameplay, onTerminal: () => { if (this.xrCapture === recorder) this.finishXrCapture(); }, header: {
+        build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp },
+        map: { packageId: content.packageId ?? null, songName: content.song?.songName ?? content.song?.name ?? null, beatSaverMapId: lineage?.sourceId ?? null, beatSaverVersionHash: lineage?.sourceVersionHash ?? null, difficulty: lineage?.difficulty ?? variant?.difficulty ?? null, characteristic: variant?.characteristic ?? null, variantId: variant?.variantId ?? null, chartId: variant?.chartId ?? null, rulesetId: variant?.rulesetId ?? null, mode: variant?.mode ?? null },
+        purpose, inputKind: xrInput ? "xr" : "camera",
+        coordinator: { sessionId: session.sessionId, instanceId: this.instanceId },
+        settings: { setup: this.activeSessionSetup ?? null, equipmentIdentity: this.equipmentConfigIdentity ?? null, hosted: Boolean(this.hostedVr) }
+      } });
+      this.xrCapture = recorder; this.xrCaptureSessionGeneration = this.sessionGeneration;
+    } catch (error) { this.xrCapture = null; console.warn("Capture Data:", error instanceof Error ? error.message : String(error)); }
+  }
+
+  /** Stop recording. A finished Play run with judgements is queued for idle upload (signed in, not opted out). */
+  finishXrCapture() {
+    const recorder = this.xrCapture; if (!recorder) return;
+    recorder.finish(); this.lastXrCapture = recorder; this.xrCapture = null;
+    const meta = recorder.describe();
+    if (meta.purpose !== "play" || meta.summary.judgements === 0) return;
+    this.captureSink.enqueueWhenIdle(async () => ({ blob: await recorder.toBlob(), meta: { ...meta, input: "vr" } }));
+  }
+
+  /** A finished webcam Play run: its movement recording (Download Data format) is queued for idle upload. */
+  queueWebcamCapture(graph) {
+    const recorder = this.playMovementRecorder; if (!recorder || !this.captureSink?.eligible) return;
+    const capture = buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: graph.gameplay.getSnapshot(), content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() });
+    if (capture.summary.totalJudgements === 0) return;
+    const variant = graph.content.getSnapshot().selectedVariant, startedAt = this.playMovementStartedAtMs ?? null;
+    const meta = { capturedAt: capture.capturedAt, purpose: "play", input: "webcam", map: { packageId: capture.song.id, songName: capture.song.name, beatSaverMapId: capture.song.sourceId, beatSaverVersionHash: capture.song.sourceVersionHash, difficulty: capture.song.difficulty, variantId: capture.song.variantId, chartId: capture.song.chartId, rulesetId: capture.song.rulesetId, mode: variant?.mode ?? null }, summary: capture.summary, durationSec: startedAt === null ? null : Math.max(0, (performance.now() - startedAt) / 1000) };
+    // Copy the export into memory: the recorder's temporary files go when the next run starts.
+    this.captureSink.enqueueWhenIdle(async () => { const { file } = await recorder.exportFile(capture); return { blob: new Blob([await file.arrayBuffer()], { type: "application/gzip" }), meta }; });
+  }
+
+  /** True while a run is in motion: capture uploads and serialization wait. */
+  captureBusy() { const session = this.graph?.gameplay.getSnapshot().session; return Boolean(this.sessionStartRequested && session && ["playing", "countdown", "calibrating"].includes(session.state)); }
+
+  /**
+   * Capture Data account hook for sign-in: `game.setCaptureAccount({ apiBase, getAccessToken })` after
+   * sign-in (null after sign-out). Reads GET /v1/me (capture: true|false) and resends queued uploads.
+   * @param {{apiBase:string,getAccessToken:()=>Promise<string|null>|string|null}|null} account
+   */
+  setCaptureAccount(account) { return this.captureSink.setAccount(account); }
+
+  /** Account-settings toggle: `{ optedOut, setOptedOut(bool) }` (persists locally; PUT /v1/me/prefs when signed in). */
+  get captureSettings() { return this.captureSink.settings; }
+
+  /** The current (or last finished) VR capture as a gzip Blob, or null. */
+  async xrCaptureBlob() { const recorder = this.xrCapture ?? this.lastXrCapture ?? null; return recorder ? recorder.toBlob() : null; }
+
+  /** Download the current (or last finished) VR capture as a file. */
+  async downloadXrCapture() {
+    const recorder = this.xrCapture ?? this.lastXrCapture ?? null; if (!recorder) return false;
+    const blob = await recorder.toBlob(), meta = recorder.describe();
+    const name = `aerobeat-vr-capture-${String(meta.map?.beatSaverMapId ?? meta.map?.packageId ?? "song").replace(/[^a-z0-9_-]+/giu, "_").slice(0, 40)}-${String(meta.map?.difficulty ?? "").replace(/[^a-z0-9_-]+/giu, "_")}-${meta.capturedAt.replace(/[:.]/gu, "-")}.abxc.gz`;
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = name; link.rel = "noopener";
+    (this.shadowRoot ?? document.body).appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+  }
 
   /**
    * Visual Test production frame from live controller grips (slice 2): the same
@@ -2441,7 +2607,9 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frame = xrEquipmentFrame({ mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity });
+    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frame = xrEquipmentFrame(frameOptions);
+    this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
     this.visualTestEvidenceTimestampMs = timestampMs; this.visualTestEvidenceFrameSequence += 1;
     this.xrEquipment = { frame, renderPoses: xrRenderEquipmentPoses(frame) };
@@ -2472,7 +2640,7 @@ export class AeroGame extends HTMLElement {
     const frameMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
     if (frameMode !== presentation.mode) { presentation.mode = frameMode; presentation.calibration = xrModeCalibration(presentation.body, frameMode); graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     this.pollXrButtons(graph, presentation);
-    if (this.hostedVr && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } } else this.hostedCompletedAtMs = null;
+    if (this.hostedVr && !this.hostedPlayEnding && this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } } else this.hostedCompletedAtMs = null;
     // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
     if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
       const now = performance.now(); if (presentation.fadeInFromMs < 0) presentation.fadeInFromMs = now;
@@ -2484,8 +2652,9 @@ export class AeroGame extends HTMLElement {
 
   /** Controllers first, tracked hands where no controller is held (slice 5). */
   xrInputPoses(graph) {
-    const merged = xrMergeHandInput(graph.renderer.getXrGripPoses(), typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null);
-    this.xrHandSources = merged.sources;
+    const grips = graph.renderer.getXrGripPoses(), hands = typeof graph.renderer.getXrHandPoses === "function" ? graph.renderer.getXrHandPoses() : null;
+    const merged = xrMergeHandInput(grips, hands);
+    this.xrHandSources = merged.sources; this.xrRawInput = { grips, hands };
     return { left: merged.left, right: merged.right };
   }
 
@@ -2535,13 +2704,20 @@ export class AeroGame extends HTMLElement {
    * T-pose is held for a second the run stays calibrating; controller loss for
    * longer than 300 ms pauses it for a fresh T-pose, like webcam tracking loss.
    */
-  xrPlayFrame(graph, session, frameNow) {
+  xrPlayFrame(graph, session, frameNow, audioClock = null) {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
     if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
     const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
     if (presentation.recalibrate) { presentation.recalibrate = false; if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
+    // Next song in the same hosted session (m5ix.20): the previous song's T-pose is the calibration.
+    if (presentation.playCalibrationId === null && presentation.keptCalibration) {
+      presentation.keptCalibration = false; presentation.mode = mode; presentation.calibration = xrModeCalibration(presentation.body, mode); presentation.playCalibrationSeq += 1; presentation.tposeSinceMs = null; presentation.lostSinceMs = null;
+      presentation.playCalibrationId = `xr-play-calibration:${this.sessionGeneration}:${presentation.playCalibrationSeq}`;
+      console.info(`[aerobeat] VR T-pose calibration kept from the previous song: shoulders ${presentation.body.shoulderHeightM.toFixed(2)} m, arm span ${presentation.body.armSpanM.toFixed(2)} m; ${mode}`);
+      graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
+    }
     if (presentation.playCalibrationId === null) {
       const tposeBody = xrTposeCalibration(grips, head), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
       if (!tpose) presentation.tposeSinceMs = null;
@@ -2554,7 +2730,9 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frame = xrEquipmentFrame({ mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity });
+    const frameOptions = { mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frame = xrEquipmentFrame(frameOptions);
+    this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
       this.xrEquipment = frame ? { frame, renderPoses: xrRenderEquipmentPoses(frame), scored: false } : null;
       return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: null, readiness: "calibration_required" }), tracking: Object.freeze({ gameplayPaused: false, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) };
@@ -4179,6 +4357,15 @@ export class AeroGame extends HTMLElement {
    * Called every frame, so it only touches the DOM when the displayed state changes. */
   syncAbDownloadButton(gameplay) {
     const button = this.shadowRoot?.querySelector("[data-role='download-data']"); if (!(button instanceof HTMLButtonElement)) return;
+    const xrCapture = this.xrCaptureForDownload(gameplay);
+    if (xrCapture) {
+      // Capture Data (m5ix.17): a VR run downloads its motion capture, also from the pause panel.
+      const count = gameplay.judgements.length, key = `xr|${count}|${Boolean(this.abDownloadPending)}`;
+      if (this.abDownloadButtonKey === key) return; this.abDownloadButtonKey = key;
+      button.textContent = `Download Data (${count} notes)`; button.disabled = Boolean(this.abDownloadPending);
+      button.title = "Download this VR run's motion capture (head, controllers, hands, judgements) for offline replay";
+      return;
+    }
     const state = abCaptureReadiness(gameplay), recording = this.playMovementRecorder?.getStatus();
     const key = `${state.ready}|${state.count}|${state.reason}|${Boolean(this.abDownloadPending)}|${recording?.status}|${recording?.reason}`;
     if (this.abDownloadButtonKey === key) return; this.abDownloadButtonKey = key;
@@ -4187,9 +4374,15 @@ export class AeroGame extends HTMLElement {
     button.disabled = !state.ready || Boolean(this.abDownloadPending);
     button.title = this.abDownloadPending ? "Preparing local recording download" : recording?.status === "capture_error" ? `Movement recording failed (${recording.reason}); judgement report is still available` : state.ready ? "Download the judgement record and local movement for this run" : `No data to download yet: ${state.reason}`;
   }
+  /** The VR capture of the current run when it has judgements and is not in motion, else null. */
+  xrCaptureForDownload(gameplay) {
+    const recorder = this.xrCapture ?? this.lastXrCapture ?? null, state = gameplay?.session?.state;
+    return recorder && this.xrCaptureSessionGeneration === this.sessionGeneration && gameplay.judgements.length > 0 && state !== "playing" && state !== "countdown" ? recorder : null;
+  }
   /** Capture the finished run and download it as JSON. Reads snapshots only. */
   async downloadAbJudgementCapture() {
     const graph = this.graph; if (!graph || this.abDownloadPending) return;
+    if (this.xrCaptureForDownload(graph.gameplay.getSnapshot())) { this.abDownloadPending = true; this.abDownloadButtonKey = ""; try { await this.downloadXrCapture(); } finally { this.abDownloadPending = false; this.abDownloadButtonKey = ""; } return; }
     const generation = this.sessionGeneration, gameplay = graph.gameplay.getSnapshot();
     const recorder = gameplay.session.purpose === "play" && this.playMovementRecordingSessionGeneration === generation ? this.playMovementRecorder : null;
     const capture = buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay, content: graph.content.getSnapshot(), colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() });
