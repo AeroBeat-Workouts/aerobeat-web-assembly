@@ -105,7 +105,7 @@ export function canStartSms(state) {
 
 /** Consent and code entry use the same in-world targets in flat, hand and VR input.
  * @param {{kit: any}} a @param {Record<string, any>} state
- * @param {{key: (key: string) => void, toggle: () => void, submit: () => void, change: () => void, cancel: () => void, stop: () => void}} actions
+ * @param {{key: (key: string) => void, toggle: () => void, submit: () => void, change: () => void, cancel: () => void, stop: () => void, terms: () => void, privacy: () => void}} actions
  */
 export function smsScreen({ kit }, state, actions) {
   const code = state.step === "code", enabled = state.step === "enabled";
@@ -123,13 +123,17 @@ export function smsScreen({ kit }, state, actions) {
         T(g, code ? "6-digit code" : "US mobile number (digits, with optional +1)", 30, 34, { size: 21, weight: 400 });
         T(g, (code ? state.code : state.phone) || (code ? "_ _ _ _ _ _" : "Enter number"), 30, 84, { size: 34 });
       } }));
-    if (!code) parts.push(kit.add({ kind: "panel", name: "sms-consent", x: 800, y: 385, w: 1080, h: 190, disabled: state.saving, onSelect: actions.toggle,
+    // Keep legal controls outside the checkbox's hit area, below the unchanged consent copy.
+    if (!code) {
+      parts.push(kit.add({ kind: "panel", name: "sms-consent", x: 800, y: 355, w: 1080, h: 130, disabled: state.saving, onSelect: actions.toggle,
       draw: (/** @type {CanvasRenderingContext2D} */ g) => {
         g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(24, 30, 34, 34);
         if (state.checked) { g.beginPath(); g.moveTo(30, 46); g.lineTo(39, 56); g.lineTo(53, 36); g.stroke(); }
         wrapLines(g, state.consentText, 950, { size: 24 }).forEach((line, i) => T(g, line, 80, 38 + i * 31, { size: 24, weight: 400 }));
       } }));
-    else parts.push(kit.add({ kind: "plate", x: 800, y: 350, w: 1100, h: 100, draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+      parts.push(kit.add({ kind: "pill", name: "sms-terms", label: "Terms ↗", x: 650, y: 455, w: 220, h: 44, size: 22, onSelect: actions.terms }));
+      parts.push(kit.add({ kind: "pill", name: "sms-privacy", label: "Privacy Policy ↗", x: 940, y: 455, w: 300, h: 44, size: 22, onSelect: actions.privacy }));
+    } else parts.push(kit.add({ kind: "plate", x: 800, y: 350, w: 1100, h: 100, draw: (/** @type {CanvasRenderingContext2D} */ g) => {
       const text = state.sent === true ? "A code was sent. Enter the 6-digit code." : "Texts aren't being sent yet. No text was sent.";
       T(g, text, 24, 35, { size: 26 });
       T(g, state.sent === true ? "Use Change phone to start again." : "Your request is pending; delivery awaits registration.", 24, 78, { size: 22, weight: 400 });

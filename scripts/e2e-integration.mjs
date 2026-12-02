@@ -1165,6 +1165,16 @@ async function smsConsent(J) {
   J.page.on('request', smsRequest);
   try {
     await settle(J, 2000); await shot(J, 'sms-consent-unchecked');
+    for (const [key, target] of [['sms-terms', 'https://www.aerobeat-workouts.com/legal/terms/'], ['sms-privacy', 'https://www.aerobeat-workouts.com/legal/privacy/']]) {
+      const opened = J.context.waitForEvent('page', { timeout: 15000 });
+      await pressKit(J, key);
+      const popup = await opened;
+      try {
+        await popup.waitForURL(target, { waitUntil: 'domcontentloaded', timeout: 15000 });
+        must(`${J.j} 3 legal ${key} opens its actual policy page`, popup.url() === target);
+      } finally { await popup.close(); await J.page.bringToFront(); }
+    }
+    must(`${J.j} 3 legal links do not consent or submit`, await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.sms; return s.open && s.step === 'consent' && s.checked === false && s.phone === ''; }) && starts === 0 && confirms === 0);
     must(`${J.j} 3a Send disabled before phone and consent`, await sendDisabled() === true);
     await pressKit(J, 'sms-send');
     must(`${J.j} 3b unchecked Send does not call start`, starts === 0);

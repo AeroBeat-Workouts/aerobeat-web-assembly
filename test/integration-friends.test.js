@@ -80,7 +80,7 @@ test("SMS consent is explicit, phone and browser time zone are required", () => 
 test("SMS kit screens expose real consent, separate code input and no false sent claim", () => {
   const kit = { add: (spec) => spec };
   const noop = () => {};
-  const actions = { key: noop, toggle: noop, submit: noop, change: noop, cancel: noop, stop: noop };
+  const actions = { key: noop, toggle: noop, submit: noop, change: noop, cancel: noop, stop: noop, terms: noop, privacy: noop };
   const state = { step: "consent", phone: "4155552671", code: "", available: true, checked: false, tz: "Etc/UTC", consentText: "Exact live consent. Up to 3 msgs/week. STOP HELP.", sent: false, saving: false };
   let parts = smsScreen({ kit }, state, actions);
   assert.equal(parts.find((p) => p.name === "sms-send").disabled, true);
@@ -102,6 +102,37 @@ test("SMS kit screens expose real consent, separate code input and no false sent
   assert.ok(!text.some((s) => s.includes("A code was sent")));
   for (const digit of "0123456789") assert.ok(parts.some((p) => p.name === "sms-key-" + digit));
   assert.ok(parts.some((p) => p.name === "sms-change-phone"));
+});
+
+test("SMS legal controls open exact external pages without changing consent or sending", () => {
+  const opened = [];
+  const state = { step: "consent", phone: "4155552671", code: "", checked: false, available: true, tz: "Etc/UTC", consentText: "Exact backend consent", saving: false };
+  let parts;
+  const appSource = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const showSource = appSource.slice(appSource.indexOf("function showSms()"), appSource.indexOf("function closeSms()"));
+  vm.runInNewContext(`${showSource}\nshowSms();`, {
+    sms: state, overlays: null, kitHost: { show: (build) => { parts = build({ kit: { add: (p) => p } }); } },
+    smsScreen, smsKey: () => assert.fail("legal link edited phone/code"),
+    window: { open: (...args) => opened.push(args) },
+    submitSms: () => assert.fail("legal link submitted SMS"), stopSms: () => assert.fail("legal link stopped SMS"),
+  });
+  const consent = parts.find((p) => p.name === "sms-consent");
+  for (const [name, label] of [["sms-terms", "Terms ↗"], ["sms-privacy", "Privacy Policy ↗"]]) {
+    const link = parts.find((p) => p.name === name);
+    assert.equal(link.label, label);
+    assert.ok(link.y - link.h / 2 > consent.y + consent.h / 2, "legal hit area must not overlap checkbox");
+    link.onSelect();
+    assert.equal(state.checked, false);
+    assert.equal(state.phone, "4155552671");
+    assert.equal(state.code, "");
+    assert.equal(state.step, "consent");
+    assert.equal(state.saving, false);
+  }
+  assert.deepEqual(opened, [
+    ["https://www.aerobeat-workouts.com/legal/terms/", "_blank", "noopener,noreferrer"],
+    ["https://www.aerobeat-workouts.com/legal/privacy/", "_blank", "noopener,noreferrer"],
+  ]);
+  assert.equal(parts.find((p) => p.name === "sms-send").disabled, true);
 });
 
 test("age and handle steps", () => {
