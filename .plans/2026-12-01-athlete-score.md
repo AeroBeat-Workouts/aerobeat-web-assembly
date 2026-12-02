@@ -2,6 +2,19 @@
 
 Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
 
+## Approved follow-on: premium fixed difficulty — 0.1.3
+
+Coordinator approval relayed by backend Lead 2026-12-02 15:28 ET. **Planning only until the 0.1.2 freeze is explicitly cleared. Do not change its freeze branch.** This amendment supersedes the original no-difficulty-choice rule only for premium playlist Options. Guests/free athletes remain Automatic; no in-play difficulty selector is introduced.
+
+- Shared stored option and play-event field: `difficulty: {mode:'automatic'} | {mode:'fixed', level:'Easy'|'Normal'|'Hard'|'Expert'|'ExpertPlus'}`. Missing field means Automatic for old clients. Workout mode remains independently Flow/Boxing.
+- Backend Lead owns authoritative tier validation at playlist-option writes and activity submission. Fixed requests from free accounts fail explicitly; effective downgraded options resolve to Automatic before play. Final server API contract must be confirmed before client implementation.
+- Menu/integration owner exposes premium playlist Options and hands the effective setting to the game. Existing `forcedDifficultyPackageId` remains a test hook, never a premium-entitlement mechanism.
+- Athlete-score client slice: resolve requested fixed chart for song start, disable live chart switching, mark the result/event as fixed. Keep normal workout duration, completion, score and Boxing punches. Fixed runs count workouts, minutes, activity and streaks but must not update any adaptive rating, doubt, rated-section count or adaptive blend-playtime weight; mirror this rule in local and server storage. No local guest/account rating mutation before the server returns.
+- Next execution point after freeze clearance: claim a bounded follow-on Bead, confirm API contract and source ownership with backend/integration Leads, then implement in an isolated main-based worktree. No implementation worker started for this amendment yet.
+- Required checks: unchanged Automatic step-up/down; premium fixed chart remains fixed through strong/weak play; local and server rating/doubt/blend unchanged; one normal activity record; free/guest fixed denied or unavailable; downgraded account starts Automatic; docs and affected public-build checks updated.
+
+Latest delivery checkpoint: webcam E2E `0b4cc68` local static 17/17; dev overlay `1a4b86a`, review rebuild `772f158`, candidates `336b302` (local 25/25; integration Lead public auth enable/clear on `b058771`, not public panel proof). HUD proposal r3 `9ffa5c6` has 96 local checks and 36 candidates, now folder-only published; Calibrate/Recenter remain demo notes. Older worker details below are historical; those workers have completed.
+
 ## RESUME — 2026-12-02 12:00 ET
 
 This section supersedes older status prose below. Remain a bounded athlete-score Task Lead, not a Coordinator. Owning repo: `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly`. Current Lead session: `session-dda2cd23-21bd-417f-9011-c0a31f515d82`.
