@@ -14,7 +14,7 @@
 // Guests keep their four ratings in sessionStorage; signed-in rating storage (slice 4) replaces the
 // store through AeroGame.setAthleteRatingStore().
 
-import { athleteRatingKeys, athleteScore, blendScore, createDifficultyController, findChartSeam, newRating } from "@aerobeat/web-gameplay";
+import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDifficultyController, findChartSeam, newRating } from "@aerobeat/web-gameplay";
 
 /** Chart stars of each BeatSaver difficulty (bsgen: Easy 2 .. ExpertPlus 6). */
 export const difficultyLevels = Object.freeze({ Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 });
@@ -236,7 +236,9 @@ export function createAdaptiveSongRun(plan, deps) {
     if (!sibling) { log.push(`bar ${boundary.bar}: ${wanted.difficultyId} not loaded`); return; }
     const leadMs = Math.max(1, deps.visibleLeadMs());
     const content = deps.content.getSnapshot();
-    const seam = findChartSeam({ oldEvents: content.resolvedEvents, newEvents: sibling.resolvedEvents, timing: deps.timing, boundaryBeat: boundary.beat, mode: modeAtStart, notBeforeMs: nowMs + leadMs + adaptiveSwitchMarginMs });
+    // 0.1.1 (m5ix.25): the VR chart (and its VR siblings) keeps its 200 ms floor across the seam.
+    const vrChart = content.selectedVariant?.rulesetId === "boxing_collider_vr_v1";
+    const seam = findChartSeam({ oldEvents: content.resolvedEvents, newEvents: sibling.resolvedEvents, timing: deps.timing, boundaryBeat: boundary.beat, mode: modeAtStart, ...(vrChart ? { gapMs: chartSeamRules.boxingVrGapMs } : {}), notBeforeMs: nowMs + leadMs + adaptiveSwitchMarginMs });
     if (!seam) { log.push(`bar ${boundary.bar}: switch to ${wanted.difficultyId} delayed, no seam in 8 beats after the lead time`); return; }
     const from = served;
     swapping = true; nextSwitch = { to: wanted.difficultyId, switchAtMs: seam.switchAtMs };

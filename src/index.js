@@ -40,6 +40,7 @@ import {
   firstUseBoxingRecipeId,
   flowGameplayRulesetIds,
   preferredBoxingColliderVariant,
+  isBoxingColliderRulesetId,
   gameplayRulesetIds,
   readBoxingRecipeIntent,
   readGameplayRulesetIntent,
@@ -73,6 +74,7 @@ import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput 
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
 import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
+import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -83,8 +85,6 @@ const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
 const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.internal-render-projection");
 const INTERNAL_CONTENT_TIMING_MAPPER = Symbol.for("aerobeat.web-content.internal-timing-mapper");
-const INTERNAL_CONTENT_EFFECTIVE_PALETTE = Symbol.for("aerobeat.web-content.internal-effective-palette");
-const INTERNAL_RENDERER_EFFECTIVE_PALETTE = Symbol.for("aerobeat.web-renderer.internal-effective-palette");
 const AERO_BACKGROUND_PROJECTION = Object.freeze({ kind: "linear-gradient", colors: Object.freeze(["#071426", "#153b5d"]), angleDeg: 180 });
 const CAMERA_BACKGROUND_PROJECTION = Object.freeze({ kind: "solid", colors: Object.freeze(["#00000000"]), angleDeg: 180 });
 const PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play" });
@@ -185,6 +185,8 @@ export class AeroGame extends HTMLElement {
     this.lifecycle = "disconnected";
     this.eventSequence = 0;
     this.configuration = Object.freeze({});
+    /** Active theme kit gameplay colours + VR floor; kept across reconnects, applied to every new renderer. */
+    this.themeKitSettings = themeKitGameplay(null);
     this.activeAbort = new AbortController();
     this.resizeObserver = null;
     this.unsubscribe = [];
@@ -262,6 +264,8 @@ export class AeroGame extends HTMLElement {
     this.adaptiveContentDirty = false;
     /** @type {ReturnType<typeof planAdaptiveSong> | null} */
     this.adaptivePrepared = null;
+    /** Test hook for review runners (never in the UI): a library packageId that Play uses as-is, without adaptive difficulty. @type {string|null} */
+    this.forcedDifficultyPackageId = null;
     /** @type {string | null} */
     this.adaptiveNote = null;
     /** @type {{postPlay:(event: Readonly<Record<string, unknown>>)=>Promise<unknown>} | null} */
@@ -469,6 +473,7 @@ export class AeroGame extends HTMLElement {
       const graph = this.graph; const generation = this.connectedGeneration;
       if (typeof graph.renderer.setDebugCameraAuthoringInputEnabled === "function") graph.renderer.setDebugCameraAuthoringInputEnabled(true);
       if (typeof graph.renderer.setTestPresentationConfig === "function") graph.renderer.setTestPresentationConfig(this.testPresentationConfig);
+      applyThemeKitGameplay(graph.renderer, this.themeKitSettings);
       this.applyGameSetup(graph,this.desiredGameSetup);
        this.syncKneeCalibrationRequirement(graph);
       graph.audio.setMix(getAudioMixSnapshot());
@@ -508,6 +513,8 @@ export class AeroGame extends HTMLElement {
     this.configuration = safeData(options, 0, 64);
     const theme = dataValue(this.configuration, "theme");
     if (theme !== undefined) this.setTheme(theme);
+    const themeKit = dataValue(this.configuration, "themeKit");
+    if (themeKit !== undefined) this.setThemeKit(themeKit);
     this.publish("capabilities_changed");
     return this.getSnapshot();
   }
@@ -627,8 +634,8 @@ export class AeroGame extends HTMLElement {
         if (contentPlayable) {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
-            const preferred = !this.recordedTestPrepared && (selected.rulesetId === gameplayRulesetIds.boxingCollider || selected.rulesetId === gameplayRulesetIds.boxingColliderKnee)
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled) ?? selected // VR controllers cannot strike knee targets
+            const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
@@ -1222,11 +1229,11 @@ export class AeroGame extends HTMLElement {
         this.renderPresenters();
         return this.getSnapshot();
       }
-      const target = rulesetId === gameplayRulesetIds.boxingCollider || rulesetId === gameplayRulesetIds.boxingColliderKnee
+      const target = isBoxingColliderRulesetId(rulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : exactGameplayVariant(content.variants, rulesetId, recipeId);
       if (!target?.variantId) {
-        if (rulesetId === gameplayRulesetIds.boxingCollider || rulesetId === gameplayRulesetIds.boxingColliderKnee) {
+        if (isBoxingColliderRulesetId(rulesetId)) {
           // 0.0.54 W2-E: the selected package predates Boxing collider authoring
           // (no boxing_collider_v1 variant exists in it). Surface the bounded
           // reimport reason through the same lastError/info-action UX path the
@@ -1506,6 +1513,22 @@ export class AeroGame extends HTMLElement {
     this.publish("capabilities_changed");
     return this.getSnapshot();
   }
+
+  /**
+   * Use a theme kit (aerobeat/theme_kit v1 manifest, e.g. a theme's theme.json) for gameplay
+   * colours and the VR floor; null restores frutiger-aero. Only `gameplay` and `floor` are read
+   * and validated: an invalid kit throws TypeError and changes nothing. Works before connection.
+   * @param {unknown} kit
+   */
+  setThemeKit(kit) {
+    const settings = themeKitGameplay(kit);
+    this.themeKitSettings = settings;
+    if (this.graph) applyThemeKitGameplay(this.graph.renderer, settings);
+    return settings.id;
+  }
+
+  /** Id of the active theme kit ("frutiger-aero" by default). */
+  get themeKitId() { return this.themeKitSettings.id; }
 
   async enterFullscreen() {
     this.assertConnected();
@@ -1830,7 +1853,7 @@ export class AeroGame extends HTMLElement {
   selectedScoringClockMinimum(content, setup) {
     const variant = content.selectedVariant;
     if (content.state !== "ready" || !variant || !Array.isArray(content.resolvedEvents)) return undefined;
-    const settings = variant.rulesetId === gameplayRulesetIds.flow ? gameplayFlowColliderSettings(setup) : [gameplayRulesetIds.boxingCollider,gameplayRulesetIds.boxingColliderKnee].includes(variant.rulesetId) ? gameplayBoxingColliderSettings(setup) : null;
+    const settings = variant.rulesetId === gameplayRulesetIds.flow ? gameplayFlowColliderSettings(setup) : isBoxingColliderRulesetId(variant.rulesetId) ? gameplayBoxingColliderSettings(setup) : null;
     return settings ? scoringClockMinimumDurationSeconds(content.resolvedEvents, variant, settings) : undefined;
   }
 
@@ -1896,7 +1919,7 @@ export class AeroGame extends HTMLElement {
     if (futureOnly && this.activeSessionSetup) this.extendSelectedScoringClock(this.activeSessionSetup);
     this.extendSelectedScoringClock(setup);
     if (futureOnly && setup !== this.desiredGameSetup) this.extendSelectedScoringClock(this.desiredGameSetup);
-    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && [gameplayRulesetIds.boxingCollider,gameplayRulesetIds.boxingColliderKnee].includes(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}), ...(!futureOnly && content.selectedVariant.rulesetId === gameplayRulesetIds.boxingColliderKnee ? { kneeColliderSettings: gameplayKneeColliderSettings(setup) } : {}) };
+    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && isBoxingColliderRulesetId(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}), ...(!futureOnly && content.selectedVariant.rulesetId === gameplayRulesetIds.boxingColliderKnee ? { kneeColliderSettings: gameplayKneeColliderSettings(setup) } : {}) };
     if (futureOnly) this.graph.gameplay.applyFutureContent(configuration);
     else {
       // A new package cannot inherit the outgoing song's active Test transport.
@@ -1923,11 +1946,8 @@ export class AeroGame extends HTMLElement {
   }
 
   applyContentVisualTruth(snapshot=this.graph?.content.getSnapshot()) {
-    if(!this.graph)return;const graph=this.graph,renderer=/** @type {Record<PropertyKey,unknown>} */(graph.renderer),setPalette=renderer[INTERNAL_RENDERER_EFFECTIVE_PALETTE];
-    if(snapshot?.state!=="ready"){if(typeof setPalette==="function")setPalette.call(graph.renderer,null,null);return;}
-    if(snapshot.theme)graph.renderer.setTheme(snapshot.theme);
-    const paletteAccessor=/** @type {Record<PropertyKey,unknown>} */(graph.content)[INTERNAL_CONTENT_EFFECTIVE_PALETTE],palette=typeof paletteAccessor==="function"?paletteAccessor.call(graph.content,snapshot.generation):null;
-    if(typeof setPalette==="function")setPalette.call(graph.renderer,typeof palette?.left==="string"?palette.left:null,typeof palette?.right==="string"?palette.right:null);
+    if(!this.graph||snapshot?.state!=="ready")return;
+    if(snapshot.theme)this.graph.renderer.setTheme(snapshot.theme);
   }
 
   applyActiveVisualProfile() {
@@ -2382,16 +2402,68 @@ export class AeroGame extends HTMLElement {
       await this.enterVr({ play: true, anySong: wanted !== null || map !== null || Boolean(pendingSelection), fadeIn: !this.hostedVr && (wanted !== null || map !== null) });
       // A tap while the library selection was still settling: VR started in the gesture; wait for the song.
       if (pendingSelection && this.xrPresentation && this.isCurrent(generation, graph)) { this.xrLoadingLabel = "Selecting song"; try { await pendingSelection.catch(() => null); } finally { this.xrLoadingLabel = null; } }
-      if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
+      let target = null;
+      if (wanted && this.xrPresentation && this.isCurrent(generation, graph)) { target = wanted; await this.requestLibrarySelection(wanted.collectionId, wanted.packageId); }
       if (map && this.xrPresentation && this.isCurrent(generation, graph)) {
         this.xrLoadingLabel = String(map.name ?? map.id).slice(0, 48);
-        try { await this.importBeatSaverById(map.id); if (this.pendingLibrarySelection) await this.pendingLibrarySelection; }
+        try { target = importedSelectionTarget(await this.importBeatSaverById(map.id)); }
         finally { this.xrLoadingLabel = null; }
       }
       if (!this.xrPresentation || !this.isCurrent(generation, graph)) return;
-      await this.startSession("play", { requireDownloaded: true, input: "xr" });
+      await this.startWhenPlayable("play", { input: "xr" }, generation, graph, target, () => Boolean(this.xrPresentation));
       if (this.isCurrent(generation, graph) && this.sessionStartRequested && this.activeSessionAction === "start") this.setMenuOpen(false, { freshSession: true });
     } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); if (this.hostedVr) { this.hostedPlayEnding = true; try { graph.renderer.parkHosted?.(); } finally { this.hostedPlayEnding = false; } this.releaseHostedVr(); } else await this.exitVr(); } }
+  }
+
+  /**
+   * Wait until the library selection has settled and the selected song is playable (m5ix.24). An import
+   * or a library selection settles asynchronously: the import's own selection, the boot library refresh,
+   * or the adaptive start chart can still be switching packages. Waits for the pending selection and every
+   * queued content intent; when nothing is pending and the selection is not playable (a superseded switch
+   * left the library and the loaded song out of step), selects `target` (or the current selection) again.
+   * Bounded by `deadline` (performance.now() ms). Resolves false when the game is no longer current or no
+   * song is selected at all (startSession then reports "Download Music first.").
+   * @param {number} generation @param {AeroGame["graph"]} graph @param {{collectionId:string,packageId?:string}|null} target @param {number} deadline @param {() => boolean} active
+   */
+  async settlePlayableSelection(generation, graph, target, deadline, active) {
+    const live = () => this.isCurrent(generation, graph) && active();
+    for (let reselected = 0; ;) {
+      const remaining = () => Math.max(0, deadline - performance.now());
+      const pending = this.pendingLibrarySelection;
+      let timer = 0;
+      try { await Promise.race([Promise.all([pending ? pending.catch(() => null) : null, this.lifecycleIntentTail]), new Promise((resolve) => { timer = setTimeout(resolve, remaining()); })]); }
+      finally { clearTimeout(timer); }
+      if (!live()) return false;
+      if (this.downloadedPlayable()) return true;
+      if (performance.now() >= deadline) throw new Error(`hosted_song_not_ready: the song did not become playable within ${Math.round(HOSTED_SELECTION_SETTLE_MS / 1000)} s`);
+      if (this.pendingLibrarySelection) continue;
+      const view = this.libraryView, wantedId = target?.collectionId ?? view.selectedCollectionId;
+      const collection = view.collections.find((entry) => entry.collectionId === wantedId) ?? null;
+      const packageId = target?.packageId && collection?.difficulties.some((entry) => entry.packageId === target.packageId) ? target.packageId : view.selectedCollectionId === wantedId && view.selectedPackageId ? view.selectedPackageId : collection?.activePackageId;
+      if (!wantedId) return false;
+      if (!collection) { if (!target || reselected++ >= 3) return false; await this.refreshLibrary(generation, { autoSelect: false }).catch(() => null); continue; }
+      if (reselected++ >= 3) throw new Error("hosted_song_not_ready: the song could not be selected");
+      await this.requestLibrarySelection(collection.collectionId, packageId).catch(() => null);
+    }
+  }
+
+  /**
+   * Hosted start (flat and VR): start the session only once the selection is settled and playable, and
+   * start again when the selection moved under a start that had not committed yet (a library selection
+   * cancels a pending start; the content it replaces fails "Download Music first."). Bounded.
+   * @param {"play"|"visual_test"} purpose @param {{input?:"camera"|"xr"}} options @param {number} generation @param {AeroGame["graph"]} graph
+   * @param {{collectionId:string,packageId?:string}|null} target @param {() => boolean} active
+   */
+  async startWhenPlayable(purpose, options, generation, graph, target, active) {
+    const deadline = performance.now() + HOSTED_SELECTION_SETTLE_MS;
+    for (let attempt = 1; ; attempt++) {
+      await this.settlePlayableSelection(generation, graph, target, deadline, active);
+      if (!this.isCurrent(generation, graph) || !active()) return;
+      const moved = () => attempt < 3 && performance.now() < deadline && this.isCurrent(generation, graph) && active() && (Boolean(this.pendingLibrarySelection) || !this.downloadedPlayable());
+      try { await this.startSession(purpose, { ...options, requireDownloaded: true }); }
+      catch (error) { if (error instanceof Error && error.message === "Download Music first." && moved()) continue; throw error; }
+      if (this.sessionStartRequested || !moved()) return;
+    }
   }
 
   /**
@@ -2449,10 +2521,11 @@ export class AeroGame extends HTMLElement {
     this.hostedFlat = { ...host, purpose }; this.hostedAttachSessionGeneration = this.sessionGeneration;
     try {
       graph.renderer.startHostedFlat({ onFrame: () => this.runHostedFlatFrame(graph, generation) });
-      if (wanted) await this.requestLibrarySelection(wanted.collectionId, wanted.packageId);
-      if (map) { await this.importBeatSaverById(map.id); if (this.pendingLibrarySelection) await this.pendingLibrarySelection; }
+      let target = null;
+      if (wanted) { target = wanted; await this.requestLibrarySelection(wanted.collectionId, wanted.packageId); }
+      if (map) target = importedSelectionTarget(await this.importBeatSaverById(map.id));
       if (!this.hostedFlat || !this.isCurrent(generation, graph)) return;
-      await this.startSession(purpose, { requireDownloaded: true });
+      await this.startWhenPlayable(purpose, {}, generation, graph, target, () => Boolean(this.hostedFlat));
       if (this.isCurrent(generation, graph) && this.sessionStartRequested) this.setMenuOpen(false, { freshSession: true });
       if (!this.sessionStartRequested) throw new Error(this.lastError?.message ?? "hosted_start_failed");
     } catch (error) { if (this.isCurrent(generation, graph)) { this.handleError(error); await this.endHostedPlay("host"); } throw error; }
@@ -2581,6 +2654,20 @@ export class AeroGame extends HTMLElement {
     const content = graph.content.getSnapshot(), mode = content.selectedVariant?.mode;
     if (!playableContent(content) || (mode !== "flow" && mode !== "boxing")) return null;
     const collection = this.libraryView.collections.find((entry) => entry.collectionId === this.libraryView.selectedCollectionId && entry.difficulties.some((difficulty) => difficulty.packageId === content.packageId)) ?? null;
+    // Test hook (review runners, never shown to athletes): play exactly this difficulty package, no adapting.
+    const forced = typeof this.forcedDifficultyPackageId === "string" && this.forcedDifficultyPackageId ? this.forcedDifficultyPackageId : null;
+    if (forced) {
+      this.adaptiveNote = `adaptive difficulty off: forced ${forced}`;
+      if (forced === content.packageId && !this.adaptiveContentDirty) return null;
+      const target = librarySelectionTarget(this.libraryView.collections, collection?.collectionId ?? this.libraryView.selectedCollectionId, forced);
+      if (!target) throw new Error(`forced_difficulty_unknown:${forced}`);
+      const selectionGeneration = ++this.librarySelectionGeneration;
+      this.desiredLibrarySelection = Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });
+      const forcedCollections = activateLibraryCollection(this.libraryView.collections, target.collectionId, target.packageId);
+      this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections: forcedCollections, songs: publicLibrarySongs(forcedCollections) });
+      await this.selectLibraryPackage(target, selectionGeneration, owner, true);
+      return null;
+    }
     const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection });
     if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
     const startedAtMs = performance.now();
@@ -3034,7 +3121,7 @@ export class AeroGame extends HTMLElement {
     const activeRun = Boolean(session?.packageId) && !["idle", "stopped", "completed"].includes(session.state);
     const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
     const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
-    const boxing = ruleset === gameplayRulesetIds.boxingCollider || ruleset === gameplayRulesetIds.boxingColliderKnee;
+    const boxing = isBoxingColliderRulesetId(ruleset);
     graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
   }
 
@@ -4040,7 +4127,7 @@ export class AeroGame extends HTMLElement {
     // (a different recipe must not silently reset the mode to Flow).
     const equivalent = flowGameplayRulesetIds.includes(retainedRulesetId)
       ? content.variants.find((variant) => variant.rulesetId === retainedRulesetId && (variant.recipeId===null||variant.recipeId===undefined))
-      : retainedRulesetId === gameplayRulesetIds.boxingCollider || retainedRulesetId === gameplayRulesetIds.boxingColliderKnee
+      : isBoxingColliderRulesetId(retainedRulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : content.variants.find((variant) => variant.rulesetId === retainedRulesetId && variant.recipeId === retainedRecipeId)
           ?? content.variants.find((variant) => variant.rulesetId === retainedRulesetId);
@@ -4051,7 +4138,7 @@ export class AeroGame extends HTMLElement {
     if (selected?.variantId) this.lastGameplayRulesetId = graph.content.getSnapshot().selectedVariant?.rulesetId ?? gameplayRulesetIds.flow;
     if (this.pendingRetainedModeFallback) {
       const pending = this.pendingRetainedModeFallback; this.pendingRetainedModeFallback = null;
-      const targetVariant = pending.rulesetId === gameplayRulesetIds.boxingCollider || pending.rulesetId === gameplayRulesetIds.boxingColliderKnee
+      const targetVariant = isBoxingColliderRulesetId(pending.rulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : exactGameplayVariant(content.variants, pending.rulesetId, pending.recipeId);
       if (!targetVariant?.variantId) {
@@ -5103,6 +5190,10 @@ function emptyPreviewView() { return previewView("idle", { mapId: "", versionHas
 function previewView(state, target, errorMessage) { const safeState = ["idle", "loading", "playing", "ended", "error"].includes(state) ? state : "idle"; return Object.freeze({ state: safeState, mapId: boundedString(target?.mapId, "").slice(0, 256), versionHash: boundedString(target?.versionHash, "").slice(0, 256), packageId: boundedString(target?.packageId, "").slice(0, 1024), errorMessage: boundedString(errorMessage, "").slice(0, 256) }); }
 function activePreview(view, target) { return (view.state === "loading" || view.state === "playing") && view.mapId === target.mapId && view.versionHash === target.versionHash && view.packageId === target.packageId; }
 function previewMimeType(path) { const extension = String(path).split(".").at(-1)?.toLowerCase() ?? ""; return Object.freeze({ egg: "audio/ogg", ogg: "audio/ogg", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", webm: "audio/webm" })[extension] ?? "application/octet-stream"; }
+/** Hosted play (m5ix.24): how long a start waits for an imported or selected song to become playable. */
+const HOSTED_SELECTION_SETTLE_MS = 20_000;
+/** The library selection an import produced ({collection, defaultPackage}), or null (superseded import). @param {unknown} result */
+function importedSelectionTarget(result) { const collectionId = /** @type {{collection?:{collectionId?:unknown}}|null} */ (result)?.collection?.collectionId; return typeof collectionId === "string" && collectionId ? Object.freeze({ collectionId }) : null; }
 function playableContent(content) { return content?.state === "ready" && typeof content.packageId === "string" && content.packageId.length > 0 && typeof content.selectedVariant?.variantId === "string" && content.selectedVariant.variantId.length > 0; }
 // A later Test waits for the active lifecycle owner; do not call it preparing
 // while Play still acquires camera and pose assets.
@@ -5146,7 +5237,7 @@ function renderPlayCalibrationChecklist(root, menuOpen, sessionStartRequested, s
   if (!active) return;
   const checklist = input.calibrationChecklist;
   const knees = checklist?.kneesRequired === true;
-  const boxing = session.rulesetId === gameplayRulesetIds.boxingCollider || session.rulesetId === gameplayRulesetIds.boxingColliderKnee;
+  const boxing = isBoxingColliderRulesetId(session.rulesetId);
   const eyebrow = boxing ? (knees ? `BOXING · KNEE STRIKES ON · ${setup.kneeStrikeChancePercent}% CHANCE` : "BOXING · KNEE STRIKES OFF") : "FLOW · KNEES NOT REQUIRED";
   const duration = Number.isFinite(calibration?.holdDurationMs) && calibration.holdDurationMs > 0 ? calibration.holdDurationMs : 2000;
   const progress = Math.min(duration, Math.max(0, Number(calibration?.holdProgressMs) || 0));
@@ -5323,13 +5414,13 @@ function packageCarriesConverterProfile(packageValue, profile) {
     const expected = canonicalPrototypeProfileJson(profile); const source = dataValue(packageValue, "source"); const trace = dataValue(packageValue, "conversionTrace");
     if (canonicalPrototypeProfileJson(dataValue(source, "converterProfile")) !== expected || canonicalPrototypeProfileJson(dataValue(trace, "converterProfile")) !== expected) return false;
     const boxing = dataValue(trace, "boxing"); const flow = dataValue(trace, "flow"); const charts = dataValue(packageValue, "charts");
-    // New packages pair no-knee/knee Boxer charts; historical single-Boxer and
+    // New packages carry no-knee/knee (+ 0.1.1 VR) Boxer charts; historical single-Boxer and
     // four-Boxer packages remain readable, but mixed profile shapes fail closed.
-    if (!Array.isArray(boxing) || ![1, 2, 4].includes(boxing.length) || boxing.some((entry) => canonicalPrototypeProfileJson(dataValue(entry, "converterProfile")) !== expected)) return false;
+    if (!Array.isArray(boxing) || ![1, 2, 3, 4].includes(boxing.length) || boxing.some((entry) => canonicalPrototypeProfileJson(dataValue(entry, "converterProfile")) !== expected)) return false;
     if (!Array.isArray(flow) || flow.some((entry) => dataValue(entry, "converterProfile") !== undefined)) return false;
     const boxingCharts = Array.isArray(charts) ? charts.filter((chart) => dataValue(chart, "mode") === "boxing") : [];
     if (boxingCharts.length !== boxing.length || !boxingCharts.every((chart) => canonicalPrototypeProfileJson(dataValue(dataValue(chart, "prototype"), "converterProfile")) === expected)) return false;
-    return boxing.length !== 2 || (dataValue(dataValue(boxingCharts[0], "prototype"), "rulesetId") === "boxing_collider_v1" && dataValue(dataValue(boxingCharts[1], "prototype"), "rulesetId") === "boxing_collider_knee_v1" && boxing.every((entry, index) => dataValue(entry, "chartId") === dataValue(boxingCharts[index], "chartId")));
+    return (boxing.length !== 2 && boxing.length !== 3) || (dataValue(dataValue(boxingCharts[0], "prototype"), "rulesetId") === "boxing_collider_v1" && dataValue(dataValue(boxingCharts[1], "prototype"), "rulesetId") === "boxing_collider_knee_v1" && (boxing.length === 2 || dataValue(dataValue(boxingCharts[2], "prototype"), "rulesetId") === "boxing_collider_vr_v1") && boxing.every((entry, index) => dataValue(entry, "chartId") === dataValue(boxingCharts[index], "chartId")));
   } catch { return false; }
 }
 /** Return keyboard-focusable controls in composed tree order, including open presenter roots. @param {Element | ShadowRoot} root @returns {HTMLElement[]} */

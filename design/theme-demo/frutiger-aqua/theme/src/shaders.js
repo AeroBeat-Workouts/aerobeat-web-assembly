@@ -335,3 +335,41 @@ void main(){
   else { a = (1.0 - smoothstep(0.35, 1.0, r)) * vA; c = mix(vCol, vec3(1.0), 1.0 - smoothstep(0.0, 0.5, r)); }
   gl_FragColor = vec4(c * a, a);
 }`;
+
+// ---------------------------------------------------------------------------------------------
+// Batched glass shapes (src/surroundings.js): every Trapper Keeper shape in one static mesh per
+// material, so 28 shapes cost 4 draw calls (glass, its sea reflection, edges, their reflection)
+// instead of about 60. Each vertex carries its shape's index (aShape.x) and per-shape values; the
+// shape's world position and scale (uShapePos[i]: xyz, w = scale) and rotation (uShapeRot[i], a
+// quaternion) are read every frame from the shape's entities, so the scripted tumble and the
+// runtime's spin move it exactly as before. uMirror = 1 draws the reflection in the sea plane y = 0.
+// ---------------------------------------------------------------------------------------------
+export const SHAPES_MAX = 32;
+export const VS_SHAPES = `
+attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0; attribute vec4 aShape; attribute vec4 aExtra;
+uniform mat4 matrix_viewProjection;
+uniform vec4 uShapePos[${SHAPES_MAX}]; uniform vec4 uShapeRot[${SHAPES_MAX}]; uniform float uMirror;
+varying vec3 vWorld; varying vec3 vNormal; varying vec2 vUv; varying vec3 vLocal; varying vec4 vShape; varying vec4 vExtra;
+vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+void main(){
+  int i = int(aShape.x + 0.5);
+  vec4 P = uShapePos[i], Q = uShapeRot[i];
+  vec3 w = P.xyz + qrot(Q, aPosition * P.w), n = qrot(Q, aNormal);
+  if (uMirror > 0.5) { w.y = -w.y; n.y = -n.y; }
+  vWorld = w; vLocal = aPosition; vUv = aUv0; vNormal = normalize(n); vShape = aShape; vExtra = aExtra;
+  gl_Position = matrix_viewProjection * vec4(w, 1.0);
+}`;
+// glass: aShape = (index, base, px, sink), aExtra = tint (white for clear glass: the tint shader
+// then draws exactly as FS_GLASS)
+export const FS_SHAPE_GLASS = FS_GLASS_TINT
+  .replace('uniform float uAlpha; uniform float uMode; uniform float uRefl; uniform float uBase; uniform float uPx; uniform float uTube; uniform float uSink;',
+    'uniform float uAlpha; uniform float uMode; uniform float uRefl; uniform float uTube;\nvarying vec4 vShape; varying vec4 vExtra;\n#define uBase vShape.y\n#define uPx vShape.z\n#define uSink vShape.w')
+  .replace('uniform vec3 uTint;', '#define uTint vExtra.rgb');
+// reflection: aShape = (index, fade, 0, 0)
+export const FS_SHAPE_REFL = FS_REFL
+  .replace('uniform float uFade; ', '')
+  .replace('varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal;', 'varying vec3 vWorld; varying vec3 vNormal; varying vec3 vLocal; varying vec4 vShape;\n#define uFade vShape.y');
+// edges: aExtra = (colour, alpha)
+export const FS_SHAPE_EDGE = FS_EDGE
+  .replace('uniform vec3 uColor;', 'varying vec4 vExtra;\n#define uColor vExtra.rgb\n')
+  .replace('float a = uAlpha;', 'float a = uAlpha * vExtra.a;');

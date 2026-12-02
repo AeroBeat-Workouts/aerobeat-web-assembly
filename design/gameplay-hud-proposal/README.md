@@ -15,8 +15,9 @@ During a song, one panel shows where the athlete is in the playlist, the song's 
 and the common controls. It is drawn by the current theme with its own parts. There is no generic
 fallback.
 
-- **frutiger-aero:** light frosted glass (blurred sky through a light blue tint), no outer stroke and
-  no bevels; white bold type with a soft shadow on a denser frost patch; Aero icon tiles.
+- **frutiger-aero:** the theme's own frosted panel glass (`FS_PANEL`: blurred sky through a light blue
+  tint, no stroke or bevels, a soft navy outer shadow); white bold type with a soft shadow on a denser
+  frost patch; the theme's Aero icon buttons (`aeroIconButton`).
 - **frutiger-aqua:** the theme's clear glass as a slab around a white mat with an ink hairline, glass
   bubbles as buttons, and its band of sunlight for progress and reached level steps.
 
@@ -137,16 +138,24 @@ The header's old athlete score badge is gone (replaced by `songScore` and `combo
 more state, `opacity/focus`. Volume still needs a level control (proposal: a small slider in place of
 the button row; not drawn here).
 
-## Placeholders
+## Theme parts used (frutiger-aero)
 
-- **Aero frosted glass** (`src/aero.js`, `FS_FROST`): the REFERENCE.md recipe written directly in
-  the mock (13% corner radius, the theme's strong-blur sky along the view ray, a 15% `#0273f5` tint
-  plus 8% white, a 1 px top rim at 30% white fading to 15%, no outer stroke, a soft shadow at most
-  10% black). The menu themes Lead (session f68f86c2) is reworking the theme's `FS_PANEL`
-  (`aerobeat-theme-frutiger-aero/src/shaders.js`) toward this recipe; it replaces `FS_FROST` when it lands.
-- **Aero icon tile** (`src/aero.js`, `button`): drawn by the mock until the theme adds a real
-  `iconButton` part.
-- The aqua theme uses its own shipped parts (clear glass, white mat, bubbles).
+The aero panel uses the theme's real parts from `aerobeat-theme-frutiger-aero` main at **81c840a**
+(theme 0.4.0: ca9f044 plus the panel navy halo, 9f814cc):
+
+- **Panel glass:** the theme's `FS_PANEL` (`src/shaders.js`, built with its `makeShaders`), with the
+  theme's own panel parameters (13% corner radius, 60 px margin for the outer shadow). It reads the
+  blurred sky and other uniforms the theme sets when it loads.
+- **Buttons:** `aeroIconButton` from `@aerobeat/theme-frutiger-aero/parts` (`src/parts.js`): the
+  glossy tile, the lens, the glyph and the label. Resume and Next song use its accent tile. Resume uses
+  the theme's `play` glyph.
+
+**Missing icons.** The theme's `ICON_KINDS` is `library, more, back, play, settings, search`. The HUD
+needs eight more: `pause`, `calibrate`, `volume`, `fullscreen`, `recenter`, `exitVr`, `next` and
+`replay`. Until the theme adds them, those buttons show the real tile with an empty lens (no glyph).
+The mock does not draw its own.
+
+The aqua theme uses its own shipped parts (clear glass, white mat, bubbles).
 
 ## Files
 
@@ -175,11 +184,12 @@ flock /home/derrick/.dsh/projects/aerobeat/.browser.lock node design/gameplay-hu
 
 ## Goldens manifest (candidates)
 
-All captured 2026-12-01 on pico, software-rendered (SwiftShader); a GPU render can differ by a few
-percent. Build: `aerobeat-web-assembly` (`src/menu` runtime) at the commit that adds this file,
-`aerobeat-theme-frutiger-aero` 1d0a2ec, `aerobeat-theme-frutiger-aqua` 633abf3 (both with local
-uncommitted changes), `aerobeat-web-renderer` 77c57d6 (gameplay assets 0.0.13),
-`aerobeat-web-contracts` at its checkout, PlayCanvas 2.21.4. Status for every row: **candidate**
+Aero shots re-captured 2026-12-02 on pico with the theme's real parts (above); aqua shots
+re-captured in the same run. Software-rendered (SwiftShader); a GPU render can differ by a few percent.
+Build: `aerobeat-web-assembly` (`src/menu` runtime) at the commit that updates this file,
+`aerobeat-theme-frutiger-aero` 81c840a, `aerobeat-theme-frutiger-aqua` 7ba3d1a,
+`aerobeat-web-renderer` b5933b6 (gameplay assets 0.0.13), `aerobeat-web-contracts` 93da740 (all clean
+checkouts), PlayCanvas 2.21.4. Status for every row: **candidate**
 (5% tolerance once approved).
 
 | State | Theme | View | Viewport | File | Status |
@@ -218,7 +228,7 @@ taken from the built game once the panel is wired in.
    new results card with the athlete score change.
 4. Buttons keep the 26 px panel padding (VR panel widened to 560 px for five buttons).
 5. Visibility: VR 15% idle (gaze cone + controller ray), 2D 45% idle (cursor/wrist).
-6. Aero: light frosted glass from the reference recipe (placeholder), no heavy stroke or bevels,
-   Aero icon tiles (placeholder), text contrast by weight, shadow and a denser frost patch. Aqua keeps
+6. Aero: light frosted glass (now the theme's `FS_PANEL`), no heavy stroke or bevels,
+   Aero icon buttons (now the theme's `aeroIconButton`), text contrast by weight, shadow and a denser frost patch. Aqua keeps
    its glass bubbles with points 2–5 applied.
 7. The playfield uses AeroBeat's real gameplay GLBs; themes set only note and playfield colours.

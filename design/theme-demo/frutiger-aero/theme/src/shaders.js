@@ -4,13 +4,23 @@
 // PlayCanvas's per-eye view_position, so VR stereo is right. The sun direction is baked in,
 // so the shaders are built once in load().
 import { C, glv } from './palette.js';
+import { FS_PLATFORM_BODY } from './platform.js';
 
 /** How many ambient bubbles the glass panels know about (uBub). */
 export const NB = 24;
-/** The panel frost (sRGB): tint at the top and bottom, and how much of it covers the blurred sky. */
-export const PANEL_TOP = '#0756D0', PANEL_BOTTOM = '#0449B4', PANEL_TINT = 0.86;
-/** The panel's edge: a deep navy band just inside a white rim line, so the outline separates from bright clouds (navy) and from darker grass or sky (white). */
-export const PANEL_EDGE = '#062A6E';
+/**
+ * The panel frost (the reference recipe, aerobeat-web-assembly design/theme-concepts/frutiger-aero-panels
+ * REFERENCE.md): the blurred scene with a light Aero-blue tint (PANEL_TINT_TOP at the top, a little
+ * more at the top than the bottom) and a white lift (PANEL_LIFT_TOP..BOTTOM), about 85% transmission.
+ * Contrast for the type comes from a denser frost patch behind each text line (art.js), not the panel.
+ */
+export const PANEL_TINT = '#0273F5', PANEL_TINT_TOP = 0.30, PANEL_TINT_BOTTOM = 0.20, PANEL_LIFT_TOP = 0.03, PANEL_LIFT_BOTTOM = 0.08;
+/** The soft outer shadow that separates a panel from the scene (no stroke): colour, peak alpha, falloff (design px). */
+export const PANEL_SHADOW = '#001438', PANEL_SHADOW_A = 0.30, PANEL_SHADOW_W = 18;
+/** Where the outer shadow (and every other effect outside the glass) has faded to exactly zero (design px from the edge); the quad's margin is 60 px. */
+export const PANEL_SHADOW_END = 50;
+/** A soft light glow just inside the glass's edge (Aero glass catches light at its edges): peak lift and width (design px). */
+export const PANEL_EDGE_GLOW = 0.40, PANEL_EDGE_GLOW_W = 8;
 const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
 
 /**
@@ -157,15 +167,16 @@ export function makeShaders({ SUNDIR }) {
 
 
 
-  // A frosted-glass panel (the menu targets; see the concept aerobeat-web-assembly
-  // design/theme-concepts/frutiger-aero-panels). One quad covers the panel plus a margin (its contact
-  // shadow and glow); p = position in design px from the panel centre, y up. The glass shows the
-  // panorama pre-blurred on the CPU (uBlur, sampled along the view ray: no screen-space blur) under a
-  // deep Aero-blue tint, deep enough that white type passes WCAG AA (tools/contrast.mjs); ambient
-  // bubbles behind it show as soft pale arcs (uBub). A gloss over the top, a 1 px rim (brighter on
-  // top, on hover and off-axis), the content (cover art and text, uTex), a light band running
-  // clockwise around the rim as hold progress (uProg; uHead = the bright lap head), and the select
-  // glow (uGlow). uAccent = 1 is the Play gel: a cobalt-to-aqua bar with a glossy lens.
+  // A frosted-glass panel (the menu targets; the reference: aerobeat-web-assembly design/theme-concepts/
+  // frutiger-aero-panels/REFERENCE.md). One quad covers the panel plus a margin (its outer shadow and
+  // glow); p = position in design px from the panel centre, y up. The glass shows the panorama
+  // pre-blurred on the CPU (uBlur, sampled along the view ray: no screen-space blur) under a light
+  // Aero-blue tint and a white lift (about 85% of the scene comes through, blurred); ambient bubbles
+  // behind it show as soft pale arcs (uBub). No bevel, no stroke: a 1 px hairline rim (brighter on top,
+  // on hover and off-axis), and a soft dark outer shadow that separates it from bright cloud. The
+  // content (cover art, icons, text, uTex) carries its own contrast: denser frost behind the type
+  // (art.js). A light band runs clockwise around the edge as hold progress (uProg; uHead = the bright
+  // lap head), and the select glow (uGlow). uAccent = 1 is Play: the same glass, tinted more aqua.
   const FS_PANEL = COMMON + `
   uniform sampler2D uBlur; uniform sampler2D uTex;
   uniform vec2 uSize; uniform float uMargin; uniform float uRadius;
@@ -193,7 +204,7 @@ export function makeShaders({ SUNDIR }) {
     float inside = 1.0 - smoothstep(-0.7, 0.7, d);
     float ty = clamp(0.5 - p.y / uSize.y, 0.0, 1.0);             // 0 top .. 1 bottom
     vec3 g = vec3(0.0);
-    // the glass itself (frost, bubbles behind it, gloss, gel, edge, content) only where there is glass:
+    // the glass itself (frost, bubbles behind it, rim, content) only where there is glass:
     // the margin around it is only the contact shadow, the hold band and the select glow (cost)
     if (d < 0.8) {
     vec3 V = normalize(vWorld - uCamPos);
@@ -212,34 +223,18 @@ export function makeShaders({ SUNDIR }) {
       bub += exp(-sq((rel - 0.93) / soft)) * 0.5 + (1.0 - smoothstep(0.7, 1.0, rel)) * 0.12;
     }
     bg += vec3(0.75, 0.95, 1.0) * min(bub, 1.0) * 0.16;
-    float lum = dot(bg, vec3(0.3, 0.59, 0.11));
-    // the deep Aero-blue frost: bright backdrops (clouds) and grass are pulled further toward the tint
-    vec3 tint = mix(${glv(PANEL_TOP)}, ${glv(PANEL_BOTTOM)}, ty);
-    float green = clamp((bg.g - max(bg.r, bg.b)) * 3.0, 0.0, 1.0);
-    // dense frost: bright clouds, the sun's glare and grass behind are pulled all the way to the tint,
-    // so the type always sits on deep blue; only soft colour and the bubble arcs come through
-    g = mix(bg, tint, clamp(${PANEL_TINT.toFixed(3)} + smoothstep(0.30, 0.80, lum) * 0.14 + green * 0.6, 0.0, 1.0));
-    // Aero gloss: a soft lens over the top of the panel, brightest in its top few pixels (kept faint over the type)
-    float sheenLine = h.y * 0.62 - (p.x * p.x) / (h.x * h.x) * h.y * 0.10;
-    float sheen = smoothstep(-2.0, 2.0, p.y - sheenLine) * mix(0.02, 0.07, smoothstep(sheenLine, h.y, p.y));
-    sheen += exp(-(h.y - p.y - 9.0) / 4.0) * 0.10 * step(p.y, h.y - 9.0) * (1.0 - uAccent);
-    g += sheen * vec3(0.85, 0.95, 1.0);
-    // Play: the one accent, a cobalt/aqua gel, mostly opaque, glossy top lens and a cyan glow at its foot
-    vec3 top = vec3(0.10, 0.50, 0.98), mid = vec3(0.02, 0.33, 0.86), bot = vec3(0.0, 0.20, 0.62);
-    vec3 gel = ty < 0.5 ? mix(top, mid, ty * 2.0) : mix(mid, bot, (ty - 0.5) * 2.0);
-    gel = mix(gel, bg, 0.06);
-    gel += vec3(0.20, 0.85, 1.0) * smoothstep(0.70, 1.0, ty) * 0.40 * (1.0 - pow(abs(p.x) / h.x, 2.0));
-    float lens = sdRR(p - vec2(0.0, h.y * 0.60), vec2(h.x - 14.0, h.y * 0.30), uRadius * 0.7);
-    gel += (1.0 - smoothstep(-1.0, 1.0, lens)) * mix(0.0, 0.34, smoothstep(h.y * 0.55, h.y * 0.95, p.y));
-    g = mix(g, gel, uAccent);
-    // the edge, as Aero glass: a deep navy band inside (it separates the panel from bright clouds),
-    // a light line where it meets the body (brighter on hover), and a white rim line outermost (it
-    // separates the panel from darker grass, water and sky). No type sits within 24 px of the edge.
-    g = mix(g, ${glv(PANEL_EDGE)}, smoothstep(-17.0, -10.0, d));
-    g += exp(-pow((d + 17.0) / 2.2, 2.0)) * (0.10 + 0.28 * uHover + 0.08 * uAccent) * vec3(0.80, 0.95, 1.0);
+    // light Aero frost: the blurred scene, tinted a little blue (more at the top) and lifted toward white
+    float tintK = mix(${PANEL_TINT_TOP.toFixed(3)}, ${PANEL_TINT_BOTTOM.toFixed(3)}, ty) + uAccent * 0.16;
+    vec3 tintC = mix(${glv(PANEL_TINT)}, vec3(0.08, 0.66, 0.94), uAccent);   // Play: a touch of aqua
+    g = mix(bg, tintC, tintK) + vec3(mix(${PANEL_LIFT_TOP.toFixed(3)}, ${PANEL_LIFT_BOTTOM.toFixed(3)}, ty)) + uHover * 0.06;
+    // the reference's hairline: a 1 px light rim (white ~25% at the top, ~12% at the bottom; brighter off-axis
+    // and on hover). It is the glass's edge, not a stroke for separation (that is the outer shadow).
     float fres = 1.0 - abs(dot(V, normalize(vNormal)));
-    float rimA = mix(0.88, 1.0, smoothstep(-h.y, h.y, p.y)) + fres * 0.1;
-    g = mix(g, vec3(1.0), clamp(smoothstep(-5.0, -4.0, d) * rimA, 0.0, 1.0));
+    float rimA = mix(0.12, 0.25, smoothstep(-h.y, h.y, p.y)) + fres * 0.1 + uHover * 0.15;
+    g = mix(g, vec3(1.0), clamp(exp(-sq((d + 1.0) / 0.9)) * rimA, 0.0, 1.0));
+    // the edge catches light: a soft white lift just inside the edge (no line: it fades over ~9 px),
+    // which with the outer shadow separates the glass from bright cloud
+    g = mix(g, vec3(1.0), ${PANEL_EDGE_GLOW.toFixed(3)} * exp(min(d, 0.0) / ${PANEL_EDGE_GLOW_W.toFixed(1)}));
     // content: cover art and text (canvas 2D), which can drift and fade while the hero swaps it
     vec2 cuv = (p + h - vec2(0.0, uCOff)) / uSize;
     vec4 c = texture2D(uTex, vec2(cuv.x, 1.0 - cuv.y));
@@ -247,25 +242,30 @@ export function makeShaders({ SUNDIR }) {
     g = mix(g, c.rgb, c.a);
     }
 
-    // compose, premultiplied: contact shadow, glass, then light (hold band, select glow)
-    float sd = sdRR(p + vec2(0.0, 16.0), h - 6.0, uRadius);
-    float sh = (1.0 - smoothstep(-uRadius * 0.5, uRadius * 1.3, sd)) * 0.16 * (1.0 - inside);
-    vec4 o = vec4(vec3(0.0, 0.08, 0.26) * sh, sh);
+    // compose, premultiplied: the soft outer shadow (evenly all round: it separates the panel from the
+    // scene, bright cloud included), glass, then light (hold band, select glow)
+    float sd = d;
+    // smooth to exactly zero by PANEL_SHADOW_END px, well inside the quad (it used to stop at the quad's
+    // edge still at ~6%: a visible hard line, Derrick's review of 0.4.0)
+    float fadeOut = 1.0 - smoothstep(0.0, ${PANEL_SHADOW_END.toFixed(1)}, max(sd, 0.0));
+    float sh = ${PANEL_SHADOW_A.toFixed(3)} * exp(-max(sd, 0.0) / ${PANEL_SHADOW_W.toFixed(1)}) * fadeOut * fadeOut * (1.0 - inside);
+    vec4 o = vec4(${glv(PANEL_SHADOW)} * sh, sh);
     float ga = inside * 0.985;
     o = vec4(g, 1.0) * ga + o * (1.0 - ga);
     float L; float s = perim(p, h, uRadius, L);
     float on = step(0.001, uProg) * uBand * (1.0 - smoothstep(uProg - 0.0005, uProg + 0.002, s));
-    // on the white rim, a glow outside; inside it stops short of the navy band (the panel's outline stays)
+    // on the panel's edge, a glow outside and a little way in
     float core = exp(-pow((d + 2.5) / 2.2, 2.0));
-    float halo = exp(-max(-(d + 2.5), 0.0) / 1.2 - max(d + 2.5, 0.0) / 12.0);
+    float halo = exp(-max(-(d + 2.5), 0.0) / 1.2 - max(d + 2.5, 0.0) / 4.0);   // kept tight: the dark outer shadow stays beyond it
     float head = exp(-max(uProg - s, 0.0) * L / 60.0) * on * step(uProg, 0.995);
     float lap = step(0.001, uHead) * exp(-pow((s - uHead) * L / 50.0, 2.0)) * uBand;
     float track = step(0.001, uProg) * uBand * core * 0.22;
     float band = on * (core * 1.2 + halo * 0.55) + (head + lap) * (core * 1.2 + halo * 1.3) + track;
     o.rgb += mix(vec3(0.45, 0.95, 1.0), vec3(1.0), core) * band;
     o.a = max(o.a, clamp(band, 0.0, 1.0));
-    // select: a soft aqua-white glow around the panel and along its inner edge (never under the type)
-    float glow = uGlow * (exp(-max(d, 0.0) / 24.0) * (1.0 - inside) * 0.85 + inside * exp(d / 2.0) * 0.5);
+    // select: an aqua-white glow along the panel's inner edge and just outside it; the dark outer
+    // shadow stays beyond it, so the outline still separates from bright cloud while it glows
+    float glow = uGlow * ((1.0 - inside) * exp(-max(d, 0.0) / 3.0) * 0.85 + inside * exp(d / 6.0) * 0.6);
     o.rgb += vec3(0.6, 0.97, 1.0) * glow;
     o.a = max(o.a, clamp(glow, 0.0, 1.0));
     gl_FragColor = o * uAlpha;
@@ -435,5 +435,6 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_SKY, FS_FLOOR, FS_PANEL, FS_BUBBLE, FS_DROP, FS_RING, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_RIPPLE, FS_WRIST };
+  const FS_PLATFORM = COMMON + FS_PLATFORM_BODY;
+  return { VS, FS_SKY, FS_FLOOR, FS_PLATFORM, FS_PANEL, FS_BUBBLE, FS_DROP, FS_RING, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_RIPPLE, FS_WRIST };
 }

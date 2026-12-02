@@ -1,0 +1,101 @@
+{
+ "dit": "acestep-v15-xl-base",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+ "jobs": [
+  {
+   "id": "v3c-rock-1",
+   "task": "complete",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, loud polished modern mix",
+   "extra": {
+    "instruction": "Complete the input track with DRUMS | BASS | GUITAR:",
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3c-rock-2",
+   "task": "complete",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 2,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, loud polished modern mix",
+   "extra": {
+    "instruction": "Complete the input track with DRUMS | BASS | GUITAR:",
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3l-rock-drums",
+   "task": "lego",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, loud polished modern mix",
+   "extra": {
+    "instruction": "Generate the DRUMS track based on the audio context:",
+    "shift": 3.0,
+    "repainting_start": 0.0,
+    "repainting_end": -1
+   }
+  },
+  {
+   "id": "v3c-edm-1",
+   "task": "complete",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, festival build-ups and drops, loud polished modern mix",
+   "extra": {
+    "instruction": "Complete the input track with DRUMS | BASS | SYNTH:",
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3c-edm-2",
+   "task": "complete",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 2,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, festival build-ups and drops, loud polished modern mix",
+   "extra": {
+    "instruction": "Complete the input track with DRUMS | BASS | SYNTH:",
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3l-edm-drums",
+   "task": "lego",
+   "src": "/home/derrick/aerobeat-remix/stems/hf/other.wav",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, festival build-ups and drops, loud polished modern mix",
+   "extra": {
+    "instruction": "Generate the DRUMS track based on the audio context:",
+    "shift": 3.0,
+    "repainting_start": 0.0,
+    "repainting_end": -1
+   }
+  }
+ ]
+}

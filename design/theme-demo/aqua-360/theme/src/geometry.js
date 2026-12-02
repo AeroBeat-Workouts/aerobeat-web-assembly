@@ -165,7 +165,7 @@ export const SOLIDS = {
     [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]]),
   pyramid: (mesh) => polyhedron(mesh, [[-1, -0.8, -1], [1, -0.8, -1], [1, -0.8, 1], [-1, -0.8, 1], [0, 1.2, 0]],
     [[0, 1, 2, 3], [0, 4, 1], [1, 4, 2], [2, 4, 3], [3, 4, 0]]),
-  rcube: (mesh) => roundedBox(mesh, 1, 1, 1, 0.2),
+  rcube: (mesh) => roundedBox(mesh, 1, 1, 1, 0.2, 3),   // 3 segments per rounded edge (2,352 triangles): smooth at 8 m and more
   torus: (mesh) => ({ mesh: torusMesh(mesh, 1, 0.32, 48, 16), edges: null }),
 };
 /** Thin square rods along every edge (half width w), as one mesh. */

@@ -65,7 +65,7 @@ try{
         const cases=[];
         for(const presentation of ["flow","boxing_collider"]){
           const beat=presentation==="flow"?{type:"note",hand:"left",placement:5,requiresDirection:false}:{type:"straight_left",hand:"left",spatialTarget:{targetCell:5,entryDirection:"up"}};
-          const event={eventId:`play-feedback-${presentation}`,centerTimestampMs:5000,appearanceColor:"#2693FF",authoredBeat:beat},events=[event],index=createSessionTargetIndex(events,{normalSpawnLeadMs:2500,skyMode:"off",skyPreludeDurationMs:0});
+          const event={eventId:`play-feedback-${presentation}`,centerTimestampMs:5000,authoredBeat:beat},events=[event],index=createSessionTargetIndex(events,{normalSpawnLeadMs:2500,skyMode:"off",skyPreludeDurationMs:0});
           const empty={session:{purpose:"play",timelinePositionMs:0},judgements:[],selectedVariant:{modifierIds:[]}};
           const camera=renderer.cameraEntity?.camera;
           // Exercise real assembly projection and renderer with explicitly
@@ -102,7 +102,7 @@ try{
         for(const [state,frame] of [["pending +540",row.pending540],["pending +999",row.pending999]]){
           assert.equal(frame.targets[0]?.judgement,"pending",`${key} ${state}: injected Play projection remains pending`);
           assert.ok(frame.icon&&frame.icon.state!=="miss",`${key} ${state}: renderer must not cull or resolve pending target: ${JSON.stringify(frame)}`);
-          assert.ok(frame.icon&&frame.icon.appearanceColor==="#2693FF",`${key} ${state}: authored blue cannot gray prematurely`);
+          assert.ok(frame.icon&&frame.icon.appearanceColor==="#1C9BE8",`${key} ${state}: theme left blue (frutiger-aero #1C9BE8) cannot gray prematurely`);
           assert.equal(frame.feedback,null,`${key} ${state}: no premature Miss label`);
           assert.equal(frame.drawnFeedback.length,0,`${key} ${state}: no visible feedback glyph entity`);
           assert.ok(frame.meshBounds.length>0&&frame.material.length>0&&frame.material.some(part=>part.b>part.r+.05),`${key} ${state}: real GLB mesh and material remain blue: ${JSON.stringify(frame.material)}`);
@@ -111,7 +111,7 @@ try{
         assert.equal(row.near.targets[0]?.judgement,"miss",`${key}: near pass is authoritative noncontact`);
         assert.equal(row.near.targets[0]?.tier,row.presentation==="flow"?"almost":"good",`${key}: Flow Almost vs legacy Boxing Good tier`);
         assert.equal(row.near.feedback,row.presentation==="flow"?"Almost":"Good",`${key}: Flow near displays yellow Almost, Boxing keeps legacy Good`);
-        assert.equal(row.near.icon?.appearanceColor,"#2693FF",`${key}: near pass cannot gray its still-visible GLB icon`);
+        assert.equal(row.near.icon?.appearanceColor,"#1C9BE8",`${key}: near pass cannot gray its still-visible GLB icon`);
         assert.ok(row.near.material.length>0&&row.near.material.some(part=>part.b>part.r+.05)&&row.near.meshBounds.length>0,`${key}: near pass retains blue real GLB material and mesh`);
         assert.equal(row.near.aftermath,0,`${key}: near pass cannot create slice halves`);
         const nearText=row.presentation==="flow"?"Almost":"Good";

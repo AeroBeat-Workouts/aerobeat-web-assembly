@@ -1,13 +1,15 @@
 // Content drawings (canvas 2D) for the frosted-glass panels. Every canvas is exactly its panel's
 // design size (drawn at 2x); its transparent parts show the glass (FS_PANEL), so a panel's content
-// is only cover art, text and small chips. Type is Selawik, white on the deep Aero-blue glass
-// (WCAG-checked by tools/contrast.mjs; see README "Text contrast").
+// is only cover art, icons, text and small chips. Type is Selawik, white and bold (no text shadow,
+// Derrick's review), directly on the light Aero glass. There is no per-line wash, backing or stroke.
+// Contrast is reported honestly by tools/contrast.mjs; see README "Text contrast".
 //
 // Every text line drawn here is recorded on its canvas (canvas.__texts: box in canvas design px,
 // colour, size, weight), and in probe mode (?probe=1) each canvas also gets a copy
 // drawn without any text (canvas.__bg), so the probe can photograph the real background under
 // every line.
 import { C, FONT } from './palette.js';
+import { aeroIconButton } from './parts.js';
 
 /** Panel sizes (design px) per content kind; index.js lays the panels out with the same numbers. */
 export const PANEL = {
@@ -17,7 +19,6 @@ export const PANEL = {
   action: { w: 380, h: 184 },        // Library, More, Back bars and the Play gel (>= 170 px tall: the hit-size rule)
 };
 const INK_ON_WHITE = '#0A4FB8';      // chip and icon ink on white (8:1 on white)
-const SHADOW = 'rgba(0,28,96,0.42)'; // the faint blue text shadow (approved); the probe ignores it
 
 let probeMode = null;
 /** Probe mode (tools/contrast.mjs, tools/env-shots.mjs): ?probe=1. */
@@ -75,15 +76,15 @@ function painter(g, texts, showText) {
      * One line of text. align left|center|right; y is the baseline. Returns its width.
      * colour is opaque (no alpha), so the glyph colour on screen is exactly this colour.
      */
-    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, shadow = true, label = s } = {}) {
+    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, label = s } = {}) {
       font(g, size, weight);
       const t = fit(g, s, max), m = g.measureText(t), w = m.width;
       const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-      texts.push({ label, text: t, x: left, y: y - (m.actualBoundingBoxAscent || size * 0.72), w, h: (m.actualBoundingBoxAscent || size * 0.72) + (m.actualBoundingBoxDescent || size * 0.2), color, size, weight });
+      const top = y - (m.actualBoundingBoxAscent || size * 0.72), hh = (m.actualBoundingBoxAscent || size * 0.72) + (m.actualBoundingBoxDescent || size * 0.2);
+      texts.push({ label, text: t, x: left, y: top, w, h: hh, color, size, weight });
       if (!showText) return w;
       g.save();
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
-      if (shadow) { g.shadowColor = SHADOW; g.shadowBlur = 6; g.shadowOffsetY = 1.5; }
       g.fillText(t, left, y);
       g.restore();
       return w;
@@ -114,42 +115,16 @@ function cover(g, imgs, x, y, s, r) {
   lg.addColorStop(0, 'rgba(255,255,255,0.30)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = lg; g.fillRect(x, y, s, s * 0.5);
   g.restore();
-  rr(g, x + 0.75, y + 0.75, s - 1.5, s - 1.5, r); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.5; g.stroke();
 }
 /** A white pill with blue ink text (the reference's "selected" chip), or the sun-gold cue pill. */
 function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
   const { g } = p, w = p.measure(s, size, 700) + size * 1.2, h = Math.round(size * 1.7);
   const left = align === 'center' ? x - w / 2 : x;
-  rr(g, left, y, w, h, h / 2);
-  g.fillStyle = gold ? C.sun : '#FFFFFF'; g.fill();
-  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', shadow: false });
+  // a soft dark halo round the pill so it reads on light glass
+  g.save(); g.shadowColor = 'rgba(0,24,84,0.8)'; g.shadowBlur = 10;
+  rr(g, left, y, w, h, h / 2); g.fillStyle = gold ? C.sun : '#FFFFFF'; g.fill(); g.restore();
+  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center' });
   return w;
-}
-
-/** The round icon disc on a bar: glassy white ring, white glyph; on the Play gel a white disc with a cobalt glyph. */
-function icon(g, kind, cx, cy, R, accent) {
-  g.save();
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
-  if (accent) {
-    g.fillStyle = '#FFFFFF'; g.shadowColor = 'rgba(0,30,120,0.45)'; g.shadowBlur = 10; g.fill(); g.shadowColor = 'transparent';
-  } else {
-    const rg = g.createLinearGradient(0, cy - R, 0, cy + R);
-    rg.addColorStop(0, 'rgba(255,255,255,0.34)'); rg.addColorStop(1, 'rgba(255,255,255,0.08)');
-    g.fillStyle = rg; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2; g.stroke();
-  }
-  const ink = accent ? '#0A5BE0' : '#FFFFFF';
-  g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = R * 0.14; g.lineCap = 'round'; g.lineJoin = 'round';
-  const u = R * 0.42;
-  if (kind === 'library') {
-    for (let i = 0; i < 3; i++) { rr(g, cx - u + i * u * 0.72, cy - u, u * 0.5, u * 2, u * 0.12); g.fill(); }
-  } else if (kind === 'more') {
-    for (let i = -1; i <= 1; i++) { g.beginPath(); g.arc(cx + i * u * 0.85, cy, u * 0.22, 0, Math.PI * 2); g.fill(); }
-  } else if (kind === 'back') {
-    g.beginPath(); g.moveTo(cx + u, cy); g.lineTo(cx - u, cy); g.moveTo(cx - u * 0.1, cy - u * 0.9); g.lineTo(cx - u, cy); g.lineTo(cx - u * 0.1, cy + u * 0.9); g.stroke();
-  } else if (kind === 'play') {
-    g.beginPath(); g.moveTo(cx - u * 0.6, cy - u); g.lineTo(cx + u * 1.05, cy); g.lineTo(cx - u * 0.6, cy + u); g.closePath(); g.fill();
-  }
-  g.restore();
 }
 
 /**
@@ -159,23 +134,28 @@ function icon(g, kind, cx, cy, R, accent) {
  */
 export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = null }) {
   const { w: W, h: H } = PANEL.info;
+  // No "Keep holding" on the panel (Derrick, review of 0.4.0): the hold ring already shows the
+  // progress. The runtime still swaps to its cue content mid-hold (lines: "Keep holding", count), so
+  // that content is drawn exactly as the hero's home content ("Today's playlist", count): the panel
+  // does not change while it is held.
+  if (cue >= 0 && lines[cue] === 'Keep holding') { lines = ["Today's playlist", ...lines.filter((_, i) => i !== cue)]; cue = -1; }
   return panelCanvas(W, H, (p) => {
     const lineAt = (s, x, y, i, align) => (i === cue
       ? chip(p, s, x, y - 26, { size: 22, align, gold: true })
-      : p.text(s, x, y, { size: 22, weight: 600, align, max: align === 'center' ? W - 64 : W - x - 30 }));
+      : p.text(s, x, y, { size: 22, weight: 700, align, max: align === 'center' ? W - 64 : W - x - 30 }));
     if (art && songs?.length) {
       cover(p.g, art, 30, 30, 196, 24);
       const tl = p.wrap(title, W - 280, 2, 40, 700);
       tl.forEach((l, i) => p.text(l, 252, 72 + i * 44, { size: 40 }));
       let y = 72 + tl.length * 44 - 2;
-      if (owner) { p.text('by ' + owner, 252, y, { size: 20, weight: 600, max: W - 280 }); y += 34; }
+      if (owner) { p.text('by ' + owner, 252, y, { size: 20, weight: 700, max: W - 280 }); y += 34; }
       // the owner line is drawn once (a preview's info lines may repeat it)
       lines.forEach((l, i) => { if (owner && l === 'by ' + owner) return; lineAt(l, 252, y, i, 'left'); y += 36; });
       p.text('UP NEXT', 32, 268, { size: 17, weight: 700 });
       songs.slice(0, 3).forEach((s, i) => {
         const y0 = 282 + i * 56;
         cover(p.g, s.art ?? null, 32, y0, 46, 10);
-        p.text(s.title, 92, y0 + 31, { size: 21, weight: 600, max: W - 124 });
+        p.text(s.title, 92, y0 + 31, { size: 21, weight: 700, max: W - 124 });
       });
     } else if (art) {
       cover(p.g, art, W / 2 - 104, 30, 208, 26);
@@ -198,7 +178,7 @@ export function recCanvas({ art, title, songCount = null }) {
     const tl = p.wrap(title, W - 28, 2, 26, 700);
     const y0 = (songCount ? 204 : 218) - (tl.length - 1) * 14;
     tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 28, { size: 26, align: 'center' }));
-    if (songCount) p.text(`${songCount} songs`, W / 2, 252, { size: 20, weight: 600, align: 'center' });
+    if (songCount) p.text(`${songCount} songs`, W / 2, 252, { size: 20, weight: 700, align: 'center' });
   });
 }
 /** A song card (360 x 200): cover and title. */
@@ -220,20 +200,25 @@ export function labelCanvas({ title, sub = null }) {
     const tl = p.wrap(title, W - 60, 2, 40, 700);
     const y0 = H / 2 + 14 - (tl.length - 1) * 22 - (sub ? 16 : 0);
     tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 44, { size: 40, align: 'center' }));
-    if (sub) p.text(sub, W / 2, y0 + (tl.length - 1) * 44 + 38, { size: 22, weight: 600, align: 'center' });
+    if (sub) p.text(sub, W / 2, y0 + (tl.length - 1) * 44 + 38, { size: 22, weight: 700, align: 'center' });
   });
 }
-/** A bar (370 x 160): icon disc, title and sub-line. Play is the cobalt gel with a white icon disc. */
+/**
+ * A bar (380 x 184): the Aero icon button (src/parts.js: a glossy rounded-square tile with the icon in
+ * a round lens), its title and sub-line beside it. Play's tile is the brighter gel. The bar's title
+ * is the button's label, so it sits beside the tile here (the bar is wider than tall); on its own the
+ * part puts the label below (parts.js, README "Aero icon button").
+ */
 export function actionCanvas({ id, title, sub }) {
   const { w: W, h: H } = PANEL.action;
   const play = id === 'play';
   return panelCanvas(W, H, (p) => {
-    icon(p.g, id, 84, H / 2, 50, play);
+    aeroIconButton(p.g, { kind: id, x: 84, y: H / 2 - 52, size: 104, accent: play });
     const x = 158;
     p.text(title, x, H / 2 + 8, { size: play ? 52 : 46, max: W - x - 22 });
     if (sub) {
-      let size = 22; while (size > 19 && p.measure(sub, size, 600) > W - x - 24) size--;
-      p.text(sub, x + 2, H / 2 + 44, { size, weight: 600, max: W - x - 24 });
+      let size = 22; while (size > 19 && p.measure(sub, size, 700) > W - x - 24) size--;
+      p.text(sub, x + 2, H / 2 + 44, { size, weight: 700, max: W - x - 24 });
     }
   });
 }

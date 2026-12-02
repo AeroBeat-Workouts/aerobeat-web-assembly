@@ -64,3 +64,7 @@ Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, ses
 10. **GitHub Release notes** are brief, non-developer bullets: what changed and known issues.
 11. **Ticket tracking.** A dedicated ticket Lead runs a kanban board over the Beads, as GitHub Projects on the AeroBeat-Workouts org since there is no Jira. It shows work in progress and known bugs, and gives Leads context when they pick up a ticket. A ticket is **done only when it is in a live release**, which means it passed the release E2E.
 12. **Two separate decisions.** Releases (minor and patch) ship at regular intervals to `/review/latest/` and `/releases/<version>/`. Which version is the **stable game on the aerobeat-workouts.com home page** is decided by Derrick and the Coordinator together. Releasing a version does not change the stable home-page version.
+
+## Standing approval for stable (Derrick, 2026-12-02 10:50 ET)
+
+Until Derrick revokes it: during rapid iteration, every release that passes all gates, including the public E2E on its staging URL, is promoted to stable at the site root (`publish.sh promote-stable <v> --apply --stable-approved`, recorded as "Derrick standing approval 2026-12-02"). Every `/releases/<v>/` copy is kept for rollback. The Release Lead reports each promotion to the Coordinator.

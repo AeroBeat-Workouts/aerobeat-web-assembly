@@ -82,7 +82,7 @@ synthesisGameplay.destroy();
 // New imports retain the no-knee/knee Boxer pair and one Flow chart; the
 // four-chart Lanes/Grid matrix remains retired. This source has no obstacles.
 const boxingCharts=converted.package.charts.filter((chart)=>chart.mode==="boxing");
-assert.deepEqual(boxingCharts.map((chart)=>chart.prototype.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1"],"new imports carry the exact no-knee/knee Boxer pair");
+assert.deepEqual(boxingCharts.map((chart)=>chart.prototype.rulesetId),["boxing_collider_v1","boxing_collider_knee_v1","boxing_collider_vr_v1"],"new imports carry the exact no-knee/knee/VR Boxer charts (0.1.1 m5ix.25: VR chart added)");
 assert.equal(boxingCharts.every((chart)=>!Object.hasOwn(chart.prototype,"recipeId")),true,"collider charts carry no conversion recipe identity");
 assert.equal(converted.package.charts.filter((chart)=>chart.mode==="flow").length,1,"the flow_colliders_v1 chart remains alongside both Boxer charts");
 for(const chart of boxingCharts){

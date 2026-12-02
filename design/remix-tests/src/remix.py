@@ -19,7 +19,7 @@ if cfg.get("lm"):
 print("STAGE loaded", round(time.time() - t0), flush=True)
 for j in cfg["jobs"]:
     t = time.time()
-    p = GenerationParams(task_type="cover", src_audio=j.get("src", cfg["src"]), caption=j["caption"], lyrics="[Instrumental]",
+    p = GenerationParams(task_type=j.get("task", "cover"), src_audio=j.get("src", cfg["src"]), caption=j["caption"], lyrics=j.get("lyrics", "[Instrumental]"),
                          instrumental=True, bpm=j.get("bpm"), keyscale=j.get("key", ""), timesignature="4",
                          duration=j.get("duration", -1), audio_cover_strength=j["strength"], seed=j["seed"],
                          inference_steps=j.get("steps", 50), guidance_scale=j.get("cfg", 7.0),

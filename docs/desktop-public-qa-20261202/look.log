@@ -1,0 +1,19 @@
+OK   drag on open sky turns the camera (yaw): yaw 12.0 deg, screen home
+OK   pitch is clamped to 60 degrees: pitch 60.0
+OK   reset() returns to the design view: [0,-0.015,-1]
+OK   a press that starts on a menu target does not turn the view: yaw 0
+OK   looked around before the click: yaw -6.4, pitch -2.4
+OK   Library is still on screen after looking around: [-44,713]
+OK   after looking around, a click on Library selects it (hit areas follow the camera): library
+OK   a drag that turned the view does not click where it ends: home
+OK   double-click on open sky resets the view: yaw 0, pitch 0
+OK   the "Reset view" button shows once looked away and resets: shown true
+OK   touch drag on scenery turns the view: yaw 6.4
+OK   a fresh touch target tap is not swallowed after a touch drag
+OK   bubble click remains a runtime pop, not a look gesture
+OK   spinnable drag stays with runtime and releases without turning view
+OK   touch spinnable drag stays with runtime and releases without looking
+OK   touch bubble tap remains a runtime pop
+OK   no page errors
+
+RUN_EXIT=0

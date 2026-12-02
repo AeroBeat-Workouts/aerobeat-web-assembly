@@ -23,7 +23,7 @@ try {
       const result=await page.locator('aero-game').evaluate(async(element,{mode,purpose})=>{
         const {installScoredPlayHarness,boxingColliderTargetCenter}=await import('/scripts/fixtures/scored-play-browser-harness.js');
         const id=`fade-${mode}-${purpose}`,at=6000;
-        const event={schema:'aerobeat/resolved_content_event',version:3,eventId:id,centerTimestampMs:at,sourceEventIds:[`source-${id}`],appearanceColor:'#2693FF',authoredBeat:mode==='flow'?{type:'note',hand:'left',placement:5,requiresDirection:false}:{type:'hook_left',spatialTarget:{targetCell:5,entryDirection:'right'}}};
+        const event={schema:'aerobeat/resolved_content_event',version:3,eventId:id,centerTimestampMs:at,sourceEventIds:[`source-${id}`],authoredBeat:mode==='flow'?{type:'note',hand:'left',placement:5,requiresDirection:false}:{type:'hook_left',spatialTarget:{targetCell:5,entryDirection:'right'}}};
         const harness=await installScoredPlayHarness(element,{events:[event],mode,songDurationMs:10000});
         const fail=(condition,message)=>{if(!condition)throw Error(`${mode}/${purpose}: ${message}`);};
         try {

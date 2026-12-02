@@ -46,7 +46,7 @@ try {
   // One left down note at 6 s in a Flow chart (placement 5 = column 1, middle row).
   const setup = await game.evaluate(async (element, mode) => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
-    const event = mode === 'boxing' ? { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-hit', centerTimestampMs: 6000, sourceEventIds: ['vr'], authoredBeat: { type: 'straight_left', spatialTarget: { targetCell: 5, acceptedSubcells: [], sourceCell: -1 } } } : { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-hit', centerTimestampMs: 6000, sourceEventIds: ['vr'], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: 'left', placement: 5, direction: 'down', requiresDirection: true } };
+    const event = mode === 'boxing' ? { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-hit', centerTimestampMs: 6000, sourceEventIds: ['vr'], authoredBeat: { type: 'straight_left', spatialTarget: { targetCell: 5, acceptedSubcells: [], sourceCell: -1 } } } : { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-hit', centerTimestampMs: 6000, sourceEventIds: ['vr'], authoredBeat: { type: 'note', hand: 'left', placement: 5, direction: 'down', requiresDirection: true } };
     const harness = await installScoredPlayHarness(element, { events: [event], mode, songDurationMs: 30000 });
     await harness.waitForAssets(); await harness.selectChart();
     await element.startSession('visual_test', { requireDownloaded: false });

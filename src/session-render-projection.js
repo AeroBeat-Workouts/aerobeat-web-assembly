@@ -1,6 +1,5 @@
 // @ts-check
 
-import { isPrivateNoteAppearance } from "@aerobeat/web-contracts";
 import { isObstacleGameplayGeometry, isObstacleGridMask, isObstacleSourceGeometry } from "@aerobeat/web-contracts/obstacle-contracts";
 import { effectivePlayNoteAfterWindowMs, flowColliderSettingsBounds } from "@aerobeat/web-gameplay";
 
@@ -222,19 +221,17 @@ function flowBombTarget(event, beat, nowMs, normalSpawnLeadMs, skyMode, skyLeadM
 function renderFeedbackTarget(event, type, judgement = "pending", feedbackProgress,missCommitMs,bounceStartMs = null,normalSpawnMs=null,skyPreludeStartMs=null,arrivalGroupIdentity=null,tier=undefined) {
   const beat = authoredBeatFor(event);
   const eventId = String(recordValue(event, "eventId") ?? ""); const beatCenterMs = finiteNumber(recordValue(event, "centerTimestampMs"));
-  const feedback = { judgement, ...(Number.isFinite(feedbackProgress) ? { feedbackProgress: clamp01(Number(feedbackProgress)) } : {}),...(judgement==="miss"&&Number.isFinite(missCommitMs)?{missCommitMs:Number(missCommitMs)}:{}),...(judgement!=="pending"&&tier!==undefined&&["great","good","almost","miss"].includes(tier)?{tier}:{}) },appearance=privateAppearanceColor(event),trajectory={...(normalSpawnMs===null?{}:{normalSpawnMs}),...(bounceStartMs===null||skyPreludeStartMs===null?{}:{bounceStartMs,skyPreludeStartMs})},group=arrivalGroupIdentity===null?{}:{arrivalGroupIdentity};
-  if (type === "note") return { id: eventId, kind: "flow", hand: recordValue(beat, "hand") === "right" ? "right" : "left", family: "flow", cell: Number.isInteger(recordValue(beat, "placement")) ? Number(recordValue(beat, "placement")) : null, cells: [], lane: null, beatCenterMs, direction: flowDirection(recordValue(beat, "direction")), requiresDirection:recordValue(beat,"requiresDirection")!==false, ...(appearance?{appearanceColor:appearance}:{}), ...trajectory, ...group, ...feedback };
+  const feedback = { judgement, ...(Number.isFinite(feedbackProgress) ? { feedbackProgress: clamp01(Number(feedbackProgress)) } : {}),...(judgement==="miss"&&Number.isFinite(missCommitMs)?{missCommitMs:Number(missCommitMs)}:{}),...(judgement!=="pending"&&tier!==undefined&&["great","good","almost","miss"].includes(tier)?{tier}:{}) },trajectory={...(normalSpawnMs===null?{}:{normalSpawnMs}),...(bounceStartMs===null||skyPreludeStartMs===null?{}:{bounceStartMs,skyPreludeStartMs})},group=arrivalGroupIdentity===null?{}:{arrivalGroupIdentity};
+  if (type === "note") return { id: eventId, kind: "flow", hand: recordValue(beat, "hand") === "right" ? "right" : "left", family: "flow", cell: Number.isInteger(recordValue(beat, "placement")) ? Number(recordValue(beat, "placement")) : null, cells: [], lane: null, beatCenterMs, direction: flowDirection(recordValue(beat, "direction")), requiresDirection:recordValue(beat,"requiresDirection")!==false, ...trajectory, ...group, ...feedback };
   if (type === "guard") { const guardTarget = recordValue(beat, "guardTarget"); return { id: eventId, kind: "guard", hand: "both", family: "guard", cell: null, cells: isRecord(guardTarget) ? [recordValue(guardTarget, "leftCell"), recordValue(guardTarget, "rightCell")].filter(Number.isInteger) : [], lane: null, beatCenterMs, ...trajectory, ...group, ...feedback }; }
-  if (type === "knee_left" || type === "knee_right") { const hand=type === "knee_left" ? "left" : "right",spatialTarget=recordValue(beat,"spatialTarget");return { id:eventId,kind:"knee",family:type,hand,cell:isRecord(spatialTarget)&&Number.isInteger(recordValue(spatialTarget,"targetCell"))?Number(recordValue(spatialTarget,"targetCell")):null,cells:[],lane:hand,beatCenterMs,...(appearance?{appearanceColor:appearance}:{}),...trajectory,...group,...feedback }; }
+  if (type === "knee_left" || type === "knee_right") { const hand=type === "knee_left" ? "left" : "right",spatialTarget=recordValue(beat,"spatialTarget");return { id:eventId,kind:"knee",family:type,hand,cell:isRecord(spatialTarget)&&Number.isInteger(recordValue(spatialTarget,"targetCell"))?Number(recordValue(spatialTarget,"targetCell")):null,cells:[],lane:hand,beatCenterMs,...trajectory,...group,...feedback }; }
   const punch=Object.hasOwn(BOXING_PUNCH_TYPES,type)?BOXING_PUNCH_TYPES[type]:null;if(!punch)return null;
   const {hand,family}=punch; const spatialTarget = recordValue(beat, "spatialTarget");
-  return { id: eventId, kind: "punch", hand, family, cell: isRecord(spatialTarget) && Number.isInteger(recordValue(spatialTarget, "targetCell")) ? Number(recordValue(spatialTarget, "targetCell")) : null, cells: [], lane: hand, beatCenterMs, direction: isRecord(spatialTarget) ? recordValue(spatialTarget, "entryDirection") ?? null : null, ...(appearance?{appearanceColor:appearance}:{}), ...trajectory, ...group, ...feedback };
+  return { id: eventId, kind: "punch", hand, family, cell: isRecord(spatialTarget) && Number.isInteger(recordValue(spatialTarget, "targetCell")) ? Number(recordValue(spatialTarget, "targetCell")) : null, cells: [], lane: hand, beatCenterMs, direction: isRecord(spatialTarget) ? recordValue(spatialTarget, "entryDirection") ?? null : null, ...trajectory, ...group, ...feedback };
 }
 
 /** Encode exact finite timestamp bits as an opaque stable private group identity. @param {number} timestampMs */
 function targetArrivalIdentity(timestampMs){const bytes=new Uint8Array(8);new DataView(bytes.buffer).setFloat64(0,Object.is(timestampMs,-0)?0:timestampMs,false);return `target-arrival-${[...bytes].map((value)=>value.toString(16).padStart(2,"0")).join("")}`;}
-/** @param {Record<string,unknown>} event */
-function privateAppearanceColor(event){const candidate={appearanceColor:recordValue(event,"appearanceColor")};return isPrivateNoteAppearance(candidate)?candidate.appearanceColor:null;}
 /** @param {string} type */
 function isRenderableFeedbackType(type) { return type === "note" || type === "guard" || type === "knee_left" || type === "knee_right" || Object.hasOwn(BOXING_PUNCH_TYPES,type); }
 /** @param {Record<string, unknown>} event */

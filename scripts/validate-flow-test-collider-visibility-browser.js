@@ -55,7 +55,7 @@ try {
       await game.waitFor();
       const setup = await game.evaluate(async element => {
         const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
-        const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'test-visibility-probe', centerTimestampMs: 20000, sourceEventIds: ['test-probe'], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: 'left', placement: 5, requiresDirection: false } };
+        const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'test-visibility-probe', centerTimestampMs: 20000, sourceEventIds: ['test-probe'], authoredBeat: { type: 'note', hand: 'left', placement: 5, requiresDirection: false } };
         const harness = await installScoredPlayHarness(element, { events: [event], mode: 'flow', songDurationMs: 30000 });
         await harness.waitForAssets(); await harness.selectChart();
         await harness.setSetup({ flowColliderVolume: { colliderVisible: true, colliderScale: 1, colliderDepthForward: 1, colliderDepthBackward: 0 }, noseMarkerVisible: false });

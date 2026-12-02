@@ -6,6 +6,7 @@
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '@aerobeat/menu';
 import theme from '@aerobeat/theme-frutiger-aero';
+import { mountDragLook } from './look.js';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -18,6 +19,8 @@ const menu = await createMenu({
 });
 // Enter VR (shown only where immersive VR is available, e.g. the Quest browser over HTTPS).
 mountVrButton(menu);
+// Drag on open sky to look around (flat page, mouse and touch); double-click or "Reset view" returns.
+window.__look = mountDragLook(menu);
 // "Use camera" (webcam wrists from the real AeroBeat CV service), only in review copies made with
 // tools/review-copy.mjs --camera, which add the MediaPipe files and this meta tag.
 const mediapipe = document.querySelector('meta[name="aerobeat-mediapipe"]')?.content;

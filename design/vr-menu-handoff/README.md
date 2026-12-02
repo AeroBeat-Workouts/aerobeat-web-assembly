@@ -10,12 +10,12 @@ How the page is put together:
   - `onPlay` (in VR) calls `menu.setHidden(true)` (targets sink away; rays, wrist markers, Exit VR control and bubble popping switch off) and `game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, item.playlist)`;
   - the renderer's hosted mode (`attachHosted`) builds the gameplay world under the menu's athlete rig, placed by the same VR calibration as standalone VR, and runs gameplay frames from the menu session's XR update. No second `requestSession`.
   - Playlist advance (`m5ix.20`): after each completed song the game ends the hosted run inside the session (`aerobeat-hosted-play-end {reason:"completed"}`) and the page calls `playInHostedVr` again for the next map. The gameplay world is parked and reused (no teardown, no new PlayCanvas application: `m5ix.19`), and the T-pose is kept.
-  - Flat Play (no headset) plays in the same menu world too: `game.playInHosted(host, {maps:[map]}, {purpose})` draws gameplay in the menu's app and canvas from the menu camera, driven by the menu app's update. This page uses Visual Test (`?flat=play` for webcam Play; the page ships no MediaPipe model).
+  - Flat Play (no headset) plays in the same menu world too: `game.playInHosted(host, {maps:[map]}, {purpose})` draws gameplay in the menu's app and canvas from the menu camera, driven by the menu app's update.  It starts only once the imported song's library selection has settled and is playable (m5ix.24). This page uses Visual Test (`?flat=play` for webcam Play; the page ships no MediaPipe model).
   - `?maps=<id>,<id>` replaces the playlist's maps (short maps for the E2E).
   - When the session ends (Exit VR), the gameplay world is parked and `aerobeat-xr-change { presenting: false }` brings the menu back (`menu.setHidden(false)`).
 - `lib/menu/`: copy of `src/menu` (runtime, hands, xr, content, themes, index) at `a5ec34e`.
-- The theme and the menu contract come from `../theme-demo/frutiger-aqua/` (no copy). Covers and playlists come from `../hand-ui/assets/`.
-- `game/`: friend-game build of `a5ec34e` with relative paths, minus `assets/mediapipe` (camera-free VR Play does not use it). Rebuild:
+- The theme and the menu contract come from `../theme-demo/frutiger-aqua/` (no copy). The page also fetches the theme's `theme.json` (its theme kit) and calls `game.setThemeKit(kit)` before any play, so notes, playfield and the VR floor join use the aqua colours (`m5ix.22`). Covers and playlists come from `../hand-ui/assets/`.
+- `game/`: friend-game build of `132a40a` (m5ix.22 theme gameplay colours + VR track ramp onto the floor; renderer `cf2d67b`, content `471902d`) with relative paths, minus `assets/mediapipe` (camera-free VR Play does not use it). Rebuild:
 
 ```sh
 # from the repo root, with every linked @aerobeat/web-* repo clean (the build refuses otherwise)

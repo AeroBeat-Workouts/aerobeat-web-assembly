@@ -78,7 +78,7 @@ try{
           {id:'distant',at:30000,path:'distant',contactAt:0,expected:'miss'},
           {id:'tail',at:34000,path:'distant',contactAt:0,expected:'pending'}
         ];
-        const events=cases.map(row=>({schema:'aerobeat/resolved_content_event',version:3,eventId:row.id,centerTimestampMs:row.at,sourceEventIds:[`source-${row.id}`],appearanceColor:'#2693FF',authoredBeat:{type:'note',hand:'left',placement:5,requiresDirection:false}}));
+        const events=cases.map(row=>({schema:'aerobeat/resolved_content_event',version:3,eventId:row.id,centerTimestampMs:row.at,sourceEventIds:[`source-${row.id}`],authoredBeat:{type:'note',hand:'left',placement:5,requiresDirection:false}}));
         const harness=await installScoredPlayHarness(element,{events,mode:'flow',songDurationMs:37000});
         await harness.waitForAssets();await harness.selectChart();await harness.setSetup({noseMarkerVisible:false,flowColliderVolume:{colliderVisible:true,colliderScale:1,colliderDepthForward:1,colliderDepthBackward:0}});
         // Drive the REAL Flow menu input and persistence before starting scored Play.
@@ -188,7 +188,7 @@ try{
             const pendingFrame=game.rendererFrame(),pendingTarget=pendingFrame.targets.find(t=>t.id===row.id);
             if(contact.judgements.some(j=>j.eventId===row.id)||score()!==pre||pendingTarget?.judgement!=='pending'||pendingTarget?.tier!==undefined)throw Error(`${row.id}: near-at-center prematurely judged/scored: ${JSON.stringify({judgements:contact.judgements,score:score(),pre,pendingTarget})}`);
             const pendingIcon=renderer.lastModel.objects.find(object=>object.kind==='icon'&&object.targetId===row.id);
-            if(pendingIcon?.appearanceColor!=='#2693FF'||renderer.lastModel.objects.some(object=>object.targetId===row.id&&(object.kind==='feedback'||object.kind==='aftermath')))throw Error(`${row.id}: near-at-center must keep tinted intact GLB without feedback or slice`);
+            if(pendingIcon?.appearanceColor!=='#1C9BE8'||renderer.lastModel.objects.some(object=>object.targetId===row.id&&(object.kind==='feedback'||object.kind==='aftermath')))throw Error(`${row.id}: near-at-center must keep tinted intact GLB without feedback or slice`);
             await advance(row.at+999,position,`${row.id} before existing Miss boundary`);
             if(harness.graph.gameplay.getSnapshot().judgements.some(j=>j.eventId===row.id)||score()!==pre||game.rendererFrame().targets.find(t=>t.id===row.id)?.judgement!=='pending')throw Error(`${row.id}: near candidate resolved before existing Miss boundary`);
             await advance(row.at+1001,position,`${row.id} full Miss deadline`);
@@ -216,7 +216,7 @@ try{
           const label=row.expected==='great'?'Great':row.expected==='almost'?'Almost':'Miss';
           if(!feedback.some(item=>item.text===label&&item.texture?.toLowerCase().includes(label.toLowerCase()))||pixels.changed<15)throw Error(`${row.id}: ${label} texture absent from real scored frame: ${JSON.stringify({feedback,pixels})}`);
           if(row.expected==='great'&&pixels.white<15)throw Error(`${row.id}: Great white feedback absent from real GLB framebuffer: ${JSON.stringify(pixels)}`);
-          if(row.expected==='almost'&&(!judgement.diagnostics.includes('near_timing')||icon?.appearanceColor!=='#2693FF'||!tinted||pixels.yellow<15||aftermath.length!==0))throw Error(`${row.id}: yellow Almost must keep intact tinted real GLB and show no slice: ${JSON.stringify({judgement,feedback,icon,pixels,aftermath})}`);
+          if(row.expected==='almost'&&(!judgement.diagnostics.includes('near_timing')||icon?.appearanceColor!=='#1C9BE8'||!tinted||pixels.yellow<15||aftermath.length!==0))throw Error(`${row.id}: yellow Almost must keep intact tinted real GLB and show no slice: ${JSON.stringify({judgement,feedback,icon,pixels,aftermath})}`);
           if(row.expected==='miss'&&(icon?.appearanceColor!=='#2a3038'||pixels.red<15||aftermath.length!==0))throw Error(`${row.id}: full Miss must gray icon and draw red feedback without slice: ${JSON.stringify({icon,pixels,aftermath})}`);
           if(row.id==='near-then-hilt'&&(judgement.diagnostics.includes('near_timing')||aftermath.length!==2||aftermath.some(piece=>piece.aftermath?.sliceSign!==1&&piece.aftermath?.sliceSign!==-1)))throw Error(`${row.id}: later real contact must yield Great and two genuine slice halves, never Almost: ${JSON.stringify({judgement,aftermath})}`);
           if(captureProof&&row.id==='early-hilt'){

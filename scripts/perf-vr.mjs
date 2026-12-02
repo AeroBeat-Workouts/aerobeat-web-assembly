@@ -39,7 +39,7 @@ try {
   await game.evaluate(async (element, { nps, seconds, mode, input }) => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
     const dirs = ['down', 'up', 'left', 'right'], events = [], count = nps * (seconds + 4), at = (i) => 2000 + i * 1000 / nps;
-    if (mode === 'flow') for (let i = 0; i < count; i++) events.push({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: `n${i}`, centerTimestampMs: at(i), sourceEventIds: [`p${i}`], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: [4, 5, 6, 7, 1, 2, 9, 10][i % 8], direction: dirs[i % 4], requiresDirection: true } });
+    if (mode === 'flow') for (let i = 0; i < count; i++) events.push({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: `n${i}`, centerTimestampMs: at(i), sourceEventIds: [`p${i}`], authoredBeat: { type: 'note', hand: i % 2 ? 'right' : 'left', placement: [4, 5, 6, 7, 1, 2, 9, 10][i % 8], direction: dirs[i % 4], requiresDirection: true } });
     else {
       // Dense Boxing: every punch family on both hands across the grid, a guard every 16th beat and a
       // full-height weave wall every 24th (flattened obstacle shape as in the 0.0.58 vignette check).

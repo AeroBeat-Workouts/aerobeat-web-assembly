@@ -16,6 +16,7 @@ import { quadXZ, groundDisc, makeNoiseTexture } from './geometry.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, actionCanvas, PANEL, probeOn } from './art.js';
 import { reseed, rnd, paintBalloon, atlasCanvas, placeOf, CARD_IDS } from './scenery.js';
 import { buildMonorail, updateMonorail, trainAt, describeMonorail, TRAVEL } from './monorail.js';
+import { platformMesh, PLATFORM } from './platform.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
 /**
@@ -43,7 +44,7 @@ const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
 const easeOutBack = (x) => { x = clamp01(x); const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
 // Manual draw order, back to front. Panels sort among themselves by distance (far first) each frame.
-const ORDER = { ground: 1, balloon: 3, train: 5, cliff: 6, fall: 7, mist: 8, ripple: 12, decor: 16, bgBubble: 18,
+const ORDER = { ground: 1, platform: 2, balloon: 3, train: 5, cliff: 6, fall: 7, mist: 8, ripple: 12, decor: 16, bgBubble: 18,
   panel: 30, fgBubble: 90, pop: 95, wrist: 200 };
 const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the real hit disc
 
@@ -716,6 +717,10 @@ function buildEnvironment(ctx) {
 
   buildCliff(ctx);
   S.train = buildMonorail(ctx, { material, texFrom, img: S.trainImg, order: ORDER.train });
+  // the athlete's white platform (src/platform.js): one mesh, one draw, fixed in the world. It is in the
+  // manually ordered (blended) queue so it draws after the ground disc, which ignores depth (its alpha is 1)
+  ctx.addRender(ctx.entity('platform'), platformMesh(ctx),
+    material(ctx, 'platform', SH.FS_PLATFORM, { blend: true, depthWrite: true, cull: ctx.pc.CULLFACE_BACK, params: { uLineR: PLATFORM.line[0], uLineW: PLATFORM.line[1] } }), ORDER.platform);
 
   // hot-air balloons drifting in the sky (bearing, elevation, distance m, height m)
   for (const [bearing, elev, dist, h, ph] of [[34, 13, 170, 15, 0], [118, 9, 210, 13, 2], [-58, 19, 190, 11, 4]]) {
@@ -783,12 +788,14 @@ export const frutigerAero = {
   version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
-  themeVersion: '0.3.0',
+  themeVersion: '0.4.1',
   palette: { cobalt: C.cobalt, lagoon: C.lagoon, meadow: C.meadow, cloud: C.cloud, ink: C.ink, accent: C.sun },
   typeface: 'Selawik',
   // The comp labels its horizon row 520, but its pitch formula has the opposite sign to the
   // contract's, so the camera it actually renders puts the horizon at row 480.
   view: { eyeHeight: 1.6, horizonY: 480, clearColor: '#4F9BF0', farClip: 800 },
+  // Gameplay colours and the athlete's platform are not contract fields yet (the theme kit Lead owns
+  // the contract): they are exported below as `gameplay` and listed in the README.
   motion: {
     hide: { duration: 0.4, ease: easeIn },           // rise a little and fade
     show: { duration: 0.6, ease: easeOutBack },      // drift in from further away and settle
@@ -934,5 +941,16 @@ export const frutigerAero = {
     }
   },
 };
+
+/**
+ * Gameplay hints for the renderer (not a contract field yet; the theme-kit Lead owns the contract):
+ * note colours per hand, the playfield's colour, and where the athlete's platform is (the playfield
+ * track joins it at north, trackWidth metres wide; the renderer ramps the track onto its edge).
+ */
+export const gameplay = Object.freeze({
+  noteColors: Object.freeze({ left: '#1C9BE8', right: '#7CD43A' }),
+  playfieldColor: '#E8F6FF',
+  platform: Object.freeze({ radius: PLATFORM.radius, topHeight: 0, trackBearing: 0, trackWidth: PLATFORM.trackWidth }),
+});
 
 export default frutigerAero;

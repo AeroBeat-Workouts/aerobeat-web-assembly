@@ -20,6 +20,10 @@ say.t = 0;
 
 // Both scenes become one, so the menu is built with the game's own PlayCanvas (one engine copy).
 await customElements.whenDefined('aero-game');
+// The game uses the menu theme's kit (its theme.json) for note and playfield colours and, in VR,
+// the glass floor the track runs onto at north (m5ix.22). Shapes stay AeroBeat's.
+const themeKit = await fetch(new URL('../theme-demo/frutiger-aqua/theme/theme.json', location.href)).then((response) => { if (!response.ok) throw new Error(`theme.json: HTTP ${response.status}`); return response.json(); });
+game.setThemeKit(themeKit);
 const pc = await new Promise((resolve) => { const poll = () => { if (game.playcanvas) resolve(game.playcanvas); else setTimeout(poll, 50); }; poll(); });
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);

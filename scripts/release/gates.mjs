@@ -142,7 +142,7 @@ export function planGates(ctx) {
   // (1) repo checks
   add({ name: 'check', group: 'checks', required: true, cwd: repo, args: ['npm', 'run', 'check'] });
   add({ name: 'test-unit', group: 'checks', required: true, cwd: repo, args: ['npm', 'run', 'test:unit'] });
-  add({ name: 'tuple-verify', group: 'checks', required: true, cwd: tooling, script: 'scripts/release/tuple.js', args: ['node', 'scripts/release/tuple.js', 'verify', `--tuple=releases/${v}/tuple.json`], applies: async () => (existsSync(tuple) ? null : { status: 'n/a', reason: `no releases/${v}/tuple.json yet` }) });
+  add({ name: 'tuple-verify', group: 'checks', required: true, cwd: tooling, script: 'scripts/release/tuple.js', args: ['node', 'scripts/release/tuple.js', 'verify', `--tuple=releases/${v}/tuple.json`, `--repo=${repo}`], applies: async () => (existsSync(tuple) ? null : { status: 'n/a', reason: `no releases/${v}/tuple.json yet` }) });
   // (2) build
   add({ name: 'build', group: 'build', required: true, cwd: repo, args: ['npx', 'vite', 'build', '--config', 'vite.integration.config.js'], dryArgs: `then copy dist-integration -> ${path.relative(tooling, ctx.buildDir)}/ (integration.html -> index.html) + version.json` });
   // (3) E2E
@@ -159,13 +159,13 @@ export function planGates(ctx) {
   const vr = fixtureFor(fixtures, 'vr-visual-test');
   add({ name: 'vr-visual-test', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-vr-visual-test.mjs', args: ['node', 'scripts/e2e-vr-visual-test.mjs', pub ? vrPage : '--local', ...(vr ? [`--map=${vr.mapId}`, `--query=${vr.title}`] : [])], applies: carries });
   // Athlete score (adaptive difficulty): their own journeys on the same VR page, run separately so a failure names them.
-  for (const journey of ['adaptive', 'struggle'])
+  for (const journey of ['adaptive', 'struggle', 'adaptive-webcam'])
     add({ name: `athlete-${journey}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-vr-visual-test.mjs', args: ['node', 'scripts/e2e-vr-visual-test.mjs', pub ? vrPage : '--local', `--journey=${journey}`], applies: carries });
   for (const g of playlistGroups(fixtures.maps)) {
-    add({ name: `playlist-review-${g.name}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', args: ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${g.maps.join(',')}`, `--modes=${g.modes.join(',')}`, '--sample-seconds=30', `--url=${vrPage}`], applies: carries });
+    add({ name: `playlist-review-${g.name}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', args: ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${g.maps.join(',')}`, `--modes=${g.modes.join(',')}`, '--sample-seconds=30', `--url=${vrPage}`, ...(process.env.AEROBEAT_API_RESULTS ? [`--api-results=${process.env.AEROBEAT_API_RESULTS}`] : [])], applies: carries });
   }
   add({ name: 'playlist-review-daily', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', dryArgs: `--maps=<daily from ${fixtures.daily.url}; on 404 the ${fixtures.daily.fallbackFixture} mapIds>`, applies: carries,
-    prepare: async (c) => { c.daily = await resolveDaily(c); return ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${c.daily.maps.join(',')}`, '--modes=flow,boxing', '--sample-seconds=30', `--url=${vrPage}`]; } });
+    prepare: async (c) => { c.daily = await resolveDaily(c); return ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${c.daily.maps.join(',')}`, '--modes=flow,boxing', '--sample-seconds=30', `--url=${vrPage}`, ...(process.env.AEROBEAT_API_RESULTS ? [`--api-results=${process.env.AEROBEAT_API_RESULTS}`] : [])]; } });
   const themeBase = pub ?? ctx.designBase;
   add({ name: 'theme-review', group: 'e2e', required: true, cwd: repo, script: 'design/theme-demo/review-e2e.mjs',
     // The review pages' MediaPipe runtime + model are git-ignored; put them in place as design/publish-review.sh does.
@@ -173,7 +173,7 @@ export function planGates(ctx) {
     applies: async () => (!pub || (await fetch(`${pub}theme-demo/index.html`, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : { status: 'n/a', reason: `the release build has no theme review pages (${pub}theme-demo/ not found)` }) });
   // (5) perf
   const perfTarget = pub ?? (existsSync(ctx.buildDir) || opts.only.includes('build') ? ctx.buildDir : path.join(repo, 'dist-integration'));
-  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
+  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(process.env.AEROBEAT_PERF_BASELINE ? [`--baseline=${pub ? process.env.AEROBEAT_PERF_BASELINE.replace(/\.json$/u, '-public.json') : process.env.AEROBEAT_PERF_BASELINE}`] : []), ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
   return gates.filter((g) => opts.only.includes(g.group) && (!opts.gates || opts.gates.includes(g.name)));
 }
 
@@ -181,7 +181,12 @@ export function planGates(ctx) {
 async function checkPins(ctx) {
   const lines = [];
   for (const f of ctx.fixtures.maps) {
-    const api = await fetch(`https://api.beatsaver.com/maps/id/${f.mapId}`).then((r) => (r.ok ? r.json() : null), () => null);
+    // BeatSaver rate-limits (429): retry with backoff instead of reporting a false drift.
+    let api = null;
+    for (let attempt = 0; attempt < 5 && !api; attempt++) {
+      const r = await fetch(`https://api.beatsaver.com/maps/id/${f.mapId}`).catch(() => null);
+      if (r?.ok) api = await r.json(); else await new Promise((res) => setTimeout(res, 2000 * 2 ** attempt));
+    }
     const zip = api?.versions?.[0]?.downloadURL;
     const status = zip ? await fetch(zip, { headers: { range: 'bytes=0-0' } }).then(async (r) => { await r.body?.cancel(); return r.status; }, () => 0) : 0;
     lines.push(pinStatus(f, api, status).line);
@@ -264,6 +269,8 @@ function ensureApiToken() {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  // Suites run `npm pack --dry-run`; give npm a writable cache under .tmp (the home cache can be read-only in agent sandboxes).
+  process.env.npm_config_cache ??= path.join(tooling, '.tmp', 'npm-cache');
   const tokenSource = opts.dryRun ? 'not fetched (dry run)' : ensureApiToken();
   const mode = opts.url ? 'public' : 'local';
   const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);

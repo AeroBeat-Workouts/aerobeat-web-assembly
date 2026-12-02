@@ -11,6 +11,34 @@ Builds on:
 - `2026-12-01-athlete-score.md` (the rating);
 - `2026-11-30-aerobeat-verification-standard.md` (tests).
 
+## Current addition — editable birthday (December 2, 13:04 ET)
+
+Derrick's change, assigned by Coordinator: remove set-once wording; allow later birthday changes. Show month previous/full-month/next row, year row `-10 y / < / year / > / +10 y`, then Continue. A separate non-editing confirmation asks “<Full month> <year>: is your birthday?” with Change/Confirm. Account creation can be cancelled to guest. Account settings gains Edit birthday. bsgen Lead `session-6364dc40-67fe-4170-9abf-f676429d7b6c` owns editable age API/safety contract; layouts Lead mocks matching rows. This need not make the 14:05 merge. Next check: real browser setup, explicit confirm, cancel without save, Account edit and repeat save against deployed API; capture new candidates and document any missing prefill contract. Heavy browser check uses a coordinated Spark window, not concurrent Pico Chromium.
+
+Bead **da54-5al**, assigned to this Friends Lead, is in progress. Delegation: coder `c7ceb83d-4e85-41a9-ae5e-38ebd433ee12` completed birthday/handle/rights-cancel rendering in `friends-screens.js`, syntax/JSDoc passed; no commits/browser. Parent wired Account, cancellation, age re-entry, remote test connection, and browser assertions. Units **42/42**, build/JSDoc/import checks pass. First genuine Spark run **24/25**: editor, separate confirmation, Change, guest cancellation, handle cancellation, rights and visible Home Library, Account re-entry/cancel pass. Repeat save initially returned **400** before backend deployment. bsgen confirmed live service **d7a422a** with owned production E2E **15/15**, including age-band locks and under-13 deletion. The settled-candidate browser rerun then passed **26/26**, including second birthday save. First editor/handle/re-entry candidates were retaken after explicit 2-second kit settle (first capture was mid-animation, no extra masks). UI source/candidates **3803ece** is pushed, clean against `origin/friends-ui`. Final rebuilt-commit journey passed **27/27**, with no browser errors, including a second explicit birthday save and existing handle preservation. Seven real screenshot comparisons are **0.00–1.74%**, within 5% candidate tolerance; these are not Derrick-approved design baselines. Actual evidence: `aerobeat-web-assembly-friends-ui/.tmp/integration-e2e/local-20261202-183300/metrics.json` and same-directory screenshots. Native tracker is **9/9 local-built** at this head, not published proof. Owned disposable Cognito/athlete/social test identities were cleaned; test server stopped and borrowed Spark slot released at 13:35. Next: integration merges/rebuilds/publishes the Friends branch, then verify the affected published Friends/rights/birthday flow. Shared kit/notification-provider dependencies and previously recorded Friends gaps remain outside this birthday slice. Native acceptance scope now includes rights plus birthday keys `birthday-editable-setup`, `birthday-editor`, `birthday-confirm`, `birthday-reentry`, `birthday-account`, `birthday-handle-cancel` in this session; no duplicate live matrix here.
+
+A real My Music run exposed an existing kit-close defect: closing unhides Home, then a second `goTo(home)` cancels its entrance animations and leaves a blank page. Parent fixed the owned adapter to navigate once to an explicit destination and removed redundant app navigation. My Music Lead independently confirmed removing the duplicate Home call restores real Library access. Related tiny Premium hover-origin fix requested by integration is independently pushed at **a2280c8**, after rights commit **9026e63**; Friends has no Premium-locked kit controls. Birthday remains separate until proof is complete. Current browser slot is My Music Lead's shared Spark-a 13:25–13:40 ET; keep AWS credentials on Pico and stop own test server by 13:40.
+
+## Current addition — account music rights (g23q)
+
+Coordinator approved December 2, 12:03 ET: add an initially unchecked required checkbox after age → handle: “I have the rights to upload the music I add”. Save with `PUT /v1/me/rights {accepted:true}`. Read `GET /v1/music` and `rightsAcceptedAt` to avoid asking again. Under-13 guests do not enter this step. My Music Lead owns the live API and per-upload checkbox; this Lead owns setup and its built-browser check. Check unchecked Continue cannot save, explicit checkbox + Continue persists the timestamp, and subsequent sign-in skips the step. Update friends-ui head and notify integration Lead before the 14:05 ET merge. Record implementation/evidence here and in the integration README.
+
+Implementation pushed on `friends-ui` at **9026e63**. The setup uses the glass kit, with an explicit empty/checked box and disabled/enabled Continue; persistence uses the existing authenticated API helper. The README documents the third step. Browser journey `friends-setup` now includes rights interactions, timestamp persistence and a reload/sign-in check. Committed build **9026e63** passed `friends-setup` **18/18** against live API; unit tests **42/42**, JSDoc/import checks passed. Actual screenshots and metrics are retained in the UI worktree under `.tmp/integration-e2e/local-20261202-171406/`; rights candidate differences are **0.16% unchecked / 0.00% checked**. The native tracker records **3/3 passing local-built rows**, not published acceptance. Throwaway athletes and social/identity links were cleaned; no shared queue was drained. Integration Lead, My Music Lead and Coordinator received the new head for the **14:05 ET** merge. Two new screenshot candidates remain unapproved. Acceptance tracking adopted prospectively for this addition in session `session-ce35fc1e-a1ed-4f9f-a4e3-7aca101cac2f`: required keys `g23q-rights-setup`, `g23q-rights-unchecked`, `g23q-rights-checked`, all local-built level; earlier Friends evidence remains historical rather than retroactively re-gated.
+
+## RESUME — 2026-12-02 12:00 ET
+
+- **Owner:** Friends Task Lead `session-ce35fc1e-a1ed-4f9f-a4e3-7aca101cac2f`. Coordinator: `session-43415b9f-d800-4133-977e-393b093a76a8` (local Pico). Report only questions, blockers, QA-ready or completion milestones; no hourly acknowledgements.
+- **Current state:** approved design revision 3. Backend/API/privacy changes are deployed. UI slice is built and pushed, awaiting the integration Lead's merge **after 14:00 ET on December 2** for 0.1.1. Coordinator explicitly permits publishing the unapproved layouts to `/review/` for Derrick's review; this is not design acceptance.
+- **Repos/commits:** root `/home/derrick/.dsh/projects/aerobeat`. Own UI worktree `aerobeat-web-assembly-friends-ui`, branch `friends-ui`, clean/pushed at **9026e63** (rights addition; includes 43a28f2, 738a175, f23af23, 77719c4). Update this plan using private checkout `.friends-plan-wt` on main, not another Lead's shared checkout. Prior plan checkpoint c4a0068. Service fixes at `aerobeat-bsgen-service` 4084f9a; live API `https://api.aerobeat-workouts.com`.
+- **Delivered UI:** age year/month/confirm and handle suggestions; Privacy → Friends glass-kit screens (code/QR, keypad, requests, feed/reactions, week, list/remove/block/report, referrals/invite); signed-in Home card; Playlist Your progress; Results friend line and playlist finish event. Main files: `src/integration/{app.js,friends.js,friends-screens.js,kit/adapter.js}` and `scripts/e2e-integration.mjs`.
+- **Evidence, not public acceptance:** built local page + live API: friends-setup 11/11 at 738a175; friends 18/18 at 43a28f2's working tree; integration unit tests 42/42. Ten golden **candidates**, rerun differences 0–1.25%; not Derrick-approved. Backend E2E 66/66, service tests 176/176. `check:console` fails on base too due web-renderer provenance drift; other four checks passed. VR Friends proof and real Stripe test-clock lifecycle remain unverified.
+- **Next executable step:** integration Lead `session-4672642e-3b18-4eaa-b364-1df9269fb221` will send merge commit and published review URL. Run `--journey=friends-setup,friends` against that actual published build, preserve screenshots/results, then report exact results to Coordinator and update this plan/docs. Do not claim published acceptance from local proof. Confirm the runner's target flags and token contract before running.
+- **Test setup:** dev tokens A/B via Secrets Manager `aerobeat-dev-accounts` (AWS profile aerobeat, us-east-1); no credentials in plans/chat. Runner vars `AEROBEAT_API_TOKEN_A`, `_B`, `_NEW`. Setup needs a throwaway Cognito user; friends needs two adult profiles/handles. Reset only owned test data and delete throwaway identity/links afterwards. Never broadly drain shared notification queues. Prefer fleet/browser coordination; Pico has one browser and localhost:5173 is shared. Do not kill another Lead's server. Preserve command exit status (earlier grep pipelines hid failures).
+- **Shared kit dependency:** temporary mockup kit copy in `src/integration/kit/kit.js`, source file 440502a / copied worktree 2c993cf, isolated by adapter. When shared `src/menu/kit/` ships, switch adapter and remove only vendored implementation (retain/rehome adapter). Layouts contact `session-81394790-6fbe-47f5-96ee-ccb07274e792`; themes Lead ID prefix f68f86c2 (discover exact address first). Neither shared kit nor merge had arrived as of last check, 11:26 ET.
+- **Notifications:** sending OFF. Coordinator holds Derrick's SES domain/DKIM/production-access, postal-address and toll-free-registration steps. Wire approved providers only after those dependencies are ready; no live charges or paid/public actions inferred. Referral Stripe lifecycle has unit fake-clock proof only.
+- **Known scaffold limits:** default age is preselected; handle suggestions lack final custom keyboard/search; sharing/notification screens and pagination need final integration. Playlist finish timing may measure last song and rewind handling is not established. These are not silently accepted as complete product behavior.
+- **Live state:** no running jobs or children; all owned work pushed. Hourly timer `schedule-2` (latest observed revision 11), next 12:26 ET, retains dependency checks. Reboot completed. Own `.tmp` pruned to 8 KB; host disk was 99%, avoid large retained builds. Foreign dirty files at reboot: vendor-aws `ops/dmca-rehearsal.mjs`, website `ops/e2e-release-signin.mjs`; leave alone. Do not promise timers survive future restoration without checking native status.
+
 ## Summary
 
 - **The point is encouragement, not ranking.** Friends see each other's workouts, streaks,
@@ -181,20 +209,28 @@ would live in the existing `aerobeat-meta` table:
 
 | Route | Who | What |
 |---|---|---|
-| `GET /v1/community?scope=global\|country\|playlist:<id>` | anyone | This week and all-time: athletes, minutes, hits. Cached 5 minutes. |
-| `PUT /v1/me/age {month, year}` | signed in, once | Sets the age band; under 13 deletes the account. |
-| `GET/PUT /v1/friends/me` | signed in | On/off, handle, share switches, searchable, notification settings. |
-| `POST /v1/friends/code/rotate` · `POST /v1/friends/invites` | signed in | New friend code; new invite link and QR. |
-| `POST /v1/friends/requests {code\|invite\|handle}` | signed in | Send a request. |
+| `GET /v1/community?window=7d\|30d&playlist=&song=&region=` | anyone | Totals (athletes, plays, minutes, punches, hits), refreshed hourly. Regions with fewer than 50 athletes return `hidden`. Built by the bsgen Lead. |
+| `GET /v1/me` | signed in | Adds `ageRequired` and `friends` (own profile view). |
+| `PUT /v1/me/age {month, year}` | signed in, once | Sets the age band. Under 13 deletes the account. |
+| `GET/PUT /v1/friends/me` | signed in | Handle, on/off, share switches, searchable. |
+| `DELETE /v1/friends/me` | signed in | Deletes all friends data, both sides, including invites; keeps the age band. |
+| `POST /v1/friends/code/rotate` · `POST /v1/friends/invites` | signed in | New friend code; new invite link (7 days, 10 uses). |
+| `POST /v1/friends/requests {code\|invite\|handle}` | signed in | Send a request. Always answers `{sent: true}`. |
 | `POST /v1/friends/requests/:athlete/accept\|decline` | signed in | Answer a request. |
-| `DELETE /v1/friends/:athlete` · `POST/DELETE /v1/friends/:athlete/block` | signed in | Remove; block or unblock. Blocking also removes the friend and any requests. |
-| `GET /v1/friends` | signed in | Friends with their shared summaries, plus pending requests. |
-| `GET /v1/friends/feed?before=` | signed in | Merged recent workouts of friends and self, with reaction counts and your own reaction. |
-| `PUT/DELETE /v1/friends/feed/:athlete/:eventId/reaction {emoji}` | signed in, friends only | React, or remove a reaction. |
+| `DELETE /v1/friends/:athlete` · `POST/DELETE /v1/friends/:athlete/block` | signed in | Remove; block or unblock. Blocking also removes the friend, any requests and reactions. |
+| `GET /v1/friends` | signed in | Friend list, incoming and outgoing requests, blocked. |
+| `GET /v1/friends/view` | signed in | Friends' shared summaries plus the weekly card. |
+| `GET /v1/friends/feed` | signed in | Newest 50 workouts of friends and self, with reactions. Opaque workout ids. |
+| `PUT/DELETE /v1/friends/feed/:athlete/:workoutId/reaction {emoji}` | signed in, friends only | React with one of `thumbs_up`, `hundred`, `high_five`, `heart`, `fire`, or remove the reaction. |
 | `GET /v1/friends/playlist/:id` · `GET /v1/friends/news` | signed in | Friends' bests on a playlist; up to 5 news lines. |
-| `GET /v1/me/trends` | paid | Weekly minutes, points and athlete score over 26 weeks. |
-| `POST /v1/notify/sms/start {phone}` · `/confirm {code}` · `DELETE /v1/notify/sms` | adult | SMS double opt-in, and opt-out. |
-| `POST /v1/reports` · `GET /v1/admin/reports` · `POST /v1/admin/athletes/:id/handle-reset` | signed in / admin | Moderation. |
+| `GET /v1/friends/referrals` | signed in | Own referrals and free months earned. |
+| `GET /v1/me/trends` | paid | Weekly minutes, songs and points over 26 weeks. |
+| `GET/PUT /v1/notify/me {email:{event: bool}, tz}` | signed in | Notification settings. Teens: email for friend requests only. |
+| `POST /v1/notify/sms/start {phone, consent, tz}` · `POST /v1/notify/sms/confirm {code}` · `DELETE /v1/notify/sms` | adult | SMS double opt-in, and opt-out. |
+| `GET /v1/notify/alerts` · `GET /v1/notify/unsubscribe?a=&t=` | signed in / anyone | Pending request count; one-click email unsubscribe. |
+| `POST /v1/billing/checkout` | signed in | Adds a 30-day trial for a referred friend's first subscription. |
+| `POST /v1/reports` · `GET /v1/admin/reports` · `POST /v1/admin/reports/:id` · `POST /v1/admin/athletes/:id/handle-reset` · `DELETE /v1/admin/athletes/:id/social` | signed in / admin | Moderation. |
+| `POST /v1/admin/referrals/run` · `POST /v1/admin/referrals/:invitee/void` | admin | Referral job (also nightly at 07:30 UTC through EventBridge `aerobeat-nightly`) and void. |
 
 ### Limits (all server settings)
 
@@ -586,7 +622,7 @@ changes.
 | 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks | 1.5 d | **Done, live 2026-12-01.** bsgen `896ac80`, vendor-aws `eed08d3`/`d62ae9e`, e2e-testing `96966af`. 136 unit tests. Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh` 23/23. Privacy-policy text moves to slice 5, so it publishes when athletes can see Friends. |
 | 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | **Done, live.** bsgen `1fcb46b`, vendor-aws `e792250`. TTL on `aerobeat-social.exp`. |
 | 4 | **Summaries, feed, reactions, news** | 1.5 d | **Done, live.** bsgen `9b919c3`, plus `707541c` (opaque workout ids: the live E2E caught exact timestamps leaking through activity ids). `GET /v1/me/trends` (paid) is the service half of slice 8. |
-| 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
+| 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** | 3 d | **Built, approved by the integration Lead; merges after 14:00 on 2026-12-02 for 0.1.1.** aerobeat-web-assembly branch `friends-ui` @ `43a28f2`. Contents: the age and handle steps, the Friends tab on the glass kit (a vendored mockup copy behind `kit/adapter.js`, until `src/menu/kit/` ships), the Home card, Your progress, the Results line, and the activity v3 finish event. E2E friends-setup 11/11 and friends 18/18 live; 10 golden candidates. The privacy text is already live. Publishing for review waits on Pico's layout ruling. |
 | 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | **Service done, live, sending off.** bsgen `cf146e3`, vendor-aws `d49c8e4`. A fix for empty-prefix queries came from the live nightly run. Waiting on Derrick: an SES domain identity with DKIM, SES production access, and a toll-free number with registration. Pico has his steps. Then the providers are wired and the `notify.*.enabled` settings turned on. |
 | 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | **Done, live.** vendor-stripe `cd5b9d5`, bsgen `e545dec`, vendor-aws `0e84ca0`. EventBridge `aerobeat-nightly` (07:30 UTC) runs it. The credit path is unit-tested with a fake clock. Not yet run against Stripe test mode with a test clock (see gaps). |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
@@ -632,6 +668,20 @@ service-only and can run while the menu UI is built.
   - The time zone comes from the browser, with no New York default. SMS start requires it.
 - **Self-service delete:** `DELETE /v1/friends/me` removes all friends data, both sides. Only
   the age band stays, so a teen can't re-answer as an adult.
+- **Invite links:** self-service delete also removes the athlete's unexpired invite links.
+- **CAN-SPAM:** email sends only when the `notify.postalAddress` setting holds the company's
+  postal address, which goes in every footer. Derrick fills it in as part of the SES set-up
+  steps below.
+
+**Derrick's set-up steps before email and SMS turn on** (Pico has these):
+1. SES: a domain identity for aerobeat-workouts.com with Easy DKIM, and its 3 CNAMEs in
+   Route 53.
+2. SES production access: transactional, opt-in, with unsubscribe.
+3. The company postal address: `PUT /v1/admin/settings {"changes":{"notify.postalAddress":"<street, city, state ZIP>"},"reason":"CAN-SPAM"}`,
+   or ask an agent to set it.
+4. A toll-free number in AWS End User Messaging SMS, plus its registration (1–3 weeks).
+5. Then an agent wires the SES and SMS providers and sets `notify.email.enabled` /
+   `notify.sms.enabled`.
 - **Privacy policy published**, effective 2026-12-02. It covers Friends, age, teen limits,
   invites and free months, and email/SMS. The old "never show one person's activity" line
   is replaced.

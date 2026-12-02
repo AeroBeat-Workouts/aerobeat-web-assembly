@@ -82,7 +82,16 @@ async function playlistSongs(id) {
   return { title: pl.title ?? null, theme: pl.theme ?? null, status: pl.status ?? null, songs: (pl.songs ?? []).map((s) => ({ provider: s.provider, mapId: String(s.mapId).toLowerCase(), title: s.title ?? null, seconds: s.seconds ?? null })) };
 }
 
+// --api-results=<file>: API package results computed elsewhere (`--api-only` on a machine with the admin token),
+// so the browser part can run where the token is not available. --api-only writes them and exits.
+const apiResultsFile = typeof flag('api-results') === 'string' ? String(flag('api-results')) : null;
+const apiResults = apiResultsFile && existsSync(apiResultsFile) ? JSON.parse(readFileSync(apiResultsFile, 'utf8')) : null;
 async function apiPackageCheck(mapId, sink) {
+  if (apiResults) {
+    const out = apiResults[mapId] ?? { pass: false, error: `no API result for ${mapId} in ${apiResultsFile}` };
+    step(`${mapId} api package: HTTP 200, generated-converted-charts, flow + boxing chart for every difficulty`, out.pass, `${JSON.stringify(out)} (from ${path.basename(apiResultsFile)})`, sink);
+    return out;
+  }
   const out = { pass: false, status: null, schema: null, difficulties: [], missingCharts: [] };
   try {
     const r = await adminGet(`/v1/maps/beatsaver/${encodeURIComponent(mapId)}/package`);
@@ -203,15 +212,21 @@ async function chooseDifficultyAndMode(R, entry, mode, sink) {
   const select = library.locator("select[data-intent='library-difficulty-select']");
   // Change the difficulty only when it differs (a person does not re-pick the one already shown; re-picking it
   // starts a pending re-selection during which Play in VR silently does nothing).
-  if (await select.count() && (await select.inputValue()) !== entry.packageId) await select.selectOption(entry.packageId);
-  await page.waitForFunction((pkg) => { const g = /** @type {any} */ (document.querySelector('aero-game')), c = g.graph.content.getSnapshot(); return c.packageId === pkg && (c.resolvedEvents?.length ?? 0) > 0; }, entry.packageId, { timeout: 60000 }).catch(() => {});
+  // Since adaptive difficulty (5f8faeb) the library has no difficulty select; the game exposes a test hook
+  // (e8898d5) that forces one chart and turns adaptive switching off. Older builds still have the select.
+  const hasHook = await game.evaluate((g) => 'forcedDifficultyPackageId' in g);
+  if (hasHook) await game.evaluate((g, id) => { g.forcedDifficultyPackageId = id; }, entry.packageId);
+  else if (await select.count() && (await select.inputValue()) !== entry.packageId) await select.selectOption(entry.packageId);
+  if (!hasHook) await page.waitForFunction((pkg) => { const g = /** @type {any} */ (document.querySelector('aero-game')), c = g.graph.content.getSnapshot(); return c.packageId === pkg && (c.resolvedEvents?.length ?? 0) > 0; }, entry.packageId, { timeout: 60000 }).catch(() => {});
   await sleep(500);
   const radio = game.locator(`aero-prototype-selector input[data-intent='gameplay-mode-select'][value='${RULESET[mode]}']`);
   const radioCount = await radio.count();
   if (radioCount) await radio.check();
-  await page.waitForFunction(([pkg, re]) => { const g = /** @type {any} */ (document.querySelector('aero-game')), c = g.graph.content.getSnapshot(); return c.packageId === pkg && new RegExp(re, 'u').test(c.selectedVariant?.rulesetId ?? '') && (c.resolvedEvents?.length ?? 0) > 0; }, [entry.packageId, RULESET_RE[mode].source], { timeout: 30000 }).catch(() => {});
+  // With the hook the forced chart loads on Play (checked in step 4e), so only the mode is checked here.
+  const wantPkg = hasHook ? null : entry.packageId;
+  await page.waitForFunction(([pkg, re]) => { const g = /** @type {any} */ (document.querySelector('aero-game')), c = g.graph.content.getSnapshot(); return (pkg === null || c.packageId === pkg) && new RegExp(re, 'u').test(c.selectedVariant?.rulesetId ?? '') && (c.resolvedEvents?.length ?? 0) > 0; }, [wantPkg, RULESET_RE[mode].source], { timeout: 30000 }).catch(() => {});
   const chosen = await game.evaluate((g) => { const c = g.graph.content.getSnapshot(), lib = g.shadowRoot.querySelector('aero-content-library')?.shadowRoot?.querySelector('[part="difficulty-select"]'); return { packageId: c.packageId, rulesetId: c.selectedVariant?.rulesetId ?? null, events: c.resolvedEvents?.length ?? 0, label: ((lib instanceof HTMLSelectElement ? lib.selectedOptions[0]?.textContent : lib?.textContent) ?? '').replace(/\s+/gu, ' ').trim(), variants: (c.variants ?? []).map((v) => v.rulesetId), error: g.lastError?.message ?? null }; });
-  must(`${j} 3a difficulty ${entry.label ?? entry.difficultyId} and ${mode} mode selected (radio ${radioCount ? 'present' : 'MISSING'})`, chosen.packageId === entry.packageId && RULESET_RE[mode].test(chosen.rulesetId ?? '') && chosen.events > 0, JSON.stringify(chosen), sink);
+  must(`${j} 3a difficulty ${entry.label ?? entry.difficultyId} ${hasHook ? 'forced via test hook' : 'selected'} and ${mode} mode selected (radio ${radioCount ? 'present' : 'MISSING'})`, (hasHook || chosen.packageId === entry.packageId) && RULESET_RE[mode].test(chosen.rulesetId ?? '') && chosen.events > 0, JSON.stringify(chosen), sink);
   must(`${j} 3b Start and Test enabled (song playable)`, await actionsEnabled(page), '', sink);
   // Wait like a person for the menu to settle: the library selection and mode change are queued intents, and
   // "Play in VR" stays visible but silently does nothing while one is still pending (seen under heavy load).
@@ -371,6 +386,8 @@ async function playInVr(R, song, mode, kind, sink, run) {
   await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
   s = await playState();
   must(`${j} 4d playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }), sink);
+  const forced = await game.evaluate((g) => ('forcedDifficultyPackageId' in g) ? { forced: g.forcedDifficultyPackageId, playing: g.graph.content.getSnapshot().packageId, note: g.adaptiveNote ?? null } : null);
+  if (forced) must(`${j} 4e playing the forced chart (adaptive off)`, forced.forced != null && forced.playing === forced.forced, JSON.stringify(forced), sink);
   await startAutopilot(game);
 
   // Drive and watch. Full: until 'completed' (timeout duration + 60 s). Sample: sampleSeconds of song time.
@@ -415,6 +432,15 @@ try {
   else songList = mapsArg.map((mapId) => ({ provider: 'beatsaver', mapId, title: null, seconds: null }));
 } catch (error) { step('setup playlist', false, error instanceof Error ? error.message : String(error)); }
 
+if (flag('api-only') !== undefined) {
+  // Light, network-only: write the API package check per map for a later --api-results run on another machine.
+  const outFile = typeof flag('api-only') === 'string' ? String(flag('api-only')) : path.join(outDir, 'api-results.json');
+  const results = {};
+  for (const entry of songList) results[entry.mapId] = await apiPackageCheck(entry.mapId, []);
+  writeFileSync(outFile, `${JSON.stringify(results, null, 2)}\n`);
+  console.log(`ORACLE playlist-review-api ${Object.values(results).every((r) => r.pass) ? 'PASS' : 'FAIL'} (${Object.keys(results).length} maps; ${outFile})`);
+  process.exit(Object.values(results).every((r) => r.pass) ? 0 : 1);
+}
 const browser = await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 try {
   for (const [songIndex, entry] of songList.entries()) {

@@ -131,8 +131,8 @@ try {
       const boxing = { ...base, variantId: "c5-panel-boxing", chartId: "c5-panel-boxing-chart", mode: "boxing", rulesetId: "boxing_collider_v1", provenance: { baseVariantId: "c5-panel-boxing" } };
       const variants = [flow, boxing];
       const resolvedEvents = Object.freeze([
-        Object.freeze({ schema:"aerobeat/resolved_content_event", version:3, eventId:"c5-feedback-left", centerTimestampMs:1000, type:"note", placement:5, hand:"left", appearanceColor:"#ff0000", authoredBeat:Object.freeze({ type:"note", start:2, placement:5, hand:"left" }) }),
-        Object.freeze({ schema:"aerobeat/resolved_content_event", version:3, eventId:"c5-feedback-right", centerTimestampMs:2000, type:"note", placement:6, hand:"right", appearanceColor:"#00ff00", authoredBeat:Object.freeze({ type:"note", start:4, placement:6, hand:"right" }) })
+        Object.freeze({ schema:"aerobeat/resolved_content_event", version:3, eventId:"c5-feedback-left", centerTimestampMs:1000, type:"note", placement:5, hand:"left", authoredBeat:Object.freeze({ type:"note", start:2, placement:5, hand:"left" }) }),
+        Object.freeze({ schema:"aerobeat/resolved_content_event", version:3, eventId:"c5-feedback-right", centerTimestampMs:2000, type:"note", placement:6, hand:"right", authoredBeat:Object.freeze({ type:"note", start:4, placement:6, hand:"right" }) })
       ]);
       const boxingEvents=Object.freeze([
         Object.freeze({schema:"aerobeat/resolved_content_event",version:3,eventId:"c5-boxing-hit",centerTimestampMs:1000,authoredBeat:Object.freeze({type:"straight_left",spatialTarget:Object.freeze({targetCell:5,acceptedSubcells:Object.freeze([]),sourceCell:-1})})}),

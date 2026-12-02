@@ -624,3 +624,169 @@ Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in on
 - Existing `--journey=handoff`: step 7e now expects the world parked, not removed.
 - Golden candidates (awaiting Derrick): `hosted-advance-song1`, `hosted-advance-song2`, `hosted-flat-playing`; `handoff-*` refreshed with a reason in the manifest history.
 - Not yet run: a real Quest 2.
+
+## 0.1.1 Boxing hooks + density (2026-12-02, Bead `m5ix.23`)
+
+**Decision (Coordinator for Derrick; ShadowBoxr is the reference, same charts for webcam and VR).** Hooks sit on the punching hand's own side and are judged by swing direction only. Charts get denser, with far fewer guards. Measurements: `2026-12-01-boxing-map-research.md`.
+
+**Converter (`aerobeat-web-content-authoring`, `src/converter.js`, `src/definitions.js`).**
+- **Hooks:** left hook → column 1, right hook → column 2 (the hand's inner column, never crossed). `entryDirection` stays (left hook "right", right hook "left"); `sourceCell` is now −1 (no start cell).
+- **Spacing floors:** one value for both inputs because the chart is shared. 250 ms between any two consecutive Boxing events (`colliderPunchMinGapMs`) and 400 ms between two punches of one hand (`colliderSameHandPunchMinGapMs`; a positive `sameHandPunchMinGapMs` setting overrides it). I chose 250 ms over the VR-only 200 ms because 250 is webcam-safe and on these maps 250 ≈ 300 in counts, per the Coordinator's rule. A guard needs only the 250 ms floor and does not reset the per-hand timers. The old 360 ms optimizer is gone; selection is chronological.
+- **Both hands at once → one punch,** never a guard. The family follows the existing row recipe. The hand is the one that keeps alternation, or the other hand if only it is rested.
+- **Guards:** only from a single up-left/up-right note (Beat Saber cut 4/5) on the bottom or middle row. Never right after an uppercut (the note stays a punch). Capped at 12% of emitted events.
+- **Cut-direction family mapping:** stays off (row recipe).
+- The frozen recipe definitions keep their historical 360 ms, so stored packages still validate; new imports get the new rules.
+
+**Judge (`aerobeat-web-gameplay`).**
+- Webcam (`matchesBoxingAuthoredDirection`): a hook needs an inward component (toward the midline: +X left hand, −X right hand) ≥ `boxingHookInwardShare` = 0.4 of its 2D travel (about a ±66° cone; minimum travel unchanged). There is no 45° cardinal check and no start cell.
+- VR (`xrPunchQualifies`): a hook's inward velocity share must be ≥ 0.4 of glove speed (was 0.45). The speed gate (3 WU/s), the 120 ms look-back and the target depth are unchanged. Straights and uppercuts are unchanged (0.45).
+- `matchSpatial` accepts `sourceCell: -1` as "no start cell".
+- Chart seams (adaptive difficulty): Boxing gap 360 → 250 ms and same hand 360 → 400 ms, matching the chart floors.
+
+**Density, `measure-spacing.mjs` on the same five Expert maps (before → after).** ShadowBoxr on Back 2 Back (32ca9): 530 punches, 12% guards, median gap 210 ms, same-hand 530–590 ms.
+
+| Map (BPM) | Punches | Guard share | Punches/min | Median gap | Opposite-hand median | Same-hand median |
+|---|---|---|---|---|---|---|
+| 32ca9 Back 2 Back (150) | 271 → 350 | 45.1% → 3.0% | 99.6 → 128.8 | 417 → 400 ms | 500 → 400 ms | 900 → 800 ms |
+| 275e3 (160) | 334 → 335 | 31.6% → 10.9% | 117.2 → 117.6 | 375 → 375 ms | 375 → 375 ms | 750 → 938 ms |
+| 28052 (121) | 356 → 396 | 37.4% → 9.6% | 95.9 → 106.6 | 496 → 496 ms | 496 → 496 ms | 868 → 992 ms |
+| 28240 (184) | 306 → 355 | 16.4% → 11.9% | 89.9 → 104.3 | 489 → 489 ms | 489 → 489 ms | 1141 → 978 ms |
+| f91e (92) | 150 → 290 | 52.8% → 9.1% | 51.5 → 99.6 | 815 → 489 ms | 978 → 489 ms | 1957 → 978 ms |
+
+- Guard share now sits near ShadowBoxr's 12% on four maps. Back 2 Back has few eligible up-diagonal notes, so it gets 3%.
+- Back 2 Back is still below ShadowBoxr's 530 punches. Its half-beat is 200 ms, under the 250 ms floor, so half-beat bursts thin to every beat. With a VR-only 200 ms floor it would reach 485 punches (178/min, opposite-hand median 200 ms, same-hand 600 ms), close to ShadowBoxr. That needs per-input charts or a VR-only floor; this is a possible follow-up for Derrick.
+- Script: `~/.dsh/projects/aerobeat/.research/tools/measure-spacing.mjs` (scratch, not in git; now also prints the opposite-hand median). Run it from the content-authoring checkout with the map's `ExpertStandard.dat`; maps are in `.research/maps/` and `.research/sbx/map` (32ca9).
+
+**Score partitions change.** The authored beats and content hashes of every Boxing chart change, so Boxing score partitions and best scores from older imports do not carry over. Reimport a song to get the new chart.
+
+**Commits.** content-authoring `b5da70a`, gameplay `dc7fe4d`. Both are repinned in `scripts/release-fingerprint.js`; `validate-environment-assembly.js` and `sync-gameplay-assets.js` do not pin these two.
+
+**Verification (2026-12-02).**
+- Converter: `npm test` passes: check, test:unit, test:security, and test:real on the real BeatSaver 9a0c/52cac/54510 archives. Nine validators were rewritten for the new rules. Pinned Boxing hashes in `validate-authoring-service.js` and `validate-flow-orientation.js` were re-pinned; the 3C9D change is only the hooks moving sides.
+- Gameplay: `npm test` passes (check, unit, integration). New hook cases: 63° off sideways is accepted, 68° rejected, vertical rejected, a near-still glove rejected. The chart-seam test now uses 250/400.
+- VR node harness (`scripts/vr-boxing-harness.mjs`, sloppy T-pose; heights 1.6/1.75/1.9 m; 2–7 m/s; ±120 ms; 72 Hz): straights, tight hooks and both uppercut styles hit 50/50 at every height. Long hooks hit 46/50: the misses are only at −120 ms with 6–7 m/s, where the glove meets the target on its way back out. Held glove: miss.
+- `test/xr-equipment-source.test.js`: 23/23. New test: an own-side left hook swung inward and forward from inside the lane scores; an outward swing and a parked glove miss.
+- E2E VR, `node scripts/e2e-vr-visual-test.mjs --dev --journey=boxing`: 27/27 on a real BeatSaver import (1dcf4). Hooks 21/21 and 23/23 in two runs; step 6d checks all 121 hooks are on their own side's inner column with `sourceCell -1`. A held glove in a hook target misses. Goldens: `vr-boxing-tpose` and `vr-boxing-playing` rewritten as candidates with a manifest history reason (the earlier run diffed 0.00% / 2.01% against the old candidates). Both await Derrick.
+- E2E webcam, new `scripts/validate-boxing-own-side-hook-browser.js`: real connected `<aero-game>` scored Play with the fake camera (scored-play fixture), 5/5. Inward hook hits on both hands (left share 1.0; right diagonal share 0.64). Outward, held, and mostly vertical swings (share 0.16) miss with `wrong_direction`. Screenshot: own-side left hook arrow approaching left of centre.
+- Assembly `npm run test:unit`: 116/116 node tests; 54 of 56 chained validators pass. Three checks fail only because of how the worktree is set up, not because of this change:
+  - `test-sync-gameplay-assets-provenance.js` clones renderer `main`, which is ahead of the renderer pin.
+  - `validate-vite-fs-allowlist.js` sees vite's client directory through the symlinked `node_modules`.
+  - `validate-shared-hash-provenance.js` fails the same way in the canonical checkout.
+  - (`validate-phone-play-cv-gpu-beatsaver-policy.js` passes in the canonical checkout; it needs a model file outside the worktree.)
+- Not run: a real Quest 2 or a real webcam.
+
+**Follow-ups for Derrick.**
+- ~~VR-only 200 ms floor or per-input charts~~ Done in `m5ix.25` below.
+- Approve the two Boxing golden candidates.
+
+## Hosted start waits for a playable song (2026-12-02, Bead `m5ix.24`, 0.1.1)
+
+**Bug.** In the menu integration, a flat hosted Play (`game.playInHosted(host, {maps:[{id}]}, {purpose:"play"})`) sometimes ended at once with "Download Music first.". The integration Lead's workaround (import, await `pendingLibrarySelection`, then `playInHosted({collectionId, packageId})`) sometimes left `hostedFlat` false.
+
+**Cause.** A hosted start checked the song only once, before `startSession`. But a library selection can land while the start is in flight: the import's own selection, the boot library refresh, an adaptive start chart, or a host that selects a difficulty. `requestLibrarySelection` cancels a pending start (`invalidatePendingSessionStart`). Depending on timing, the start then either throws "Download Music first." (the old song is no longer the selected one) or returns without starting. In both cases `playInHosted` ends the hosted run (`hosted_start_failed`, `hostedFlat` false). `playInVr` and `playInHostedVr` had the same single check.
+
+**Fix (`src/index.js`).** `playInHosted`, `playInHostedVr` and `playInVr` all start through `startWhenPlayable`:
+- `settlePlayableSelection` waits for the pending library selection and every queued content intent, then checks `downloadedPlayable()`. If nothing is pending and the song is still not playable, it selects the imported or requested song again.
+- If a selection lands during the start and cancels it, the start runs again on the new selection (up to 3 attempts).
+- Everything is bounded at 20 s. A song that never becomes playable fails with `hosted_song_not_ready: …`, not "Download Music first.".
+- An import result now names its collection (`importedSelectionTarget`). The game re-selects that song, not whatever the library had selected.
+
+**Verification.**
+- New `scripts/e2e-hosted-scene.mjs --journey=race`. Each step must end hosted (`hostedFlat`), started, and playing the selected chart:
+  - r1: `{maps}` import.
+  - r2: `{collectionId, packageId}` tapped while another difficulty's selection is pending.
+  - r3: a difficulty selection lands while the start is in flight.
+- Without the fix: r3 FAIL (`hosted_start_failed`, `hostedFlat` false, the old chart still loaded); r1 and r2 pass. With the fix: 4/4.
+- Full `e2e-hosted-scene.mjs` on the rebuilt `design/vr-menu-handoff`: 22/22 functional steps.
+  - `advance 7` now waits for countdown or playing. Song 2 passes through calibrating, with no prompt, for a moment; the old wait could sample that moment. It failed this way before the fix too.
+  - Goldens: `hosted-flat-playing` sits at 3.6% or about 47%, varying between runs. The 47% runs show the note at a different song time; the same happens on the build before the fix (4/4 runs). `hosted-advance-song1` is at 8–9.7%, the same as before the fix. Both are existing candidates and are left for a re-record.
+- `e2e-vr-visual-test.mjs --local`: play 30/30 (includes race 3r), handoff 23/23, boxing 27/27.
+- Integration branch `menu-integration-hosted-flat` with this `src/index.js`, running the `{maps}` app.js from before the Lead's workaround: flat-play, controls, flat-test and library pass 53/54 three times in a row. The one failure is the `game-test-flat` golden, which is at 92.49% both before and after the fix.
+- Separate integration-build gap, reported to the integration Lead (not part of this fix). The integration build loads MediaPipe's `vision_bundle.js` from cdn.jsdelivr.net, which the E2E's local public CSP blocks. Camera Play then ends at once with an `importScripts` error (hosted-play-end "host" while calibrating). From the outside this looks like the reported bug. The local E2E allows the CDN only in a throwaway copy; the published CSP blocks it too.
+- Not run: a real Quest 2.
+
+## 0.1.1 VR-only Boxing chart, 200 ms floor (2026-12-02, Bead `m5ix.25`)
+
+**Decision (Derrick).** VR and webcam Boxing charts may now differ. VR gets a denser chart with a 200 ms floor between events. Webcam keeps 250 ms. Both keep 400 ms between two punches of the same hand.
+
+**Mechanism.** Each import now carries one more Boxing chart, so every song has four charts. The game picks the chart by input.
+- Converter (content-authoring `c5372eb`): a new collider chart `boxing_collider_vr_v1` with chart ID `…-boxing-collider-vr-<difficulty>`.
+  - The rules are the same as the webcam no-knee chart except the 200 ms event floor (`colliderVrPunchMinGapMs`). The VR chart has no knees.
+  - Chart order: no-knee, knee, VR, Flow; the traces follow the same order.
+  - `reprocessBoxingChart` now takes `"standard" | "knee" | "vr"`.
+  - Stored packages with one or two collider charts still validate and reprocess.
+- Contracts (`93da740`): the new ruleset ID.
+- Content runtime (`435e96a`): accepts the four-chart package. The VR chart is its own variant with its own score identity.
+- Gameplay (`10b294c`): the VR ruleset is judged exactly like the no-knee chart. `chartSeamRules.boxingVrGapMs` = 200.
+- Assembly:
+  - `preferredBoxingColliderVariant(variants, knees, xr)` returns the VR chart when the input is `xr`. That covers camera-free Play in VR and hosted VR (both go through `playInVr`). Older packages without a VR chart fall back to the no-knee chart.
+  - Webcam is unchanged: no-knee, or knee when knee strikes are on.
+  - `isBoxingColliderRulesetId` replaces the two-ruleset checks in `index.js` (localized edits only).
+  - Adaptive difficulty: when the playing chart is the VR chart, seams use 200 ms. The siblings follow the playing ruleset, so VR siblings are VR charts.
+- Score partitions are per chart and input. A VR run scores in `ab-chart-…-boxing-collider-vr-<difficulty>|…|boxing_collider_vr_v1…|input:xr`, separate from the webcam charts.
+
+**Density, VR chart vs webcam chart, `measure-spacing.mjs` (`RULESET=boxing_collider_vr_v1`).** ShadowBoxr on 32ca9: 530 punches, 12% guards, median gap 210 ms.
+
+| Map | Webcam punches | VR punches | VR guard share | VR punches/min | VR median gap | VR opposite-hand median | VR same-hand median |
+|---|---|---|---|---|---|---|---|
+| 32ca9 Back 2 Back (150 BPM) | 350 | 485 | 7.8% | 178.3 | 300 ms | 200 ms | 600 ms |
+| 275e3 (160) | 335 | 349 | 10.5% | 122.5 | 375 ms | 375 ms | 938 ms |
+| 28052 (121) | 396 | 533 | 11.2% | 143.5 | 372 ms | 372 ms | 744 ms |
+| 28240 (184) | 355 | 356 | 11.9% | 104.6 | 489 ms | 489 ms | 978 ms |
+| f91e (92) | 290 | 290 | 9.1% | 99.6 | 489 ms | 489 ms | 978 ms |
+
+Maps whose half-beat is 200–249 ms gain the most (32ca9, 28052). Faster maps (half-beat < 200 ms) or slower ones (≥ 250 ms) barely change.
+
+**Verification (2026-12-02).**
+- Converter `npm test` passes, including the new `validate-boxing-vr.js`:
+  - VR events ≥ 200 ms apart, with some pairs under 250 ms; webcam ≥ 250 ms;
+  - same hand ≥ 400 ms on all three charts; no knees on the VR chart;
+  - stored 1-, 2- and 3-collider packages reprocess;
+  - VR boundary: 200 ms is kept and 199 ms is dropped.
+  - Two pinned hashes were re-pinned (authoring-service, 3C9D).
+- Contracts, content and gameplay `npm test` pass. Gameplay checks that a 200 ms seam passes for the VR chart and slides for webcam.
+- Assembly:
+  - `test/athlete-adaptive.test.js` 10/10. A new test checks that a VR Boxing run switches difficulty at a 200 ms seam half a beat earlier than webcam; it fails without the change.
+  - `test/xr-equipment-source.test.js` 23/23, now judged on the VR ruleset.
+  - `validate-gameplay-mode-selection.js`: VR picks the VR chart; webcam picks no-knee or knee; VR falls back to no-knee.
+  - VR harness unchanged: every family hits 50/50 at every height except long hooks at 46/50; the held glove misses.
+  - Four validators were updated for the fourth chart.
+  - `test:unit`: the same four checks fail only because of the worktree setup, as in `m5ix.23`.
+- E2E VR, `e2e-vr-visual-test.mjs --dev --journey=boxing`: 29/29 on a real import of 1dcf4.
+  - 4k: VR Play loads `boxing_collider_vr_v1`.
+  - 4l: on every imported difficulty the VR chart keeps ≥ 200 ms between events and ≥ 400 ms same hand, and the webcam chart ≥ 250 ms.
+  - 4m: the VR chart really uses its floor. On ExpertPlus it has 431 events against 366 webcam, with 111 gaps under 250 ms (the shortest 245.9 ms).
+  - Punches hit: straights 7/7, hooks 22/22, uppercuts 1/1.
+  - Goldens `vr-boxing-tpose` and `vr-boxing-playing` were rewritten as candidates with a manifest reason. They await Derrick; before the rewrite they differed by 0.00% and 1.74%.
+- E2E webcam, `validate-boxing-own-side-hook-browser.js` on the 250 ms chart: still 5/5.
+- Not run: a real Quest 2.
+
+## Theme gameplay colours; VR track runs onto the theme floor (2026-12-02, Bead `m5ix.22`, 0.1.1)
+
+**Derrick's rules.** Note, arrow and equipment shapes are always AeroBeat's. Left/right note colours and the playfield (track) colour come from the active theme, never from the song, in webcam and VR. In VR the track must not stop short of the athlete: it runs onto the theme floor at north.
+
+**What changed.**
+- Content (`aerobeat-web-content` `471902d`): render events no longer carry the song's `appearanceColor`, and the private effective-palette accessor is gone. Package `notePalette` validation is unchanged; the client just no longer uses it for colour.
+- Renderer (`aerobeat-web-renderer` `cf2d67b`):
+  - `setGameplayTheme({noteColors:{left,right}, playfieldColor} | null)`. The note colours are the hand colours everywhere: live notes and punches, corpses, guard fills, knee pads, sabers, gloves, wrist markers, collider overlays. The playfield colour tints the track glass (`mat/blue_glass`); the cyan lane edges keep their colour. A target's `appearanceColor` is ignored. `describe().gameplayTheme`.
+  - `setXrFloor(floor | null)` takes the theme kit's `floor` block (radius, topHeight, trackJoin.width), checked against the contract limits. `setXrRig` takes an optional `hitPlaneDistanceM`.
+  - VR only: the track's near end moves past the hit plane and a 35° glass ramp, tapering from the track width to `trackJoin.width`, drops to the floor's north edge (z = −radius from the body centre, y = floor top). `describe().xr.trackJoin` reports it. Flat and webcam geometry are unchanged (identical scene objects and pixels with or without a floor).
+- Assembly:
+  - `<aero-game>.setThemeKit(kit)` (`src/theme-kit-gameplay.js`) reads the kit's `gameplay` and `floor` blocks only and calls the two renderer setters. With no kit, the game uses frutiger-aero (left #1C9BE8, right #7CD43A, playfield #E8F6FF; floor radius 1.0 m, top 0, join 1.2 m). Also `configure({themeKit})` and `game.themeKitId`.
+  - The per-song palette path (content and renderer symbols, aftermath `appearanceColor`) is removed. `xrRendererRig` also returns `hitPlaneDistanceM`.
+  - `design/vr-menu-handoff` applies the frutiger-aqua kit from its `theme.json` (left #20C4D8, right #F2C14E, playfield #DFF7FA; floor top 0.012 m).
+  - Repinned renderer `cf2d67b` and content `471902d` in `scripts/release-fingerprint.js` (read by `validate-environment-assembly.js` and `sync-gameplay-assets.js`). `design/vr-visual-test` and `design/vr-menu-handoff/game` rebuilt from `132a40a`.
+
+**Verification (2026-12-02).**
+- Content `npm test` passes (render events carry no `appearanceColor` for Flow and every Boxing variant; invalid palettes are still rejected).
+- Renderer `npm run check` passes. New `scripts/validate-gameplay-theme-browser.js` passes: note fills follow the theme and ignore `appearanceColor`; the track follows `playfieldColor`; flat geometry is identical with or without a floor; the VR ramp's bottom edge lands at (±0.6, 0, −1.0) m. Hosted depth, hosted lifecycle, material-state cache (0 updates when the theme is unchanged, 1 for a playfield change), marker tint, shadows and feedback validators pass. `validate-browser-renderer` fails only its photosphere triangle-budget assert (1024 vs 960), which fails the same way on `c0a94f3`.
+- Assembly node tests 123/123 (new `test/theme-kit-gameplay.test.js`).
+- E2E VR, `node scripts/e2e-vr-visual-test.mjs --local --journey=all` on the rebuilt pages:
+  - `play 4d`: the ramp's bottom is 1.000 m in front of the body centre, at 0.000 m height, 1.200 m wide; the track's near end is the ramp's top (presentation z −0.924 vs edge −0.167).
+  - `play 4e`: frutiger-aero colours, no gameplay object carries a song colour.
+  - `handoff 6d`: kit frutiger-aqua, aqua colours, ramp bottom 1.0 m ahead at 0.012 m, 1.2 m wide.
+- E2E webcam/flat, new `scripts/validate-theme-note-colors-browser.js` (real connected `<aero-game>`, two songs imported through the real authoring path with different source palettes, red/green and magenta/yellow): both render identical frames (0 of 49,533 play-area pixels differ); note fills are the theme hues; `setThemeKit(aqua)` turns them aqua; `setThemeKit(null)` restores aero exactly. The aero and aqua playfield colours differ by at most 9/255, which the glass rounds to no visible change; a distinct playfield colour (#FF20A0) changes 42,891 track pixels.
+- E2E VR full run after the goldens refresh: `--local --journey=all` 188/188 PASS (forced, test, play, hands, boxing, handoff, capture, adaptive, struggle). `node scripts/e2e-hosted-scene.mjs`: 21/21 PASS.
+- E2E webcam/flat `node scripts/validate-theme-note-colors-browser.js`: 24/24 PASS on the committed tree.
+- Goldens: new candidates `vr-play-track-floor` and `handoff-track-floor`. Thirteen existing `e2e-vr-visual-test` candidates (flat Test, VR Test, VR Play, hands, Boxing playing, handoff loading/T-pose) differed by 5.6–10%, and the three hosted-scene candidates by 16–23% (aqua colours and the pale aqua playfield on the handoff page), because note/saber/glove colours and the near track changed. They were rewritten with a manifest history reason. All await Derrick.
+- Not run: a real Quest 2.

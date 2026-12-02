@@ -272,9 +272,9 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
   for (const event of events) {
     if (isRecord(event)) eventsById.set(String(event.eventId ?? ""), event);
   }
-  /** @type {{targetId:string,hitCommitMs:number,family:"flow"|"punch"|"guard",hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",direction?:string,appearanceColor?:string,sliceT?:number,evictedAtMs?:number}[]} */
+  /** @type {{targetId:string,hitCommitMs:number,family:"flow"|"punch"|"guard",hand:"left"|"right"|"both"|"neutral",mode:"straight"|"hook"|"uppercut"|"slice"|"bonk",spawn:{x:number,y:number,z:number},seed:number,shape?:"arrow"|"orb",direction?:string,sliceT?:number,evictedAtMs?:number}[]} */
   const output = [];
-  /** @type {{commitMs:number,targetId:string,entry:{family:string,hand:string,mode:string,spawn:{x:number,y:number,z:number},seed:number,shape?:string,direction?:string,appearanceColor?:string,sliceT?:number}}[]} */
+  /** @type {{commitMs:number,targetId:string,entry:{family:string,hand:string,mode:string,spawn:{x:number,y:number,z:number},seed:number,shape?:string,direction?:string,sliceT?:number}}[]} */
   const candidates = [];
   /** 0.0.54 W2-B: real hit judgements win; a target already covered by one produces no synthetic candidate. */
   const realHitIds = new Set();
@@ -311,7 +311,6 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
         seed: aftermathSeedForTargetId(eventId),
         ...(mapping.shape ? { shape: mapping.shape } : {}),
         ...(direction !== null ? { direction } : {}),
-        ...(mapping.appearanceColor ? { appearanceColor: mapping.appearanceColor } : {}),
         ...(sliceT !== null ? { sliceT } : {})
       }
     });
@@ -355,8 +354,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
           mode: mapping.mode,
           seed: aftermathSeedForTargetId(targetId),
           ...(mapping.shape ? { shape: mapping.shape } : {}),
-          ...(direction !== null ? { direction } : {}),
-          ...(mapping.appearanceColor ? { appearanceColor: mapping.appearanceColor } : {})
+          ...(direction !== null ? { direction } : {})
         };
         if (mapping.family === "guard") {
           // B3.3 (6wy4): a guard hit spawns TWO corpses — one per guard target
@@ -390,7 +388,6 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
       seed: item.entry.seed,
       ...(item.entry.shape ? { shape: item.entry.shape } : {}),
       ...(item.entry.direction ? { direction: item.entry.direction } : {}),
-      ...(item.entry.appearanceColor ? { appearanceColor: item.entry.appearanceColor } : {}),
       ...(typeof item.entry.sliceT === "number" ? { sliceT: item.entry.sliceT } : {}),
       ...(evictedCommitMs !== null && item.commitMs === evictedCommitMs ? { evictedAtMs: item.commitMs } : {})
     });
@@ -493,20 +490,6 @@ function noteShapeForEvent(event, type) {
 }
 
 /**
- * 0.0.58 B11b: the event's validated private note appearance — the note's REAL fill
- * color (canonical uppercase `#RRGGBB`) — so the renderer can desaturate the hit
- * corpse's ACTUAL glyph instead of flattening it to one gray value. `null` when the
- * event carries no validated appearance (the renderer falls back to a neutral fill).
- *
- * @param {Record<string, unknown>} event
- * @returns {string|null}
- */
-function eventNoteAppearance(event) {
-  const value = event.appearanceColor;
-  return typeof value === "string" && /^#[0-9A-F]{6}$/u.test(value) ? value : null;
-}
-
-/**
  * Map one resolved content event to its aftermath family/hand/mode/shape.
  * Returns `null` for events that do not produce an aftermath entry (non-note
  * non-punch non-guard types, omitted arc/burst, obstacles, bombs).
@@ -521,8 +504,8 @@ function aftermathMappingForEvent(event) {
   const type = (typeof event.type === "string" ? event.type : null) ?? (typeof event.authoredBeat?.type === "string" ? event.authoredBeat.type : null);
   // 0.0.59 B13: flow corpses read flat gray because the entry `hand` was hard-coded
   // "neutral", so the renderer's corpse-color fallback resolved to the near-white
-  // receptorColor. The corpse color must come from the NOTE'S HAND via the same song
-  // palette system boxing uses. A real authored flow note always carries
+  // receptorColor. The corpse color must come from the NOTE'S HAND via the active
+  // theme's note colours, as boxing does. A real authored flow note always carries
   // `authoredBeat.hand` ∈ {"left","right"} (enforced at package validation), so read
   // it directly; fall back to "left" only for synthetic/legacy fixtures missing it.
   const beat = isRecord(event.authoredBeat) ? event.authoredBeat : {};
@@ -534,12 +517,9 @@ function aftermathMappingForEvent(event) {
       : GUARD_TYPES.includes(type)
         ? { family: "guard", hand: "both", mode: "bonk", shape: null }
         : null;
-  if (!mapping) return null;
-  // 0.0.58 B11b: carry the note's real fill so the renderer desaturates the
-  // ACTUAL glyph (white outline kept light, fill grayed) instead of flattening
-  // the corpse to a single uniform gray value.
-  const appearance = eventNoteAppearance(event);
-  return appearance === null ? mapping : { ...mapping, appearanceColor: appearance };
+  // Corpse colours come from the hand and the active theme (renderer side); a
+  // song never colours notes, so no per-event appearance crosses here.
+  return mapping;
 }
 
 // Exported because src/index.js (rendererFrame, D5 aftermath-slice wiring) calls
