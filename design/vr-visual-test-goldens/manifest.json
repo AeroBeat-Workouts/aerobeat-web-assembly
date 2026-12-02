@@ -547,9 +547,9 @@
     {
       "state": "vr-boxing-tpose",
       "viewport": "1280x720",
-      "build": "2236cb8 (vite dev)",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "build": "db8605e (vite dev)",
+      "releaseProof": null,
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -563,14 +563,21 @@
       ],
       "what": "Boxing Play in VR: calibrating, in-world HUD \"Get ready / Hold a T-pose\", controllers at the sides (Boxing variant selected)",
       "optional": true,
-      "source": "dev"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "2236cb8 (vite dev)",
+          "change": "0.1.1 m5ix.23: Boxing charts re-converted (own-side inner-column hooks, 250/400 ms floors, both hands -> one punch, up-diagonal guards); captured on the new converter + judge"
+        }
+      ]
     },
     {
       "state": "vr-boxing-playing",
       "viewport": "1280x720",
-      "build": "2236cb8 (vite dev)",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "build": "db8605e (vite dev)",
+      "releaseProof": null,
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -597,7 +604,14 @@
         }
       ],
       "what": "Boxing Play in VR after real punches scored: B pressed, in-world Paused HUD with the score, both gloves held in front (paused so the targets do not move)",
-      "source": "dev"
+      "source": "dev",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "2236cb8 (vite dev)",
+          "change": "0.1.1 m5ix.23: Boxing charts re-converted (own-side inner-column hooks, 250/400 ms floors, both hands -> one punch, up-diagonal guards); captured on the new converter + judge"
+        }
+      ]
     },
     {
       "state": "handoff-menu-vr",

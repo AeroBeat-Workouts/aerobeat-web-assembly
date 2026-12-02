@@ -395,8 +395,8 @@ const playableState = (game) => game.evaluate((g) => {
  * along the punch): a 160 ms eased path start -> through the target -> follow-through ~0.3 m past the hit
  * plane, timed so the glove reaches the target on the beat:
  * straight = from the guard 0.25 m behind the hit plane, at the target, straight forward (-Z);
- * hook = from 0.6 m out to the hand's side and 0.1 m behind, sweeping inward across the target and on
- * across the body; uppercut = from 0.5 m below the target rising up through it.
+ * hook = from 0.6 m out to the hand's side and 0.1 m behind, sweeping inward across the target (0.1.1: on the
+ * punching hand's own side, inner column) and on across the body; uppercut = from 0.5 m below the target rising up through it.
  * The emulated headset hands the judge each controller pose about one XR frame late (headless SwiftShader
  * renders ~15 frames/s), so punches start early by the measured frame interval. Target heights follow the judge
  * (element.boxingHeightTuning: in VR row targets sit at the T-pose shoulders). A 'held' plan parks the
@@ -806,12 +806,12 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
-  const nextTarget = (minAheadMs, triedIds) => game.evaluate((g, [ahead, tried]) => {
+  const nextTarget = (minAheadMs, triedIds, family = null, maxAheadMs = Infinity) => game.evaluate((g, [ahead, tried, fam, maxAhead]) => {
     const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, swing = /** @type {any} */ (window).__swing, targets = swing.targets().filter((t) => t.kind === 'punch');
-    const ok = (t, i) => t.event.centerTimestampMs > now + ahead && !tried.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450);
+    const ok = (t, i) => t.event.centerTimestampMs > now + ahead && t.event.centerTimestampMs < now + (maxAhead ?? Infinity) && (!fam || t.event.authoredBeat.type.startsWith(`${fam}_`)) && !tried.includes(t.event.eventId) && !targets.some((o, k) => k !== i && o.hand === t.hand && Math.abs(o.event.centerTimestampMs - t.event.centerTimestampMs) < 450);
     const pick = targets.find(ok);
     return { now, pick: pick ? { eventId: pick.event.eventId, centerTimestampMs: pick.event.centerTimestampMs, hand: pick.hand, type: pick.event.authoredBeat.type, cell: pick.event.spatialTarget?.targetCell ?? pick.event.authoredBeat?.spatialTarget?.targetCell } : null, remaining: targets.filter((t) => t.event.centerTimestampMs > now).length };
-  }, [minAheadMs, triedIds]);
+  }, [minAheadMs, triedIds, family, Number.isFinite(maxAheadMs) ? maxAheadMs : null]);
   const aimAt = (eventId, held) => game.evaluate((g, [id, h]) => { const swing = /** @type {any} */ (window).__swing, t = swing.targets().find((x) => x.event.eventId === id); const plan = swing.aim(t, h); const c = g.xrPresentation.calibration; const b = (p) => [p.right, p.up, p.forward].map((v) => +v.toFixed(3)); if (plan.kind === 'kin') return { plan: { kind: plan.kind, family: plan.family, strokeMs: plan.strokeMs, aimMissM: plan.aimMissM, from: plan.from, to: plan.to }, fromM: b(plan.from), toM: b(plan.held ? plan.heldSample.p : plan.to) }; return { plan: { kind: plan.kind, family: plan.family, from: plan.from, to: plan.to }, fromM: swing.toMetres(c, plan.from.x, plan.from.y, plan.from.d).map((v) => +v.toFixed(3)), toM: swing.toMetres(c, plan.to.x, plan.to.y, plan.to.d).map((v) => +v.toFixed(3)) }; }, [eventId, held]);
   const tried = [];
   // Diagnostics: the glove anchors the judge saw on each XR frame (song ms), to explain any miss.
@@ -838,8 +838,10 @@ async function journeyBoxing(J, captureMenu) {
   const punchDeadline = Date.now() + 75000;
   let attempts = 0;
   while (Date.now() < punchDeadline && attempts < 45) {
-    const { now, pick, remaining } = await nextTarget(500, tried);
-    if (now > 62000 && (tally.hook.attempted + tally.uppercut.attempted > 0 || now > 90000)) break;
+    // Own-side hooks (0.1.1) are this slice's point: take a hook coming up within 2.5 s until one scores.
+    const hookFirst = tally.hook.hit === 0 ? await nextTarget(500, tried, 'hook', 2500) : null;
+    const { now, pick, remaining } = hookFirst?.pick ? hookFirst : await nextTarget(500, tried);
+    if (now > 62000 && ((tally.hook.hit > 0 && tally.uppercut.attempted > 0) || now > 90000)) break;
     if (!pick) { if (remaining === 0) break; await sleep(300); continue; }
     tried.push(pick.eventId); attempts++;
     const aimed = await aimAt(pick.eventId, false);
@@ -860,6 +862,11 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 6a a real straight punch (forward from the guard) scores`, tally.straight.hit >= 1, JSON.stringify(tally));
   const curved = tally.hook.attempted + tally.uppercut.attempted;
   must(`${j} 6b a real hook or uppercut scores${curved ? '' : ' (none in the first 60 s: not applicable)'}`, curved === 0 || tally.hook.hit + tally.uppercut.hit >= 1, JSON.stringify(tally));
+  // 0.1.1 (m5ix.23, ShadowBoxr): every hook sits on the punching hand's own side, inner column (left -> 1, right -> 2),
+  // and a real hook swung inward at that own-side target scores.
+  const hookCells = await game.evaluate((g) => g.graph.content.getSnapshot().resolvedEvents.flatMap((e) => /^hook_(left|right)$/u.test(e.authoredBeat?.type ?? '') ? [{ hand: e.authoredBeat.type.slice(5), column: (e.spatialTarget?.targetCell ?? e.authoredBeat.spatialTarget.targetCell) % 4, sourceCell: e.authoredBeat.spatialTarget.sourceCell }] : []));
+  must(`${j} 6d every hook target is on its own hand's side, inner column, with no start cell (${hookCells.length} hooks)`, hookCells.length > 0 && hookCells.every((h) => h.column === (h.hand === 'left' ? 1 : 2) && h.sourceCell === -1), JSON.stringify(hookCells.filter((h) => h.column !== (h.hand === 'left' ? 1 : 2) || h.sourceCell !== -1).slice(0, 5)));
+  must(`${j} 6e a real own-side hook (swung inward) scores`, tally.hook.hit >= 1, JSON.stringify(tally));
   const after = await game.evaluate((g) => { const s = g.graph.gameplay.getSnapshot(); return { partitions: s.scorePartitions.map((p) => ({ partitionId: String(p.partitionId), score: Number(p.score ?? 0), combo: p.combo })), pulses: /** @type {any} */ (window).__pulses.length }; });
   step(`${j} 6c score > 0 in the XR partition (…|input:xr); haptics requested`, after.partitions.some((p) => p.partitionId.endsWith('|input:xr') && p.score > 0) && after.pulses > 0, JSON.stringify({ partitions: after.partitions.map(partitionLabel), pulses: after.pulses }));
 

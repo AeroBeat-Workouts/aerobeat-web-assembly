@@ -624,3 +624,57 @@ Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in on
 - Existing `--journey=handoff`: step 7e now expects the world parked, not removed.
 - Golden candidates (awaiting Derrick): `hosted-advance-song1`, `hosted-advance-song2`, `hosted-flat-playing`; `handoff-*` refreshed with a reason in the manifest history.
 - Not yet run: a real Quest 2.
+
+## 0.1.1 Boxing hooks + density (2026-12-02, Bead `m5ix.23`)
+
+**Decision (Coordinator for Derrick; ShadowBoxr is the reference, same charts for webcam and VR).** Hooks sit on the punching hand's own side and are judged by swing direction only. Charts get denser, with far fewer guards. Measurements: `2026-12-01-boxing-map-research.md`.
+
+**Converter (`aerobeat-web-content-authoring`, `src/converter.js`, `src/definitions.js`).**
+- **Hooks:** left hook → column 1, right hook → column 2 (the hand's inner column, never crossed). `entryDirection` stays (left hook "right", right hook "left"); `sourceCell` is now −1 (no start cell).
+- **Spacing floors:** one value for both inputs because the chart is shared. 250 ms between any two consecutive Boxing events (`colliderPunchMinGapMs`) and 400 ms between two punches of one hand (`colliderSameHandPunchMinGapMs`; a positive `sameHandPunchMinGapMs` setting overrides it). I chose 250 ms over the VR-only 200 ms because 250 is webcam-safe and on these maps 250 ≈ 300 in counts, per the Coordinator's rule. A guard needs only the 250 ms floor and does not reset the per-hand timers. The old 360 ms optimizer is gone; selection is chronological.
+- **Both hands at once → one punch,** never a guard. The family follows the existing row recipe. The hand is the one that keeps alternation, or the other hand if only it is rested.
+- **Guards:** only from a single up-left/up-right note (Beat Saber cut 4/5) on the bottom or middle row. Never right after an uppercut (the note stays a punch). Capped at 12% of emitted events.
+- **Cut-direction family mapping:** stays off (row recipe).
+- The frozen recipe definitions keep their historical 360 ms, so stored packages still validate; new imports get the new rules.
+
+**Judge (`aerobeat-web-gameplay`).**
+- Webcam (`matchesBoxingAuthoredDirection`): a hook needs an inward component (toward the midline: +X left hand, −X right hand) ≥ `boxingHookInwardShare` = 0.4 of its 2D travel (about a ±66° cone; minimum travel unchanged). There is no 45° cardinal check and no start cell.
+- VR (`xrPunchQualifies`): a hook's inward velocity share must be ≥ 0.4 of glove speed (was 0.45). The speed gate (3 WU/s), the 120 ms look-back and the target depth are unchanged. Straights and uppercuts are unchanged (0.45).
+- `matchSpatial` accepts `sourceCell: -1` as "no start cell".
+- Chart seams (adaptive difficulty): Boxing gap 360 → 250 ms and same hand 360 → 400 ms, matching the chart floors.
+
+**Density, `measure-spacing.mjs` on the same five Expert maps (before → after).** ShadowBoxr on Back 2 Back (32ca9): 530 punches, 12% guards, median gap 210 ms, same-hand 530–590 ms.
+
+| Map (BPM) | Punches | Guard share | Punches/min | Median gap | Opposite-hand median | Same-hand median |
+|---|---|---|---|---|---|---|
+| 32ca9 Back 2 Back (150) | 271 → 350 | 45.1% → 3.0% | 99.6 → 128.8 | 417 → 400 ms | 500 → 400 ms | 900 → 800 ms |
+| 275e3 (160) | 334 → 335 | 31.6% → 10.9% | 117.2 → 117.6 | 375 → 375 ms | 375 → 375 ms | 750 → 938 ms |
+| 28052 (121) | 356 → 396 | 37.4% → 9.6% | 95.9 → 106.6 | 496 → 496 ms | 496 → 496 ms | 868 → 992 ms |
+| 28240 (184) | 306 → 355 | 16.4% → 11.9% | 89.9 → 104.3 | 489 → 489 ms | 489 → 489 ms | 1141 → 978 ms |
+| f91e (92) | 150 → 290 | 52.8% → 9.1% | 51.5 → 99.6 | 815 → 489 ms | 978 → 489 ms | 1957 → 978 ms |
+
+- Guard share now sits near ShadowBoxr's 12% on four maps. Back 2 Back has few eligible up-diagonal notes, so it gets 3%.
+- Back 2 Back is still below ShadowBoxr's 530 punches. Its half-beat is 200 ms, under the 250 ms floor, so half-beat bursts thin to every beat. With a VR-only 200 ms floor it would reach 485 punches (178/min, opposite-hand median 200 ms, same-hand 600 ms), close to ShadowBoxr. That needs per-input charts or a VR-only floor; this is a possible follow-up for Derrick.
+- Script: `~/.dsh/projects/aerobeat/.research/tools/measure-spacing.mjs` (scratch, not in git; now also prints the opposite-hand median). Run it from the content-authoring checkout with the map's `ExpertStandard.dat`; maps are in `.research/maps/` and `.research/sbx/map` (32ca9).
+
+**Score partitions change.** The authored beats and content hashes of every Boxing chart change, so Boxing score partitions and best scores from older imports do not carry over. Reimport a song to get the new chart.
+
+**Commits.** content-authoring `b5da70a`, gameplay `dc7fe4d`. Both are repinned in `scripts/release-fingerprint.js`; `validate-environment-assembly.js` and `sync-gameplay-assets.js` do not pin these two.
+
+**Verification (2026-12-02).**
+- Converter: `npm test` passes: check, test:unit, test:security, and test:real on the real BeatSaver 9a0c/52cac/54510 archives. Nine validators were rewritten for the new rules. Pinned Boxing hashes in `validate-authoring-service.js` and `validate-flow-orientation.js` were re-pinned; the 3C9D change is only the hooks moving sides.
+- Gameplay: `npm test` passes (check, unit, integration). New hook cases: 63° off sideways is accepted, 68° rejected, vertical rejected, a near-still glove rejected. The chart-seam test now uses 250/400.
+- VR node harness (`scripts/vr-boxing-harness.mjs`, sloppy T-pose; heights 1.6/1.75/1.9 m; 2–7 m/s; ±120 ms; 72 Hz): straights, tight hooks and both uppercut styles hit 50/50 at every height. Long hooks hit 46/50: the misses are only at −120 ms with 6–7 m/s, where the glove meets the target on its way back out. Held glove: miss.
+- `test/xr-equipment-source.test.js`: 23/23. New test: an own-side left hook swung inward and forward from inside the lane scores; an outward swing and a parked glove miss.
+- E2E VR, `node scripts/e2e-vr-visual-test.mjs --dev --journey=boxing`: 27/27 on a real BeatSaver import (1dcf4). Hooks 21/21 and 23/23 in two runs; step 6d checks all 121 hooks are on their own side's inner column with `sourceCell -1`. A held glove in a hook target misses. Goldens: `vr-boxing-tpose` and `vr-boxing-playing` rewritten as candidates with a manifest history reason (the earlier run diffed 0.00% / 2.01% against the old candidates). Both await Derrick.
+- E2E webcam, new `scripts/validate-boxing-own-side-hook-browser.js`: real connected `<aero-game>` scored Play with the fake camera (scored-play fixture), 5/5. Inward hook hits on both hands (left share 1.0; right diagonal share 0.64). Outward, held, and mostly vertical swings (share 0.16) miss with `wrong_direction`. Screenshot: own-side left hook arrow approaching left of centre.
+- Assembly `npm run test:unit`: 116/116 node tests; 54 of 56 chained validators pass. Three checks fail only because of how the worktree is set up, not because of this change:
+  - `test-sync-gameplay-assets-provenance.js` clones renderer `main`, which is ahead of the renderer pin.
+  - `validate-vite-fs-allowlist.js` sees vite's client directory through the symlinked `node_modules`.
+  - `validate-shared-hash-provenance.js` fails the same way in the canonical checkout.
+  - (`validate-phone-play-cv-gpu-beatsaver-policy.js` passes in the canonical checkout; it needs a model file outside the worktree.)
+- Not run: a real Quest 2 or a real webcam.
+
+**Follow-ups for Derrick.**
+- VR-only 200 ms floor or per-input charts would bring Back 2 Back from 350 to about 485 punches (ShadowBoxr: 530).
+- Approve the two Boxing golden candidates.

@@ -213,6 +213,14 @@ test("VR Play: a hook sweeping in from the side scores; the same glove jabbed st
   assert.deepEqual(playXr("boxing", HOOK, arc(metres(-0.6, 1, 0.15), metres(1.4, 1, 0.5))).judgements.map((entry) => entry.result), ["hit"]);
   assert.deepEqual(playXr("boxing", HOOK, arc(metres(1, 1, -0.2), metres(1, 1, 0.6))).judgements.map((entry) => entry.result), ["miss"], "a straight jab is not a hook");
 });
+// 0.1.1 (m5ix.23, ShadowBoxr): the left hook's target is on the left hand's own side (inner column 1) and the
+// judge checks only the swing direction: inward (toward the midline) at >= 0.4 of glove speed, forward motion allowed.
+test("VR Play: own-side hook is direction-only: an inward-and-forward swing scores without starting outside; an outward swing does not", () => {
+  assert.equal(HOOK.spatialTarget.targetCell % 4, 1, "left hook target is in the left hand's inner column");
+  assert.deepEqual(playXr("boxing", HOOK, arc(metres(0.6, 1, 0.1), metres(1.5, 1, 0.6))).judgements.map((entry) => entry.result), ["hit"], "inward + forward (about 50 degrees off sideways) from inside the lane");
+  assert.deepEqual(playXr("boxing", HOOK, arc(metres(1.5, 1, 0.15), metres(0.2, 1, 0.5))).judgements.map((entry) => entry.result), ["miss"], "an outward swing is not a left hook");
+  assert.deepEqual(playXr("boxing", HOOK, heldAt(0.45)).judgements.map((entry) => entry.result), ["miss"], "a glove parked in the hook target is not a punch");
+});
 test("VR Play: an uppercut rising from below scores; a downward chop does not", () => {
   assert.deepEqual(playXr("boxing", UPPERCUT, arc(metres(1, -0.6, 0.2), metres(1, 1.5, 0.45))).judgements.map((entry) => entry.result), ["hit"]);
   assert.deepEqual(playXr("boxing", UPPERCUT, arc(metres(1, 2.6, 0.2), metres(1, 0.5, 0.45))).judgements.map((entry) => entry.result), ["miss"]);
