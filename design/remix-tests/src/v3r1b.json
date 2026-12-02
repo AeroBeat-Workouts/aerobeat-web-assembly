@@ -1,0 +1,85 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "v3b-rock-a15",
+   "task": "cover-nofsq",
+   "strength": 0.15,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3b-rock-a25",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3b-rock-a35",
+   "task": "cover-nofsq",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3b-edm-a15",
+   "task": "cover-nofsq",
+   "strength": 0.15,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, orchestral strings and brass melody on top, festival build-ups and drops, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3b-edm-a25",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, orchestral strings and brass melody on top, festival build-ups and drops, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3b-edm-a35",
+   "task": "cover-nofsq",
+   "strength": 0.35,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, driving four-on-the-floor kick, sidechained supersaw synths, punchy bass, orchestral strings and brass melody on top, festival build-ups and drops, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  }
+ ]
+}

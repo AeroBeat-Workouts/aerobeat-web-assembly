@@ -1,0 +1,137 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "v3s-a25-s11",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 11,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a25-s12",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 12,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a25-s13",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 13,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a25-s14",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 14,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a25-s15",
+   "task": "cover-nofsq",
+   "strength": 0.25,
+   "seed": 15,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a30-s11",
+   "task": "cover-nofsq",
+   "strength": 0.3,
+   "seed": 11,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a30-s12",
+   "task": "cover-nofsq",
+   "strength": 0.3,
+   "seed": 12,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a30-s13",
+   "task": "cover-nofsq",
+   "strength": 0.3,
+   "seed": 13,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a30-s14",
+   "task": "cover-nofsq",
+   "strength": 0.3,
+   "seed": 14,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  },
+  {
+   "id": "v3s-a30-s15",
+   "task": "cover-nofsq",
+   "strength": 0.3,
+   "seed": 15,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, soaring lead electric guitar plays the heroic melody, loud polished modern mix, instrumental",
+   "extra": {
+    "shift": 3.0
+   }
+  }
+ ]
+}
