@@ -1,6 +1,6 @@
 # AeroBeat friends and community totals: design
 
-Status: **APPROVED (revision 3), 2026-12-01. Slice 2 done and live; slice 3 next.** Derrick answered both rounds through the
+Status: **APPROVED (revision 3), 2026-12-01. Service side of slices 2, 3, 4, 6 and 7 done and live; notification sending stays off until Derrick's SES and toll-free steps. Next: slice 5 UI after the 0.1.0 freeze (22:00), placed with the menu layouts Lead's mockups and reviewed by the integration Lead.** Derrick answered both rounds through the
 Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
 its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
@@ -584,15 +584,28 @@ changes.
 |---|---|---|---|
 | 1 | **Community totals:** **live** (bsgen `02e1092`). Remaining gaps 1–5 in section 8 (per-song commit, country opt-out, small-country floor, Flow hits, privacy line) | 0.5 d | Owned by the bsgen and integration Leads; not rebuilt here |
 | 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks | 1.5 d | **Done, live 2026-12-01.** bsgen `896ac80`, vendor-aws `eed08d3`/`d62ae9e`, e2e-testing `96966af`. 136 unit tests. Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh` 23/23. Privacy-policy text moves to slice 5, so it publishes when athletes can see Friends. |
-| 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
-| 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
+| 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | **Done, live.** bsgen `1fcb46b`, vendor-aws `e792250`. TTL on `aerobeat-social.exp`. |
+| 4 | **Summaries, feed, reactions, news** | 1.5 d | **Done, live.** bsgen `9b919c3`, plus `707541c` (opaque workout ids: the live E2E caught exact timestamps leaking through activity ids). `GET /v1/me/trends` (paid) is the service half of slice 8. |
 | 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
-| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
-| 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | 3 |
+| 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | **Service done, live, sending off.** bsgen `cf146e3`, vendor-aws `d49c8e4`. A fix for empty-prefix queries came from the live nightly run. Waiting on Derrick: an SES domain identity with DKIM, SES production access, and a toll-free number with registration. Pico has his steps. Then the providers are wired and the `notify.*.enabled` settings turned on. |
+| 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | **Done, live.** vendor-stripe `cd5b9d5`, bsgen `e545dec`, vendor-aws `0e84ca0`. EventBridge `aerobeat-nightly` (07:30 UTC) runs it. The credit path is unit-tested with a fake clock. Not yet run against Stripe test mode with a test clock (see gaps). |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
 | 9 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
 
-**Total:** about 15 days (health sync deferred). Slices 2–4 and 7 are
+**Total:** about 15 days (health sync deferred).
+
+**Evidence so far:**
+- Service unit tests: 164/164.
+- `aerobeat-vendor-stripe` tests: 7/7.
+- Service unit tests (with slice 6): 170/170.
+- Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh`: 62/62 against api.aerobeat-workouts.com.
+
+**Known gaps:**
+- The referral credit hasn't been exercised against real Stripe. The live account is the
+  only one deployed, so a Stripe test-mode run with a test clock needs a deployment pointed
+  at `aerobeat-stripe-test`.
+- The live account's webhook event list hasn't been checked for the `invoice.*` events
+  the referral doesn't need. It reads invoices directly. Slices 2–4 and 7 are
 service-only and can run while the menu UI is built.
 
 **Future, plan only: community challenges.**
@@ -604,7 +617,39 @@ service-only and can run while the menu UI is built.
 - It needs a curated bonus playlist per challenge, from the curator Lead.
 - Effort is about 1.5 days once slice 1 is live. It needs its own approval.
 
-## 13. Decisions, round 3 (Derrick, 2026-12-01)
+## 12a. Plan vs code reconciliation (2026-12-01, after the docs gardener's review)
+
+**Fixed in code:** bsgen `d4cb319`, web-api client, website, live E2E 66/66.
+- **Activity v3.** `playlist_play` accepts `partial`. The game sends one `playlist_play` at
+  the start and a second at the finish, with `completed: true`, `partial` and the total
+  `score.points`. Only a finished, non-partial play sets a best, which now works through the
+  real route.
+- **Teen email:** friend requests only. Teens can't turn on other email.
+- **SMS:**
+  - An alert goes by SMS *instead of* email.
+  - Over the cap, it falls back to email when that email is on.
+  - Consent proof gets a 5-year expiry at opt-out.
+  - The time zone comes from the browser, with no New York default. SMS start requires it.
+- **Self-service delete:** `DELETE /v1/friends/me` removes all friends data, both sides. Only
+  the age band stays, so a teen can't re-answer as an adult.
+- **Privacy policy published**, effective 2026-12-02. It covers Friends, age, teen limits,
+  invites and free months, and email/SMS. The old "never show one person's activity" line
+  is replaced.
+
+**Code is right; plan wording updated:**
+- **Five reactions** (Derrick, round 3).
+- **Two-sided referral:** the inviter's credit comes about 60 days after the friend
+  subscribes.
+- **Monthly referral cap:** the 4th waits until next month, not refused.
+- **Weekly window** uses the game's 05:00 UTC day boundary.
+- **`age_required`** covers only Friends and notification routes. Other features don't need
+  an age.
+- **Handle** is set in the step after age. The game shows it as required, so Friends shows
+  no handle until one is chosen.
+- **Routes:** `GET /v1/friends` is the list, `/v1/friends/view` the summaries. The feed
+  returns the newest 50.
+
+ (Derrick, 2026-12-01)
 
 1. **Health sync:** deferred. No Google Health beta, and no iOS app plan for now.
 2. **SMS:** approved. A toll-free number with a cap of 3 texts a week. Derrick registers

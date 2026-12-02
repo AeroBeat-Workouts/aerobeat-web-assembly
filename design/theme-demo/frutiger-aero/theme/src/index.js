@@ -5,29 +5,36 @@
 //
 // It is a 360-degree place (contract v2 environment): a generated equirect panorama is the sky
 // and far world, the meadow and lagoon are ray-cast on a near ground disc that matches the
-// panorama at the horizon, and grass, daisies, fish, a cliff with its waterfall and balloons are
-// real geometry around the athlete. The menu is a set of floating frosted-glass panels (Vista /
-// Aero widgets) on a gentle arc in front of the athlete, with soap bubbles drifting around them
-// that pop when touched. The one motion: arriving panels drift in and settle, leaving ones rise
+// panorama at the horizon, and grass, daisies, a cliff with its waterfall and balloons are
+// real geometry around the athlete; a monorail train crosses the painted bridge (src/monorail.js).
+// The menu is a set of floating frosted-glass panels (Vista / Aero widgets) on a gentle arc in front
+// of the athlete, with soap bubbles drifting around them that pop when touched. The one motion: arriving panels drift in and settle, leaving ones rise
 // and fade; hold progress is a band of light running round the panel's rim.
 import { C } from './palette.js';
 import { makeShaders, NB } from './shaders.js';
 import { quadXZ, groundDisc, makeNoiseTexture } from './geometry.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, actionCanvas, PANEL, probeOn } from './art.js';
 import { reseed, rnd, paintBalloon, atlasCanvas, placeOf, CARD_IDS } from './scenery.js';
+import { buildMonorail, updateMonorail, trainAt, describeMonorail, TRAVEL } from './monorail.js';
 
 const asset = (path) => new URL('../' + path, import.meta.url).href;
 /**
  * The 360-degree sky: one equirectangular panorama (2:1, north at the image centre, east to the
- * right). Candidate A is recommended, pending Derrick's pick among A-F (assets/sky/README.md);
- * swap the picture by changing this one path.
+ * right): V4d, approved by Derrick (assets/sky/README.md). Swap the picture by changing this one path
+ * (and re-measure SUN, POOL, CLIFF and the monorail's deck for it).
  */
-const PANORAMA = 'assets/sky/frutiger-aero-360-A.jpg';
-/** The panorama's sun: bearing (degrees clockwise from north) and elevation, measured on the image. */
-const SUN = { bearing: 7, elev: 48 };
+const PANORAMA = 'assets/sky/frutiger-aero-360-V4d.jpg';
+/**
+ * The panorama's sun: bearing (degrees clockwise from north) and elevation. V4d paints no sun disc;
+ * this is where its clear sky is lightest (a fit of the blue's brightness over direction, above 23
+ * degrees: east-south-east and high), on the same side as the light on the towers and pillars.
+ */
+const SUN = { bearing: 120, elev: 48 };
+/** The monorail train's side view (src/monorail.js). */
+const TRAIN = 'assets/train/train.png';
 const DEG = Math.PI / 180;
 /** The pool at the cliff's foot, joined to the lagoon: centre x, z and radii x, z in metres (floor water the panorama hides). */
-const POOL = [-33, 12, 7, 9];
+const POOL = [-29, 8, 5, 6];
 const DW = 1600, DH = 1000, FOCAL = DH / 2 / Math.tan(20 * DEG);   // the contract's design frame (40 deg FOV)
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -36,14 +43,14 @@ const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
 const easeOutBack = (x) => { x = clamp01(x); const c = 1.5; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
 // Manual draw order, back to front. Panels sort among themselves by distance (far first) each frame.
-const ORDER = { ground: 1, balloon: 3, cliff: 6, fall: 7, mist: 8, fish: 11, ripple: 12, decor: 16, bgBubble: 18,
+const ORDER = { ground: 1, balloon: 3, train: 5, cliff: 6, fall: 7, mist: 8, ripple: 12, decor: 16, bgBubble: 18,
   panel: 30, fgBubble: 90, pop: 95, wrist: 200 };
 const RIM = 0.62;     // the wrist drop's ink rim, in quad half-size units: the real hit disc
 
 // Theme-wide state, created in load().
 const S = { SH: null, noiseTex: null, cards: {}, uTime: null, uBub: null, FLAT: null, camInv: null, mask: null, blank: null,
   ripples: [], rippleNext: 0, panels: [], bubbles: [], drops: [], rings: [], probe: null, ctx: null,
-  decor: { balloons: [], fish: [], mist: [] }, tmp: null, tmpV: null, tmpW: null };
+  train: null, trainImg: null, decor: { balloons: [], mist: [] }, tmp: null, tmpV: null, tmpW: null };
 
 let fontsReady = null;
 
@@ -237,6 +244,7 @@ function buildBubbles(ctx) {
     b.e = ctx.entity('bubble');
     b.mi = ctx.addRender(b.e, ctx.quad, b.m, front ? ORDER.fgBubble : ORDER.bgBubble);
     spawnBubble(ctx, b, true);
+    b.first = { x: b.x, y: b.y, z: b.z };
     if (typeof ctx.addPoppable === 'function') b.handle = ctx.addPoppable(b.e, { radius: b.R * 1.1, onPop: ({ point }) => popBubble(ctx, b, point) });
     list.push(b);
   }
@@ -371,7 +379,11 @@ function installProbe(ctx) {
   const P = S.probe, pc = ctx.pc;
   globalThis.__faProbe = {
     pin(name, state) { if (state) P.pins[name] = state; else delete P.pins[name]; },
-    freeze(on) { P.frozen = on; },
+    /** Freezes the idle motion; the bubbles go back to their first places and the water, the balloons and the train to fixed times, so a frozen frame is the same every run. */
+    freeze(on) {
+      P.frozen = on;
+      if (on) { for (const b of S.bubbles) { Object.assign(b, b.first, { alive: true, popT: -1, cover: 0, fade: 1 }); b.m.setParameter('uPopT', -1); } updateBubbles(ctx, 0, 0); }
+    },
     /** Holds a panel's current content (no swaps, no fades) until released. */
     lock(name, on) { if (on) P.locks[name] = true; else delete P.locks[name]; },
     /** Ambient bubbles: bubble i's screen centre and radius (canvas CSS px). */
@@ -384,12 +396,29 @@ function installProbe(ctx) {
       const b = S.bubbles[i], c = b.e.getPosition();
       popBubble(ctx, b, c.clone().add(b.e.right.clone().mulScalar(dx * b.R)).add(b.e.up.clone().mulScalar(dy * b.R)));
     },
+    /**
+     * The monorail: { s, len, s0, s1, centre, deck, height, bottom, top } (world) plus where the train's
+     * centre and the deck line under it land on screen (canvas CSS px). time(t) pins the train's clock
+     * (null releases it); hidden(on) hides the train picture (its deck occluder stays).
+     */
+    train: {
+      state() {
+        const tr = S.train, d = describeMonorail(tr), sp = new pc.Vec3(), at = (p) => { toScreen(new pc.Vec3(p[0], p[1], p[2]), sp); return [sp.x, sp.y, sp.z]; };
+        return { ...d, screen: { centre: at(d.centre), deck: at(d.deck), top: at(d.top), ribbon: d.ribbon.map(([b, t]) => [at(b), at(t)]) } };
+      },
+      time(t) { P.trainT = t ?? undefined; if (t != null) updateMonorail(S.train, ctx.reduced ? S.train.s1 : trainAt(S.train, t), ctx.headPosition); },
+      hidden(on) { S.train.e.enabled = !on; },
+      /** Hides the menu panels and bubbles (on) so the scenery behind them can be measured; false restores them. */
+      clear(on) { P.clear = on; },
+    },
     /** While frozen: advances the bubbles, pops, droplets and rings by dt seconds (in n steps). */
     step(dt, n = 1) { for (let k = 0; k < n; k++) updateBubbles(ctx, 0, dt / n); },
+    /** Turns the panorama (sky, frost, floor) by deg and lowers the sky by tilt deg, so the contrast probe can put any part of the sky behind the panels. */
+    skyYaw(deg, tilt = 0) { ctx.device.scope.resolve('uPanoYaw').setValue(deg / 360); ctx.device.scope.resolve('uPanoTilt').setValue(tilt / 180); },
     background(on) { P.bg = on; for (const o of S.panels) if (o.view.tex) setPanelContent(ctx, o, o.view.tex); },
     /** Every text line of every visible panel: { target, label, text, color, size, weight, rect } (canvas CSS px). */
     texts() {
-      const out = [], cam = ctx.camera.camera, w = new pc.Vec3(), sp = new pc.Vec3();
+      const out = [], w = new pc.Vec3(), sp = new pc.Vec3();
       for (const o of S.panels) {
         if (!o.visible || o.show < 0.99 || !o.view.tex) continue;
         const src = o.view.tex.getSource?.(), v = o.view, W = v.spec.w, H = v.spec.h;
@@ -398,7 +427,7 @@ function installProbe(ctx) {
           let l = Infinity, r = -Infinity, tp = Infinity, b = -Infinity;
           for (const [x, y] of [[t.x, t.y], [t.x + t.w, t.y], [t.x, t.y + t.h], [t.x + t.w, t.y + t.h]]) {
             M.transformPoint(w.set((x - W / 2) / (W + 2 * MARGIN), (H / 2 - y) / (H + 2 * MARGIN), 0), w);
-            cam.worldToScreen(w, sp);
+            toScreen(w, sp);
             l = Math.min(l, sp.x); r = Math.max(r, sp.x); tp = Math.min(tp, sp.y); b = Math.max(b, sp.y);
           }
           out.push({ target: o.name, label: t.label, text: t.text, color: t.color, size: t.size, weight: t.weight, rect: { left: l, top: tp, right: r, bottom: b } });
@@ -406,12 +435,62 @@ function installProbe(ctx) {
       }
       return out;
     },
+    /**
+     * The outline of every visible panel, for the panel-edge contrast check: n points evenly round
+     * the rounded rectangle, each at the given offsets from the panel's edge (design px, negative =
+     * inside the glass, positive = the scene just outside). Returns { target, w, h, pts } with
+     * pts[i] = [[x, y] per offset] in canvas CSS px.
+     */
+    edges(offsets = [-1.5, -3, -7, -9, 4, 7, 10], n = 240) {
+      const out = [], w = new pc.Vec3(), sp = new pc.Vec3();
+      for (const o of S.panels) {
+        if (!o.visible || o.show < 0.99) continue;
+        const v = o.view, W = v.spec.w, H = v.spec.h, R = Math.min(W, H) * (v.spec.bar ? 0.27 : 0.13);
+        const M = v.vis.getWorldTransform(), a = W / 2 - R, b = H / 2 - R;
+        const L = 4 * (a + b) + 2 * Math.PI * R, pts = [];
+        for (let i = 0; i < n; i++) {
+          // walk the outline: a point on the inner (unrounded) rectangle plus a unit normal
+          let s = (i + 0.5) / n * L, cx, cy, nx, ny;
+          const seg = [2 * a, 0.5 * Math.PI * R, 2 * b, 0.5 * Math.PI * R, 2 * a, 0.5 * Math.PI * R, 2 * b, 0.5 * Math.PI * R];
+          let k = 0; while (s > seg[k]) { s -= seg[k]; k++; }
+          // panel-centred design px, y up; clockwise from the top-left end of the top edge
+          if (k === 0) { cx = -a + s; cy = b; nx = 0; ny = 1; }
+          else if (k === 1) { cx = a; cy = b; [nx, ny] = [Math.sin(s / R), Math.cos(s / R)]; }
+          else if (k === 2) { cx = a; cy = b - s; nx = 1; ny = 0; }
+          else if (k === 3) { cx = a; cy = -b; [nx, ny] = [Math.cos(s / R), -Math.sin(s / R)]; }
+          else if (k === 4) { cx = a - s; cy = -b; nx = 0; ny = -1; }
+          else if (k === 5) { cx = -a; cy = -b; [nx, ny] = [-Math.sin(s / R), -Math.cos(s / R)]; }
+          else if (k === 6) { cx = -a; cy = -b + s; nx = -1; ny = 0; }
+          else { cx = -a; cy = b; [nx, ny] = [-Math.cos(s / R), Math.sin(s / R)]; }
+          pts.push(offsets.map((d) => {
+            const x = cx + nx * (R + d), y = cy + ny * (R + d);
+            M.transformPoint(w.set(x / (W + 2 * MARGIN), y / (H + 2 * MARGIN), 0), w);
+            toScreen(w, sp);
+            return [sp.x, sp.y];
+          }));
+        }
+        out.push({ target: o.name, w: W, h: H, pts });
+      }
+      return out;
+    },
   };
+  /** World point to canvas CSS px: the camera's projection, or in VR the (first) XR view's. */
+  const clip = new pc.Vec4();
+  function toScreen(p, out) {
+    const xr = ctx.app.xr, view = xr?.active ? xr.views?.list?.[0] : null;
+    if (!view) return ctx.camera.camera.worldToScreen(p, out);
+    view.projViewOffMat.transformVec4(clip.set(p.x, p.y, p.z, 1), clip);
+    // the views share one framebuffer side by side; the page shows it scaled to the canvas
+    const c = ctx.device.canvas, vp = view.viewport;
+    const fw = Math.max(...xr.views.list.map((v) => v.viewport.x + v.viewport.z)), fh = vp.y + vp.w;
+    const nx = clip.x / clip.w * 0.5 + 0.5, ny = clip.y / clip.w * 0.5 + 0.5;
+    return out.set((vp.x + nx * vp.z) / fw * c.clientWidth, (1 - (vp.y + ny * vp.w) / fh) * c.clientHeight, clip.w);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // The 360-degree place: the panorama sky (far world), the ray-cast meadow and lagoon on a near
-// ground disc, and real things near the athlete (grass and daisies, fish, a waterfall over the
+// ground disc, and real things near the athlete (grass and daisies, a waterfall over the
 // panorama's cliff, balloons, rising soap bubbles)
 // ---------------------------------------------------------------------------
 // Bearings are degrees clockwise from north (the athlete faces north, -Z); elevation is degrees up.
@@ -427,6 +506,7 @@ function placeAt(ctx, bearing, elev, d) {
  * water, green is grass, and anything else (rock, sand, bridge piers, buildings) takes the class of
  * the nearest classified ground just below it in the picture (nearer the athlete), so a pier
  * standing in the lagoon stays water and a beach or cliff foot on the meadow becomes grass.
+ * R (and B) is the water; G marks what is painted beyond the water near the horizon (see below).
  * Uploaded for the shaders (uMask) and kept for CPU lookups (wetAt).
  */
 function waterMask(img) {
@@ -436,8 +516,9 @@ function waterMask(img) {
   const d = src.data, cls = new Uint8Array(W * H);    // 0 sky, 1 water, 2 grass, 3 other
   for (let i = W * H / 2; i < W * H; i++) {
     const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
-    cls[i] = b > r + 50 && g > r + 30 && b > 120 ? 1 : g > r + 10 && g > b + 10 ? 2 : 3;
+    cls[i] = b > r + 20 && g > r + 30 && b > 50 ? 1 : g > r + 10 && g > b + 10 ? 2 : 3;
   }
+  const orig = cls.slice();
   for (let x = 0; x < W; x++) {
     let below = 2;
     for (let y = H - 1; y >= H / 2; y--) {
@@ -445,9 +526,21 @@ function waterMask(img) {
       if (cls[i] === 3) cls[i] = below; else below = cls[i];
     }
   }
+  // G: the far side of the lagoon, near the horizon: anything painted beyond water (the bridge's
+  // pillars, the bushes at the cliff's foot, the far shore) shows the panorama's own pixels on the
+  // floor, not procedural water or grass. They are far scenery: on the y = 0 floor seen from 1.6 m
+  // they would land only 25-60 m away (README, "Viewpoint").
+  const keep = new Uint8Array(W * H), top = H / 2, low = H / 2 + Math.round(H * 6 / 180);
+  for (let x = 0; x < W; x++) {
+    let water = false;
+    for (let y = low - 1; y >= top; y--) {
+      const i = y * W + x;
+      if (orig[i] === 1) water = true; else if (water) keep[i] = 255;
+    }
+  }
   for (let i = 0; i < W * H; i++) {
     const v = cls[i] === 1 ? 255 : 0;
-    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
+    d[i * 4] = d[i * 4 + 2] = v; d[i * 4 + 1] = keep[i]; d[i * 4 + 3] = 255;
   }
   raw.getContext('2d').putImageData(src, 0, 0);
   const soft = makeCanvas(W, H, (c) => { c.filter = 'blur(1.5px)'; c.drawImage(raw, 0, 0); }, 1);
@@ -478,11 +571,11 @@ function billboard(ctx, name, m, w, h, order) {
 const face = (ctx, e) => e.lookAt(ctx.headPosition);
 
 /**
- * The panorama's cliff and waterfall (west), measured on A in panorama pixels (4096x2048): the
- * window that holds the cliff, and the painted falls from its lip to its foot. Re-measure for a
- * different panorama.
+ * The panorama's cliff and waterfall (west-north-west), measured on V4 in panorama pixels
+ * (4096x2048): the window that holds the cliff (bearing -117 to -60 degrees), and the painted falls
+ * from its lip (bearing -105, 10.5 degrees up) to its foot. Re-measure for a different panorama.
  */
-const CLIFF = { x0: 560, x1: 1010, y0: 640, y1: 1050, edge: 0.08, R: 40, fallTop: [782, 745], fallFoot: [808, 1034], fallW: 1.8 };
+const CLIFF = { x0: 720, x1: 1370, y0: 810, y1: 1040, edge: 0.08, R: 31, fallTop: [854, 904], fallFoot: [858, 1052], fallW: 3.4 };
 const pxBearing = (x) => (x / 4096 - 0.5) * 360, pxElev = (y) => 90 - y / 2048 * 180;
 /** The cliff's distance (horizontal metres from the design eye) at window point s (0 left .. 1 right), t (0 foot .. 1 top). */
 function cliffR(s, t) {
@@ -558,7 +651,8 @@ function panoWithoutCliff(img, cut) {
   }, 1);
 }
 /**
- * The cliff as real 3D rock (about 40 m west, low-poly: 24x12 quads): a curved, bulging sheet whose
+ * The cliff as real 3D rock (about 31 m west-north-west at the lagoon's far edge; low-poly: 24x12
+ * quads): a curved, bulging sheet whose
  * every vertex lies on the ray from the design eye through its panorama pixel, so from where the
  * athlete stands it covers the painted cliff exactly (no double cliff), and in VR it has depth.
  * The waterfall shader runs down its face and mist rises at its foot in the pool.
@@ -594,8 +688,8 @@ function buildCliff(ctx) {
 
   // the waterfall: a strip just in front of the cliff face, from the painted lip to the pool
   const fs = (x) => (x - CLIFF.x0) / (CLIFF.x1 - CLIFF.x0), ft = (y) => (CLIFF.y1 - y) / (CLIFF.y1 - CLIFF.y0);
-  const top = cliffPoint(ctx, CLIFF.fallTop[0], CLIFF.fallTop[1], cliffR(fs(CLIFF.fallTop[0]), ft(CLIFF.fallTop[1])) - 0.8, false);
-  const footR = cliffR(fs(CLIFF.fallFoot[0]), 0) - 0.8, foot = cliffPoint(ctx, CLIFF.fallFoot[0], CLIFF.fallFoot[1], footR, true);
+  const top = cliffPoint(ctx, CLIFF.fallTop[0], CLIFF.fallTop[1], cliffR(fs(CLIFF.fallTop[0]), ft(CLIFF.fallTop[1])) - 2.6, false);
+  const footR = cliffR(fs(CLIFF.fallFoot[0]), 0) - 2.6, foot = cliffPoint(ctx, CLIFF.fallFoot[0], CLIFF.fallFoot[1], footR, true);
   // a straight strip from the lip to the pool, leaning back with the cliff face (the lip is further away)
   const h = top[1] - foot[1], run = Math.hypot(top[0] - foot[0], top[2] - foot[2]);
   const fall = billboard(ctx, 'fall', material(ctx, 'fall', SH.FS_FALL, { params: { uTop: 0.45, uBody: 0.85 } }), CLIFF.fallW, Math.hypot(h, run), ORDER.fall);
@@ -617,10 +711,11 @@ const d_mist = (e, m, x, y, z, i) => S.decor.mist.push({ e, m, x, y, z, ph: i * 
 
 function buildEnvironment(ctx) {
   const SH = S.SH, d = S.decor, cards = S.cards;
-  // the near ground: an 80 m disc with the sky's shader, so meadow and lagoon have real depth in VR
-  ctx.addRender(ctx.entity('ground'), groundDisc(ctx.mesh), material(ctx, 'bg', SH.FS_BG, { blend: false, depthTest: false }), ORDER.ground);
+  // the near ground: an 80 m disc with the ray-cast floor (FS_FLOOR), so meadow and lagoon have real depth in VR
+  ctx.addRender(ctx.entity('ground'), groundDisc(ctx.mesh), material(ctx, 'floor', SH.FS_FLOOR, { blend: false, depthTest: false }), ORDER.ground);
 
   buildCliff(ctx);
+  S.train = buildMonorail(ctx, { material, texFrom, img: S.trainImg, order: ORDER.train });
 
   // hot-air balloons drifting in the sky (bearing, elevation, distance m, height m)
   for (const [bearing, elev, dist, h, ph] of [[34, 13, 170, 15, 0], [118, 9, 210, 13, 2], [-58, 19, 190, 11, 4]]) {
@@ -628,20 +723,6 @@ function buildEnvironment(ctx) {
     const w = card ? h * card.width / card.height * placeOf(9, card).h / 76 : h * 54 / 76;
     const m = material(ctx, 'tex', SH.FS_TEX, { params: { uTex: texFrom(ctx, card ? card.img : paintBalloon()) } });
     d.balloons.push({ e: billboard(ctx, 'balloon', m, w, h * (card ? placeOf(9, card).h / 76 : 1), ORDER.balloon), bearing, elev, dist, ph });
-  }
-
-  // fish in the lagoon close to the athlete (north-west and north-east water)
-  const fishAt = [[-72, 7.5, 1.0, 0.35, 0], [-62, 8.5, 0.8, -0.28, 2], [-80, 6.8, 0.9, 0.22, 4], [62, 13, 1.4, -0.18, 1], [74, 15, 1.2, 0.30, 3]];
-  for (const [bearing, dist, r, w, a] of fishAt) {
-    const [x, , z] = dirAt(bearing);
-    const e = ctx.entity('fish');
-    const m = cards[18]
-      ? material(ctx, 'fishtex', SH.FS_FISHTEX, { params: { uWig: 0, uTex: texFrom(ctx, cards[18].img) } })
-      : material(ctx, 'fish', SH.FS_FISH, { params: { uWig: 0 } });
-    ctx.addRender(e, S.FLAT, m, ORDER.fish);
-    const fl = cards[18] ? placeOf(18, cards[18]).len : 0.2;
-    e.setLocalScale(fl, 1, cards[18] ? fl * cards[18].height / cards[18].width : 0.2);
-    d.fish.push({ e, m, cx: x * dist, cz: z * dist, r, w, a });
   }
 
   // Daisies, buttercups and grass tufts on the meadow all round, and bigger grass clumps close by:
@@ -673,20 +754,17 @@ function buildEnvironment(ctx) {
   ctx.addRender(ctx.entity('meadow-decor'), ctx.mesh(P, N, U, I), material(ctx, 'tex', SH.FS_TEX, { params: { uTex: texFrom(ctx, atlasCanvas(cards[11])) } }), ORDER.decor);
 }
 
-/** Ambient life: balloons drift, fish swim, mist puffs; the ambient bubbles (updateBubbles). */
+/** Ambient life: the train crosses, balloons drift, mist puffs; the ambient bubbles (updateBubbles). */
 function updateEnvironment(ctx, dt) {
-  const amb = ctx.reduced ? 0 : 1, time = ctx.time, d = S.decor;
+  const amb = ctx.reduced || S.probe?.frozen ? 0 : 1, time = S.probe?.frozen ? 0 : ctx.time, d = S.decor;
+  // the train: with reduced motion it stands at the station; a frozen probe frame has it mid-bridge
+  if (S.train) {
+    const T = S.probe?.trainT;
+    updateMonorail(S.train, ctx.reduced ? S.train.s1 : trainAt(S.train, T ?? (S.probe?.frozen ? TRAVEL / 2 : ctx.time)), ctx.headPosition);
+  }
   for (const b of d.balloons) {
     b.e.setPosition(placeAt(ctx, b.bearing + Math.sin(time * 0.02 + b.ph) * 3 * amb, b.elev + Math.sin(time * 0.31 + b.ph) * 0.4 * amb, b.dist));
     face(ctx, b.e);
-  }
-  for (const f of d.fish) {
-    f.a += dt * f.w * amb;
-    const x = f.cx + Math.cos(f.a) * f.r, z = f.cz + Math.sin(f.a) * f.r * 0.7;
-    f.e.setPosition(x, -0.03, z);
-    const hx = -Math.sin(f.a) * f.w, hz = Math.cos(f.a) * f.r * 0.7 * f.w / f.r;
-    f.e.setEulerAngles(0, Math.atan2(-hz, hx) / DEG, 0);
-    f.m.setParameter('uWig', time * 7 + f.a * 3);
   }
   for (const m of d.mist) {
     const k = Math.sin(time * 0.7 + m.ph) * amb;
@@ -705,7 +783,7 @@ export const frutigerAero = {
   version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
-  themeVersion: '0.2.0',
+  themeVersion: '0.3.0',
   palette: { cobalt: C.cobalt, lagoon: C.lagoon, meadow: C.meadow, cloud: C.cloud, ink: C.ink, accent: C.sun },
   typeface: 'Selawik',
   // The comp labels its horizon row 520, but its pitch formula has the opposite sign to the
@@ -722,17 +800,19 @@ export const frutigerAero = {
   async load(ctx) {
     const { pc, device } = ctx;
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
-    S.decor = { balloons: [], fish: [], mist: [] };
+    S.decor = { balloons: [], mist: [] };
     S.rippleNext = 0; S.panels = []; S.bubbles = []; S.drops = []; S.rings = []; S.probe = null; S.ctx = ctx;
-    const [cards, pano] = await Promise.all([loadCards(), ctx.loadImage(asset(PANORAMA))]);
+    const [cards, pano, trainImg] = await Promise.all([loadCards(), ctx.loadImage(asset(PANORAMA)), ctx.loadImage(asset(TRAIN))]);
     S.cards = cards;
     if (!pano) throw new Error('frutiger-aero: sky panorama failed to load: ' + PANORAMA);
+    if (!trainImg) throw new Error('frutiger-aero: train picture failed to load: ' + TRAIN);
+    S.trainImg = trainImg; S.train = null;
     S.camInv = ctx.cameraRotation.clone().invert();
     const [sx, sy, sz] = dirAt(SUN.bearing, SUN.elev);
     S.SH = makeShaders({ SUNDIR: { x: sx, y: sy, z: sz } });
     S.uTime = device.scope.resolve('uTime');
     S.uBub = device.scope.resolve('uBub[0]');
-    // the panorama and its water mask, for every shader (sky, ground, fish, ripples)
+    // the panorama and its water mask, for every shader (sky, ground, ripples)
     S.mask = waterMask(pano);
     const P = ctx.cameraPosition;
     // the painted cliff is cut out of the panorama: it stands as 3D rock (buildCliff)
@@ -748,6 +828,8 @@ export const frutigerAero = {
     device.scope.resolve('uBlur').setValue(ctx.texture(blur, { repeat: true, mips: false }));
     device.scope.resolve('uMask').setValue(ctx.texture(S.mask.canvas, { repeat: true, mips: false }));
     device.scope.resolve('uEye0').setValue([P.x, P.y, P.z]);
+    device.scope.resolve('uPanoYaw').setValue(0);      // probe only: turn and lower the sky (contrast sweep)
+    device.scope.resolve('uPanoTilt').setValue(0);
     device.scope.resolve('uPool').setValue(POOL);
     S.tmp = new pc.Vec3(); S.tmpV = new pc.Vec3(); S.tmpW = new pc.Vec3();
     S.noiseTex = makeNoiseTexture(pc, device);
@@ -774,7 +856,7 @@ export const frutigerAero = {
   },
 
   environment: {
-    sky: { kind: 'shader', material: (ctx) => material(ctx, 'bg', S.SH.FS_BG, { blend: false, depthTest: false, depthWrite: false }) },
+    sky: { kind: 'shader', material: (ctx) => material(ctx, 'sky', S.SH.FS_SKY, { blend: false, depthTest: false, depthWrite: false }) },
     build: buildEnvironment,
     update: updateEnvironment,
   },
@@ -820,13 +902,14 @@ export const frutigerAero = {
 
   update(ctx, dt, ready) {
     if (!S.uTime) return;              // frames can run before load() has finished
-    S.uTime.setValue(ctx.time);
+    S.uTime.setValue(S.probe?.frozen ? 0 : ctx.time);
     updateBubbles(ctx, dt);
     if (!ready) return;
     // panels draw far to near, after the background bubbles and before the front ones
     const P = ctx.headPosition;
     const vis = S.panels.filter((o) => o.enabled).map((o) => [o, o.view.vis.getPosition().distance(P)]);
     vis.sort((a, b) => b[1] - a[1]).forEach(([o], i) => { o.view.vis.render.meshInstances[0].drawOrder = ORDER.panel + i; });
+    if (S.probe) { for (const o of S.panels) o.view.vis.enabled = !S.probe.clear; for (const bb of S.bubbles) bb.e.enabled = !S.probe.clear && bb.e.enabled; }
     for (const r of S.ripples) {
       if (!r.e.enabled) continue;
       r.age += dt;

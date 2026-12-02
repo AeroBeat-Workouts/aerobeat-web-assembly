@@ -319,7 +319,10 @@ const AQUA = page('theme-demo/aqua-360/index.html');
   ok(band.every((b) => b.flatAng > 0 && Math.abs(b.ang / b.flatAng - 1) < 0.01), 'aqua VR: every visible target keeps its flat-view angular size (within 1%)', band.map((b) => `${b.n} ${(b.ang * 57.3).toFixed(1)}/${(b.flatAng * 57.3).toFixed(1)} deg`).join(', '));
   await golden(p, 'aqua-vr-north', AQUA);
   // looking down at the hero where it meets the water
-  await head(p, 1.6, 0, -12); await p.waitForTimeout(700);
+  // The controller ray hitting the sea spawns wrist ripples at a random phase (they change ~5% of the
+  // frame looking down). Point the controller up at the sky and let the last ripples fade (life <= 1.4 s).
+  await p.evaluate(() => { const c = window.__xrDevice.controllers.right; c.position.set(0.18, 1.25, -0.25); c.quaternion.set(0.3827, 0, 0, 0.9239); });
+  await head(p, 1.6, 0, -12); await p.waitForTimeout(1800);
   await golden(p, 'aqua-vr-hero-water', AQUA);
   await head(p, 1.6, 0, 0); await p.waitForTimeout(400);
   await selectRec1(p, 'aqua VR');

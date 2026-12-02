@@ -1,6 +1,6 @@
 // Meshes and the water noise texture, copied from the comp. `mesh` is the runtime's ctx.mesh.
 
-/** A flat XZ quad of half-size s (ripples, shadows, fish). */
+/** A flat XZ quad of half-size s (ripples, shadows). */
 export function quadXZ(mesh, s) {
   return mesh([-s, 0, s, s, 0, s, s, 0, -s, -s, 0, -s], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
     [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);

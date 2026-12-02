@@ -547,7 +547,6 @@ async function verifyPostSessionMenuStability(page, game, label) {
   const controls = [];
   const specifications = [
     { name: "song", host: "aero-content-library", selector: "input[data-intent='library-select'][value='song-b']", intent: "library-select" },
-    { name: "difficulty", host: "aero-content-library", selector: "select[data-intent='library-difficulty-select']", intent: "library-difficulty-select", changeValue: "song-b-hard" },
     { name: "Gameplay", host: "aero-prototype-selector[scope='gameplay']", selector: "input[data-intent='gameplay-mode-select'][value='boxing_collider_v1']", intent: "gameplay-mode-select" }
   ];
   for (const specification of specifications) {

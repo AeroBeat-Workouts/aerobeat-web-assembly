@@ -164,24 +164,6 @@
       "anchorMode": "bottom",
       "method": "birefnet",
       "provisional": true
-    },
-    "18": {
-      "item": 18,
-      "name": "Small lagoon fish",
-      "kind": "sprite",
-      "variant": "18a",
-      "source": "aerobeat-web-assembly/design/theme-concepts/frutiger-aero/batch2/18a.png",
-      "file": "18-fish.webp",
-      "width": 384,
-      "height": 127,
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "anchorMode": "center",
-      "method": "birefnet",
-      "mirrored": true,
-      "provisional": true
     }
   }
 }

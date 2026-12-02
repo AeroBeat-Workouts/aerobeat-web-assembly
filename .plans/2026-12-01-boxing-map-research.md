@@ -127,3 +127,27 @@ Tags:
 **Gaps:**
 - One constant-tempo song with no real drops or breakdowns, so the energy rules need more recordings.
 - Obstacle timing in ShadowBoxr is not extracted yet.
+
+### Metric positions and VR recommendations (sent to the VR gameplay Lead, 2026-12-01 20:15)
+
+**Method.** Every target flies on a straight line toward the eye-level vanishing point. That makes its offset, in units of target size S, constant along the path.
+- **Field of view.** The recording's horizontal FOV is about 79° (focal length f ≈ 580 px at 540p), self-calibrated from pure head rotations.
+- **Depth at contact.** At contact, depth ≈ 1.9 × the tracker's target size (from the glove vs target ratio over 45 contacts; `glove_report.txt`).
+- **What is reliable.** Angles are robust.
+- **What is assumed.** Converting to metres assumes a contact depth of about 0.5 m. Glove contacts give no real-world ruler because the glove model is oversized. The floor-lane analysis (`floor_scale_report.txt`) confirms the vanishing point and same-side lanes but gives no clean absolute scale. Treat metres as ±20%.
+
+| Punch | Lateral from centre | Below eye | Body landmark |
+|---|---|---|---|
+| Straight | ±17° (±0.15 m) | 38° (0.39 m) | shoulder / upper chest, in front of own shoulder |
+| Hook | ±18–21° (±0.16–0.19 m) | 35° (0.35 m) | shoulder height, own side |
+| Uppercut | ±15–21° | 15° (0.13 m) | chin, own side |
+| Guard | centre | 30–38° | chest/face centre |
+
+Targets approach at constant speed and are visible for about 1.0 s (punches) or 0.55 s (guards). Blue targets are left-hand, red are right-hand.
+
+**Recommendations for AeroBeat VR Boxing:**
+1. **Keep** the hit plane (0.875 × reach ≈ 0.54 m).
+2. **Check straight height.** The converter puts straights in row 0, while row 1 is shoulder height. That may place straights one cell (about 0.4 m) above the shoulder; ShadowBoxr puts them at the shoulder or upper chest.
+3. **Keep hook targets on the punching hand's own side** and check only the swing direction. Today we cross the midline.
+4. **Uppercut** targets go at chin height, own side.
+5. **Lateral spread** of ±span/8 is fine.

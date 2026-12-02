@@ -22,9 +22,9 @@ test("parseArgs: groups, public mode drops checks/build, unknown group rejected"
 test("playlistGroups: fixture maps grouped by modes/full", () => {
   const groups = playlistGroups(fixtures.maps);
   assert.deepEqual(groups.map((g) => [g.name, g.maps, g.modes, g.full]), [
-    ["short", ["12db1"], ["flow", "boxing"], true],
+    ["short", ["238a"], ["flow", "boxing"], true],
     ["api-song", ["2144"], ["flow", "boxing"], false],
-    ["long", ["c93e"], ["flow"], true]
+    ["long", ["16894"], ["flow"], true]
   ]);
 });
 
@@ -80,7 +80,7 @@ test("planGates: local order, journeys passthrough, --gates filter", () => {
   assert.deepEqual(gates[1].args, ["node", "scripts/e2e-integration.mjs", "--local", "--journey=home"]);
   assert.equal(gates[1].cwd, "/tmp/cand");
   const all = planGates({ ...ctx, opts: parseArgs(["--version=0.1.0", "--repo=/tmp/cand"]) }).map((g) => g.name);
-  assert.deepEqual(all, ["check", "test-unit", "tuple-verify", "build", "fixtures-pinned", "integration", "integration-api", "integration-api-song", "vr-visual-test", "playlist-review-short", "playlist-review-api-song", "playlist-review-long", "playlist-review-daily", "theme-review", "perf"]);
+  assert.deepEqual(all, ["check", "test-unit", "tuple-verify", "build", "fixtures-pinned", "integration", "integration-api", "integration-api-song", "vr-visual-test", "athlete-adaptive", "athlete-struggle", "playlist-review-short", "playlist-review-api-song", "playlist-review-long", "playlist-review-daily", "theme-review", "perf"]);
 });
 
 test("renderReport lists every gate with its status", () => {
@@ -98,7 +98,7 @@ test("perf helpers: percentiles, intervals, shortest map", () => {
   const p = percentiles(Array.from({ length: 100 }, (_, i) => i + 1));
   assert.deepEqual([p.n, p.p50, p.p95, p.p99], [100, 51, 96, 100]);
   assert.equal(percentiles([]).p95, null);
-  assert.equal(shortestMap(fixtures).mapId, "12db1");
+  assert.equal(shortestMap(fixtures).mapId, "1dcf4");
 });
 
 test("perf judge: ceilings, 20% regression, no baseline, unmeasured", () => {

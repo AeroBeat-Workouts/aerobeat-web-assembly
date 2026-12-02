@@ -8,7 +8,9 @@ import { C, glv } from './palette.js';
 /** How many ambient bubbles the glass panels know about (uBub). */
 export const NB = 24;
 /** The panel frost (sRGB): tint at the top and bottom, and how much of it covers the blurred sky. */
-export const PANEL_TOP = '#0552CC', PANEL_BOTTOM = '#065DC4', PANEL_TINT = 0.72;
+export const PANEL_TOP = '#0756D0', PANEL_BOTTOM = '#0449B4', PANEL_TINT = 0.86;
+/** The panel's edge: a deep navy band just inside a white rim line, so the outline separates from bright clouds (navy) and from darker grass or sky (white). */
+export const PANEL_EDGE = '#062A6E';
 const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
 
 /**
@@ -31,7 +33,7 @@ export function makeShaders({ SUNDIR }) {
   const COMMON = `
   uniform float uTime; uniform vec3 view_position;
   #define uCamPos view_position
-  uniform sampler2D uPano; uniform sampler2D uMask; uniform vec3 uEye0;
+  uniform sampler2D uPano; uniform sampler2D uMask; uniform vec3 uEye0; uniform float uPanoYaw; uniform float uPanoTilt;
   const vec3 COBALT = ${glv(C.cobalt)}; const vec3 MIDSKY = ${glv(C.midsky)}; const vec3 HORIZ = ${glv(C.horizon)};
   const vec3 LAGOON = ${glv(C.lagoon)}; const vec3 DEEP = ${glv(C.deep)}; const vec3 MEADOW = ${glv(C.meadow)};
   const vec3 MEADOWD = ${glv(C.meadowDeep)}; const vec3 SAND = ${glv(C.sand)}; const vec3 INK = ${glv(C.ink)};
@@ -39,7 +41,9 @@ export function makeShaders({ SUNDIR }) {
   const vec3 SUNDIR = ${gl3(SUNDIR)};
   float sq(float x){ return x * x; }
   /** Equirect lookup: north (-Z) at the image centre, east to the right, zenith at the top. */
-  vec2 panoUv(vec3 d){ return vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
+  vec2 panoUv(vec3 d){ return vec2(atan(d.x, -d.z) / 6.2831853 + 0.5 + uPanoYaw, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
+  /** The sky as seen along d (sky dome and the panel frost); the probe can lower it by uPanoTilt (0 normally; 1 = 180 deg) to put clouds behind the panels. */
+  vec2 skyUv(vec3 d){ vec2 uv = panoUv(d); uv.y = clamp(uv.y - uPanoTilt, 0.001, 0.999); return uv; }
   /** Ground point -> its panorama texel, seen from the design eye, so the ground is pinned in the world. */
   vec2 groundUv(vec3 w){ return panoUv(normalize(vec3(w.x, 0.0, w.z) - uEye0)); }
   /** The pool at the cliff's foot (centre x, z; radii x, z in metres): water the panorama hides behind its rocks. */
@@ -66,67 +70,89 @@ export function makeShaders({ SUNDIR }) {
   }
   `;
 
-  // The 360-degree place: the panorama above the horizon; below it the ground is ray-cast onto the
-  // y = 0 plane (so it stays put in VR). The floor is only grass and water: a procedural meadow and
-  // the animated lagoon, split by the water mask (water where the panorama shows lagoon, grass
-  // everywhere else, so rocks, beaches and the monorail's feet are never smeared onto the floor).
-  // Toward the horizon (45-110 m) the floor fades into the panorama's own pixels, so far things
-  // that are not floor stay only in the panorama. Used by both the sky sphere and the near ground
-  // disc, so they meet without a seam.
-  const FS_BG = COMMON + `
+  // The 360-degree place. Two surfaces, so that each pixel is shaded once:
+  //  - FS_SKY on the runtime's sky sphere: the panorama, one texture fetch per pixel (beyond the
+  //    near disc, below the horizon, that is the painting's own far ground);
+  //  - FS_FLOOR on the near ground disc (80 m, y = 0): the floor, ray-cast from the eye that renders
+  //    it (the disc's own world position), so it stays put in VR. The floor is only grass and water:
+  //    a procedural meadow and the animated lagoon, split by the water mask (water where the
+  //    panorama shows lagoon, grass everywhere else, so rocks, beaches and the monorail's feet are
+  //    never smeared onto the floor). From 42 m it fades into the panorama's own pixels and is
+  //    exactly the panorama by 78 m, so it meets the sky sphere at the disc's edge without a seam.
+  // Cost (the Quest frame gate): the floor computes grass only where there is grass and water only
+  // where there is water, fetches the mask once, and mirrors the panorama for the water's
+  // reflection by flipping its texture row (no per-pixel atan/acos for the reflected ray).
+  const UNDER = `
+    // The head under the floor (VR): the view is underwater (or in the ground): a dim lagoon tint, light above.
+    if (uCamPos.y < 0.0) {
+      vec3 uw = mix(DEEP * 0.5, LAGOON * 0.85, smoothstep(-0.5, 0.9, d.y));
+      gl_FragColor = vec4(uw + vec3(0.7, 1.0, 0.9) * pow(max(d.y, 0.0), 6.0) * 0.4, 1.0); return;
+    }`;
+  const FS_SKY = COMMON + `
+  varying vec3 vWorld;
+  void main(){
+    vec3 d = normalize(vWorld - uCamPos);` + UNDER + `
+    gl_FragColor = vec4(texture2D(uPano, skyUv(d)).rgb, 1.0);
+  }`;
+  const FS_FLOOR = COMMON + `
   uniform sampler2D uNoise;
   varying vec3 vWorld;
   const vec3 GRASS = vec3(0.42, 0.62, 0.18); const vec3 GRASSD = vec3(0.30, 0.52, 0.13); const vec3 GRASSL = vec3(0.52, 0.66, 0.16);
   const vec3 WATERN = vec3(0.15, 0.70, 0.67); const vec3 WATERF = vec3(0.48, 0.81, 0.86);
   void main(){
-    vec3 d = normalize(vWorld - uCamPos);
-    // The floor is the fixed plane y = 0, ray-cast from the eye that renders it. With the head
-    // under it (VR), the view is underwater (or in the ground): a dim lagoon tint, light above.
-    if (uCamPos.y < 0.0) {
-      vec3 uw = mix(DEEP * 0.5, LAGOON * 0.85, smoothstep(-0.5, 0.9, d.y));
-      gl_FragColor = vec4(uw + vec3(0.7, 1.0, 0.9) * pow(max(d.y, 0.0), 6.0) * 0.4, 1.0); return;
-    }
-    if (d.y >= 0.0) { gl_FragColor = vec4(texture2D(uPano, panoUv(d)).rgb, 1.0); return; }
-    float t = -uCamPos.y / min(d.y, -1e-4);
-    vec3 P = vec3(uCamPos.x + d.x * t, 0.0, uCamPos.z + d.z * t);
+    vec3 v = vWorld - uCamPos;
+    float t = length(v);
+    vec3 d = v / t;` + UNDER + `
+    vec3 P = vec3(vWorld.x, 0.0, vWorld.z);
     vec2 uv = groundUv(P);
     vec3 pano = texture2D(uPano, uv).rgb;
-    float wet = wetAt(P);
+    vec4 mk = texture2D(uMask, uv);
+    // toward the horizon, and beyond the lagoon's far edge (the bridge's pillars, the far shore): the panorama
+    float toPano = max(smoothstep(42.0, 78.0, t), smoothstep(0.25, 0.7, mk.g));
+    if (toPano > 0.995) { gl_FragColor = vec4(pano, 1.0); return; }
+    float wet = max(mk.r, poolAt(P));
+    float wm = smoothstep(0.30, 0.60, wet);
     vec2 p = P.xz;
     float near = 1.0 - smoothstep(20.0, 80.0, t);
-    // meadow: procedural grass, darker and lighter patches in world space, blades near the athlete
-    vec4 m1 = texture2D(uNoise, p * 0.021), m2 = texture2D(uNoise, p * 0.071 + 0.31), m3 = texture2D(uNoise, p * 0.006 + 0.7);
-    vec3 base = mix(GRASSD, GRASS, smoothstep(0.15, 0.85, m3.b * 0.7 + m2.r * 0.3));
-    base = mix(base, GRASSL, smoothstep(0.55, 0.95, m3.r) * 0.6 + smoothstep(15.0, 60.0, t) * 0.3);
-    float lt = (m1.r - 0.5) * 0.32 + (m2.g - 0.5) * 0.16;
-    vec3 gr = base * (1.0 + lt * near);
-    float bl = texture2D(uNoise, p * 1.9).r * 0.6 + texture2D(uNoise, p * 4.3 + 0.5).g * 0.4;
-    gr *= 1.0 + (bl - 0.5) * 0.22 * (1.0 - smoothstep(2.0, 10.0, t));
-    vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
-    gr += vec3(0.50, 0.70, 0.18) * pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0) * 0.35 * near;
-    // lagoon: turquoise water, rippled, mirroring the panorama, with caustics and glints
-    vec3 w = mix(WATERN, WATERF, smoothstep(8.0, 70.0, t));
-    if (wet > 0.01) {
-      vec3 base = w;
+    vec3 gr = vec3(0.0), w = vec3(0.0);
+    if (wm < 0.995) {
+      // meadow: procedural grass, darker and lighter patches in world space, blades near the athlete
+      vec4 m1 = texture2D(uNoise, p * 0.021), m2 = texture2D(uNoise, p * 0.071 + 0.31), m3 = texture2D(uNoise, p * 0.006 + 0.7);
+      vec3 base = mix(GRASSD, GRASS, smoothstep(0.15, 0.85, m3.b * 0.7 + m2.r * 0.3));
+      base = mix(base, GRASSL, smoothstep(0.55, 0.95, m3.r) * 0.6 + smoothstep(15.0, 60.0, t) * 0.3);
+      float lt = (m1.r - 0.5) * 0.32 + (m2.g - 0.5) * 0.16;
+      gr = base * (1.0 + lt * near);
+      if (t < 10.0) {
+        float bl = texture2D(uNoise, p * 1.9).r * 0.6 + texture2D(uNoise, p * 4.3 + 0.5).g * 0.4;
+        gr *= 1.0 + (bl - 0.5) * 0.22 * (1.0 - smoothstep(2.0, 10.0, t));
+      }
+      if (t < 45.0) {
+        vec3 Ng = normalize(vec3((m1.r - 0.5) * 1.1, 1.0, (m1.g - 0.5) * 1.1));
+        gr += vec3(0.50, 0.70, 0.18) * pow(max(dot(reflect(d, Ng), SUNDIR), 0.0), 5.0) * 0.35 * near;
+      }
+    }
+    if (wm > 0.005) {
+      // lagoon: turquoise water, two scrolling normal-map samples (no per-pixel noise maths), mirroring the
+      // panorama, caustics and glints
       vec4 n1 = texture2D(uNoise, p * 0.085 + vec2(0.010, 0.006) * uTime);
       vec4 n2 = texture2D(uNoise, p * 0.19 + vec2(-0.008, 0.012) * uTime);
       float fade = 1.0 / (1.0 + t * 0.07);
       vec2 g = (n1.rg - 0.5) * 0.9 + (n2.rg - 0.5) * 0.7;
       vec3 N = normalize(vec3(g.x * 0.40 * fade, 1.0, g.y * 0.40 * fade));
-      vec3 R = reflect(d, N); R.y = max(R.y, 0.01);
       float fr = min(0.03 + 0.97 * pow(1.0 - max(dot(N, -d), 0.0), 5.0), 0.7);
-      vec3 body = mix(base, LAGOON, 0.25 * near);
+      vec3 body = mix(mix(WATERN, WATERF, smoothstep(8.0, 70.0, t)), LAGOON, 0.25 * near);
       float caus = smoothstep(0.42, 0.85, n2.b * 0.55 + n1.b * 0.55);
       body += vec3(0.80, 1.0, 0.92) * caus * 0.22 * (1.0 - smoothstep(6.0, 25.0, t));
-      w = mix(body, texture2D(uPano, panoUv(normalize(R))).rgb, fr);
+      // the reflection: the panorama row mirrored about the horizon (a flat mirror), nudged by the ripples
+      vec2 ruv = vec2(uv.x + g.x * 0.012 * fade, clamp(1.0 - uv.y - abs(g.y) * 0.02 * fade, 0.002, 0.498));
+      w = mix(body, texture2D(uPano, ruv).rgb, fr);
       float sp = smoothstep(0.45, 0.85, n2.a) * smoothstep(0.15, 0.6, n1.b + n1.a * 0.5);
-      float tw = 0.45 + 0.55 * sin(uTime * 5.5 + dot(floor(p * 23.0), vec2(12.9898, 78.233)));
-      w += vec3(1.0) * sp * max(tw, 0.0) * 1.6 * (0.45 + 0.55 * fade);
+      float tw = fract(uTime * 0.9 + n2.b * 3.0);                       // glints twinkle (a ramp, not a sin per pixel)
+      w += vec3(1.0) * sp * (1.0 - tw) * 1.6 * (0.45 + 0.55 * fade);
       w = mix(w, vec3(1.0), exp(-sq((wet - 0.32) / 0.07)) * 0.45 * near);    // a lapping foam line
     }
-    vec3 col = mix(gr, w, smoothstep(0.30, 0.60, wet));
-    col = mix(col, pano, smoothstep(45.0, 110.0, t));      // toward the horizon: exactly the panorama
-    gl_FragColor = vec4(col, 1.0);
+    vec3 col = mix(gr, w, wm);
+    gl_FragColor = vec4(mix(col, pano, toPano), 1.0);
   }`;
 
 
@@ -166,51 +192,60 @@ export function makeShaders({ SUNDIR }) {
     float d = sdRR(p, h, uRadius);
     float inside = 1.0 - smoothstep(-0.7, 0.7, d);
     float ty = clamp(0.5 - p.y / uSize.y, 0.0, 1.0);             // 0 top .. 1 bottom
+    vec3 g = vec3(0.0);
+    // the glass itself (frost, bubbles behind it, gloss, gel, edge, content) only where there is glass:
+    // the margin around it is only the contact shadow, the hold band and the select glow (cost)
+    if (d < 0.8) {
     vec3 V = normalize(vWorld - uCamPos);
     float tFrag = length(vWorld - uCamPos);
-    vec3 bg = texture2D(uBlur, panoUv(V)).rgb;
+    vec3 bg = texture2D(uBlur, skyUv(V)).rgb;
     float bub = 0.0;
     for (int i = 0; i < ${NB}; i++) {
       vec4 B = uBub[i];
       if (B.w <= 0.0) continue;
       vec3 w = B.xyz - uCamPos; float t = dot(w, V);
       if (t < tFrag + 0.03) continue;
-      float rel = length(w - V * t) / B.w;
       float soft = 0.16 + 0.05 * (t - tFrag);
-      bub += exp(-pow((rel - 0.93) / soft, 2.0)) * 0.5 + (1.0 - smoothstep(0.7, 1.0, rel)) * 0.12;
+      vec3 off = w - V * t; float r2 = dot(off, off), lim = (0.93 + 3.0 * soft) * B.w;
+      if (r2 > lim * lim) continue;                     // outside this bubble's arc (3 widths out): both terms are ~0
+      float rel = sqrt(r2) / B.w;
+      bub += exp(-sq((rel - 0.93) / soft)) * 0.5 + (1.0 - smoothstep(0.7, 1.0, rel)) * 0.12;
     }
-    bg += vec3(0.75, 0.95, 1.0) * min(bub, 1.0) * 0.22;
+    bg += vec3(0.75, 0.95, 1.0) * min(bub, 1.0) * 0.16;
     float lum = dot(bg, vec3(0.3, 0.59, 0.11));
     // the deep Aero-blue frost: bright backdrops (clouds) and grass are pulled further toward the tint
     vec3 tint = mix(${glv(PANEL_TOP)}, ${glv(PANEL_BOTTOM)}, ty);
     float green = clamp((bg.g - max(bg.r, bg.b)) * 3.0, 0.0, 1.0);
-    // a clearer border (no type sits within 24 px of the edge): the sky shows through as real glass
-    float edge = smoothstep(-22.0, -4.0, d) * (1.0 - uAccent);
-    vec3 g = mix(bg, tint, clamp(${PANEL_TINT.toFixed(3)} + smoothstep(0.35, 0.95, lum) * 0.30 + green * 0.6 - edge * 0.38, 0.0, 1.0));
-    g += edge * vec3(0.10, 0.16, 0.20);
-    // Aero gloss: a lens over the top of the panel, brightest at the very top (clear of the type)
+    // dense frost: bright clouds, the sun's glare and grass behind are pulled all the way to the tint,
+    // so the type always sits on deep blue; only soft colour and the bubble arcs come through
+    g = mix(bg, tint, clamp(${PANEL_TINT.toFixed(3)} + smoothstep(0.30, 0.80, lum) * 0.14 + green * 0.6, 0.0, 1.0));
+    // Aero gloss: a soft lens over the top of the panel, brightest in its top few pixels (kept faint over the type)
     float sheenLine = h.y * 0.62 - (p.x * p.x) / (h.x * h.x) * h.y * 0.10;
-    float sheen = smoothstep(-2.0, 2.0, p.y - sheenLine) * mix(0.03, 0.15, smoothstep(sheenLine, h.y, p.y));
-    sheen += exp(-(h.y - p.y) / 5.0) * 0.12 * (1.0 - uAccent);
+    float sheen = smoothstep(-2.0, 2.0, p.y - sheenLine) * mix(0.02, 0.07, smoothstep(sheenLine, h.y, p.y));
+    sheen += exp(-(h.y - p.y - 9.0) / 4.0) * 0.10 * step(p.y, h.y - 9.0) * (1.0 - uAccent);
     g += sheen * vec3(0.85, 0.95, 1.0);
     // Play: the one accent, a cobalt/aqua gel, mostly opaque, glossy top lens and a cyan glow at its foot
-    vec3 top = vec3(0.30, 0.78, 1.0), mid = vec3(0.02, 0.42, 0.95), bot = vec3(0.0, 0.22, 0.72);
+    vec3 top = vec3(0.10, 0.50, 0.98), mid = vec3(0.02, 0.33, 0.86), bot = vec3(0.0, 0.20, 0.62);
     vec3 gel = ty < 0.5 ? mix(top, mid, ty * 2.0) : mix(mid, bot, (ty - 0.5) * 2.0);
     gel = mix(gel, bg, 0.06);
     gel += vec3(0.20, 0.85, 1.0) * smoothstep(0.70, 1.0, ty) * 0.40 * (1.0 - pow(abs(p.x) / h.x, 2.0));
     float lens = sdRR(p - vec2(0.0, h.y * 0.60), vec2(h.x - 14.0, h.y * 0.30), uRadius * 0.7);
-    gel += (1.0 - smoothstep(-1.0, 1.0, lens)) * mix(0.06, 0.42, smoothstep(h.y * 0.3, h.y * 0.9, p.y));
+    gel += (1.0 - smoothstep(-1.0, 1.0, lens)) * mix(0.0, 0.34, smoothstep(h.y * 0.55, h.y * 0.95, p.y));
     g = mix(g, gel, uAccent);
-    // inner edge light (brighter on hover), then a 1 px rim: brighter on top, on hover and off-axis
+    // the edge, as Aero glass: a deep navy band inside (it separates the panel from bright clouds),
+    // a light line where it meets the body (brighter on hover), and a white rim line outermost (it
+    // separates the panel from darker grass, water and sky). No type sits within 24 px of the edge.
+    g = mix(g, ${glv(PANEL_EDGE)}, smoothstep(-17.0, -10.0, d));
+    g += exp(-pow((d + 17.0) / 2.2, 2.0)) * (0.10 + 0.28 * uHover + 0.08 * uAccent) * vec3(0.80, 0.95, 1.0);
     float fres = 1.0 - abs(dot(V, normalize(vNormal)));
-    g += exp(d / 9.0) * (0.10 + 0.16 * uHover + 0.08 * uAccent) * vec3(0.85, 0.96, 1.0);
-    float rimA = mix(0.32, 0.65, smoothstep(-h.y, h.y, p.y)) + 0.35 * uHover + fres * 0.25;
-    g = mix(g, vec3(1.0), clamp(exp(-pow((d + 0.9) / 0.9, 2.0)) * rimA, 0.0, 1.0));
+    float rimA = mix(0.88, 1.0, smoothstep(-h.y, h.y, p.y)) + fres * 0.1;
+    g = mix(g, vec3(1.0), clamp(smoothstep(-5.0, -4.0, d) * rimA, 0.0, 1.0));
     // content: cover art and text (canvas 2D), which can drift and fade while the hero swaps it
     vec2 cuv = (p + h - vec2(0.0, uCOff)) / uSize;
     vec4 c = texture2D(uTex, vec2(cuv.x, 1.0 - cuv.y));
     c.a *= uCAlpha * step(0.0, cuv.y) * step(cuv.y, 1.0);
     g = mix(g, c.rgb, c.a);
+    }
 
     // compose, premultiplied: contact shadow, glass, then light (hold band, select glow)
     float sd = sdRR(p + vec2(0.0, 16.0), h - 6.0, uRadius);
@@ -220,8 +255,9 @@ export function makeShaders({ SUNDIR }) {
     o = vec4(g, 1.0) * ga + o * (1.0 - ga);
     float L; float s = perim(p, h, uRadius, L);
     float on = step(0.001, uProg) * uBand * (1.0 - smoothstep(uProg - 0.0005, uProg + 0.002, s));
-    float core = exp(-pow((d + 2.0) / 3.2, 2.0));
-    float halo = exp(-max(-(d + 2.0), 0.0) / 3.0 - max(d + 2.0, 0.0) / 12.0);   // sharp inside, soft glow outside
+    // on the white rim, a glow outside; inside it stops short of the navy band (the panel's outline stays)
+    float core = exp(-pow((d + 2.5) / 2.2, 2.0));
+    float halo = exp(-max(-(d + 2.5), 0.0) / 1.2 - max(d + 2.5, 0.0) / 12.0);
     float head = exp(-max(uProg - s, 0.0) * L / 60.0) * on * step(uProg, 0.995);
     float lap = step(0.001, uHead) * exp(-pow((s - uHead) * L / 50.0, 2.0)) * uBand;
     float track = step(0.001, uProg) * uBand * core * 0.22;
@@ -229,7 +265,7 @@ export function makeShaders({ SUNDIR }) {
     o.rgb += mix(vec3(0.45, 0.95, 1.0), vec3(1.0), core) * band;
     o.a = max(o.a, clamp(band, 0.0, 1.0));
     // select: a soft aqua-white glow around the panel and along its inner edge (never under the type)
-    float glow = uGlow * (exp(-max(d, 0.0) / 24.0) * (1.0 - inside) * 0.85 + inside * exp(d / 5.0) * 0.5);
+    float glow = uGlow * (exp(-max(d, 0.0) / 24.0) * (1.0 - inside) * 0.85 + inside * exp(d / 2.0) * 0.5);
     o.rgb += vec3(0.6, 0.97, 1.0) * glow;
     o.a = max(o.a, clamp(glow, 0.0, 1.0));
     gl_FragColor = o * uAlpha;
@@ -301,19 +337,6 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(t.rgb * a, a);
   }`;
 
-  // Fish card (tools/make-cards.mjs) on the same under-water quad: nose +x, a small tail wiggle.
-  const FS_FISHTEX = COMMON + `
-  uniform sampler2D uTex; uniform float uAlpha; uniform float uWig;
-  varying vec2 vUv; varying vec3 vWorld;
-  void main(){
-    if (wetAt(vWorld) < 0.5) discard;
-    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-    uv.y += sin(uv.x * 6.0 + uWig) * 0.04 * (1.0 - uv.x);
-    vec4 t = texture2D(uTex, uv);
-    float a = t.a * uAlpha * 0.7;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(mix(t.rgb, LAGOON, 0.35) * a, a);
-  }`;
   // The waterfall: a strip that narrows toward the lip (uTop = width at the top / at the foot),
   // long streaks streaming down (two noise layers, the lower water faster), churning foam at the
   // foot. uBody < 1 lets a painted waterfall (cliff card) show through the streaks.
@@ -370,20 +393,7 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(vec3(0.97, 1.0, 1.0) * a, a);
   }`;
 
-  const FS_FISH = COMMON + `
-  uniform float uAlpha; uniform float uWig;
-  varying vec3 vLocal; varying vec3 vWorld;
-  void main(){
-    vec2 q = vLocal.xz;                               // x: nose (+1) to tail (-1)
-    if (wetAt(vWorld) < 0.5) discard;
-    q.y += sin(q.x * 3.0 + uWig) * 0.10 * (1.0 - q.x) * 0.5;
-    float body = 1.0 - smoothstep(0.85, 1.0, length(vec2((q.x - 0.15) / 0.75, q.y / 0.26)));
-    float tail = step(q.x, -0.55) * step(-1.0, q.x) * step(abs(q.y), (-0.55 - q.x) * 0.9 + 0.02);
-    float a = max(body, tail) * uAlpha;
-    if (a < 0.01) discard;
-    vec3 col = mix(vec3(0.05, 0.38, 0.45), vec3(0.10, 0.50, 0.55), smoothstep(-0.2, 0.2, q.y));
-    gl_FragColor = vec4(col * a * 0.55, a * 0.55);
-  }`;
+
 
 
   const FS_RIPPLE = `
@@ -425,5 +435,5 @@ export function makeShaders({ SUNDIR }) {
     gl_FragColor = vec4(col * a, a);
   }`;
 
-  return { VS, FS_BG, FS_PANEL, FS_BUBBLE, FS_DROP, FS_RING, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_FISH, FS_FISHTEX, FS_RIPPLE, FS_WRIST };
+  return { VS, FS_SKY, FS_FLOOR, FS_PANEL, FS_BUBBLE, FS_DROP, FS_RING, FS_TEX, FS_FALL, FS_CLIFF, FS_MIST, FS_RIPPLE, FS_WRIST };
 }

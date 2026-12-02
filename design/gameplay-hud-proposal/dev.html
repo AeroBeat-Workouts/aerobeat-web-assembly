@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat gameplay panel proposal</title>
+<!-- Dev entry: imports source from the sibling repos, so serve their parent folder
+     (node ../aerobeat-theme-frutiger-aero/tools/serve.mjs, then open
+     /aerobeat-web-assembly/design/gameplay-hud-proposal/dev.html). The hosted page is index.html,
+     built by build.mjs. Layout proposal only (Bead aerobeat-web-assembly-3r8t.4). Not game code. -->
+<meta name="aerobeat-covers" content="../hand-ui/assets/covers/">
+<meta name="aerobeat-gameplay-assets" content="../../../aerobeat-web-renderer/assets/gameplay/">
+<link rel="stylesheet" href="./src/page.css">
+<script type="importmap">
+{ "imports": {
+  "playcanvas": "../../../aerobeat-web-renderer/node_modules/playcanvas/build/playcanvas.mjs",
+  "@aerobeat/web-contracts/menu-theme-contracts": "../../../aerobeat-web-contracts/src/menu-theme-contracts.js",
+  "@aerobeat/web-contracts/obstacle-contracts": "../../../aerobeat-web-contracts/src/obstacle-contracts.js",
+  "@aerobeat/web-contracts/note-palette-contracts": "../../../aerobeat-web-contracts/src/note-palette-contracts.js",
+  "@aerobeat/web-contracts/gameplay-contracts": "../../../aerobeat-web-contracts/src/gameplay-contracts.js",
+  "@aerobeat/web-contracts/collider-contracts": "../../../aerobeat-web-contracts/src/collider-contracts.js",
+  "@aerobeat/web-contracts/equipment-contracts": "../../../aerobeat-web-contracts/src/equipment-contracts.js",
+  "@aerobeat/web-contracts/equipment-pose-contracts": "../../../aerobeat-web-contracts/src/equipment-pose-contracts.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<nav id="bar" hidden>
+  <span>Theme</span><a data-theme="aero">Aero</a><a data-theme="aqua">Aqua</a>
+  <span>State</span><button data-state="playing">Playing</button><button data-state="paused">Paused</button><button data-state="stepup">Level step-up</button><button data-state="results">Results card</button>
+  <span>Visibility</span><button data-focus="auto">Auto</button><button data-focus="idle">Idle</button><button data-focus="on">Focused</button>
+  <span>Layout</span><a data-layout="auto">Auto</a><a data-layout="full">Full</a><a data-layout="compact">Phone</a>
+</nav>
+<script src="../hand-ui/assets/data.js"></script>
+<script type="module" src="./src/hud.js"></script>
+</body>
+</html>
