@@ -1,6 +1,6 @@
 # Generated remix research (AeroBeat)
 
-Status: **test 1 ready for Derrick to listen** (Zelda workout remix + cover). Test 2 (lyrics) waits for Derrick's approval of test 1.
+Status: **test 1 v2 ready for Derrick to listen.** v1 (MIDI sketch input) did not pass Derrick's quality bar; v2 uses the real recording as input (research only). Test 2 (lyrics) waits for Derrick's approval of test 1.
 Owner: Task Lead session (pico), reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Review page: `design/remix-tests/index.html` (reads `manifest.json`; published copy at https://www.aerobeat-workouts.com/review/remix-tests/ once the bsgen Lead publishes it).
 
@@ -109,3 +109,24 @@ Cover pick: `c1-s11` (neon running track over fantasy hills and ruins). Rejected
 Spark time: about 2 h of wall time on spark-b, mostly downloads (the Spark's internet runs at about 10 MB/s). GPU generation time was about 30 minutes.
 
 Reproduce on spark-b: `~/aerobeat-remix/` (`venv` for guide/eval/klein, `ace15/.venv` for ACE-Step). Run `guide.py`, then `remix.py <round>.json`, then `evalmel.py` and `judge.py`.
+
+## Test 1, version 2 — real recording as input (Derrick's instruction, research only)
+
+Derrick listened to v1 and none of the takes passed his bar. He asked for a redo using a real Zelda recording as the audio reference: internal research only, nothing ships, and the original audio is never published.
+
+- **Source:** Ocarina of Time "Hyrule Field" (first 3:00, native 152 BPM), plus the 25th Anniversary orchestra main theme (sped up to 140 BPM), fetched through the spark-d YouTube mirror. Used only on spark-b and deleted from spark-d, spark-b and pico when done.
+- **Finding 1:** plain cover mode (`audio_cover_strength` at any value) **ignores the recording**. The takes matched it no better than chance (chroma lift ≈ 0), and XL ran at a different tempo (about 99 BPM).
+- **Finding 2:** `cover_noise_strength` (start the diffusion from the recording instead of noise) is the working dial.
+  - 0.08–0.16 gives a new production that keeps the original's harmony and timing.
+  - 0.2 and above mostly reproduces the original orchestra.
+  - Strength has almost no effect once noise is set.
+- **Finding 3:** at low noise the caption sets the genre, but the model favours live-band rock. EDM captions still came out as rock.
+- **Ranking without ears:** `src/refmatch.py` (chroma correlation against the real recording versus a pitch-shifted chance level), `src/judge.py` (CLAP style), `src/beat.py` (pulse at the target BPM, timbre similarity to the original).
+- **Pick:** `v2x-rock-n12` (XL sft, cover-noise 0.12, rock caption).
+  - Style: rock 0.89.
+  - Beat: pulse 0.80 at 152 BPM, stronger than the original's 0.72.
+  - Match: lift +0.20 against the original (the original scores +0.29 against itself).
+  - Why it's the pick: it is the best balance between "recognisable" and "sounds like a new workout track". n8 is more remix but less recognisable; n16 is more recognisable but sounds more like the game.
+- **Cover:** `v2c1-s52`, a crystal guitar on a fantasy hilltop (FLUX.2 klein 4B).
+- **Page:** `design/remix-tests/v2/` (generated takes and covers only), linked to and from v1.
+- **Copyright:** v2 also carries the sound-recording right (Nintendo's master), on top of the composition. Research only.

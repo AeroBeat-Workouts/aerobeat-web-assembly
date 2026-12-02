@@ -1,0 +1,61 @@
+{
+ "dit": "acestep-v15-turbo",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "d-s100",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": null,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, festival big-room house, punchy four-on-the-floor kick, supersaw chords, heroic lead plays the adventure melody, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "d-s100-bpm",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, festival big-room house, punchy four-on-the-floor kick, supersaw chords, heroic lead plays the adventure melody, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "d-s70",
+   "strength": 0.7,
+   "seed": 1,
+   "bpm": null,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, festival big-room house, punchy four-on-the-floor kick, supersaw chords, heroic lead plays the adventure melody, instrumental",
+   "extra": {}
+  },
+  {
+   "id": "d-n30",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": null,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, festival big-room house, punchy four-on-the-floor kick, supersaw chords, heroic lead plays the adventure melody, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.3
+   }
+  },
+  {
+   "id": "d-n60",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": null,
+   "steps": 8,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, festival big-room house, punchy four-on-the-floor kick, supersaw chords, heroic lead plays the adventure melody, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.6
+   }
+  }
+ ]
+}

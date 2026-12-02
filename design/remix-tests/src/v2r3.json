@@ -1,0 +1,79 @@
+{
+ "dit": "acestep-v15-xl-sft",
+ "lm": null,
+ "src": "/home/derrick/aerobeat-remix/ref/srcA-hyrulefield-152.wav",
+ "jobs": [
+  {
+   "id": "v2x-rock-n8",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.08
+   }
+  },
+  {
+   "id": "v2x-rock-n12",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2x-rock-n16",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "Driving stadium rock workout anthem, 152 BPM, live rock drums with four-on-the-floor kick, heavy distorted power-chord guitars, electric bass, a soaring lead electric guitar plays the heroic adventure melody, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.16
+   }
+  },
+  {
+   "id": "v2x-edm-n8",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.08
+   }
+  },
+  {
+   "id": "v2x-edm-n12",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.12
+   }
+  },
+  {
+   "id": "v2x-edm-n16",
+   "strength": 1.0,
+   "seed": 1,
+   "bpm": 152,
+   "steps": 50,
+   "cfg": 7.0,
+   "caption": "High-energy EDM workout remix, 152 BPM, festival big-room house, punchy four-on-the-floor kick, sidechained supersaw chords, rolling bass, heroic synth lead plays the adventure melody, huge drops, modern professional mix, instrumental",
+   "extra": {
+    "cover_noise_strength": 0.16
+   }
+  }
+ ]
+}
