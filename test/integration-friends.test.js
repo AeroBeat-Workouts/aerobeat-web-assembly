@@ -5,6 +5,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createFriendsController, keypadPage, homeCardView, newsLine, playlistFriendsView, resultsFriendLine, feedView, weekView, privacyView, ageView, ageResultView, handleSuggestions, showCode } from "../src/integration/friends.js";
 
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+// Source-only kit contracts: Node cannot load the Vite-pinned theme shader exports.
+const screensSource = readFileSync(new URL("../src/integration/friends-screens.js", import.meta.url), "utf8");
+const smsSource = screensSource.slice(screensSource.indexOf("export function validSmsPhone"), screensSource.indexOf("/** @param {Record<string, any>} kit @param {number} x"));
+const { validSmsPhone, canStartSms, smsScreen } = vm.runInNewContext(`${smsSource.replaceAll("export function", "function")}\n({validSmsPhone, canStartSms, smsScreen})`, {
+  heading: () => ({}), C: { ink: "black" }, T: (g, s) => g.fillText(s), wrapLines: (_g, s) => [s],
+});
+
 const NEWS = { lines: [{ kind: "group_week", minutes: 412 }, { kind: "friend_beat_your_best", handle: "sam#4821", title: "Winter Nights", when: "today" }, { kind: "friend_streak", handle: "ana#0042", days: 20, when: "today" }, { kind: "you_beat_friend_best", handle: "jo#1111", title: "X", when: "this week" }] };
 
 test("keypad pages cover the 31-character set in 6-key pages", () => {
@@ -56,6 +65,43 @@ test("privacy: teen locks shown as 18+", () => {
   assert.equal(t.search.locked, true); assert.equal(t.search.lockLabel, "18+");
   assert.equal(t.switches.find((s) => s.id === "score")?.locked, true);
   assert.equal(privacyView({ ageBand: "adult", share: {} }).search.locked, false);
+});
+
+test("SMS consent is explicit, phone and browser time zone are required", () => {
+  assert.equal(validSmsPhone("(415) 555-2671"), true);
+  assert.equal(validSmsPhone("+14155552671"), true);
+  for (const phone of ["", "123", "1155552671", "+444155552671"]) assert.equal(validSmsPhone(phone), false);
+  const s = { phone: "4155552671", available: true, checked: false, tz: "America/Los_Angeles", consentText: "Live backend consent", saving: false };
+  assert.equal(canStartSms(s), false);
+  assert.equal(canStartSms({ ...s, checked: true }), true);
+  for (const delta of [{ tz: "" }, { consentText: "" }, { available: false }, { saving: true }, { phone: "123" }]) assert.equal(canStartSms({ ...s, checked: true, ...delta }), false);
+});
+
+test("SMS kit screens expose real consent, separate code input and no false sent claim", () => {
+  const kit = { add: (spec) => spec };
+  const noop = () => {};
+  const actions = { key: noop, toggle: noop, submit: noop, change: noop, cancel: noop, stop: noop };
+  const state = { step: "consent", phone: "4155552671", code: "", available: true, checked: false, tz: "Etc/UTC", consentText: "Exact live consent. Up to 3 msgs/week. STOP HELP.", sent: false, saving: false };
+  let parts = smsScreen({ kit }, state, actions);
+  assert.equal(parts.find((p) => p.name === "sms-send").disabled, true);
+  assert.ok(parts.some((p) => p.name === "sms-consent"));
+  const consentDrawn = [];
+  parts.find((p) => p.name === "sms-consent").draw({ strokeRect: () => {}, fillText: (s) => consentDrawn.push(s) });
+  assert.deepEqual(consentDrawn, [state.consentText], "render the backend text without a stale UI copy");
+  assert.ok(!parts.some((p) => p.name === "sms-code-input"));
+  parts = smsScreen({ kit }, { ...state, checked: true }, actions);
+  assert.equal(parts.find((p) => p.name === "sms-send").disabled, false);
+  parts = smsScreen({ kit }, { ...state, step: "code", code: "123456" }, actions);
+  assert.ok(parts.some((p) => p.name === "sms-code-input"));
+  assert.equal(parts.find((p) => p.name === "sms-confirm").disabled, false);
+  assert.ok(!parts.some((p) => p.name === "sms-consent"));
+  const text = [];
+  const g = { save: noop, restore: noop, measureText: (s) => ({ width: s.length }), fillText: (s) => text.push(s) };
+  for (const p of parts) if (p.draw) p.draw(g, p.w);
+  assert.ok(text.includes("Texts aren't being sent yet. No text was sent."));
+  assert.ok(!text.some((s) => s.includes("A code was sent")));
+  for (const digit of "0123456789") assert.ok(parts.some((p) => p.name === "sms-key-" + digit));
+  assert.ok(parts.some((p) => p.name === "sms-change-phone"));
 });
 
 test("age and handle steps", () => {

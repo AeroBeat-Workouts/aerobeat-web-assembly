@@ -50,6 +50,9 @@
 //                   song 2 starts in the SAME session (requestSession 1, session ends 0) with no T-pose prompt
 //                   (game.hostedAdvance), then the run ends on results in VR. Songs play to their end (no seek:
 //                   the transport seek is a Visual Test control, and hosted VR runs are Play).
+//   sms-consent     adult Account -> SMS: unchecked consent and gated Send, explicit opt-in -> live
+//                   sms/start returns sent:false -> editable code screen -> Cancel (never confirm).
+//                   Requires AEROBEAT_API_TOKEN_SMS (else _A) and explicit AEROBEAT_SMS_TEST_PHONE.
 //   goldens         stable states compared with design/integration-goldens (accepted, else candidate;
 //                   a missing one is written as a candidate): a state fails when more than 5% of compared
 //                   pixels differ. Diff images + metrics: .tmp/integration-e2e/<run>/.
@@ -74,7 +77,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'sms-consent'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -160,7 +163,10 @@ const STATES = {
   'friends-birthday': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday editor: centered month row, -10/<year>/+10 row, Continue and Cancel; December 2 approved revision' },
   'friends-birthday-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Birthday confirm only: full month/year question, Change and Confirm, Cancel; no steppers' },
   'friends-birthday-edit': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Account birthday re-entry explicitly says date is not retained; Cancel and Continue' },
-  'friends-birthday-account': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Account settings: Edit birthday and Sign out' },
+  'friends-birthday-account': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 0, 480, 70]], what: 'Account settings: Edit birthday, SMS notifications and Sign out (intentional layout change; existing golden retained)' },
+  'sms-consent-unchecked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'SMS opt-in: consent text, initially unchecked checkbox, empty phone and disabled Send' },
+  'sms-consent-checked': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'SMS opt-in: entered test phone, explicit checked consent and browser time zone, Send enabled before start' },
+  'sms-consent-code': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'SMS verification after real sent:false: editable code, Confirm, Change phone and Cancel; no confirmation submitted' },
   'friends-handle-cancellable': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[400, 185, 480, 230]], what: 'Handle suggestions (random names masked), More and Cancel' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
@@ -1114,8 +1120,87 @@ async function friendsJourney(J) {
   noErrors(J, '7');
 }
 
+/**
+ * SMS double opt-in against the real API, while delivery is deliberately off.
+ * The caller supplies an adult account with completed setup, SMS off, and an explicitly owned
+ * test phone. No default phone, mocked response, direct state edit or verification bypass.
+ */
+async function smsConsent(J) {
+  const token = process.env.AEROBEAT_API_TOKEN_SMS || process.env.AEROBEAT_API_TOKEN_A || '';
+  const suppliedPhone = process.env.AEROBEAT_SMS_TEST_PHONE ?? '';
+  if (!token || !suppliedPhone) { console.log(`SKIP ${J.j}: requires AEROBEAT_API_TOKEN_SMS (or _A) and explicit AEROBEAT_SMS_TEST_PHONE`); return; }
+  // The UI's keypad accepts digits; +1 and ordinary formatting in the explicit input are optional.
+  const phone = suppliedPhone.replace(/[^\d]/gu, '');
+  must(`${J.j} 0 supplied test phone is a valid US mobile-number shape`, /^(?:1)?[2-9]\d{2}[2-9]\d{6}$/u.test(phone));
+  await openPage(J);
+  await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), token);
+  const before = await J.ev(async () => (/** @type {any} */ (window)).__integration.auth.api.notify.get());
+  must(`${J.j} 1 live precondition: SMS off and available for this adult`, before.sms?.on === false && before.sms?.available === true);
+
+  await press(J, 'more'); must(`${J.j} 2a More opens`, await waitScreen(J, 'more'));
+  await press(J, 'bubble-1'); must(`${J.j} 2b Settings opens`, await waitScreen(J, 'settings'));
+  const accountIndex = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.findIndex((it) => it.action === 'account'));
+  must(`${J.j} 2c Settings offers Account`, accountIndex >= 0);
+  await press(J, `bubble-${accountIndex + 1}`);
+  must(`${J.j} 2d normal Account navigation opens`, await waitScreen(J, 'account'));
+  // Keep this existing golden unmasked/unrepinned: the new SMS bubble intentionally changes it.
+  await settle(J); await shot(J, 'friends-birthday-account');
+  await press(J, 'bubble-1');
+  must(`${J.j} 2e birthday remains Account bubble 1`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.setup; return s.ageOpen && s.editing; }, null, 15000));
+  await pressKit(J, 'setup-cancel');
+  must(`${J.j} 2f birthday Cancel returns to Account`, await waitScreen(J, 'account'));
+  await press(J, 'bubble-2');
+  must(`${J.j} 3 SMS bubble 2 opens initially unchecked consent`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.sms; return s?.open && s.step === 'consent' && s.checked === false && !s.saving && s.available === true && typeof s.consentText === 'string' && s.consentText.length > 0; }, null, 15000));
+  // Read the actual rendered kit part's disabled flag, not a copied gating formula.
+  const sendDisabled = () => J.ev(() => [...(/** @type {any} */ (window)).__integration.kitHost.kit.items].filter((it) => it.alive && !it.removing && it.key === 'sms-send').at(-1)?.disabled);
+  let starts = 0, confirms = 0;
+  const smsRequest = (req) => {
+    if (req.method() !== 'POST') return;
+    if (new URL(req.url()).pathname === '/v1/notify/sms/start') starts++;
+    if (new URL(req.url()).pathname === '/v1/notify/sms/confirm') confirms++;
+  };
+  J.page.on('request', smsRequest);
+  try {
+    await settle(J, 2000); await shot(J, 'sms-consent-unchecked');
+    must(`${J.j} 3a Send disabled before phone and consent`, await sendDisabled() === true);
+    await pressKit(J, 'sms-send');
+    must(`${J.j} 3b unchecked Send does not call start`, starts === 0);
+    await pressKit(J, 'sms-consent');
+    must(`${J.j} 3c consent alone cannot enable Send without a valid phone`, await J.ev(() => (/** @type {any} */ (window)).__integration.sms.checked === true) && await sendDisabled() === true);
+    await pressKit(J, 'sms-consent');
+    // Phone entry uses the same keyboard events as a person; the seam is read-only.
+    await J.page.keyboard.type(phone);
+    must(`${J.j} 4 phone editable but Send still disabled without consent`, await until(J.page, (p) => { const s = (/** @type {any} */ (window)).__integration.sms; return s.phone === p && s.checked === false; }, phone, 5000) && await sendDisabled() === true && starts === 0);
+    await pressKit(J, 'sms-consent');
+    must(`${J.j} 4a explicit consent plus valid phone and browser time zone enables Send`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.sms; return s.checked === true && s.tz === Intl.DateTimeFormat().resolvedOptions().timeZone && Boolean(s.tz) && !s.saving; }, null, 5000) && await sendDisabled() === false);
+    await settle(J, 2000); await shot(J, 'sms-consent-checked');
+    const [response] = await Promise.all([
+      J.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/v1/notify/sms/start', { timeout: 20000 }),
+      pressKit(J, 'sms-send'),
+    ]);
+    const body = await response.json();
+    const submitted = response.request().postDataJSON();
+    const browserTz = await J.ev(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    must(`${J.j} 5 real SMS start sends explicit consent and tz; delivery stays sent:false`, response.ok() && body.sent === false && starts === 1 && submitted.phone === phone && submitted.consent === true && submitted.tz === browserTz);
+    must(`${J.j} 5a start opens the code step without enabling SMS`, await until(J.page, () => { const s = (/** @type {any} */ (window)).__integration.sms; return s.open && s.step === 'code' && s.sent === false && !s.saving; }, null, 15000));
+    const names = await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.names());
+    must(`${J.j} 5b code screen offers input, Confirm, Change phone and Cancel`, ['sms-code-input', 'sms-confirm', 'sms-change-phone', 'sms-cancel'].every((n) => names.some((name) => name === n || name.startsWith(n + '#'))));
+    // The code panel is named for observation; keyboard entry is handled by the open SMS screen.
+    await J.page.keyboard.type('12');
+    must(`${J.j} 5c code is editable (partial input only; no confirmation)`, await until(J.page, () => (/** @type {any} */ (window)).__integration.sms.code === '12', null, 5000));
+    await J.page.keyboard.press('Backspace');
+    must(`${J.j} 5d code supports ordinary backspace`, await until(J.page, () => (/** @type {any} */ (window)).__integration.sms.code === '1', null, 5000));
+    await settle(J, 2000); await shot(J, 'sms-consent-code');
+    await pressKit(J, 'sms-cancel');
+    must(`${J.j} 6 Cancel closes SMS and returns to Account`, await waitScreen(J, 'account') && await J.ev(() => !(/** @type {any} */ (window)).__integration.sms.open));
+    const after = await J.ev(async () => (/** @type {any} */ (window)).__integration.auth.api.notify.get());
+    must(`${J.j} 6a live SMS remains off; no confirmation request or bypass`, after.sms?.on === false && starts === 1 && confirms === 0);
+  } finally { J.page.off('request', smsRequest); }
+  noErrors(J, '7');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'sms-consent': smsConsent };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 

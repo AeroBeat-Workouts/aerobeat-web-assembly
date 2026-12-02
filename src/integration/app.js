@@ -29,7 +29,7 @@ import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveT
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { createKitHost } from "./kit/adapter.js";
-import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen } from "./friends-screens.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -152,6 +152,7 @@ function onItem(item) {
   if (item.screen === "privacy" && data?.action === "region") { void toggleRegion(); return; }
   if (item.screen === "settings" && data?.action === "account") { void showAccountPlace(); return; }
   if (item.screen === "account" && data?.action === "birthday") { void editBirthday(); return; }
+  if (item.screen === "account" && data?.action === "sms") { void openSms(); return; }
   if (item.screen === "account" && data?.action === "sign-out") { say("Signing out…", 0); void auth.signOut().catch((error) => say(`Sign-out failed: ${message(error)}`)); return; }
   if (item.screen === "library" && data?.action === "premium") {
     if (data.locked) { say(`${data.title} is part of AeroBeat Premium.`); return; }
@@ -533,6 +534,7 @@ async function applyAthlete() {
   await applyHomeTheme();
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
+  if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
   if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; kitHost?.close(); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
     if (auth.athlete.ageRequired) await showAgePlace();
@@ -580,9 +582,81 @@ async function openFriends() {
 const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
 async function showAccountPlace() {
-  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band only", action: "birthday" }, { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
+  const profile = await auth.api.friends.me().catch(() => null);
+  const adult = profile?.ageBand === "adult";
+  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band only", action: "birthday" }, ...(adult ? [{ title: "SMS text alerts", sub: "Optional friend alerts", action: "sms" }] : []), { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
   if (kitHost?.open) kitHost.close({ id: "account" });
   else await menu.goTo({ id: "account" });
+}
+/** SMS state is exposed for read-only E2E observations, never for code verification. */
+const sms = { open: false, step: "consent", phone: "", code: "", checked: false, saving: false, error: "", consentText: "", tz: "", sent: false, available: false, maskedPhone: "" };
+function browserTimeZone() {
+  try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (!tz) return ""; new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch { return ""; }
+}
+async function openSms() {
+  if (!auth.athlete || auth.athlete.ageRequired) return;
+  Object.assign(sms, { open: true, step: "consent", phone: "", code: "", checked: false, saving: true, error: "", consentText: "", tz: browserTimeZone(), sent: false, available: false, maskedPhone: "" });
+  showSms();
+  try {
+    const prefs = await auth.api.notify.get();
+    if (!sms.open || !auth.athlete) return;
+    sms.consentText = typeof prefs.consentText === "string" ? prefs.consentText : "";
+    sms.available = prefs.sms?.available === true;
+    // The API omits available for an already subscribed adult.
+    if (prefs.sms?.on === true && sms.consentText) { sms.step = "enabled"; sms.maskedPhone = prefs.sms.phone ?? ""; }
+  } catch { sms.error = "Could not load text alert settings. Cancel and try again."; }
+  finally { sms.saving = false; if (sms.open) showSms(); }
+}
+function showSms() {
+  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  kitHost.show((a) => smsScreen(a, sms, {
+    key: smsKey, toggle: () => { if (!sms.saving) { sms.checked = !sms.checked; showSms(); } },
+    submit: () => { void submitSms(); }, change: () => { if (!sms.saving) { sms.step = "consent"; sms.code = ""; sms.checked = false; sms.error = ""; showSms(); } },
+    cancel: () => { if (!sms.saving) { closeSms(); void showAccountPlace(); } }, stop: () => { void stopSms(); },
+  }));
+}
+function closeSms() { sms.open = false; sms.phone = ""; sms.code = ""; sms.checked = false; }
+/** @param {string} key */
+function smsKey(key) {
+  if (!sms.open || !kitHost?.open || sms.saving || sms.step === "enabled") return;
+  const field = sms.step === "code" ? "code" : "phone";
+  if (key === "Backspace") sms[field] = sms[field].slice(0, -1);
+  else if (key === "Clear" || key === "Delete") sms[field] = "";
+  else if (/^\d$/.test(key) && sms[field].length < (field === "code" ? 6 : 11)) sms[field] += key;
+  else return;
+  sms.error = ""; showSms();
+}
+window.addEventListener("keydown", (event) => {
+  if (!sms.open || !kitHost?.open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^\d$/.test(event.key) || ["Backspace", "Delete"].includes(event.key)) { event.preventDefault(); smsKey(event.key); }
+  else if (event.key === "Enter") { event.preventDefault(); void submitSms(); }
+  else if (event.key === "Escape" && !sms.saving) { event.preventDefault(); closeSms(); void showAccountPlace(); }
+});
+async function submitSms() {
+  if (!sms.open || sms.saving || !auth.athlete) return;
+  const code = sms.step === "code";
+  if (code ? !/^\d{6}$/.test(sms.code) : !canStartSms(sms)) return;
+  sms.saving = true; sms.error = ""; showSms();
+  try {
+    if (code) {
+      const result = await auth.api.notify.smsConfirm(sms.code);
+      if (result.on !== true) throw new Error("not confirmed");
+      sms.step = "enabled"; sms.code = ""; sms.phone = "";
+    } else {
+      const result = await auth.api.notify.smsStart(sms.phone, sms.checked);
+      sms.sent = result.sent === true; sms.step = "code"; sms.code = "";
+    }
+  } catch (error) {
+    // API messages are short actionable errors; never log a phone or configuration.
+    sms.error = `Could not ${code ? "confirm" : "start"}: ${message(error)}`;
+  } finally { sms.saving = false; if (sms.open) showSms(); }
+}
+async function stopSms() {
+  if (!sms.open || sms.saving) return;
+  sms.saving = true; sms.error = ""; showSms();
+  try { await auth.api.notify.smsStop(); await openSms(); }
+  catch { sms.error = "Could not turn off texts. Please retry."; }
+  finally { sms.saving = false; if (sms.open) showSms(); }
 }
 async function editBirthday() {
   setup.editing = true; setup.confirming = false; setup.ageError = "";
@@ -880,7 +954,7 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get auth() { return auth; }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });
