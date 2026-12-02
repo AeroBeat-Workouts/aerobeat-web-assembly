@@ -219,7 +219,21 @@ score 10 → 26); a 5.4-star guest missing most notes steps Expert → Hard → 
 (rating 5.40 → 4.71). Five charts on one song: about 4.2× one Expert chart, about 235 KB
 gzipped in total, and no extra download (the BeatSaver ZIP and the bsgen bundle already
 hold all five). Remaining: themed HUD panel (awaits Derrick), end card, home badge, review
-page rebuild, webcam flat E2E of the switch.
+page rebuild.
+
+**Webcam flat E2E (2026-12-01, Bead 3r8t.4).** `--journey=adaptive-webcam` in
+`scripts/e2e-vr-visual-test.mjs` runs the same step-up in flat webcam Play. It uses the real
+camera path: Chromium's fake capture device, the real video element, and the MediaPipe CV
+service running. The fake camera shows a test pattern, not a person, so the body is injected
+at one seam, the CV service's landmark output (`graph.cv.getLatestPoseFrame`). Everything
+after that seam is the game's own code: input calibration, equipment and the judge. Dev build
+with real BeatSaver Bad Hatter: a new guest starts on Easy and steps Easy → Normal at bar 16
+(0 lost, 0 doubled, 86/89 hits). The score went 18100 → 59500 and the `flow-webcam` rating
+went 2.00 → 2.77. It is release gate `athlete-adaptive-webcam`. In `--local` mode (the gate's
+mode, serving the committed `design/vr-visual-test` build) the script also serves the git-ignored
+MediaPipe files at `/assets/mediapipe/`, where the built game loads them and where the published
+site serves them. It places them with `design/theme-demo/mediapipe-assets.mjs` into
+`.tmp/vr-e2e/site-root/`.
 
 **Notes in flight.** New-chart notes appear at their normal lead time, so some spawn while
 old-chart notes are still approaching. That is fine as long as the gap rule holds.

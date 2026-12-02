@@ -159,7 +159,7 @@ export function planGates(ctx) {
   const vr = fixtureFor(fixtures, 'vr-visual-test');
   add({ name: 'vr-visual-test', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-vr-visual-test.mjs', args: ['node', 'scripts/e2e-vr-visual-test.mjs', pub ? vrPage : '--local', ...(vr ? [`--map=${vr.mapId}`, `--query=${vr.title}`] : [])], applies: carries });
   // Athlete score (adaptive difficulty): their own journeys on the same VR page, run separately so a failure names them.
-  for (const journey of ['adaptive', 'struggle'])
+  for (const journey of ['adaptive', 'struggle', 'adaptive-webcam'])
     add({ name: `athlete-${journey}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-vr-visual-test.mjs', args: ['node', 'scripts/e2e-vr-visual-test.mjs', pub ? vrPage : '--local', `--journey=${journey}`], applies: carries });
   for (const g of playlistGroups(fixtures.maps)) {
     add({ name: `playlist-review-${g.name}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', args: ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${g.maps.join(',')}`, `--modes=${g.modes.join(',')}`, '--sample-seconds=30', `--url=${vrPage}`, ...(process.env.AEROBEAT_API_RESULTS ? [`--api-results=${process.env.AEROBEAT_API_RESULTS}`] : [])], applies: carries });
