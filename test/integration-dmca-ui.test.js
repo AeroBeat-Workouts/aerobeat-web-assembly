@@ -144,6 +144,8 @@ test("removed library song: row text, Learn more link to /help/copyright/", () =
   const song = { title: "My Upload", sha256: "ab", removed: { reason: "copyright", noticeId: "n1", at: "2026-12-02T14:00:00Z" } };
   assert.ok(isRemovedSong(song));
   assert.equal(isRemovedSong({ title: "Fine" }), false);
+  assert.ok(isRemovedSong({ title: "Gone", state: "removed" }), "My Music state \"removed\"");
+  assert.equal(isRemovedSong({ title: "Fine", state: "ready" }), false);
   const row = removedSongItem(song);
   assert.equal(row.text, "Removed after a copyright notice.");
   assert.equal(row.linkText, "Learn more");

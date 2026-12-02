@@ -70,8 +70,8 @@ export function removedPlaylistPlace(playlist) {
 /** @param {{name: string, removed?: PlaylistRemoval | null}} playlist @returns {CardSpec} */
 export const removedPlaylistCard = (playlist) => ({ title: playlist.name, body: REMOVED_PLAYLIST_TEXT, strike: true, grey: true, foot: playlist.removed?.replacement ? `Similar: ${playlist.removed.replacement.title}` : null });
 
-/** @param {unknown} song */
-export const isRemovedSong = (song) => Boolean(song && typeof song === "object" && obj(song).removed && typeof obj(song).removed === "object");
+/** A library song removed after a notice (My Music: `removed: {reason, noticeId, at}`, state "removed"). @param {unknown} song */
+export const isRemovedSong = (song) => { const s = obj(song); return (Boolean(s.removed) && typeof s.removed === "object") || s.state === "removed"; };
 
 /**
  * A library row for a removed song (My Music: `removed: {reason, noticeId, at}`): the menu item

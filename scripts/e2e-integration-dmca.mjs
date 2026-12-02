@@ -14,16 +14,20 @@
 //   fixtures (default)  every api.aerobeat-workouts.com call is answered from test/fixtures/dmca-*.json
 //                       (paid athlete, swapped daily, archive with a removed playlist, one unread
 //                       message); BeatSaver stays real (covers, the replacement's song import).
-//   --api=real          no interception: the real API with AEROBEAT_API_TOKEN (a paid athlete; handed to
-//                       the page through __integration.setApiToken, never printed). Steps whose state the
-//                       API does not have today (no swapped daily, no removed playlist, no inbox) SKIP.
+//   --api <url> --token <id token>   no interception: the live API (the page's built-in API,
+//                       https://api.aerobeat-workouts.com; its CORS allows localhost:5173). The token (a
+//                       paid athlete; also AEROBEAT_API_TOKEN) goes to the page through
+//                       __integration.setApiToken and is never printed. Steps whose state the API does
+//                       not have (no swapped daily, no removed playlist, no inbox) SKIP. --api=real is
+//                       the same with the default URL.
 //
 // Screenshots: design/integration-goldens (the integration goldens manifest; candidates until Derrick
 // accepts them). A missing candidate is written; otherwise compared (strict, channel > 40, fail above 5%).
 // One browser, journeys in order (Pico runs one browser at a time).
 //
 //   npx vite build --config vite.integration.config.js
-//   node scripts/e2e-integration-dmca.mjs [--api=real] [--update-candidates] [--update-reason="..."] [--no-play]
+//   node scripts/e2e-integration-dmca.mjs [--update-candidates] [--update-reason="..."] [--no-play]
+//   node scripts/e2e-integration-dmca.mjs --api https://api.aerobeat-workouts.com --token <id token> [--no-play]
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -34,13 +38,22 @@ import { chromium } from "playwright";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const flag = (/** @type {string} */ name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes("=") ? hit.slice(hit.indexOf("=") + 1) : true; };
-const REAL = flag("api") === "real";
+/** `--name=value`, `--name value` (value not starting with --), or `--name` alone (true). @param {string} name @returns {string | true | undefined} */
+const flag = (name) => {
+  const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (i < 0) return undefined;
+  if (args[i].includes("=")) return args[i].slice(args[i].indexOf("=") + 1);
+  const next = args[i + 1];
+  return next !== undefined && !next.startsWith("--") ? next : true;
+};
+const PAGE_API = "https://api.aerobeat-workouts.com";
+const apiFlag = flag("api");
+const REAL = typeof apiFlag === "string";
+const API = REAL && apiFlag !== "real" ? apiFlag.replace(/\/+$/u, "") : PAGE_API;
 const PLAY = flag("no-play") !== true;
 const updateCandidates = flag("update-candidates") === true;
 const updateReason = typeof flag("update-reason") === "string" ? String(flag("update-reason")) : null;
-const token = process.env.AEROBEAT_API_TOKEN ?? "";
-const API = "https://api.aerobeat-workouts.com";
+const token = typeof flag("token") === "string" ? String(flag("token")) : process.env.AEROBEAT_API_TOKEN ?? "";
 const viewport = { width: 1280, height: 720 };
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://aerobeat-charts-843645575621.s3.amazonaws.com https://aerobeat-charts-843645575621.s3.us-east-1.amazonaws.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const TYPES = /** @type {Record<string, string>} */ ({ ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".glb": "model/gltf-binary", ".task": "application/octet-stream", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".otf": "font/otf", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".ktx2": "image/ktx2" });
@@ -182,7 +195,9 @@ const dmca = (/** @type {import("playwright").Page} */ page) => page.evaluate(()
 
 let buildInfo = null;
 try {
-  if (REAL && !token) { step("setup --api=real needs AEROBEAT_API_TOKEN (a paid athlete)", false); throw new Error("no token"); }
+  // The built page calls its own API origin; --api names that origin (a different one cannot be reached without a rebuild).
+  if (REAL && new URL(API).origin !== PAGE_API) { step(`setup --api ${API}: the built page talks to ${PAGE_API} only`, false); throw new Error("no token"); }
+  if (REAL && !token) { step("setup --api needs --token <id token> (or AEROBEAT_API_TOKEN; a paid athlete)", false); throw new Error("no token"); }
   console.log(`--- DMCA (${REAL ? "real API" : "fixture API"}) on ${base} ---`);
   const J = await open();
   buildInfo = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.build);
