@@ -5,7 +5,7 @@ The actual published game journey passed **53/53** on Spark-a Chromium on **2026
 - Public client: **963ad1d**, `integration-DFFb80pa.js`. Paid, free-friend and fresh copyright-check pages each logged that exact loaded bundle.
 - Live API: bsgen **d7a422a**, vendor-aws **b082d5d**, worker template **51**. Separate current-service API E2E passed34/34 at13:42.
 - Runner: `scripts/e2e-my-music.mjs` at **a746531**, with `AEROBEAT_MUSIC_DMCA=1` and the public integration review URL. No local game server or Pico Chromium was used.
-- Final run log: project-local `.mm-logs/kit-published-final963-e2e.log` (not committed); native job217 exit0.
+- Committed final run log: `design/integration-goldens/runs/public-963ad1d/my-music/e2e.log`; original project-local `.mm-logs/kit-published-final963-e2e.log`, native job217 exit0.
 - Real captures: `../01-...png` through `../11-copyright-removed.png`. These show paid Songs, upload rights/form/progress/ready, actual owner gameplay, sharing, free Shared with me, actual free gameplay and the removed song.
 - Playback was measured: owner audio **0.21→3.38s**, free friend **0.29→3.39s**, over3s, both with actual game state **playing**. Reaching calibration alone was not counted.
 - Camera input was a held frame from the existing recorded athlete, through normal webcam/CV calibration. No game or pose state was injected. Scoring and physical tracking quality were not asserted.
