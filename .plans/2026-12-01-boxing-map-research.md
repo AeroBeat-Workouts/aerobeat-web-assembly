@@ -151,3 +151,21 @@ Targets approach at constant speed and are visible for about 1.0 s (punches) or 
 3. **Keep hook targets on the punching hand's own side** and check only the swing direction. Today we cross the midline.
 4. **Uppercut** targets go at chin height, own side.
 5. **Lateral spread** of ±span/8 is fine.
+
+### Hook swing direction (sent to the VR Lead for Bead m5ix.23, 2026-12-01 21:09)
+
+**Source:** 22 hooks from the recording where Derrick moves. Directions are measured in the image plane, corrected for head motion. 0° means straight inward toward the body's midline; positive angles point upward.
+
+**Hook direction at contact:**
+- median +32°
+- IQR +15° to +53°
+- 10th–90th percentile −57° to +61°
+- 86% of hooks have an inward component
+
+**Recommended check:** an inward cone of ±65° around horizontal, allowing forward motion. It accepts 82% of hooks and 32% of straights.
+
+**Wind-up is not measurable.** At −200 ms the glove is out of view, so the check does not require the hook to start outside the target.
+
+**Decided:** for 0.1.1, hooks go in the punching hand's own inner column and the hit check is direction only.
+
+Raw data: `.research/sbx/hook_path.json`.
