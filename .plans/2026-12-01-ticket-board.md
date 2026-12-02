@@ -23,11 +23,11 @@ A kanban board on the AeroBeat-Workouts org that shows work in progress and know
 |---|------|-------|
 | 1 | Sync script, config, releases ledger, board readme | done |
 | 2 | Mirror clones for remote-only Beads (`.ticket-board/bootstrap-clones.sh`) | done (91 repos) |
-| 3 | First issue mirror across repos | in progress |
-| 4 | Create project, columns, fields (`sync.py setup`) | blocked: gh token lacks `project` scope; Derrick runs `gh auth refresh -h github.com -s project` |
-| 5 | First board sync with fields | after 4 |
-| 6 | Known bugs flagged (`known-issue` label) and verified on board | in progress |
-| 7 | Release Lead handshake on `releases.json` | pending |
+| 3 | First issue mirror across repos | done: 249 issues in 6 repos |
+| 4 | Create project, columns, fields (`sync.py setup`) | done: https://github.com/orgs/AeroBeat-Workouts/projects/1 |
+| 5 | First board sync with fields | done; rerun made 0 changes (idempotent) |
+| 6 | Known bugs flagged (`known-issue` label) and verified on board | done |
+| 7 | Release Lead handshake on `releases.json` | done: Release Lead fills candidates/released/stable; versions 0.1.x |
 | 8 | Hourly schedule | timer in Task Lead session |
 | 9 | Docs: this plan + board readme | done |
 
@@ -43,3 +43,5 @@ A kanban board on the AeroBeat-Workouts org that shows work in progress and know
 ## Results
 
 - Renderer pilot: `aerobeat-web-renderer-2gn` → issue #1, Bead external_ref set, second run made no changes (idempotent).
+- First board sync 2026-12-01: 249 cards (Ready 102, In progress 83, In review/QA 44, Backlog 20; 63 bugs). Repos with cards: web-assembly, web-renderer, web-cv, docs, plus Godot-era repos whose Beads are open but which are archived are skipped (read-only). Theme, vendor-aws, web-api and bsgen-service repos have no Beads yet.
+- Known bugs on board: 3uqv (frutiger-aero Quest 2 frame time, new), jysz, tstv, y53q, m5ix.21 (In review/QA until released), renderer-2gn.
