@@ -35,6 +35,11 @@
 // --url <page>  the published page (e.g. https://www.aerobeat-workouts.com/review/integration/) instead of the
 //               local server; no build needed. Works with every mode above (fixtures answer CORS for its origin).
 // AEROBEAT_E2E_BROWSER_WS connects an allocated remote Playwright browser; credentials stay in this runner.
+// Live playback requires a full visible T-pose through normal camera/CV calibration, not injected pose state.
+// Configure the allocated browser with --use-fake-device-for-media-stream, --use-fake-ui-for-media-stream,
+// --use-file-for-fake-video-capture=<held-tpose.y4m> and --autoplay-policy=no-user-gesture-required.
+// Use the recorded fixture and frame-at-3s recipe in scripts/e2e-my-music.mjs; the nose-cropped menu fixture
+// cannot calibrate. Playback requires both actual gameplay/audio playing and an advancing 3-second audio clock.
 // Live runs also check the published copyright-help heading/anchor and capture it (never a golden).
 import http from "node:http";
 import path from "node:path";
@@ -172,6 +177,7 @@ const cors = { "access-control-allow-origin": pageOrigin, "access-control-allow-
 const iwerPath = process.env.AEROBEAT_IWER ?? path.join(repo, "../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js");
 async function open() {
   const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  if (REAL) await context.grantPermissions(["camera", "microphone"], { origin: pageOrigin });
   if (VR) await context.addInitScript({ content: `${readFileSync(iwerPath, "utf8")}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   const page = await context.newPage();
   /** @type {{method: string, path: string, status: number}[]} */
@@ -353,7 +359,11 @@ try {
       const run = await J.page.evaluate(() => { const r = (/** @type {any} */ (window)).__integration.state.run; return r && { playlist: r.playlist.id, name: r.playlist.name, songs: r.queue.length }; });
       const get = J.api.find((r) => r.method === "GET" && r.path.startsWith("/v1/playlists/") && r.path !== `/v1/playlists/${gone.id}` && !["/v1/playlists/daily", "/v1/playlists/mine"].includes(r.path));
       step("2d \"Play a similar playlist\" asks GET /v1/playlists/<replacement> and starts a run of it", asked && Boolean(get) && get?.status === 200 && Boolean(run) && run?.playlist === get?.path.split("/").pop(), JSON.stringify({ get, run }));
-      const playing = await until(J.page, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), ss = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && Boolean(g.hostedFlat && g.sessionStartRequested) && ss?.purpose === "play" && ss?.state === "playing"; }, null, 90000);
+      const playing = await until(J.page, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), ss = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && Boolean(g.hostedFlat && g.sessionStartRequested) && ss?.purpose === "play" && ss?.state === "playing" && g.graph.audio.getStatus().state === "playing"; }, null, 120000);
+      const audioBefore = await J.page.evaluate(() => (/** @type {any} */ (document.querySelector("aero-game"))).graph?.audio.getStatus());
+      if (playing) await J.page.waitForTimeout(3000);
+      const audioAfter = await J.page.evaluate(() => (/** @type {any} */ (document.querySelector("aero-game"))).graph?.audio.getStatus());
+      step("2e audio clock advances during actual gameplay", playing && audioAfter?.state === "playing" && audioAfter.positionSeconds > audioBefore.positionSeconds + 1, JSON.stringify({ before: audioBefore, after: audioAfter }));
       step(`2e the replacement's first song plays in the game (${((Date.now() - t0) / 1000).toFixed(1)} s)`, playing, JSON.stringify(await J.page.evaluate(() => { const g = /** @type {any} */ (document.querySelector("aero-game")); return { body: document.body.className, state: g.graph?.gameplay.getSnapshot().session?.state, hosted: Boolean(g.hostedFlat), requested: g.sessionStartRequested, notes: (/** @type {any} */ (window)).__notes.slice(-4), error: g.lastError?.message }; })));
       if (REAL) await shot(J.page, "dmca-replacement-playing");
       // Back to the menu: results after a run that played, home after a failed start.
