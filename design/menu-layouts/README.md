@@ -117,7 +117,8 @@ Still open. The mockup takes the choice in *italics* for now.
 14. **Age picker.** *Month and year with arrow steppers and a −10 y jump, then a confirm step.* A scroll wheel instead?
 15. **Code keypad in VR.** *6 keys at a time, paged through the 31 characters.* A full 31-key grid fits flat but is tight in VR. Is paging OK?
 16. **Gameplay panel in VR.** *The mockup keeps the panel on the design frame (lower left, 1.6 m away), as on a flat screen.* The HUD proposal puts it world-locked at bearing −55°, angled up at the athlete. That placement comes from the athlete-score Lead's real panel.
-17. **Frutiger Aero preview.** The theme kit has no preview image for Frutiger Aero yet; the grid uses a no-UI screenshot of its review copy.
+17. **Library for free athletes after My Music.** Uploads and personal playlists are Premium, but free athletes can play playlists friends share with them. *Proposal: the Library dome stays unlocked for signed-in free athletes and opens on "Shared with me", with Songs, Add song and My playlists crowned; guests see the crown.* (From the My Music Lead; not yet mocked.)
+18. **Frutiger Aero preview.** The theme kit has no preview image for Frutiger Aero yet; the grid uses a no-UI screenshot of its review copy.
 
 ## Screenshots
 
