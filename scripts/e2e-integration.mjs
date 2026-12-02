@@ -1238,7 +1238,14 @@ async function friendsPrivacy(J) {
     await press(J, 'back');
     must(`${J.j} ordinary menu Back returns Home`, await waitScreen(J, 'home'));
   };
-  const settled = () => until(J.page, () => !(/** @type {any} */ (window)).__integration.friends.state.privacySaving, null, 15000);
+  const settled = async () => {
+    const ready = await until(J.page, () => {
+      const x = (/** @type {any} */ (window)).__integration;
+      const rows = [...(x.kitHost.kit?.items ?? [])].filter((it) => it.alive && !it.removing && (it.key === 'friends-enabled' || it.key?.startsWith('share-')));
+      return !x.friends.state.privacySaving && rows.length === 7 && rows.every((it) => it.show >= 0.9 && it.want >= 1 && !it.disabled && !it.locked);
+    }, null, 15000);
+    if (!ready) throw new StepFailure(`${J.j}: adult privacy controls did not become interactive`);
+  };
   await openPage(J);
   await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
   const initial = await api(ta);
@@ -1266,7 +1273,12 @@ async function friendsPrivacy(J) {
   must(`${J.j} Home card opens privacy when Friends is off`, await until(J.page, () => (/** @type {any} */ (window)).__integration.friends.state.section === 'privacy' && !(/** @type {any} */ (window)).__integration.friends.privacy().friendsOn, null, 15000));
   await pressKit(J, 'friends-enabled'); await settled();
   must(`${J.j} Friends can be re-enabled through its normal control`, (await api(ta)).body.enabled === true);
-  for (const id of ids) { await pressKit(J, 'share-' + id); await settled(); }
+  for (const id of ids) {
+    await pressKit(J, 'share-' + id); await settled();
+    const saved = (await api(ta)).body;
+    const shown = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.state.me.share);
+    must(`${J.j} ${id} checked click restores server and display`, saved.share[id] === true && shown[id] === true);
+  }
   await pressKit(J, 'share-search'); await settled();
   const restored = (await api(ta)).body;
   must(`${J.j} all adult choices restore through real checkbox clicks`, restored.searchable && ids.every((id) => restored.share[id] === true));
