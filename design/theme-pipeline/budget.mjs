@@ -25,12 +25,42 @@
 //          vs <= 96 MiB. Menu content (covers, titles: the runtime's) is in the page figure only;
 //        - hero assets: for each manifest element placed as geometry or impostor, the triangles and the
 //          largest texture on its entities' materials vs <= 20k triangles and <= 2048 px, <= 8 MiB.
+//          The theme's environment panorama is not a hero texture: many materials sample it for
+//          reflection and refraction, so it is counted once, under theme textures, and skipped here.
+//          It is the texture whose image URL matches a manifest environment.panorama[].url; when none
+//          matches (say the theme built it from a canvas), the texture bound as the sky's uSky (or the
+//          sky material's largest texture).
+//   node design/theme-pipeline/budget.mjs --selftest   checks the panorama URL matching.
 // Limits come from the theme kit contract (themeKitQuest2Budget) when it can be imported.
 import { launchGpu, target, round, arg, positional } from './lib.mjs';
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 
 const MiB = 1024 * 1024;
+
+/** True when a texture's image URL is the manifest panorama URL (relative to the theme, or absolute). */
+export function isPanoramaUrl(textureUrl, panoramaUrl) {
+  if (!textureUrl || !panoramaUrl || /^(data|blob):/.test(textureUrl)) return false;
+  const path = (u) => { try { return decodeURIComponent(new URL(u, 'http://x/').pathname); } catch { return null; } };
+  const tex = path(textureUrl), want = path(panoramaUrl.replace(/^\.\//, ''))?.replace(/^\/+/, '');
+  return Boolean(tex && want && (tex === '/' + want || tex.endsWith('/' + want)));
+}
+
+if (process.argv.includes('--selftest')) {
+  const cases = [
+    ['http://127.0.0.1:4000/aerobeat-theme-frutiger-aqua/assets/sky-kloofendal48-upper.jpg', 'assets/sky-kloofendal48-upper.jpg', true],
+    ['http://127.0.0.1:4000/t/assets/sky/winter%20holidays-360-4k.webp', './assets/sky/winter holidays-360-4k.webp', true],
+    ['http://h/t/assets/sky-kloofendal48-upper.jpg?v=2', 'assets/sky-kloofendal48-upper.jpg', true],
+    ['https://cdn.example/t/assets/pano.webp', 'https://cdn.example/t/assets/pano.webp', true],
+    ['http://h/t/assets/my-sky-kloofendal48-upper.jpg', 'assets/sky-kloofendal48-upper.jpg', false],
+    ['http://h/t/assets/bubble.png', 'assets/sky-kloofendal48-upper.jpg', false],
+    ['data:image/png;base64,AAAA', 'assets/sky.jpg', false], [null, 'assets/sky.jpg', false],
+  ];
+  let failed = 0;
+  for (const [u, p, want] of cases) { const got = isPanoramaUrl(u, p), ok = got === want; if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${u} vs ${p} -> ${got}`); }
+  console.log(failed ? `${failed} failed` : `all ${cases.length} passed`);
+  process.exit(failed ? 1 : 0);
+}
 let limits = {
   coreBytes: 8 * MiB, totalBytes: 25 * MiB, gpuTextureBytes: 96 * MiB, triangles: 100_000, drawCalls: 80,
   heroAsset: { triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB }, frameMs: 13.9,
@@ -113,18 +143,53 @@ try {
     // whole rendered frame (both menu and scenery), averaged over a few frames
     let calls = 0, k = 0;
     await new Promise((ok) => { const on = () => { calls = Math.max(calls, app.stats.drawCalls.total); if (++k >= 30) { app.off('frameend', on); ok(); } }; app.on('frameend', on); });
+    // Texture table for the hero check and the panorama match (Node decides which one is the panorama).
+    const texIds = new Map(), texInfo = [];
+    const idOf = (tx) => {
+      if (!texIds.has(tx)) {
+        const src = tx._levels?.[0] ?? tx.getSource?.();
+        const url = src && typeof src === 'object' && !Array.isArray(src) ? (src.currentSrc || src.src || null) : null;
+        texIds.set(tx, texInfo.length);
+        texInfo.push({ id: texInfo.length, name: tx.name ?? null, width: tx.width, height: tx.height, gpuSize: tx.gpuSize, url });
+      }
+      return texIds.get(tx);
+    };
+    for (const tx of sceneryTex) idOf(tx);
+    // The sky's texture (fallback panorama): the sky material's uSky, else its largest texture.
+    const skyIds = [];
+    const skyMi = app.root.findByName('sky')?.render?.meshInstances?.[0];
+    if (skyMi) {
+      const bound = skyMi.material.getParameter?.('uSky')?.data;
+      const cands = isTex(bound) ? [bound] : [...texturesOf(skyMi)].sort((a, b) => b.width * b.height - a.width * a.height).slice(0, 1);
+      for (const tx of cands) skyIds.push(idOf(tx));
+    }
     const hero = heroes.map((h) => {
       const list = instances.filter((x) => h.names.includes(x.e.name) || (x.e.parent && h.names.includes(x.e.parent.name)));
-      let t = 0, size = 0, gpu = 0; const seen = new Set();
-      for (const x of list) { t += tris(x.mi); for (const tex of texturesOf(x.mi)) if (!seen.has(tex)) { seen.add(tex); size = Math.max(size, tex.width, tex.height); gpu += tex.gpuSize; } }
-      return { id: h.id, entities: h.names, meshInstances: list.length, triangles: Math.round(t), textureSize: size, textureGpuBytes: gpu };
+      let t = 0; const ids = new Set();
+      for (const x of list) { t += tris(x.mi); for (const tex of texturesOf(x.mi)) ids.add(idOf(tex)); }
+      return { id: h.id, entities: h.names, meshInstances: list.length, triangles: Math.round(t), textureIds: [...ids] };
     });
     return {
       triangles: totalTris, drawCalls: instances.length, groups,
       frameDrawCalls: calls, allTextureBytes: device._vram?.tex ?? null, sceneryTextures: sceneryTex.size, textureBytes: sceneryTexBytes,
-      textures: device.textures?.length ?? null, hero, samples,
+      textures: device.textures?.length ?? null, hero, samples, texInfo, skyIds,
     };
   }, heroes);
+
+  // The environment panorama is counted once, under theme textures, never against a hero prop.
+  const panoUrls = (manifest.environment?.panorama ?? []).map((p) => p.url).filter(Boolean);
+  let panoIds = scene.texInfo.filter((x) => panoUrls.some((u) => isPanoramaUrl(x.url, u))).map((x) => x.id), panoBy = 'manifest url';
+  if (!panoIds.length) { panoIds = scene.skyIds; panoBy = panoIds.length ? 'sky texture' : 'not found'; }
+  const panoSet = new Set(panoIds);
+  for (const h of scene.hero) {
+    const own = h.textureIds.filter((i) => !panoSet.has(i)).map((i) => scene.texInfo[i]);
+    h.textureSize = own.reduce((m, x) => Math.max(m, x.width, x.height), 0);
+    h.textureGpuBytes = own.reduce((s, x) => s + x.gpuSize, 0);
+    h.panoramaSkipped = h.textureIds.some((i) => panoSet.has(i));
+    h.textures = own.map((x) => ({ url: x.url, name: x.name, width: x.width, height: x.height, gpuBytes: x.gpuSize }));
+    delete h.textureIds;
+  }
+  const environmentPanorama = { by: panoBy, manifestUrls: panoUrls, textures: panoIds.map((i) => scene.texInfo[i]).map((x) => ({ url: x.url, name: x.name, width: x.width, height: x.height, gpuBytes: x.gpuSize })) };
 
   let frameMsQuest2 = null;
   const frameFile = arg('--frame');
@@ -158,7 +223,7 @@ try {
       sceneryTextures: scene.sceneryTextures, wholeFrameDrawCalls: scene.frameDrawCalls,
       groups: Object.fromEntries(Object.entries(scene.groups).map(([g, v]) => [g, { triangles: v.triangles, drawCalls: v.drawCalls }])),
       sceneryByEntity: scene.groups.scenery.byEntity, menuByEntity: scene.groups.menu.byEntity, otherByEntity: scene.groups.other.byEntity,
-      heroAssets: scene.hero,
+      heroAssets: scene.hero, environmentPanorama,
       heroesNotFound: missingHeroes, declaredOnly: assets.filter((a) => a.source === 'declared').map((a) => a.url),
     },
     over, pass, errors,
@@ -166,7 +231,7 @@ try {
   const json = JSON.stringify(result, null, 1);
   console.log(json);
   if (out) writeFileSync(out, json + '\n');
-  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), visible ${scene.triangles} tris / ${scene.drawCalls} draws (${Object.entries(scene.groups).map(([g, v]) => `${g} ${v.triangles}/${v.drawCalls}`).join(', ')})${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
+  console.error(`${pass ? 'PASS' : 'FAIL'} budget: core ${result.detail.coreMiB} MiB, total ${result.detail.totalMiB} MiB, textures ${result.detail.gpuTextureMiB} MiB theme (${result.detail.allTextureMiB} MiB page), visible ${scene.triangles} tris / ${scene.drawCalls} draws (${Object.entries(scene.groups).map(([g, v]) => `${g} ${v.triangles}/${v.drawCalls}`).join(', ')}); panorama ${environmentPanorama.textures.map((x) => `${x.width}x${x.height}`).join('+') || 'none'} (${panoBy}, counted in theme textures, not heroes)${over.length ? '; over: ' + over.join('; ') : ''}${missingHeroes.length ? `; hero entities not found: ${missingHeroes.join(', ')} (use --map)` : ''}`);
   await browser.close(); server?.close();
   process.exit(pass ? 0 : 1);
 } catch (e) {
