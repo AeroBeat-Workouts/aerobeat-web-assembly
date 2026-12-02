@@ -105,16 +105,16 @@ for (const theme of ['aero', 'aqua']) {
     if (focus === 'idle') {
       const r = await page.evaluate(() => window.__hud.rects());
       check(!overlaps(r.panel, r.playfield) && r.panel.x0 > 960 && r.panel.y1 < 540, T('desktop card sits top right, outside the playfield'), JSON.stringify(r));
-      check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["pause"]', T('desktop play: the only control is Pause'));
+      check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["hud-pause"]', T('desktop play: the only control is Pause'));
     }
     await shot(page, n);
     if (focus === 'idle') {
       // the interactions, by clicking where the panel drew each button
-      await click(page, 'pause');
+      await click(page, 'hud-pause');
       let s = await hud(page);
       check(s.state === 'paused' && s.key === 'pause/2d/paused', T('click Pause: the full paused panel opens front and centre'), s.key);
       const opts = await page.evaluate(() => window.__hud.buttons());
-      check(['resume', 'restart', 'next', 'calibrate', 'fullscreen', 'exitWorkout', 'vol-down', 'vol-up'].every((x) => opts.includes(x)), T('paused: every option is a button'), opts.join(','));
+      check(['pause-resume', 'pause-restart', 'pause-next', 'pause-calibrate', 'pause-fullscreen', 'pause-quit', 'vol-down', 'vol-up'].every((x) => opts.includes(x)), T('paused: every option is a button'), opts.join(','));
       const c = await panelClip(page, 0);
       check(Math.abs(c.x + c.width / 2 - 960) < 4 && Math.abs(c.y + c.height / 2 - 540) < 4, T('paused panel is centred'), JSON.stringify(c));
       await fits(page, `${theme}-2d-paused`);
@@ -124,26 +124,26 @@ for (const theme of ['aero', 'aqua']) {
       check(s.volume === 8 && vol && Math.abs(vol.gain - 0.8) < 1e-6, T('Volume +: level 7 -> 8 and the Web Audio gain follows'), JSON.stringify(vol));
       await click(page, 'vol-down'); await click(page, 'vol-down'); s = await hud(page);
       check(s.volume === 6, T('Volume - twice: level 6'), String(s.volume));
-      await click(page, 'calibrate'); s = await hud(page);
+      await click(page, 'pause-calibrate'); s = await hud(page);
       check(s.state === 'paused' && /^Demo:/.test(s.note ?? ''), T('Calibrate: a clear demo note, still paused'), s.note);
       await fits(page, `${theme}-2d-paused+note`);
       // the Fullscreen API settles asynchronously: wait for the page to report the outcome
       const fsDone = (want) => page.waitForFunction((w) => /^Full screen (on|off)$|not available/.test(window.__hud.state.note ?? '') && window.__hud.state.note !== w, null, { timeout: 5000 }).catch(() => {});
-      await click(page, 'fullscreen'); await fsDone(null); await page.waitForTimeout(400); s = await hud(page);
+      await click(page, 'pause-fullscreen'); await fsDone(null); await page.waitForTimeout(400); s = await hud(page);
       check(s.fullscreen || /not available/.test(s.note ?? ''), T('Full screen: the Fullscreen API is called'), `fullscreen=${s.fullscreen} note=${s.note}`);
-      if (s.fullscreen) { await click(page, 'fullscreen'); await fsDone('Full screen on'); await page.waitForTimeout(400); s = await hud(page); check(!s.fullscreen && s.note === 'Full screen off', T('Full screen again: leaves full screen'), s.note); }
-      await click(page, 'restart'); s = await hud(page);
+      if (s.fullscreen) { await click(page, 'pause-fullscreen'); await fsDone('Full screen on'); await page.waitForTimeout(400); s = await hud(page); check(!s.fullscreen && s.note === 'Full screen off', T('Full screen again: leaves full screen'), s.note); }
+      await click(page, 'pause-restart'); s = await hud(page);
       check(s.state === 'playing' && s.progress === 0 && s.current === 1, T('Restart song: playing from 0:00'), JSON.stringify(s));
-      check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["pause"]', T('playing again: the options are gone, only Pause'));
-      await click(page, 'pause'); await click(page, 'next'); s = await hud(page);
+      check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["hud-pause"]', T('playing again: the options are gone, only Pause'));
+      await click(page, 'hud-pause'); await click(page, 'pause-next'); s = await hud(page);
       check(s.state === 'playing' && s.current === 2 && s.progress === 0, T('Next song: the next song plays'), JSON.stringify(s));
-      await click(page, 'pause'); await click(page, 'exitWorkout'); s = await hud(page);
+      await click(page, 'hud-pause'); await click(page, 'pause-quit'); s = await hud(page);
       check(s.state === 'paused' && /again/.test(s.note ?? ''), T('Exit workout asks for a second press'), s.note);
-      await click(page, 'exitWorkout'); s = await hud(page);
+      await click(page, 'pause-quit'); s = await hud(page);
       check(s.state === 'results' && s.endedEarly, T('Exit workout twice: the results card ("Workout ended")'), s.key);
       await click(page, 'replay'); s = await hud(page);
       check(s.state === 'playing' && s.progress === 0, T('Results Replay: playing from 0:00'), s.key);
-      await click(page, 'pause'); await click(page, 'resume'); s = await hud(page);
+      await click(page, 'hud-pause'); await click(page, 'pause-resume'); s = await hud(page);
       check(s.state === 'playing' && s.key === 'card/2d/playing', T('Resume: back to the card'), s.key);
       const all = await page.evaluate(() => window.__hud.checkAll());
       check(!Object.keys(all).length, T('text-overflow check of every panel (all variants, sets, states, notes)'), JSON.stringify(all));
@@ -162,13 +162,13 @@ for (const theme of ['aero', 'aqua']) {
     check(!overlaps(r.panel, r.playfield) && r.panel.y0 < h * 0.4, T(`${tag}: the card is at the top, outside the playfield`), JSON.stringify(r));
     await fits(page, n);
     await shot(page, n);
-    await click(page, 'pause');
+    await click(page, 'hud-pause');
     const s = await hud(page), c = await panelClip(page, 0);
     check(s.key === 'pauseCompact/2d/paused' && Math.abs(c.x + c.width / 2 - w / 2) < 4 && Math.abs(c.y + c.height / 2 - h / 2) < 4 && c.width <= w && c.height <= h,
       T(`${tag}: Pause opens the condensed panel, centred and on screen`), `${s.key} ${JSON.stringify(c)}`);
     await fits(page, `${n} paused`);
     await shot(page, `${theme}-${tag}-paused-${w}x${h}`);
-    await click(page, 'resume');
+    await click(page, 'pause-resume');
     check((await hud(page)).state === 'playing', T(`${tag}: Resume`));
     await page.close();
   }
@@ -191,7 +191,7 @@ for (const theme of ['aero', 'aqua']) {
     await page.locator('button.aerobeat-vr-button').click();
     await page.waitForFunction(() => window.__menu.xr.active && /\/vr\//.test(window.__hudKey), null, { timeout: 15000 });
     results[`${n}-entered`] = true;
-    check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["pause"]', T('VR play: lower-left panel, the only control is Pause'));
+    check(JSON.stringify(await page.evaluate(() => window.__hud.buttons())) === '["hud-pause"]', T('VR play: lower-left panel, the only control is Pause'));
     await page.waitForTimeout(800);
     for (const [yaw, pitch, name] of [[0, -8, 'forward'], [55, -27, 'glance']]) {
       await look(page, yaw, pitch);
@@ -215,18 +215,18 @@ for (const theme of ['aero', 'aqua']) {
       await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 0));
       await page.waitForTimeout(500);
     };
-    await press('pause');
+    await press('hud-pause');
     let s = await hud(page);
     check(s.state === 'paused' && s.key === 'pause/vr/paused', T('VR: ray + trigger on Pause opens the paused panel'), s.key);
     await look(page, 0, -8);
     await page.waitForTimeout(900);
     await fits(page, `${n}-paused`);
     await shot(page, `${n}-paused`);
-    await press('recenter'); s = await hud(page);
+    await press('pause-recenter'); s = await hud(page);
     check(s.state === 'paused' && /^Demo:/.test(s.note ?? ''), T('VR: Recenter by ray: a clear demo note'), s.note);
-    await press('resume'); s = await hud(page);
+    await press('pause-resume'); s = await hud(page);
     check(s.state === 'playing' && s.key === 'full/vr/playing', T('VR: Resume by ray: back to the lower-left panel'), s.key);
-    await press('pause'); await press('exitvr');
+    await press('hud-pause'); await press('pause-exitvr');
     await page.waitForTimeout(800);
     check(!(await page.evaluate(() => window.__menu.xr.active)), T('VR: Exit VR by ray ends the session'));
     await page.close();

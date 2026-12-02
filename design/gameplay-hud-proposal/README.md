@@ -18,12 +18,19 @@ theme, and the menu integration Lead wires the HUD into gameplay.
 4. **VR:** the world panel stays at the lower left with one Pause button. Paused, the panel comes to the
    front and centre.
 
-The pause panel's contents follow the menu layouts mock (`design/menu-layouts`, branch `menu-layouts`,
-`src/gameplay.js` `buildPaused`, menu layouts Lead): Resume (the accent), Restart song, Calibrate,
-Full screen (Recenter and Exit VR in VR), Exit workout (confirmed), and volume. This proposal adds
-**Next song** (asked for in revision 3) and keeps the panel to one column of glass, so it shares the
-playing panel's rows. The menu layouts mock also has jump-to-song, seek points and separate music and
-sound volumes; those are not repeated here.
+**Pause design source.** The pause design is the menu layouts mock's (menu layouts Lead; branch
+`menu-layouts` 81e29d4, `design/menu-layouts/src/gameplay.js` `buildPlaying` / `buildPaused`), which
+this proposal reuses in proportion and visual language, with the same part names:
+- playing (VR): one large **Pause workout** pill under the playlist, the panel's width and 74 px tall
+  (`hud-pause`);
+- paused: one panel front and centre that owns every control: the playlist, the song's timeline and
+  volume on the left, and a column of icon-and-label pills on the right, Resume first as the accent
+  (`pause-resume`, `pause-restart`, `pause-calibrate`, `pause-fullscreen`, `pause-recenter`,
+  `pause-exitvr`, `pause-quit`). This proposal adds **Next song** (`pause-next`), as revision 3 asks.
+
+Intentional differences (approved): flat play is the top-right card, not the mock's lower-left panel,
+and the playfield is the real renderer's, not the mock's stand-in highway. Not repeated here: the
+mock's jump-to-song rows, seek points and separate music and sound-effect volumes (one Volume row).
 
 ## What it is
 
@@ -46,17 +53,18 @@ with the screen height; screens under 600 px tall use a 12 px margin, which keep
 playfield on a phone held sideways). On a portrait screen (narrower than 0.8:1) it runs across the top at full width.
 
 **VR play panel.** 560 × 506 design px: the playlist name, song score and combo; 4 playlist rows (the
-current song's row is tall, with its timeline, level dots and time); one Pause button below.
+current song's row is tall, with its timeline, level dots and time); one **Pause workout** pill below,
+the panel's inner width and 74 px tall.
 
-**Pause panel** (desktop and VR). 560 × 684 design px, front and centre. The header with a "Paused"
-pill, the same 4 playlist rows, a **Volume** row (− and + around a 10-step bar, with the percentage),
-a line for notes, and the options in a grid of four per row:
-- flat: Resume, Restart song, Next song, Calibrate, Full screen, Exit workout;
-- VR: Resume, Restart song, Next song, Calibrate, Recenter, Exit VR, Exit workout.
+**Pause panel** (desktop and VR). 800 × 528 design px, front and centre. Left (512 px): the header
+with a "Paused" pill, the same 4 playlist rows, a **Volume** row (− and + around a 10-step bar, with
+the percentage) and a line for notes. Right: the options as pills (icon and label), one column:
+- flat: Resume, Restart song, Next song, Calibrate, Fullscreen, Exit workout (62 px pills);
+- VR: Resume, Restart song, Next song, Calibrate, Recenter, Exit VR, Exit workout (54 px pills).
 
-**Condensed pause panel** (small screens: the shorter side under 600 px). 374 × 396 design px,
-centred: the header, the current song with its timeline, level and time, the Volume row and the same
-options.
+**Condensed pause panel** (small screens: the shorter side under 600 px). 374 × 388 design px,
+centred: the header, the current song with its timeline, level and time, the Volume row, and the same
+pills in two columns.
 
 **Results card** (end of song, or after Exit workout: "Workout ended"). As in revision 2: the song
 score and combo, the song, song score, best combo, level reached and the **athlete score change**
@@ -74,12 +82,12 @@ trigger (VR).
 
 | Button | What the demo does |
 |---|---|
-| Pause | Opens the pause panel |
+| Pause (`hud-pause`; Pause workout in VR) | Opens the pause panel |
 | Resume | Back to play where it stopped |
 | Restart song, Replay | Play from 0:00 |
 | Next song | The next song plays from 0:00 |
 | Volume − / + | Changes the level (0 to 10) and sets a real Web Audio gain to it; a short tick plays at the new level |
-| Full screen | The Fullscreen API (on and off); says so if the browser refuses |
+| Fullscreen | The Fullscreen API (on and off); says so if the browser refuses |
 | Exit VR | Ends the WebXR session |
 | Exit workout | Asks for a second press, then shows the results card ("Workout ended") |
 | Calibrate, Recenter | Show "Demo: … (not wired)". The game's calibration and recentring are not part of this mock |
@@ -143,7 +151,7 @@ draws it through the proposed `hudPart(role, state)` hook on menu theme v3.
 |---|---|---|
 | `panel` | The panel surface: frosted glass in aero; glass slab + white mat in aqua | idle, stepGlow, dimmed (pause menu or calibration covers it); **`opacity`/`focus`**: idle (VR about 0.15, 2D about 0.45) and focused (1.0), with the fade time |
 | `card` | Flat play: the small stats card (song score, combo, timeline, level dots, Pause) | idle, focused (cursor or wrist over it) |
-| `pausePanel` | Paused: the full panel front and centre (condensed on small screens): playlist, volume, the option grid | idle; the volume row: level 0..10 |
+| `pausePanel` | Paused: the full panel front and centre (condensed on small screens): playlist, timeline, volume; the options as a column of pills (two columns when condensed) | idle; the volume row: level 0..10 |
 | `header` | Playlist name and the Paused pill | idle, paused |
 | `songScore` | The song's live score, top right | idle, changed (a short pulse on a scoring hit) |
 | `combo` | The combo multiplier pill (x8), next to the song score | idle, up (multiplier rises), reset (combo lost) |
@@ -151,6 +159,7 @@ draws it through the proposed `hudPart(role, state)` hook on menu theme v3.
 | `rowActive` | The current song's row; holds the timeline and the level indicator | playing, paused |
 | `timeline` | Progress: `track`, `fill` and `head` | playing (head glow), paused (no glow) |
 | `level` | The live level: 5 dots, no names | step: off, on; indicator: idle, stepUp (new dot glows + "Level up" pill), stepDown (the lost dot fades, no pill) |
+| `pill` | A pause option: icon and label in a capsule (aero: frost capsule with the theme's icon tile; aqua: white mat, ink hairline) | idle, hover, accent (Resume) |
 | `iconButton` | An icon button with its label below (aero: icon in a circle in a rounded square) | idle, hover, hold (0..1), selected, accent (Resume, Next song on results), disabled |
 | `icons` | The icon set: `pause`, `resume`, `restart`, `calibrate`, `volume`, `fullscreen`, `recenter`, `exitVr`, `next`, `replay`, `exitWorkout` | (follows its button) |
 | `resultsCard` | The end-of-song card in the same panel: song score, best combo, level reached and the athlete score change (`before → after`, `+n` pill) | idle, scoreUp, scoreDown, scoreSame |

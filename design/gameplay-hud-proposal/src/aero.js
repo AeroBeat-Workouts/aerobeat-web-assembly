@@ -5,7 +5,7 @@
 //   - the buttons are aeroIconButton from @aerobeat/theme-frutiger-aero/parts (tile, lens, glyph, label).
 // Every HUD glyph comes from the theme's ICON_KINDS (the eight HUD glyphs landed in theme 395ac56).
 export { default } from '../../../../aerobeat-theme-frutiger-aero/src/index.js';
-import { aeroIconButton } from '@aerobeat/theme-frutiger-aero/parts';
+import { aeroIconButton, ICON_STYLE } from '@aerobeat/theme-frutiger-aero/parts';
 import { makeShaders } from '../../../../aerobeat-theme-frutiger-aero/src/shaders.js';
 import { rr, shaderMat } from './draw.js';
 
@@ -58,6 +58,24 @@ export function step(g, cx, cy, r, on, fresh) {
 }
 /** HUD button -> the theme's icon kind (ICON_KINDS). */
 const KIND = { resume: 'play', restart: 'replay', exitvr: 'exitVr', exitWorkout: 'back' };
+/**
+ * A pill button (the pause options): a lighter frost capsule like the current song's row; the accent
+ * (Resume) takes the theme's accent gel. Text stays white.
+ */
+export function pill(g, x, y, w, h, accent) {
+  g.save(); g.shadowColor = 'rgba(0,40,120,0.22)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+  rr(g, x, y, w, h, h / 2);
+  if (accent) { const ag = g.createLinearGradient(0, y, 0, y + h); ag.addColorStop(0, ICON_STYLE.accentTop); ag.addColorStop(1, ICON_STYLE.accentBottom); g.fillStyle = ag; }
+  else g.fillStyle = 'rgba(255,255,255,0.20)';
+  g.fill(); g.restore();
+  const gl = g.createLinearGradient(0, y, 0, y + h * 0.55); gl.addColorStop(0, 'rgba(255,255,255,0.34)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  rr(g, x + 2, y + 1.5, w - 4, h * 0.5, [h / 2, h / 2, h * 0.2, h * 0.2]); g.fillStyle = gl; g.fill();
+  if (!accent) { rr(g, x, y, w, h, h / 2); g.fillStyle = 'rgba(0,70,190,0.12)'; g.fill(); }
+}
+/** The icon in a pill: the theme's Aero icon button, without its label. */
+export function pillIcon(g, kind, cx, cy, size, accent) {
+  aeroIconButton(g, { kind: KIND[kind] ?? kind, x: cx, y: cy - size / 2, size, accent });
+}
 /** The theme's Aero icon button: tile top at y, label below it. */
 export function button(g, kind, cx, y, size, label, labelSize, accent) {
   return aeroIconButton(g, { kind: KIND[kind] ?? kind, x: cx, y, size, label, labelSize, accent });

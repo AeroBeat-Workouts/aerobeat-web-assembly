@@ -9,7 +9,7 @@ import { rr, glyph, makeCanvas, shaderMat } from './draw.js';
 const SKY_URL = new URL('../../../../aerobeat-theme-frutiger-aqua/assets/sky-kloofendal48-upper.jpg', import.meta.url).href;
 
 export const FONT = FONT_Q;
-export const C = { ink: CQ.ink, soft: '#4E7A93', accentInk: '#B07A00' };
+export const C = { ink: CQ.ink, soft: '#4E7A93', accentInk: '#B07A00', pillInk: CQ.ink };
 export const TEXT_SHADOW = null;
 /** The theme's gameplay colours (aerobeat-theme-frutiger-aqua src/index.js `gameplay`). */
 export const gameplay = Object.freeze({ noteColors: { left: '#20C4D8', right: '#F2C14E' }, playfieldColor: '#DFF7FA' });
@@ -48,12 +48,24 @@ export function step(g, cx, cy, r, on, fresh) {
   g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke();
 }
 // buttons are 3D glass bubbles (buildPanel), so the canvas draws only their labels
+/** A pill button (the pause options, as the menu layouts mock's kit pill): the white mat with an ink hairline; the accent (Resume) in sunlight. */
+export function pill(g, x, y, w, h, accent) {
+  g.save(); g.shadowColor = 'rgba(11,69,102,0.22)'; g.shadowBlur = 8; g.shadowOffsetY = 2;
+  rr(g, x, y, w, h, h / 2); g.fillStyle = accent ? CQ.sun : CQ.cloud; g.fill(); g.restore();
+  g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; rr(g, x + 0.5, y + 0.5, w - 1, h - 1, h / 2); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(46,201,207,0.55)'; rr(g, x + 3, y + 3, w - 6, h - 6, (h - 6) / 2); g.stroke();
+}
+/** The icon in a pill: an ink glyph, as in the mock's pills. */
+export function pillIcon(g, kind, cx, cy, size) { glyph(g, GLYPH[kind] ?? kind, cx, cy, size * 0.34, CQ.ink); }
 
 let SKY = null;
 async function sky(ctx) {
   if (SKY) return SKY;
   const img = await ctx.loadImage(SKY_URL);
   SKY = { hi: ctx.texture(img, { repeat: true, mips: false }), lo: ctx.texture(makeCanvas(512, 128, (g) => g.drawImage(img, 0, 0, 512, 128), 1), { repeat: true, mips: false }), sphere: sphereMesh(ctx.mesh) };
+  // the bubble mesh is shared by every panel: hold a reference, so destroying a panel (the last one
+  // using it, e.g. on Pause, whose options are pills) does not destroy the mesh
+  SKY.sphere.incRefCount();
   return SKY;
 }
 export const ready = (ctx) => sky(ctx);

@@ -496,6 +496,12 @@ Approved. It replaces the placement and buttons of revision 2 (points 1, 4 and 5
 4. **VR:** the world panel stays at the lower left, with one Pause button instead of the row. Paused, the
    panel comes front and centre.
 
+Pause design source: the menu layouts Lead's mock (branch `menu-layouts` 81e29d4,
+`design/menu-layouts/src/gameplay.js` `buildPlaying`/`buildPaused`): a "Pause workout" pill under the VR
+panel, and a paused panel front and centre with a column of option pills (part names `hud-pause`,
+`pause-resume` … `pause-quit`). Its lower-left flat placement and stand-in highway are not copied (the
+top-right card and the real renderer are the approved delta).
+
 Proposal: `design/gameplay-hud-proposal/` (README "Revision 3"). The demo's buttons work (volume through Web
 Audio, the Fullscreen API, Exit VR). Calibrate and Recenter show a demo note: the game's own calibration and
 recentring are not wired into the mock.

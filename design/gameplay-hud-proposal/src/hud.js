@@ -9,8 +9,12 @@
 //     The options work only while paused; small screens get a condensed paused panel, centred;
 //   - VR: the world panel stays at the lower left with one Pause button; paused, the panel comes to
 //     the front and centre.
-// The pause contents follow the menu-layouts mock's pause panel (design/menu-layouts, branch
-// menu-layouts, src/gameplay.js buildPaused). Every button here does something: Pause/Resume, Restart
+// The pause design follows the menu layouts mock (design/menu-layouts, branch menu-layouts 81e29d4,
+// src/gameplay.js buildPlaying/buildPaused): playing, one wide "Pause workout" pill (VR panel); paused,
+// a panel front and centre with the playlist, the song's timeline and volume on the left and a column
+// of icon-and-label pills on the right (Resume the accent), with the same part names (hud-pause,
+// pause-resume, ..., pause-quit). Its lower-left flat placement and its stand-in highway are not used:
+// flat play is the approved top-right card, and the playfield is the real renderer's. Every button does something: Pause/Resume, Restart
 // song, Next song and Exit workout change the demo's state; Volume drives a real Web Audio gain (a
 // short tick at the new level); Full screen uses the Fullscreen API; Exit VR ends the WebXR session;
 // Calibrate and Recenter show a "Demo" note (the game's calibration and recentring are not wired here).
@@ -93,14 +97,21 @@ const covers = await Promise.all(DATA.songs.map((s) => ctx.loadImage(new URL(s.c
 //   pauseCompact  the condensed paused panel, centred (small screens)
 //   compact       the results card on small screens
 // ---------------------------------------------------------------------------------------------
-const LABEL = { pause: 'Pause', resume: 'Resume', restart: 'Restart song', next: 'Next song', replay: 'Replay', calibrate: 'Calibrate',
-  fullscreen: 'Full screen', recenter: 'Recenter', exitvr: 'Exit VR', exitWorkout: 'Exit workout' };
-const PAUSE_OPTIONS = { '2d': ['resume', 'restart', 'next', 'calibrate', 'fullscreen', 'exitWorkout'], vr: ['resume', 'restart', 'next', 'calibrate', 'recenter', 'exitvr', 'exitWorkout'] };
+/** Pause options as in the menu layouts mock: [part name, glyph kind, label]. Next song is added (revision 3). */
+const OPT = {
+  resume: ['pause-resume', 'resume', 'Resume'], restart: ['pause-restart', 'restart', 'Restart song'], next: ['pause-next', 'next', 'Next song'],
+  calibrate: ['pause-calibrate', 'calibrate', 'Calibrate'], fullscreen: ['pause-fullscreen', 'fullscreen', 'Fullscreen'],
+  recenter: ['pause-recenter', 'recenter', 'Recenter'], exitvr: ['pause-exitvr', 'exitvr', 'Exit VR'], quit: ['pause-quit', 'exitWorkout', 'Exit workout'],
+};
+const PAUSE_OPTIONS = { '2d': ['resume', 'restart', 'next', 'calibrate', 'fullscreen', 'quit'], vr: ['resume', 'restart', 'next', 'calibrate', 'recenter', 'exitvr', 'quit'] };
 function layout(variant, set) {
   if (variant === 'card') return { variant, set, W: 380, H: 160, P: 18 };
-  if (variant === 'full') return { variant, set, W: set === 'vr' ? 560 : 452, P: 26, H: 506, TILE: 62, btnY: 382 };
-  if (variant === 'pause') return { variant, set, W: 560, P: 26, H: 684, TILE: 56, gridY: 474, rowH: 110, volY: 376, noteY: 446 };
-  if (variant === 'pauseCompact') return { variant, set, W: 374, P: 16, H: 396, TILE: 46, gridY: 220, rowH: 86, volY: 140, noteY: 200 };
+  if (variant === 'full') return { variant, set, W: set === 'vr' ? 560 : 452, P: 26, H: 506, TILE: 62, btnY: 382, pauseY: 396 };
+  // paused: the left column (playlist, timeline, volume) is LW wide; the option pills stand in a column on the right
+  if (variant === 'pause') return { variant, set, W: 800, P: 26, H: 528, LW: 512, volY: 392, noteY: 476,
+    pills: { x: 512, w: 262, y: 78, h: set === 'vr' ? 54 : 62, gap: set === 'vr' ? 8 : 14, size: 19 } };
+  if (variant === 'pauseCompact') return { variant, set, W: 374, P: 16, H: 388, LW: 374, volY: 140, noteY: 199,
+    pills: { cols: 2, y: 208, w: 165, h: 44, gap: 9, size: 15 } };
   return { variant: 'compact', set, W: 374, P: 16, H: 226, TILE: 50, btnY: 126 };
 }
 
@@ -139,8 +150,7 @@ function cover(g, img, x, y, s, r) {
   g.restore();
 }
 /** One button: the theme's icon button (aero) or a label under a glass bubble (aqua, buildPanel). */
-function button(g, kind, cx, top, tile, cw, ls, accent = false) {
-  const label = LABEL[kind];
+function button(g, id, kind, label, cx, top, tile, cw, ls, accent = false) {
   let base;
   if (theme.button) base = theme.button(g, kind, cx, top, tile, label, ls, accent).label.y;
   else {
@@ -152,19 +162,36 @@ function button(g, kind, cx, top, tile, cw, ls, accent = false) {
   }
   g.save(); g.font = `700 ${ls}px ${FONT}`; const w = g.measureText(label).width; g.restore();
   REC.texts.push({ s: label, x0: cx - w / 2, x1: cx + w / 2, y0: base - ls * 0.8, y1: base + ls * 0.22, cut: false, cell: [cx - cw / 2, cx + cw / 2] });
-  REC.hits.push({ id: kind, kind, accent, button: true, cx, cy: top + tile / 2, tile, x0: cx - cw / 2 + 2, x1: cx + cw / 2 - 2, y0: top - 6, y1: base + 6 });
+  REC.hits.push({ id, kind, accent, button: true, cx, cy: top + tile / 2, tile, x0: cx - cw / 2 + 2, x1: cx + cw / 2 - 2, y0: top - 6, y1: base + 6 });
 }
-/** Buttons in rows of up to four equal cells inside the panel padding, each row centred. */
-function grid(g, L, list, ls) {
-  const cols = 4, cw = (L.W - 2 * L.P) / cols;
-  list.forEach((kind, i) => {
-    const row = Math.floor(i / cols), n = Math.min(cols, list.length - row * cols), col = i - row * cols;
-    button(g, kind, L.W / 2 - n * cw / 2 + cw * (col + 0.5), L.gridY + row * L.rowH, L.TILE, cw, ls, kind === 'resume');
+/**
+ * A pill button (the menu layouts mock's pause options): the theme draws the pill and the icon, the
+ * label sits beside the icon, the pair centred, as in the mock's kit pill.
+ */
+function pill(g, id, kind, label, x, y, w, h, size, accent = false) {
+  theme.pill(g, x, y, w, h, accent);
+  g.save(); g.font = `700 ${size}px ${FONT}`; const tw = g.measureText(label).width; g.restore();
+  const iw = h * 0.62, gap = 10, x0 = x + (w - tw - iw - gap) / 2;
+  theme.pillIcon(g, kind, x0 + iw / 2, y + h / 2, iw, accent);
+  text(g, label, x0 + iw + gap, y + h / 2 + size * 0.36, { size, color: C.pillInk ?? C.ink });
+  REC.texts.push({ s: `(${id} icon)`, x0: x0, x1: x0 + iw, y0: y + h / 2 - iw / 2, y1: y + h / 2 + iw / 2, cut: false });
+  const t = REC.texts[REC.texts.length - 2]; t.cell = [x, x + w];
+  REC.hits.push({ id, kind, accent, pill: true, cx: x + w / 2, cy: y + h / 2, x0: x, x1: x + w, y0: y, y1: y + h });
+}
+/** The pause options: one column on the right (desktop, VR) or two columns under the song (small screens). */
+function pills(g, L) {
+  const P = L.pills, list = PAUSE_OPTIONS[L.set];
+  list.forEach((o, i) => {
+    const [id, kind, label] = OPT[o];
+    if (P.cols === 2) {
+      const col = i % 2, row = Math.floor(i / 2), x = L.P + col * (P.w + (L.W - 2 * L.P - 2 * P.w));
+      pill(g, id, kind, label, x, P.y + row * (P.h + P.gap), P.w, P.h, P.size, o === 'resume');
+    } else pill(g, id, kind, label, P.x, P.y + i * (P.h + P.gap), P.w, P.h, P.size, o === 'resume');
   });
 }
 function buttonRow(g, L, list, ls) {
   const cw = (L.W - 2 * L.P) / Math.max(list.length, 4), x0 = L.W / 2 - cw * list.length / 2;
-  list.forEach((kind, i) => button(g, kind, x0 + cw * (i + 0.5), L.btnY, L.TILE, cw, ls, kind === 'next'));
+  list.forEach(([id, kind, label], i) => button(g, id, kind, label, x0 + cw * (i + 0.5), L.btnY, L.TILE, cw, ls, kind === 'next'));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -187,7 +214,7 @@ function levelSteps(g, x0, cy, state, dx = 24, r = 8) {
 }
 function timeline(g, x, y, w, state) { theme.timeline(g, x, y, w, 10, DATA.progress, state === 'playing' || state === 'stepup'); }
 function volumeRow(g, L, y, size, seg) {
-  const { W, P } = L;
+  const { LW: W, P } = L;
   theme.patch(g, P - 8, y + 2, W - 2 * P + 16, 44, 14);
   let x = P + text(g, 'Volume', P, y + 29, { size }) + 16;
   x += chip(g, '−', x, y + 11, { size: 15, id: 'vol-down' }) + 10;
@@ -196,11 +223,11 @@ function volumeRow(g, L, y, size, seg) {
   chip(g, '+', x, y + 11, { size: 15, id: 'vol-up' });
   text(g, `${DATA.volume * 10}%`, W - P, y + 29, { size, weight: 600, color: C.soft, align: 'right' });
 }
-function note(g, L, y, size) { if (NOTE) text(g, NOTE, L.W / 2, y, { size, weight: 700, color: C.accentInk, align: 'center', max: L.W - 2 * L.P }); }
+function note(g, L, y, size) { if (NOTE) text(g, NOTE, L.LW / 2, y, { size, weight: 700, color: C.accentInk, align: 'center', max: L.LW - 2 * L.P }); }
 
 /** The playlist rows of the full panel: 4 rows from y 78, the current song's row tall (timeline, level). */
-function rowsFull(g, L, state) {
-  const { W, P } = L;
+function rowsFull(g, L, state, W = L.W) {
+  const { P } = L;
   const T = (s, x, y, o) => text(g, s, x, y, o);
   theme.patch(g, P - 8, 76, W - 2 * P + 16, 292, 16);
   const first = Math.max(0, Math.min(DATA.current - 1, DATA.songs.length - 4));
@@ -235,7 +262,7 @@ function paintCard(g, L, state) {
   theme.patch(g, 8, 8, W - 16, H - 16, 18);
   const sw = text(g, fmt(DATA.songScore), P, 52, { size: 32 });
   chip(g, `x${DATA.combo}`, P + sw + 10, 29, { size: 15 });
-  button(g, 'pause', W - P - 40, 14, 56, 84, 13);
+  button(g, 'hud-pause', 'pause', 'Pause', W - P - 40, 14, 56, 84, 13);
   timeline(g, P, 106, W - 2 * P, state);
   text(g, 'Level', P, 148, { size: 14, weight: 600, color: C.soft });
   levelSteps(g, P + 56, 143, state, 22, 7);
@@ -247,16 +274,17 @@ function paintFull(g, L, state) {
   theme.patch(g, L.P - 8, 12, L.W - 2 * L.P + 16, 54, 16);
   header(g, L, state, 48, 25);
   rowsFull(g, L, state);
-  buttonRow(g, L, ['pause'], 13.5);
+  // one large button under the playlist, as in the menu layouts mock: Pause workout (the panel's width, 74 tall)
+  pill(g, 'hud-pause', 'pause', 'Pause workout', L.P, L.pauseY, L.W - 2 * L.P, 74, 26);
 }
 /** Paused, front and centre: the playlist, volume and every option. */
 function paintPause(g, L) {
   theme.patch(g, L.P - 8, 12, L.W - 2 * L.P + 16, 54, 16);
   header(g, L, 'paused', 48, 25);
-  rowsFull(g, L, 'paused');
+  rowsFull(g, L, 'paused', L.LW);
   volumeRow(g, L, L.volY, 15, 14);
   note(g, L, L.noteY, 13);
-  grid(g, L, PAUSE_OPTIONS[L.set], 13.5);
+  pills(g, L);
 }
 /** Paused on a small screen: the current song, volume and every option, condensed. */
 function paintPauseCompact(g, L) {
@@ -272,7 +300,7 @@ function paintPauseCompact(g, L) {
   text(g, atTime(), W - P, 130, { size: 13, weight: 600, color: C.soft, align: 'right' });
   volumeRow(g, L, L.volY, 14, 11);
   note(g, L, L.noteY, 12);
-  grid(g, L, PAUSE_OPTIONS[L.set], 12);
+  pills(g, L);
 }
 function paintResultsFull(g, L) {
   const { W, P } = L, s = song();
@@ -292,7 +320,7 @@ function paintResultsFull(g, L) {
   T('Athlete score', P + 10, 302, { size: 16, weight: 600, color: C.soft });
   T(`${DATA.athlete.before}  →  ${DATA.athlete.after}`, P + 10, 342, { size: 32 });
   chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P - 12, 300, { size: 22, gold: true, align: 'right' });
-  buttonRow(g, L, ['next', 'replay'], 13.5);
+  buttonRow(g, L, [['next', 'next', 'Next song'], ['replay', 'replay', 'Replay']], 13.5);
 }
 function paintResultsCompact(g, L) {
   const { W, P } = L;
@@ -301,7 +329,7 @@ function paintResultsCompact(g, L) {
   text(g, 'Athlete score', P, 70, { size: 14, weight: 600, color: C.soft });
   text(g, `${DATA.athlete.before}  →  ${DATA.athlete.after}`, P, 102, { size: 26 });
   chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P, 78, { size: 18, gold: true, align: 'right' });
-  buttonRow(g, L, ['next', 'replay'], 12);
+  buttonRow(g, L, [['next', 'next', 'Next song'], ['replay', 'replay', 'Replay']], 12);
 }
 const PAINT = { card: paintCard, full: paintFull, pause: paintPause, pauseCompact: paintPauseCompact, compact: paintResultsCompact };
 function paint(L, state) {
@@ -422,7 +450,7 @@ function build(variant, set, state) {
   const L = layout(variant, set);
   const { canvas, rec } = paint(L, state);
   const root = ctx.entity(`hud-${variant}-${set}-${state}`);
-  const handle = theme.buildPanel({ pc, ctx, root, L, canvas, state, buttons: rec.hits.filter((h) => h.button) });
+  const handle = theme.buildPanel({ pc, ctx, root, L, canvas, state, buttons: rec.hits.filter((h) => h.button) });   // pills are drawn on the canvas
   for (const r of root.findComponents('render')) r.layers = [ensureLayers().hud.id];
   return { root, L, handle, rec, key: `${variant}/${set}/${state}`, overflow: overflowOf(rec) };
 }
@@ -508,15 +536,15 @@ function act(id) {
   const was = exitArmed; exitArmed = false;
   const resumeAt = (progress) => { DATA.progress = progress; NOTE = null; setState('playing'); };
   switch (id) {
-    case 'pause': NOTE = null; return setState('paused');
-    case 'resume': return resumeAt(DATA.progress);
-    case 'restart': case 'replay': return resumeAt(0);
-    case 'next': DATA.current = Math.min(DATA.songs.length - 1, DATA.current + 1); DATA.endedEarly = false; return resumeAt(0);
-    case 'calibrate': NOTE = 'Demo: calibration would open here (not wired)'; return show();
-    case 'recenter': NOTE = 'Demo: the view would recentre here (not wired)'; return show();
+    case 'hud-pause': NOTE = null; return setState('paused');
+    case 'pause-resume': return resumeAt(DATA.progress);
+    case 'pause-restart': case 'replay': return resumeAt(0);
+    case 'pause-next': case 'next': DATA.current = Math.min(DATA.songs.length - 1, DATA.current + 1); DATA.endedEarly = false; return resumeAt(0);
+    case 'pause-calibrate': NOTE = 'Demo: calibration would open here (not wired)'; return show();
+    case 'pause-recenter': NOTE = 'Demo: the view would recentre here (not wired)'; return show();
     case 'vol-down': setVolume(DATA.volume - 1); NOTE = null; return show();
     case 'vol-up': setVolume(DATA.volume + 1); NOTE = null; return show();
-    case 'fullscreen': {
+    case 'pause-fullscreen': {
       const on = !document.fullscreenElement;
       (on ? document.documentElement.requestFullscreen() : document.exitFullscreen())
         .then(() => { NOTE = on ? 'Full screen on' : 'Full screen off'; })
@@ -524,8 +552,8 @@ function act(id) {
         .finally(() => show());
       return;
     }
-    case 'exitvr': return void menu.xr.exit().catch(() => {});
-    case 'exitWorkout':
+    case 'pause-exitvr': return void menu.xr.exit().catch(() => {});
+    case 'pause-quit':
       if (!was) { exitArmed = true; NOTE = 'Press Exit workout again to end the workout'; return show(); }
       DATA.endedEarly = true; NOTE = null; return setState('results');
   }
@@ -609,7 +637,7 @@ menu.xr.onChange(() => { show(); });
 function localOf(id) {
   const h = current.rec.hits.find((x) => x.id === id);
   if (!h) return null;
-  const u = h.button ? h.cx : (h.x0 + h.x1) / 2, v = h.button ? h.cy : (h.y0 + h.y1) / 2;
+  const u = h.cx ?? (h.x0 + h.x1) / 2, v = h.cy ?? (h.y0 + h.y1) / 2;
   return current.root.getWorldTransform().transformPoint(new pc.Vec3(u - current.L.W / 2, current.L.H / 2 - v, 0));
 }
 window.__menu = menu;
