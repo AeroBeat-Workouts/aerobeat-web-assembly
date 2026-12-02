@@ -275,6 +275,9 @@ async function openJourney(journey, { touch = false, xr = false, camera = false 
   return { context, page, errors, sleep, ev, shot, j: journey };
 }
 
+// Signed-in settings-theme/auth fixtures must have genuinely completed birthday, handle and
+// account rights setup. A valid tier alone does not mean the base menu is visible. Complete
+// setup through its real UI; these journeys must not guess birthdays or silently accept rights.
 // ---------- menu helpers ----------
 const until = (page, fn, arg, timeout = 15000) => page.waitForFunction(fn, arg, { timeout, polling: 100 }).then(() => true, () => false);
 const screenOf = (J) => J.ev(() => { const m = (/** @type {any} */ (window)).__integration.menu; return m ? { ...m.screen, moving: m.moving } : null; });
@@ -296,7 +299,14 @@ async function rest(J) {
 async function press(J, name, how = 'mouse') {
   await settle(J, 250);
   const r = (await rects(J))[name];
-  if (!r) throw new StepFailure(`${J.j}: target ${name} not on screen (${JSON.stringify(await screenOf(J))})`);
+  if (!r) {
+    // Read only the owning screen flags, never tokens, birthday values, handles or consent data.
+    const setup = await J.ev(() => {
+      const x = (/** @type {any} */ (window)).__integration, s = x.setup;
+      return { kitOpen: x.kitHost?.open === true, ageRequired: x.auth.athlete?.ageRequired === true, birthdayOpen: s?.ageOpen === true, handleOpen: s?.handleOpen === true, rightsOpen: s?.rightsOpen === true };
+    });
+    throw new StepFailure(`${J.j}: target ${name} not on screen (${JSON.stringify(await screenOf(J))}); account setup ${JSON.stringify(setup)}`);
+  }
   const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
   if (how === 'touch') await J.page.touchscreen.tap(x, y); else { await J.page.mouse.click(x, y); await rest(J); }
   return { x: Math.round(x), y: Math.round(y) };

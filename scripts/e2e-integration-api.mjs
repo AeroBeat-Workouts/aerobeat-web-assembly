@@ -79,7 +79,8 @@ const runApiSong = (/** @type {import("playwright").Page} */ page, /** @type {st
   const playlist = { id: "e2e-api-check", name: "API check", owner: "AeroBeat", source: "aerobeat-api", cover: null, maps: [map] };
   void (/** @type {any} */ (window)).__integration.startRun("play", playlist, [map]);
 }, [mapId, title]);
-const playing = (/** @type {import("playwright").Page} */ page, timeout = 240000) => page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, { timeout, polling: 250 }).then(() => true, () => false);
+// Flat Play shares the menu's hosted world; require the real committed session, not the old DOM-game class.
+const playing = (/** @type {import("playwright").Page} */ page, timeout = 240000) => page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && Boolean(g.hostedFlat && g.sessionStartRequested) && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, { timeout, polling: 250 }).then(() => true, () => false);
 const selectedCollection = (/** @type {import("playwright").Page} */ page) => page.evaluate(async () => {
   const g = /** @type {any} */ (document.querySelector("aero-game")), id = g.libraryView.selectedCollectionId;
   const c = id ? { ...(await g.graph.authoring.getCollection(id)), ...(await g.graph.authoring.getCollectionReimportSource(id)) } : null;
@@ -140,9 +141,9 @@ try {
       await J.page.waitForFunction(() => (/** @type {any} */ (window)).__integration.state.mode === "menu", null, { timeout: 20000 });
       await J.page.waitForTimeout(500);
       const kinds = J.activity.map((a) => /** @type {any} */ (a).body);
-      // song_play is the game's (setAthleteApi, counted songs only); a run stopped during calibration is
-      // not counted, so the host's only post here is playlist_play.
-      step("api-song 3 activity: the host posts playlist_play at start with the token; no host song_play (the game posts counted songs)", J.activity.length === 1 && J.activity.every((a) => a.auth) && kinds[0]?.kind === "playlist_play" && kinds[0]?.playlist === "e2e-api-check", JSON.stringify(kinds));
+      // Activity v3 records the host's start and partial finish. A calibration-only stop is not
+      // a counted song, so require exactly those two authenticated playlist events and no song_play.
+      step("api-song 3 activity: authenticated playlist start and partial finish; no song_play or extra posts", J.activity.length === 2 && J.activity.every((a) => a.auth) && kinds.every((a) => a.kind === "playlist_play" && a.playlist === "e2e-api-check") && kinds[0]?.completed === undefined && kinds[0]?.partial === undefined && kinds[1]?.completed === true && kinds[1]?.partial === true, JSON.stringify(kinds));
       step("api-song 4 no page errors", J.errors.length === 0, J.errors.slice(0, 3).join(" | "));
       await J.context.close();
     }
