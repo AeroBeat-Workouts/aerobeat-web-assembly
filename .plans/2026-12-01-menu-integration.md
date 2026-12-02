@@ -205,3 +205,6 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - Settings → Privacy, for signed-in athletes only, has two toggles: "Share my play data" (`captureSettings`) and "Show my country" (`PUT /v1/me/prefs {regionOptOut}`).
   - The bsgen Lead fixed both blockers on 2026-12-01. The API's CORS now allows PUT. The review CSP v5 adds Cognito and the charts S3 bucket.
   - Auth E2E: 22/22 against the real API with dev3. Capture opt-out and region opt-out both flip, `/v1/me` follows, and both are restored.
+- For 0.1.1 (docs gardener differences from menu-design, via the Coordinator):
+  - (a) The playlist-theme toggle is remembered per athlete, not per playlist; today it is keyed per playlist.
+  - (b) Webcam or VR is required to reach home, with no mouse-only path.
