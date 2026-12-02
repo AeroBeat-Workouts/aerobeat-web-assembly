@@ -775,7 +775,7 @@ Maps whose half-beat is 200–249 ms gain the most (32ca9, 28052). Faster maps (
   - `<aero-game>.setThemeKit(kit)` (`src/theme-kit-gameplay.js`) reads the kit's `gameplay` and `floor` blocks only and calls the two renderer setters. With no kit, the game uses frutiger-aero (left #1C9BE8, right #7CD43A, playfield #E8F6FF; floor radius 1.0 m, top 0, join 1.2 m). Also `configure({themeKit})` and `game.themeKitId`.
   - The per-song palette path (content and renderer symbols, aftermath `appearanceColor`) is removed. `xrRendererRig` also returns `hitPlaneDistanceM`.
   - `design/vr-menu-handoff` applies the frutiger-aqua kit from its `theme.json` (left #20C4D8, right #F2C14E, playfield #DFF7FA; floor top 0.012 m).
-  - Repinned renderer `cf2d67b` and content `471902d` in `scripts/release-fingerprint.js` (read by `validate-environment-assembly.js` and `sync-gameplay-assets.js`). `design/vr-visual-test` and `design/vr-menu-handoff/game` rebuilt from `3682fe3`.
+  - Repinned renderer `cf2d67b` and content `471902d` in `scripts/release-fingerprint.js` (read by `validate-environment-assembly.js` and `sync-gameplay-assets.js`). `design/vr-visual-test` and `design/vr-menu-handoff/game` rebuilt from `132a40a`.
 
 **Verification (2026-12-02).**
 - Content `npm test` passes (render events carry no `appearanceColor` for Flow and every Boxing variant; invalid palettes are still rejected).
