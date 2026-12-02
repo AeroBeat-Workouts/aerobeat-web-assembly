@@ -788,7 +788,7 @@ export const frutigerAero = {
   version: 2,
   id: 'frutiger-aero',
   name: 'Frutiger aero',
-  themeVersion: '0.4.0',
+  themeVersion: '0.4.1',
   palette: { cobalt: C.cobalt, lagoon: C.lagoon, meadow: C.meadow, cloud: C.cloud, ink: C.ink, accent: C.sun },
   typeface: 'Selawik',
   // The comp labels its horizon row 520, but its pitch formula has the opposite sign to the

@@ -1,5 +1,5 @@
 {
  "width": 1280,
  "height": 720,
- "source": "flat view, bearing -45, 8 deg down, fov 70, menu hidden (shots/look.mjs)"
+ "source": "home, flat 1600x900 (16:9), motion frozen, scaled to 1280x720 (shots/preview.mjs)"
 }

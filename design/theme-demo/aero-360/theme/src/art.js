@@ -1,7 +1,7 @@
 // Content drawings (canvas 2D) for the frosted-glass panels. Every canvas is exactly its panel's
 // design size (drawn at 2x); its transparent parts show the glass (FS_PANEL), so a panel's content
-// is only cover art, icons, text and small chips. Type is Selawik, white and bold, with a soft
-// shadow, on the light Aero glass. Contrast comes from the type itself and a denser frost patch
+// is only cover art, icons, text and small chips. Type is Selawik, white and bold (no text shadow,
+// Derrick's review of 0.4.0), on the light Aero glass. Contrast comes from the type itself and a denser frost patch
 // behind each line (FROST, a soft-edged blue wash only there), not from a dark panel
 // (WCAG-checked by tools/contrast.mjs; see README "Text contrast").
 //
@@ -20,7 +20,6 @@ export const PANEL = {
   action: { w: 380, h: 184 },        // Library, More, Back bars and the Play gel (>= 170 px tall: the hit-size rule)
 };
 const INK_ON_WHITE = '#0A4FB8';      // chip and icon ink on white (8:1 on white)
-const SHADOW = 'rgba(0,24,84,0.75)'; // the soft blue text shadow; the probe ignores it
 /** The denser frost behind each text line: an Aero-blue wash with soft edges (alpha at its core). */
 const FROST = { color: [3, 50, 150], alpha: 0.88, pad: 16, feather: 13 };
 
@@ -80,7 +79,7 @@ function painter(g, texts, showText) {
      * One line of text. align left|center|right; y is the baseline. Returns its width.
      * colour is opaque (no alpha), so the glyph colour on screen is exactly this colour.
      */
-    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, shadow = true, label = s, frost = true } = {}) {
+    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, label = s, frost = true } = {}) {
       font(g, size, weight);
       const t = fit(g, s, max), m = g.measureText(t), w = m.width;
       const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
@@ -91,7 +90,6 @@ function painter(g, texts, showText) {
       if (!showText) return w;
       g.save();
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
-      if (shadow) { g.shadowColor = SHADOW; g.shadowBlur = 6; g.shadowOffsetY = 1.5; }
       g.fillText(t, left, y);
       g.restore();
       return w;
@@ -140,7 +138,7 @@ function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
   // a soft dark halo round the pill so it reads on light glass
   g.save(); g.shadowColor = 'rgba(0,24,84,0.8)'; g.shadowBlur = 10;
   rr(g, left, y, w, h, h / 2); g.fillStyle = gold ? C.sun : '#FFFFFF'; g.fill(); g.restore();
-  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', shadow: false, frost: false });
+  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', frost: false });
   return w;
 }
 
@@ -151,6 +149,11 @@ function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
  */
 export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = null }) {
   const { w: W, h: H } = PANEL.info;
+  // No "Keep holding" on the panel (Derrick, review of 0.4.0): the hold ring already shows the
+  // progress. The runtime still swaps to its cue content mid-hold (lines: "Keep holding", count), so
+  // that content is drawn exactly as the hero's home content ("Today's playlist", count): the panel
+  // does not change while it is held.
+  if (cue >= 0 && lines[cue] === 'Keep holding') { lines = ["Today's playlist", ...lines.filter((_, i) => i !== cue)]; cue = -1; }
   return panelCanvas(W, H, (p) => {
     const lineAt = (s, x, y, i, align) => (i === cue
       ? chip(p, s, x, y - 26, { size: 22, align, gold: true })

@@ -13,7 +13,7 @@ export const ICON_STYLE = {
   tileTop: '#5FB8FF', tileBottom: '#1764D8',   // glossy Aero blue tile
   accentTop: '#3FD0FF', accentBottom: '#0A4FD0', // Play: a brighter cobalt-to-aqua gel tile
   lens: 'rgba(255,255,255,0.22)', lensRim: 'rgba(255,255,255,0.65)',
-  glyph: '#FFFFFF', label: '#FFFFFF', labelShadow: 'rgba(0,28,96,0.55)',
+  glyph: '#FFFFFF', label: '#FFFFFF',
   font: 'Selawik',
 };
 
@@ -49,7 +49,7 @@ export function drawGlyph(g, kind, cx, cy, u, ink = '#FFFFFF') {
  * @param {number} o.x           centre x of the tile (canvas px)
  * @param {number} o.y           top of the tile (canvas px)
  * @param {number} o.size        tile side (canvas px); the lens is 66% of it, the glyph 30%
- * @param {string} [o.label]     text centred below the tile (omit for none)
+ * @param {string} [o.label]     text centred below the tile (omit for none; bold white, no shadow)
  * @param {number} [o.labelSize] label font size (default 26% of size, at least 20)
  * @param {boolean} [o.accent]   the primary action (Play): the brighter gel tile
  * @param {object} [o.style]     overrides of ICON_STYLE
@@ -81,7 +81,6 @@ export function aeroIconButton(g, { kind, x, y, size, label, labelSize, accent =
     const ls = labelSize ?? Math.max(20, Math.round(size * 0.26)), by = y + size + ls * 1.15;
     g.save();
     g.font = `700 ${ls}px ${S.font}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = S.label;
-    g.shadowColor = S.labelShadow; g.shadowBlur = 6; g.shadowOffsetY = 1.5;
     g.fillText(label, x, by);
     g.restore();
     lab = { text: label, x, y: by, size: ls };
