@@ -4,9 +4,11 @@
 
 Public links: [Menu layouts review](https://www.aerobeat-workouts.com/review/menu-layouts/) · [Screenshot gallery](https://www.aerobeat-workouts.com/review/menu-layouts/shots/). These update when this folder is published. It works flat (mouse, touch, keyboard as pointers) and in VR with Enter VR. Grey dashed pills labelled **Mock · …** stand in for things an API or the athlete would do, such as "approved on phone" or "finish playlist".
 
+Revision 5 uses bundle `index-Bm4Abnjg.js`. All 72 current-build states passed flat/IWER capture checks on Spark, including actual corner geometry, Back ink centering and overflow. Corner text renders after the glass so its shine cannot obscure letters. Exact publication and full public mouse E2E results are recorded in the owning plan; deployment alone is not a test pass. Historical revision 4 passed 643 local checks; its public suite was cancelled when revision 5 superseded it.
+
 ## The flow
 
-Revision 4 includes Derrick's 2026-12-02 review and 15:23 signup addendum. Home centres the daily playlist, without For You. Returning sign-in skips registration; new signup returns to Handle → Avatar → Birthday. My Music playlists open a preview before Play. Pause has taller rows, internal Up/Down scrolling and separate audio controls. These remain mockup decisions, not a production release or accepted production kit contract.
+Revision 5 adds ordinary Aqua glass pill/panel corner buttons to Derrick's 2026-12-02 review and 15:23 signup addendum. Back, Play, Next, Home and Play again keep their positions and prominence, with icons, labels and white contrast; no bottom-corner bubbles or domes. Corner buttons are 320 or 340 wide and 120 high. Home centres the daily playlist, without For You. Returning sign-in skips registration; new signup returns to Handle → Avatar → Birthday. My Music playlists open a preview before Play. Pause has taller rows, internal Up/Down scrolling and separate audio controls. These remain mockup decisions, not a production release or accepted production kit contract.
 
 1. **Welcome and setup.** A progress bar, then **"Welcome To AeroBeat"** (or **"Welcome Back, <handle>"** for a remembered athlete) and "How are you working out today?": **Webcam** or **VR**.
    - Below them: **Sign In** when signed out, **Switch Account** when an athlete is remembered. The top-right guest chip reads **Guest Athlete** and is not a button; signed-in athletes use their chip to open Account. The chip is also inactive during sign-in. Back from sign-in returns to Welcome unless input was chosen and calibration completed.
@@ -25,7 +27,7 @@ Revision 4 includes Derrick's 2026-12-02 review and 15:23 signup addendum. Home 
    - Centre: the art, **Flow / Boxing**, **Use Theme** and **Options**, with a clear gap before the theme preview. The preview shows the actual playlist theme in colour when on, grey when off; the toggle is crowned for free athletes.
    - Options defaults to **Auto** difficulty based on athlete score. Premium can choose a fixed level **1–5**. Obstacles off, One-handed and Seated remain available. Preferences are remembered per athlete; changing an option redraws only affected controls.
    - Right: **Your progress** (last and best), friends' bests, and the community line.
-   - Back and Play stay on the left and right domes, as today.
+   - Back and Play keep their left and right positions as ordinary Aqua glass pill/panel buttons, with white contrast, icon and label.
 4. **Gameplay.** A stand-in highway (see "Mock-only stand-ins" below).
    - The panel sits lower left: playlist rows, the current song's timeline, 5 level dots, song score and combo top right.
    - Under it, one large **Pause workout** button. Every control lives on the pause panel, front and centre.

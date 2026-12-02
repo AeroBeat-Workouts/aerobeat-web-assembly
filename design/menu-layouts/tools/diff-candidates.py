@@ -1,4 +1,4 @@
-"""Compare round4 actual captures to preserved round3 candidates; not approved goldens."""
+"""Compare round5 actual captures to preserved round3 candidates; not approved goldens."""
 import json
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -21,12 +21,12 @@ for reference in sorted((root / 'reference').glob('*.jpg')):
     delta.point(lambda value: min(255, value * 4)).save(output)
     rows.append({'state': reference.stem, 'viewport': list(before.size), 'status': 'candidate',
                  'reference': str(reference.relative_to(shots)), 'referenceBuild': '6f285fe/round3',
-                 'actual': actual.name, 'actualBuild': ('round4/index-Bb6o7yWR.js' if actual.name.startswith('13-options-') else 'round4/index-BizlKV68.js'),
+                 'actual': actual.name, 'actualBuild': 'round5/index-Bm4Abnjg.js',
                  'diff': output.name, 'changedPixelsPercent': round(changed, 3),
                  'channelThreshold': 24, 'defaultTolerancePercent': 5,
                  'withinDefaultTolerance': changed <= 5})
-report = {'purpose': 'Review artifacts for intentionally changed round4 candidates, not a golden pass.',
-          'residuals': ['Approved round4 changes include white bubble mats/Back centering, signup/QR/day Birthday, Home/chip layout, preview gap, difficulty and pause/Music layout.',
+report = {'purpose': 'Review artifacts for the current round5 candidate against unapproved round3 references, not a golden pass.',
+          'residuals': ['Approved revisions include round5 white-backed corner pills replacing domes, plus retained round4 contrast, signup/QR/day Birthday, Home/chip, preview, difficulty and pause/Music changes.',
                         'Unmasked water animation and clouds can also contribute to full-frame differences.',
                         'No round4 golden has Derrick approval. Live bbox/overflow and real mouse tests are separate checks.'],
           'states': rows}

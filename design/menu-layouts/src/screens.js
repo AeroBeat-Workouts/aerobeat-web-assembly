@@ -29,7 +29,7 @@ export function heading(kit, x, y, text, sub, maxW = 1100) {
       if (sub) T(g, sub, W / 2, 84, { size: 21, weight: 400, align: 'center', max: W - 40 });
     } });
 }
-const backDome = (kit, nav, sub = null) => kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
+const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 
 // ---------------------------------------------------------------------------------------------
 // 1. Loading and setup
@@ -85,7 +85,7 @@ function setupWebcam({ kit, nav, params, state: st }) {
     // body in view: the T-pose starts on its own
     setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params.step === 'framing-ok') { st.torsoOnly = false; nav.go('tpose'); } }, 1600);
   }
-  parts.push(backDome(kit, nav));
+  parts.push(backCorner(kit, nav));
   return parts;
 }
 function setupVr({ kit, nav, menu }) {
@@ -152,7 +152,7 @@ function home({ kit, nav, state: st }) {
 }
 
 function search({ kit, nav }) {
-  return [heading(kit, 800, 300, 'Search', 'Coming later: find any song or playlist.'), backDome(kit, nav, 'Home')];
+  return [heading(kit, 800, 300, 'Search', 'Coming later: find any song or playlist.'), backCorner(kit, nav, 'Home')];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -227,9 +227,9 @@ function playlist({ kit, nav, state: st, params }) {
     T(g, 'This week', 28, H - 70, { size: 16, weight: 400, color: SOFT });
     wrapLines(g, p.community, W - 56, { size: 19 }).slice(0, 2).forEach((l, i) => T(g, l, 28, H - 42 + i * 24, { size: 19, max: W - 56 }));
   } }));
-  // Back and Play stay where they are today: Back on the left dome, Play on the right
-  parts.push(backDome(kit, nav, params.from === 'library' ? 'My Music' : 'Home'));
-  const play = kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
+  // Back and Play stay where they are today: Back is the left corner pill, Play the right one
+  parts.push(backCorner(kit, nav, params.from === 'library' ? 'My Music' : 'Home'));
+  const play = kit.add({ kind: 'pill', corner: true, x: 1300, y: 830, w: 340, h: 120, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
     locked: !p.free && !paid && PLAYLISTS[p.id] && p.id !== 'daily',
     onSelect: () => { gameplay.start(p, pref.mode); nav.go('play', { id: p.id }); } });
   parts.push(play);
@@ -264,7 +264,7 @@ function options({ kit, nav, state: st }) {
     parts.push(kit.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + k, onSelect: (it) => { o[k] = !o[k]; it.redraw(); },
       draw: (g, W, H) => { T(g, label, 34, H / 2 + 8, { size: 24, max: W - 160 }); toggle(g, W - 90, H / 2 - 15, o[k]); } })));
   parts.push(kit.add({ kind: 'pill', x: 800, y: 720, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => nav.back() }));
-  parts.push(backDome(kit, nav));
+  parts.push(backCorner(kit, nav));
   return parts;
 }
 

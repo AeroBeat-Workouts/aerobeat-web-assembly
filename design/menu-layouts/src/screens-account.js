@@ -9,7 +9,7 @@ import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } f
 import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 
-const backDome = (kit, nav, sub = null) => kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
+const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const val = (v) => (typeof v === 'function' ? v() : v);
 function qr(g, text, x, y, size) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -80,7 +80,7 @@ function settings({ kit, nav }) {
     parts.push(kit.add({ kind: 'bubble', x: 520 + col * 280, y: 330 + rowI * 270, w: 220, icon, label, name: 'settings-' + id,
       onSelect: () => nav.go(id === 'account' ? 'account' : 'settings-' + id) }));
   });
-  parts.push(backDome(kit, nav, 'Home'));
+  parts.push(backCorner(kit, nav, 'Home'));
   return parts;
 }
 /** Theme cards: the preview fills the top; the name has its own line at the bottom; the crown and
@@ -103,7 +103,7 @@ function themePicker({ kit, nav }) {
     img.onload = () => it.alive && it.redraw();
     parts.push(it);
   });
-  parts.push(backDome(kit, nav, 'Settings'));
+  parts.push(backCorner(kit, nav, 'Settings'));
   return parts;
 }
 /** The theme swap: in VR a fade to black; flat, a crossfade (the mockup has one theme, so it returns). */
@@ -122,7 +122,7 @@ function comfort({ kit, nav }) {
     row(kit, 800, 280, 620, { name: 'comfort-seated', label: 'Seated mode', sub: 'Notes stay within seated reach', on: () => c.seated, onSelect: flipRow(c, 'seated') }),
     row(kit, 800, 370, 620, { name: 'comfort-reduced', label: 'Reduced motion', sub: 'Still sea, shorter effects', on: () => c.reducedMotion, onSelect: flipRow(c, 'reducedMotion') }),
     row(kit, 800, 460, 620, { name: 'comfort-recenter', label: 'Recenter', sub: 'VR: face the menu again', value: 'Recenter ›', onSelect: () => {} }),
-    backDome(kit, nav, 'Settings')];
+    backCorner(kit, nav, 'Settings')];
 }
 function audio({ kit, nav }) {
   const a = state.audio;
@@ -132,13 +132,13 @@ function audio({ kit, nav }) {
   return [heading(kit, 800, 120, 'Audio'),
     kit.add({ kind: 'pill', x: 800, y: 300, w: 620, h: 70, name: 'audio-music', draw: bar('music'), onSelect: step('music') }),
     kit.add({ kind: 'pill', x: 800, y: 400, w: 620, h: 70, name: 'audio-sfx', draw: bar('sfx'), onSelect: step('sfx') }),
-    backDome(kit, nav, 'Settings')];
+    backCorner(kit, nav, 'Settings')];
 }
 function input({ kit, nav }) {
   return [heading(kit, 800, 120, 'Input', `Playing with ${state.input === 'vr' ? 'a VR headset' : 'a webcam'}`),
     row(kit, 800, 290, 620, { name: 'input-recalibrate', label: 'Recalibrate', sub: 'Hold a T-pose again', value: 'Start ›', onSelect: () => nav.go('tpose', { then: 'settings-input' }) }),
     row(kit, 800, 380, 620, { name: 'input-setup', label: 'Camera or VR setup', sub: 'Switch input or reframe the camera', value: 'Open ›', onSelect: () => nav.go('setup') }),
-    backDome(kit, nav, 'Settings')];
+    backCorner(kit, nav, 'Settings')];
 }
 const devFlags = { fps: false, research: false };
 function dev({ kit, nav }) {
@@ -147,7 +147,7 @@ function dev({ kit, nav }) {
     row(kit, 800, 370, 620, { name: 'dev-tier', label: 'Pretend tier', value: () => state.account,
       onSelect: (it) => { state.account = { guest: 'free', free: 'premium', premium: 'guest' }[state.account]; state.chrome.rebuild(); it.redraw(); } }),
     row(kit, 800, 460, 620, { name: 'dev-research', label: 'Research items in Library', on: () => devFlags.research, onSelect: flipRow(devFlags, 'research') }),
-    backDome(kit, nav, 'Settings')];
+    backCorner(kit, nav, 'Settings')];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ function account({ kit, nav }) {
       kit.add({ kind: 'panel', x: 800, y: 470, w: 640, h: 110, depth: 1.8, draw: (g, W) => {
         T(g, 'Signing in keeps your athlete score, streak and', W / 2, 46, { size: 19, weight: 400, align: 'center', max: W - 40 });
         T(g, 'progress, and lets you add friends.', W / 2, 74, { size: 19, weight: 400, align: 'center', max: W - 40 }); } }),
-      backDome(kit, nav, 'Home')];
+      backCorner(kit, nav, 'Home')];
   }
   const paid = isPaid();
   return [heading(kit, 800, 110, 'Account'),
@@ -189,7 +189,7 @@ function account({ kit, nav }) {
       } else { crown(g, W - 270, 76, 12); T(g, 'Premium trends', W - 240, 83, { size: 18, max: 190 }); }
     } }),
     row(kit, 1000, 800, 360, { name: 'account-birthday', label: 'Birthday', value: 'Edit ›', onSelect: () => nav.go('age', { edit: true }) }),
-    backDome(kit, nav, 'Home')];
+    backCorner(kit, nav, 'Home')];
 }
 function privacy({ kit, nav }) {
   const p = state.privacy, teen = state.age === 'teen';
@@ -203,7 +203,7 @@ function privacy({ kit, nav }) {
     { name: 'privacy-' + k, label, sub, on: lock ? false : () => p[k], lockLabel: lock ? '18+' : null, onSelect: lock ? () => {} : flipRow(p, k) })));
   // the teen/adult mock changes which rows are locked: a layout change, so the screen re-renders
   parts.push(mockPill(kit, 1300, 860, teen ? 'adult account' : 'teen account', () => { state.age = teen ? 'adult' : 'teen'; nav.refresh(); }));
-  parts.push(backDome(kit, nav, 'Account'));
+  parts.push(backCorner(kit, nav, 'Account'));
   return parts;
 }
 function notifications({ kit, nav, params }) {
@@ -231,7 +231,7 @@ function notifications({ kit, nav, params }) {
     } }));
     parts.push(mockPill(kit, 1040, 580, 'code accepted', () => { n.sms = true; nav.go('notifications', {}); }));
   }
-  parts.push(backDome(kit, nav, 'Account'));
+  parts.push(backCorner(kit, nav, 'Account'));
   return parts;
 }
 
@@ -254,7 +254,7 @@ function signin({ kit, nav, menu, params }) {
     hosted = kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: hostedLabel(), name: 'signin-flat', onSelect: complete });
     return [heading(kit, 800, 150, 'Sign in', 'Mock hosted login return. No popup is opened.'), hosted,
       kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }), path,
-      backDome(kit, nav)];
+      backCorner(kit, nav)];
   }
   const code = 'K7QM';
   const parts = [heading(kit, 800, 110, 'Sign in')];
@@ -275,7 +275,7 @@ function signin({ kit, nav, menu, params }) {
   if (status === 'expired') parts.push(kit.add({ kind: 'pill', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code', name: 'signin-new-code', onSelect: () => again({ status: 'waiting' }) }));
   parts.push(path, mockPill(kit, 1180, 860, 'approved on phone', complete));
   parts.push(mockPill(kit, 1180, 800, 'code expires', () => again({ status: 'expired' })));
-  parts.push(backDome(kit, nav));
+  parts.push(backCorner(kit, nav));
   return parts;
 }
 function leaveVr({ kit, nav, params, menu }) {
@@ -307,7 +307,7 @@ function age({ kit, nav, params }) {
   if (params.result === 'under13') {
     return [heading(kit, 800, 260, 'AeroBeat accounts are for 13 and over', 'You can keep playing as a guest.'),
       kit.add({ kind: 'pill', x: 800, y: 460, w: 380, h: 70, accent: true, label: 'Keep playing as a guest', name: 'age-guest', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
-      backDome(kit, nav)];
+      backCorner(kit, nav)];
   }
   const parts = [];
   if (params.confirm) {
@@ -346,7 +346,7 @@ function age({ kit, nav, params }) {
       kit.add({ kind: 'pill', x: 940, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
       kit.add({ kind: 'pill', x: 800, y: 690, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
   }
-  parts.push(backDome(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
+  parts.push(backCorner(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
   return parts;
 }
 // New account, step 1: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
@@ -393,7 +393,7 @@ function handle({ kit, nav, params, menu }) {
   }
   parts.push(save);
   parts.push(mockPill(kit, 1250, 860, 'refused name', () => setName('rude_word', { err: REFUSED })));
-  parts.push(backDome(kit, nav, 'Keep playing as a guest'));
+  parts.push(backCorner(kit, nav, 'Keep playing as a guest'));
   return parts;
 }
 
@@ -445,7 +445,7 @@ function avatar({ kit, nav, params }) {
   });
   parts.push(kit.add({ kind: 'pill', x: 800, y: 730, w: 300, h: 70, accent: true, label: 'Continue', name: 'avatar-continue', onSelect: () => {
     state.avatar = params.avatar; state.chrome.rebuild(); nav.go('age', { from: params.from, fromParams: params.fromParams });
-  } }), backDome(kit, nav, 'Keep playing as a guest'));
+  } }), backCorner(kit, nav, 'Keep playing as a guest'));
   return parts;
 }
 
@@ -480,7 +480,7 @@ function upgrade({ kit, nav, menu, params }) {
       onSelect: () => nav.go('leave-vr', { why: 'pay with Stripe', from: 'upgrade', fromParams: { vr: true } }) }));
     parts.push(kit.add({ kind: 'pill', x: 980, y: 470, w: 340, h: 76, icon: 'phone', label: 'Send me a link', name: 'pay-send-link', onSelect: () => nav.go('upgrade', { vr: true, link: true }) }));
   }
-  parts.push(backDome(kit, nav, 'Home'));
+  parts.push(backCorner(kit, nav, 'Home'));
   return parts;
 }
 function upgradeDone({ kit, nav }) {
@@ -492,7 +492,7 @@ function manage({ kit, nav }) {
   return [heading(kit, 800, 200, 'Manage subscription', 'Opens the Stripe customer portal (in the browser; in VR, Open in browser).'),
     kit.add({ kind: 'pill', x: 800, y: 380, w: 360, h: 70, icon: 'browser', label: 'Open portal', name: 'manage-portal',
       onSelect: () => nav.go('leave-vr', { why: 'manage your subscription', from: 'manage', fromParams: {} }) }),
-    backDome(kit, nav, 'Account')];
+    backCorner(kit, nav, 'Account')];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -522,7 +522,7 @@ function activityRow(kit, x, y, w, f, name) {
 function friends({ kit, nav, params }) {
   const sec = params.sec ?? 'activity';
   if (!signedIn()) return [heading(kit, 800, 260, 'Friends', 'Sign in to add friends.'),
-    kit.add({ kind: 'pill', x: 800, y: 420, w: 320, h: 70, accent: true, label: 'Sign in', name: 'friends-signin', onSelect: () => nav.go('signin', { from: 'friends' }) }), backDome(kit, nav, 'Home')];
+    kit.add({ kind: 'pill', x: 800, y: 420, w: 320, h: 70, accent: true, label: 'Sign in', name: 'friends-signin', onSelect: () => nav.go('signin', { from: 'friends' }) }), backCorner(kit, nav, 'Home')];
   const parts = [heading(kit, 800, 80, 'Friends')];
   SECTIONS.forEach(([id, label], i) => parts.push(kit.add({ kind: 'pill', x: 260, y: 170 + i * 74, w: 260, h: 58, label, size: 20, accent: id === sec, name: 'friends-' + id,
     onSelect: () => nav.go('friends', { sec: id }) })));
@@ -596,14 +596,14 @@ function friends({ kit, nav, params }) {
       wrapLines(g, 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', W - 72, { size: 18 }).slice(0, 3)
         .forEach((l, i) => T(g, l, 36, 140 + i * 26, { size: 18, weight: 400, max: W - 72 })); }));
   }
-  parts.push(backDome(kit, nav, 'Account'));
+  parts.push(backCorner(kit, nav, 'Account'));
   return parts;
 }
 function report({ kit, nav, params }) {
   const done = () => nav.go('friends', { sec: 'list' });
   return [heading(kit, 800, 150, `Report ${params.handle}`, 'Why are you reporting them?'),
     ...['Offensive handle', 'Harassment', 'Cheating'].map((r, i) => kit.add({ kind: 'pill', x: 800, y: 300 + i * 90, w: 420, h: 66, label: r, name: 'report-' + i, onSelect: done })),
-    backDome(kit, nav, 'Friends')];
+    backCorner(kit, nav, 'Friends')];
 }
 function invite({ kit, nav }) {
   return [heading(kit, 800, 110, 'Invite a friend'),
@@ -613,7 +613,7 @@ function invite({ kit, nav }) {
       T(g, 'aerobeat-workouts.com/f/K7QM2P', 40, 220, { size: 20, max: tw });
       T(g, 'They get 30 days of Premium;', 40, 280, { size: 18, weight: 400, max: tw }); T(g, 'you get a free month when they join.', 40, 306, { size: 18, weight: 400, max: tw });
       qr(g, 'https://aerobeat-workouts.com/f/K7QM2P', W - 320, 50, 280); } }),
-    backDome(kit, nav, 'Friends')];
+    backCorner(kit, nav, 'Friends')];
 }
 
 const to = (id, params = {}) => () => [id, params];

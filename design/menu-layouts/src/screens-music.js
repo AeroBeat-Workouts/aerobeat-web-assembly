@@ -4,7 +4,7 @@
 //
 // Tiers: Premium gets every tab. A signed-in free athlete gets the Library too, but it opens on
 // "Shared with me" (playlists friends shared, playable on a free account) and the other three tabs
-// carry the Premium crown. A guest sees the Library dome crowned on home and a sign-in prompt here.
+// carry the Premium crown. A guest sees the Library bubble crowned on home and a sign-in prompt here.
 //
 // Adding a song is a flat-screen action: "Choose file / Paste link" opens a small DOM form (file
 // picker, YouTube link, title, artist and the required rights box). In VR the tab says "Add songs
@@ -15,7 +15,7 @@ import { heading } from './screens.js';
 import { keyboard } from './screens-account.js';
 import { gameplay } from './gameplay.js';
 
-const backDome = (kit, nav, sub = null) => kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
+const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const TABS = [['songs', 'Songs'], ['add', 'Add song'], ['playlists', 'My playlists'], ['shared', 'Shared with me']];
 const X = 960, W = 900;                 // the content column, right of the tabs
 const PER = 5;                          // songs per page
@@ -32,7 +32,7 @@ function library({ kit, nav, params, menu }) {
   closeAddForm();
   if (!signedIn()) return [heading(kit, 800, 260, 'My Music', 'Sign in to play playlists friends share with you.'),
     kit.add({ kind: 'pill', x: 800, y: 420, w: 320, h: 70, accent: true, label: 'Sign in', name: 'music-signin', onSelect: () => nav.go('signin', { from: 'library' }) }),
-    backDome(kit, nav, 'Home')];
+    backCorner(kit, nav, 'Home')];
   const paid = isPaid();
   // free athletes open on Shared with me; the other tabs are Premium
   const tab = paid ? (params.tab ?? 'songs') : 'shared';
@@ -47,7 +47,7 @@ function library({ kit, nav, params, menu }) {
   else if (tab === 'add') parts.push(...addTab({ kit, nav, params, menu, top }));
   else if (tab === 'playlists') parts.push(...playlistsTab({ kit, nav, params, top }));
   else parts.push(...sharedTab({ kit, nav, top, paid }));
-  parts.push(backDome(kit, nav, 'Home'));
+  parts.push(backCorner(kit, nav, 'Home'));
   return parts;
 }
 
@@ -99,7 +99,7 @@ function copyright({ kit, nav }) {
       hairline(g, 36, 186, Wd - 72);
       T(g, 'Think it was a mistake? aerobeat-workouts.com/help/copyright', 40, 226, { size: 18, max: Wd - 80 });
     } }),
-    backDome(kit, nav, 'My Music')];
+    backCorner(kit, nav, 'My Music')];
 }
 
 // ---- Add song: a DOM form on flat screens, "Add songs from a browser" in VR ------------------------
@@ -233,7 +233,7 @@ function share({ kit, nav, params }) {
       T(g, `Friend · played ${f.last}`, 28, H / 2 + 20, { size: 14, weight: 400, color: SOFT, max: Wd - 130 });
     } })));
   parts.push(kit.add({ kind: 'pill', x: 800, y: 730, w: 260, h: 62, accent: true, label: 'Done', name: 'share-done', onSelect: () => nav.back() }));
-  parts.push(backDome(kit, nav, 'My playlists'));
+  parts.push(backCorner(kit, nav, 'My playlists'));
   return parts;
 }
 /** New playlist: the title from the world-space keyboard (flat) or the Quest keyboard (VR). */
@@ -254,7 +254,7 @@ function newPlaylist({ kit, nav, params, menu }) {
   parts.push(field);
   if (vr) parts.push(kit.add({ kind: 'pill', x: 800, y: 420, w: 420, h: 66, label: 'Type with Quest keyboard', size: 20, name: 'music-new-system-keyboard', onSelect: () => setName('Weekend Warm-up') }));
   else parts.push(...keyboard(kit, { x: 800, y: 420, onKey: (k) => setName(k === 'back' ? params.name.slice(0, -1) : params.name + (k === '_' ? ' ' : k)) }));
-  parts.push(create, backDome(kit, nav, 'My playlists'));
+  parts.push(create, backCorner(kit, nav, 'My playlists'));
   return parts;
 }
 

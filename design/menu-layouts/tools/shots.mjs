@@ -141,6 +141,23 @@ async function show(page, [, screen, params, patch, js]) {
     throw new Error('Capture sign-in path mismatch');
 }
 
+async function checkCornerGeometry(page, label) {
+  const bad = await page.evaluate(() => [...window.__ml.kit.items]
+    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || ['back', 'play', 'results-home', 'play-again'].includes(i.key)))
+    .flatMap((i) => {
+      const children = (i.inner?.children ?? []).map((c) => c.name);
+      const plates = i.plate?.render?.meshInstances ?? [];
+      const slabs = (i.inner?.children ?? []).find((c) => c.name === 'slab')?.render?.meshInstances ?? [];
+      const plateAboveGlass = plates.length > 0 && slabs.length > 0 && plates.every((p) =>
+        p.material?.depthTest === false && p.material?.depthWrite === false && Number.isFinite(p.drawOrder)
+        && slabs.every((s) => Number.isFinite(s.drawOrder) && p.drawOrder > s.drawOrder));
+      const layers = { plate: plates.map((p) => ({ order: p.drawOrder, depthTest: p.material?.depthTest, depthWrite: p.material?.depthWrite })), slab: slabs.map((s) => s.drawOrder) };
+      return i.kind === 'pill' && i.corner === true && i.h === 120 && !i.domeFloor && plateAboveGlass
+        && children.includes('slab') && !children.some((n) => ['ball', 'dome', 'ring'].includes(n))
+        ? [] : [{ part: i.key, kind: i.kind, corner: i.corner, height: i.h, children, domeFloor: Boolean(i.domeFloor), layers }];
+    }));
+  if (bad.length) errors.push(`Corner pill geometry on ${label}: ${JSON.stringify(bad)}`);
+}
 async function checkBackBounds(page, label) {
   const bad = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
@@ -166,12 +183,14 @@ await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quater
 for (const s of SHOTS) {
   const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
+  await checkCornerGeometry(flat, `${s[0]} flat`);
   await checkBackBounds(flat, `${s[0]} flat`);
   // text-overflow check (kit.js T): every label on this screen fits its part
   const over = await flat.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
   if (over.length) errors.push(`text overflow on ${s[0]}: ${JSON.stringify(over.slice(0, 6))}`);
   const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
   await show(vr, s);
+  await checkCornerGeometry(vr, `${s[0]} VR`);
   await checkBackBounds(vr, `${s[0]} VR`);
   const vrOver = await vr.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
   if (vrOver.length) errors.push(`text overflow on ${s[0]} VR: ${JSON.stringify(vrOver.slice(0, 6))}`);

@@ -377,8 +377,8 @@ function buildResults({ kit, nav, params }) {
     T(g, 'This week', 30, 428, { size: 15, weight: 400, color: SOFT });
     T(g, p.community, 30, 456, { size: 18, max: W - 60 });
   } }));
-  parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Home', icon: 'back', name: 'results-home', onSelect: () => { run.world.root.enabled = false; nav.home(); } }));
-  parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play again', icon: 'play', accent: true, name: 'play-again', onSelect: () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); } }));
+  parts.push(kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Home', icon: 'back', name: 'results-home', onSelect: () => { run.world.root.enabled = false; nav.home(); } }));
+  parts.push(kit.add({ kind: 'pill', corner: true, x: 1300, y: 830, w: 340, h: 120, label: 'Play again', icon: 'play', accent: true, name: 'play-again', onSelect: () => { gameplay.start(p, run.mode); nav.go('play', {}, {}); } }));
   return parts;
 }
 

@@ -81,6 +81,21 @@ async function checkText() {
     return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
   });
   ok(bad.length === 0, `text fits on ${s}${bad.length ? ': ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+  const badCorners = await page.evaluate(() => [...window.__ml.kit.items]
+    .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || ['back', 'play', 'results-home', 'play-again'].includes(i.key)))
+    .flatMap((i) => {
+      const children = (i.inner?.children ?? []).map((c) => c.name);
+      const plates = i.plate?.render?.meshInstances ?? [];
+      const slabs = (i.inner?.children ?? []).find((c) => c.name === 'slab')?.render?.meshInstances ?? [];
+      const plateAboveGlass = plates.length > 0 && slabs.length > 0 && plates.every((p) =>
+        p.material?.depthTest === false && p.material?.depthWrite === false && Number.isFinite(p.drawOrder)
+        && slabs.every((s) => Number.isFinite(s.drawOrder) && p.drawOrder > s.drawOrder));
+      const layers = { plate: plates.map((p) => ({ order: p.drawOrder, depthTest: p.material?.depthTest, depthWrite: p.material?.depthWrite })), slab: slabs.map((s) => s.drawOrder) };
+      return i.kind === 'pill' && i.corner === true && i.h === 120 && !i.domeFloor && plateAboveGlass
+        && children.includes('slab') && !children.some((n) => ['ball', 'dome', 'ring'].includes(n))
+        ? [] : [{ part: i.key, kind: i.kind, corner: i.corner, height: i.h, children, domeFloor: Boolean(i.domeFloor), layers }];
+    }));
+  ok(badCorners.length === 0, `corner targets are 120px pills with slab geometry, not bubbles, on ${s}: ${JSON.stringify(badCorners)}`);
   const back = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
     const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];

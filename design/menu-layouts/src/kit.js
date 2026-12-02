@@ -211,8 +211,8 @@ export function createKit(menu, pc) {
   /**
    * One part of a screen.
    * @param {object} o
-   * @param {'panel'|'pill'|'bubble'|'dome'|'ring'|'plate'} o.kind panel: glass slab round a mat (no input unless onSelect);
-   *   pill: a rounded glass button; bubble: a glass sphere with a disc; dome: a half-sunk glass dome (Back/Play);
+   * @param {'panel'|'pill'|'bubble'|'ring'|'plate'} o.kind panel: glass slab round a mat (no input unless onSelect);
+   *   pill: a rounded glass button (corner: prominent Back/Play); bubble: a glass sphere with a disc;
    *   ring: the hero's glass ring round a disc; plate: a flat mat only.
    * @param {number} o.x @param {number} o.y centre on the design frame (px)
    * @param {number} o.w @param {number} o.h size (px); a bubble uses w as its diameter
@@ -220,6 +220,7 @@ export function createKit(menu, pc) {
    * @param {string} [o.label] @param {string} [o.sub] @param {string} [o.icon]
    * @param {() => void} [o.onSelect] makes it a target
    * @param {boolean} [o.locked] Premium: shows a crown; completed click/hold shows "Part of AeroBeat Premium" + Upgrade
+   * @param {boolean} [o.corner] prominent white Aqua pill action (use kind: 'pill', w: 320, h: 120)
    * @param {boolean} [o.accent] sunlit (the one accent on a screen)
    * @param {number} [o.depth] metres from the eye (default 1.75)
    * @param {string} [o.name] stable target name (probes)
@@ -237,12 +238,14 @@ export function createKit(menu, pc) {
     const w = o.w, h = o.h ?? o.w;
     it.canvasSize = [w, h];
     // content plate
-    const plateW = o.kind === 'bubble' ? w * 0.86 : o.kind === 'ring' ? w * 0.7 : o.kind === 'dome' ? w * 0.9 : w;
-    const plateH = o.kind === 'bubble' ? w * 0.86 : o.kind === 'ring' ? w * 0.7 : o.kind === 'dome' ? h * 0.9 : h;
+    const plateW = o.kind === 'bubble' ? w * 0.86 : o.kind === 'ring' ? w * 0.7 : w;
+    const plateH = o.kind === 'bubble' ? w * 0.86 : o.kind === 'ring' ? w * 0.7 : h;
     it.plateSize = [plateW, plateH];
     const plate = new pc.Entity('plate'); inner.addChild(plate);
     it.plateMat = texMat(null); it.mats.push(it.plateMat);
-    ctx.addRender(plate, ctx.quad, it.plateMat, order);
+    // Protect corner icon/type from shell glare without moving its projection plane.
+    if (o.corner) { it.plateMat.depthTest = false; it.plateMat.depthWrite = false; it.plateMat.update(); }
+    ctx.addRender(plate, ctx.quad, it.plateMat, o.corner ? order + 2 : order);
     plate.setLocalScale(plateW, plateH, 1);
     it.plate = plate;
     // glass
@@ -259,17 +262,6 @@ export function createKit(menu, pc) {
       const ball = new pc.Entity('ball'); inner.addChild(ball);
       ctx.addRender(ball, SPHERE, gm, order + 1); ball.setLocalScale(w / 2, w / 2, w / 2);
       plate.setLocalPosition(0, 0, w * 0.05);
-    } else if (o.kind === 'dome') {
-      // a dome: the upper half of a glass sphere standing on its base line (y + h/2)
-      const R = w / 2, gm = glass(0.2, 2); it.glassMats.push(gm); it.mats.push(gm);
-      const ball = new pc.Entity('dome'); inner.addChild(ball);
-      ctx.addRender(ball, SPHERE, gm, order + 1); ball.setLocalScale(R, R, R); ball.setLocalPosition(0, -h / 2, 0);
-      it.domeFloor = true;
-      const plateZ = R * 0.25;
-      // Back's forward text plane must stay on the dome's projected centre ray.
-      // Otherwise the left-hand button's text projects farther left than its root.
-      const plateX = o.label === 'Back' ? (800 - o.x) * px / depth * plateZ : 0;
-      plate.setLocalPosition(plateX, -h / 2 + plateH / 2 + 6, plateZ);
     } else if (o.kind === 'ring') {
       const R = w / 2, tube = w * 0.068, gm = glass(0.45, 0, { uTube: tube });
       it.glassMats.push(gm); it.mats.push(gm);
@@ -339,36 +331,28 @@ export function createKit(menu, pc) {
       if (it.locked) crownBadge(g, w * 0.78, w * 0.2, w * 0.12);
       return;
     }
-    if (k === 'dome') {
-      // White Aqua contrast mat INSIDE the glass dome, on the same content texture
-      // as both icon and type. Follow the dome silhouette, not a separate cue pill.
-      g.beginPath(); g.ellipse(w / 2, h - 4, w / 2 - 4, h - 8, 0, Math.PI, Math.PI * 2); g.closePath();
-      g.fillStyle = C.cloud; g.fill(); g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.stroke();
-      if (it.draw) it.draw(g, w, h, it);
-      else {
-        // Keep the label itself on the centre axis, with its icon beside it.
-        const size = Math.round(Math.min(44, h * 0.28));
-        g.font = `700 ${size}px ${FONT}`;
-        const tw = g.measureText(it.label ?? '').width;
-        const subSize = Math.round(size * 0.58);
-        const cy = it.sub ? h / 2 - subSize * 0.65 : h / 2;
-        if (it.icon) glyph(g, it.icon, w / 2 - tw / 2 - size * 0.36 - 12, cy, size * 0.36);
-        const centered = (role) => it.label === 'Back' ? {
-          inkCenter: true, onBounds: (bounds) => it.textBounds.push({ role, ...bounds }),
-        } : {};
-        T(g, it.label ?? '', w / 2, cy + size * 0.36, { size, align: 'center', max: w - 32, ...centered('label') });
-        if (it.sub) T(g, it.sub, w / 2, cy + size * 0.36 + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: w - 32, ...centered('subtitle') });
-      }
-      if (it.locked) crownBadge(g, w * 0.82, h * 0.25, 20);
-      return;
-    }
     // panel, pill, plate: a rounded mat
     const r = k === 'pill' ? h / 2 : 26;
     if (!it.noMat) {
-      rr(g, 2, 2, w - 4, h - 4, r); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
+      rr(g, 2, 2, w - 4, h - 4, r); g.fillStyle = it.accent && !it.corner ? C.sun : C.cloud; g.fill();
       g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; rr(g, 2.5, 2.5, w - 5, h - 5, r); g.stroke();
     }
     if (it.draw) it.draw(g, w, h, it);
+    else if (k === 'pill' && it.corner) {
+      // Prominent corner action, using the same capsule glass/mat as other pills.
+      const size = it.size ?? Math.round(Math.min(40, h * 0.32));
+      const subSize = Math.round(size * 0.58);
+      const cy = it.sub ? h / 2 - subSize * 0.65 : h / 2;
+      g.font = `700 ${size}px ${FONT}`;
+      const tw = g.measureText(it.label ?? '').width;
+      if (it.icon) glyph(g, it.icon, w / 2 - tw / 2 - size * 0.36 - 12, cy, size * 0.36);
+      const centered = (role) => it.label === 'Back' ? {
+        inkCenter: true, onBounds: (bounds) => it.textBounds.push({ role, ...bounds }),
+      } : {};
+      T(g, it.label ?? '', w / 2, cy + size * 0.36, { size, align: 'center', max: w - 32, ...centered('label') });
+      if (it.sub) T(g, it.sub, w / 2, cy + size * 0.36 + subSize * 1.35,
+        { size: subSize, weight: 400, align: 'center', color: SOFT, max: w - 32, ...centered('subtitle') });
+    }
     else if (k === 'pill') {
       const size = it.size ?? Math.round(Math.min(26, h * 0.36));
       g.font = `700 ${size}px ${FONT}`;
@@ -469,7 +453,7 @@ export function createKit(menu, pc) {
   function textBounds() {
     const rows = [];
     for (const it of items) {
-      if (!it.alive || it.removing || it.hidden || it.show < 0.99 || it.want < 1) continue;
+      if (!it.corner || it.label !== 'Back' || !it.alive || it.removing || it.hidden || it.show < 0.99 || it.want < 1) continue;
       const [w, h] = it.plateSize;
       const bubble = ctx.camera.camera.worldToScreen(it.root.getPosition());
       const matrix = it.plate.getWorldTransform();
