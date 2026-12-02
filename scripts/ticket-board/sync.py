@@ -236,15 +236,34 @@ def ensure_labels(repo):
                  "--description", desc, "--force"], check=False)
 
 
-def existing_issues(repo):
+def existing_issues(repo, beads=()):
+    # Discovery errors must never turn into permission to create every issue again.
     p = run(["gh", "issue", "list", "-R", f"{ORG}/{repo}", "--label", "bead", "--state", "all",
-             "--limit", "2000", "--json", "number,id,title,body,state,labels,url"], check=False)
+             "--limit", "2000", "--json", "number,id,title,body,state,labels,url"])
     out = {}
-    if p.returncode == 0:
-        for iss in json.loads(p.stdout):
-            m = MARKER.search(iss.get("body") or "")
-            if m:
+    for iss in json.loads(p.stdout):
+        m = MARKER.search(iss.get("body") or "")
+        if m:
+            # Retain the oldest issue when duplicate markers are discovered.
+            if m.group(1) not in out or iss["number"] < out[m.group(1)]["number"]:
                 out[m.group(1)] = iss
+    for bead in beads:
+        ref = re.fullmatch(r"gh-" + re.escape(repo) + r"#([0-9]+)", bead.get("external_ref") or "")
+        if not ref:
+            continue
+        number = int(ref.group(1))
+        have = out.get(bead["id"])
+        if have and have["number"] == number:
+            continue
+        # GitHub lists can omit recently created issues even an hour later.
+        # The Bead backlink is canonical; read it directly, never recreate it.
+        iss = gh_api(f"repos/{ORG}/{repo}/issues/{number}")
+        marker = MARKER.search(iss.get("body") or "")
+        if not marker or marker.group(1) != bead["id"] or "pull_request" in iss:
+            raise RuntimeError(f"{bead['id']}: external_ref #{number} does not match issue marker")
+        iss["id"] = iss["node_id"]  # REST numeric id is not a Project node id.
+        iss["url"] = iss["html_url"]
+        out[bead["id"]] = iss
     return out
 
 
@@ -442,7 +461,7 @@ def sync_repo(repo, releases, proj, fields, items, totals):
             return
         by_id = {b["id"]: b for b in beads}
         todo = [b for b in beads if should_mirror(b, releases)]
-        have = existing_issues(repo) if todo or not DRY else {}
+        have = existing_issues(repo, beads) if todo or not DRY else {}
         # Keep already-mirrored Beads in sync even after they fall out of the window.
         todo += [by_id[i] for i in have if i in by_id and by_id[i] not in todo]
         if not todo:
