@@ -121,7 +121,7 @@ assert.throws(() => readBoxingRecipeIntent({ recipeId: boxingRecipeIds.balancedH
 // Normal between-run configuration must instead receive the entire newly selected
 // timeline so a stopped Boxing→Flow→Play or Flow→Boxing→Play is not truncated.
 {
-  const source = readFileSync(resolve(repoRoot, "aerobeat-web-assembly", "src", "index.js"), "utf8");
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const configuration = source.match(/configureGameplayFromContent\(futureOnly, purpose = this\.gameplayContentPurpose\(\),bindDesiredSetup=false\) \{(?<body>[\s\S]*?)\n  \}/u)?.groups?.body ?? "";
   // 0.0.86: this was a source-text regex asserting the OLD conditional filter
   // shape. Source-shape assertions are exactly how the hard-lock shipped three
