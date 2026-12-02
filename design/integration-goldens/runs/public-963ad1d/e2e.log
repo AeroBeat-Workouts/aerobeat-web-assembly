@@ -1,0 +1,138 @@
+target https://www.aerobeat-workouts.com/review/integration/; journeys: home, flat-play, flat-test, controls, library, advance, vr, webcam, settings-theme, touch, auth; out .tmp/integration-e2e/public-20261202-202230
+--- journey: home ---
+PASS home 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS home 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS home 2 home shows the playlist of the day (API daily, else Silver Songs) and the three catalog recommendations (Linkin Park, Mega Man, Game Grumps) :: {"names":["December Kickoff","Linkin Park","Mega Man","Game Grumps"],"sources":{"playlistOfTheDay":"api-daily","recommended":"beatsaver"}}
+PASS home 3 hero, three recommendations, Library and More on screen; Use camera button; no error note :: {"visible":["hero","rec-1","rec-2","rec-3","library","more"],"onScreen":["hero","rec-1","rec-2","rec-3","library","more"],"vr":"Enter VR","camera":"Use camera","note":""}
+PASS home 4 no page errors
+--- journey: flat-play ---
+PASS flat-play 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS flat-play 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS flat-play 2 mouse click on rec-1 opens its playlist preview :: {"id":"preview","index":1,"moving":false}
+PASS flat-play 3a gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS flat-play 3 Play imports "In The End - Linkin Park" (26a) from BeatSaver through the game and starts a Play session :: 7.4 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS flat-play 3a the run is the playlist's first map :: {"purpose":"play","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false}
+PASS flat-play 3c playlist start resolved the theme (guest, no playlist theme: default frutiger-aqua) :: {"resolved":{"themeId":"frutiger-aqua","source":"default","reason":"playlist: default theme; playlist has no theme"},"running":"frutiger-aqua"}
+PASS flat-play 3b the map is in the game's library and selected :: {"sources":[{"collectionId":"collection:ae570bd60271ef43ecfd44ccb4494c238365e6dbf390f0e8dc8b58e67bb1ebc9","songName":"In The End - Linkin Park","sourceId":"26A"}],"selected":"collection:ae570bd60271ef43ecfd44ccb4494c238365e6dbf390f0e8dc8b58e67bb1ebc9","has":true}
+PASS flat-play 4 Menu button: the run stops, the menu is back on results with this run :: {"screen":"results","hidden":false,"body":false,"mode":"menu","lastResult":{"purpose":"play","map":"26a","end":"stopped","hits":0,"misses":0},"session":"completed"}
+PASS flat-play 5 Back returns home :: {"id":"home","moving":false}
+PASS flat-play 5a rec-2 opens its preview :: {"id":"preview","index":2,"moving":false}
+PASS flat-play 5ba gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS flat-play 5b the first song bubble on the preview imports and plays that song :: 2.2 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"22111","song":"Epilogue","playlist":"Mega Man","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS flat-play 5c the song is from rec-2's playlist :: {"run":{"purpose":"play","map":"22111","song":"Epilogue","playlist":"Mega Man","xr":false},"playlist":"Mega Man"}
+PASS flat-play 6 Menu button: results for the bubble song :: {"screen":"results","hidden":false,"body":false,"mode":"menu","lastResult":{"purpose":"play","map":"22111","end":"stopped","hits":0,"misses":0},"session":"completed"}
+PASS flat-play 7 no page errors
+--- journey: flat-test ---
+PASS flat-test 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS flat-test 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS flat-test 2a mouse click on rec-1 opens its playlist preview :: {"id":"preview","index":1,"moving":false}
+PASS flat-test 2ba gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS flat-test 2b Play imports "In The End - Linkin Park" (26a) from BeatSaver through the game and starts a Play session :: 7.0 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS flat-test 3 Menu button: results :: {"screen":"results","hidden":false,"body":false,"mode":"menu","lastResult":{"purpose":"play","map":"26a","end":"stopped","hits":0,"misses":0},"session":"completed"}
+PASS flat-test 4a gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS flat-test 4 the Test bubble on results runs a Visual Test of the same song (playing) :: 3.4 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"visual_test","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"visual_test","state":"playing","note":"","error":null}
+PASS flat-test 4a the Test run is the same map :: {"purpose":"visual_test","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false}
+PASS flat-test 5 Menu button: results of the Test run :: {"screen":"results","hidden":false,"body":false,"mode":"menu","lastResult":{"purpose":"visual_test","map":"26a","end":"stopped","hits":0,"misses":0},"session":"completed"}
+PASS flat-test 6 no page errors
+--- journey: controls ---
+PASS controls 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS controls 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS controls 2a mouse click on rec-1 opens its playlist preview :: {"id":"preview","index":1,"moving":false}
+PASS controls 2ba gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS controls 2b Play imports "In The End - Linkin Park" (26a) from BeatSaver through the game and starts a Play session :: 6.5 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS controls 3 the game's own controls are hidden, the gameplay HUD stays :: {"menuButton":false,"drawer":false,"transport":false,"testPanel":false,"hud":true}
+PASS controls 3a the calibration HUD is visible above the menu world
+PASS controls 4 the integration Menu button still returns to results :: {"id":"results","moving":false}
+PASS controls 5 no page errors
+--- journey: library ---
+PASS library 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS library 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS library 2 Library opens :: {"id":"library","moving":false}
+PASS library 2a a fresh browser has no downloaded songs :: 0 songs
+PASS library 3a mouse click on rec-1 opens its playlist preview :: {"id":"preview","index":1,"moving":false}
+PASS library 3ba gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS library 3b Play imports "In The End - Linkin Park" (26a) from BeatSaver through the game and starts a Play session :: 7.2 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS library 3c Menu button: results :: {"screen":"results","hidden":false,"body":false,"mode":"menu","lastResult":{"purpose":"play","map":"26a","end":"stopped","hits":0,"misses":0},"session":"completed"}
+PASS library 4 Library opens again :: {"id":"library","moving":false}
+PASS library 4a Library lists the downloaded song, sign-in-only My Music and locked Premium entries :: {"songs":["In The End - Linkin Park"],"place":{"lines":["1 downloaded","Hold a song to play"],"items":[{"title":"In The End - Linkin Park","collectionId":true,"premium":false,"locked":null},{"title":"My Music","collectionId":false,"premium":false,"locked":true},{"title":"Archive","collectionId":false,"premium":true,"locked":true},{"title":"For You","collectionId":false,"premium":true,"locked":true}]},"bubbles":["bubble-1","bubble-2","bubble-3","bubble-4"],"expected":"In The End - Linkin Park"}
+PASS library 5a gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS library 5 selecting the downloaded song plays it :: 2.0 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"","song":"In The End - Linkin Park","playlist":"Library","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS library 5a the run comes from the library :: {"purpose":"play","map":"","song":"In The End - Linkin Park","playlist":"Library","xr":false}
+PASS library 6 Menu button returns to results :: {"id":"results","moving":false}
+PASS library 6aa gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS library 6a Test on a library song's results replays it from the library (Visual Test) :: 2.2 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"visual_test","map":"","song":"In The End - Linkin Park","playlist":"Library","xr":false},"purpose":"visual_test","state":"playing","note":"","error":null}
+PASS library 6b the Test run is the same library song :: {"purpose":"visual_test","map":"","song":"In The End - Linkin Park","playlist":"Library","xr":false}
+PASS library 6c Menu button returns to results :: {"id":"results","moving":false}
+PASS library 7 no page errors
+--- journey: advance ---
+PASS advance 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS advance 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS advance 2a gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS advance 2 a two-song run starts with 26a :: 5.6 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"visual_test","map":"26a","song":"In The End - Linkin Park","playlist":"Linkin Park","xr":false},"purpose":"visual_test","state":"playing","note":"","error":null}
+PASS advance 3 song 1 completes: song-end event names the next song :: [{"type":"aerobeat-integration-song-end","index":0,"map":"26a","result":{"map":{"id":"26a","name":"In The End - Linkin Park","songName":"In The End - Linkin Park","artist":"","mapper":"DownyCat","cover":"https://cfcdn.beatsaver.com/cebe617187673d38a07ad517dc55355d824997e4.jpg"},"end":"completed","score":0,"hits":0,"misses":0,"maxCombo":0},"next":"226e"}]
+PASS advance 4 song 2 imports and plays automatically (no menu in between) :: {"body":true,"back":true,"mode":"game","run":{"purpose":"visual_test","map":"226e","song":"Crawling","playlist":"Linkin Park","xr":false},"purpose":"visual_test","state":"playing","note":"","error":null}
+PASS advance 4a song 2's music is playing (audio clock advances) :: {"before":["playing",0.10666666666666735,"running"],"after":["playing",3.2106666666666666,"running",null]}
+PASS advance 5 after the last song: run-end event with both songs completed :: [{"type":"aerobeat-integration-song-end","index":0,"map":"26a","result":{"map":{"id":"26a","name":"In The End - Linkin Park","songName":"In The End - Linkin Park","artist":"","mapper":"DownyCat","cover":"https://cfcdn.beatsaver.com/cebe617187673d38a07ad517dc55355d824997e4.jpg"},"end":"completed","score":0,"hits":0,"misses":0,"maxCombo":0},"next":"226e"},{"type":"aerobeat-integration-song-end","index":1,"map":"226e","result":{"map":{"id":"226e","name":"Crawling - Linkin Park","songName":"Crawling","artist":"Linkin Park","mapper":"DownyCat","cover":"https://cfcdn.beatsaver.com/691b382b6ca6e69b9b908e41d439f9b7b9403fb6.jpg"},"end":"completed","score":0,"hits":0,"misses":0,"maxCombo":0},"next":null},{"type":"aerobeat-integration-run-end","end":"completed","songs":[{"map":"26a","end":"completed","score":0},{"map":"226e","end":"completed","score":0}],"playlist":"1301784"}]
+PASS advance 6 the menu returns on the playlist's results :: {"screen":{"id":"results"},"last":{"total":2,"songs":2}}
+PASS advance 7 no page errors
+--- journey: vr ---
+PASS vr 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS vr 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS vr 2 Enter VR on the menu: the menu presents (requestSession 1) :: {"requestSession":1,"ends":0,"label":"Exit VR"}
+PASS vr 3 controller ray on rec-1 + trigger hold opens its preview in VR :: {"hover":true,"screen":{"id":"preview","index":1,"moving":false}}
+PASS vr 4 Play (ray + trigger) in VR: ONE session, the menu hides, the game plays hosted in the menu's scene :: {"hoverPlay":true,"plays":1,"notes":[],"gameError":null,"menuActive":true,"hidden":true,"screen":"hidden","sameApp":true,"hosted":true,"mode":"game","run":{"map":"26a","xr":true},"requestSession":1,"ends":0}
+PASS vr 4a in-world "Loading song" while "In The End - Linkin Park" imports from BeatSaver :: {"hud":["Loading song","In The End - Linkin Park"],"afterMs":135}
+PASS vr 4b camera-free Play waits for a T-pose (in-world prompt) :: {"state":"calibrating","purpose":"play","presenting":true,"hud":["Get ready","Hold a T-pose: arms out to the sides"],"hosted":true}
+PASS vr 5 T-pose -> countdown -> playing with the in-world Score HUD :: {"countdown":["3"],"state":"playing","hud":["Score 0","Combo 0 x1"]}
+PASS vr 6 B pauses: the hosted pause panel offers "B / Y: menu" :: {"state":"paused_manual","purpose":"play","presenting":true,"hud":["Paused  Score 0","A / X: resume","Stick click: recalibrate","B / Y: menu"],"hosted":true}
+PASS vr 7 "menu" -> aerobeat-hosted-play-end {reason: menu}: the menu is back IN VR on results (same session) :: {"end":{"reason":"menu","summary":{"score":0,"maxCombo":0,"hits":0,"misses":1,"state":"paused_manual","athlete":null}},"menuActive":true,"screen":"results","hidden":false,"hosted":false,"mode":"menu","lastResult":{"map":"26a","end":"stopped","purpose":"play"},"exitVr":true,"requestSession":1,"ends":0}
+PASS vr 8 the in-VR Exit VR pill leaves VR: flat menu, exactly one session ended :: {"hoverExit":true,"active":false,"off":2.3841857821338408e-8,"label":"Enter VR","screen":"results","mode":"menu","requestSession":1,"ends":1}
+PASS vr 9 no page errors
+--- journey: webcam ---
+PASS webcam 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS webcam 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS webcam 2 "Use camera": the production CV runs on the (fake) webcam :: after 2.4 s; {"serviceId":"aero.cv.pose","lifecycleState":"running","running":true,"sourceKind":"live-camera","sourceId":"aero.mediapipe.live","mirrored":true,"selectedVendorId":"mediapipe","selectedBackendId":"me
+PASS webcam 3 both wrists seen and moving; they drive the menu's wrist markers :: poses 370 in 25 s; both wrists in 70/103 samples; travel 449 px; marker alignment 0.00 px
+PASS webcam 3a a two-wrist hold (the athlete's raised wrists, mouse off the canvas) selects a target :: screens since Use camera: home -> preview1 -> preview0
+PASS webcam 4 a preview is open with the camera on (wrist hold or click) :: {"id":"preview","index":0,"moving":false}
+PASS webcam 5 Play: the menu camera stops (button reads "Use camera", CV session gone, wrists back to the mouse) :: {"button":"Use camera","session":false,"mode":"game","tracking":false}
+PASS webcam 6a gameplay shares the menu world and canvas, with no DOM gameplay world :: {"hostedFlat":true,"started":true,"sameApp":true,"menuCanvas":true,"gameCanvas":false,"environment":false,"menuHidden":true}
+PASS webcam 6 the game starts the Play session (it takes the camera itself) :: 14.2 s; {"body":true,"back":true,"mode":"game","run":{"purpose":"play","map":"13760","song":"Dancing Queen","playlist":"December Kickoff","xr":false},"purpose":"play","state":"calibrating","note":"","error":null}
+PASS webcam 6a the game's camera CV produces poses during Play :: {"running":true,"poses":5,"error":null}
+PASS webcam 7 no page errors
+--- journey: settings-theme ---
+PASS settings-theme 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS settings-theme 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS settings-theme 2 More opens the More place :: {"id":"more","moving":false}
+PASS settings-theme 3 the Settings bubble opens Settings :: {"id":"settings","moving":false}
+PASS settings-theme 3a guest: Settings lists the catalog themes (frutiger-aqua, frutiger-aero), all locked "Premium" :: {"tier":null,"items":[{"id":"frutiger-aqua","sub":"Premium","locked":true},{"id":"frutiger-aero","sub":"Premium","locked":true}]}
+PASS settings-theme 4 guest: picking frutiger-aero shows the Premium note and does NOT switch or save :: {"theme":"frutiger-aqua","current":"frutiger-aqua","stored":null,"screen":"settings","notes":["Picking a theme is a Premium feature. Playlists still bring their own themes."],"canvases":1}
+PASS settings-theme 4a no page errors
+SKIP settings-theme 5-8 paid picker: AEROBEAT_API_TOKEN not set
+--- journey: touch ---
+PASS touch 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS touch 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS touch 2 a touchscreen tap on rec-1 opens its playlist preview :: maxTouchPoints 1; tap at {"x":732,"y":273}; {"id":"preview","index":1,"moving":false}
+PASS touch 3 a tap on Back returns home :: {"id":"home","moving":false}
+PASS touch 4 a tap on More opens More :: {"id":"more","moving":false}
+PASS touch 5 no page errors
+--- journey: auth ---
+PASS auth 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS auth 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS auth 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium) :: {"tier":null,"signedIn":false,"devMode":false,"apiDevMode":false,"settings":[{"title":"Frutiger Aqua","sub":"Premium","action":"theme","locked":true},{"title":"Frutiger Aero","sub":"Premium","action":"theme","locked":true},{"title":"Sign in","sub":"Account","action":"sign-in","locked":null}],"lines":["Theme","Frutiger Aqua","Not signed in"],"library":[{"title":"Archive","sub":"Premium","locked":true},{"title":"For You","sub":"Premium","locked":true}],"premium":{"archive":0,"forYou":0}}
+PASS auth 3 guest: picking the locked Archive shows the Premium note and stays on Library :: {"notes":["Archive is part of AeroBeat Premium."],"screen":{"id":"library","moving":false}}
+PASS auth 3a no page errors
+SKIP auth 4 free: AEROBEAT_API_TOKEN_FREE not set
+SKIP auth 5 paid: AEROBEAT_API_TOKEN not set
+PASS auth developer mode clears with the signed-in account :: {"tier":null,"devMode":false}
+PASS auth 6 "Sign in" opens the Cognito hosted page (client_id, PKCE S256; redirect_uri this page when registered, else /auth/callback with this page in state) :: {"registered":true,"host":"aerobeat-workouts.auth.us-east-1.amazoncognito.com","path":"/oauth2/authorize","client_id":"5muqonff85cduklpdd0941qftn","redirect_uri":"https://www.aerobeat-workouts.com/review/integration/","returnPath":null,"response_type":"code","method":"S256"}
+PASS auth 7 the page CSP lets sign-in reach the Cognito token endpoint (connect-src) :: connect-src 'self' https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://aerobeat-charts-843645575621.s3.amazonaws.com https://aerobeat-charts-843645575621.s3.us-east-1.amazonaws.com blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://cdn.jsdelivr.net https://storage.googleapis.com https://cdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com
+--- goldens ---
+PASS golden home-frutiger-aqua :: 1.99% differ (15581/781600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/home-frutiger-aqua.png; diff .tmp/integration-e2e/public-20261202-202230/home-frutiger-aqua-diff.png
+PASS golden preview-frutiger-aqua :: 2.01% differ (18544/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/preview-frutiger-aqua.png; diff .tmp/integration-e2e/public-20261202-202230/preview-frutiger-aqua-diff.png
+PASS golden results-flat :: 2.44% differ (22509/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/results-flat.png; diff .tmp/integration-e2e/public-20261202-202230/results-flat-diff.png
+PASS golden game-test-flat :: 1.76% differ (98/5565, loose 160x90 channel>25) vs design/integration-goldens/candidates/game-test-flat.png; diff .tmp/integration-e2e/public-20261202-202230/game-test-flat-diff.png
+PASS golden vr-home :: 0.54% differ (42/7810, loose 160x90 channel>25) vs design/integration-goldens/candidates/vr-home.png; diff .tmp/integration-e2e/public-20261202-202230/vr-home-diff.png
+PASS golden vr-results :: 0.47% differ (37/7810, loose 160x90 channel>25) vs design/integration-goldens/candidates/vr-results.png; diff .tmp/integration-e2e/public-20261202-202230/vr-results-diff.png
+PASS golden settings-frutiger-aqua :: 1.95% differ (17942/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/settings-frutiger-aqua.png; diff .tmp/integration-e2e/public-20261202-202230/settings-frutiger-aqua-diff.png
+ORACLE integration-e2e PASS (121/121 steps; journeys home+flat-play+flat-test+controls+library+advance+vr+webcam+settings-theme+touch+auth; target https://www.aerobeat-workouts.com/review/integration/; build 963ad1d; test @76f8aeb; seconds {"home":8,"flat-play":35,"flat-test":30,"controls":19,"library":39,"advance":30,"vr":34,"webcam":50,"settings-theme":15,"touch":13,"auth":24})

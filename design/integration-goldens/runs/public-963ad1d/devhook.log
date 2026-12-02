@@ -1,0 +1,7 @@
+test athlete available: tier=paid, devMode=true
+test athlete available: tier=paid, devMode=true
+test athlete available: tier=paid, devMode=true
+test athlete available: tier=free, devMode=true
+PASS actual free account devMode follows real API flag: {"tier":"free","api":true,"game":true}
+PASS actual paid account devMode follows real API flag: {"tier":"paid","api":true,"game":true}
+PASS clearing real account disables developer overlay: {"signedIn":false,"game":false}
