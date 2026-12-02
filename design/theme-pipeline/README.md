@@ -8,7 +8,7 @@ New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme":
 
 | File | What it does |
 |---|---|
-| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Advisory on a GPU without a cross-check against the reference GPU: today that includes the GB10 (see its results below; its calibration is under review). |
+| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Advisory for now: on GB10 use `--gpu-factor 11.1` (see "Cross-check" under the GB10 results), a factor that is provisional until spot-checked on a real Quest 2. |
 | `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by asset tier, triangles and draw calls of the whole visible scene, texture memory, and each hero asset (non-skybox prop). Exit 1 when anything is over. |
 | `checklist.mjs` | **Checklist runner**: all 25 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. `--scan` is the step 1 text scan (brief and prompts only). |
@@ -40,7 +40,7 @@ Python needs `opencv-python-headless` and `numpy` (`GUIDE.md` step 0). The runne
 8. **Goldens and end-to-end, locally.** `npm run goldens` (5% tolerance). Make the review copy (`node tools/review-copy.mjs --camera $A/design/theme-demo/<id>-360`), serve `aerobeat-web-assembly/design/` locally and run `node design/theme-demo/review-e2e.mjs http://127.0.0.1:<port>/` with the theme's journey added.
 9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <round configs> --map … --quest2-result $OUT/quest2-frame.json`. This runs steps 4 and 7 again and writes `$OUT/checklist.md`. Exit 0 ready, 1 not ready, 2 could not run.
 10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `$OUT/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
-11. **Confidence gate.** No checklist line is fail, no-verdict or not-run (line 14 is advisory on a GPU without a cross-check); the reviewer reports zero `likely` faults; goldens and the local E2E pass.
+11. **Confidence gate.** No checklist line is fail, no-verdict or not-run (line 14 is advisory while the gate is provisional); the reviewer reports zero `likely` faults; goldens and the local E2E pass.
 12. **Publish the review copy; project review.** `design/publish-review.sh` in `aerobeat-web-assembly` (needs the `aerobeat` AWS profile) syncs `design/theme-demo/` to `https://www.aerobeat-workouts.com/review/`; rerun the E2E there. The project reviewer (Derrick) gets the link, `checklist.md` and the crop sheets. Each fault they catch becomes a new checklist line.
 13. **Release.** On branch `menu-integration` of `aerobeat-web-assembly`: bundle the theme package (`package.json`, `scripts/release-fingerprint.js`, `src/integration/app.js`), add it to `src/integration/theme-catalog.json` with a preview in `src/integration/theme-previews/`, and set the playlist's `themeId` in `aerobeat-bsgen-service` (`PUT /v1/admin/playlists/<id>/theme-notes` or `POST /v1/admin/playlists`).
 

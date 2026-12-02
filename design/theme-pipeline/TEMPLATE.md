@@ -112,6 +112,6 @@ Also: `node tools/preview.mjs` (the picker image), `node tools/budget.mjs` (the 
 
 - `npm test` is green (contract and manifest check, alignment, flow script, WebXR probe).
 - `npm run contrast` passes every menu state; `npm run goldens` passes at 5% tolerance.
-- `checklist.mjs` reports no fail, no-verdict or not-run line (line 14 is advisory on a GPU without a cross-check, `GUIDE.md` step 7); the manual lines carry crop sheets for the adversarial reviewer.
+- `checklist.mjs` reports no fail, no-verdict or not-run line (line 14 is advisory while the gate factor is provisional, `GUIDE.md` step 7); the manual lines carry crop sheets for the adversarial reviewer.
 - The adversarial reviewer (`reviewer-prompt.md`) reports zero `likely` faults.
 - The review copy passes the E2E locally, is published, and opens on the review site (`GUIDE.md` steps 8 and 12).
