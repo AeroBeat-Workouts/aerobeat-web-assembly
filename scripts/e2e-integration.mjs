@@ -285,14 +285,18 @@ async function openPage(J, label = '1') {
 }
 const gameState = (J) => J.ev(() => {
   const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
-  return { body: document.body.classList.contains('playing'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  return { body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
 });
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
   const t0 = Date.now();
-  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('playing') && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
+  await until(J.page, (p) => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains('hosted') && s?.purpose === p && !['idle', 'stopped', 'completed'].includes(s?.state); }, purpose, 150000);
   if (purpose === 'visual_test') await until(J.page, () => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, 30000);
   const s = await gameState(J);
+  // One scene: gameplay draws in the menu's PlayCanvas app and canvas (game.playInHosted); the game's
+  // own renderer canvas is not displayed, only its HUD overlay.
+  const scene = await J.ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), m = (/** @type {any} */ (window)).__integration.menu, r = g.graph.renderer, own = g.shadowRoot.querySelector("canvas[data-role='renderer']"); const shown = (c) => { const b = c.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(c).display !== 'none' && getComputedStyle(c).visibility !== 'hidden'; }; return { hostedFlat: Boolean(g.hostedFlat), sameApp: r.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(own), visibleCanvases: [...document.querySelectorAll('canvas')].filter(shown).length + (shown(own) ? 1 : 0), menuHidden: m.hidden }; });
+  must(`${J.j} ${label.split(' ')[0]}a one scene: gameplay in the menu's app and canvas, the game's own canvas hidden`, scene.hostedFlat && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && scene.visibleCanvases === 1 && scene.menuHidden, JSON.stringify(scene));
   must(`${J.j} ${label}`, s.body && s.back && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
@@ -307,7 +311,7 @@ async function menuButtonToResults(J, label, expectMap, expectPurpose) {
   await J.page.locator('#back-to-menu').click();
   const back = await waitScreen(J, 'results', null, 20000);
   await settle(J);
-  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('playing'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
+  const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('hosted'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
   must(`${J.j} ${label}`, back && r.screen === 'results' && !r.hidden && !r.body && r.mode === 'menu' && r.lastResult?.map === expectMap && r.lastResult?.purpose === expectPurpose && r.lastResult?.end === 'stopped', JSON.stringify(r));
   return r;
 }
@@ -621,7 +625,7 @@ async function webcam(J) {
   must(`${J.j} 4 a preview is open with the camera on (wrist hold or click)`, sc?.id === 'preview', JSON.stringify(sc));
   await until(page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null, 10000).catch(() => {});
   await press(J, 'play');
-  await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 30000);
+  await until(page, () => document.body.classList.contains('hosted') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 30000);
   await sleep(500);
   const cam = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { button: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, session: Boolean(x.camera?.session), mode: x.state.mode, tracking: x.menu.hands.tracking }; });
   must(`${J.j} 5 Play: the menu camera stops (button reads "Use camera", CV session gone, wrists back to the mouse)`, cam.mode === 'game' && cam.button === 'Use camera' && !cam.session && !cam.tracking, JSON.stringify(cam));
@@ -674,6 +678,10 @@ async function controls(J) {
   await playRec1(J, '2');
   const hidden = await J.ev(() => { const r = document.querySelector('aero-game').shadowRoot; const vis = (sel) => { const e = r.querySelector(sel); return e ? getComputedStyle(e).display !== 'none' : null; }; return { menuButton: vis('.menu-button'), drawer: vis('.drawer'), transport: vis('aero-visual-test-transport'), testPanel: vis('.debug-camera-controls'), hud: vis('.hud') }; });
   must(`${J.j} 3 the game's own controls are hidden, the gameplay HUD stays`, hidden.menuButton === false && hidden.drawer === false && hidden.transport === false && hidden.testPanel === false && hidden.hud === true, JSON.stringify(hidden));
+  // Flat hosted Play waits for the webcam calibration: its checklist / cue must be on screen above the menu canvas.
+  await until(J.page, () => { const r = document.querySelector('aero-game').shadowRoot; return [...r.querySelectorAll('.play-calibration-checklist, .transient-cue')].some((e) => !e.hidden && e.getBoundingClientRect().width > 0); }, null, 30000);
+  const cal = await J.ev(() => { const g = document.querySelector('aero-game'), r = g.shadowRoot, el = [...r.querySelectorAll('.play-calibration-checklist, .transient-cue')].find((e) => !e.hidden && e.getBoundingClientRect().width > 0); const b = el?.getBoundingClientRect(); const top = b ? document.elementsFromPoint(b.left + b.width / 2, b.top + b.height / 2)[0] : null; return { state: g.graph.gameplay.getSnapshot().session?.state, shown: el ? el.className : null, gameVisible: getComputedStyle(document.getElementById('game')).visibility, overMenu: top === g || top?.id === 'game' }; });
+  must(`${J.j} 3a the webcam calibration HUD shows above the menu canvas during flat hosted play`, Boolean(cal.shown) && cal.gameVisible === 'visible' && cal.overMenu, JSON.stringify(cal));
   await J.page.locator('#back-to-menu').click();
   must(`${J.j} 4 the integration Menu button still returns to results`, await waitScreen(J, 'results', null, 20000), JSON.stringify(await screenOf(J)));
   noErrors(J, '5');

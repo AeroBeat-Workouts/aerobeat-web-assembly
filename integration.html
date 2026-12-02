@@ -17,6 +17,9 @@ body.playing #game{visibility:visible}
 #menu{position:fixed;inset:0;z-index:1}
 #menu canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 body.playing #menu{visibility:hidden}
+/* Flat hosted play: gameplay draws in the menu canvas; only the game's HUD overlay (calibration checklist, score) shows above it. */
+body.hosted #game{visibility:visible;z-index:2;pointer-events:none}
+body.hosted .aerobeat-vr-button,body.hosted .aerobeat-camera-button,body.hosted .aerobeat-camera-preview,body.hosted .aerobeat-camera-status{display:none}
 body.playing .aerobeat-vr-button,body.playing .aerobeat-camera-button,body.playing .aerobeat-camera-preview,body.playing .aerobeat-camera-status{display:none}
 #back-to-menu{position:fixed;left:50%;transform:translateX(-50%);top:16px;z-index:20;padding:10px 18px;border-radius:22px;border:2px solid #0B4566;
   background:rgba(255,255,255,.92);color:#0B4566;font:600 15px system-ui,sans-serif;cursor:pointer}

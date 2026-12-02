@@ -116,7 +116,10 @@ function hideGameControls() {
   const root = game.shadowRoot; if (!root) return;
   const style = document.createElement("style");
   style.dataset.integration = "hide-game-controls";
-  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}";
+  // Flat hosted play ([data-integration-hosted]): gameplay draws in the menu's canvas, so the game's own
+  // renderer canvas, photosphere and camera preview stay hidden; its HUD (calibration checklist, score) shows.
+  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}" +
+    ":host([data-integration-hosted]){background:transparent!important}:host([data-integration-hosted]) .renderer,:host([data-integration-hosted]) .environment{display:none!important}";
   root.appendChild(style);
 }
 
@@ -170,6 +173,9 @@ function previewPlaylist() {
   return s.index === 0 ? content.playlistOfTheDay : content.recommended[s.index - 1];
 }
 
+/** The menu as host of hosted play (flat and VR): gameplay draws in its app, from its camera. */
+const hostOf = () => ({ app: menu.app, camera: menu.context.camera, parent: menu.rig });
+
 /** A run is starting (its playlist theme may be switching in). */
 let starting = false;
 
@@ -213,22 +219,21 @@ async function playSong(run) {
     state.mode = "game";
     menu.setHidden(true);
     stopMenuCamera();
-    try { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }); }
+    try { await game.playInHostedVr(hostOf(), { maps: [{ id: map.id, name: map.songName }] }); }
     catch (error) { say(`Could not start VR play: ${message(error)}`); backToMenu(); }
     return;
   }
+  // Flat: one scene too. The game imports the map and plays inside the menu's app and canvas, seen
+  // from the menu camera (game.playInHosted); the end comes as aerobeat-hosted-play-end {hosted: "flat"}.
   state.mode = "game";
   stopMenuCamera();
   menu.setHidden(true);
+  showHosted(true);
   say(`Loading ${map.songName}…`, 0);
   try {
-    await game.importBeatSaverById(map.id);
-    if (game.pendingLibrarySelection) await game.pendingLibrarySelection;
-    if (state.run !== run || run.map !== map) return;
-    showGame(true);
-    say("");
-    if (purpose === "visual_test") await game.startFromMenu("visual_test"); else await game.startFromMenu("play");
-  } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); }
+    await game.playInHosted(hostOf(), { maps: [{ id: map.id, name: map.songName }] }, { purpose });
+    if (state.run === run) say("");
+  } catch (error) { if (state.run === run) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } }
 }
 
 /**
@@ -238,11 +243,9 @@ async function playSong(run) {
 async function playLibrarySong(run, selection) {
   state.mode = "game";
   try {
-    if (run.xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection); return; }
-    await game.requestLibrarySelection(selection.collectionId, selection.packageId);
-    if (state.run !== run) return;
-    showGame(true);
-    await game.startFromMenu(run.purpose);
+    if (run.xr) { await game.playInHostedVr(hostOf(), selection); return; }
+    menu.setHidden(true); showHosted(true);
+    await game.playInHosted(hostOf(), selection, { purpose: run.purpose });
   } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }
 
@@ -257,10 +260,9 @@ async function playDownloaded(data, xr, purpose = "play") {
   stopMenuCamera();
   menu.setHidden(true);
   try {
-    if (xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }); return; }
-    await game.requestLibrarySelection(data.collectionId, data.packageId);
-    showGame(true);
-    await game.startFromMenu(purpose);
+    if (xr) { await game.playInHostedVr(hostOf(), { collectionId: data.collectionId, packageId: data.packageId }); return; }
+    showHosted(true);
+    await game.playInHosted(hostOf(), { collectionId: data.collectionId, packageId: data.packageId }, { purpose });
   } catch (error) { say(`Could not start ${data.title}: ${message(error)}`); backToMenu(); }
 }
 
@@ -276,16 +278,9 @@ function onGameEvent(event) {
   if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
   // The game's drawer is hidden, so its errors are shown in the page note.
   if (detail?.type === "error" && state.mode === "game") say(String(detail.payload?.message ?? "The game reported an error"), 8000);
-  if (detail?.type !== "session_changed" || state.mode !== "game" || !state.run) return;
-  const session = detail.payload?.snapshot?.session;
-  if (session?.state === "completed" || session?.state === "stopped") finishRun(detail.payload.snapshot, session.state);
-}
-
-/** @param {Record<string, any>} gameplay @param {string} end */
-function finishRun(gameplay, end) {
-  const run = state.run; if (!run || run.xr) return;   // VR: aerobeat-hosted-play-end (or leaving VR)
-  const partition = Array.isArray(gameplay?.scorePartitions) ? gameplay.scorePartitions.at(-1) : null;
-  songEnded(run, end, partition ?? {});
+  // Song ends come only from aerobeat-hosted-play-end (flat and VR play are both hosted): a
+  // session_changed "completed" arrives ~1.5 s earlier, and the next song's playInHosted would then
+  // end the previous hosted play a second time.
 }
 
 /**
@@ -301,9 +296,9 @@ function songEnded(run, end, s) {
   run.songs.push(result);
   if (run.purpose === "play") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
-  // VR: a second hosted run in the same session waits on the gameplay Lead's pooled teardown
-  // (Bead m5ix.20); until game.hostedAdvance is true, a VR run ends after one song (results in VR).
-  const canAdvance = !run.xr || game.hostedAdvance === true;
+  // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
+  // reused and the T-pose kept), as long as the menu's session is still running.
+  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? null : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
@@ -312,8 +307,9 @@ function songEnded(run, end, s) {
   void playSong(run);
 }
 
-// VR: a hosted run ends inside the session (song completed, or "menu" on the pause panel): the
-// gameplay world leaves the menu's scene and the menu comes back in VR with the results.
+// A hosted run ends inside the menu's scene, flat ({hosted: "flat"}) or VR (song completed, "menu" on
+// the pause panel, or endHostedPlay from the Menu button): the next song plays, or the menu comes back
+// with the results, in the same world.
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
   const run = state.run; if (state.mode !== "game" || !run) return;
   songEnded(run, event.detail?.reason === "completed" ? "completed" : "stopped", event.detail?.summary ?? {});
@@ -327,6 +323,8 @@ game.addEventListener("aerobeat-xr-change", (/** @type {CustomEvent} */ event) =
   setTimeout(() => { if (state.mode === "game" && state.run?.xr && !menu?.xr?.active) backToMenu(); }, 0);
 });
 // The flat "Menu" button stops the run: the result is this run's (stopped), not an earlier one's.
+// Hosted flat play ends with endHostedPlay("host") (its end event arrives after the menu is back
+// and is ignored then); a run still loading is stopped.
 backButton.addEventListener("click", () => {
   const run = state.run;
   if (run) {
@@ -335,7 +333,7 @@ backButton.addEventListener("click", () => {
     run.position = run.queue.length;   // leaving ends the run, no next song
     songEnded(run, "stopped", partition ?? {});
   }
-  void game.stop?.().catch(() => {});
+  void (game.hostedFlat ? game.endHostedPlay?.("host") : game.stop?.())?.catch?.(() => {});
   if (state.mode === "game") backToMenu();
 });
 
@@ -343,7 +341,7 @@ function backToMenu() {
   const run = state.run;
   state.mode = "menu"; state.run = null;
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
-  showGame(false);
+  showHosted(false);
   menu.setHidden(false);
   refreshLibraryPlace();
   if (state.lastResult && run) void showResults(); 
@@ -365,9 +363,14 @@ async function showResults() {
   menu.goTo({ id: "results" });
 }
 
-/** @param {boolean} on */
-function showGame(on) {
-  document.body.classList.toggle("playing", on);
+/**
+ * Flat hosted play on/off: gameplay draws in the menu's canvas (one canvas); the game element shows
+ * only its HUD above it (calibration checklist, cues, score), and the Menu button shows.
+ * @param {boolean} on
+ */
+function showHosted(on) {
+  document.body.classList.toggle("hosted", on);
+  game.toggleAttribute("data-integration-hosted", on);
   backButton.hidden = !on;
 }
 
