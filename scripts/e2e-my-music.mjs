@@ -117,10 +117,16 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(5173, "localhost", () => resolve(undefined)));
 const base = "http://localhost:5173/review/integration/";
-// Fake webcam: the recorded athlete (e2e-integration.mjs), so Play can calibrate.
-const y4m = path.join(repo, ".tmp/integration-e2e/cache/person-shifted.y4m");
-const fixture = path.join(projects, "aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4");
-if (!existsSync(y4m) && existsSync(fixture)) { mkdirSync(path.dirname(y4m), { recursive: true }); execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", fixture, "-vf", "scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black", "-pix_fmt", "yuv420p", y4m]); }
+// Fake webcam: hold a real recorded T-pose frame through the normal camera/CV pipeline.
+// The menu's shifted wrist fixture cuts the nose off and cannot satisfy gameplay calibration.
+// A remote browser must use this same generated Y4M on its host; no pose/game state is injected.
+const y4m = path.join(work, "held-tpose.y4m");
+const fixture = path.join(projects, "aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/opposite-directions/l3r9->l9r3/flow_swing_l3r9->l9r3_repeat_04_take_01.mp4");
+if (!existsSync(y4m) && existsSync(fixture)) {
+  const frame = path.join(work, "held-tpose.png");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-ss", "3", "-i", fixture, "-frames:v", "1", "-vf", "scale=640:360", frame]);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-loop", "1", "-i", frame, "-t", "5", "-r", "15", "-pix_fmt", "yuv420p", y4m]);
+}
 // A claimed Spark may host Chromium while account credentials and the HTTP harness stay on Pico.
 // The SSH tunnel must forward the harness's localhost:5173 to the Spark's localhost:5173.
 const browser = process.env.AEROBEAT_BROWSER_WS
@@ -178,6 +184,13 @@ const gameState = (/** @type {Journey} */ J) => J.page.evaluate(() => {
 });
 /** Wait for the run's song to import and its Play session to start (calibrating or playing). */
 const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
+/** Prove audible gameplay, not merely a waiting calibration session. Reads actual product clocks. */
+async function playingAudio(/** @type {Journey} */ J, /** @type {string} */ name) {
+  const ready = await until(J, () => (/** @type {any} */ (document.querySelector("aero-game"))).graph?.audio.getStatus().state === "playing", null, 180000);
+  const audio = () => J.page.evaluate(() => (/** @type {any} */ (document.querySelector("aero-game"))).graph.audio.getStatus());
+  const before = await audio(); await J.page.waitForTimeout(3000); const after = await audio();
+  must(name, ready && after.state === "playing" && after.positionSeconds > before.positionSeconds + 1, JSON.stringify({ before, after, game: await gameState(J) }));
+}
 /** Library is still a menu place; everything after its My Music bubble uses the glass kit. */
 async function openMusic(/** @type {Journey} */ J) {
   const items = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items);
@@ -309,10 +322,8 @@ try {
   const g1 = await gameState(P);
   const audio = P.net.filter((r) => r.url.includes("/v1/maps/upload/") || (r.url.includes("amazonaws.com") && r.method === "GET"));
   must("paid 9 Songs plays the uploaded song in the game (package + audio from the API, imported, session started)", started && g1.run?.song === title && Boolean(g1.run?.map.startsWith("upload:")), JSON.stringify({ g1, audio, notes: await notes(P), errors: P.errors }));
-  await P.page.waitForTimeout(4000);
-  const g2 = await gameState(P);
+  await playingAudio(P, "paid 9a music actually plays: audio clock advances after natural camera calibration");
   await shot(P, "06-gameplay-uploaded-song");
-  step("paid 9a gameplay state after 4 s", ["calibrating", "playing", "countdown"].includes(String(g2.state)), JSON.stringify(g2));
   await stopRun(P);
 
   console.log("--- paid: New playlist → Share with the free friend ---");
@@ -367,7 +378,7 @@ try {
   const fStarted = await waitRun(F);
   const f1 = await gameState(F);
   must("free 4 the shared playlist plays the friend's uploaded song (owner's copy)", fStarted && Boolean(f1.run?.map.startsWith("upload:")) && f1.run?.playlist === "E2E Game Mix", JSON.stringify({ f1, net: F.net.filter((r) => r.url.includes("/v1/maps/upload/") || r.url.includes("amazonaws")), notes: await notes(F) }));
-  await F.page.waitForTimeout(4000);
+  await playingAudio(F, "free 4b shared music actually plays: audio clock advances after natural camera calibration");
   await shot(F, "10-gameplay-shared-free");
   step("free 4a no pick spent (no POST /v1/picks for an upload song)", !F.net.some((r) => r.method === "POST" && r.url.endsWith("/v1/picks")), JSON.stringify(F.net.filter((r) => r.url.endsWith("/v1/picks"))));
   await stopRun(F);
