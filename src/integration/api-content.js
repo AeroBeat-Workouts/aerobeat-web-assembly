@@ -237,7 +237,9 @@ export async function buildSongPackages(api, song, ports) {
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const beatsaver = map.provider === "beatsaver";
-  if (api.signedIn && ports.pick) await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
+  // My Music songs (provider "upload") need no pick: the owner's upload already picked it, and a
+  // friend plays it through the share (a pick would only spend the friend's daily cap).
+  if (api.signedIn && ports.pick && map.provider !== "upload") await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
   /** @param {string} why */
   const fallback = (why) => { if (!beatsaver) throw new Error(`${map.songName}: ${why}`); say(`${map.songName}: ${why}; using the BeatSaver import.`, 5000); return null; };
   if (!ports.importPackages && beatsaver) return fallback("this game cannot import API charts yet");
