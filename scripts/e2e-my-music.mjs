@@ -192,10 +192,10 @@ const gameState = (/** @type {Journey} */ J) => J.page.evaluate(() => {
 const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
 /** Prove audible gameplay, not merely a waiting calibration session. Reads actual product clocks. */
 async function playingAudio(/** @type {Journey} */ J, /** @type {string} */ name) {
-  const ready = await until(J, () => (/** @type {any} */ (document.querySelector("aero-game"))).graph?.audio.getStatus().state === "playing", null, 180000);
+  const ready = await until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")); return g.graph?.audio.getStatus().state === "playing" && g.graph.gameplay.getSnapshot().session?.state === "playing"; }, null, 180000);
   const audio = () => J.page.evaluate(() => (/** @type {any} */ (document.querySelector("aero-game"))).graph.audio.getStatus());
-  const before = await audio(); await J.page.waitForTimeout(3000); const after = await audio();
-  must(name, ready && after.state === "playing" && after.positionSeconds > before.positionSeconds + 1, JSON.stringify({ before, after, game: await gameState(J) }));
+  const before = await audio(); await J.page.waitForTimeout(3000); const after = await audio(), game = await gameState(J);
+  must(name, ready && game.state === "playing" && after.state === "playing" && after.positionSeconds > before.positionSeconds + 1, JSON.stringify({ before, after, game }));
 }
 /** Library is still a menu place; everything after its My Music bubble uses the glass kit. */
 async function openMusic(/** @type {Journey} */ J) {
