@@ -16,6 +16,7 @@ const expectFailure = (label, fragment) => { const result = run(); const output 
 try {
   execFileSync("git", ["clone", "--shared", "--quiet", canonicalRenderer, fixture]);
   expectPass("exact clean renderer authority");
+  const initialHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd:fixture, encoding:"utf8" }).trim();
   const ledgerPath = resolve(fixture, ".beads/interactions.jsonl");
   const ledgerBytes = readFileSync(ledgerPath);
   writeFileSync(ledgerPath, Buffer.concat([ledgerBytes, Buffer.from("{\"fixture\":true}\n")]));
@@ -23,7 +24,7 @@ try {
   writeFileSync(ledgerPath, ledgerBytes);
   execFileSync("git", ["checkout", "--quiet", "--detach", "HEAD^"], { cwd:fixture });
   expectFailure("wrong renderer authority", "renderer source commit drifted");
-  execFileSync("git", ["checkout", "--quiet", "main"], { cwd:fixture });
+  execFileSync("git", ["checkout", "--quiet", "--detach", initialHead], { cwd:fixture });
   writeFileSync(resolve(fixture, "untracked-provenance-probe"), "dirty\n");
   expectFailure("dirty renderer authority", "Release dependency worktree is dirty for renderer gameplay source");
   console.log("Assembly gameplay provenance adversaries passed: clean and sole exact protected ledger dirt accepted; wrong commit and all other dirt rejected before package mutation.");
