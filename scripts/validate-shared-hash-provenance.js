@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
+import { validateDependencyCheckout } from "./release/dependency-checkout.js";
 import { computeReleaseFingerprint, listReleaseFingerprintInputs, parseReleaseDependencyStatus, readReleaseDependencyProvenance, releaseDependencyPins, validateReleaseDependencyStatus } from "./release-fingerprint.js";
 
 const root = process.cwd();
@@ -64,12 +65,7 @@ const provenance = readReleaseDependencyProvenance(root);
 assert.equal(provenance.length, releaseDependencyPins.length);
 for (const pin of releaseDependencyPins) {
   const repository = resolve(parent, pin.directory);
-  assert.equal(git(repository, "rev-parse", "HEAD"), pin.commit, `${pin.name} commit drifted`);
-  assert.equal(git(repository, "rev-parse", "HEAD^{tree}"), pin.tree, `${pin.name} tree drifted`);
-  assert.equal(git(repository, "rev-parse", "origin/main"), pin.commit, `${pin.name} is not synchronized with public main`);
-  assert.equal(git(repository, "ls-remote", "origin", "refs/heads/main").split("\t")[0], pin.commit, `${pin.name} current public main drifted`);
-  validateReleaseDependencyStatus(gitRaw(repository, "status", "--porcelain=v1", "-z", "--untracked-files=all"), pin.name);
-  assert.equal(git(repository, "remote", "get-url", "origin"), `git@github.com:AeroBeat-Workouts/${pin.directory}.git`, `${pin.name} public origin drifted`);
+  validateDependencyCheckout(repository, pin);
   const manifest = JSON.parse(readFileSync(resolve(repository, "package.json"), "utf8"));
   assert.equal(manifest.name, pin.name);
   if (!["@aerobeat/web-hash","@aerobeat/web-input","@aerobeat/web-contracts","@aerobeat/web-ui","@aerobeat/theme-frutiger-aqua","@aerobeat/theme-frutiger-aero","@aerobeat/web-api","@aerobeat/web-vendor-cognito"].includes(pin.name)) {

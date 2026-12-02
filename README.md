@@ -2,6 +2,12 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Frozen-release provenance gate (review only; approval pending)
+
+The shared-hash provenance gate remains strict by default: current public `main` must equal each committed pin. Only `AEROBEAT_FROZEN_RELEASE=1 node scripts/validate-shared-hash-provenance.js` allows public `main` to have advanced, and only when the pin remains its ancestor. A missing public-tip commit is fetched by exact SHA without changing the checkout, `origin/main` or `FETCH_HEAD`. Exact HEAD, tree, cached `origin/main`, clean-status policy and canonical SSH origin checks are unchanged. No dependency is repinned.
+
+Focused Git-fixture checks: `node --test test/release-dependency-checkout.test.js` (also in `test:unit` and `test:release`). This opt-in is not wired into release launchers; applying it to the active candidate awaits Derrick's approval.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
