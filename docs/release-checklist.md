@@ -28,7 +28,7 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 Released is not stable. The site root of aerobeat-workouts.com changes only when Derrick and the Coordinator decide to promote a release:
 
 1. Derrick plays the release on Quest and desktop and approves.
-2. `publish.sh promote-stable <v> --apply --stable-approved` puts `/releases/<v>/` at the root through the site owner's `aerobeat-website/ops/deploy.sh`.
+2. `publish.sh promote-stable <v> --apply --stable-approved` (standing approval from Derrick 2026-12-02 for every release that passes all gates; see release-process.md) puts `/releases/<v>/` at the root through the site owner's `aerobeat-website/ops/deploy.sh`.
 3. `publish.sh verify-stable <v> --apply`: the root `version.json` says `<v>` and the public E2E passes there.
 
 Rollback is `promote-stable` of an older kept release (minutes), then `verify-stable`. The fix ships as the next patch.
