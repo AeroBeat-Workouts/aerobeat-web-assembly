@@ -18,21 +18,18 @@ export const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
  * Card sizes for the items the environment and hero use:
  *  9 balloon: h is the procedural balloon's height in its 76 px reference (scales the balloon)
  * 11 grass: the meadow atlas's grass-tuft cell
- * 18 fish: textured onto the under-water fish quads (len in metres)
  */
 export const CARD_PLACE = {
   9: { h: 76 },
-  18: { len: 0.2 },
 };
-/** The card ids the theme uses (other cards in a manifest are not loaded). */
-export const CARD_IDS = ['9', '11', '18'];
+/** The card ids the theme uses (other cards in a manifest are not loaded). No humans or animals in any theme: the fish card (18) was retired. */
+export const CARD_IDS = ['9', '11'];
 /**
  * Per-variant tuning on top of CARD_PLACE, keyed by concept label (e.g. '3b'), for picks whose
  * shape differs from the item's placeholder. Only the keys given change.
  */
 export const VARIANT_PLACE = {
   '9b': { h: 92 },       // a pair in one card: a little taller so each envelope reads like the single 9a
-  '18b': { len: 0.27 },  // a school of three in one quad: longer so each fish keeps the single-fish size
 };
 /** Placement for a card: CARD_PLACE[item] with the card's variant tuning applied. */
 export const placeOf = (id, card) => ({ ...CARD_PLACE[id], ...(card && VARIANT_PLACE[card.variant]) });

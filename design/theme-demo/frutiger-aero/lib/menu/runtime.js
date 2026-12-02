@@ -6,9 +6,10 @@
 // two-wrist overlap-and-hold rule (hands.js), the resting-wrist safety gate, input
 // lockout while things move, wrist-to-screen alignment, fitting any window shape (a wider
 // or taller screen shows more of the same 360-degree world), the sky around the viewer,
-// WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules)
-// and content loading. A theme (see @aerobeat/web-contracts/menu-theme-contracts) only
-// draws and animates; the runtime calls it through that contract and nothing else.
+// WebXR (xr.js: enter VR, head tracking, controller and hand rays on the same target rules),
+// interactable verbs in the scenery (verbs.js: pop, draw, launch, spin) and content loading. A theme
+// (see @aerobeat/web-contracts/menu-theme-contracts) only draws and animates; the runtime calls
+// it through that contract and nothing else.
 //
 // Extracted from design/style-comps/helvetica-aqua (and frutiger-aero, which copied
 // its interaction system). Not wired into the live game yet.
@@ -16,7 +17,8 @@
 import { assertMenuTheme, menuDesignFrame, menuPlacementProblems } from "@aerobeat/web-contracts/menu-theme-contracts";
 import { createHands, WRIST_DIAMETER } from "./hands.js";
 import { createXr } from "./xr.js";
-import { prepareMenuContent } from "./content.js";
+import { createVerbs } from "./verbs.js";
+import { prepareMenuContent, normalizeMenuPlace } from "./content.js";
 
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTheme} MenuTheme */
 /** @typedef {import("@aerobeat/web-contracts/menu-theme-contracts").MenuTargetRole} MenuTargetRole */
@@ -30,6 +32,17 @@ import { prepareMenuContent } from "./content.js";
  * @property {string} name Its display name.
  * @property {boolean} xr Whether Play was selected in VR (then onPlay runs inside the XR select event).
  */
+/**
+ * A song item (one of the four bubbles) selected, passed to `createMenu({ onItem })`.
+ * @typedef {Object} MenuItemSelection
+ * @property {string} screen The current screen id: "preview", "library", "more" or a place id from setPlace.
+ * @property {number} index Which item, 0-3.
+ * @property {string} key The target's content key on this screen.
+ * @property {unknown} data On a preview, the playlist's map entry the item shows (null for "+N more");
+ *   on a place, the item object as given to setPlace (built-in places: `{ title, sub }`).
+ * @property {boolean} xr Whether it was selected in VR (then onItem runs inside the XR select event).
+ */
+/** @typedef {import("./content.js").MenuPlaceData} MenuPlaceData */
 
 // Timing shared by every theme (seconds).
 const BEAT = 0.30;            // hero only: the "keep holding" lap after the hold completes
@@ -83,11 +96,13 @@ function detectSoftware() {
  *   playlist preview. In VR it runs inside the WebXR "select" event of the trigger or pinch release
  *   that follows the hold (a user activation), so it may end the menu's session with
  *   `menu.xr.end({ restoreFlat: false })` and start gameplay's own VR session.
+ * @param {(item: MenuItemSelection) => void} [options.onItem] Called once each time a song item is
+ *   selected on a preview or place (it still dips and flashes). In VR it runs inside the XR select event.
  */
-export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay }) {
+export async function createMenu({ pc, canvas, theme, content, coverUrl, nativePixelRatio = false, onPlay, onItem }) {
   assertMenuTheme(theme);
   if (!String(pc.version).startsWith("2.21.")) console.warn(`menu runtime expects PlayCanvas 2.21.x, got ${pc.version}`);
-  const lists = prepareMenuContent(content, coverUrl);
+  let lists = prepareMenuContent(content, coverUrl);
 
   const SOFTWARE = detectSoftware();
   const app = new pc.Application(canvas, { graphicsDeviceOptions: { antialias: !SOFTWARE, alpha: false } });
@@ -111,10 +126,10 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
   // view on screens, driven by head tracking in VR.
   /** @type {ReturnType<typeof createXr> | null} */
   let xr = null;           // WebXR, created once targets exist (see below)
-  const rig = new pc.Entity("athlete");
+  const rig = new pc.Entity("athlete", app);
   rig.setPosition(CAM_POS);
   app.root.addChild(rig);
-  const cam = new pc.Entity("camera");
+  const cam = new pc.Entity("camera", app);
   const [cr, cg, cb] = hex(clearColor);
   cam.addComponent("camera", {
     clearColor: new pc.Color(cr, cg, cb), fov: FOV, nearClip: 0.05, farClip,
@@ -208,7 +223,7 @@ export async function createMenu({ pc, canvas, theme, content, coverUrl, nativeP
     return mi;
   }
   /** @param {string} name @param {import("playcanvas").Entity} [parent] */
-  function entity(name, parent = app.root) { const e = new pc.Entity(name); parent.addChild(e); return e; }
+  function entity(name, parent = app.root) { const e = new pc.Entity(name, app); parent.addChild(e); return e; }
   /** @param {HTMLImageElement | HTMLCanvasElement} source @param {{repeat?: boolean, mips?: boolean}} [o] */
   function texture(source, { repeat = false, mips = true } = {}) {
     const t = new pc.Texture(device, {
@@ -284,7 +299,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     return m;
   }
 
-  /** @type {MenuThemeContext & {time: number, readyAt: number}} */
+  // Interactable verbs (verbs.js): off while the menu is hidden (gameplay plays in the same scene then).
+  let destroyed = false;
+  /** @type {MenuScreen} */
+  let screen = { id: "boot" };
+  const verbs = createVerbs({ pc, paused: () => destroyed || screen.id === "hidden" });
+  /**
+   * @type {MenuThemeContext & {time: number, readyAt: number, verbs: {
+   *   supported: typeof verbs.supported, pop: typeof verbs.addPoppable,
+   *   draw: typeof verbs.addDrawSurface, launch: typeof verbs.addSkyLaunch, spin: typeof verbs.addSpinnable}}}
+   */
   const ctx = {
     pc, app, device, camera: cam, cameraPosition: CAM_POS, cameraRotation: CAM_ROT, worldLayer,
     headPosition: CAM_POS.clone(), xr: false,
@@ -295,59 +319,31 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     mesh, quad: QUAD,
     texture: /** @type {MenuThemeContext["texture"]} */ (texture),
     loadImage: /** @type {MenuThemeContext["loadImage"]} */ (loadImage),
-    addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => addPoppable(e, o)
+    addPoppable: (/** @type {import("playcanvas").Entity} */ e, /** @type {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} */ o) => verbs.addPoppable(e, o),
+    // ctx.addPoppable above is the same function as ctx.verbs.pop
+    verbs: Object.freeze({
+      supported: verbs.supported, pop: verbs.addPoppable, launch: verbs.addSkyLaunch,
+      /** @type {typeof verbs.addDrawSurface} */
+      draw(entity, options) {
+        canvas.style.touchAction = "none";      // a touch drag draws instead of scrolling or zooming the page
+        return verbs.addDrawSurface(entity, options);
+      },
+      /** @type {typeof verbs.addSpinnable} */
+      spin(entity, options) {
+        canvas.style.touchAction = "none";      // a touch drag spins instead of scrolling or zooming the page
+        return verbs.addSpinnable(entity, options);
+      }
+    })
   };
 
   // -------------------------------------------------------------------------
-  // Poppables: ambient things (bubbles) a theme draws and the athlete can pop. Input is the
-  // runtime's: a click or tap on one, a webcam wrist passing over it, or a VR controller/hand ray
-  // pressing (trigger or pinch) while aimed at it. The theme only draws the pop (onPop).
+  // Verbs: toys in the scenery a theme registers with ctx.verbs (pop: ambient bubbles, the same as
+  // ctx.addPoppable; draw: a surface to draw on; launch: open sky; spin: a floating object the runtime
+  // turns). The input is the runtime's, on every device: mouse and
+  // touch here, webcam wrists in the frame loop, VR rays below. Menu targets always win, and the
+  // menu band (every shown target plus a wrist radius) never reaches a verb. The theme only draws
+  // the result (onPop, onStroke, onLaunch) or supplies the shape (spin).
   // -------------------------------------------------------------------------
-  /** @typedef {{entity: import("playcanvas").Entity, radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void, enabled: boolean, removed: boolean}} Poppable */
-  /** @type {Poppable[]} */
-  const poppables = [];
-  /**
-   * @param {import("playcanvas").Entity} entity World position = the bubble's centre.
-   * @param {{radius: number, onPop: (hit: {point: import("playcanvas").Vec3 | null}) => void}} options radius in metres
-   */
-  function addPoppable(entity, { radius, onPop }) {
-    /** @type {Poppable} */
-    const p = { entity, radius, onPop, enabled: true, removed: false };
-    poppables.push(p);
-    return {
-      get enabled() { return p.enabled; },
-      set enabled(v) { p.enabled = Boolean(v); },
-      remove() { p.removed = true; const i = poppables.indexOf(p); if (i >= 0) poppables.splice(i, 1); }
-    };
-  }
-  const popC = new pc.Vec3(), popT = new pc.Vec3();
-  /**
-   * The nearest enabled poppable a ray passes through, and where.
-   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d unit direction
-   */
-  function poppableOnRay(o, d) {
-    /** @type {{p: Poppable, t: number} | null} */
-    let best = null;
-    for (const p of poppables) {
-      if (!p.enabled || !p.entity.enabled) continue;
-      popC.sub2(p.entity.getPosition(), o);
-      const t = popC.dot(d);
-      if (t <= 0) continue;
-      const miss2 = popC.lengthSq() - t * t, r = p.radius;
-      if (miss2 > r * r) continue;
-      const tHit = t - Math.sqrt(r * r - miss2);
-      if (!best || tHit < best.t) best = { p, t: tHit };
-    }
-    return best;
-  }
-  /** @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d */
-  function popAlong(o, d) {
-    const hit = poppableOnRay(o, d);
-    if (!hit) return false;
-    hit.p.enabled = false;
-    hit.p.onPop({ point: popT.copy(d).mulScalar(hit.t).add(o).clone() });
-    return true;
-  }
   const popO = new pc.Vec3(), popD = new pc.Vec3();
   /** The camera ray through a canvas point (CSS px). @param {number} x @param {number} y */
   function screenRay(x, y) {
@@ -356,17 +352,50 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     popD.sub(popO).normalize();
     return [popO, popD];
   }
-  // a click or tap pops what is under it
+  /** @param {{left: number, right: number, top: number, bottom: number}} r @param {number} x @param {number} y @param {number} pad */
+  const inRect = (r, x, y, pad) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
   /** Whether a canvas point (CSS px) is on a selectable menu target: then it selects, not pops. @param {number} x @param {number} y */
-  const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
-  const onPopClick = (/** @type {MouseEvent} */ e) => {
-    if (destroyed || xr?.active) return;
-    const r = canvas.getBoundingClientRect();
-    if (onTarget(e.clientX - r.left, e.clientY - r.top)) return;
-    const [o, d] = screenRay(e.clientX - r.left, e.clientY - r.top);
-    popAlong(o, d);
+  const onTarget = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => inRect(r, x, y, 0));
+  /** Whether a point (hands.js pixels) is inside the menu band: on or within a wrist radius of a shown target. @param {number} x @param {number} y */
+  const inBand = (x, y) => Object.values(hands.targetsOnScreen()).some((r) => inRect(r, x, y, WRIST_DIAMETER / 2));
+  /**
+   * A verb pointer at a canvas point (CSS px): mouse, touch or a webcam wrist.
+   * @param {number} x @param {number} y @returns {import("./verbs.js").VerbPointer}
+   */
+  function screenPointer(x, y) {
+    const [o, d] = screenRay(x, y);
+    return { x, y, o: o.clone(), d: d.clone(), onTarget: onTarget(x, y), inBand: inBand(x, y) };
+  }
+  /** @param {PointerEvent | MouseEvent} e */
+  const canvasPoint = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const flatInput = () => !destroyed && !xr?.active && screen.id !== "hidden";
+  // a click or tap pops what is under it, else launches on open sky (a menu target under it selects instead)
+  const onVerbClick = (/** @type {MouseEvent} */ e) => {
+    if (!flatInput()) return;
+    const { x, y } = canvasPoint(e);
+    verbs.click(screenPointer(x, y));
   };
-  canvas.addEventListener("click", onPopClick);
+  // mouse press and drag, or touch and drag, draws on a draw surface or grabs and flicks a spinnable
+  const onVerbDown = (/** @type {PointerEvent} */ e) => {
+    if (!flatInput() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const { x, y } = canvasPoint(e);
+    verbs.press("p" + e.pointerId, { ...screenPointer(x, y), t: e.timeStamp });
+  };
+  const onVerbMove = (/** @type {PointerEvent} */ e) => {
+    const id = "p" + e.pointerId;
+    if (!verbs.pressed(id)) return;
+    if (!flatInput()) { verbs.release(id); return; }
+    const { x, y } = canvasPoint(e);
+    // event times: Chromium hands pointer moves over once per frame, so the flick speed uses
+    // when each move happened, not when it arrived
+    verbs.move(id, { ...screenPointer(x, y), t: e.timeStamp });
+  };
+  const onVerbUp = (/** @type {PointerEvent} */ e) => verbs.release("p" + e.pointerId, e.timeStamp);
+  canvas.addEventListener("click", onVerbClick);
+  canvas.addEventListener("pointerdown", onVerbDown);
+  canvas.addEventListener("pointermove", onVerbMove);
+  window.addEventListener("pointerup", onVerbUp);
+  window.addEventListener("pointercancel", onVerbUp);
 
   // -------------------------------------------------------------------------
   // Targets and screen state
@@ -437,22 +466,19 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @type {Target} */ let back;
   /** @type {Target} */ let play;
   /** @type {Target[]} */ let objs = [];
-  /** @typedef {{key: string, disc?: unknown, info: unknown, playCue?: unknown, bubbles: unknown[], play?: unknown}} ScreenContent */
+  /** @typedef {{key: string, disc?: unknown, info: unknown, playCue?: unknown, bubbles: unknown[], play?: unknown, more?: boolean, items?: readonly unknown[]}} ScreenContent */
   /** @type {ScreenContent[]} */
-  const PL = [];                 // playlist content: [hero, rec-1, rec-2, rec-3]
+  let PL = [];                   // playlist content: [hero, rec-1, rec-2, rec-3]
   /** @type {Record<string, ScreenContent>} */
-  const PLACE = {};              // placeholder screens: library, more
+  const PLACE = {};              // place screens: library, more and the host's (setPlace)
   /** @type {Record<string, unknown>} */
   const TEX = {};
 
-  /** @typedef {{id: "boot" | "home" | "library" | "more"} | {id: "preview", index: number}} MenuScreen */
-  /** @type {MenuScreen} */
-  let screen = { id: "boot" };
+  /** @typedef {{id: string} | {id: "preview", index: number}} MenuScreen  boot, home, hidden, preview or a PLACE id */
   let busyUntil = 0;             // no selection while objects are moving
   let beatT = -1;                // hero only: the "keep holding" lap before it moves
   let playT = -1;                // Play confirmation
   let playCount = 0;
-  let destroyed = false;
   /** @type {{tex: unknown, t0: number, swapped: boolean} | null} */
   let heroSwap = null;           // the hero's content leaves and comes back with new content
   /** @type {{t: number, fn: () => void}[]} */
@@ -468,6 +494,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @param {number} t @param {() => void} fn */
   const callAt = (t, fn) => calls.push({ t, fn });
   const busy = () => ctx.time < busyUntil || beatT >= 0;
+  /** Nothing moves or confirms: a screen change, glide, reward beat, Play confirmation or hero swap. */
+  const settled = () => !busy() && playT < 0 && !heroSwap && !objs.some((o) => o.glide);
+  /** @type {(() => void)[]} */
+  let settleWaiters = [];
+  /** Resolves on the first frame the menu is settled (see settled). @returns {Promise<void>} */
+  const whenSettled = () => new Promise((ok) => { settleWaiters.push(ok); });
+  /** Textures replaced by setPlace/setContent; destroyed once no target shows them. @type {unknown[]} */
+  let retired = [];
+  /** @param {unknown} t */
+  const retire = (t) => { if (t) retired.push(t); };
 
   /** Show value 0 (hidden) .. 1 (shown) from the target's timeline segments. @param {Target} o */
   function showAt(o) {
@@ -487,18 +523,21 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     const m = new Map();
     /** @param {Target} o @param {{key: string, at?: "home" | "center", tex: unknown}} n */
     const set = (o, n) => m.set(o, { visible: true, ...n });
+    if (s.id === "hidden") return m;     // setHidden(true): every target sinks away, the world stays
     if (s.id === "home") {
-      set(hero, { key: "hero", at: "home", tex: TEX.heroHome });
-      recs.forEach((r, i) => set(r, { key: r.name, tex: PL[i + 1].disc }));
+      set(hero, { key: PL[0].key, at: "home", tex: TEX.heroHome });   // the same key as preview 0, so the hero glides
+      recs.forEach((r, i) => set(r, { key: PL[i + 1].key, tex: PL[i + 1].disc }));
       set(library, { key: "library", tex: TEX.library });
       set(more, { key: "more", tex: TEX.more });
     } else {
-      const c = s.id === "preview" ? PL[s.index] : PLACE[s.id];
+      const preview = s.id === "preview" && "index" in s;
+      const c = preview ? PL[s.index] : PLACE[s.id];
       set(hero, { key: c.key, at: "center", tex: c.info });
-      bubbles.forEach((b, i) => set(b, { key: c.key + ":" + i, tex: c.bubbles[i] }));
+      // a place shows only as many song items as it has; a preview keeps all four
+      bubbles.forEach((b, i) => { if (preview || i < c.bubbles.length) set(b, { key: c.key + ":" + i, tex: c.bubbles[i] }); });
       set(back, { key: "back", tex: TEX.back });
-      if (s.id === "preview") set(play, { key: "play:" + c.key, tex: c.play });
-      if (s.id === "library") set(more, { key: "more", tex: TEX.more });
+      if (preview) set(play, { key: "play:" + c.key, tex: c.play });
+      if (c.more) set(more, { key: "more", tex: TEX.more });
     }
     return m;
   }
@@ -558,7 +597,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     if (o === library) { goTo({ id: "library" }); return; }
     if (o === more) { goTo({ id: "more" }); return; }
     if (o === back) { goTo({ id: "home" }); return; }
-    if (o === play && screen.id === "preview") {
+    if (o === play && screen.id === "preview" && "index" in screen) {
       playT = 0; o.dipT = 0; o.flashRaw = 1; playCount++;
       heroSwap = { tex: PL[screen.index].playCue, t0: ctx.time, swapped: false };
       if (onPlay) {
@@ -568,8 +607,15 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       }
       return;
     }
-    // song items: a song or placeholder entry whose screen does not exist yet
+    // song items: they dip and flash; the host decides what they do (onItem)
     o.dipT = 0; o.flashRaw = 1;
+    const bi = bubbles.indexOf(o);
+    if (bi >= 0 && onItem) {
+      const inXr = Boolean(xr?.active);
+      const data = "index" in screen ? (lists[screen.index]?.songs[bi]?.map ?? null) : (PLACE[screen.id]?.items?.[bi] ?? null);
+      const item = { screen: screen.id, index: bi, key: o.key ?? "", data, xr: inXr };
+      if (inXr && xr) xr.runAfterSelect(() => onItem(item)); else onItem(item);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -591,7 +637,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     sky?.setPosition(ctx.headPosition);
     if (sky) theme.environment.update?.(ctx, dt);     // after environment.build
     if (ctx.readyAt < 0) { theme.update(ctx, dt, false); return; }
-    xr?.update();
+    if (screen.id === "hidden") hands.setRay(null); else xr?.update();
 
     for (let i = calls.length - 1; i >= 0; i--) if (time >= calls[i].t) { calls[i].fn(); calls.splice(i, 1); }
 
@@ -602,10 +648,20 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
     if (playT >= 0) {
       playT += dt;
+      if (screen.id === "hidden") playT = -1;
       if (playT > PLAY_RETURN && playT - dt <= PLAY_RETURN && screen.id === "preview") heroSwap = { tex: PL[screen.index].info, t0: time, swapped: false };
       if (playT > PLAY_END) playT = -1;
     }
     const moving = busy();
+    if (!moving && retired.length) {
+      // replaced content textures, once no shown target uses them (every pending show has run by
+      // now, and a hidden target gets fresh content before it shows again)
+      retired = retired.filter((t) => {
+        if (objs.some((o) => o.content === t && (o.visible || o.show > 0.002)) || heroSwap?.tex === t) return true;
+        /** @type {{destroy: () => void}} */ (t).destroy();
+        return false;
+      });
+    }
 
     for (const o of objs) {
       const s = showAt(o);
@@ -671,9 +727,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
 
     theme.update(ctx, dt, true);
+    if (settleWaiters.length && settled()) { const w = settleWaiters; settleWaiters = []; for (const ok of w) ok(); }
     placeWrists(dt);
-    // webcam wrists pop bubbles they pass over (the mouse pops with a click instead)
-    if (poppables.length && hands.tracking && !xr?.active) for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); popAlong(o, d); }
+    // webcam wrists pop bubbles they pass over (the mouse pops with a click instead), and draw and launch
+    if (hands.tracking && !xr?.active && screen.id !== "hidden") {
+      for (const w of wrists) if (w && !onTarget(w.x, w.y)) { const [o, d] = screenRay(w.x, w.y); verbs.popAlong(o, d); }
+      verbs.wrists(wrists.map((w) => (w ? screenPointer(w.x, w.y) : null)));
+    } else verbs.wrists(null);
+    if (!verbs.active) verbs.stopAll();
+    updateVrStrokes();
+    verbs.update(dt);          // spinnables turn (inertia keeps running, slowing with friction)
     updateExitVr();
   });
 
@@ -686,6 +749,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
    * @param {number} dt
    */
   function placeWrists(dt) {
+    if (screen.id === "hidden") { for (const mk of marks) mk.entity.enabled = false; return; }
     if (xr?.active) { placeRayCursor(dt); return; }
     const ch = device.clientRect.height || DH;
     cam.getWorldTransform().getZ(fwd).mulScalar(-1);                    // camera forward
@@ -782,17 +846,57 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     }
   });
 
-  // a press aimed at a menu target selects it; only a press on open space pops
-  // a press pops the nearest bubble along the ray unless a hovered menu target is nearer (then it selects)
-  xr.onPress((o, d) => {
-    const hit = poppableOnRay(o, d);
-    if (!hit) return;
-    if (hands.targets.some((t) => t.hovered && !t.disabled)) {
+  /**
+   * A verb pointer for a VR ray: its position on the design frame (where it meets the menu) decides
+   * the menu band; a ray on a hovered target, or nowhere near the menu, is judged the same way.
+   * @param {import("playcanvas").Vec3} o @param {import("playcanvas").Vec3} d @returns {import("./verbs.js").VerbPointer}
+   */
+  function rayPointer(o, d) {
+    const menu = rayToDesign(o, d);
+    const hovered = hands.targets.some((t) => t.hovered && !t.disabled);
+    return { x: menu?.x ?? -1e5, y: menu?.y ?? -1e5, o: o.clone(), d: d.clone(), onTarget: Boolean(menu) && hovered, inBand: Boolean(menu) && inBand(menu.x, menu.y) };
+  }
+  // A press uses the nearest verb along the ray (a bubble pops, a draw surface starts a stroke, open
+  // sky launches) unless a hovered menu target is nearer: then it selects. Open sky is infinitely
+  // far, so a hovered target always wins over it.
+  xr.onPress((o, d, source) => {
+    if (screen.id === "hidden") return;
+    const t = verbs.nearestOnRay(o, d);
+    if (t === null) return;
+    if (hands.targets.some((h) => h.hovered && !h.disabled)) {
       const menu = rayToDesign(o, d);
-      if (menu && menu.point.distance(o) <= hit.t) return;
+      if (menu && menu.point.distance(o) <= t) return;
     }
-    popAlong(o, d);
+    if (verbs.popAlong(o, d)) return;
+    verbs.press(source, { ...rayPointer(o, d), onTarget: false }, { launch: true });
+    if (verbs.pressed(source)) vrPresses.set(source, { source, squeeze: false });
   });
+  // A squeeze (grip) grabs the nearest spinnable along the ray, unless a hovered menu target is nearer.
+  /** @type {Map<unknown, {source: unknown, squeeze: true}>} */
+  const squeezeIds = new Map();      // source -> its grab's press id (a source can hold trigger and squeeze at once)
+  xr.onSqueeze((o, d, source) => {
+    if (screen.id === "hidden") return;
+    const sp = verbs.spinnableOnRay(o, d);
+    if (!sp) return;
+    if (hands.targets.some((h) => h.hovered && !h.disabled)) {
+      const menu = rayToDesign(o, d);
+      if (menu && menu.point.distance(o) <= sp.t) return;
+    }
+    const id = squeezeIds.get(source) ?? { source, squeeze: /** @type {const} */ (true) };
+    squeezeIds.set(source, id);
+    if (verbs.grab(id, { ...rayPointer(o, d), onTarget: false })) vrPresses.set(id, id);
+  });
+  /** @type {Map<unknown, {source: unknown, squeeze: boolean}>} press id -> its source, and whether squeeze holds it */
+  const vrPresses = new Map();
+  /** Each frame: a held trigger, pinch or squeeze draws or spins along its ray; letting go (or leaving VR) ends it. */
+  function updateVrStrokes() {
+    for (const [id, { source, squeeze }] of vrPresses) {
+      const ray = xr?.ray(source);
+      if (!verbs.pressed(id)) vrPresses.delete(id);
+      else if (!ray || !(squeeze ? ray.squeezing : ray.selecting)) { verbs.release(id); vrPresses.delete(id); }
+      else verbs.move(id, rayPointer(ray.o, ray.d));
+    }
+  }
 
   // -------------------------------------------------------------------------
   // "Exit VR": a world-space control every theme gets, shown only in VR. It sits just below the
@@ -833,7 +937,7 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   });
   exitVrTarget.disabled = true;
   function updateExitVr() {
-    const on = Boolean(xr?.active);
+    const on = Boolean(xr?.active) && screen.id !== "hidden";
     exitVr.enabled = on;
     exitVrTarget.disabled = !on;
     if (on) { const k = 1 + 0.06 * (exitVrState.hover ? 1 : 0) + 0.08 * exitVrState.arm; exitVr.children[0].setLocalScale(k, -k, 1); }   // -y: the shared quad's v runs top-down for canvas art
@@ -855,11 +959,12 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   /** @param {number} n @returns {Promise<void>} */
   const frames = (n) => new Promise((ok) => { const step = () => { app.renderNextFrame = true; if (--n <= 0) ok(); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
 
-  const [, artImgs, songImgs] = await Promise.all([
-    theme.load(ctx),
-    Promise.all(lists.map((p) => Promise.all(p.artUrls.map(loadImage)))),
-    Promise.all(lists.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
+  /** Loads a playlist list's covers. @param {import("./content.js").MenuPlaylist[]} ls */
+  const loadCovers = (ls) => Promise.all([
+    Promise.all(ls.map((p) => Promise.all(p.artUrls.map(loadImage)))),
+    Promise.all(ls.map((p) => Promise.all(p.songs.map((s) => loadImage(s.coverUrl)))))
   ]);
+  const [, [artImgs, songImgs]] = await Promise.all([theme.load(ctx), loadCovers(lists)]);
   marks = [0, 1].map((i) => /** @type {{entity: import("playcanvas").Entity, rim: number}} */ (theme.wrist.build(ctx, i)));
   for (const mk of marks) mk.entity.enabled = false;
   sky = entity("sky");
@@ -872,29 +977,112 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   const { art } = theme;
   /** @param {unknown} c */
   const T = (c) => texture(/** @type {HTMLCanvasElement} */ (c));
-  lists.forEach((p, i) => {
-    const count = `${p.songCount} songs`;
-    PL.push({
-      key: i === 0 ? "hero" : "rec-" + i,
-      disc: T(art.recommendation({ art: artImgs[i], title: p.name, songCount: p.songCount })),
-      info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1,
-        owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
-      playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0, owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
-      bubbles: [...p.songs.map((s, j) => T(art.song({ art: songImgs[i][j], title: s.title }))),
-        T(art.label({ title: `+${p.songCount - p.songs.length}`, sub: "more songs" }))],
-      play: T(art.action({ id: "play", title: "Play", sub: p.name, icon: "play" }))
+  let contentVersion = 0;        // content keys change with setContent, so every target re-shows
+  /**
+   * The playlist textures (PL entries and the hero's "Keep holding" cue) for a playlist list.
+   * @param {import("./content.js").MenuPlaylist[]} lists @param {(HTMLImageElement | null)[][]} artImgs @param {(HTMLImageElement | null)[][]} songImgs
+   */
+  function playlistTextures(lists, artImgs, songImgs) {
+    /** @type {ScreenContent[]} */
+    const PL = [];
+    const v = contentVersion ? "~" + contentVersion : "";
+    lists.forEach((p, i) => {
+      const count = `${p.songCount} songs`;
+      PL.push({
+        key: (i === 0 ? "hero" : "rec-" + i) + v,
+        disc: T(art.recommendation({ art: artImgs[i], title: p.name, songCount: p.songCount })),
+        info: T(art.info({ art: artImgs[i], title: p.name, lines: i === 0 ? ["Today's playlist", count] : [count, `by ${p.owner}`], cue: -1,
+          owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
+        playCue: T(art.info({ art: artImgs[i], title: p.name, lines: ["Starting", count], cue: 0, owner: p.owner, songCount: p.songCount, songs: p.songs.map((s, j) => ({ art: songImgs[i][j], title: s.title })) })),
+        bubbles: [...p.songs.map((s, j) => T(art.song({ art: songImgs[i][j], title: s.title }))),
+          T(art.label({ title: `+${p.songCount - p.songs.length}`, sub: "more songs" }))],
+        play: T(art.action({ id: "play", title: "Play", sub: p.name, icon: "play" }))
+      });
     });
-  });
+    const heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0,
+      owner: lists[0].owner, songCount: lists[0].songCount, songs: lists[0].songs.map((s, j) => ({ art: songImgs[0][j], title: s.title })) }));
+    return { PL, heroCue };
+  }
+  ({ PL, heroCue: TEX.heroCue } = playlistTextures(lists, artImgs, songImgs));
   TEX.heroHome = PL[0].info;
-  TEX.heroCue = T(art.info({ art: artImgs[0], title: lists[0].name, lines: ["Keep holding", `${lists[0].songCount} songs`], cue: 0,
-    owner: lists[0].owner, songCount: lists[0].songCount, songs: lists[0].songs.map((s, j) => ({ art: songImgs[0][j], title: s.title })) }));
   TEX.library = T(art.action({ id: "library", title: "Library", sub: "Search and playlists", icon: null }));
   TEX.more = T(art.action({ id: "more", title: "More", sub: "Settings and help", icon: null }));
   TEX.back = T(art.action({ id: "back", title: "Back", sub: "Home", icon: "back" }));
-  PLACE.library = { key: "library", info: T(art.info({ art: null, title: "Library", lines: ["Search and", "playlists"], cue: -1 })),
+  /** @param {string[]} titles */
+  const labelItems = (titles) => titles.map((title) => ({ title, sub: null }));
+  PLACE.library = { key: "library", more: true, items: labelItems(["Search", "Your playlists", "Liked songs", "Recent"]),
+    info: T(art.info({ art: null, title: "Library", lines: ["Search and", "playlists"], cue: -1 })),
     bubbles: ["Search", "Your playlists", "Liked songs", "Recent"].map((t) => T(art.label({ title: t, sub: null }))) };
-  PLACE.more = { key: "more", info: T(art.info({ art: null, title: "More", lines: ["Settings and", "help"], cue: -1 })),
+  PLACE.more = { key: "more", items: labelItems(["Settings", "Camera", "Sound", "Help"]),
+    info: T(art.info({ art: null, title: "More", lines: ["Settings and", "help"], cue: -1 })),
     bubbles: ["Settings", "Camera", "Sound", "Help"].map((t) => T(art.label({ title: t, sub: null }))) };
+
+  // -------------------------------------------------------------------------
+  // Host content after boot: place screens (setPlace) and new playlists (setContent)
+  // -------------------------------------------------------------------------
+  /** @param {import("./content.js").MenuPlaceArt | undefined} a @returns {Promise<unknown>} */
+  const placeImage = (a) => (typeof a === "string" ? loadImage(a) : Promise.resolve(a ?? null));
+  /** @type {Record<string, number>} */
+  const placeSeq = {};           // the latest setPlace per id wins
+  let placeVersion = 0;          // a replaced place gets a new key, so its targets re-show
+  /**
+   * @param {string} id @param {MenuPlaceData} spec
+   * @returns {Promise<void>}
+   */
+  async function setPlace(id, spec) {
+    const p = normalizeMenuPlace(id, spec);
+    const seq = placeSeq[id] = (placeSeq[id] ?? 0) + 1;
+    const [heroArt, ...itemArt] = await Promise.all([placeImage(p.art), ...p.items.map((it) => placeImage(it.art))]);
+    if (destroyed || placeSeq[id] !== seq) return;
+    /** @type {ScreenContent} */
+    const c = {
+      key: `${id}@${++placeVersion}`, more: p.more, items: spec.items,
+      info: T(art.info({ art: heroArt ? [heroArt] : null, title: p.title, lines: p.lines, cue: -1 })),
+      bubbles: p.items.map((it, i) => T(itemArt[i] ? art.song({ art: itemArt[i], title: it.title }) : art.label({ title: it.title, sub: it.sub })))
+    };
+    const old = PLACE[id];
+    PLACE[id] = c;
+    if (old) { retire(old.info); old.bubbles.forEach(retire); }
+    if (screen.id !== id) return;
+    await whenSettled();         // refresh the open place once nothing moves
+    if (!destroyed && screen.id === id && PLACE[id] === c) goTo({ id });
+  }
+
+  let contentChain = Promise.resolve();
+  /**
+   * @param {MenuContentData} next
+   * @returns {Promise<void>}
+   */
+  function replaceContent(next) {
+    const nextLists = prepareMenuContent(next, coverUrl);     // throws on bad content, before queueing
+    const covers = loadCovers(nextLists);
+    const run = contentChain.then(async () => {
+      const [a, s] = await covers;
+      if (destroyed) return;
+      await whenSettled();
+      if (destroyed) return;
+      contentVersion++;
+      const built = playlistTextures(nextLists, a, s);
+      for (const c of PL) { retire(c.disc); retire(c.info); retire(c.playCue); retire(c.play); c.bubbles.forEach(retire); }
+      retire(TEX.heroCue);
+      PL = built.PL; TEX.heroCue = built.heroCue; TEX.heroHome = PL[0].info;
+      lists = nextLists; content = next;
+      if (screen.id !== "hidden") goTo({ id: "home" });   // hidden: setHidden(false) shows the new home
+    });
+    contentChain = run.catch(() => {});
+    return run;
+  }
+  /**
+   * Public screen change: home, a playlist preview (index 0-3), a place (library, more, setPlace
+   * ids) or hidden. Unknown ids are ignored. @param {MenuScreen} next @returns {boolean} whether it went
+   */
+  function goToScreen(next) {
+    if (destroyed || ctx.readyAt < 0 || !next || typeof next.id !== "string") return false;
+    const ok = next.id === "home" || next.id === "hidden" || (next.id !== "preview" && Object.hasOwn(PLACE, next.id)) ||
+      (next.id === "preview" && "index" in next && Number.isInteger(next.index) && next.index >= 0 && next.index < PL.length);
+    if (ok) goTo(next);
+    return ok;
+  }
 
   /** @param {Target} t */
   function build(t) {
@@ -947,7 +1135,40 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
   await frames(2);
 
   return {
-    app, hands, theme, targets: objs, goTo,
+    app, hands, theme, targets: objs,
+    /** Changes screen: `{ id: "home" }`, `{ id: "preview", index }`, `{ id: "library" | "more" | <setPlace id> }`. Unknown ids are ignored (returns false). */
+    goTo: goToScreen,
+    /**
+     * Adds or replaces a place screen. The hero shows `title`, `lines` and `art` (drawn by the theme's
+     * art.info); the song items show `items` (1-4; art.song when an item has art, else art.label);
+     * unused items stay hidden. `more: true` also shows More. Back returns home. If the place is open,
+     * it refreshes once nothing moves. Art is an image, bitmap, canvas or URL.
+     * @param {string} id @param {MenuPlaceData} spec @returns {Promise<void>} resolved when applied
+     */
+    setPlace,
+    /**
+     * Swaps the playlists (same shape as createMenu's content). Waits until nothing moves, rebuilds
+     * the playlist textures, then goes home (or stays hidden). Calls apply in order.
+     * @param {MenuContentData} next @returns {Promise<void>} resolved when applied
+     */
+    setContent: replaceContent,
+    /** The athlete: the camera's parent, standing on the water in VR (reference-space metres). A host
+     * that shares this scene (gameplay in the same VR session) puts its world under it. */
+    rig,
+    /**
+     * Hides every menu target (they sink into the sea with the theme's hide motion) and the wrist
+     * markers, rays, Exit VR control and every verb (popping, drawing, launching; strokes end); the
+     * sky, sea and surroundings stay. Used when gameplay plays in the same scene. `setHidden(false)`
+     * brings the home screen back.
+     * @param {boolean} hidden
+     */
+    setHidden(hidden) {
+      if (destroyed || ctx.readyAt < 0) return;
+      if (hidden && screen.id !== "hidden") goTo({ id: "hidden" });
+      else if (!hidden && screen.id === "hidden") goTo({ id: "home" });
+    },
+    /** Whether setHidden(true) is in effect. */
+    get hidden() { return screen.id === "hidden"; },
     /** WebXR: { supported, available, active, hit, enter(), exit(), onChange(fn) }. See xr.js and mountVrButton. */
     xr,
     /** Runs fn when the menu is destroyed (for host-owned DOM such as the VR button). @param {() => void} fn */
@@ -996,11 +1217,16 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       removeEventListener("orientationchange", onOrientation);
       visualViewport?.removeEventListener("resize", fitView);
       window.removeEventListener("click", onClickCapture, true);
-      canvas.removeEventListener("click", onPopClick);
-      poppables.length = 0;
+      canvas.removeEventListener("click", onVerbClick);
+      canvas.removeEventListener("pointerdown", onVerbDown);
+      canvas.removeEventListener("pointermove", onVerbMove);
+      window.removeEventListener("pointerup", onVerbUp);
+      window.removeEventListener("pointercancel", onVerbUp);
+      verbs.destroy();
       clearTimeout(orientTimer);
       hands.destroy();
       calls.length = 0;
+      for (const ok of settleWaiters.splice(0)) ok();   // pending setPlace/setContent stop (destroyed)
       extras.length = 0;
       const gl = /** @type {{gl?: WebGLRenderingContext}} */ (/** @type {unknown} */ (device)).gl;
       const release = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -1011,12 +1237,20 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     },
     /** Whether destroy() has run. */
     get destroyed() { return destroyed; },
-    /** The current screen: { id: "home" | "preview" | "library" | "more", index? }. */
+    /** The current screen: { id: "home" | "preview" | "library" | "more" | <setPlace id> | "hidden", index? }. */
     get screen() { return screen; },
     /** The in-VR "Exit VR" control (entity; shown and selectable only while in VR). */
     exitVr,
-    /** Ambient poppables a theme registered with ctx.addPoppable (probe hook: entity, radius, enabled). */
-    get poppables() { return poppables.map((p) => ({ entity: p.entity, radius: p.radius, enabled: p.enabled })); },
+    /** Ambient poppables a theme registered with ctx.addPoppable or ctx.verbs.addPoppable (probe hook: entity, radius, enabled). */
+    get poppables() { return verbs.poppables; },
+    /**
+     * Interactable verbs a theme registered with ctx.verbs (probe hooks): `supported` ({pop, draw,
+     * launch, spin} versions), `active` (false while hidden), `poppables`, `surfaces` (entity, enabled, drawing), `skies`,
+     * `spinnables` (entity, radius, enabled, grabbed, angularVelocity [x, y, z] rad/s).
+     */
+    get verbs() {
+      return { supported: verbs.supported, active: verbs.active, poppables: verbs.poppables, surfaces: verbs.surfaces, skies: verbs.skies, spinnables: verbs.spinnables };
+    },
     /** How many times Play has fired. */
     get playCount() { return playCount; },
     /** Whether a screen change, glide or reward beat is running (input is locked). */
