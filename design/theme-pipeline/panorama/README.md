@@ -5,7 +5,7 @@ These are the canonical copies of the scripts that made the Winter Holidays and 
 | Script | Step | Needs | What it does |
 |---|---|---|---|
 | `klein360.py` | 2, 3 | GPU env, `MODELS` | Paints the reference views, projects them onto a green equirect canvas, then outpaints the whole sphere with the 360 LoRA, once per seed. Also repaints green boxes on an existing panorama (`canvas_file`). |
-| `seamredo.py` | 4 | `gen`: GPU env, `MODELS`; `prep`, `merge`: small env | Re-outpaints the wrap seam with the 360 LoRA (latent inpainting). |
+| `seamredo.py` | 4 | `gen`: GPU env, `MODELS` (and `OFFLOAD=1` on a 10 GB GPU); `prep`, `merge`: small env | Re-outpaints the wrap seam with the 360 LoRA (latent inpainting). |
 | `zoomgrid.py` | 5 | small env | Zoomed crop with a 1° bearing/elevation grid: `zoomgrid.py pano.png out.jpg b0 b1 e0 e1 [zoom]`. |
 | `rollto.py` | 5 | small env | Lossless roll so a bearing sits due north: `rollto.py in.png <bearing> out.png`. Prints where the old image edge (the generator's joint) went. |
 | `bearing.py` | 5 | small env | Winter Holidays only: finds the lit tree (the tallest warm-gold blob) and rolls it north. Use `zoomgrid.py` + `rollto.py` for other subjects. |
@@ -29,7 +29,7 @@ $MODELS/klein-360-lora/     nomadoor/flux-2-klein-4B-360-erp-outpaint-lora (~45 
 
 Both are Apache-2.0. Download commands: `GUIDE.md`, steps 2–5, "Models".
 
-Memory: by default the whole model goes on the GPU (about 24 GB, or a unified-memory GPU such as the GB10). `klein360.py` with `OFFLOAD=1` streams the model from CPU memory and fits a 10 GB GPU. `seamredo.py gen` has no offload mode.
+Memory: by default the whole model goes on the GPU (about 24 GB, or a unified-memory GPU such as the GB10). `OFFLOAD=1` streams the model from CPU memory and fits a 10 GB GPU, for both `klein360.py` and `seamredo.py gen` (the same group-offload settings; `klein360.py` took about 150 s a panorama on an RTX 3080 this way, and the seam redo's offload has not yet been run on a 10 GB GPU).
 
 ## Round config (`klein360.py <round>.json`)
 
@@ -80,6 +80,6 @@ Then `seamredo.py merge raw.png out.png merged.png <hw>` takes the LoRA's band (
 ## Where these came from
 
 - `klein360.py`: `klein360w.py` (Winter Holidays) and `klein360ny.py` (New Year's) in `design/theme-concepts/winter-holidays-360/scripts/` on branch `theme-kit-winter-pano` and in `~/theme-kit-pano/scripts/` on dgx-spark-c. The generation is unchanged; the model folder is now `$MODELS` for both, and offload is the `OFFLOAD=1` switch.
-- `seamredo.py`: the Winter Holidays script; only the model folder changed (`$MODELS`).
+- `seamredo.py`: the Winter Holidays script; the model folder is now `$MODELS`, and `gen` gained `OFFLOAD=1` (copied from `klein360.py`).
 - `pano-encode.py`: `aerobeat-theme-new-years/tools/pano-encode.py` (the Winter Holidays encoder plus WebP deblocking off).
 - The rest are copied unchanged from the Winter Holidays and New Year's script folders.

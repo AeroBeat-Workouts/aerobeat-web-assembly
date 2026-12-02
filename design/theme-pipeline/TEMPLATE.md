@@ -18,7 +18,7 @@ Start from the pilot that matches the brief's `menuStyle`. Both have `theme.json
 | `panels` | `aerobeat-theme-winter-holidays` | Frosted panels; panorama sky with a ray-cast snow ground; floor disc; `pop` (ornaments) and `draw` (snow); chimney smoke, window twinkle, aurora and snowfall at measured anchors |
 | `bubbles` | `aerobeat-theme-new-years` | Glass ring, spheres and domes on champagne mats; panorama sky with a ray-cast terrace; floor disc; `pop` (balloons) and `launch` (fireworks); quay light twinkle |
 
-New Year's lacks two tools that Winter Holidays has; copy them from Winter Holidays and change the theme names in them: `tools/review-copy.mjs` (step 8) and `tools/floor-shots.mjs` (checklist line 21).
+Both also have `tools/review-copy.mjs` (step 8), `tools/floor-shots.mjs` (checklist line 21) and `tools/env-shots.mjs` (screenshots for the reviewer). Section 1 runs `npm ci` in the copy; that installs IWER, which the pipeline's E2E and frame gate load.
 
 `aerobeat-theme-frutiger-aero` and `aerobeat-theme-frutiger-aqua` are older menu themes. They predate the theme kit and lack `check:kit`, `contrast` and `goldens` scripts, so do not start from them. The code guide in `aerobeat-web-assembly/src/menu/README.md` still says to copy frutiger-aqua; for a kit theme, this file wins.
 
@@ -72,7 +72,7 @@ Edit the copied `theme.json` and change every value. `GUIDE.md` section 3 explai
 - `environment.panorama`: the `quest` entry's `url` equals `PANORAMA`.
 - `assets`: every shipped file, asset tier `core` (needed to show the menu) or `lazy` (loaded after).
 - `preview`: run `node tools/preview.mjs` to capture `assets/preview.webp` with the menu hidden.
-- `budget.measured`: copied from `budget.mjs` and `quest2-frame.mjs` (`GUIDE.md` step 7; the frame time goes in `frameMsQuest2`), not guessed.
+- `budget.measured`: copied from `budget.mjs`, not guessed. `frameMsQuest2` is the frame gate's `frameMs` from a calibrated GPU; until you have one, write 13.9 and mark it unmeasured in `README.md` (`GUIDE.md` step 7).
 - `provenance.models`: the image models and their licences.
 
 Then `npm run check:kit -- --fix` (fills in bytes, hashes and download totals) and `npm run check:kit` until it reports no problems.
@@ -106,7 +106,7 @@ The copied `package.json` already has them:
 "serve": "node tools/serve.mjs"
 ```
 
-Also: `node tools/preview.mjs` (the picker image), `node tools/budget.mjs` (the theme's own quick budget print) and `node tools/review-copy.mjs` (step 8). The pipeline checks (`budget.mjs`, `quest2-frame.mjs`, `checklist.mjs`) run from the pipeline folder; their commands are in `GUIDE.md` steps 7 and 9.
+Also: `node tools/preview.mjs` (the picker image), `node tools/budget.mjs` (the theme's own quick budget print), `node tools/review-copy.mjs` (step 8), `node tools/floor-shots.mjs` and `node tools/env-shots.mjs` (screenshots). The pipeline checks (`budget.mjs`, `quest2-frame.mjs`, `theme-e2e.mjs`, `checklist.mjs`) run from the pipeline folder; their commands are in `GUIDE.md` steps 7–9.
 
 ## Done when
 
@@ -114,4 +114,4 @@ Also: `node tools/preview.mjs` (the picker image), `node tools/budget.mjs` (the 
 - `npm run contrast` passes every menu state; `npm run goldens` passes at 5% tolerance.
 - `checklist.mjs` reports no fail, no-verdict or not-run line (line 14 is advisory while the gate factor is provisional, `GUIDE.md` step 7); the manual lines carry crop sheets for the adversarial reviewer.
 - The adversarial reviewer (`reviewer-prompt.md`) reports zero `likely` faults.
-- The review copy passes the E2E locally, is published, and opens on the review site (`GUIDE.md` steps 8 and 12).
+- `theme-e2e.mjs` passes on the theme and on the review copy; the copy is published and opens on the review site (`GUIDE.md` steps 8 and 12).

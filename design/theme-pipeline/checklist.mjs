@@ -10,6 +10,7 @@
 //     --skip a,b         skip checks: crops, contrast, xr, budget, quest2, text (their lines become "not-run")
 //     --map id=a+b,...   passed to budget.mjs (scene entity names per manifest element)
 //     --quest2-result F  use a quest2-frame.mjs JSON made on a GPU assigned by the Coordinator, for line 14
+//     --e2e-result F     the e2e.json written by theme-e2e.mjs (step 8), for line 11 (without it line 11 is manual)
 //   Exit 0 when no line is fail/not-run/no-verdict (manual lines are expected: the adversarial reviewer
 //   judges them from the attached crops), 1 otherwise, 2 when it cannot run (missing or broken input, a crash).
 //
@@ -250,7 +251,7 @@ if (process.argv.includes('--scan')) {
 
 const themeDir = arg('--theme') && resolve(arg('--theme'));
 const manifestPath = arg('--manifest') && resolve(arg('--manifest'));
-if (!themeDir || !manifestPath) { console.error('usage: node checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts F,F] [--out D] [--skip a,b]\n       node checklist.mjs --scan --brief brief.md [--prompts F,F]   (step 1, before theme.json exists)'); process.exit(2); }
+if (!themeDir || !manifestPath) { console.error('usage: node checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts F,F] [--out D] [--skip a,b] [--quest2-result F] [--e2e-result F]\n       node checklist.mjs --scan --brief brief.md [--prompts F,F]   (step 1, before theme.json exists)'); process.exit(2); }
 let manifest;
 try { manifest = JSON.parse(readInput(manifestPath, 'manifest')); } catch (e) { console.error(`checklist.mjs: manifest ${manifestPath} is not valid JSON (${e.message})`); process.exit(2); }
 const outDir = resolve(arg('--out', join(here, 'out', manifest.id ?? basename(themeDir))));
@@ -404,7 +405,15 @@ const lines = [
     `Reviewer: look for people and animals in every crop. ${promptFiles.length ? `${promptsNoPeople.length} of ${prompts.length} prompts lack "no people"${promptsNoPeople.length ? ' (add it)' : ''}.` : 'No prompt files given (--prompts).'}` +
     `${(manifest.elements ?? []).some((e) => ['person', 'human', 'animal', 'creature'].includes(String(e.kind).toLowerCase())) ? ' Manifest lists a person/animal element.' : ''}`, sheetLinks('crops'))],
   [10, 'Over budget on Quest 2', results.budget ?? notRun('budget')],
-  [11, 'Verbs reach menu targets, or menu targets miss input', { status: 'manual', note: `End-to-end test presses each verb (${(manifest.verbs ?? []).map((v) => v.name).join(', ') || 'none'}) next to and over each target; attach its result. Not run by this script.` }],
+  [11, 'Verbs reach menu targets, or menu targets miss input', (() => {
+    const declared = (manifest.verbs ?? []).map((v) => v.name).join(', ') || 'none';
+    if (!arg('--e2e-result')) return { status: 'manual', note: `Run theme-e2e.mjs (step 8) and pass its e2e.json with --e2e-result: it uses each declared verb (${declared}) with mouse, touch and emulated VR, and presses next to and over each menu target. Not run by this script.` };
+    const f = resolve(arg('--e2e-result')), e = JSON.parse(readInput(f, '--e2e-result'));
+    const fails = (e.results ?? []).filter((r) => !r.ok);
+    return { status: e.theme && e.theme !== manifest.id ? 'fail' : fails.length || !e.total ? 'fail' : 'pass',
+      note: `theme-e2e.mjs ${e.at ?? ''}: ${e.passed}/${e.total} checks pass (verbs exercised: ${(e.exercised ?? []).join(', ') || 'none'}; declared: ${declared})${e.theme && e.theme !== manifest.id ? `; result is for theme ${e.theme}, not ${manifest.id}` : ''}${fails.length ? '. Failed: ' + fails.map((r) => r.label).join('; ') : ''}`,
+      evidence: [f] };
+  })()],
   [12, 'Moving thing baked into the skybox', { status: movingSky.length || (validator?.some((p) => p.includes('skybox'))) ? 'fail' : 'pass',
     note: `${moving.length} moving elements, ${movingSky.length} in the skybox${movingSky.length ? ': ' + movingSky.map((e) => e.id).join(', ') : ''}. Reviewer checks the crops for painted copies (line 3).`, evidence: sheetLinks('crops') }],
   [13, 'Panorama viewpoint height or scale does not match the athlete', manifest.viewpoint ? { status: 'manual',
@@ -427,7 +436,7 @@ const lines = [
     note: `Reviewer: the joint at heading S (bearing 180, where the panorama's left and right edges meet), 30 deg FOV, pitch +15/0/-15: look for smeared trees, clouds or ground. Joint step per row band: ${seamcheck.check.length ? 'CHECK in ' + seamcheck.check.join('; ') : 'no band over 2.5x its neighbours'}.`,
     evidence: [seamcheck.sheet, ...sheetLinks('seam')] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],
   [17, 'Gameplay HUD parts missing or unstyled', fromValidator('hud',
-    `validator: hud styles all ${contract?.themeKitHudParts?.length ?? '?'} contract parts (${(contract?.themeKitHudParts ?? []).join(', ')}), every slot and state valid. Screenshot of the HUD panel, level indicator and end card in the theme: not captured by this script; attach it from the gameplay E2E.`)],
+    `validator: hud styles all ${contract?.themeKitHudParts?.length ?? '?'} contract parts (${(contract?.themeKitHudParts ?? []).join(', ')}), every slot and state valid. Screenshot of the HUD panel and level indicator in the theme: not captured by this script; attach it from the gameplay E2E in the game repo. The end card has no manifest field yet (no hud part styles it), so its screenshot is a look only, not a check of theme styles.`)],
   [18, 'Seam shows duplicated/cloned objects or patch rectangles', skip.has('crops') ? notRun('crops') : seamcheck?.sheet ? { status: 'manual',
     note: `Reviewer: in the seam sheet, look for duplicated or cloned objects (the same tree or cloud on both sides of the joint) and patch rectangles (a block of different texture or sharpness). A bad seam is fixed only by re-outpainting with the wrap-aware 360 LoRA, never by clone or patch.${seamcheck.check.length ? ' Bands flagged CHECK: ' + seamcheck.check.length + '.' : ''}`,
     evidence: [seamcheck.sheet] } : { status: 'fail', note: `seamcheck.py failed: ${seamcheck?.error ?? 'panorama not found'}` }],

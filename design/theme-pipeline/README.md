@@ -8,7 +8,9 @@ New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme":
 
 | File | What it does |
 |---|---|
-| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Advisory for now: on GB10 use `--gpu-factor 11.1` (see "Cross-check" under the GB10 results), a factor that is provisional until spot-checked on a real Quest 2. |
+| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Record its result only from a calibrated GPU (see "Calibrated GPUs" below); on GB10 pass `--gpu-factor 11.1`. Advisory until the factor is spot-checked on a real Quest 2. |
+| `theme-e2e.mjs` | **Theme E2E** (step 8, checklist line 11): reads `theme.json` and exercises only the declared verbs (pop, draw, launch, spin) with mouse, touch and emulated VR; menu targets win over and next to every home target; VR look N/E/S/W, eye 1.6 m, floor at y = 0. Takes the browser lock itself. Writes `out/<id>/e2e/e2e.json`. No song play (the game repo's E2E covers gameplay). |
+| `catalog-preview.py` | The 640×360 catalog JPEG (step 13) from the theme's `assets/preview.webp`. |
 | `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by asset tier, triangles and draw calls of the whole visible scene, texture memory, and each hero asset (non-skybox prop). Exit 1 when anything is over. |
 | `checklist.mjs` | **Checklist runner**: all 25 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. `--scan` is the step 1 text scan (brief and prompts only). |
@@ -18,7 +20,7 @@ New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme":
 | `panorama/` | **The panorama scripts** (steps 2–5): generation (`klein360.py`), seam re-outpainting (`seamredo.py`), roll, upscale, encode and measuring tools, with the round-config and seam-job field reference in `panorama/README.md`. Every GPU script reads the model folder from `$MODELS`. |
 | `reviewer-prompt.md` | Instructions for the **adversarial reviewer**: a fresh agent that hunts for faults and returns JSON. |
 | `TEMPLATE.md` | How to make a new theme repo from `aerobeat-theme-winter-holidays` (panels) or `aerobeat-theme-new-years` (bubbles). |
-| `lib.mjs` | Shared helpers: Playwright, real-GPU Chromium, local static server, IWER (the Immersive Web Emulation Runtime) as a Quest 2. |
+| `lib.mjs` | Shared helpers: Playwright (`$PLAYWRIGHT`), real-GPU Chromium, local static server, IWER (the Immersive Web Emulation Runtime; `$IWER`, else `node_modules/iwer` in the theme or a starting theme repo). |
 | `calibration/jetstream2.mjs` | One-off CPU calibration for the gate (see below). |
 
 **Names in the results below.** The **Coordinator** hands out shared machines (GPU machines and their lock files); the **menu themes Lead** owned the frutiger themes; **Derrick** is the project owner and the project reviewer. cookie, pico and spark-c (a DGX Spark, NVIDIA GB10) are the machines the numbers were measured on.
@@ -37,12 +39,12 @@ Python needs `opencv-python-headless` and `numpy` (`GUIDE.md` step 0). The runne
 5. **Roll, upscale, encode, measure.** `panorama/rollto.py`, `upscale.py` (4096×2048), `pano-encode.py` (WebP); measure the sun and anchors with `zoomgrid.py` and `lights.py`.
 6. **Build the theme.** New repo per `TEMPLATE.md`. Fill in `theme.json` (schema `aerobeat/theme_kit` v1); `npm run check:kit`.
 7. **Automatic checks.** `npm test`, `npm run contrast`, `node $P/budget.mjs $T/theme.json $T --assets $T --map … --out $OUT/budget.json`, and on the GPU machine `GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T --out $OUT/quest2-frame.json`. Copy `measured` into `budget.measured` (the frame time is `frameMsQuest2`).
-8. **Goldens and end-to-end, locally.** `npm run goldens` (5% tolerance). Make the review copy (`node tools/review-copy.mjs --camera $A/design/theme-demo/<id>-360`), serve `aerobeat-web-assembly/design/` locally and run `node design/theme-demo/review-e2e.mjs http://127.0.0.1:<port>/` with the theme's journey added.
-9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <round configs> --map … --quest2-result $OUT/quest2-frame.json`. This runs steps 4 and 7 again and writes `$OUT/checklist.md`. Exit 0 ready, 1 not ready, 2 could not run.
+8. **Goldens and end-to-end, locally.** `npm run goldens` (5% tolerance). `node $P/theme-e2e.mjs $T` (the theme E2E). Make the review copy (`node tools/review-copy.mjs --camera $A/design/theme-demo/<id>-360`) and run `theme-e2e.mjs` on it too.
+9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <round configs> --map … --quest2-result $OUT/quest2-frame.json --e2e-result $OUT/e2e/e2e.json`. This runs steps 4 and 7 again and writes `$OUT/checklist.md`. Exit 0 ready, 1 not ready, 2 could not run.
 10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `$OUT/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
 11. **Confidence gate.** No checklist line is fail, no-verdict or not-run (line 14 is advisory while the gate is provisional); the reviewer reports zero `likely` faults; goldens and the local E2E pass.
-12. **Publish the review copy; project review.** `design/publish-review.sh` in `aerobeat-web-assembly` (needs the `aerobeat` AWS profile) syncs `design/theme-demo/` to `https://www.aerobeat-workouts.com/review/`; rerun the E2E there. The project reviewer (Derrick) gets the link, `checklist.md` and the crop sheets. Each fault they catch becomes a new checklist line.
-13. **Release.** On branch `menu-integration` of `aerobeat-web-assembly`: bundle the theme package (`package.json`, `scripts/release-fingerprint.js`, `src/integration/app.js`), add it to `src/integration/theme-catalog.json` with a preview in `src/integration/theme-previews/`, and set the playlist's `themeId` in `aerobeat-bsgen-service` (`PUT /v1/admin/playlists/<id>/theme-notes` or `POST /v1/admin/playlists`).
+12. **Publish the review copy; project review.** `design/publish-review.sh` in `aerobeat-web-assembly` (needs the `aerobeat` AWS profile) syncs `design/theme-demo/` to `https://www.aerobeat-workouts.com/review/`; rerun `theme-e2e.mjs` on the published page. The project reviewer (Derrick) gets the link, `checklist.md` and the crop sheets. Each fault they catch becomes a new checklist line.
+13. **Release.** On branch `menu-integration` of `aerobeat-web-assembly`: bundle the theme package (`package.json`, `scripts/release-fingerprint.js`, `src/integration/app.js`), add it to `src/integration/theme-catalog.json` with a 640×360 preview made by `catalog-preview.py` in `src/integration/theme-previews/`, and set the playlist's `themeId` in `aerobeat-bsgen-service` (`PUT /v1/admin/playlists/<id>/theme-notes` or `POST /v1/admin/playlists`).
 
 ## Quest 2 frame gate (`quest2-frame.mjs`)
 
@@ -64,6 +66,18 @@ How it works:
 - **Output.** JSON with `{cpuMs, gpuMsScaled, frameMs, budgetMs, pass}`, plus per-view numbers, the GPU clock, draw calls, the host, the CPU, the renderer and the factors used. Exit 0 pass, 1 over, 2 harness error, 3 software renderer (no verdict).
 
 **`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command under `flock "$GPU_LOCK"`. `GPU_LOCK` is required and has no default: agree the lock file with the Coordinator when they assign the GPU, and make every panorama job on that machine take the same lock, so no panorama round starts mid-measurement. Without `GPU_LOCK` the script exits 2. It discards the result (exit 75) if a python job appears anyway. Lock test, 2026-12-01 15:24 (cookie, before it was returned to Derrick, with its lock `~/.dsh/tmp/pano-v2/gpu.lock`): while the gate ran, `fuser gpu.lock` showed the flock and its child; helvetica-aqua (now `aerobeat-theme-frutiger-aqua`, with `helvetica-aqua` as a symlink) passed at 9.94 ms.
+
+### Calibrated GPUs and `frameMsQuest2`
+
+Record a gate result in `theme.json` only when it was measured on a **calibrated** GPU: one whose factor was cross-checked against the reference GPU (the RTX 3080) on the same theme.
+
+| GPU | Factor | Calibrated? |
+|---|---|---|
+| NVIDIA GeForce RTX 3080 | 24.83 (default) | The reference GPU. No longer available. |
+| NVIDIA GB10 (DGX Spark) | **11.1**, pass `--gpu-factor 11.1` (the default 24.58 is wrong for it) | Yes, against the RTX 3080 on frutiger-aqua (see "Cross-check" below). Provisional until a real Quest 2 spot-check. |
+| AMD Radeon 780M | 7.42 (default) | No: FP32 throughput only. |
+
+**`frameMsQuest2` until then.** No pilot has a gate result from a calibrated GPU yet (the GB10 runs below used the default factor). So both pilots record `frameMsQuest2: 13.9` and their READMEs mark it **unmeasured**: a placeholder at the limit, because contract v1 requires a positive number of at most 13.9 and cannot mark a value as unmeasured. Replace it with the measured `frameMs` once the gate has run with `--gpu-factor 11.1` on a GB10, or on another calibrated GPU.
 
 ### GPU factor: per GPU, chosen from the renderer string
 

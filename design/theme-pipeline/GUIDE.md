@@ -1,13 +1,15 @@
 # How to make an AeroBeat theme
 
-This guide takes you from an idea, such as "a theme for the winter holidays", to a theme that athletes can play in. It assumes you know web 3D (WebGL, a scene graph, shaders, WebXR) but nothing about AeroBeat. Follow section 5 in order: every command there can run at the point where it appears.
+This guide takes you from an idea, such as "a theme for the winter holidays", to a theme that athletes can play in. It assumes you know web 3D (WebGL, a scene graph, shaders, WebXR) but nothing about AeroBeat. Follow section 5 in order: every command there can run at the point where it appears, and each step names the files it consumes and produces.
 
 AeroBeat is a fitness rhythm game. The player is called the **athlete**. The athlete stands still and hits notes with their hands, using a VR headset, a webcam, a mouse or a touch screen.
 
-Two working themes come with every value filled in. Read one alongside this guide:
+Two working themes, the **pilots**, were built with this pipeline and have every value filled in. Read one alongside this guide:
 
-- `aerobeat-theme-winter-holidays`: menu style `panels` (frosted panels). A snowy clearing at blue hour, with the `pop` and `draw` toys.
+- `aerobeat-theme-winter-holidays`: menu style `panels` (frosted panels). A snowy clearing at blue hour (the deep-blue dusk just after sunset), with the `pop` and `draw` toys.
 - `aerobeat-theme-new-years`: menu style `bubbles` (glass bubbles). A harbour terrace at midnight, with the `pop` and `launch` toys.
+
+Two older themes, **frutiger-aero** and **frutiger-aqua** (`aerobeat-theme-frutiger-aero`, `aerobeat-theme-frutiger-aqua`), predate this pipeline. They are AeroBeat's evergreen glass-and-water themes. This guide uses them only as measured examples; do not start from them. Unfamiliar words are in the glossary (section 9).
 
 **Roles.** Three roles appear in this guide:
 
@@ -87,7 +89,7 @@ A **menu target** is one of the twelve selectable things on the menu screens. Th
 The validator refuses a theme without any of these. There are no generic fallbacks.
 
 - **Floor.** A platform under the athlete that grounds them in VR. It is real geometry, never painted. It never rotates. The playfield track runs onto its north edge, so leave its north rim open across the track width. Winter Holidays uses a packed-snow disc of radius 1 m with a low timber rim that leaves a 42° gap at north for the track.
-- **HUD parts.** Styles for the in-song gameplay panel. The **HUD** (heads-up display) is the panel the athlete sees while playing: the panel itself, its header, the playlist rows, the progress timeline, the **level indicator** (five steps on the current song's row that light up as the athlete's level rises), round icon buttons and their icons. The game draws the HUD; the theme only styles it. The **end card** is the results panel shown when the song ends.
+- **HUD parts.** Styles for the in-song gameplay panel. The **HUD** (heads-up display) is the panel the athlete sees while playing: the panel itself, its header, the playlist rows, the progress timeline, the **level indicator** (five steps on the current song's row that light up as the athlete's level rises), round icon buttons and their icons. The game draws the HUD; the theme only styles it. The **end card** is the results panel shown when the song ends. No `hud` part or manifest field styles it yet: the game draws it in its own style until the contract adds one.
 - **Preview image.** The picture of the theme in the theme picker grid. It must be a real capture of the theme with **no UI loaded**: no menu targets, no menu content, no wrist marker and no Exit VR, just the place. Make it with the theme's `tools/preview.mjs`, which hides the menu (`menu.setHidden(true)`) before the capture. Never use concept art (checklist line 25).
 
 ### The palette roles
@@ -100,7 +102,7 @@ The validator refuses a theme without any of these. There are no generic fallbac
 | `ink` | Dark text on light backings |
 | `accent` | The one highlight colour: the Play button, selection glow |
 | `panel`, `panelInk` | Panel fill and the text on it |
-| `cue` | Emphasised instructions such as "Keep holding" or "Starting" (Winter Holidays: the gold cue pill) |
+| `cue` | Emphasised instructions such as "Keep holding" or "Starting" (Winter Holidays: the gold cue pill, a small rounded label) |
 | `guard` | Guard notes: shields the athlete blocks with both hands |
 | `obstacle` | Obstacles to avoid (walls, bombs); the game also hatches them, so they never rely on colour alone |
 | `receptor` | The receptors: the marks on the track where a note is hit |
@@ -138,7 +140,7 @@ Validate as you go: `npm run check:kit` runs the contract's validator plus the m
 
 | Field | What it holds | Key rules |
 |---|---|---|
-| `schema`, `version` | `"aerobeat/theme_kit"`, `1` | A client that does not know the kit version shows its default theme instead. |
+| `schema`, `version` | `"aerobeat/theme_kit"`, `1` | `version` is the **kit version**: the version of the manifest format, not of your theme (that is `themeVersion`, below). A client that does not know the kit version shows its default theme instead. |
 | `id` | Stable theme id | Kebab-case, for example `winter-holidays`. It is the catalog id and the playlist's `themeId`. Equals the module's `id`. |
 | `name` | Display name | Follows the generic-names rule (section 8). Equals the module's `name`. |
 | `themeVersion` | The theme's own release, for example `0.1.0` | Bump it when you publish a change. Equals the module's `themeVersion`. |
@@ -151,16 +153,16 @@ Validate as you go: `npm run check:kit` runs the contract's validator plus the m
 | `palette` | Nine named colours (section 2) | `#RRGGBB`. |
 | `typography` | `family`, `weights`, `url`, `licence` | Fonts are open-licence (for example `OFL-1.1`) and shipped in the theme's `fonts/`. |
 | `menuStyle` | `bubbles` or `panels` | The two menu styles that exist. You pick one and recolour it. |
-| `worldUi` | `menuDistance`, `eyeHeight`, `textBacking`, `minContrast` | Menus sit 1.5–2 m away at a 1.6 m eye. Every piece of text sits on a theme background: a panel, mat or pill (`textBacking` is `panel` or `mat`; checklist line 23). Text fits its container, with an ellipsis when it is cut (line 24). Contrast is at least 4.5:1 for normal text and 3:1 for large text, measured against the real background. |
+| `worldUi` | `menuDistance`, `eyeHeight`, `textBacking`, `minContrast` | Menus sit 1.5–2 m away at a 1.6 m eye. Every piece of text sits on a theme background: a **panel** (the frosted card of a `panels` theme), a **mat** (an opaque plate behind a label, such as New Year's champagne plates on its bubbles) or a **pill** (a small rounded label) (`textBacking` is `panel` or `mat`; checklist line 23). Text fits its container, with an ellipsis when it is cut (line 24). Contrast is at least 4.5:1 for normal text and 3:1 for large text, measured against the real background. |
 | `hud` | Styles for the gameplay HUD parts | Required for every part in `themeKitHudParts`: `panel`, `header`, `row`, `rowActive`, `timeline` (`track`, `fill`, `head`), `level` (`step`, `indicator`), `iconButton`, plus `icons`. Example below. |
 | `gameplay` | `noteColors.left`, `noteColors.right`, `playfieldColor` | Exactly these three colours. Any other key is refused. |
 | `verbs` | `[{name, version, fallback}]` | Names and versions come from the verb registry (`themeKitVerbs`). `fallback` is `off` or `ambient`. Use `[]` for no verbs. |
-| `budget.measured` | `coreBytes`, `totalBytes`, `gpuTextureBytes`, `triangles`, `drawCalls`, `frameMsQuest2`, `heroAssets` | Copied from the budget meter and the frame gate (step 7), never guessed. Any value over its limit is a problem. `coreBytes` and `totalBytes` must equal the sums of the asset list (`--fix` does this). |
+| `budget.measured` | `coreBytes`, `totalBytes`, `gpuTextureBytes`, `triangles`, `drawCalls`, `frameMsQuest2`, `heroAssets` | Copied from the budget meter (step 7), never guessed. Any value over its limit is a problem. `coreBytes` and `totalBytes` must equal the sums of the asset list (`--fix` does this). One exception: `frameMsQuest2` is **13.9, marked unmeasured in your README**, until the frame gate has run on a calibrated GPU (step 7). |
 | `assets` | Every shipped file: `url`, `bytes`, `sha256`, `tier` | Asset tier: `core` or `lazy` (section 2). |
-| `preview` | `url`, `width`, `height`, `bytes`, `sha256` of the picker image | 16:9 or 4:3, at most 300 KB (`themeKitPreviewLimits`). Also listed in `assets` as `core` with the same bytes and hash. |
+| `preview` | `url`, `width`, `height`, `bytes`, `sha256` of the picker image | 16:9 or 4:3, at most 1280 px wide and 300 KB (`themeKitPreviewLimits`). The pilots use 1280×720. Also listed in `assets` as `core` with the same bytes and hash. |
 | `provenance` | `models` (name and licence of each model used to make the art), `checklist`, `reviewer` | Keeps commercial safety visible. `reviewer` names the adversarial reviewer once the checklist has a verdict. |
 
-Each HUD slot has the same six style keys, plus optional per-state overrides (state names: `themeKitHudStates`). `radius` and `fontSize` are metres in world space. Colours may carry alpha (`#RRGGBBAA`). `texture` is an optional image URL. From Winter Holidays:
+Each HUD slot has the same six style keys, plus optional per-state overrides (state names: `themeKitHudStates`). `radius` and `fontSize` are, in the contract's words, "metres in world space, pixels on screen": metres when the HUD is drawn in the 3D world (VR), pixels when it is drawn flat on the screen. The pilots give world-space metres (a 0.05 m font). Colours may carry alpha (`#RRGGBBAA`). `texture` is an optional image URL. From Winter Holidays:
 
 ```json
 "panel": {
@@ -176,7 +178,7 @@ The Quest 2 budget is the floor every theme must fit; every device gets the same
 
 - Core download about 8 MB, total download about 25 MB (binary megabytes).
 - 100k triangles and 80 draw calls for **the whole visible scene, menu included**, not only your scenery.
-- A frame time of 13.9 ms (72 Hz) on an emulated Quest 2 (see step 7 for how far to trust it today).
+- A frame time of 13.9 ms (72 Hz) on an emulated Quest 2, as the 95th percentile (**p95**: 95% of frames are faster). See step 7 for how far to trust it today.
 - A per-prop limit: a **hero asset** is any non-skybox element (a prop), and each one stays under 20k triangles and a 2048 px texture. (Not to be confused with the hero menu target.)
 
 ## 4. Verbs
@@ -237,7 +239,12 @@ cd $AB
 git clone git@github.com:AeroBeat-Workouts/aerobeat-web-assembly.git    # the game, the menu runtime, review copies, publish script
 git clone git@github.com:AeroBeat-Workouts/aerobeat-web-contracts.git   # the contracts and their validators
 git clone git@github.com:AeroBeat-Workouts/aerobeat-theme-winter-holidays.git   # or aerobeat-theme-new-years: your starting repo (step 6)
+git clone git@github.com:AeroBeat-Workouts/aerobeat-web-vendor-mediapipe.git    # camera support in review copies (step 8)
+git clone git@github.com:AeroBeat-Workouts/aerobeat-web-video.git               # camera support in review copies (step 8)
+(cd aerobeat-theme-winter-holidays && npm ci)     # installs PlayCanvas, the contracts link and IWER (the VR emulator; see the glossary)
 ```
+
+The pipeline's E2E (step 8) and frame gate (step 7) load IWER from the starting repo's `node_modules/iwer/`, so keep that `npm ci`. Set `IWER=/path/to/iwer.min.js` to use another copy.
 
 **The pipeline tools live on branch `theme-kit-pipeline` of `aerobeat-web-assembly` until it is merged into `main`; `main` does not have this folder yet.** Check the branch out as a second working tree next to the main checkout:
 
@@ -255,11 +262,12 @@ Shorthand used from here on:
 ID=<id>                                   # your theme id, kebab-case
 T=$AB/aerobeat-theme-$ID                  # your theme repo (made in step 6)
 OUT=$P/out/$ID                            # every pipeline output for this theme (git-ignored); the checklist writes here too
+W=$AB/theme-work-$ID                      # your work folder: brief.md and the round configs (steps 1-3), before the theme repo exists
 PY=$AB/.theme-pipeline-venv/bin/python    # the small Python environment below
 LOCK=$AB/.browser.lock                    # browser lock for shared machines
 ```
 
-**Node and Playwright.** Node 22. The tools use Playwright's Chromium. `lib.mjs` and the theme tools look for Playwright at the DSH fleet path; anywhere else, install it and point `PLAYWRIGHT` at its `index.js`:
+**Node and Playwright.** Node 22. The tools use Playwright's Chromium. Every tool, in this folder and in the theme repos, imports Playwright from `$PLAYWRIGHT`. When it is unset they fall back to the path where the AeroBeat team's own machines install it, which will not exist on yours. So install it and set `PLAYWRIGHT`:
 
 ```sh
 npm install -g playwright@1.62 && npx playwright install chromium
@@ -275,11 +283,11 @@ $PY -m pip install numpy==2.5.5 opencv-python-headless==5.1.0.95
 
 The WebP encoder (step 5) also needs `cwebp` and `dwebp` from libwebp 1.4.0 (`apt install webp`, or Google's libwebp release).
 
-**Browser lock.** On a shared machine, wrap every browser run in `flock $LOCK <command>`, so two runs never fight over the GPU. The checklist takes the lock itself.
+**Browser lock.** On a shared machine, wrap every browser run in `flock $LOCK <command>`, so two runs never fight over the GPU. `checklist.mjs` and `theme-e2e.mjs` take the lock themselves; do not wrap them.
 
 ### Step 1. Brief
 
-Write one page, `brief.md`:
+Make your work folder (`mkdir -p $W`) and write one page, `$W/brief.md`. It stays there; step 6 copies it into the theme repo as `design/brief.md`.
 
 - the occasion and the place;
 - the compass layout: what is at north, east, south and west;
@@ -291,7 +299,7 @@ Write one page, `brief.md`:
 Then scan the brief for blocked names and living things before any image is made. Nothing else exists yet, so this is a text-only scan:
 
 ```sh
-node $P/checklist.mjs --scan --brief brief.md
+node $P/checklist.mjs --scan --brief $W/brief.md
 ```
 
 It prints each hit with its checklist row: row 7 for a blocked name (brands, characters, landmarks, "trademark", ™, ®) and row 15 for a living thing (a person or animal word). Negated mentions such as "no people, no animals" do not count. Exit 0 means clean; fix the brief until it is. Run it again with `--prompts` once you have round configs (step 2); it then also lists every prompt that lacks "no people" or "no animals".
@@ -305,15 +313,15 @@ The scripts are in `$P/panorama/` (see its `README.md` for every field). The met
 **A GPU.** You need an NVIDIA GPU with CUDA:
 
 - 24 GB or more of GPU memory, or a unified-memory GPU such as the NVIDIA GB10 (DGX Spark): the whole model goes on the GPU. A panorama takes about 140 s on a GB10.
-- About 10 GB (an RTX 3080): set `OFFLOAD=1`, which streams the model from CPU memory. A panorama takes about 150 s.
+- About 10 GB (an RTX 3080): set `OFFLOAD=1` for every GPU command (`klein360.py` and `seamredo.py gen`), which streams the model from CPU memory. A panorama took about 150 s this way. The seam redo's offload mode uses the same settings but has not been run on a 10 GB GPU yet.
 
-On a shared machine, use only the machine and claim the Coordinator assigns, agree one lock file for its GPU, and run every GPU job under it:
+On a shared machine, use only the machine the Coordinator assigns to you, agree one lock file for its GPU, and run every GPU job under it:
 
 ```sh
 export GPU_LOCK=<lock file>     # every GPU job on that machine takes this lock; the Quest 2 gate (step 7) waits on it too
 ```
 
-**GPU Python environment** (on the GPU machine). These are the versions of the environment that made the New Year's panorama and the Winter Holidays seam (Python 3.12.3, CUDA 13.0, aarch64):
+**GPU Python environment** (on the GPU machine). These are the versions of the environment that made the New Year's panorama and the Winter Holidays seam, on an ARM (aarch64) machine with CUDA 13.0 and Python 3.12.3. On an x86 machine the same pins are expected to work, but only with the torch build for your CUDA driver; that combination is untested:
 
 ```sh
 python3.12 -m venv ~/pano-venv
@@ -339,22 +347,22 @@ d("nomadoor/flux-2-klein-4B-360-erp-outpaint-lora", local_dir="klein-360-lora")'
 - `nomadoor/flux-2-klein-4B-360-erp-outpaint-lora` (file `flux-2-klein-4B-360-erp-outpaint-lora_V1.safetensors`) is a **LoRA**: a small add-on that teaches the model one skill. This one paints a whole 360° equirect in one pass, with matching left and right edges, by **outpainting**: it fills the pure-green parts of an image to match the rest.
 - If Hugging Face asks you to log in, run `hf auth login` from the same environment first.
 
-**Long jobs.** On DSH machines, launch long jobs as transient systemd user units (`systemd-run --user --unit pano-$ID-r1 …`). A plain `nohup` job was once killed by the fleet's process reaper, which removes orphaned process groups. Use your own output folder: another session's cleanup once moved a shared run folder away mid-pilot.
+**Long jobs.** Run a long GPU job so it survives your terminal and any cleanup of stray processes: on a Linux machine with systemd, `systemd-run --user --unit pano-$ID-r1 …` (a background service of your own). On the AeroBeat team's machines a plain `nohup` job was once killed by a cleanup tool that removes orphaned processes. Use your own output folder: another person's cleanup once moved a shared run folder away mid-run.
 
-**Step 2. Reference views.** The image model paints one ordinary photo per compass heading (N, E, S, W) from your brief. Copy `$P/panorama/example-round.json` (the Winter Holidays round that was shipped) to `<id>-r1.json` and rewrite its `style`, `views` and `pano_prompt` from your brief. Each view keeps only its horizon band (`keep_rows`), and the views leave wide gaps between them, so the LoRA owns the sky, the ground and the joins. Scan the round's prompts:
+**Step 2. Reference views.** The image model paints one ordinary photo per compass heading (N, E, S, W) from your brief. Copy `$P/panorama/example-round.json` (the Winter Holidays round that was shipped) to `$W/$ID-r1.json` and rewrite its `name` (`$ID-r1`), `style`, `views` and `pano_prompt` from your brief. Each later round is a new file (`$W/$ID-r2.json`, …). Each view keeps only its horizon band (`keep_rows`), and the views leave wide gaps between them, so the LoRA owns the sky, the ground and the joins. Scan the round's prompts:
 
 ```sh
-node $P/checklist.mjs --scan --brief brief.md --prompts <id>-r1.json
+node $P/checklist.mjs --scan --brief $W/brief.md --prompts $W/$ID-r1.json
 ```
 
 **Step 3. Panorama rounds.** One run of `klein360.py` does both steps: it paints the reference views (step 2; cached, so a later round reuses unchanged views), projects them onto a green 2048×1024 canvas, and outpaints the whole sphere once per seed (step 3). Run 4–8 seeds a round:
 
 ```sh
 export PANO_OUT=~/pano-$ID          # your own output folder, not a shared one
-flock "$GPU_LOCK" $GPY $P/panorama/klein360.py <id>-r1.json
+flock "$GPU_LOCK" $GPY $P/panorama/klein360.py $W/$ID-r1.json
 ```
 
-Outputs: views in `$PANO_OUT/out/views/`, the canvas and one `pano_s<seed>.png` per seed in `$PANO_OUT/out/<round name>/`. Expect 2–5 rounds. After each round make crop sheets for every seed (step 4) and pick the best.
+**Produces:** views in `$PANO_OUT/out/views/`, the canvas and one `$PANO_OUT/out/<round name>/pano_s<seed>.png` per seed (2048×1024). Expect 2–5 rounds. After each round make crop sheets for every seed (step 4) and pick the best.
 
 Log every round in the theme's `README.md` as **defect → change → result**: what was wrong in the crops, what you changed in the config, and what the next round did.
 
@@ -367,7 +375,9 @@ Lessons from the pilots:
 - **Say "eye level, camera level, horizon across the middle".** This keeps the viewpoint at a standing athlete's height.
 - **Fix the bearing after generation, not by re-prompting** (step 5).
 
-**Step 4. Crops and the seam.** Make the review sheets and the seam and pole numbers for each candidate:
+**Step 4. Crops and the seam.** **Consumes** each candidate `$PANO_OUT/out/<round>/pano_s<seed>.png` from step 3; **produces** your chosen panorama with a clean seam, `$PANO_OUT/merged.png` (2048×1024, lossless).
+
+Make the review sheets and the seam and pole numbers for each candidate:
 
 ```sh
 mkdir -p $OUT
@@ -375,49 +385,56 @@ $PY $P/crops.py $PANO_OUT/out/<round>/pano_s<seed>.png $OUT/pano      # 10 direc
 $PY $P/seamcheck.py $PANO_OUT/out/<round>/pano_s<seed>.png $OUT/seam_sheet.jpg   # the wrap seam at S, 30° field of view, pitch +15/0/-15
 ```
 
-Look at every sheet yourself. The numbers miss things the eye catches.
+Look at every sheet yourself. The numbers miss things the eye catches. When a round has a seed you want to keep, copy it to a fixed name; every later command reads it from there:
+
+```sh
+cp $PANO_OUT/out/<round>/pano_s<seed>.png $PANO_OUT/pano.png
+```
 
 **Painted movers and other local faults.** Never clone, copy or patch pixels (checklist line 18). Two fixes are allowed, both with the 360 LoRA:
 
 - re-run the round with a better prompt (say "no smoke", "no train");
 - or re-outpaint just the bad region: set `canvas_file` to the panorama and `green_boxes` to the regions to repaint (round config fields in `panorama/README.md`), and run `klein360.py` again.
 
-**The wrap seam** needs special care. The method that worked is **latent inpainting** with `seamredo.py`: roll the joint to the middle of the image, mask a full-height band over it, and let the LoRA paint only the band while every step resets the rest of the image to the real full-resolution original. A plain LoRA pass came back soft and colour-shifted, because the diffusers pipeline shrinks any reference image above 1024² px before encoding it. It works on the 2048×1024 panorama, before the upscale:
+**The wrap seam.** If the seam sheet of `pano.png` is already clean, skip the seam redo and just `cp $PANO_OUT/pano.png $PANO_OUT/merged.png`. Otherwise it needs special care. The method that worked is **latent inpainting** with `seamredo.py`: roll the joint to the middle of the image, mask a full-height band over it, and let the LoRA paint only the band. The model works on a compressed copy of the image (its **latents**); after every step the latents outside the band are reset to those of the real full-resolution original. A plain LoRA pass came back soft and colour-shifted, because the diffusers pipeline shrinks any reference image above 1024² px before encoding it. It works on the 2048×1024 panorama, before the upscale:
 
 ```sh
 cd $PANO_OUT && mkdir -p seam
 $PY $P/panorama/seamredo.py prep pano.png seam/canvas.png 64             # roll by half the width; paint a 128 px green band over the joint
 cp $P/panorama/example-seam-jobs.json seam/jobs.json                      # edit: paths, seeds, your pano_prompt and style
 flock "$GPU_LOCK" $GPY $P/panorama/seamredo.py gen seam/jobs.json         # one output per job; jobs with "blend" are latent inpainting
-$PY $P/panorama/seamredo.py merge pano.png seam/gen_s16.png merged.png 64 # put the band back, colour-matched, and unroll
+$PY $P/panorama/seamredo.py merge pano.png seam/gen_s16.png merged.png 64 # put the band back, colour-matched, and unroll: writes $PANO_OUT/merged.png
 ```
+
+The paths in `jobs.json` are relative to `$PANO_OUT` (the `cd` above). On a 10 GB GPU, run `gen` with `OFFLOAD=1` as for `klein360.py`.
 
 The `jobs.json` fields are in `panorama/README.md` ("Seam jobs"); `hw` must equal the number given to `prep` and `merge`. Then:
 
 - **Check both joints.** The generator blends the edges so they match exactly, which can leave a smear *beside* the original joint. After a roll (step 5), that original joint is no longer at south. Check it too: roll it back to south and run `seamcheck.py` again.
 - **The colour-step number is not enough.** It read 0.0 on a seam with a smeared tree next to it. The sheet is the real check.
 
-**Step 5. Roll, upscale, encode and measure.** All on the small Python environment:
+**Step 5. Roll, upscale, encode and measure.** **Consumes** `$PANO_OUT/merged.png` from step 4; **produces** the shipped panorama in a staging folder, `$OUT/sky/$ID-360-4k.webp`, plus the lossless master `$PANO_OUT/pano_4096.png` (keep it; re-encode from it, never from the WebP). The theme repo does not exist yet; step 6 copies the WebP into it. All on the small Python environment:
 
 ```sh
+cd $PANO_OUT && mkdir -p $OUT/sky
 $PY $P/panorama/zoomgrid.py merged.png $OUT/grid.jpg -30 30 -10 20    # bearing -30..30, elevation -10..20 with a 1° grid: read your main subject's bearing
 $PY $P/panorama/rollto.py merged.png <bearing> rolled.png             # lossless roll so that bearing sits due north; prints where the old joint went
 $PY $P/panorama/upscale.py rolled.png pano_4096.png                    # Lanczos x2 with circular wrap: 4096x2048, the seam stays continuous
-$PY $P/panorama/pano-encode.py pano_4096.png $T/assets/sky/$ID-360-4k.webp   # lossy WebP q90 that keeps the wrap joint invisible
+$PY $P/panorama/pano-encode.py pano_4096.png $OUT/sky/$ID-360-4k.webp  # lossy WebP q90 that keeps the wrap joint invisible
 ```
 
 - A horizontal roll of an equirect is lossless; it only moves where the joint sits. Check the old joint as above.
 - The encoder works around a WebP artefact at the wrap joint; plain `cwebp -q 90` opens a small step there. Expect about 250 KB (Winter Holidays: 253 KB). The panorama counts toward the 8 MB core download.
-- **Measure anchors.** Read the bearing and elevation of the sun and of every surface an effect must sit on (windows, chimneys, lanterns) from `zoomgrid.py` sheets; `lights.py pano.png <prefix>` lists warm light blobs with their bearings. Record them in a table in the theme's README; the Winter Holidays panorama README's "Overlay anchors" table is the model.
+- **Measure anchors.** Read the bearing and elevation of the sun and of every surface an effect must sit on (windows, chimneys, lanterns) from `zoomgrid.py` sheets of `rolled.png` (the bearings of the shipped panorama); `lights.py rolled.png $OUT/lights` lists warm light blobs with their bearings. Record them in a table in the theme's README; the Winter Holidays panorama README's "Overlay anchors" table is the model.
 - **Masks** are optional and belong to the theme's own code; there is no shared format. Example: frutiger-aero computes a water mask from the panorama's colours in `waterMask()` in its `src/index.js`, so its ground shader knows where water is.
 
 ### Step 6. Build the theme
 
 Follow `TEMPLATE.md`. In short:
 
-1. Copy the starting repo for your menu style: `aerobeat-theme-winter-holidays` for `panels`, `aerobeat-theme-new-years` for `bubbles`. Both already have every script the later steps use (`check:kit`, `contrast`, `goldens`, `preview`). The older code guide in `src/menu/README.md` says to copy `frutiger-aqua`; that advice predates the theme kit, and frutiger-aqua lacks these scripts.
+1. Copy the starting repo for your menu style: `aerobeat-theme-winter-holidays` for `panels`, `aerobeat-theme-new-years` for `bubbles`. Both have every script and tool the later steps use: `check:kit`, `contrast`, `goldens`, `tools/preview.mjs`, `tools/review-copy.mjs` (step 8), `tools/floor-shots.mjs` (checklist line 21) and `tools/env-shots.mjs` (screenshots for the reviewer). The older code guide in `src/menu/README.md` says to copy `frutiger-aqua`; that advice predates the theme kit, and frutiger-aqua lacks these scripts.
 2. Strip its art and rename it to `aerobeat-theme-<id>`.
-3. Put the panorama in `assets/sky/` and set `PANORAMA` in `src/index.js`.
+3. Copy the panorama from step 5 into the repo, `mkdir -p $T/assets/sky && cp $OUT/sky/$ID-360-4k.webp $T/assets/sky/`, and set `PANORAMA` in `src/index.js` to `assets/sky/<id>-360-4k.webp`. Copy the brief and round configs too: `mkdir -p $T/design && cp $W/*.md $W/*.json $T/design/`.
 4. Build the floor, the near geometry, the movers (as geometry or impostors at the measured anchors) and the verbs.
 5. Fill in `theme.json`. Sample the palette from the panorama, then adjust it for contrast.
 6. Capture the preview: `node tools/preview.mjs`, then `npm run check:kit -- --fix`.
@@ -430,24 +447,52 @@ In the theme repo:
 ```sh
 cd $T
 npm test                          # check-theme, check:kit, wrist alignment, flow script, WebXR probe
-npm run contrast                  # text and panel-edge contrast on every menu state, against the real background
+npm run contrast                  # text and panel-edge contrast on every menu state, against the real background (needs a real GPU)
 flock $LOCK node $P/budget.mjs $T/theme.json $T --assets $T --out $OUT/budget.json
 ```
 
+`npm run contrast` must run on a real GPU. On a software renderer (a machine or sandbox without GPU access, where Chromium falls back to SwiftShader or llvmpipe) the panorama and glass render differently and the contrast numbers mean nothing; checklist line 2 says the same.
+
 The **budget meter** (`budget.mjs`) reports download size by asset tier, triangles and draw calls for the whole visible scene, texture memory and each hero asset. Exit 1 means something is over budget. Map each manifest element to the scene entities that draw it with `--map <element>=<entity>+<entity>,…`. Entity names are the names your code gives PlayCanvas entities (the first argument of `ctx.entity(name)`). Run the meter once without `--map`: `detail.sceneryByEntity` in its JSON lists every entity name. Winter Holidays uses `--map snow-ground=ground,snow-drawing=snow-draw,snowflake-ornaments=ornament+shard+pop-ring`.
 
-**The Quest 2 frame gate** (`quest2-frame.mjs`) measures frame time on an emulated Quest 2. It runs Chromium on a real GPU, times each frame, and scales the GPU time by how much faster that GPU is than Quest 2's. Run it on the GPU machine:
+**The Quest 2 frame gate** (`quest2-frame.mjs`) measures frame time on an emulated Quest 2. It runs Chromium on a real GPU, times each frame, and multiplies the GPU time by that GPU's **GPU factor**: how many times faster it is than Quest 2's GPU. The CPU side is slowed by a **CPU throttle rate** instead, using Chrome's DevTools Protocol (**CDP**). The result is the p95 frame time.
+
+**Calibrated GPUs.** A GPU is **calibrated** when its factor was measured against the **reference GPU**, the RTX 3080 that set the first factor, on the same theme (a **cross-check**). Only these give a number you may record:
+
+| GPU | Factor to use | How it was set | Status |
+|---|---|---|---|
+| NVIDIA GeForce RTX 3080 | 24.83 (the script's default for it) | FP32 throughput over Quest 2's Adreno 650 | The reference GPU. No longer available to the team (the machine went back to its owner on 2026-12-01). |
+| NVIDIA GB10 (DGX Spark) | **11.1**: pass `--gpu-factor 11.1` (the script's own default, 24.58, is wrong for it) | Cross-checked against the RTX 3080 on frutiger-aqua (11.0 ms there, 24.6 ms on the GB10 with the default) | Calibrated; provisional until spot-checked on a real Quest 2 |
+| AMD Radeon 780M | 7.42 (default) | FP32 throughput only | Not calibrated: never cross-checked; a result is not recordable |
+
+Any other GPU is not calibrated: the gate refuses it unless you pass `--gpu-factor`, and its result is not recordable either. To calibrate a new GPU, run frutiger-aqua (`aerobeat-theme-frutiger-aqua` at commit 39234ac) through the gate on it, and pick the factor that gives about 11 ms, the RTX 3080's result. Calibrate its CPU with `node $P/calibration/jetstream2.mjs` and pass `--cpu-rate`. Add both to the README's tables.
+
+**Getting the theme onto the GPU machine.** The gate needs the theme, its sibling repos and the tools on that machine. Copy them without `node_modules`, then install there:
 
 ```sh
-GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T --out $OUT/quest2-frame.json
+rsync -a --exclude node_modules $AB/aerobeat-theme-$ID $AB/aerobeat-web-assembly $AB/aerobeat-web-assembly-theme-kit-pipeline $AB/aerobeat-web-contracts gpu-host:ab/
+ssh gpu-host 'cd ab/aerobeat-theme-'$ID' && npm ci'     # also install Playwright there and set PLAYWRIGHT (step 0)
 ```
+
+Then, on the GPU machine, with `P` and `T` pointing at the copies:
+
+```sh
+GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T --gpu-factor 11.1 --out $OUT/quest2-frame.json   # on a GB10
+```
+
+Copy `quest2-frame.json` back to `$OUT/` on your own machine for step 9.
 
 - It needs a real GPU. On a software renderer it exits 3 with no verdict, and no verdict is not a pass.
 - `gpu-free-run.sh` waits until no panorama job is on the GPU and holds `$GPU_LOCK` while it measures.
-- Each GPU needs a speed factor and each CPU a throttle rate. Both exist only for machines already calibrated (the README's "GPU factor" and "CPU throttle rate" tables). On a new machine, calibrate first (`node $P/calibration/jetstream2.mjs`) and pass `--gpu-factor` and `--cpu-rate`, or add the machine to the tables.
-- **How far to trust it today.** The GPU factor in the table comes from FP32 TFLOPS, and that is wrong for the NVIDIA GB10 (DGX Spark), the only GPU in use now. The same theme (frutiger-aqua) measured about 11 ms on an RTX 3080 and about 24.6 ms on a GB10: on this fill-heavy work the GB10 is about 2.25× slower than its TFLOPS suggest. It is not a fixed per-frame cost: an empty scene measures 0.001 ms of GPU time. Both pilots fail at about 24 ms on the GB10 for that reason, not because of their content. Calibrated against the RTX 3080 on frutiger-aqua, the GB10 factor is about **11.1** (pass `--gpu-factor 11.1`); with it Winter Holidays scores about 10.7 ms and New Year's about 11.2 ms. That factor is **provisional until it is spot-checked on a real Quest 2**: it rests on one theme and one reference GPU, and the RTX 3080's own factor was never checked against a headset. Until then, **a gate result is advisory**: record it, run it with `--gpu-factor 11.1` on a GB10, and do not cut the theme for the gate alone. Details: the README's "Cross-check" section under the GB10 results, and `.review/gate-gb10-xcheck.md` in the projects folder. Exit 0 is under 13.9 ms; exit 1 is over.
+- Exit 0 is at most 13.9 ms; exit 1 is over.
+- **How far to trust it.** Even on a calibrated GPU the result is **advisory**: the factor rests on one theme and one reference GPU, and the RTX 3080's own factor was never checked against a headset. Record it, show it to the reviewers, and do not cut the theme for the gate alone. Why the GB10 needs its own factor: on this fill-heavy work it is about 2.25× slower than its FP32 throughput suggests (an empty scene measures 0.001 ms of GPU time, so it is not a fixed cost). With the default factor both pilots read about 24 ms; with 11.1 they would read about 10.7 ms (Winter Holidays) and 11.2 ms (New Year's). Details: the README's "Cross-check" section under the GB10 results.
 
-Copy the meter's `measured` numbers into `budget.measured` in `theme.json`. They include `heroAssets`. Put the gate's `frameMs` into `budget.measured.frameMsQuest2` (`budget.mjs --frame $OUT/quest2-frame.json` does this for you). The validator refuses a `frameMsQuest2` over 13.9. Winter Holidays records 13.9 as a placeholder for the advisory reason above. If you do the same, say so in your README, and give the real number to the adversarial reviewer through checklist line 14. Then run `npm run check:kit` again.
+**Recording the numbers.** Copy the meter's `measured` numbers into `budget.measured` in `theme.json`; they include `heroAssets`. For `frameMsQuest2`:
+
+- **Gate run on a calibrated GPU:** put its `frameMs` there (`budget.mjs --frame $OUT/quest2-frame.json` does this for you).
+- **Otherwise** (no calibrated GPU, or only the default factor on a GB10): write **13.9** and mark it **unmeasured** in your README, for example "`frameMsQuest2` 13.9 is unmeasured: a placeholder at the limit until the frame gate runs on a calibrated GPU". The contract has no way to mark a value as unmeasured, and it refuses anything over 13.9, so this is the only placeholder the guide allows. Both pilots do this today. Give any real number you have to the adversarial reviewer through checklist line 14.
+
+Then run `npm run check:kit` again.
 
 ### Step 8. Goldens and end-to-end, locally
 
@@ -461,31 +506,44 @@ npm run goldens        # every menu state, flat and VR looking north
 - Goldens are stored in the theme repo as `tests/goldens/<view>/<state>.webp`, with a record per golden in `tests/goldens/manifest.json`. Diff images go to `tests/goldens/diff/` (git-ignored).
 - A missing golden is written as a **candidate** (`status: "candidate"` in the manifest). The project reviewer accepts goldens by looking at the candidates. `npm run goldens -- --update` rewrites them after an intended change. Today every pilot golden is still a candidate, and candidates are compared the same way.
 
-The **end-to-end (E2E) test** runs on a local served copy first. It opens the theme, uses each verb with mouse, touch, emulated VR and a fake webcam, presses each verb next to and over each menu target, plays a song in the theme, and returns to the menu.
+The **theme end-to-end (E2E) test**, `theme-e2e.mjs`, checks that the toys and the menu work together in your theme. It reads `theme.json` and exercises only the verbs your theme declares:
 
-- The theme's own `npm test` already pops, draws and checks the menu band with mouse and emulated VR.
-- Make a **review copy**: a self-contained copy of the demo that loads only files inside `aerobeat-web-assembly/design/`. Then serve `design/` locally and run the review E2E against it:
+- **Each declared verb**, with a mouse, a touch screen and the emulated VR controller: `pop` (click, tap, trigger), `draw` (drag, touch drag, trigger held and swept), `launch` (click, tap, trigger on open sky), `spin` (drag, touch drag, VR grip). It also fails if the theme registers a toy it does not declare.
+- **Menu targets win.** It presses the centre of every home-screen target with each input: the target is selected and no verb fires. It presses just next to each target (14 px outside, inside the menu band): no verb fires. A draw stroke dragged into the band must end there.
+- **VR.** It enters VR on an emulated headset, looks north, east, south and west (screenshots), and checks the eye height (1.6 m), true scale, and that the floor entity sits at y = 0 and does not rotate, also with the head lowered to 0.2 m.
+- **No page errors** anywhere.
 
-  ```sh
-  cd $T && node tools/review-copy.mjs --camera $A/design/theme-demo/$ID-360
-  cd $A && python3 -m http.server 8090 -d design &          # local review site
-  node design/theme-demo/review-e2e.mjs http://127.0.0.1:8090/
-  ```
+It does **not** play a song: gameplay lives in the game repo (`aerobeat-web-assembly`, the game's own E2E), and the theme only colours it. It does not use the webcam either; the theme's camera path is the runtime's, covered by the runtime's own tests.
 
-- `review-e2e.mjs` has one block per journey. Add your theme's: copy journey 4 ("aero-360 VR") and change its page to `theme-demo/<id>-360/index.html`. Its golden calls add your theme's review goldens to `design/theme-demo/goldens/`.
-- The fake webcam is built on the first run with `ffmpeg` from a recorded athlete in `aerobeat-input-camera-tracking`. Clone that repo next to the others and install `ffmpeg`. Camera pages also need the MediaPipe files, which are git-ignored: `review-copy.mjs --camera` places them, and `node design/theme-demo/mediapipe-assets.mjs <review copy dir>` restores them after a fresh clone.
-- The runtime's verb rules have their own probe: `node scripts/probe-menu-verbs.mjs` in `aerobeat-web-assembly`.
+Run it on the theme repo first, then on the review copy:
+
+```sh
+node $P/theme-e2e.mjs $T                                   # the theme's demo, served locally; takes the browser lock itself
+```
+
+It writes screenshots and `e2e.json` to `$OUT/e2e/`, prints one `OK`/`FAIL` line per check, and exits 0 when all pass, 1 when one fails, 2 when it cannot run. Step 9 reads `e2e.json` for checklist line 11. The pilots: Winter Holidays (pop, draw) and New Year's (pop, launch) both pass.
+
+Then make the **review copy**: a self-contained copy of the demo that loads only files inside `aerobeat-web-assembly/design/`, which is what the review site publishes. Both starting repos have the tool:
+
+```sh
+cd $T && node tools/review-copy.mjs --camera $A/design/theme-demo/$ID-360     # --camera adds the "Use camera" button
+node $P/theme-e2e.mjs $A/design/theme-demo/$ID-360 --out $OUT/e2e-review      # the same E2E on the copy
+```
+
+- The copy is written into your `aerobeat-web-assembly` main checkout (`$A`). Commit `design/theme-demo/<id>-360/` there on a branch and open a pull request against `main`; the project owner merges it and publishes from `main` (step 12). The MediaPipe files under `lib/mediapipe/` are git-ignored: `review-copy.mjs --camera` places them, and `node design/theme-demo/mediapipe-assets.mjs <review copy dir>` restores them after a fresh clone.
+- `theme-e2e.mjs` takes a theme repo, a review copy folder or a URL (for example the published page in step 12). Without a `theme.json` next to it, pass `--manifest`.
+- The theme's own `npm test` (step 7) also pops, draws or launches and checks the menu band, with its own probes. The runtime's verb rules have their own probe too: `node scripts/probe-menu-verbs.mjs` in `aerobeat-web-assembly` (run `npm ci` there first).
 
 ### Step 9. The full checklist
 
 Now that the theme repo, `theme.json` and the panorama exist, run the whole checklist:
 
 ```sh
-node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <id>-r1.json,<id>-r2.json \
-  --map <…> --quest2-result $OUT/quest2-frame.json
+node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief $W/brief.md --prompts $W/$ID-r1.json,$W/$ID-r2.json \
+  --map <…> --quest2-result $OUT/quest2-frame.json --e2e-result $OUT/e2e/e2e.json
 ```
 
-It reruns the crops and the automatic checks (including the text checks for lines 23–25, about 5 minutes) and writes `$OUT/checklist.md` and `checklist.json`, one row per checklist line with evidence links. Pass `--quest2-result` when the frame gate ran on another machine. Section 6 lists every line and how it is checked. Exit 0 means no line is fail, no-verdict or not-run; 1 means at least one is; 2 means it could not run (a missing or broken input, named in the message).
+It reruns the crops and the automatic checks (including the text checks for lines 23–25, about 5 minutes) and writes `$OUT/checklist.md` and `checklist.json`, one row per checklist line with evidence links. Pass `--quest2-result` when the frame gate ran on another machine, and `--e2e-result` with the E2E's result from step 8 (without it, line 11 stays manual). Section 6 lists every line and how it is checked. Exit 0 means no line is fail, no-verdict or not-run; 1 means at least one is; 2 means it could not run (a missing or broken input, named in the message).
 
 ### Step 10. Adversarial review
 
@@ -508,8 +566,9 @@ Otherwise it goes round again. A missed fault costs the project reviewer's time;
 The review site is `https://www.aerobeat-workouts.com/review/`, a public S3 bucket behind CloudFront. Publishing needs the project's AWS profile `aerobeat`, which only the project owner's machines hold; without it, ask the project owner to publish.
 
 ```sh
-cd $A && design/publish-review.sh            # syncs design/theme-demo/ (and other review pages) to /review/, then invalidates the CDN cache
-node design/theme-demo/review-e2e.mjs        # the same E2E, now against the published site (its default URL)
+cd $A && git checkout main && git pull       # after your review-copy pull request (step 8) is merged
+design/publish-review.sh                      # syncs design/theme-demo/ (and other review pages) to /review/, then invalidates the CDN cache
+node $P/theme-e2e.mjs https://www.aerobeat-workouts.com/review/theme-demo/$ID-360/index.html --manifest $T/theme.json --out $OUT/e2e-published
 ```
 
 Your theme's page is then `https://www.aerobeat-workouts.com/review/theme-demo/<id>-360/index.html`. The project reviewer gets that link, `checklist.md` and the panorama crop sheets, and opens the page in a real headset. Each fault they catch becomes a new checklist line. The list only grows.
@@ -518,10 +577,10 @@ Your theme's page is then `https://www.aerobeat-workouts.com/review/theme-demo/<
 
 The game build bundles themes; nothing is uploaded separately. The owner of the game's menu integration makes these changes on branch `menu-integration` of `aerobeat-web-assembly`:
 
-1. **Tag and push** the theme repo at the approved commit.
-2. **Bundle the theme.** Add `"@aerobeat/theme-<id>": "file:../aerobeat-theme-<id>"` to `package.json`, pin its commit in `scripts/release-fingerprint.js`, and register it in `src/integration/app.js` (`registry.register(theme)`). The integration build (`vite.integration.config.js`) then ships the theme's `assets/` and `fonts/` with the game.
-3. **Add it to the catalog.** Add an entry to `src/integration/theme-catalog.json` (`id`, `name`, `manifestUrl: "themes/<id>/theme.json"`, `themeVersion`, `occasion`, `menuStyle`, `previewUrl: "theme-previews/<id>.jpg"`), and commit a 640×360 preview as `src/integration/theme-previews/<id>.jpg`. The build does not publish `theme.json` at `manifestUrl` yet; that gap belongs to the menu integration owner.
-4. **Attach it to a playlist.** Playlists live in the playlist service, `aerobeat-bsgen-service`. With an admin account, set the playlist's `themeId` to the theme's `id`:
+1. **Publish the theme repo.** Theme repos live in the `AeroBeat-Workouts` GitHub organisation. The project owner creates `AeroBeat-Workouts/aerobeat-theme-<id>`; you push `main` to it and tag the approved commit `v<themeVersion>` (for example `v0.1.0`): `git tag v0.1.0 && git push origin main v0.1.0`.
+2. **Bundle the theme.** Add `"@aerobeat/theme-<id>": "file:../aerobeat-theme-<id>"` to `package.json`, pin it in `scripts/release-fingerprint.js` (an entry with `name`, `directory`, `commit` = `git rev-parse HEAD` and `tree` = `git rev-parse HEAD^{tree}` of the tagged commit; the release build refuses a theme checkout whose commit or tree differs), and register it in `src/integration/app.js` (`registry.register(theme)`). The integration build (`vite.integration.config.js`) then ships the theme's `assets/` and `fonts/` with the game.
+3. **Add it to the catalog.** Add an entry to `src/integration/theme-catalog.json` (`id`, `name`, `manifestUrl: "themes/<id>/theme.json"`, `themeVersion`, `occasion`, `menuStyle`, `previewUrl: "theme-previews/<id>.jpg"`), and commit a 640×360 JPEG preview as `src/integration/theme-previews/<id>.jpg`. Make it from the theme's picker preview: `$PY $P/catalog-preview.py $T src/integration/theme-previews/<id>.jpg` (it scales `assets/preview.webp` to 640×360, about 30–40 KB). The build does not publish `theme.json` at `manifestUrl` yet; that gap belongs to the menu integration owner.
+4. **Attach it to a playlist.** Playlists live in the playlist service, `aerobeat-bsgen-service` (bsgen is the beatmap and playlist generator behind it). With an admin account, set the playlist's `themeId` to the theme's `id`:
    - `PUT /v1/admin/playlists/<playlist id>/theme-notes` with `{"themeId": "<id>", "text": "…", "tags": […]}` works at any playlist status;
    - `POST /v1/admin/playlists` saves a draft playlist and accepts `themeId` too.
 
@@ -545,23 +604,23 @@ Each line is checked with evidence, a crop or a measurement, not by eye alone. T
 | 8 | Seam and poles | Automatic from `crops.py`: the colour step across the seam is no stronger than the step between neighbouring columns inside the image, the zenith is clean, and the nadir is hidden by floor geometry. |
 | 9 | People or creatures the brief did not ask for | Reviewer checks every crop. Runner counts prompts missing "no people". |
 | 10 | Over budget on Quest 2 | Automatic: `budget.mjs` against the contract's Quest 2 limits. |
-| 11 | Verbs reach menu targets, or menu targets miss input | The E2E presses each verb next to and over each target. Attach its result; the runner marks the line manual. |
+| 11 | Verbs reach menu targets, or menu targets miss input | Automatic with `--e2e-result`: `theme-e2e.mjs` (step 8) uses each declared verb with mouse, touch and emulated VR, and presses next to and over each home-screen target. The runner passes the line when every E2E check passed, fails it otherwise, and marks it manual without the result. Song play is not covered here: gameplay has its own E2E in the game repo. |
 | 12 | Moving thing baked into the skybox | Automatic: `elements` must have no moving skybox element (the validator refuses one too). Reviewer checks the crops for painted copies. |
 | 13 | Panorama viewpoint height or scale does not match the athlete | `viewpoint` is recorded. Reviewer checks the horizon and near-ground scale in VR shots, and measures known objects (doors, people-height things). |
-| 14 | Frame time over budget on emulated Quest 2 | Automatic: `quest2-frame.mjs` on a real GPU. No verdict is not a pass. Advisory until the GPU factor is spot-checked on a real Quest 2 (step 7). |
+| 14 | Frame time over budget on emulated Quest 2 | Automatic: `quest2-frame.mjs` on a calibrated GPU (step 7). No verdict is not a pass. Advisory until the GPU factor is spot-checked on a real Quest 2. |
 | 15 | Humans or animals anywhere, painted or modelled | Runner fails on a person or animal element, a living-thing word in the brief, prompts or manifest, a scene entity named like one, or a prompt missing "no people" or "no animals". The validator refuses person and animal kinds. Reviewer checks every crop and VR shot. |
 | 16 | Smear at the wrap seam once on the skybox | Runner attaches `seam_sheet.jpg`: looking straight at the joint at 30° field of view, pitch +15, 0 and −15, with suspicious row bands flagged. Reviewer checks it by eye. |
-| 17 | Gameplay HUD parts missing or unstyled | Validator requires every `hud` part. A screenshot of the HUD panel, level indicator and end card in the theme. |
+| 17 | Gameplay HUD parts missing or unstyled | Validator requires every `hud` part. The screenshots of the HUD panel, the level indicator and the end card in the theme come from the gameplay E2E in the game repo, not from this pipeline. No manifest field styles the end card yet (section 2), so its screenshot is for looking only. |
 | 18 | Seam fixed by clone or patch: duplicated objects or patch rectangles | Reviewer checks the seam sheet for the same object on both sides of the joint or a rectangle of different texture. A seam is fixed only by re-outpainting with the 360 LoRA. |
 | 19 | Cloud or sky type changes between horizon and zenith | Runner attaches the sky sheet (horizon to straight up at four headings). Reviewer checks that it is the same kind of sky all the way up. |
 | 20 | Theme changes gameplay shapes, or sets colours beyond `noteColors` and `playfieldColor` | Validator refuses any other `gameplay` key. |
-| 21 | No floor, the floor rotates, or the playfield track does not run onto the floor | Validator requires `floor`, `rotates: false` and a north track join. A VR screenshot looking down the track at the floor join (`tools/floor-shots.mjs` in the Winter Holidays repo). |
+| 21 | No floor, the floor rotates, or the playfield track does not run onto the floor | Validator requires `floor`, `rotates: false` and a north track join. A VR screenshot looking down the track at the floor join (`tools/floor-shots.mjs` in both starting repos). |
 | 22 | No preview image, or a preview that is not representative (wrong theme or place) | Validator requires `preview`. Line 25 compares it with real captures. |
 | 23 | Text floats free: not on a panel, mat or pill | Automatic (`textcheck.mjs`): every canvas `fillText`/`strokeText` is recorded with its box and canvas, and the pixels under the box before the text is drawn must be opaque background fill on that canvas (cover art does not count). For a `panel` theme, whose panel is drawn by a shader behind a clear canvas, every text box must lie inside its panel's outline on screen, in every state. |
 | 24 | Text overflows or is clipped | Automatic (`textcheck.mjs`): in every state of the theme's `tools/states.mjs`, with the demo content and with very long playlist titles, owners and song names, it fails on text wider than its `maxWidth`, text that runs past its canvas, and a truncation that drops characters without an ellipsis. Each clipped string is reported with its state. |
 | 25 | Preview image shows UI | Automatic (`textcheck.mjs`): captures the theme with the menu and with it hidden, and compares the preview with both where the menu sits. It fails when the preview matches the capture with the menu; when it matches neither, the line is manual with both images attached. |
 
-The runner fills all 25 lines. Lines 17, 20, 21 and 22 come straight from the contract's validator, so they agree with `npm run check:kit`. Lines 23–25 come from `textcheck.mjs`, which needs the theme's `tools/states.mjs` and its probe (`window.__themeProbe.texts()`, and `edges()` for a panel theme). The screenshots named above still go to the reviewer.
+The runner fills all 25 lines. Lines 17, 20, 21 and 22 come straight from the contract's validator, so they agree with `npm run check:kit`. Lines 23–25 come from `textcheck.mjs`, which needs the theme's `tools/states.mjs` and its **probe**: test hooks the theme puts on the page as `window.__themeProbe` (`texts()` lists every label on screen; `edges()` gives each panel's outline, for a panel theme). A **state** is one menu situation `tools/states.mjs` can put the menu in (home idle, a target hovered, Play held, …). Distances are in **design px**: pixels of the menu's fixed 1600×1000 design frame, whatever the window size. The screenshots named above still go to the reviewer.
 
 ## 7. Theme resolution and the picker
 
@@ -613,3 +672,26 @@ How it is enforced:
 - The validator refuses an element whose `kind` is `person`, `human`, `animal` or `creature`.
 - The runner scans the brief, prompts, manifest and scene entity names for living things (line 15); `--scan` does the text part from step 1.
 - The reviewer checks every crop and VR shot, however small or distant the figure (lines 9 and 15).
+
+## 9. Glossary
+
+| Term | Meaning |
+|---|---|
+| Pilots | The two themes built with this pipeline, Winter Holidays and New Year's; the starting repos. |
+| frutiger-aero, frutiger-aqua | AeroBeat's two older evergreen themes (glass, water and sky), built before the theme kit. Used here only as measured examples. |
+| IWER | Immersive Web Emulation Runtime, Meta's open-source WebXR emulator. The tools inject it into the page so Chromium behaves like a Quest headset (head and controller poses set from code). |
+| CDP | Chrome DevTools Protocol: how Playwright drives Chromium, here also used to slow its CPU and to send touch events. |
+| p95 | 95th percentile: the value 95% of frames are faster than. |
+| GPU factor | How many times faster a desktop GPU is than Quest 2's GPU; the frame gate multiplies the measured GPU time by it. |
+| Reference GPU, cross-check, calibrated | The reference GPU is the RTX 3080 whose factor came first. A cross-check runs the same theme on another GPU and sets its factor so the result matches. A GPU with a cross-checked factor is calibrated (step 7). |
+| CPU throttle rate | How much Chromium slows the CPU so the main thread runs at Quest 2 speed, measured with JetStream 2. |
+| Design px | Pixels of the menu's fixed 1600×1000 design frame, whatever the window size. |
+| Probe | Test hooks a theme puts on the demo page (`window.__themeProbe`): freeze motion, pin hover states, list labels and panel outlines. Only the tools use them. |
+| State | One menu situation the tools put the menu in (`tools/states.mjs`): home idle, a target hovered, Play held, and so on. |
+| Panel, mat, pill | Text backings: the frosted card of a `panels` theme; an opaque plate behind a label (New Year's bubbles); a small rounded label (Winter Holidays' gold cue). |
+| Kit version, `version`, `themeVersion`, `minClient` | `version` in `theme.json` is the kit version, the manifest format (1). `themeVersion` is your theme's own release. `minClient` is the oldest game client that can run it. |
+| Latents | The compressed image the diffusion model actually works on; the seam redo resets them outside the band (step 4). |
+| Guidance scale (`cfg`) | How strictly the image model follows the prompt; higher is stricter. |
+| Blue hour | The deep-blue twilight just after sunset or before sunrise. |
+| Golden | An approved screenshot later runs are compared against (step 8). |
+| Review copy, review site | A self-contained copy of the theme demo under `aerobeat-web-assembly/design/theme-demo/`, and the public site it is published to (step 12). |
