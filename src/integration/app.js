@@ -231,7 +231,13 @@ async function playSong(run) {
   showHosted(true);
   say(`Loading ${map.songName}…`, 0);
   try {
-    await game.playInHosted(hostOf(), { maps: [{ id: map.id, name: map.songName }] }, { purpose });
+    // Import first and wait for the library selection (playInHosted's own {maps} import can start the
+    // session before the selection settles: "Download Music first."), then play the selected song.
+    await game.importBeatSaverById(map.id);
+    if (game.pendingLibrarySelection) await game.pendingLibrarySelection;
+    if (state.run !== run || run.map !== map) return;
+    const view = game.libraryView;
+    await game.playInHosted(hostOf(), { collectionId: view.selectedCollectionId, packageId: view.selectedPackageId }, { purpose });
     if (state.run === run) say("");
   } catch (error) { if (state.run === run) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } }
 }
