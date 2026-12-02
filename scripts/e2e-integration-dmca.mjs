@@ -28,8 +28,9 @@
 //   npx vite build --config vite.integration.config.js
 //   node scripts/e2e-integration-dmca.mjs [--update-candidates] [--update-reason="..."] [--no-play]
 //   node scripts/e2e-integration-dmca.mjs --api https://api.aerobeat-workouts.com --token <id token> [--no-play]
-//   node scripts/e2e-integration-dmca.mjs --vr       fixture API, IWER Quest 3 only: Enter VR, ray + trigger
-//                                                    Library -> Archive -> removed card; shot dmca-removed-card-vr
+//   node scripts/e2e-integration-dmca.mjs --vr       fixture API, IWER Quest 3 only: Enter VR -> home with the
+//                                                    swapped-daily line (shot dmca-daily-swapped-vr), then ray +
+//                                                    trigger Library -> Archive -> removed card (dmca-removed-card-vr)
 // AEROBEAT_E2E_PORT=<port> serves on another port (fixture mode only: the live API's CORS allows 5173).
 import http from "node:http";
 import path from "node:path";
@@ -76,6 +77,7 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: "status note (#note) text varie
 const STATES = /** @type {Record<string, {what: string, masks: {x: number, y: number, w: number, h: number, why: string}[]}>} */ ({
   "dmca-daily-swapped": { what: "Flat home, frutiger-aqua, fixture API: the daily was swapped after a copyright notice; the small line under the daily's title (DMCA, Bead 1vnn)", masks: [NOTE] },
   "dmca-removed-card": { what: "Flat, frutiger-aqua, fixture API: Library -> Archive -> a removed playlist: grey card, title struck through, \"This playlist was removed after a copyright notice.\", bubble \"Play a similar playlist\" (DMCA, Bead 1vnn)", masks: [NOTE] },
+  "dmca-daily-swapped-vr": { what: "VR (IWER Quest 3, left eye), frutiger-aqua, fixture API: home just after Enter VR with a swapped daily: the copyright line under the daily (DMCA, Bead 1vnn)", masks: [NOTE, { x: 0, y: 470, w: 1280, h: 250, why: "animated water / ground ripples" }] },
   "dmca-removed-card-vr": { what: "VR (IWER Quest 3, left eye), frutiger-aqua, fixture API: controller ray + trigger Library -> Archive -> the removed playlist: the grey card in the headset with \"Play a similar playlist\" (DMCA, Bead 1vnn)", masks: [NOTE, { x: 0, y: 470, w: 1280, h: 250, why: "animated water / ground ripples" }] },
   "dmca-inbox-open": { what: "Flat, frutiger-aqua, fixture API: Library -> Inbox -> the unread message opened: its title, body and date on the card (DMCA, Bead 1vnn)", masks: [NOTE] }
 });
@@ -239,6 +241,23 @@ try {
     await ev(() => { const d = (/** @type {any} */ (window)).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
     await J.page.waitForTimeout(1200);
     step("vr 1 Enter VR (IWER Quest 3): the menu presents", active);
+    // The swapped daily's line under the hero on home, in the headset (design-frame position below the hero).
+    await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return m.screen.id === "home" && !m.moving; }, null, 15000);
+    const line = await until(J.page, () => (/** @type {any} */ (window)).__integration.dmca.dailyLine, null, 10000);
+    const where = await J.page.evaluate(() => {
+      const m = (/** @type {any} */ (window)).__integration.menu, cap = m.app.root.findByName("dmca-daily-swapped"), hero = m.targets.find((/** @type {any} */ t) => t.name === "hero");
+      if (!cap || !hero) return null;
+      const c = m.designProject(cap.getPosition()), h = m.designProject(hero.root.getPosition());
+      return { xr: m.xr.active, screen: m.screen.id, swapped: Boolean((/** @type {any} */ (window)).__integration.content.playlistOfTheDay.swapped), caption: { x: Math.round(c.x), y: Math.round(c.y) }, hero: { x: Math.round(h.x), y: Math.round(h.y) } };
+    });
+    step("vr 1a home in VR: the swapped-daily line shows under the daily", line && Boolean(where?.xr && where.swapped && where.screen === "home" && where.caption.y > where.hero.y && Math.abs(where.caption.x - where.hero.x) < 5), JSON.stringify({ line, where }));
+    await J.page.waitForTimeout(600);
+    {
+      let buf = Buffer.alloc(0);
+      for (let i = 0; i < 40; i++) { buf = await J.page.screenshot(); if (buf.length > 30000) break; await J.page.waitForTimeout(100); }
+      writeFileSync(path.join(outDir, "dmca-daily-swapped-vr.png"), buf);
+      captures.push({ state: "dmca-daily-swapped-vr", buf });
+    }
     const lib = await select("library", "library");
     const ai = await libraryBubble(J.page, "place", "archive");
     const arc = lib && await select(`bubble-${ai}`, "archive");
