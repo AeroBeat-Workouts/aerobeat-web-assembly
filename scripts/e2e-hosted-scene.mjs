@@ -14,8 +14,14 @@
 //           (game.playInHosted, purpose visual_test): one canvas, one PlayCanvas application, the menu's sky in view,
 //           the song's gameplay world in front of the menu camera; the run plays to its end, the world is parked
 //           and the menu comes back (aerobeat-hosted-play-end {reason:"completed", hosted:"flat"}). Golden: hosted-flat-playing.
+//   race    (no headset, m5ix.24): hosted flat starts while the library selection is moving. r1: a BeatSaver map
+//           imported by playInHosted({maps}) starts once its selection settles (no "Download Music first.").
+//           r2: playInHosted({collectionId, packageId}) tapped while another difficulty's selection is still pending.
+//           r3: a difficulty selection lands while the hosted start is in flight (fired right after startSession is
+//           entered): the start must wait for the new selection and play it (before the fix: the start was cancelled,
+//           hosted_start_failed, hostedFlat false). Each run is hosted (hostedFlat), started and playing the selected chart.
 //
-// Usage: node scripts/e2e-hosted-scene.mjs [--journey=advance|flat|all] [--maps=1d436,268df] [--update-candidates] [--update-reason="..."]
+// Usage: node scripts/e2e-hosted-scene.mjs [--journey=advance|flat|race|all] [--maps=1d436,268df] [--update-candidates] [--update-reason="..."]
 // Serves design/ locally (no CSP) at /review/. Output: PASS/FAIL per step, final ORACLE line, screenshots under .tmp/hosted-e2e/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -27,7 +33,7 @@ const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const journeyFlag = String(flag('journey') ?? 'all');
-const journeys = journeyFlag === 'all' ? ['advance', 'flat'] : [journeyFlag];
+const journeys = journeyFlag === 'all' ? ['advance', 'flat', 'race'] : journeyFlag.split(',');
 const maps = String(flag('maps') ?? '1d436,268df');
 const SONG1_TIMEOUT = Number(flag('song-timeout-ms') ?? 120000);
 const LONG_FRAME_MS = Number(flag('long-frame-ms') ?? 250), LONG_FRAME_FACTOR = Number(flag('long-frame-factor') ?? 2.5);
@@ -174,10 +180,56 @@ async function journeyFlat() {
   } finally { await context.close(); }
 }
 
+async function journeyRace() {
+  const j = 'race';
+  const { page, context, ok } = await open(j, '&flat=visual_test', false);
+  try {
+    must(`${j} 1 open the handoff page without a headset`, ok);
+    // One hosted flat start; resolves with what the game shows right after playInHosted settles.
+    const run = (body) => page.evaluate(async (src) => {
+      const g = /** @type {any} */ (document.querySelector('aero-game')), m = /** @type {any} */ (window).__menu, host = { app: m.app, camera: m.context.camera, parent: m.rig };
+      const errors = []; const onError = (e) => { if (e.detail?.type === 'error') errors.push(String(e.detail.payload?.message ?? '')); }; g.addEventListener('aero-game-event', onError);
+      const play = (selection) => g.playInHosted(host, selection, { purpose: 'visual_test' });
+      // Test-only: run fn right after the next startSession call is entered (the start is in flight, not committed).
+      const duringStart = (fn) => { const own = g.startSession; g.startSession = function (...a) { g.startSession = own; const started = own.apply(g, a); fn(); return started; }; };
+      const settle = async () => { await g.importBeatSaverById(new URLSearchParams(location.search).get('maps').split(',')[0]); for (let i = 0; i < 200 && (g.pendingLibrarySelection || !g.downloadedPlayable()); i++) await new Promise((r) => setTimeout(r, 50)); };
+      let outcome = 'ok', extra = {};
+      try { extra = (await (0, eval)(`(${src})`)({ g, play, duringStart, settle })) ?? {}; } catch (e) { outcome = String(e?.message ?? e); }
+      for (let i = 0; i < 100 && g.hostedFlat && g.graph.gameplay.getSnapshot().session?.state !== 'playing'; i++) await new Promise((r) => setTimeout(r, 100));
+      const s = g.graph.gameplay.getSnapshot().session, c = g.graph.content.getSnapshot();
+      const out = { outcome, ...extra, hostedFlat: Boolean(g.hostedFlat), started: Boolean(g.sessionStartRequested), state: s?.state ?? null, purpose: s?.purpose ?? null, playing: c.packageId, selected: g.libraryView.selectedPackageId, errors };
+      g.removeEventListener('aero-game-event', onError);
+      if (g.hostedFlat) await g.endHostedPlay('host');
+      return out;
+    }, body.toString());
+    const good = (r, pkg) => r.outcome === 'ok' && r.hostedFlat && r.started && r.state === 'playing' && r.purpose === 'visual_test' && r.playing === r.selected && (pkg === undefined || r.playing === pkg) && !r.errors.some((e) => /Download Music first|hosted_start_failed/u.test(e));
+    const r1 = await run(async ({ g, play }) => { await play({ maps: [{ id: new URLSearchParams(location.search).get('maps').split(',')[0] }] }); return {}; });
+    must(`${j} r1 playInHosted({maps}) imports the map and starts once its selection settles: hosted, started, playing the selected chart`, good(r1), JSON.stringify(r1));
+    const r2 = await run(async ({ g, play, settle }) => {
+      await settle();
+      const c = g.libraryView.collections[0], other = c.difficulties.find((d) => d.packageId !== g.libraryView.selectedPackageId) ?? c.difficulties[0];
+      void g.requestLibrarySelection(c.collectionId, other.packageId);
+      const pendingAtTap = Boolean(g.pendingLibrarySelection);
+      await play({ collectionId: c.collectionId, packageId: other.packageId });
+      return { pendingAtTap, want: other.packageId };
+    });
+    must(`${j} r2 tap while another difficulty's selection is pending: playInHosted({collectionId, packageId}) waits and plays that chart (hostedFlat)`, r2.pendingAtTap && good(r2, r2.want), JSON.stringify(r2));
+    const r3 = await run(async ({ g, play, duringStart, settle }) => {
+      await settle();
+      const c = g.libraryView.collections[0], from = g.libraryView.selectedPackageId, other = c.difficulties.find((d) => d.packageId !== from) ?? c.difficulties[0];
+      let raced = false;
+      duringStart(() => { raced = Boolean(g.pendingSessionAction); void g.requestLibrarySelection(c.collectionId, other.packageId); });
+      await play({ collectionId: c.collectionId, packageId: from });
+      return { raced, want: other.packageId, from };
+    });
+    must(`${j} r3 a difficulty selection lands while the hosted start is in flight: the start waits for it and plays the new chart (no hosted_start_failed / "Download Music first.")`, r3.raced && good(r3, r3.want), JSON.stringify(r3));
+  } finally { await context.close(); }
+}
+
 try {
   for (const journey of journeys) {
     console.log(`--- journey: ${journey} ---`);
-    try { if (journey === 'advance') await journeyAdvance(); else await journeyFlat(); }
+    try { if (journey === 'advance') await journeyAdvance(); else if (journey === 'race') await journeyRace(); else await journeyFlat(); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
   }
   // Goldens: compared against existing candidates (loose, 1/8 box-averaged, 5%); --update-candidates rewrites them.
