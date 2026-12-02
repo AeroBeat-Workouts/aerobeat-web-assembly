@@ -96,6 +96,7 @@ test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/comple
     calls.push(`${init?.method ?? "GET"} ${url}${init?.body && typeof init.body === "string" && init.body !== "{}" ? ` ${init.body}` : ""}`);
     if (String(url).endsWith("/v1/me")) return new Response(JSON.stringify({ capture }), { status: 200 });
     if (String(url).endsWith("/v1/me/prefs")) { capture = !JSON.parse(String(init?.body)).captureOptOut; return new Response("{}", { status: 200 }); }
+    if (String(url).endsWith("/v1/captures") && JSON.parse(String(init?.body)).bytes !== 100) return new Response("{}", { status: 400 });
     if (String(url).endsWith("/v1/captures")) return capture ? new Response(JSON.stringify({ captureId: "c1", uploadUrl: "https://s3.example/put", expiresIn: 3600, maxBytes: 10485760 }), { status: 201 }) : new Response("{}", { status: 403 });
     if (String(url).startsWith("https://s3")) return new Response(null, { status: failPut ? 500 : 200 });
     return new Response(JSON.stringify({ ok: true }), { status: 201 });
@@ -114,6 +115,7 @@ test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/comple
   failPut = false; await sink.flush();
   assert.equal(saved.size, 0, "uploaded and removed");
   assert.ok(calls.includes("PUT https://s3.example/put"));
+  assert.ok(calls.includes('POST https://api.example/v1/captures {"bytes":100}'), "create carries the exact gzip size");
   assert.ok(calls.some((c) => c.startsWith("POST https://api.example/v1/captures/c1/complete") && c.includes('"map":"beatsaver:1dcf4"') && c.includes('"input":"vr"')));
   await sink.settings.setOptedOut(true);
   assert.equal(sink.settings.optedOut, true); assert.equal(store.get("aerobeat.captureOptOut"), "true");

@@ -7,9 +7,9 @@
  * - Finished runs are queued in IndexedDB (`aerobeat-capture-queue-v1`) and uploaded later, one at a time,
  *   in idle time (requestIdleCallback) and never while a run is in motion. What is left is retried on the
  *   next sign-in / launch.
- * - Upload (bsgen account API): POST {apiBase}/v1/captures -> {captureId, uploadUrl, expiresIn, maxBytes}
- *   (403 when opted out); PUT uploadUrl (presigned, Content-Type application/octet-stream) with the gzip
- *   bytes; POST {apiBase}/v1/captures/{captureId}/complete {map, mode, input, durationSec, bytes, difficulty?}
+ * - Upload (bsgen account API): POST {apiBase}/v1/captures {bytes: exact gzip size, 1..10485760}
+ *   -> {captureId, uploadUrl, expiresIn, maxBytes} (403 when opted out); PUT uploadUrl (presigned for that
+ *   exact Content-Length, Content-Type application/octet-stream) with the same gzip bytes; POST {apiBase}/v1/captures/{captureId}/complete {map, mode, input, durationSec, bytes, difficulty?}
  *   (201; a repeat answers 200 {repeat:true}, so a retried complete is safe).
  * - Opt-out: setOptedOut(true) persists locally (localStorage `aerobeat.captureOptOut`), sends
  *   PUT {apiBase}/v1/me/prefs {captureOptOut:true} when signed in, and drops queued uploads.
@@ -70,9 +70,9 @@ export function createCaptureSink({ isBusy, queue = createCaptureQueue(), fetchI
 
   async function send(/** @type {QueuedCapture} */ capture) {
     const { blob, meta } = capture;
-    if (blob.size > CAPTURE_UPLOAD_LIMIT_BYTES) return "too_large";
+    if (blob.size < 1 || blob.size > CAPTURE_UPLOAD_LIMIT_BYTES) return "too_large";
     const auth = await authHeaders();
-    const created = await fetchImpl(`${base()}/v1/captures`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: "{}" });
+    const created = await fetchImpl(`${base()}/v1/captures`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ bytes: blob.size }) });
     if (created.status === 403) { serverOptOut = true; await queue.clear().catch(() => {}); return "opted_out"; }
     if (!created.ok) throw new Error(`capture_create_failed:${created.status}`);
     const { captureId, uploadUrl, maxBytes } = await created.json();
