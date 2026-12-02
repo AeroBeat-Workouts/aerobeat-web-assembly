@@ -111,10 +111,20 @@ export function makeShaders() {
   // one clean, even snowfield that fades into haze), with faint sparkles near the athlete and the
   // drawing grooves (uStroke, a depth map over the draw area uDraw = centre x, z, width, depth in
   // metres). Used by the sky sphere and the near ground disc, so they meet without a seam.
+  // The draw area is a finite rectangle (x +-2 m, 1-6 m north), and the flat view sees past its
+  // sides and far end. A groove therefore fades out over DRAW_EDGE metres inside every edge of the
+  // area, instead of stopping at a straight line where the stroke texture ends (Bead umps). The fade
+  // is only evaluated on groove pixels; the snow everywhere else is untouched.
   const FS_BG = COMMON + `
   uniform sampler2D uStroke; uniform vec4 uDraw; uniform vec2 uStrokeTexel;
   varying vec3 vWorld;
   float strokeAt(vec2 uv){ return (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 0.0 : texture2D(uStroke, uv).r; }
+  const float DRAW_EDGE = 0.45;
+  float drawEdge(vec2 uv){
+    vec2 f = DRAW_EDGE / uDraw.zw;
+    vec2 e = smoothstep(vec2(0.0), f, uv) * smoothstep(vec2(0.0), f, 1.0 - uv);
+    return e.x * e.y;
+  }
   void main(){
     vec3 d = normalize(vWorld - uCamPos);
     // the head under the snow (VR): a dim blue, light above
@@ -142,6 +152,7 @@ export function makeShaders() {
     vec2 suv = vec2((P.x - uDraw.x) / uDraw.z + 0.5, -(P.z - uDraw.y) / uDraw.w + 0.5);
     float g = strokeAt(suv);
     if (g > 0.003 || strokeAt(suv + vec2(uStrokeTexel.x, 0.0)) + strokeAt(suv + vec2(0.0, uStrokeTexel.y)) > 0.003) {
+      vec3 snow = col;
       float gx = strokeAt(suv + vec2(uStrokeTexel.x, 0.0)) - strokeAt(suv - vec2(uStrokeTexel.x, 0.0));
       float gz = strokeAt(suv + vec2(0.0, uStrokeTexel.y)) - strokeAt(suv - vec2(0.0, uStrokeTexel.y));
       vec3 N = normalize(vec3(gx * 1.6, 1.0, -gz * 1.6));
@@ -149,6 +160,7 @@ export function makeShaders() {
       col *= 1.0 - 0.30 * g;
       col *= 0.9 + 0.35 * (dot(N, L) - dot(vec3(0.0, 1.0, 0.0), L));
       col = mix(col, ICE * 0.55, g * 0.25);
+      col = mix(snow, col, drawEdge(suv));      // the whole groove look fades to plain snow at the area's edges
     }
     // sparkles near the athlete: tiny ice glints that turn on and off as the eye moves
     vec2 cell = floor(p * 45.0);

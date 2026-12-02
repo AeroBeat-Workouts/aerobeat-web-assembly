@@ -1,10 +1,6 @@
 // Procedural meshes and the water noise texture, copied from the comp (the PlayCanvas
 // module, device and mesh builder now arrive as arguments).
 
-export function quadXZ(mesh, s) {
-  return mesh([-s, 0, s, s, 0, s, s, 0, -s, -s, 0, -s], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
-    [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]);
-}
 /** Torus standing in the XY plane (axis = z), ring radius R, tube radius r. */
 export function torusMesh(mesh, R, r, su = 128, sv = 28) {
   const p = [], n = [], uv = [], idx = [];

@@ -248,33 +248,6 @@ void main(){
   gl_FragColor = vec4(c * a, a);
 }`;
 
-export const FS_RIPPLE = COMMON + `
-uniform float uW; uniform float uAlpha;
-varying vec3 vLocal;
-void main(){
-  float d = length(vLocal.xz);
-  if (d > 1.0) discard;
-  float ring = exp(-pow((d - 0.78) / uW, 2.0));
-  float sh = exp(-pow((d - 0.78 + uW * 2.3) / uW, 2.0));
-  float a = uAlpha * 0.7;
-  gl_FragColor = vec4(CHAMP * ring * a * 0.9, (ring * 0.7 + sh * 0.12) * a);
-}`;
-
-export const FS_DROP = COMMON + `
-uniform float uAlpha;
-varying vec2 vUv;
-void main(){
-  vec2 q = vUv * 2.0 - 1.0;
-  float d = length(q);
-  if (d > 1.0) discard;
-  float edge = smoothstep(0.45, 1.0, d);
-  vec3 col = mix(CHAMP, mix(HARBOUR, GOLD, 0.35), edge * 0.8);
-  float hl = smoothstep(0.38, 0.0, length(q - vec2(-0.32, 0.36)));
-  col = mix(col, vec3(1.0), hl);
-  float a = (0.5 + 0.5 * edge) * (1.0 - smoothstep(0.9, 1.0, d)) * uAlpha;
-  gl_FragColor = vec4(col * a, a);
-}`;
-
 export const FS_WRIST = COMMON + `
 uniform float uActive; uniform float uAlpha; uniform float uRim;
 varying vec2 vUv;
@@ -344,78 +317,6 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-// ---------------------------------------------------------------------------
-// Balloons (verb pop): abstract foil spheres in gold and champagne, no faces or markings.
-// uColor is the foil colour; uPopT >= 0 runs the pop (the skin flashes and vanishes in 0.09 s).
-// ---------------------------------------------------------------------------
-export const FS_BALLOON = COMMON + `
-uniform vec3 uColor; uniform float uAlpha; uniform float uPopT;
-varying vec3 vWorld; varying vec3 vNormal;
-void main(){
-  vec3 N = normalize(vNormal);
-  vec3 V = normalize(uCamPos - vWorld);
-  float ndv = clamp(dot(N, V), 0.0, 1.0);
-  vec3 R = reflect(-V, N);
-  float diff = 0.35 + 0.65 * max(dot(N, KEYDIR), 0.0);
-  vec3 col = uColor * (0.28 + 0.55 * diff) + env(R) * uColor * 0.9;
-  float sd = max(dot(R, KEYDIR), 0.0);
-  col += vec3(1.0, 0.97, 0.9) * (pow(sd, 80.0) * 1.1 + pow(sd, 10.0) * 0.12);
-  col += uColor * 0.35 * pow(1.0 - ndv, 3.0);                    // foil rim
-  float a = uAlpha;
-  if (uPopT >= 0.0) { float k = clamp(uPopT / 0.09, 0.0, 1.0); col = mix(col, vec3(1.0, 0.97, 0.9), 0.6 * (1.0 - k)); a *= 1.0 - k; }
-  if (a <= 0.003) discard;
-  gl_FragColor = vec4(col * a, a);
-}`;
-
-// The pop burst in one draw call (frutiger-aqua's bubble burst): confetti flecks laid out on the
-// balloon's former outline drift outward, sag, shrink and fade; plus a faint expanding ring.
-// Per quad: aPosition = (angle, start radius / R, size / diameter), aNormal = (colour, life, ring?).
-export const VS_BURST = `
-attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
-uniform mat4 matrix_viewProjection;
-uniform vec3 uCentre; uniform vec3 uRight; uniform vec3 uUp; uniform float uR; uniform float uT;
-varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vKind;
-void main(){
-  vUv = aUv0; vKind = aNormal.z;
-  vec2 q = aUv0 * 2.0 - 1.0;
-  vec3 w;
-  if (aNormal.z > 0.5) {
-    float k = clamp(uT / 0.25, 0.0, 1.0);
-    float s = uR * mix(1.0, 1.5, 1.0 - pow(1.0 - k, 3.0)) / 0.9;
-    w = uCentre + (uRight * q.x + uUp * q.y) * s;
-    vA = 0.35 * (1.0 - k); vCol = ${glv(C.champagne)};
-  } else {
-    float ang = aPosition.x, td = uT - 0.05;
-    float age = clamp(td / aNormal.y, 0.0, 1.0);
-    float k = pow(1.0 - age, 2.0);
-    float sp = 0.6 + 0.6 * fract(sin(ang * 91.7) * 43758.5);
-    float t = max(td, 0.0);
-    vec3 c = uCentre + (uRight * cos(ang) + uUp * sin(ang)) * uR * (aPosition.y + sp * t * 2.0);
-    c.y -= 0.9 * uR * t * t;
-    w = c + (uRight * q.x + uUp * q.y) * uR * 2.0 * aPosition.z * (0.5 + 0.5 * k);
-    vA = k * step(0.0, td) * step(age, 0.999);
-    float ci = aNormal.x;
-    vCol = ci < 0.5 ? ${glv(C.gold)} : ci < 1.5 ? ${glv(C.champagne)} : ci < 2.5 ? vec3(1.0) : ${glv(C.paleGold)};
-  }
-  gl_Position = matrix_viewProjection * vec4(w, 1.0);
-}`;
-export const FS_BURST = `
-varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vKind;
-void main(){
-  vec2 q = vUv * 2.0 - 1.0;
-  float r = length(q);
-  if (r > 1.0 || vA <= 0.0) discard;
-  float a; vec3 c;
-  if (vKind > 0.5) { a = exp(-pow((r - 0.9) / 0.03, 2.0)) * vA; c = vCol; }
-  else { a = (1.0 - smoothstep(0.55, 0.75, max(abs(q.x), abs(q.y) * 1.6))) * vA; c = vCol; }   // a small paper fleck
-  gl_FragColor = vec4(c * a, a);
-}`;
-
-// ---------------------------------------------------------------------------
-// String-light twinkle over the painted east quay (anything that moves is not in the skybox): one
-// merged mesh of small warm additive glows, one over each painted festoon bulb (index.js
-// QUAY_LIGHTS), each breathing and flickering on its own. Over the panorama only.
-// ---------------------------------------------------------------------------
 export const VS_TWINKLE = `
 attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
 uniform mat4 matrix_viewProjection;

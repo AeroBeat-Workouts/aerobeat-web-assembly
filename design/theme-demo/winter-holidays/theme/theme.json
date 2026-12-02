@@ -75,7 +75,7 @@
       "placement": "geometry",
       "moves": true,
       "anchor": "ground y = 0, 1-6 m north of the athlete, 4 m wide",
-      "reason": "Verb draw: grooves pressed into the snow, fading over about 60 s.",
+      "reason": "Verb draw: grooves pressed into the snow, fading over about 60 s and smoothly back to plain snow over the outer 0.45 m of the drawable rectangle.",
       "kind": "effect"
     },
     {
@@ -90,7 +90,7 @@
       "id": "snowfall",
       "placement": "geometry",
       "moves": true,
-      "anchor": "around the athlete, 0.6-11 m out, 0-8 m up",
+      "anchor": "around the athlete, 0.6-18 m out, 0-8 m up; distant particles fade smoothly",
       "reason": "Falling snow moves; particles, never in the skybox.",
       "kind": "effect"
     },
@@ -347,8 +347,8 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 476099,
-      "totalBytes": 476099,
+      "coreBytes": 476814,
+      "totalBytes": 476814,
       "gpuTextureBytes": 81787224,
       "triangles": 14130,
       "drawCalls": 41,
@@ -371,8 +371,8 @@
     },
     {
       "url": "src/shaders.js",
-      "bytes": 28861,
-      "sha256": "c68063f572b780f973c1676a080c4ad339377fe77d2c0e536b45fdef8e315921",
+      "bytes": 29576,
+      "sha256": "a699a662a1f3a6077068523da3004c683a079048c50687d620ba54dab604b68b",
       "tier": "core"
     },
     {

@@ -1,12 +1,12 @@
 // new-years: New Year's Eve on a rooftop terrace over a harbour at night. A midnight-blue sky with
 // stars, a generic dark skyline across the water with a few lit windows and a warm city glow,
-// fireworks looping overhead, gold and champagne balloons floating around. Implements the AeroBeat
+// fireworks looping overhead, and the athlete's own sparkler to write with. Implements the AeroBeat
 // menu theme contract (@aerobeat/web-contracts/menu-theme-contracts) and fills the theme kit
 // manifest (theme.json, aerobeat/theme_kit v1). The shared menu runtime owns screens, targets,
 // input rules and alignment; this module only draws and animates.
 //
 // Menu: frutiger-aqua's bubble system (glass ring hero, glass spheres, glass domes; what leaves
-// sinks into the water, what arrives bubbles up out of it), recoloured midnight blue, gold and
+// sinks below the water line, what arrives rises out of it), recoloured midnight blue, gold and
 // champagne. Content sits on champagne mats with midnight ink; the domes' labels get champagne pill
 // mats so no text sits straight on night glass.
 //
@@ -14,15 +14,16 @@
 // panorama (PANORAMA: the terrace and its parapet, the harbour, the skyline and clock tower, the
 // quays and rooftops), with the procedural night sky only if it fails to load. Below the horizon the
 // painting is ray-cast onto y = 0 from the design eye, so the painted terrace stays put in VR. Real
-// geometry: the terrace floor under the athlete, the fireworks, the balloons, and the string-light
-// twinkle over the painted east quay.
-// Verbs (both feature-detected, fallback off): pop (balloons; ctx.verbs.pop or ctx.addPoppable) and
-// launch (the athlete's own firework at the pointed sky; ctx.verbs.launch, through the fireworks
-// component). The background fireworks loop on their own either way.
+// geometry: the terrace floor under the athlete, the fireworks, the sparkler trails, and the
+// string-light twinkle over the painted east quay.
+// Verbs (both feature-detected, fallback off): draw (sparkler writing on an upright surface in front,
+// below the skyline; ctx.verbs.draw, src/sparklers.js) and launch (the athlete's own firework at the
+// pointed sky; ctx.verbs.launch, through the fireworks component). The background fireworks loop on
+// their own either way.
 import { C, FONT } from './palette.js';
-import { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_RIPPLE, FS_DROP, FS_WRIST, FS_FLOOR, VS_TWINKLE, FS_TWINKLE } from './shaders.js';
-import { quadXZ, torusMesh, sphereMesh, makeNoiseTexture, waterDisc, latheMesh } from './geometry.js';
-import * as balloons from './balloons.js';
+import { VS, FS_BG, FS_GLASS, FS_REFL, FS_TEX, FS_WRIST, FS_FLOOR, VS_TWINKLE, FS_TWINKLE } from './shaders.js';
+import { torusMesh, sphereMesh, makeNoiseTexture, waterDisc, latheMesh } from './geometry.js';
+import * as sparklers from './sparklers.js';
 import { buildFireworks } from './kit/fireworks.js';
 import { makeCanvas, infoCanvas, recCanvas, songCanvas, labelCanvas, domeLabelCanvas, probeOn } from './art.js';
 
@@ -78,12 +79,12 @@ const REC = [928, 1194, 1460].map((cx) => ({ cx, cy: 380, R: 100, water: 620 }))
 const SLOTS = [[290, 262], [290, 535], [1310, 262], [1310, 535]].map(([cx, cy]) => ({ cx, cy, R: 100, water: 660 }));
 const DOME_L = { cx: 330, water: 930, R: 200 }, DOME_R = { cx: 1370, water: 930, R: 180 };
 const DISC_D = 172;
-// Draw order (manual sort): near water < floor < fireworks < ripples < reflections < balloons < rec spheres < ring < domes < bubbles < bursts < drops < wrists
-const ORDER = { water: 1, floor: 3, quay: 4, fireworks: 5, ripple: 10, refl: 15, rec: 30, ring: 40, dome: 50, bubble: 60, drop: 120, wrist: 200 };
+// Draw order (manual sort): near water < floor < fireworks < reflections < sparkler < rec spheres < ring < domes < bubbles < wrists
+const ORDER = { water: 1, floor: 3, quay: 4, fireworks: 5, refl: 15, sparkler: 20, rec: 30, ring: 40, dome: 50, bubble: 60, wrist: 200 };
 const SECONDARY = [{ spec: DOME_L, order: ORDER.dome }, { spec: DOME_R, order: ORDER.dome + 2 }, { spec: DOME_L, order: ORDER.dome }];
 
 let fontsReady = null;
-const S = { noiseTex: null, uTime: null, ripples: [], drops: [], rippleNext: 0, dropNext: 0, SPHERE: null, RIPPLE_QUAD: null, tmp: null,
+const S = { noiseTex: null, uTime: null, SPHERE: null,
   fireworks: null, probe: null, targets: [], ctx: null, hasPano: false, quay: null };
 
 function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = false, cull = ctx.pc.CULLFACE_NONE, params = {} } = {}) {
@@ -101,39 +102,6 @@ function material(ctx, name, fs, { blend = true, depthTest = true, depthWrite = 
   return m;
 }
 const frozen = () => Boolean(S.probe?.frozen);
-
-// ---------------------------------------------------------------------------
-// Effects: ripples on the water and droplets (frutiger-aqua's, recoloured champagne)
-// ---------------------------------------------------------------------------
-function ripple(x, z, r0, r1, life = 1.2, s = 1, w = 0.05, y = 0) {
-  if (frozen()) return;
-  const r = S.ripples[S.rippleNext]; S.rippleNext = (S.rippleNext + 1) % S.ripples.length;
-  Object.assign(r, { age: 0, life, r0, r1, s, x, z, w });
-  r.e.enabled = true;
-  r.e.setPosition(x, y + 0.004, z);
-}
-function drop(p, v, size, rippleOnLand = true, floor = 0, g = 7.84) {
-  if (frozen()) return;
-  const dr = S.drops[S.dropNext]; S.dropNext = (S.dropNext + 1) % S.drops.length;
-  dr.p.copy(p); dr.v.copy(v); dr.size = size; dr.life = 1.6; dr.ripple = rippleOnLand; dr.floor = floor; dr.g = g;
-  dr.e.enabled = true;
-}
-/** Splash where a target meets the water: droplets thrown up plus two ripple rings. */
-function splash(ctx, o, n, heightPx) {
-  const { pc } = ctx;
-  const v = o.view, c = o.root.getPosition(), px = o.px * v.k, f = v.f, g = 7.84 * v.scale * v.k;
-  const power = Math.sqrt(2 * g * heightPx * px);
-  const halfW = (v.kind === 'ring' ? v.R * 0.75 : v.R * 0.8) * px;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const p = new pc.Vec3(c.x + Math.cos(a) * halfW * Math.random(), f + px, c.z + Math.sin(a) * halfW * 0.3);
-    const sp = power * (0.5 + Math.random() * 0.7);
-    drop(p, new pc.Vec3(Math.cos(a) * sp * 0.6, sp * (1.2 + Math.random()), Math.sin(a) * sp * 0.4 + sp * 0.2),
-      (7 + Math.random() * 9) * px, i % 4 === 0, f, g);
-  }
-  ripple(c.x, c.z, halfW * 0.4, halfW * 2.2, 1.1, 1.2, 0.06, f);
-  ripple(c.x, c.z, halfW * 0.2, halfW * 1.5, 0.9, 1.0, 0.05, f);
-}
 
 // ---------------------------------------------------------------------------
 // Target visuals (frutiger-aqua's bubble system): a glass ring (hero), glass spheres
@@ -155,7 +123,7 @@ function plate(ctx, name, w, h, px, order, parent, { depthWrite = false, depthTe
   return { e, m };
 }
 function view(o, kind, R, extra) {
-  Object.assign(o.view, { kind, R, rippleT: 0, dripT: 0, phase: Math.random() * 6.28, wet: true, xr: null, k: 1, f: extra.floor, tex: null }, extra);
+  Object.assign(o.view, { kind, R, phase: Math.random() * 6.28, wet: true, xr: null, k: 1, f: extra.floor, tex: null }, extra);
   S.targets.push(o);
 }
 
@@ -247,47 +215,17 @@ function placeReflection(ctx, o) {
   else { const s = v.ballScale * k; v.refl.setRotation(ctx.cameraRotation); v.refl.setLocalScale(s, -s, s); }
 }
 
-/** Per-frame: sink/rise, bob, hover lift and ripples, arming lift and drips, gold band, reflections. */
+/** Per-frame: sink/rise, bob, hover lift, arming lift, gold band, reflections. */
 function updateTarget(ctx, o, dt) {
-  const v = o.view, s = o.show, time = ctx.time, { pc } = ctx;
+  const v = o.view, s = o.show, time = ctx.time;
   applyMode(ctx, o);
   const pin = S.probe?.pins[o.name];
   const hoverAmt = pin ? pin.hover ?? 0 : o.hoverAmt;
-  const wpx = o.px * v.k;
   const bob = v.kind === 'sphere' && !ctx.reduced && !frozen() ? Math.sin(time * 1.3 + v.phase) * 4 : 0;
   const dip = o.dipT >= 0 && !pin ? -Math.sin(clamp01(o.dipT / 0.7) * Math.PI) * 20 * Math.exp(-o.dipT * 1.5) : 0;
   const liftMax = v.kind === 'ring' ? 34 : v.kind === 'dome' ? 40 : 26;
   const off = (s - 1) * v.sinkPx + bob + hoverAmt * 12 + (pin ? 0 : o.armSm) * liftMax + dip;
   placeRoot(ctx, o, off * o.px);
-
-  const wet = off < -v.topAbove;
-  if (wet !== v.wet) {
-    const p = o.root.getPosition();
-    ripple(p.x, p.z, v.R * 0.3 * wpx, v.R * 1.9 * wpx, 1.2, 1, 0.05, v.f);
-    if (!wet && time - ctx.readyAt > 0.1) splash(ctx, o, v.kind === 'ring' ? 26 : 10, v.kind === 'ring' ? 120 : 70);
-  }
-  v.wet = wet;
-
-  v.rippleT -= dt;
-  if (((o.hover && o.live) || o.arm > 0) && v.rippleT <= 0) {
-    const p = o.root.getPosition();
-    if (v.kind === 'dome') ripple(p.x, p.z, v.R * 1.0 * wpx, v.R * 1.7 * wpx, 1.2, 1, 0.035, v.f);
-    else if (v.kind === 'ring') ripple(p.x, p.z, v.R * 0.7 * wpx, v.R * 1.35 * wpx, 1.4, 1, 0.04, v.f);
-    else ripple(p.x, p.z, v.R * 0.3 * wpx, v.R * 1.8 * wpx, 1.3, 0.9, 0.045, v.f);
-    v.rippleT = o.arm > 0 ? 0.28 : 0.55;
-  }
-  v.dripT -= dt;
-  if ((o.arm > 0 || o.beat) && v.dripT <= 0) {
-    const p = o.root.getPosition(), px = wpx, g = 7.84 * v.scale * v.k;
-    for (let k = 0; k < 2; k++) {
-      let x = p.x, y = p.y;
-      if (v.kind === 'ring') { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6; x += Math.cos(a) * (v.R - 34) * px; y += Math.sin(a) * (v.R - 34) * px; }
-      else if (v.kind === 'sphere') { x += (Math.random() - 0.5) * v.R * 0.6 * px; y -= v.R * 0.95 * px; }
-      else { const a = Math.random() < 0.5 ? -1 : 1; x += a * v.R * (0.82 + Math.random() * 0.15) * px; y += v.R * 0.12 * px; }
-      if (y > v.f + 5 * px) drop(new pc.Vec3(x, y, p.z + 5 * px), new pc.Vec3(0, -0.1 * v.scale * v.k, 0), (9 + Math.random() * 6) * px, true, v.f, g);
-    }
-    v.dripT = 0.07;
-  }
 
   const prog = pin ? pin.progress ?? 0 : o.progress, flash = pin ? pin.glow ?? 0 : o.flash;
   v.glass.setParameter('uBand', pin ? 1 : o.band);
@@ -310,7 +248,7 @@ function setContent(ctx, o, tex) {
   o.view.tex = tex;
   o.view.disc.m.setParameter('uTex', S.probe?.bg ? S.probe.bgFor(ctx, tex) : tex);
 }
-const visual = (build, splashN, splashH) => ({ build, update: updateTarget, setContent, select: (ctx, o) => splash(ctx, o, splashN, splashH) });
+const visual = (build) => ({ build, update: updateTarget, setContent });
 
 // ---------------------------------------------------------------------------
 // The 360-degree place
@@ -360,7 +298,7 @@ function buildEnvironment(ctx) {
   ctx.addRender(e, waterDisc(ctx.mesh), material(ctx, 'water', FS_BG, { blend: false, depthTest: false, depthWrite: false, params: { uNoise: S.noiseTex } }), ORDER.water);
   buildFloor(ctx);
   buildQuayLights(ctx);
-  balloons.build(ctx, { material });
+  sparklers.build(ctx, { order: ORDER.sparkler });
   // Fireworks (the theme kit component, src/kit/fireworks.js, one draw call): background bursts loop
   // by themselves over N/NE/NW, their centres FIREWORK_ELEVATION degrees up, so the flat 40-degree
   // view (top edge about 18.7 degrees up) sees them above the menu and VR sees them all over the
@@ -370,13 +308,13 @@ function buildEnvironment(ctx) {
   if (S.probe?.frozen) S.fireworks.root.enabled = false;
 }
 function updateEnvironment(ctx, dt) {
-  balloons.update(ctx, frozen() ? 0 : dt);
+  sparklers.update(ctx, frozen() ? 0 : dt);
 }
 
 // ---------------------------------------------------------------------------
 // Probe (?probe=1; tools/contrast.mjs, tools/goldens.mjs, tools/states.mjs): window.__themeProbe can
-// pin a target's hover / hold / glow, freeze the idle motion (balloons to their seeded start, the
-// water still, fireworks hidden), swap every content plate for the same drawing without its text,
+// pin a target's hover / hold / glow, freeze the idle motion (sparkler trails cleared, the water
+// still, fireworks hidden), swap every content plate for the same drawing without its text,
 // list every text line's box on screen with its colour, and turn or lower the sky.
 // ---------------------------------------------------------------------------
 function installProbe(ctx) {
@@ -403,9 +341,8 @@ function installProbe(ctx) {
     pin(name, state) { if (state) P.pins[name] = state; else delete P.pins[name]; },
     freeze(on) {
       P.frozen = on;
-      balloons.freeze(ctx, on);
+      sparklers.freeze(on);
       if (S.fireworks) S.fireworks.root.enabled = !on;
-      if (on) { for (const r of S.ripples) r.e.enabled = false; for (const d of S.drops) { d.life = 0; d.e.enabled = false; } }
     },
     /** Shows the fireworks while frozen, the sky full of bursts at staggered ages (the picker preview). */
     fireworks(on) { if (!S.fireworks) return; S.fireworks.root.enabled = on; if (on) S.fireworks.burstAll(); },
@@ -455,7 +392,7 @@ export const newYears = {
   view: { eyeHeight: 1.6, horizonY: 470, clearColor: '#040A22', farClip: 900 },
   motion: {
     hide: { duration: 0.42, ease: easeIn },          // sink into the harbour
-    show: { duration: 0.62, ease: easeOutBack },     // bubble up with a slight overshoot
+    show: { duration: 0.62, ease: easeOutBack },     // rise with a slight overshoot
     showDelay: 0.5, hideStagger: 0.05, showStagger: 0.06,
     glide: { delay: 0.38, duration: 0.85 },
     swap: { out: 0.24, in: 0.40 },
@@ -464,7 +401,7 @@ export const newYears = {
   async load(ctx) {
     const { pc, device } = ctx;
     // A theme can be loaded again into a new menu (runtime theme switching): start clean.
-    S.rippleNext = 0; S.dropNext = 0; S.targets = []; S.probe = null; S.fireworks = null; S.quay = null; S.ctx = ctx;
+    S.targets = []; S.probe = null; S.fireworks = null; S.quay = null; S.ctx = ctx;
     // the panorama; if it fails to load, the procedural night sky and harbour stand in (no quay twinkle)
     const pano = PANORAMA ? await ctx.loadImage(asset(PANORAMA)) : null;
     if (PANORAMA && !pano) console.warn('new-years: sky panorama did not load (' + PANORAMA + '); using the procedural sky');
@@ -475,7 +412,6 @@ export const newYears = {
     device.scope.resolve('uPano').setValue(ctx.texture(pano ?? blank, { repeat: true, mips: false }));
     device.scope.resolve('uPanoYaw').setValue(0);       // probe only: turn and lower the sky (contrast sweep)
     device.scope.resolve('uPanoTilt').setValue(0);
-    S.tmp = new pc.Vec3();
     if (probeOn()) installProbe(ctx);
     fontsReady ??= (async () => {   // once per page, however many menus load this theme
       for (const [file, weight] of [['aqua-sans-regular.otf', '400'], ['aqua-sans-bold.otf', '700']]) {
@@ -488,21 +424,6 @@ export const newYears = {
     await fontsReady;
     S.noiseTex = makeNoiseTexture(pc, device);
     S.SPHERE = sphereMesh(ctx.mesh);
-    S.RIPPLE_QUAD = quadXZ(ctx.mesh, 1);
-    S.ripples = Array.from({ length: 36 }, () => {
-      const e = ctx.entity('ripple');
-      const m = material(ctx, 'ripple', FS_RIPPLE, { params: { uW: 0.04 } });
-      ctx.addRender(e, S.RIPPLE_QUAD, m, ORDER.ripple);
-      e.enabled = false;
-      return { e, m, age: 1, life: 1, r0: 0, r1: 0, s: 1, x: 0, z: 0 };
-    });
-    S.drops = Array.from({ length: 80 }, () => {
-      const e = ctx.entity('drop');
-      const m = material(ctx, 'drop', FS_DROP, {});
-      ctx.addRender(e, ctx.quad, m, ORDER.drop);
-      e.enabled = false;
-      return { e, m, life: 0, p: new pc.Vec3(), v: new pc.Vec3(), size: 0.05, ripple: true, floor: 0, g: 7.84 };
-    });
   },
 
   environment: {
@@ -520,68 +441,35 @@ export const newYears = {
   },
 
   targets: {
-    hero: visual(buildRing, 30, 140),
-    recommendation: visual((ctx, o) => buildSphere(ctx, o, REC[o.index], ORDER.rec + o.index * 2), 14, 90),
-    songItem: visual((ctx, o) => buildSphere(ctx, o, SLOTS[o.index], ORDER.bubble + o.index * 2), 14, 90),
-    secondary: visual((ctx, o) => buildDome(ctx, o, SECONDARY[o.index].spec, SECONDARY[o.index].order), 14, 90),
-    primaryAction: visual((ctx, o) => buildDome(ctx, o, DOME_R, ORDER.dome + 2), 18, 110),
+    hero: visual(buildRing),
+    recommendation: visual((ctx, o) => buildSphere(ctx, o, REC[o.index], ORDER.rec + o.index * 2)),
+    songItem: visual((ctx, o) => buildSphere(ctx, o, SLOTS[o.index], ORDER.bubble + o.index * 2)),
+    secondary: visual((ctx, o) => buildDome(ctx, o, SECONDARY[o.index].spec, SECONDARY[o.index].order)),
+    primaryAction: visual((ctx, o) => buildDome(ctx, o, DOME_R, ORDER.dome + 2)),
   },
 
   // The wrist marker is a round champagne droplet; its ink rim (radius 0.62 of the quad) is the hit disc.
-  // Over the water it casts expanding ripple rings onto the surface beneath it; the rim turns gold while a hold runs.
+  // The rim turns gold while a hold runs.
   wrist: {
     build(ctx) {
       const entity = ctx.entity('wrist');
       const m = material(ctx, 'wrist', FS_WRIST, { depthTest: false, params: { uActive: 0, uRim: 0.62 } });
       ctx.addRender(entity, ctx.quad, m, ORDER.wrist);
-      return { entity, rim: 0.62, m, rippleT: 0 };
+      return { entity, rim: 0.62, m };
     },
-    update(ctx, mk, { active, dir, forward, dt }) {
+    update(ctx, mk, { active }) {
       mk.m.setParameter('uActive', active ? 1 : 0);
-      mk.rippleT -= dt;
-      if (dir.y < -0.004 && mk.rippleT <= 0) {
-        const P = ctx.cameraPosition, eye = P.y;
-        const tt = -eye / dir.y, gpx = ctx.pxAt(tt * dir.dot(forward));
-        ripple(P.x + dir.x * tt, P.z + dir.z * tt, 6 * gpx, 60 * gpx, 1.1, 0.9, 0.06);
-        mk.rippleT = 0.42;
-      }
     },
   },
 
-  update(ctx, dt, ready) {
+  update(ctx) {
     if (!S.uTime) return;              // frames can run before load() has finished
     S.uTime.setValue(ctx.reduced || frozen() ? 0 : ctx.time);   // reduced motion or the probe: the water stays still
-    if (!ready) return;
-    const tmp = S.tmp;
-    for (const dr of S.drops) {
-      if (dr.life <= 0) continue;
-      dr.life -= dt;
-      dr.v.y -= dr.g * dt;
-      dr.p.add(tmp.copy(dr.v).mulScalar(dt));
-      if (dr.p.y <= dr.floor || dr.life <= 0) {
-        if (dr.ripple && dr.p.y <= dr.floor) ripple(dr.p.x, dr.p.z, dr.size * 0.5, dr.size * 6, 0.7, 0.7, 0.07, dr.floor);
-        dr.life = 0; dr.e.enabled = false; continue;
-      }
-      dr.e.setPosition(dr.p); dr.e.setRotation(ctx.cameraRotation);
-      dr.e.setLocalScale(dr.size, dr.size * 1.15, 1);
-      dr.m.setParameter('uAlpha', clamp01(dr.life * 3));
-    }
-    for (const r of S.ripples) {
-      if (!r.e.enabled) continue;
-      r.age += dt;
-      const k = r.age / r.life;
-      if (k >= 1) { r.e.enabled = false; continue; }
-      const rad = lerp(r.r0, r.r1, easeOut(k)) / 0.78;
-      r.e.setLocalScale(rad, 1, rad);
-      r.m.setParameter('uAlpha', r.s * Math.sin(Math.min(1, k * 6) * Math.PI / 2) * (1 - k));
-      r.m.setParameter('uW', r.w);
-    }
   },
 
   // Draw every material once (submerged, so invisible) so no shader compiles mid-hold.
   warmUp(ctx, { targets, wrists }, on) {
-    balloons.warmUp(ctx, on);
-    const warm = [...S.ripples.slice(0, 2), ...S.drops.slice(0, 2), ...wrists.map((w) => ({ e: w.entity, m: w.m }))];
+    const warm = wrists.map((w) => ({ e: w.entity, m: w.m }));
     if (on) {
       for (const o of targets) { placeRoot(ctx, o, -o.view.sinkPx * o.px * 0.3); o.view.glass.setParameter('uProg', 0.5); }
       for (const w of warm) { w.e.enabled = true; w.e.setPosition(ctx.worldAt(800, 700, 5)); w.e.setRotation(ctx.cameraRotation); w.e.setLocalScale(0.1, 0.1, 0.1); w.m.setParameter('uAlpha', 0); }
@@ -593,8 +481,8 @@ export const newYears = {
 };
 
 export default newYears;
-/** Probe hooks for tools: the balloons (positions, a pop without input) and the fireworks (launches, bursts). */
-export const balloonsProbe = balloons.probe;
+/** Probe hooks for tools: the sparkler (verb draw: strokes, taps, live trail points) and the fireworks (launches, bursts). */
+export const sparklerProbe = sparklers.probe;
 export const fireworksProbe = {
   get on() { return Boolean(S.fireworks); },
   get launchEnabled() { return Boolean(S.fireworks?.launchEnabled); },

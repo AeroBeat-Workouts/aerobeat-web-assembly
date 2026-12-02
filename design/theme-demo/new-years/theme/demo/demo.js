@@ -5,7 +5,7 @@
 // the page's <meta name="aerobeat-covers"> gives the folder their cover paths are relative to.
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton, mountPreviewLook } from '@aerobeat/menu';
-import theme, { balloonsProbe, fireworksProbe } from '@aerobeat/theme-new-years';
+import theme, { sparklerProbe, fireworksProbe } from '@aerobeat/theme-new-years';
 
 const coversBase = new URL(document.querySelector('meta[name="aerobeat-covers"]').content, location.href);
 const menu = await createMenu({
@@ -36,8 +36,7 @@ if (mediapipe) {
 window.__menu = menu;
 window.__hands = menu.hands;
 Object.defineProperty(window, '__screen', { get: () => menu.screen.id });
-// Balloons (verb pop): positions and a pop without input. Fireworks: bursts and launches (verb launch).
-window.__nyBalloons = () => balloonsProbe.balloons();
-window.__nyPop = (i = 0) => balloonsProbe.pop(menu.context, i);
+// Sparkler (verb draw): strokes, taps, live trail points. Fireworks: bursts and launches (verb launch).
+window.__nySparkler = () => sparklerProbe.state();
 window.__nyFireworks = () => ({ on: fireworksProbe.on, launchEnabled: fireworksProbe.launchEnabled, spawned: fireworksProbe.spawned, launched: fireworksProbe.launched, live: fireworksProbe.live, cost: fireworksProbe.cost() });
 window.__compReady = true;

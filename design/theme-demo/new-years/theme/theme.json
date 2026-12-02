@@ -111,19 +111,11 @@
       "kind": "effect"
     },
     {
-      "id": "balloons",
+      "id": "sparkler-writing",
       "placement": "geometry",
       "moves": true,
-      "anchor": "around the athlete outside the menu area, 3-11 m, 0.6-7 m up; two small ones 6-8 m in front, low",
-      "reason": "Verb pop: abstract gold and champagne foil spheres (no faces, no markings) that rise slowly and pop into paper flecks.",
-      "kind": "prop"
-    },
-    {
-      "id": "water-ripples-and-drops",
-      "placement": "geometry",
-      "moves": true,
-      "anchor": "y = 0 under each menu target (its water line)",
-      "reason": "Effects where the menu meets the water (bubbles rising and sinking, wrist ripples); real geometry, never painted.",
+      "anchor": "an upright draw surface 4 m north of the athlete, 5 m wide, 0.5-2.1 m up (in front of the harbour, below the skyline tops)",
+      "reason": "Verb draw: the athlete writes with a sparkler; the trail glows white, then gold, then ember, and fades in about 2 s; a quick tap is a small star burst. One draw call, at most 257 quads.",
       "kind": "effect"
     }
   ],
@@ -339,7 +331,7 @@
   },
   "verbs": [
     {
-      "name": "pop",
+      "name": "draw",
       "version": 1,
       "fallback": "off"
     },
@@ -351,8 +343,8 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 749887,
-      "totalBytes": 749887,
+      "coreBytes": 739264,
+      "totalBytes": 739264,
       "gpuTextureBytes": 34344172,
       "triangles": 85486,
       "drawCalls": 58,
@@ -369,26 +361,20 @@
     },
     {
       "url": "src/index.js",
-      "bytes": 34974,
-      "sha256": "45f780e3c89a9c31999967dd320189f3b3910a130b16634c6ba42ccc3d1a2479",
+      "bytes": 28992,
+      "sha256": "e6e26643117334a2fb5b9cdce3bda2823e2a322759e0a371d8a1d4d9d1ec0774",
       "tier": "core"
     },
     {
       "url": "src/shaders.js",
-      "bytes": 22838,
-      "sha256": "10223f49bc87066f6d651db9d9ace79dcae3844ade59f7eb988ecdcd8df86f35",
+      "bytes": 18304,
+      "sha256": "b50d0e4af63825a0edfcd3d0f59d757a0f44076e00b13b2b1ddc8eff3c00fe78",
       "tier": "core"
     },
     {
       "url": "src/art.js",
       "bytes": 11388,
       "sha256": "ed9c347a7a8a41b469e0ccb973bdf7f55f4335854756452dd0078424c840c9e9",
-      "tier": "core"
-    },
-    {
-      "url": "src/balloons.js",
-      "bytes": 9528,
-      "sha256": "a85ff51a1ec92932dad1266a2aafd65b7411811d1ff7fdfc0fce69d55ed1d245",
       "tier": "core"
     },
     {
@@ -399,8 +385,8 @@
     },
     {
       "url": "src/geometry.js",
-      "bytes": 11029,
-      "sha256": "4f92fe00427bdba129c3627396d61a2faa6a663481f6ff5fe5f877c839a87c74",
+      "bytes": 10848,
+      "sha256": "1ab6a35824a466ee54f451b9a0cca6b3fa5bd21a4c071cffb6716f439ebc2d7e",
       "tier": "core"
     },
     {
@@ -431,6 +417,12 @@
       "url": "assets/preview.webp",
       "bytes": 45886,
       "sha256": "208cbe0d9d4771ab703d10371ae8aa3bbfb97f1e16ed6ae86cbb75b50d992a2f",
+      "tier": "core"
+    },
+    {
+      "url": "src/sparklers.js",
+      "bytes": 9602,
+      "sha256": "29781a874f9a3e59726c11fb8debe46da1de9d5b713ddfaf360fb756dc9b8c4f",
       "tier": "core"
     }
   ],
