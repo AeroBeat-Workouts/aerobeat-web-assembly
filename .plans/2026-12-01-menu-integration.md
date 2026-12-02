@@ -214,3 +214,28 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - New E2E journey `vr-advance` (short maps 1d436 and 268df, played to their end with no seek): 7/7. Both songs play in one XR session (requestSession 1, ends 0), the world is reused, song 2 has no T-pose prompt, and the run ends on results in VR. `vr` passes 13/13.
   - Flat hosted play (`game.playInHosted`) is **not** in 0.1.0; flat play keeps the old path. It is parked on branch `menu-integration-hosted-flat` (9abfee4). Gameplay does draw in the menu canvas with one canvas, and the E2E one-canvas check passed. But a flat hosted Play can end at once with "Download Music first.": `playInHosted` starts the session with `requireDownloaded: true` while the BeatSaver import's library selection has not settled. That race needs the VR gameplay Lead, so it was not fixable before 21:00.
 
+
+### 0.1.0 hand-off (21:19 ET)
+
+`menu-integration` **6d0dc67** went to the Release Lead.
+- **Main:** fully merged (ba52739).
+- **Pins:** contracts 9dc36c1; frutiger-aqua 39234ac; frutiger-aero 9b5f2a1; web-api 3789129; cognito 646e858.
+- **In 0.1.0:**
+  - sign-in, flat and VR device code;
+  - tier gating and the paid theme picker plus pill;
+  - Capture Data and Privacy;
+  - setAthleteApi;
+  - API daily with fallback;
+  - playlist advance, flat and in one VR session;
+  - ShadowBoxr `?research=1`.
+- **Verification:** E2E 48/48 on 6d0dc67; unit 148/148.
+
+**0.1.1:**
+- flat hosted one-scene play (m5ix.24 race fix, branch `menu-integration-hosted-flat`);
+- toggle per athlete;
+- webcam or VR required;
+- activity v3 playlist finish;
+- age and handle onboarding;
+- community totals display.
+
+**Tonight:** 00:20 ET wake for the live-daily E2E.
