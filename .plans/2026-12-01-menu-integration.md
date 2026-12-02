@@ -2,6 +2,14 @@
 
 Status: slices 1 and 2 COMPLETE; 0.1.1 integration queue pending after 14:00 ET freeze. Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
 
+## LIVE CHECKPOINT — 2026-12-02 14:11 ET
+- Release/Coordinator confirmed branch free to advance; 0.1.1 immutable, 0.1.2 target22:00. New integration Bead **fo38**.
+- **753029d pushed**: main efe55f5 + Friends3803ece + DMCA bbedb83 + research b101179. Integration units **53/53**. Package conflicts resolved additively, retaining integration dependencies/tests plus main theme-kit test and new Friends/DMCA tests. No merged build/browser proof yet.
+- Coder child **93922ce6-8ce4-436d-9d42-73ddde6bf6d0**, verified running, owns only hosted-flat app.js/E2E/integration.html edits; no build/browser/goldens/publish. Parent must collect/verify commit.
+- My Music rebase requested onto753029d; current reported baseline **3952a20**. Hosted coder changes playSong/playLibrarySong. Preserve Friends close(destination); omit obsolete workaround.
+- Spark Center allocation: **spark-c CPU-only14:30–16:00ET**. Own ~/aerobeat-menu-int; setsid, headless --disable-gpu, localhost/tailnet browser bind. Leave foreign GPU jobs/dirs untouched. Chromium1234 can be copied from spark-a ~/aerobeat-release/.cache/ms-playwright. Center says message is allocation; Sparks not in hardware_claims. Keep credentials on Pico using remote browser (MyMusic recipe requested). Send Center [complete] by16:00: chip/session-0c20067c-e726-47ae-b07c-ffe81bedf425.
+- Next: receive remote recipe, prepare owned Spark lane, collect hosted child, merge rebased MyMusic, run actual build/feature checks; then Coordinator publication and feature-Lead public proofs. Unit passes are not merged acceptance.
+
 ## RESUME — 2026-12-02 12:00 ET
 
 ### Current truth
