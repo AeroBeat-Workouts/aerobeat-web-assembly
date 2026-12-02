@@ -65,9 +65,9 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
       let body = null; try { body = obj(await response.json()); } catch { body = null; }
       return { status: response.status, body };
     },
-    /** @param {string} path @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
-    async getBytes(path) {
-      const response = await fetchImpl(new URL(path, base), { headers: await headers(true), credentials: "omit", referrerPolicy: "no-referrer" });
+    /** @param {string} path @param {{auth?: boolean}} [o] @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
+    async getBytes(path, { auth = true } = {}) {
+      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer" });
       return { status: response.status, bytes: response.ok ? new Uint8Array(await response.arrayBuffer()) : null };
     },
     /** @param {string} path @param {Record<string, unknown>} body @returns {Promise<number>} */
@@ -212,7 +212,15 @@ export async function buildSongPackages(api, song, ports) {
   /** @type {Uint8Array} */
   let audio;
   if (source.serverDelivered === true) {
-    const delivered = await api.getBytes(`${base}/audio`);
+    // Do not follow API → S3 redirects: browsers send a tainted Origin on that hop.
+    // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
+    let audioPath = `${base}/audio`;
+    if (song.provider === "upload") {
+      const signed = await api.getJson(`${audioPath}?as=url`);
+      if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
+      audioPath = signed.body.url;
+    }
+    const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload" });
     if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
     audio = delivered.bytes;
   } else if (song.provider === "beatsaver") {
@@ -237,7 +245,9 @@ export async function buildSongPackages(api, song, ports) {
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   const beatsaver = map.provider === "beatsaver";
-  if (api.signedIn && ports.pick) await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
+  // My Music songs (provider "upload") need no pick: the owner's upload already picked it, and a
+  // friend plays it through the share (a pick would only spend the friend's daily cap).
+  if (api.signedIn && ports.pick && map.provider !== "upload") await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
   /** @param {string} why */
   const fallback = (why) => { if (!beatsaver) throw new Error(`${map.songName}: ${why}`); say(`${map.songName}: ${why}; using the BeatSaver import.`, 5000); return null; };
   if (!ports.importPackages && beatsaver) return fallback("this game cannot import API charts yet");

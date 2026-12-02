@@ -26,6 +26,9 @@ import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
+import { createMyMusic } from "./my-music.js";
+import { createMusicKit } from "./my-music-kit.js";
+import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
@@ -67,6 +70,17 @@ const apiContent = createApiContent({ game, say, getToken: auth.getToken, signed
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
 const SITE = "https://www.aerobeat-workouts.com";
+// My Music uses the shared glass host lazily (kitHost is initialized later, once the menu is ready).
+const myMusic = createMyMusic({
+  request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
+  createRenderer: (callbacks) => {
+    overlays?.reset();
+    kitHost ??= createKitHost({ menu, pc });
+    return createMusicKit({ host: kitHost, ...callbacks });
+  },
+  learnCopyright: () => { window.open(new URL(HELP_COPYRIGHT_PATH, "https://aerobeat-workouts.com").href, "_blank", "noopener,noreferrer"); },
+  play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace()
+});
 const authReady = auth.ready();
 const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
   say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
@@ -155,6 +169,7 @@ function onPlay(item) { startRun("play", item.playlist, item.playlist.maps[0], i
 /** @param {{screen: string, index: number, data: unknown, xr: boolean}} item */
 function onItem(item) {
   const data = /** @type {Record<string, any> | null} */ (item.data);
+  if (myMusic.onItem(item)) return;
   if (item.screen === "preview") {
     // A song on a playlist preview: play that song.
     const playlist = previewPlaylist();
@@ -460,7 +475,7 @@ function libraryPlace() {
   const songs = Array.isArray(game.libraryView?.songs) ? game.libraryView.songs : [];
   const premium = isPremium(state.athleteTier);
   /** @type {Record<string, unknown>[]} */
-  const extras = [];
+  const extras = [myMusic.libraryItem()];
   for (const [place, title, count] of /** @type {[string, string, number][]} */ ([["archive", "Archive", state.premium.archive.length], ["for-you", "For You", state.premium.forYou.length]])) {
     if (!premium) extras.push({ title, sub: "Premium", action: "premium", place, locked: true });
     else if (count > 0) extras.push({ title, sub: `${count} playlist${count === 1 ? "" : "s"}`, action: "premium", place, locked: false });
@@ -550,6 +565,7 @@ async function applyAthlete() {
     for (const [id, spec] of premiumPlaces()) await menu.setPlace(id, spec);
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
+  await myMusic.refresh();
   await applyHomeTheme();
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
@@ -588,6 +604,7 @@ function syncFriendsOverlays() {
   void overlays.sync();
 }
 async function openFriends() {
+  myMusic.close();
   kitHost ??= createKitHost({ menu, pc });
   await friendsCtl.refresh();
   showFriendsTab();
@@ -634,6 +651,7 @@ async function checkRightsSetup(goHome = false) {
   } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
 }
 function showRightsSetup() {
+  myMusic.close();
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
   overlays?.reset();
   kitHost ??= createKitHost({ menu, pc });
@@ -649,6 +667,7 @@ async function saveRightsSetup() {
     const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
     if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
     setup.rightsAcceptedAt = result.rightsAcceptedAt;
+    // close() already restores Home; a concurrent second goTo can sink the new targets.
     setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
   } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
   finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
@@ -978,5 +997,5 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 Object.assign(window, { __integration: { get auth() { return auth; }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
-  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace,
+  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace, myMusic,
   /** DMCA probe hooks: the card per place, the inbox, whether the swapped-daily line shows. */ dmca: { get cards() { return state.cards; }, get inbox() { return state.inbox; }, get dailyLine() { return Boolean(dailyCaption?.visible); } } } });
