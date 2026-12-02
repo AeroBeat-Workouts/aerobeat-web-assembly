@@ -625,8 +625,13 @@ async function webcam(J) {
   }
   must(`${J.j} 4 a preview is open with the camera on (wrist hold or click)`, sc?.id === 'preview', JSON.stringify(sc));
   await until(page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null, 10000).catch(() => {});
-  await press(J, 'play');
-  await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 30000);
+  // The recorded athlete's wrists keep moving over targets, so a Play click can land while the
+  // screen moves; press again (up to 3 times) until the run starts.
+  for (let i = 0; i < 3; i++) {
+    await until(page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return m.screen.id === 'preview' && !m.moving; }, null, 10000);
+    await press(J, 'play').catch(() => {});
+    if (await until(page, () => document.body.classList.contains('playing') || (/** @type {any} */ (window)).__integration.state.mode === 'game', null, 15000)) break;
+  }
   await sleep(500);
   const cam = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { button: document.querySelector('.aerobeat-camera-button')?.textContent ?? null, session: Boolean(x.camera?.session), mode: x.state.mode, tracking: x.menu.hands.tracking }; });
   must(`${J.j} 5 Play: the menu camera stops (button reads "Use camera", CV session gone, wrists back to the mouse)`, cam.mode === 'game' && cam.button === 'Use camera' && !cam.session && !cam.tracking, JSON.stringify(cam));

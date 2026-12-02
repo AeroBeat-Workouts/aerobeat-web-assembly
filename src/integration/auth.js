@@ -113,7 +113,10 @@ export function createAuth({ location = globalThis.location, history = globalThi
     async setOverrideToken(token) {
       override = typeof token === "string" && token ? token : null;
       if (override) tokenSet();
-      await api.refresh().catch(() => {});
+      // A refused token (401: expired or invalid) must not leave the previous athlete signed in.
+      await api.refresh().catch(async (/** @type {{status?: number}} */ error) => {
+        if (error?.status === 401) { override = null; await api.refresh().catch(() => {}); }
+      });
       return api.athlete?.tier ?? null;
     }
   };
