@@ -114,10 +114,10 @@ const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
 const head = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo }).toString().trim(); } catch { return '?'; } })();
 const dirty = (() => { try { return execFileSync('git', ['status', '--porcelain', '--', 'src'], { cwd: repo }).toString().trim() !== ''; } catch { return false; } })();
 // Source the pages were built from: design/vr-visual-test and design/vr-menu-handoff/game are friend-game
-// builds (base ./) of 132a40a (m5ix.22: theme gameplay colours, VR track ramp; renderer cf2d67b, content 471902d);
+// builds (base ./) of 832ecf6 (m5ix.22 theme colours + VR track ramp, athlete score dev mode; renderer 445e1d1, content 471902d);
 // --dev serves the working tree itself.
-const BUILD = dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '132a40a';
-const HANDOFF_BUILD = '132a40a';
+const BUILD = dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '832ecf6';
+const HANDOFF_BUILD = '832ecf6';
 
 // The public /review/ header before the BeatSaver fix (2026-11-30, reproduces "Failed to fetch"), and the
 // header deployed after the fix (read from the live site 2026-11-30 15:29): BeatSaver API, CDNs and previews allowed.
