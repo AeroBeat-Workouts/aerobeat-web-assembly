@@ -1,6 +1,6 @@
 # AeroBeat friends and community totals: design
 
-Status: **APPROVED (revision 3), 2026-12-01. Slice 2 done and live; slice 3 next.** Derrick answered both rounds through the
+Status: **APPROVED (revision 3), 2026-12-01. Slices 2, 3, 4 and 7 done and live (service). Remaining: 5 (game UI, with the integration Lead), 8 (trend chart UI), 6 (notifications), 9.** Derrick answered both rounds through the
 Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
 its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
@@ -584,15 +584,27 @@ changes.
 |---|---|---|---|
 | 1 | **Community totals:** **live** (bsgen `02e1092`). Remaining gaps 1–5 in section 8 (per-song commit, country opt-out, small-country floor, Flow hits, privacy line) | 0.5 d | Owned by the bsgen and integration Leads; not rebuilt here |
 | 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks | 1.5 d | **Done, live 2026-12-01.** bsgen `896ac80`, vendor-aws `eed08d3`/`d62ae9e`, e2e-testing `96966af`. 136 unit tests. Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh` 23/23. Privacy-policy text moves to slice 5, so it publishes when athletes can see Friends. |
-| 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
-| 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
+| 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | **Done, live.** bsgen `1fcb46b`, vendor-aws `e792250`. TTL on `aerobeat-social.exp`. |
+| 4 | **Summaries, feed, reactions, news** | 1.5 d | **Done, live.** bsgen `9b919c3`, plus `707541c` (opaque workout ids: the live E2E caught exact timestamps leaking through activity ids). `GET /v1/me/trends` (paid) is the service half of slice 8. |
 | 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
 | 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
-| 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | 3 |
+| 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | **Done, live.** vendor-stripe `cd5b9d5`, bsgen `e545dec`, vendor-aws `0e84ca0`. EventBridge `aerobeat-nightly` (07:30 UTC) runs it. The credit path is unit-tested with a fake clock. Not yet run against Stripe test mode with a test clock (see gaps). |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
 | 9 | **End-to-end journeys, goldens, docs** (API contract, README) | 2 d | Each slice's own journey ships with it; this is the full-suite run |
 
-**Total:** about 15 days (health sync deferred). Slices 2–4 and 7 are
+**Total:** about 15 days (health sync deferred).
+
+**Evidence so far:**
+- Service unit tests: 164/164.
+- `aerobeat-vendor-stripe` tests: 7/7.
+- Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh`: 55/55 against api.aerobeat-workouts.com.
+
+**Known gaps:**
+- The referral credit hasn't been exercised against real Stripe. The live account is the
+  only one deployed, so a Stripe test-mode run with a test clock needs a deployment pointed
+  at `aerobeat-stripe-test`.
+- The live account's webhook event list hasn't been checked for the `invoice.*` events
+  the referral doesn't need. It reads invoices directly. Slices 2–4 and 7 are
 service-only and can run while the menu UI is built.
 
 **Future, plan only: community challenges.**
