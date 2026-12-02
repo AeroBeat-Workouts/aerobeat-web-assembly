@@ -1598,10 +1598,33 @@ async function journeyHandoff(J) {
   must(`${j} 6d aqua theme + track joins the aqua floor: kit ${tj.themeKitId}, ramp bottom ${tj.bottom?.aheadM} m ahead of the athlete (1.0 ± 0.03), height ${tj.bottom?.heightM} m (0.012 ± 0.03), width ${tj.joinWidthM} m; no song colour`,
     tj.themeKitId === 'frutiger-aqua' && sameTheme(tj.gameplayTheme, { left: '#20C4D8', right: '#F2C14E', playfield: '#DFF7FA' }) && tj.songColoured.length === 0 && Boolean(tj.join && tj.ramp && tj.bottom) && Math.abs(tj.join.topHeightM - 0.012) < 1e-6 && Math.abs(tj.bottom.aheadM - 1.0) <= 0.03 && Math.abs(tj.bottom.rightM) <= 0.03 && Math.abs(tj.bottom.heightM - 0.012) <= 0.03 && Math.abs(tj.bottomWorldY - 0.012) <= 0.03 && Math.abs(tj.joinWidthM - 1.2) <= 0.01 && tj.join.nearZ < tj.join.edgeZ && tj.rampEntity.enabled,
     JSON.stringify({ themeKitId: tj.themeKitId, gameplayTheme: tj.gameplayTheme, floor: tj.floor, join: tj.join, bottom: tj.bottom, bottomWorldY: tj.bottomWorldY, joinWidthM: tj.joinWidthM, rampEntity: tj.rampEntity, songColoured: tj.songColoured }));
+  // Approved fixed song phase: scrub the real transport before any hit assertion. The
+  // transport uses integer ms; clamp to zero if the first chart event is earlier than 500 ms.
+  const floorSample = await game.evaluate(async (g) => {
+    await g.pause('handoff_floor_capture');
+    const content = g.graph.content.getSnapshot();
+    const first = content.resolvedEvents.filter((e) => Number.isFinite(e.centerTimestampMs)).reduce((a, b) => !a || b.centerTimestampMs < a.centerTimestampMs ? b : a, null);
+    if (!first || !content.packageId) throw new Error('handoff floor capture requires an actual package and chart event');
+    const requestedMs = Math.max(0, Math.round(first.centerTimestampMs - 500));
+    g.enqueueVisualTestSeek(requestedMs);
+    await g.transportIntentTail;
+    return { packageId: content.packageId, rulesetId: content.selectedVariant?.rulesetId ?? null, eventId: first.eventId, firstEventMs: first.centerTimestampMs, requestedMs, clampedToZero: first.centerTimestampMs < 500 };
+  });
   const restoreHead = await lookDown(page, 58);
-  await sleep(700);
+  await sleep(700); // Headset/view settling only: the real song clock is paused.
+  const floorObserved = await game.evaluate((g) => {
+    const content = g.graph.content.getSnapshot(), session = g.graph.gameplay.getSnapshot().session, clock = g.graph.audio.getClockSnapshot();
+    return { packageId: content.packageId, sessionPackageId: session.packageId, state: session.state, timelineMs: session.timelinePositionMs, audioMs: clock.positionSeconds * 1000, audioPlaying: clock.playing };
+  });
+  console.log(`  handoff floor capture: ${JSON.stringify({ requested: floorSample, observed: floorObserved })}`);
+  must(`${j} 6e floor capture uses the actual package at the fixed paused song phase`, floorObserved.packageId === floorSample.packageId && floorObserved.sessionPackageId === floorSample.packageId && floorObserved.state === 'paused_manual' && floorObserved.audioPlaying === false && Math.abs(floorObserved.timelineMs - floorSample.requestedMs) <= 1 && Math.abs(floorObserved.audioMs - floorSample.requestedMs) <= 1, JSON.stringify({ requested: floorSample, observed: floorObserved }));
   await shot('handoff-track-floor');
   await restoreHead();
+  await game.evaluate(async (g) => { await g.resume(); await g.audioSyncTail; });
+  await page.waitForFunction(() => {
+    const g = /** @type {any} */ (document.querySelector('aero-game'));
+    return g.graph.gameplay.getSnapshot().session.state === 'playing' && g.graph.audio.getClockSnapshot().playing === true;
+  }, null, { timeout: 10000 });
   await sleep(300);
 
   // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.

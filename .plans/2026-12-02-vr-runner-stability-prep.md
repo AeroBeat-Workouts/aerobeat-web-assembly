@@ -6,7 +6,23 @@ Beads: aerobeat-web-assembly-1swv, discovered from aerobeat-web-assembly-sndk.
 Owner: runner preparation child 545c616d-df3a-4da0-bee8-173416f9a694; reports through parent result.
 Branch: review/vr-runner-stability-0.1.2, based on e6da0d4.
 
-## Decision and next check
+## Approved follow-up — 18:08 ET
+
+Coordinator explicitly approved deterministic handoff capture at first actual chart event minus500ms, clamped to0 when the first event is earlier than500ms. Round the requested millisecond to the existing transport's integer resolution. Use real pause/seek/resume before the existing hit step; verify actual package and both clock owners at capture, await observed playing/audio after resume. Bead aerobeat-web-assembly-vftg owns this separate preparation commit, based on404c001 (parent applied prior patch as172010d).
+
+Approved candidate reasons for parent's later actual browser recapture: handoff `fixed song phase; unchanged geometry/theme`; flat `approved m5ix.22 theme colours`. No golden bytes are changed here. Earlier paragraphs below describe the initial diagnosis and approval boundary, now superseded only for this bounded capture-protocol implementation. Existing geometry/functional checks, masks and5% remain unchanged.
+
+Diagnosis before follow-up edits: live700ms capture has no stable audio/gameplay sample. Existing element.pause and enqueueVisualTestSeek + transportIntentTail align the actual owners and preserve paused state. No new API or model override is needed. The next actual check is parent test+handoff on the affected build when its browser is free.
+
+Follow-up milestones: [complete] inline handoff pause/seek and capture observations; [complete] focused source/syntax checks; [complete] separate local commit preparation and parent handoff. No browser/Spark/install/publication.
+
+Implementation: after all unchanged geometry assertions, pause through the element, find the minimum finite centerTimestampMs from actual content.resolvedEvents, seek via the real coordinated transport, then pitch/settle the view while paused. Before screenshot, require content/session package equality, paused_manual, audio not playing, and both owner clocks within1ms of the integer target. Restore view, await element.resume and audioSyncTail, then wait for observed gameplay and audio playing before the unchanged later hit step. No event, clock or package model is written directly.
+
+Observation log prefix: `handoff floor capture:`. Requested fields: packageId, rulesetId, eventId, firstEventMs, requestedMs, clampedToZero. Observed fields: packageId, sessionPackageId, state, timelineMs, audioMs, audioPlaying. These are future actual-browser observations, not fabricated local values.
+
+Follow-up validation: `node --check scripts/e2e-vr-visual-test.mjs` PASS; `git diff --check` PASS; `node --test test/xr-equipment-source.test.js test/theme-kit-gameplay.test.js` 29/29 PASS (source-only, reused existing main node_modules through a temporary link removed afterward; no install). Actual browser comparison NOT RUN. Parent must run affected journeys and record new candidates only from real captures using the approved reasons above. No golden bytes, masks,5%, product/runtime source or existing functional assertions changed.
+
+## Initial decision and next check
 
 Prepare only a small runner fix for the rest-pose sampling race. Do not apply it to the release candidate, change product rendering, repin goldens, add masks, change the 5% threshold, install dependencies, run a browser, or touch Spark. Parent owns actual test+handoff journeys when its browser is free. A source pass is not golden acceptance.
 
