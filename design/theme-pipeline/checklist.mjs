@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, basename } from 'node:path';
 import { here, projectsDir, arg, browserLock, browserLockHeld } from './lib.mjs';
-import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside, rowsOf, twoRowCoverage, PADDING_PX } from './textcheck.mjs';
+import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside, helperCoverage, PADDING_PX } from './textcheck.mjs';
 
 // --- negation-aware text scans (lines 7 and 15) ---
 // A word is not a hit when a negation ("no", "not", "without", "never", "avoid", "exclude", "free of") comes before
@@ -225,35 +225,13 @@ if (process.argv.includes('--selftest')) {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} padding ${name} -> ${got} corners outside${ok ? '' : ` (want ${want})`}`);
   }
-  // two rows (line 24): how a string is drawn on a canvas, and per-panel coverage
-  const S2 = 'Snow Day Cardio With Friends';
-  const rw = [
-    ['two complete rows', ['Snow Day Cardio', 'With Friends', '12 songs'], S2, { rows: 2, complete: true }],
-    ['one row', ['Snow Day Cardio With Friends'], S2, { rows: 1, complete: true }],
-    ['three rows', ['Snow Day', 'Cardio With', 'Friends'], S2, { rows: 3, complete: true }],
-    ['cut on row two', ['Snow Day Cardio', 'With Fri…'], S2, { rows: 2, complete: false }],
-    ['cut on row one', ['Snow Day Car…'], S2, { rows: 1, complete: false }],
-    ['rows after another label', ['Today', 'Snow Day Cardio', 'With Friends'], S2, { rows: 2, complete: true }],
-    ['not drawn', ['Holiday Mix'], S2, null],
-    ['extra spaces', ['Snow  Day Cardio ', ' With Friends'], S2, { rows: 2, complete: true }],
-  ];
-  for (const [name, drawn, str, want] of rw) {
-    const got = rowsOf(drawn, str), ok = JSON.stringify(got) === JSON.stringify(want);
-    if (!ok) failed++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} rows ${name} -> ${JSON.stringify(got)}${ok ? '' : ` (want ${JSON.stringify(want)})`}`);
-  }
-  const cv = twoRowCoverage(['A b', 'C d', 'E f', 'G h'], [
-    { string: 'A b', rows: 2, complete: true, targets: ['hero'] },
-    { string: 'C d', rows: 1, complete: true, targets: ['rec-1'] },
-    { string: 'E f', rows: 2, complete: false, targets: ['rec-2'] },
-    { string: 'A b', rows: 2, complete: true, targets: ['rec-3'] },
-  ], ['hero', 'rec-1', 'rec-2', 'rec-3']);
-  const cvOk = JSON.stringify(cv.perTarget) === JSON.stringify({ hero: 1, 'rec-1': 0, 'rec-2': 0, 'rec-3': 1 })
-    && JSON.stringify(cv.uncovered) === JSON.stringify(['rec-1', 'rec-2']) && cv.cut.length === 1 && cv.otherRows.length === 1
-    && JSON.stringify(cv.missing) === JSON.stringify(['G h']);
-  if (!cvOk) failed++;
-  console.log(`${cvOk ? 'ok  ' : 'FAIL'} two-row coverage: one row and a cut do not count; per panel ${JSON.stringify(cv.perTarget)}, uncovered ${JSON.stringify(cv.uncovered)}, cut ${cv.cut.length}, other rows ${cv.otherRows.length}, missing ${JSON.stringify(cv.missing)}`);
-  const total = cases.length + 1 + ov.length + dr.length + cu.length + bk.length + pc.length + pd.length + rw.length + 1;
+  // two rows (line 24): the theme padding helper's TWO_ROW cases grouped by panel kind (Winter's 12 names)
+  const wn = ['info-songs', 'info-cover', 'info-label', 'recommendation-count', 'recommendation', 'song', 'label', 'label-sub', 'action-library', 'action-more', 'action-back', 'action-play'];
+  const hc = helperCoverage(wn);
+  const hcOk = hc.cases === 12 && hc.kinds === 5 && JSON.stringify(Object.fromEntries(Object.entries(hc.perKind).map(([k, v]) => [k, v.length]))) === JSON.stringify({ info: 3, recommendation: 2, song: 1, label: 2, action: 4 });
+  if (!hcOk) failed++;
+  console.log(`${hcOk ? 'ok  ' : 'FAIL'} two-row coverage per panel kind from the helper's case names -> ${JSON.stringify(Object.fromEntries(Object.entries(hc.perKind).map(([k, v]) => [k, v.length])))}`);
+  const total = cases.length + 1 + ov.length + dr.length + cu.length + bk.length + pc.length + pd.length + 1;
   console.log(failed ? `${failed} of ${total} failed` : `all ${total} passed`);
   process.exit(failed ? 1 : 0);
 }
