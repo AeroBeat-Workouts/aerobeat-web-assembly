@@ -3,7 +3,9 @@
 Status: in progress. Bead `aerobeat-web-assembly-1vnn`. Owner: DMCA Task Lead, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Design: `.plans/2026-12-02-music-sourcing-research.md` §"DMCA tombstone mechanism". Proof: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 
-## RESUME — latest 2026-12-02 12:03 Eastern
+## RESUME — latest 2026-12-02 12:17 Eastern
+
+- **Current dependency confirmed:** published review/integration serves build **7b54b1a**, missing `__integration.dmca`. Actual published fixture E2E opens page then fails reading DMCA cards. Log `.dmca-run/published-flat.log` (job bash-38, collected exit1). Coordinator asked to integrate/publish origin/dmca-ui **bbedb83** plus My Music row wiring and return URL/build. Do not rerun against unchanged published build. Coordinator confirms integration Lead (4672642e) will merge DMCA bbedb83, friends-ui and my-music after the **14:05 Eastern freeze** and send published build. Explicit direction: wait until then. No further implementation/publication attempts before that window.
 
 - Full local built game + real API passed **11/11**, one skip for unchanged daily. Replacement song actually plays (17.7 seconds). Inbox read POST200 and unread1→0 verified in prior no-play run9/9. Logs: `.dmca-run/game-real-play.log` and `game-real.log`. This supersedes the earlier playback gap for live served replacements.
 - Held job `bash-15` finished: **29/29**, restored and cleaned rehearsal-mx6d3wix (two accounts/two playlists/two calendar slots). Token file removed. No active held rehearsal remains.
