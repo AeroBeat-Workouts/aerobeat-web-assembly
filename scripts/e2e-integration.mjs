@@ -297,7 +297,9 @@ const waitScreen = (J, id, index, timeout = 15000) => until(J.page, ([i, n]) => 
 /** Open the page: menu up, live playlists shown, game connected. */
 async function openPage(J, label = '1') {
   const response = await J.page.goto(url, { waitUntil: 'load', timeout: 90000 });
-  const up = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);
+  const up = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu) || (/** @type {any} */ (document.querySelector('aero-game')))?.lifecycle === 'error', null, 90000);
+  const startup = await J.ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return { ready: Boolean((/** @type {any} */ (window)).__integration?.menu), lifecycle: g?.lifecycle, error: g?.lastError }; });
+  must(`${J.j} ${label} game and integration initialize`, up && startup.ready, JSON.stringify(startup));
   const shown = up ? await J.ev(() => (/** @type {any} */ (window)).__integration.contentShown.then(() => 'ok', (e) => `error: ${e?.message ?? e}`)) : 'menu never started';
   await waitScreen(J, 'home', null, 20000);
   await J.ev(() => new Promise((r) => { const g = /** @type {any} */ (document.querySelector('aero-game')); const t = () => (g.graph && g.lifecycle === 'connected' ? r(undefined) : setTimeout(t, 100)); t(); }));
