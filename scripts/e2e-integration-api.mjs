@@ -140,7 +140,9 @@ try {
       await J.page.waitForFunction(() => (/** @type {any} */ (window)).__integration.state.mode === "menu", null, { timeout: 20000 });
       await J.page.waitForTimeout(500);
       const kinds = J.activity.map((a) => /** @type {any} */ (a).body);
-      step("api-song 3 activity: playlist_play at start, song_play at the end, with the token", J.activity.length === 2 && J.activity.every((a) => a.auth) && kinds[0]?.kind === "playlist_play" && kinds[0]?.playlist === "e2e-api-check" && kinds[1]?.kind === "song_play" && kinds[1]?.song === `beatsaver:${SONG}` && kinds[1]?.completed === false && kinds[1]?.playlist === "e2e-api-check", JSON.stringify(kinds));
+      // song_play is the game's (setAthleteApi, counted songs only); a run stopped during calibration is
+      // not counted, so the host's only post here is playlist_play.
+      step("api-song 3 activity: the host posts playlist_play at start with the token; no host song_play (the game posts counted songs)", J.activity.length === 1 && J.activity.every((a) => a.auth) && kinds[0]?.kind === "playlist_play" && kinds[0]?.playlist === "e2e-api-check", JSON.stringify(kinds));
       step("api-song 4 no page errors", J.errors.length === 0, J.errors.slice(0, 3).join(" | "));
       await J.context.close();
     }
