@@ -181,7 +181,12 @@ export function planGates(ctx) {
 async function checkPins(ctx) {
   const lines = [];
   for (const f of ctx.fixtures.maps) {
-    const api = await fetch(`https://api.beatsaver.com/maps/id/${f.mapId}`).then((r) => (r.ok ? r.json() : null), () => null);
+    // BeatSaver rate-limits (429): retry with backoff instead of reporting a false drift.
+    let api = null;
+    for (let attempt = 0; attempt < 5 && !api; attempt++) {
+      const r = await fetch(`https://api.beatsaver.com/maps/id/${f.mapId}`).catch(() => null);
+      if (r?.ok) api = await r.json(); else await new Promise((res) => setTimeout(res, 2000 * 2 ** attempt));
+    }
     const zip = api?.versions?.[0]?.downloadURL;
     const status = zip ? await fetch(zip, { headers: { range: 'bytes=0-0' } }).then(async (r) => { await r.body?.cancel(); return r.status; }, () => 0) : 0;
     lines.push(pinStatus(f, api, status).line);
