@@ -41,8 +41,6 @@ import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning } from "./
 const HIT_COMMIT_MS = 6000;
 const FLOW_SPAWN = { x: -1.5, y: 1, z: 0 };
 const PUNCH_SPAWN = { x: 0, y: 1, z: 0 };
-const FLOW_FILL = "#FF3030";
-const PUNCH_FILL = "#FF9030";
 // Per-body offsets. 1500 ms = the frame where the corpse must be fully faded:
 // at 800 ms a straight punch from y=1 is ≈−1.74 WU and a flow slice ≈−1.82 WU —
 // both past the off-screen line (−1.5) with the 150 ms fade already underway,
@@ -81,7 +79,7 @@ try {
       if (!target) throw new Error("Cross-origin child missing");
       await target.waitForSelector("aero-game");
       await target.waitForFunction(() => document.querySelector("aero-game")?.graph?.renderer?.describe?.().gameplayAssets?.state === "ready", { timeout: 15000 });
-      const proof = await target.evaluate(async ({ hitCommitMs, flowSpawn, punchSpawn, flowFill, punchFill, flowOffsets, punchOffsets, trackY }) => {
+      const proof = await target.evaluate(async ({ hitCommitMs, flowSpawn, punchSpawn, flowOffsets, punchOffsets, trackY }) => {
         const game = document.querySelector("aero-game");
         const renderer = game.graph.renderer;
         game.stopFrameLoop();
@@ -157,8 +155,7 @@ try {
           mode: "slice",
           shape: "arrow",
           spawn: { x: flowSpawn.x, y: flowSpawn.y, z: flowSpawn.z },
-          seed: 1234,
-          appearanceColor: flowFill
+          seed: 1234
         };
         const punchEntry = {
           targetId: "corpse-punch-b",
@@ -167,8 +164,7 @@ try {
           hand: "left",
           mode: "straight",
           spawn: { x: punchSpawn.x, y: punchSpawn.y, z: punchSpawn.z },
-          seed: 42,
-          appearanceColor: punchFill
+          seed: 42
         };
         const flowSeries = series(flowEntry, flowOffsets);
         const punchSeries = series(punchEntry, punchOffsets);
@@ -195,7 +191,7 @@ try {
           offscreenLine: project(flowSpawn.x, -1.5, 0)
         };
         return { flowSeries, frozenFlowSeries, punchSeries, proj, canvasSize: { width: canvas.width, height: canvas.height } };
-      }, { hitCommitMs: HIT_COMMIT_MS, flowSpawn: FLOW_SPAWN, punchSpawn: PUNCH_SPAWN, flowFill: FLOW_FILL, punchFill: PUNCH_FILL, flowOffsets: FLOW_OFFSETS_MS, punchOffsets: PUNCH_OFFSETS_MS, trackY: -0.80 });
+      }, { hitCommitMs: HIT_COMMIT_MS, flowSpawn: FLOW_SPAWN, punchSpawn: PUNCH_SPAWN, flowOffsets: FLOW_OFFSETS_MS, punchOffsets: PUNCH_OFFSETS_MS, trackY: -0.80 });
       if (embedding !== "direct") assert.notEqual(new URL(childUrl).origin, new URL(parentUrl).origin, "iframe must be genuinely cross-origin");
       assert.deepEqual(noise, []);
       const fmt = (rows) => JSON.stringify(rows.map((r) => ({ ms: r.offsetMs, px: r.count, w: r.bboxW, row: r.lowestRow, cx: r.meanX !== null ? Math.round(r.meanX) : null, xy: r.momentXY?.toFixed(4), axis: r.momentAxis?.toFixed(4) })));

@@ -74,6 +74,7 @@ import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput 
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
 import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
+import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -84,8 +85,6 @@ const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
 const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.internal-render-projection");
 const INTERNAL_CONTENT_TIMING_MAPPER = Symbol.for("aerobeat.web-content.internal-timing-mapper");
-const INTERNAL_CONTENT_EFFECTIVE_PALETTE = Symbol.for("aerobeat.web-content.internal-effective-palette");
-const INTERNAL_RENDERER_EFFECTIVE_PALETTE = Symbol.for("aerobeat.web-renderer.internal-effective-palette");
 const AERO_BACKGROUND_PROJECTION = Object.freeze({ kind: "linear-gradient", colors: Object.freeze(["#071426", "#153b5d"]), angleDeg: 180 });
 const CAMERA_BACKGROUND_PROJECTION = Object.freeze({ kind: "solid", colors: Object.freeze(["#00000000"]), angleDeg: 180 });
 const PLAY_START_REQUEST = Object.freeze({ schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play" });
@@ -186,6 +185,8 @@ export class AeroGame extends HTMLElement {
     this.lifecycle = "disconnected";
     this.eventSequence = 0;
     this.configuration = Object.freeze({});
+    /** Active theme kit gameplay colours + VR floor; kept across reconnects, applied to every new renderer. */
+    this.themeKitSettings = themeKitGameplay(null);
     this.activeAbort = new AbortController();
     this.resizeObserver = null;
     this.unsubscribe = [];
@@ -472,6 +473,7 @@ export class AeroGame extends HTMLElement {
       const graph = this.graph; const generation = this.connectedGeneration;
       if (typeof graph.renderer.setDebugCameraAuthoringInputEnabled === "function") graph.renderer.setDebugCameraAuthoringInputEnabled(true);
       if (typeof graph.renderer.setTestPresentationConfig === "function") graph.renderer.setTestPresentationConfig(this.testPresentationConfig);
+      applyThemeKitGameplay(graph.renderer, this.themeKitSettings);
       this.applyGameSetup(graph,this.desiredGameSetup);
        this.syncKneeCalibrationRequirement(graph);
       graph.audio.setMix(getAudioMixSnapshot());
@@ -511,6 +513,8 @@ export class AeroGame extends HTMLElement {
     this.configuration = safeData(options, 0, 64);
     const theme = dataValue(this.configuration, "theme");
     if (theme !== undefined) this.setTheme(theme);
+    const themeKit = dataValue(this.configuration, "themeKit");
+    if (themeKit !== undefined) this.setThemeKit(themeKit);
     this.publish("capabilities_changed");
     return this.getSnapshot();
   }
@@ -1510,6 +1514,22 @@ export class AeroGame extends HTMLElement {
     return this.getSnapshot();
   }
 
+  /**
+   * Use a theme kit (aerobeat/theme_kit v1 manifest, e.g. a theme's theme.json) for gameplay
+   * colours and the VR floor; null restores frutiger-aero. Only `gameplay` and `floor` are read
+   * and validated: an invalid kit throws TypeError and changes nothing. Works before connection.
+   * @param {unknown} kit
+   */
+  setThemeKit(kit) {
+    const settings = themeKitGameplay(kit);
+    this.themeKitSettings = settings;
+    if (this.graph) applyThemeKitGameplay(this.graph.renderer, settings);
+    return settings.id;
+  }
+
+  /** Id of the active theme kit ("frutiger-aero" by default). */
+  get themeKitId() { return this.themeKitSettings.id; }
+
   async enterFullscreen() {
     this.assertConnected();
     if (!this.requestFullscreen) throw new Error("Fullscreen is unavailable");
@@ -1926,11 +1946,8 @@ export class AeroGame extends HTMLElement {
   }
 
   applyContentVisualTruth(snapshot=this.graph?.content.getSnapshot()) {
-    if(!this.graph)return;const graph=this.graph,renderer=/** @type {Record<PropertyKey,unknown>} */(graph.renderer),setPalette=renderer[INTERNAL_RENDERER_EFFECTIVE_PALETTE];
-    if(snapshot?.state!=="ready"){if(typeof setPalette==="function")setPalette.call(graph.renderer,null,null);return;}
-    if(snapshot.theme)graph.renderer.setTheme(snapshot.theme);
-    const paletteAccessor=/** @type {Record<PropertyKey,unknown>} */(graph.content)[INTERNAL_CONTENT_EFFECTIVE_PALETTE],palette=typeof paletteAccessor==="function"?paletteAccessor.call(graph.content,snapshot.generation):null;
-    if(typeof setPalette==="function")setPalette.call(graph.renderer,typeof palette?.left==="string"?palette.left:null,typeof palette?.right==="string"?palette.right:null);
+    if(!this.graph||snapshot?.state!=="ready")return;
+    if(snapshot.theme)this.graph.renderer.setTheme(snapshot.theme);
   }
 
   applyActiveVisualProfile() {

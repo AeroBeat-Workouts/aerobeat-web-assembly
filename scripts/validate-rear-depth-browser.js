@@ -26,7 +26,7 @@ try{
    const check=(value,message)=>{if(!value)throw Error(`${mode}: ${message}`);};const near=(a,b)=>Math.abs(a-b)<1e-8;
    const field='colliderDepthBackwardAthleteFacing',key=mode==='flow'?'flowColliderVolume':'boxingColliderVolume',defaultValue=mode==='boxing';
    const authoredBeat=mode==='flow'?{type:'note',hand:'left',placement:5,requiresDirection:false}:{type:'straight_left',spatialTarget:{targetCell:5,acceptedSubcells:[20,21,22,23]},timingWindowMs:180,evidenceFreshnessMs:150};
-   const event={schema:'aerobeat/resolved_content_event',version:3,eventId:'rear-depth-beat',centerTimestampMs:6000,sourceEventIds:['source-rear-depth'],...(mode==='flow'?{appearanceColor:'#2693FF'}:{}),authoredBeat};
+   const event={schema:'aerobeat/resolved_content_event',version:3,eventId:'rear-depth-beat',centerTimestampMs:6000,sourceEventIds:['source-rear-depth'],authoredBeat};
    const harness=await installScoredPlayHarness(element,{events:[event],mode,songDurationMs:12000});
    const rows=[],artByPurpose=new Map(),frontByPurpose=new Map();
    const checkbox=()=>element.shadowRoot.querySelector(`[data-collider-volume-field='${field}']`);

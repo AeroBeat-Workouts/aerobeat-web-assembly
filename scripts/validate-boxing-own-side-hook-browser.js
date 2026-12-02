@@ -56,7 +56,7 @@ try {
     const setup = await game.evaluate(async (element, cases) => {
       const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
       const check = (condition, message) => { if (!condition) throw Error(`Own-side hook: ${message}`); };
-      const events = cases.map(row => ({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: row.id, centerTimestampMs: row.at, sourceEventIds: [`source-${row.id}`], appearanceColor: row.hand === 'left' ? '#2693FF' : '#FF4D4D', authoredBeat: { type: row.type, spatialTarget: { targetCell: row.cell, acceptedSubcells: [row.cell * 4, row.cell * 4 + 1, row.cell * 4 + 2, row.cell * 4 + 3], sourceCell: -1, entryDirection: row.type === 'hook_left' ? 'right' : 'left' }, timingWindowMs: 180, evidenceFreshnessMs: 150 } }));
+      const events = cases.map(row => ({ schema: 'aerobeat/resolved_content_event', version: 3, eventId: row.id, centerTimestampMs: row.at, sourceEventIds: [`source-${row.id}`], authoredBeat: { type: row.type, spatialTarget: { targetCell: row.cell, acceptedSubcells: [row.cell * 4, row.cell * 4 + 1, row.cell * 4 + 2, row.cell * 4 + 3], sourceCell: -1, entryDirection: row.type === 'hook_left' ? 'right' : 'left' }, timingWindowMs: 180, evidenceFreshnessMs: 150 } }));
       const harness = await installScoredPlayHarness(element, { events, songDurationMs: 26000 });
       window.__ownSideHookHarness = harness;
       await harness.waitForAssets();

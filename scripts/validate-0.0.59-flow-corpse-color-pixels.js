@@ -20,8 +20,8 @@
 //   (A) flow slice corpse WITHOUT appearanceColor (hand "left") — the t0 fill is a
 //       muted BLUE-GRAY (blue channel > red channel, mid luma, low saturation),
 //       clearly NOT the near-white receptorColor that used to read flat.
-//   (B) flow slice corpse WITH appearanceColor "#2693FF" (same hand) — ALSO muted
-//       blue (appearanceColor path takes precedence; already worked pre-fix).
+//   (B) flow slice corpse WITH a song appearanceColor "#FF3030" (same hand) — STILL
+//       muted blue: m5ix.22, corpse colours come from the theme, the entry colour is ignored.
 //   (C) boxing punch corpse WITHOUT appearanceColor (hand "left", same spawn/seed)
 //       — the SAME muted blue as (A), proving flow now matches boxing through the
 //       same role-from-hand system.
@@ -39,7 +39,7 @@ import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning } from "./
 
 const SPAWN = { x: 0, y: 1, z: 0 };
 const SAMPLE_OFFSET_MS = 40; // full alpha, both halves up, tumble negligible
-const LEFT_FILL_TOKEN = "#2693FF"; // default leftHandColor (AeroBeat defaults)
+const LEFT_FILL_TOKEN = "#1C9BE8"; // theme left note colour (frutiger-aero default kit, m5ix.22)
 
 // Pin the renderer to a SPECIFIC commit before loading (B13 verification protocol): without
 // this, the live source tree of ../aerobeat-web-renderer wins over the git-pinned copy in
@@ -123,7 +123,7 @@ try {
           ...(over.appearanceColor ? { appearanceColor: over.appearanceColor } : {})
         });
         const flowNoAppearance = makeEntry({ targetId: "corpse-a", family: "flow", hand: "left", mode: "slice", shape: "orb" });
-        const flowWithAppearance = makeEntry({ targetId: "corpse-b", family: "flow", hand: "left", mode: "slice", shape: "orb", appearanceColor: "#2693FF" });
+        const flowWithAppearance = makeEntry({ targetId: "corpse-b", family: "flow", hand: "left", mode: "slice", shape: "orb", appearanceColor: "#FF3030" });
         // Punch mode "straight": same one-piece trajectory as flow "single" (no slice); the
         // ONLY differences vs case A are family + the hand→role color path under test.
         const punchNoAppearance = makeEntry({ targetId: "corpse-c", family: "punch", hand: "left", mode: "straight", shape: "orb" });
@@ -201,11 +201,11 @@ try {
       const b = proof.cases.flow_with_appearance.fill;
       const c = proof.cases.punch_no_appearance.fill;
       // ---- (A) flow NO appearanceColor: muted blue-gray, NOT near-white receptor ----
-      assert.ok(a.bMinusR > 12, `${embedding} flow-no-appearance fill must be BLUE-TINTED (muted leftHandColor #2693FF): b-r=${a.bMinusR.toFixed(1)} (near-white receptorColor gives b-r≈−14; pre-fix this fails)`);
+      assert.ok(a.bMinusR > 12, `${embedding} flow-no-appearance fill must be BLUE-TINTED (muted theme left colour ${LEFT_FILL_TOKEN}): b-r=${a.bMinusR.toFixed(1)} (near-white receptorColor gives b-r≈−14; pre-fix this fails)`);
       assert.ok(a.maxLuma > 55 && a.maxLuma < 160, `${embedding} flow-no-appearance fill must be MID LUMA (desaturated), not near-white/black: luma=${a.maxLuma.toFixed(1)}`);
       assert.ok(a.meanSat < 40, `${embedding} flow-no-appearance fill must be strongly DESATURATED (tint, not saturated): mean channel-spread=${a.meanSat.toFixed(1)}`);
-      // ---- (B) flow WITH appearanceColor: also muted blue (path precedence unchanged) ----
-      assert.ok(b.bMinusR > 12, `${embedding} flow-with-appearance fill must be BLUE-TINTED via the note fill token: b-r=${b.bMinusR.toFixed(1)}`);
+      // ---- (B) flow WITH a red song appearanceColor: still muted theme blue (entry colour ignored) ----
+      assert.ok(b.bMinusR > 12, `${embedding} flow-with-appearance fill must stay BLUE-TINTED (theme colour; a red song appearance is ignored): b-r=${b.bMinusR.toFixed(1)}`);
       assert.ok(b.maxLuma > 55 && b.maxLuma < 160, `${embedding} flow-with-appearance fill must be MID LUMA: luma=${b.maxLuma.toFixed(1)}`);
       assert.ok(b.meanSat < 40, `${embedding} flow-with-appearance fill must be DESATURATED: spread=${b.meanSat.toFixed(1)}`);
       // The two flow paths land in the same muted-blue family (tight parity).

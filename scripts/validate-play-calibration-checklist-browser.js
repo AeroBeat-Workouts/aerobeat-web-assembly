@@ -101,7 +101,7 @@ try {
   await page.waitForFunction(() => Boolean(document.querySelector('aero-game')?.graph), null, { timeout: 10000 });
   const flow = await game.evaluate(async element => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
-    const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'flow-checklist-beat', centerTimestampMs: 6000, sourceEventIds: ['source-flow-checklist-beat'], appearanceColor: '#2693FF', authoredBeat: { type: 'note', hand: 'left', placement: 5, requiresDirection: false } };
+    const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'flow-checklist-beat', centerTimestampMs: 6000, sourceEventIds: ['source-flow-checklist-beat'], authoredBeat: { type: 'note', hand: 'left', placement: 5, requiresDirection: false } };
     const harness = await installScoredPlayHarness(element, { events: [event], mode: 'flow', songDurationMs: 10000 });
     try {
       await harness.waitForAssets(); await harness.selectChart(); await harness.startPlay();

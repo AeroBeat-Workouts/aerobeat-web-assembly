@@ -45,7 +45,7 @@ try {
   // One left down note at 8 s (placement 5 = column 1, middle row) in a Flow chart.
   await game.evaluate(async (element) => {
     const { installScoredPlayHarness } = await import('/scripts/fixtures/scored-play-browser-harness.js');
-    const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-play-down', centerTimestampMs: 8000, sourceEventIds: ['vr'], appearanceColor: '#2693ff', authoredBeat: { type: 'note', hand: 'left', placement: 5, direction: 'down', requiresDirection: true } };
+    const event = { schema: 'aerobeat/resolved_content_event', version: 3, eventId: 'vr-play-down', centerTimestampMs: 8000, sourceEventIds: ['vr'], authoredBeat: { type: 'note', hand: 'left', placement: 5, direction: 'down', requiresDirection: true } };
     const harness = await installScoredPlayHarness(element, { events: [event], mode: 'flow', songDurationMs: 30000 });
     await harness.waitForAssets(); await harness.selectChart();
     element.setMenuOpen(true); element.renderPresenters(); element.syncVrButton();

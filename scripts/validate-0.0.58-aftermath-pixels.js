@@ -37,7 +37,6 @@ import { isExpectedReadPixelsWarning, isExpectedPlaycanvasMeshWarning } from "./
 // live co-rendered icon sits in column 0 (x=-1.5).
 const HIT_COMMIT_MS = 6000;
 const SPAWN = { x: 1.5, y: 1, z: 0 };
-const NOTE_FILL = "#FF3030";
 const FALL_OFFSETS_MS = [0, 200, 500, 900];
 
 const vite = await createViteServer({ appType: "spa", configFile: "vite.config.js", logLevel: "error", server: { host: "127.0.0.1", port: 0, hmr: false, watch: null } });
@@ -67,7 +66,7 @@ try {
       if (!target) throw new Error("Cross-origin child missing");
       await target.waitForSelector("aero-game");
       await target.waitForFunction(() => document.querySelector("aero-game")?.graph?.renderer?.describe?.().gameplayAssets?.state === "ready", { timeout: 15000 });
-      const proof = await target.evaluate(async ({ hitCommitMs, spawn, noteFill, offsets }) => {
+      const proof = await target.evaluate(async ({ hitCommitMs, spawn, offsets }) => {
         const game = document.querySelector("aero-game");
         const renderer = game.graph.renderer;
         game.stopFrameLoop();
@@ -104,10 +103,9 @@ try {
           mode: "slice",
           shape: "arrow",
           spawn: { x: spawn.x, y: spawn.y, z: spawn.z },
-          seed: 1234,
-          appearanceColor: noteFill
+          seed: 1234
         };
-        const liveIconTarget = { id: "live-orb", kind: "flow", hand: "left", family: "flow", cell: 4, cells: [], lane: null, beatCenterMs: hitCommitMs + 800, direction: null, appearanceColor: "#00C8FF" };
+        const liveIconTarget = { id: "live-orb", kind: "flow", hand: "left", family: "flow", cell: 4, cells: [], lane: null, beatCenterMs: hitCommitMs + 800, direction: null };
         const frameAt = (nowMs) => ({
           presentation: "flow",
           nowMs,
@@ -191,7 +189,7 @@ try {
           const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
           if (luma > 60) { t0fillSat += (mx - mn); t0fillCount += 1; t0fillBuckets.add(`${r >> 4},${g >> 4},${b >> 4}`); }
         }
-        // B10: the live icon (x=-1.5, full color #00C8FF) must be FULL (unclipped)
+        // B10: the live icon (x=-1.5, full theme left colour #1C9BE8) must be FULL (unclipped)
         // — count its cyan-ish pixels in the t0 frame (with corpse present). A
         // clipped/contaminated icon would show far fewer / wrong-colored pixels.
         let liveCyan = 0;
@@ -200,7 +198,7 @@ try {
           if (b > 150 && g > 120 && r < 90 && (Math.max(r, g, b) - Math.min(r, g, b)) > 60) liveCyan += 1;
         }
         return { frames, proj, whiteProbe, t0: { count: t0count, meanX: t0count ? t0sumX / t0count : 0, maxLuma: t0maxLuma, lumaSpread: t0count ? t0maxLuma - (t0minLuma === Infinity ? 0 : t0minLuma) : 0, fillMeanSat: t0fillCount ? t0fillSat / t0fillCount : 0, distinctFillBuckets: t0fillBuckets.size }, liveCyan, canvasSize: { width: canvas.width, height: canvas.height } };
-      }, { hitCommitMs: HIT_COMMIT_MS, spawn: SPAWN, noteFill: NOTE_FILL, offsets: FALL_OFFSETS_MS });
+      }, { hitCommitMs: HIT_COMMIT_MS, spawn: SPAWN, offsets: FALL_OFFSETS_MS });
       if (embedding !== "direct") assert.notEqual(new URL(childUrl).origin, new URL(parentUrl).origin, "iframe must be genuinely cross-origin");
       assert.deepEqual(noise, []);
       console.log(`[aftermath] ${embedding} proj={spawnX:${Math.round(proof.proj.spawnX.x)},centerX:${Math.round(proof.proj.centerX.x)}} frames=${JSON.stringify(proof.frames.map((f) => ({ ms: f.offsetMs, px: f.count, cx: Math.round(f.meanX) })))} whiteProbe=${proof.whiteProbe} t0={px:${proof.t0.count},luma:${Math.round(proof.t0.maxLuma)},spread:${Math.round(proof.t0.lumaSpread)},fillSat:${Math.round(proof.t0.fillMeanSat)},liveCyan:${proof.liveCyan}}`);

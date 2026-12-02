@@ -119,6 +119,7 @@ test("renderer rig maps reference metres onto presentation space = judge - (1.5,
   for (const cal of [calibration, createXrCalibration({ facingYawRad: 0.7, bodyCentreM: { x: 0.4, z: -1.2 }, shoulderHeightM: 1.5, armSpanM: 1.8, hitPlaneDistanceM: 0.3 })]) {
     const rig = xrRendererRig(cal);
     assert.ok(Math.abs(rig.scale - 1 / cal.cellMetres) < 1e-12);
+    assert.equal(rig.hitPlaneDistanceM, cal.hitPlaneDistanceM, "rig carries the hit-plane distance for the floor join");
     for (const p of [{ x: 0, y: 0, z: 0 }, { x: 0.3, y: 1.6, z: -0.5 }, { x: -1.1, y: 0.9, z: 2 }]) {
       const judge = xrPointToJudge(cal, p), world = rigPoint(rig, p);
       assert.ok(Math.abs(world.x - (judge.x - 1.5)) < 1e-9 && Math.abs(world.y - judge.y) < 1e-9 && Math.abs(world.z - judge.z) < 1e-9, JSON.stringify({ judge, world }));

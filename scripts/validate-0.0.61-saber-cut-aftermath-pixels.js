@@ -6,8 +6,8 @@
 // cell inside the ±180 ms window commits a REAL judged hit. The hit spawns the
 // slice AFTERMATH at the note's spawn: two half-note glyph entities
 // (`:aftermath:half-` / `half+`) that (a) begin their fall from the note's
-// position, and (b) keep the note's HAND palette color DESATURATED (left blue
-// #2693FF → blue-shift fill, right green #39C96B → green-shift fill).
+// position, and (b) keep the note's HAND colour from the active theme DESATURATED
+// (frutiger-aero left blue #1C9BE8 → blue-shift fill, right green #7CD43A → green-shift fill).
 //
 // Proven by reading REAL rendered canvas pixels (OffscreenCanvas drawImage +
 // getImageData of the PlayCanvas canvas) against a baseline-subtracted diff
@@ -246,10 +246,10 @@ try {
           // transparent over the dark blue stage, so it reads as a mid-luma
           // tint — assert the tint direction, not saturation.
           if (n.hand === "left") {
-            if (fill.bMinusR <= 12) throw new Error(`${n.eventId}: left-hand corpse must be BLUE-SHIFT (desaturated #2693FF): b−r=${fill.bMinusR} (need > 12, the 0.0.59 proof bound)`);
+            if (fill.bMinusR <= 12) throw new Error(`${n.eventId}: left-hand corpse must be BLUE-SHIFT (desaturated theme left #1C9BE8): b−r=${fill.bMinusR} (need > 12, the 0.0.59 proof bound)`);
             if (fill.bMinusG <= 10) throw new Error(`${n.eventId}: left-hand corpse must be blue-DOMINANT (b > g): b−g=${fill.bMinusG} (need > 10)`);
           } else {
-            if (fill.gMinusR <= 8) throw new Error(`${n.eventId}: right-hand corpse must be GREEN-SHIFT (desaturated #39C96B): g−r=${fill.gMinusR} (need > 8)`);
+            if (fill.gMinusR <= 8) throw new Error(`${n.eventId}: right-hand corpse must be GREEN-SHIFT (desaturated theme right #7CD43A): g−r=${fill.gMinusR} (need > 8)`);
             if (fill.bMinusG >= 12) throw new Error(`${n.eventId}: right-hand corpse must NOT be blue-dominant (that is the left hand's signature): b−g=${fill.bMinusG} (need < 12)`);
           }
           if (fill.meanSat >= 45) throw new Error(`${n.eventId}: corpse fill must be DESATURATED (a saturated glyph reads ≫ 45 channel-spread): meanSat=${fill.meanSat}`);

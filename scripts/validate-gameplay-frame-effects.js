@@ -136,20 +136,19 @@ const snapshot = (judgements) => Object.freeze({ judgements: Object.freeze(judge
   const keys = Reflect.ownKeys(list[0]).filter((k) => typeof k === "string");
   // 0.0.56 W2: the entry now carries the note's actual glyph `shape` (arrow/orb)
   // so the renderer can render the cut-in-half corpse of the real asset.
-  // 0.0.58 B11b: + optional `appearanceColor` (the note's real fill) when the
-  // event carries a validated private appearance; absent otherwise.
+  // m5ix.22: no `appearanceColor` — corpse colours come from the hand and the
+  // active theme in the renderer; a song never colours notes.
   // Directional Flow carries only the canonical arrow direction, not authored
   // beat or wrist evidence. Without private accepted contact sliceT is omitted.
   const expectedPrivacyKeysBase = ["direction", "family", "hand", "hitCommitMs", "mode", "seed", "shape", "spawn", "targetId"];
   const expectedPrivacyKeys = [...expectedPrivacyKeysBase];
-  if (list[0].appearanceColor !== undefined) expectedPrivacyKeys.push("appearanceColor");
   if (typeof list[0].sliceT === "number") expectedPrivacyKeys.push("sliceT");
   assert.deepEqual([...keys].sort(), expectedPrivacyKeys.sort(), "entry exposes only renderer-contract fields including normalized Flow direction (+ optional accepted sliceT)");
-  // A validated note appearance crosses as the canonical uppercase fill token only.
+  // A song appearance on the event never crosses into the aftermath entry.
   const appearanceFlow = Object.freeze({ schema: "aerobeat/resolved_content_event", version: 3, eventId: "ap", type: "note", centerTimestampMs: 9000, appearanceColor: "#FF8000", authoredBeat: { type: "note", hand: "left", placement: 6, direction: "left" } });
   const appearanceList = projectAftermathEntries([appearanceFlow], snapshot([hitJudgement("ap", 9000)]), 9100);
   assert.equal(appearanceList.length, 1);
-  assert.equal(appearanceList[0].appearanceColor, "#FF8000", "validated note appearance crosses as the real fill token");
+  assert.equal(Object.hasOwn(appearanceList[0], "appearanceColor"), false, "a song note appearance never reaches the corpse (theme colours apply)");
   const badAppearanceFlow = Object.freeze({ schema: "aerobeat/resolved_content_event", version: 3, eventId: "ab", type: "note", centerTimestampMs: 9200, appearanceColor: "#ff8000", authoredBeat: { type: "note", hand: "left", placement: 6, direction: "left" } });
   const badAppearanceList = projectAftermathEntries([badAppearanceFlow], snapshot([hitJudgement("ab", 9200)]), 9300);
   assert.equal(badAppearanceList.length, 1);

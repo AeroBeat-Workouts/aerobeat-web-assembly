@@ -195,7 +195,9 @@ export function xrEquipmentFrame(options) {
  * at shoulder height, and every reference-space point lands exactly where
  * `xrPointToJudge` puts it (minus the 1.5 X shift).
  * @param {Readonly<XrCalibration>} calibration
- * @returns {Readonly<{position: XrVector3, yawDegrees: number, scale: number}>}
+ * `hitPlaneDistanceM` (reference metres from the body centre to the hit plane) lets the renderer
+ * join the track to the theme floor at north.
+ * @returns {Readonly<{position: XrVector3, yawDegrees: number, scale: number, hitPlaneDistanceM: number}>}
  */
 export function xrRendererRig(calibration) {
   const scale = 1 / calibration.cellMetres;
@@ -206,7 +208,8 @@ export function xrRendererRig(calibration) {
   return Object.freeze({
     position: Object.freeze({ x: -(bx * cos + bz * sin), y: 1 - calibration.shoulderHeightM * scale, z: calibration.hitPlaneDistanceM * scale - (-bx * sin + bz * cos) }),
     yawDegrees: yaw * 180 / Math.PI,
-    scale
+    scale,
+    hitPlaneDistanceM: calibration.hitPlaneDistanceM
   });
 }
 

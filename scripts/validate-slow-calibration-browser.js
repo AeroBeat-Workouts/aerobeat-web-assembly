@@ -35,7 +35,7 @@ try{
    const check=(condition,message)=>{if(!condition)throw Error(`${variant}: ${message}`);};
    const knees=variant==='boxing-knees',flow=variant==='flow';
    const authoredBeat=flow?{type:'note',hand:'left',placement:5,requiresDirection:false}:knees?{type:'knee_left',spatialTarget:{targetCell:9,acceptedSubcells:[36,37,38,39]},timingWindowMs:180,evidenceFreshnessMs:150}:{type:'straight_left',spatialTarget:{targetCell:5,acceptedSubcells:[20,21,22,23]},timingWindowMs:180,evidenceFreshnessMs:150};
-   const event={schema:'aerobeat/resolved_content_event',version:3,eventId:'slow-calibration-beat',centerTimestampMs:6000,sourceEventIds:['source-slow-calibration'],...(flow?{appearanceColor:'#2693FF'}:{}),authoredBeat};
+   const event={schema:'aerobeat/resolved_content_event',version:3,eventId:'slow-calibration-beat',centerTimestampMs:6000,sourceEventIds:['source-slow-calibration'],authoredBeat};
    const harness=await installScoredPlayHarness(element,{events:[event],mode:flow?'flow':'boxing',kneeRuleset:knees,songDurationMs:15000});
    const legs={left:{hip:{x:.43,y:.68},knee:{x:.43,y:.8},ankle:{x:.43,y:.93}},right:{hip:{x:.57,y:.68},knee:{x:.57,y:.8},ankle:{x:.57,y:.93}}};
    const pose={tPose:true,legs:knees?legs:null};
