@@ -45,3 +45,5 @@ A kanban board on the AeroBeat-Workouts org that shows work in progress and know
 - Renderer pilot: `aerobeat-web-renderer-2gn` → issue #1, Bead external_ref set, second run made no changes (idempotent).
 - First board sync 2026-12-01: 249 cards (Ready 102, In progress 83, In review/QA 44, Backlog 20; 63 bugs). Repos with cards: web-assembly, web-renderer, web-cv, docs, plus Godot-era repos whose Beads are open but which are archived are skipped (read-only). Theme, vendor-aws, web-api and bsgen-service repos have no Beads yet.
 - Known bugs on board: 3uqv (frutiger-aero Quest 2 frame time, new), jysz, tstv, y53q, m5ix.21 (In review/QA until released), renderer-2gn.
+- 2026-12-02 11:10 sync: Release Lead listed 41 Beads as released 0.1.0 (GitHub Release v0.1.0, 15:22Z). All 41 cards moved to Done with Release=0.1.0, issues closed as completed (includes m5ix.21). Board ~260 cards.
+- 2026-12-01 overnight: the session hourly timer stuck at a stale due time (last run 21:44); re-armed 07:09 as a new timer. Each sync is a full reconcile, so the gap lost nothing.
