@@ -23,6 +23,14 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 6. **Release (on schedule).** `publish.sh release <v> --apply`: `/review/latest/`, the immutable copy at `/releases/<v>/` (never overwritten) and a GitHub Release `v<v>` on aerobeat-web-assembly with the static build zip, tuple and notes. Then `publish.sh verify <v> --apply` (version and public E2E on `/review/latest/`).
 7. **Freeze mains.** `tuple.js freeze --tuple=releases/<v>/tuple.json --apply` fast-forwards each repo's `main` to its pinned commit and tags the assembly. Close the release Beads and move their ids from `candidates` to `released` in `scripts/ticket-board/releases.json` (the ticket board's Done column). At the candidate cut (step 1), list them under `candidates`. Bugs labelled `known-issue` go in the notes' Known issues.
 
+## Proposed candidate-history amendment — awaiting Derrick
+
+The Coordinator approved merge-commit exceptions for 0.1.0 and 0.1.2 to preserve their exact tested trees. The current no-merge rule remains in force except for those explicit exceptions.
+
+Proposed change to step 1: allow normal merge commits on release candidates when incorporating approved, pinned integration updates. Record the exact candidate commit and rerun checks affected by its changed product bytes. Do not rewrite a tested tree solely to make history linear. All required test, public validation, release and promotion approvals remain unchanged.
+
+Reason: a normal merge preserves both the release version change and a last-minute approved integration update without artificial history rewriting. Tradeoff: candidate history is not strictly linear. The Coordinator will take this proposal to Derrick; it is not yet a standing policy.
+
 ## Stable (separate, never automatic)
 
 Released is not stable. The site root of aerobeat-workouts.com changes only when Derrick and the Coordinator decide to promote a release:
