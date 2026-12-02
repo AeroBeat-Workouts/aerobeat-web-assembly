@@ -45,6 +45,7 @@ if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER not found at ${iwer
 const iwer = readFileSync(iwerPath, 'utf8');
 
 const results = [];
+const consoleLines = [];
 const step = (name, pass, detail = '') => { results.push({ name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ' :: ' + detail : ''}`); return pass; };
 class StepFailure extends Error {}
 const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw new StepFailure(name); };
@@ -79,7 +80,8 @@ async function open(journey, query, xr) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') pageErrors.push(`[${journey}] ${m.text().slice(0, 300)}`); if (/T-pose calibration/u.test(m.text())) console.log(`  console: ${m.text()}`); });
+  // Every console message is collected; warnings and errors are reported as page errors.
+  page.on('console', (m) => { const kind = m.type(), text = m.text(); consoleLines.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (['warning', 'error'].includes(kind) && !/T-pose calibration/u.test(text)) pageErrors.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (/T-pose calibration/u.test(text)) console.log(`  console: ${text}`); });
   await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
   const response = await page.goto(pageUrl(query), { waitUntil: 'load', timeout: 90000 });
   await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 90000 });
@@ -189,7 +191,7 @@ async function journeyRace() {
     // One hosted flat start; resolves with what the game shows right after playInHosted settles.
     const run = (body) => page.evaluate(async (src) => {
       const g = /** @type {any} */ (document.querySelector('aero-game')), m = /** @type {any} */ (window).__menu, host = { app: m.app, camera: m.context.camera, parent: m.rig };
-      const errors = []; const onError = (e) => { if (e.detail?.type === 'error') errors.push(String(e.detail.payload?.message ?? '')); }; g.addEventListener('aero-game-event', onError);
+      const errors = []; const onError = (e) => { if (['error'].includes(e.detail?.type)) errors.push(String(e.detail.payload?.message ?? '')); }; g.addEventListener('aero-game-event', onError);
       const play = (selection) => g.playInHosted(host, selection, { purpose: 'visual_test' });
       // Test-only: run fn right after the next startSession call is entered (the start is in flight, not committed).
       const duringStart = (fn) => { const own = g.startSession; g.startSession = function (...a) { g.startSession = own; const started = own.apply(g, a); fn(); return started; }; };
