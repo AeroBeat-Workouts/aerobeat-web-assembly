@@ -414,6 +414,7 @@ const lines = [
     const declared = (manifest.verbs ?? []).map((v) => v.name).join(', ') || 'none';
     if (!arg('--e2e-result')) return { status: 'manual', note: `Run theme-e2e.mjs (step 8) and pass its e2e.json with --e2e-result: it uses each declared verb (${declared}) with mouse, touch and emulated VR, and presses next to and over each menu target. Not run by this script.` };
     const f = resolve(arg('--e2e-result')), e = JSON.parse(readInput(f, '--e2e-result'));
+    if (e.partial) return { status: 'manual', note: `${f} is a partial run (${e.partial}); pass the full e2e.json`, evidence: [f] };
     const fails = (e.results ?? []).filter((r) => !r.ok);
     return { status: e.theme && e.theme !== manifest.id ? 'fail' : fails.length || !e.total ? 'fail' : 'pass',
       note: `theme-e2e.mjs ${e.at ?? ''}: ${e.passed}/${e.total} checks pass (verbs exercised: ${(e.exercised ?? []).join(', ') || 'none'}; declared: ${declared})${e.theme && e.theme !== manifest.id ? `; result is for theme ${e.theme}, not ${manifest.id}` : ''}${fails.length ? '. Failed: ' + fails.map((r) => r.label).join('; ') : ''}`,

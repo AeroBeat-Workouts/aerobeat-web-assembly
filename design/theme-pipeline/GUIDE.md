@@ -509,7 +509,7 @@ npm run goldens        # every menu state, flat and VR looking north
 The **theme end-to-end (E2E) test**, `theme-e2e.mjs`, checks that the toys and the menu work together in your theme. It reads `theme.json` and exercises only the verbs your theme declares:
 
 - **Each declared verb**, with a mouse, a touch screen and the emulated VR controller: `pop` (click, tap, trigger), `draw` (drag, touch drag, trigger held and swept), `launch` (click, tap, trigger on open sky), `spin` (drag, touch drag, VR grip). It also fails if the theme registers a toy it does not declare.
-- **Menu targets win.** It presses the centre of every home-screen target with each input: the target is selected and no verb fires. It presses just next to each target (14 px outside, inside the menu band): no verb fires. A draw stroke dragged into the band must end there.
+- **Menu targets win.** It presses the centre of every home-screen target with each input: the target is selected and no verb fires. It presses just next to each target (14 px outside, inside the 28 px menu band; a drag runs along the edge so it never leaves the band): no verb fires. `--only-next` runs only these presses (a few minutes); `--selftest` checks their geometry without a browser. A draw stroke dragged into the band must end there.
 - **VR.** It enters VR on an emulated headset, looks north, east, south and west (screenshots), and checks the eye height (1.6 m), true scale, and that the floor entity sits at y = 0 and does not rotate, also with the head lowered to 0.2 m.
 - **No page errors** anywhere.
 

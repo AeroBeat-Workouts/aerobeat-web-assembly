@@ -17,6 +17,9 @@
 //     --manifest F     theme.json (default: <dir>/theme.json, <dir>/theme/theme.json, or fetched next to the URL)
 //     --out DIR        screenshots and e2e.json (default: design/theme-pipeline/out/<theme id>/e2e)
 //     --floor-entity N scene entity of the floor (default: the manifest's floor.elementId, else the first entity named *floor*)
+//     --only-next      run only the flat "menu targets win" presses (over and next to each home target):
+//                      the focused re-check for the band geometry, a few minutes instead of about 20
+//   node design/theme-pipeline/theme-e2e.mjs --selftest   the band geometry of the next-to presses, no browser
 //   Exit 0 all checks pass, 1 a check failed, 2 it could not run (bad input, no page).
 // Playwright: $PLAYWRIGHT, else the fleet path (lib.mjs). IWER: $IWER, else node_modules/iwer in the
 // theme or in a starting theme repo next to it (GUIDE step 0 runs npm ci there).
@@ -28,11 +31,56 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pw, here, target, iwerSource, arg, positional, browserLock, browserLockHeld } from './lib.mjs';
 
+// ---- band geometry (pure; --selftest) ----
+/** The menu band's margin around each shown target (runtime: WRIST_DIAMETER / 2 = 28 px). */
+export const BAND_PX = 28;
+/** How far outside the target edge a next-to press sits (inside the band). */
+export const NEXT_PX = 14;
+/**
+ * The next-to presses for target rect t: one per edge, NEXT_PX outside it. Each drag moves along its edge
+ * (tangentially, `steps` moves of `step` px from the edge's middle), so every point of the press stays
+ * strictly inside the band and outside the target: the press tests the band, never open scenery.
+ * Returns [{edge, x, y, dx, dy}]; a click or tap uses only (x, y).
+ */
+export function nextPresses(t, { steps = 5, step = 4 } = {}) {
+  const cx = (t.left + t.right) / 2, cy = (t.top + t.bottom) / 2;
+  return [
+    { edge: 'right', x: t.right + NEXT_PX, y: cy, dx: 0, dy: step },
+    { edge: 'left', x: t.left - NEXT_PX, y: cy, dx: 0, dy: step },
+    { edge: 'top', x: cx, y: t.top - NEXT_PX, dx: step, dy: 0 },
+    { edge: 'bottom', x: cx, y: t.bottom + NEXT_PX, dx: step, dy: 0 },
+  ].map((p) => ({ ...p, path: Array.from({ length: steps + 1 }, (_, i) => [p.x + p.dx * i, p.y + p.dy * i]) }));
+}
+/** Where a point sits against rect t: 'target' (on it), 'band' (within BAND_PX of it), or 'outside'. */
+export function bandZone(t, x, y) {
+  if (x >= t.left && x <= t.right && y >= t.top && y <= t.bottom) return 'target';
+  if (x >= t.left - BAND_PX && x <= t.right + BAND_PX && y >= t.top - BAND_PX && y <= t.bottom + BAND_PX) return 'band';
+  return 'outside';
+}
+if (process.argv.includes('--selftest')) {
+  let bad = 0, n = 0;
+  const check = (cond, label) => { n++; if (!cond) bad++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${label}`); };
+  // the Spark failure: rec-3, mouse-drag from its right edge outward ended 34 px out, past the 28 px band
+  const old = { x: 0 + 14, dx: 4, steps: 5 };
+  check(old.x + old.dx * old.steps > BAND_PX, `regression: the old outward drag ended ${old.x + old.dx * old.steps} px out, past the ${BAND_PX} px band (why rec-3 at 1554,330 popped scenery)`);
+  const rects = [{ left: 1300, top: 220, right: 1540, bottom: 440 }, { left: 0, top: 0, right: 10, bottom: 10 }, { left: 600, top: 300, right: 1000, bottom: 700 }];
+  for (const t of rects) for (const p of nextPresses(t)) {
+    const zones = p.path.map(([x, y]) => bandZone(t, x, y));
+    check(zones.every((z) => z === 'band'), `rect ${t.left},${t.top}-${t.right},${t.bottom} ${p.edge}: all ${p.path.length} drag points in the band, none on the target (${[...new Set(zones)].join(',')})`);
+  }
+  check(nextPresses(rects[0]).find((p) => p.edge === 'right').x === 1554, 'a target whose right edge is at 1540 gets its right-edge press at x 1554, the Spark failure\'s start point');
+  console.log(bad ? `${bad} of ${n} failed` : `all ${n} passed`);
+  process.exit(bad ? 1 : 0);
+}
+
 if (!browserLockHeld() && spawnSync('sh', ['-c', 'command -v flock']).status === 0) {
   const r = spawnSync('flock', [browserLock, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, BROWSER_LOCK_HELD: '1' } });
   process.exit(r.status ?? 2);
 }
 
+// boolean flags: take them out of argv first (positional() treats every --flag as taking a value)
+const onlyNext = process.argv.includes('--only-next');
+process.argv = process.argv.filter((a) => a !== '--only-next');
 const input = positional()[0];
 if (!input) { console.error('usage: node theme-e2e.mjs <theme-dir | review-copy-dir | URL> [--manifest theme.json] [--out DIR] [--floor-entity NAME]'); process.exit(2); }
 const die = (m) => { console.error(`theme-e2e.mjs: ${m}`); process.exit(2); };
@@ -235,8 +283,9 @@ async function poppableSpot(exclude = []) {
   return null;
 }
 
+if (onlyNext) console.log('--only-next: verb checks and VR skipped; only the flat over/next-to presses run');
 // ---- pop: mouse click, touch tap ----
-if (active.pop) {
+if (active.pop && !onlyNext) {
   const used = [];
   for (const kind of ['mouse-click', 'tap']) {
     const b = await poppableSpot(used);
@@ -250,7 +299,7 @@ if (active.pop) {
 
 // ---- draw: mouse drag, touch drag; a drag into the menu band ends ----
 let drawAt = null;
-if (active.draw) {
+if (active.draw && !onlyNext) {
   const r = await rects();
   // candidates: the projected surface centre first, then a grid over the lower part of the view
   const centre = await page.evaluate(() => { const s = window.__e2eVerbs().surfaces.find((x) => x.enabled); if (!s) return null; const c = window.__menu.context.camera.camera.worldToScreen(s.entity.getPosition()); return [c.x, c.y]; });
@@ -289,7 +338,7 @@ if (active.draw) {
 
 // ---- launch: mouse click, touch tap on open sky ----
 let skyAt = null;
-if (active.launch) {
+if (active.launch && !onlyNext) {
   const r = await rects();
   const cands = [];
   for (let y = 10; y < H * 0.6; y += 30) for (let x = 40; x < W - 40; x += 90) if (free(r, x, y)) cands.push([x, y]);
@@ -311,7 +360,7 @@ if (active.launch) {
 }
 
 // ---- spin: mouse drag, touch drag on a spinnable ----
-if (active.spin) {
+if (active.spin && !onlyNext) {
   const pick = await page.evaluate(() => {
     const m = window.__menu, cam = m.context.camera, rs = window.__hands.targetsOnScreen();
     return { rs, list: window.__e2eVerbs().spinnables.map((s, i) => { const w = s.entity.getPosition(), c = cam.camera.worldToScreen(w), e = cam.camera.worldToScreen(w.clone().add(cam.right.clone().mulScalar(s.radius))); return { i, x: c.x, y: c.y, r: Math.abs(e.x - c.x), ok: s.enabled && w.clone().sub(cam.getPosition()).dot(cam.forward) > 0.3 }; }) };
@@ -342,14 +391,17 @@ for (const name of homeTargets) {
     const needSelect = kind === 'mouse-click' || kind === 'tap';
     if ((!needSelect || f.select > 0) && !verbsFired(f).length) overOk++; else overFails.push(`${name} ${kind}: ${fmtF(f)}`);
     await home(); await sleep(200);
-    // next to: 14 px outside each edge (inside the band, a 28 px wrist radius): no verb fires
+    // next to: 14 px outside each edge, inside the band (a 28 px wrist radius): no verb fires. A drag runs
+    // along the edge, so its whole path stays in the band (nextPresses; checked by --selftest).
     const r2 = await rects(), t2 = r2[name];
-    for (const [x, y] of [[t2.right + 14, cy], [t2.left - 14, cy], [cx, t2.top - 14], [cx, t2.bottom + 14]]) {
-      if (x < 4 || x > W - 4 || y < 4 || y > H - 4) continue;
-      if (Object.entries(r2).some(([n, o]) => n !== name && x >= o.left && x <= o.right && y >= o.top && y <= o.bottom)) continue;
-      const g = await press(kind, x, y, { dx: 4, steps: 5 });
+    for (const p of nextPresses(t2)) {
+      const { x, y } = p;
+      if (p.path.some(([px2, py2]) => px2 < 4 || px2 > W - 4 || py2 < 4 || py2 > H - 4)) continue;
+      // skip a press whose path touches another target (it would select that one: a different test)
+      if (p.path.some(([px2, py2]) => Object.entries(r2).some(([n, o]) => n !== name && px2 >= o.left && px2 <= o.right && py2 >= o.top && py2 <= o.bottom))) continue;
+      const g = await press(kind, x, y, { dx: p.dx, dy: p.dy, steps: p.path.length - 1 });
       nextN++;
-      if (!verbsFired(g).length) nextOk++; else nextFails.push(`${name} ${kind} at ${x.toFixed(0)},${y.toFixed(0)}: ${fmtF(g)}`);
+      if (!verbsFired(g).length) nextOk++; else nextFails.push(`${name} ${kind} ${p.edge} at ${x.toFixed(0)},${y.toFixed(0)}: ${fmtF(g)}`);
       await sleep(active.launch ? 450 : 50);
       if (g.select) { await home(); await sleep(200); }
     }
@@ -374,8 +426,8 @@ await install(); await idle();
 await page.waitForFunction(() => window.__menu.xr.available, null, { timeout: 10000 }).catch(() => {});
 const vrButton = page.locator('button.aerobeat-vr-button');
 const canVr = await vrButton.isVisible().catch(() => false);
-ok(canVr, 'Enter VR button shown (immersive VR available)');
-if (canVr) {
+if (!onlyNext) ok(canVr, 'Enter VR button shown (immersive VR available)');
+if (canVr && !onlyNext) {
   await vrButton.click();
   await page.waitForFunction(() => window.__menu.xr.active, null, { timeout: 15000 }).catch(() => {});
   ok(await page.evaluate(() => window.__menu.xr.active), 'VR session presenting');
@@ -561,7 +613,9 @@ if (canVr) {
 ok(errors.length === 0, 'no page errors', errors.slice(0, 6).join(' | '));
 await browser.close(); server?.close();
 const failed = results.filter((r) => !r.ok);
-const summary = { theme: manifest.id, url, declared, exercised: Object.keys(active).filter((k) => active[k]), passed: results.length - failed.length, total: results.length, results, outDir, at: new Date().toISOString() };
-writeFileSync(join(outDir, 'e2e.json'), JSON.stringify(summary, null, 2));
-console.log(`\n${summary.passed}/${summary.total} checks pass; ${join(outDir, 'e2e.json')}`);
+const summary = { theme: manifest.id, url, declared, partial: onlyNext ? 'only-next' : undefined, exercised: Object.keys(active).filter((k) => active[k]), passed: results.length - failed.length, total: results.length, results, outDir, at: new Date().toISOString() };
+// a focused --only-next run never overwrites the full result (checklist line 11 reads e2e.json)
+const resultFile = join(outDir, onlyNext ? 'e2e-only-next.json' : 'e2e.json');
+writeFileSync(resultFile, JSON.stringify(summary, null, 2));
+console.log(`\n${summary.passed}/${summary.total} checks pass; ${resultFile}`);
 process.exit(failed.length ? 1 : 0);
