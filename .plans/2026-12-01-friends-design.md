@@ -1,6 +1,6 @@
 # AeroBeat friends and community totals: design
 
-Status: **APPROVED (revision 3), 2026-12-01.** Derrick answered both rounds through the
+Status: **APPROVED (revision 3), 2026-12-01. Slice 2 done and live; slice 3 next.** Derrick answered both rounds through the
 Coordinator. Slice 1 (community totals) was already shipped by the bsgen Lead; section 8 lists
 its gaps. **Executing slice 2 next.** Owner: friends design Task Lead under the AeroBeat
 Coordinator (Pico, session-43415b9f).
@@ -583,10 +583,10 @@ changes.
 | # | Slice | Effort | Depends on |
 |---|---|---|---|
 | 1 | **Community totals:** **live** (bsgen `02e1092`). Remaining gaps 1–5 in section 8 (per-song commit, country opt-out, small-country floor, Flow hits, privacy line) | 0.5 d | Owned by the bsgen and integration Leads; not rebuilt here |
-| 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks, privacy-policy Friends, Age and Referral text | 1.5 d | Approval of this revision |
+| 2 | **Age and profile:** age step and `age_required`, under-13 delete, handle, `aerobeat-social` table, share defaults, teen locks | 1.5 d | **Done, live 2026-12-01.** bsgen `896ac80`, vendor-aws `eed08d3`/`d62ae9e`, e2e-testing `96966af`. 136 unit tests. Live E2E `aerobeat-vendor-aws/ops/e2e-friends.sh` 23/23. Privacy-policy text moves to slice 5, so it publishes when athletes can see Friends. |
 | 3 | **Friend graph:** codes, invites, handle search, requests, remove, block, limits, reports, admin, deletion cascade | 1.5 d | 2 |
 | 4 | **Summaries, feed, reactions, news** | 1.5 d | 3 |
-| 5 | **Game UI:** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
+| 5 | **Game UI, plus publishing the privacy-policy Friends, Age and Referral text (section 11):** Home friends card, Friends tab, VR keypad and QR, share sheet, Playlist detail and Results lines, Settings privacy | 3 d | 4; menu screens exist |
 | 6 | **Notifications:** SES email, SMS opt-in, consent records, quiet-hours queue, STOP handling | 2 d | 4. **Approved:** Derrick registers the toll-free number; steps are given when the slice starts. |
 | 7 | **Referral reward:** `ref#` states, nightly credit job, Stripe balance credit and reversal, abuse checks | 1.5 d | 3 |
 | 8 | **Trend charts (paid)** | 1 d | 4 |
