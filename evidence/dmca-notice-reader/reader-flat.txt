@@ -1,0 +1,14 @@
+--- DMCA (fixture API) on http://localhost:5189/review/integration/ ---
+PASS 0 the built page opens; playlists shown :: ok
+PASS reader flat opens a measured multipage notice
+PASS reader flat page 1/4 is visible, fits and has correct neighbours
+PASS reader flat page 2/4 is visible, fits and has correct neighbours
+PASS reader flat page 3/4 is visible, fits and has correct neighbours
+PASS reader flat page 4/4 is visible, fits and has correct neighbours
+PASS reader flat every source character is reachable, including claimant, legal ID and final counter instructions
+PASS reader flat Previous returns to the exact prior page
+PASS reader flat Open link opens the actual copyright-help document
+PASS reader flat short message stays one page without paging controls
+PASS reader flat reopening resets page, read stays local and POST happens once
+PASS reader flat no page errors
+ORACLE integration-dmca PASS (12 pass, 0 fail, 0 skip; api fixtures; page http://localhost:5189/review/integration/; build 7056ab3+; shots .tmp/integration-e2e/dmca-fixtures-20261202-220616)
