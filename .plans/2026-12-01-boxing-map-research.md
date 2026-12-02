@@ -9,6 +9,36 @@ Status (12:13 ET): three-song findings checked and reported (plan commit ff51ebe
 - Focused files: `design/integration-research/b2b-shadowboxr.json`, `test/integration-research.test.js`, `test/fixtures/b2b-shadowboxr-timing.json`. Diagnosis in scratch `.research/boxpkg/sync-diagnosis.md`.
 - **Next:** wait for Integration Lead publication message; then verify published bundle carries calibrated first/middle/late times and browser import/Test still work. Do not publish or modify another owner's live tree. Report final limits to Coordinator, then complete goal only when delivered evidence supports it. No active workers or parent jobs remain. `schedule-17` was a worker-collection wait and is obsolete; hourly `schedule-1` stays armed while public verification remains open.
 
+## Proposal: energy-aware stance switches (not implemented)
+
+Requested by Coordinator under Derrick's direction, 2026-12-02. Bead `aerobeat-web-assembly-aqp2`. The intent is to alternate the lead foot so both sides receive comparable work, without asking the athlete to turn during a busy phrase. ShadowBoxr provides a reference cadence (~60 s, ~3 s target-free), **not evidence for the new music-aware policy**. All thresholds below are proposed starting values for playtesting, not safety findings.
+
+### Placement rule
+
+1. Opt-in Dynamic Stance. Keep the chosen starting stance; alternate lead foot at each switch. Do not swap left/right anatomical tracking labels. No switches in songs shorter than 90 s by default.
+2. Aim near 60, 120, 180… seconds of song audio, searching ±15 s around each. Use downbeats as candidates; prefer a detected section boundary within one bar, but quiet takes priority over a loud drop. Never switch before 40 s, within the final 30 s, or less than 45 s after another switch. Candidate windows imply roughly 45–90 s between switches.
+3. Rank candidates by the RMS audio energy over the upcoming 3 s (RMS means root-mean-square amplitude). Normalize by percentile **within the song**, excluding intro/outro candidates through the timing limits above; never compare absolute dB across songs. Prefer the quietest 40% of candidates. Look for the low-energy side of a transition, not automatically the downbeat of a loud chorus.
+4. Choose the sequence for the whole song, not each switch independently. Aim for 45–55% of scheduled non-pause time on each stance. Score = sum(energy percentile + 0.20 × distance from nominal / 15 s − 0.15 × section-boundary bonus) + 0.75 × number of switches × relative stance-time imbalance. Prefer sequences meeting the 45–55% split; otherwise keep the closest feasible split and flag the residual. Do not force an extra awkward switch just to hit a clock target.
+5. If a window has no quiet candidate, skip/defer that opportunity rather than force a switch during a drop. Re-evaluate later opportunities and balance. Silence is useful only when it is inside the playable song, not its tail. With missing audio features, use a sparse chart gap/section boundary; with neither available, leave dynamic stance off rather than pretend the analysis ran.
+6. At the chosen moment, give a 3 s target-free interval for the lead-foot change. Keep music running; remove or regenerate affected actions rather than shifting all later events. Include punches, guards, knees and obstacles. Clear lingering holds/collision windows at entry and respect pre/post movement margins; exact margins and cue/confirmation design belong to gameplay implementation and playtesting. Resume on the next suitable beat. The example times below are the proposed start of that interval.
+
+### Calculated examples from the actual source audio
+
+An offline scratch script (`.research/sbx2/propose_stance.py`) evaluates downbeats and saved novelty-derived sections; it changes no chart or runtime. RMS values use the same 11,025 Hz mono decode per song and 3 s windows. The example search prefers the 45–55% split, then the score above. Energy percentile is relative to eligible downbeats, not population loudness. These are **proposal calculations**, not an E2E or headset result.
+
+| Source | Proposed switches (audio seconds; map beat) | 3 s RMS dB / energy percentile | Section relation |
+|---|---|---|---|
+| Back 2 Back, 32ca9, 150 BPM, 167.26 s | 58.0 (145), 134.8 (337) | −12.65 / 16%; −12.79 / 13% | Neither is within one bar of detected boundary; quiet wins. The quieter boundary candidate at 123.6 s was rejected because it leaves too much time in starting stance. |
+| Shelter, 1ad55, 200 BPM, 219.89 s | 62.4 (208), 120.0 (400), 165.6 (552) | −12.04 / 39%; −12.78 / 28%; −13.59 / 10% | First is a section start; the others are within one bar of detected boundaries (404 and 548). |
+
+Back 2 Back intervals are 58.0 / 76.8 / 32.46 s including pause time. After removing each 3 s switch pause, scheduled stance exposure is **87.46 vs 73.80 s (54.2/45.8%)**. Shelter is **105.00 vs 105.89 s (49.8/50.2%)**. This counts song-clock time outside proposed pauses, including source rests; it does **not** prove equal punches, muscular effort, or equal exposure after implementation adds safety margins. Before adoption, compare per-stance target/effort counts too, and test the same schedule with either starting foot.
+
+### Ownership and next check if approved for implementation
+
+Bsgen supplies energy/section features and may propose the switch schedule. The converter applies it once after difficulty selection, preserving shared section anchors across levels where possible; do not independently delete targets in both stages. Runtime owns lead-foot state, clear cueing, and pause/resume behavior. The chart representation still needs agreement with those owners; this proposal adds no new schema or UI.
+
+Acceptance would require: no overlapping action windows, no early/late switches, adequate stance duration, music unchanged, clear flat/webcam/VR cues, both starting-foot permutations, chart/effort balance across difficulties, and a real athlete playtest of the 3 s pause. Do not treat score-based difficulty changes as permission to move the athlete's stance without the dynamic-stance setting.
+
 ## RESUME — 2026-12-02 12:01 ET
 
 **Current owner:** Pico Task Lead `session-10760dfa-bedb-466f-ad9c-9f4232e5d9a7`; report to Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`. Remain a bounded research Lead; do not publish releases.
