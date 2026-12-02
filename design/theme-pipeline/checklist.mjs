@@ -173,6 +173,12 @@ if (process.argv.includes('--selftest')) {
     ['last wrap line cut without ellipsis', ['The Longest', 'Song'], ['The Longest Song', 'Song Title', 'The Longest Song Title'], 1],
     ['wrap candidate measured, rest on the next line', ['The Longest', 'Song Title'], ['The Longest Song', 'The Longest Song Title'], 0],
     ['another string drawn after a cut line', ['Supercalifr', '13 songs'], ['Supercalifragilistic', '13 songs'], 1],
+    // regression (Spark textcheck fce/1c0, Winter Play panel, long content): the complete fixed label "Play" is not
+    // cut from the subtitle's wrap remainder measured on the same canvas
+    ['complete label beside a longer measured string', ['Play', 'Extraordinarily Long Winter', 'Morning Warm-Up…'], ['Play', 'Playlist Titles Volume Twelve', 'Extraordinarily Long Winter Morning Warm-Up'], 0],
+    ['char-by-char trim still caught', ['Supercalifr'], ['Supercalifragilistic', 'Supercalifra', 'Supercalifr'], 1],
+    ['measured label with the next char also measured', ['Play'], ['Play', 'Playl', 'Playlist'], 1],
+    ['measured label, longer string continues at a word break', ['Play'], ['Play', 'Play All Songs'], 1],
   ];
   for (const [name, drawn, measured, want] of dr) {
     const got = droppedWithoutEllipsis(drawn, measured).length, ok = got === want;
