@@ -142,7 +142,7 @@ export function planGates(ctx) {
   // (1) repo checks
   add({ name: 'check', group: 'checks', required: true, cwd: repo, args: ['npm', 'run', 'check'] });
   add({ name: 'test-unit', group: 'checks', required: true, cwd: repo, args: ['npm', 'run', 'test:unit'] });
-  add({ name: 'tuple-verify', group: 'checks', required: true, cwd: tooling, script: 'scripts/release/tuple.js', args: ['node', 'scripts/release/tuple.js', 'verify', `--tuple=releases/${v}/tuple.json`], applies: async () => (existsSync(tuple) ? null : { status: 'n/a', reason: `no releases/${v}/tuple.json yet` }) });
+  add({ name: 'tuple-verify', group: 'checks', required: true, cwd: tooling, script: 'scripts/release/tuple.js', args: ['node', 'scripts/release/tuple.js', 'verify', `--tuple=releases/${v}/tuple.json`, `--repo=${repo}`], applies: async () => (existsSync(tuple) ? null : { status: 'n/a', reason: `no releases/${v}/tuple.json yet` }) });
   // (2) build
   add({ name: 'build', group: 'build', required: true, cwd: repo, args: ['npx', 'vite', 'build', '--config', 'vite.integration.config.js'], dryArgs: `then copy dist-integration -> ${path.relative(tooling, ctx.buildDir)}/ (integration.html -> index.html) + version.json` });
   // (3) E2E
