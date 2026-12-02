@@ -265,13 +265,16 @@ export function reportScreen({ kit }, who, onPick, onBack) {
  */
 export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen }) {
   /** @type {Record<string, any>[]} */ let parts = []; let key = "";
+  let destroyed = false, revision = 0;
   const clear = () => { for (const p of parts) kit.remove(p); parts = []; };
   async function sync() {
+    if (destroyed || menu.destroyed) return;
     const s = menu.screen ?? {}, id = s.id ?? "";
     const c = content();
     const pl = id === "preview" ? (s.index === 0 ? c?.playlistOfTheDay : c?.recommended?.[s.index - 1]) : null;
     const want = !isMenu() || menu.hidden ? "" : id === "home" ? "home" : id === "preview" && pl?.source === "aerobeat-api" ? `preview:${pl.id}` : "";
     if (want === key) return;
+    const run = ++revision;
     key = want; clear();
     if (!want) return;
     if (want === "home") {
@@ -282,7 +285,9 @@ export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen 
       } })];
     } else {
       const v = await ctl.playlist(pl.id);
-      if (key !== want || !v || (!v.rows.length && !v.mine)) return;
+      // A theme swap destroys this menu/app; reset may also start a newer read for the
+      // same playlist. Neither completion owns a drawing slot on the retired screen.
+      if (destroyed || menu.destroyed || revision !== run || key !== want || !isMenu() || menu.hidden || menu.screen?.id !== id || menu.screen?.index !== s.index || !v || (!v.rows.length && !v.mine)) return;
       parts = [kit.add({ kind: "panel", x: 860, y: 800, w: 380, h: 40 + 30 * (v.rows.length + (v.mine ? 1 : 0) + (v.more ? 1 : 0)) + 20, depth: 1.85, name: "preview-friends", draw: (/** @type {CanvasRenderingContext2D} */ g) => {
         let y = 34; T(g, "Your progress", 22, y, { size: 19 }); y += 30;
         if (v.mine) { T(g, v.mine, 22, y, { size: 16, weight: 400 }); y += 30; }
@@ -292,5 +297,5 @@ export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen 
     }
     kit.reveal(parts, { delay: 0.4 });
   }
-  return { sync, reset() { key = "__"; }, get parts() { return parts; } };
+  return { sync, reset() { key = "__"; revision++; }, destroy() { destroyed = true; revision++; clear(); }, get parts() { return parts; } };
 }

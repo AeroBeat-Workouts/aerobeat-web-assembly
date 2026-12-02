@@ -28,6 +28,11 @@ export function createKitHost({ menu, pc }) {
   /** @type {null | ((a: {kit: any, host: any}) => any[])} */ let current = null;
   const host = {
     get open() { return current !== null; },
+    /** Theme replacement destroys the previous app. Keep this host for cached consumers,
+     * but never reuse that app's kit or screen on the replacement menu.
+     * @param {Record<string, any>} next
+     */
+    setMenu(next) { if (menu === next) return; menu = next; kit = null; current = null; },
     /** @param {(a: {kit: any, host: any}) => any[]} build */
     show(build) {
       host.ensureKit();
