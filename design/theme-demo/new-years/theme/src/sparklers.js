@@ -44,7 +44,9 @@ void main(){
   if (kind == 0) {                       // a trail point
     vec4 P = uPt[i]; float age = uTime - P.w;
     off = age < 0.0 || age > ${LIFE.toFixed(2)};
-    p = P.xyz; size = 0.034; vCol = ageCol(age); a = 1.0 - smoothstep(${(LIFE * 0.45).toFixed(2)}, ${LIFE.toFixed(2)}, age);
+    // glow half-width 0.06 m against points 0.045 m apart: neighbours overlap so the line is continuous
+    // (brightness between points about 89% of on a point; at 0.034 it dipped to 14%, a beaded line)
+    p = P.xyz; size = 0.06; vCol = ageCol(age); a = 1.0 - smoothstep(${(LIFE * 0.45).toFixed(2)}, ${LIFE.toFixed(2)}, age);
   } else if (kind == 3) {                // the stroke head's glow
     off = uHead.w < 0.5;
     p = uHead.xyz; size = 0.08; vCol = vec3(1.0, 0.97, 0.88); a = 1.0;

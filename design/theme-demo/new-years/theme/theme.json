@@ -343,8 +343,8 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 739264,
-      "totalBytes": 739264,
+      "coreBytes": 739469,
+      "totalBytes": 739469,
       "gpuTextureBytes": 34344172,
       "triangles": 85486,
       "drawCalls": 58,
@@ -421,8 +421,8 @@
     },
     {
       "url": "src/sparklers.js",
-      "bytes": 9602,
-      "sha256": "29781a874f9a3e59726c11fb8debe46da1de9d5b713ddfaf360fb756dc9b8c4f",
+      "bytes": 9807,
+      "sha256": "505a5fb159c859484d307b64e9a5936ec5a57f8c258fef5fe11c5b5ba10fa3e7",
       "tier": "core"
     }
   ],
