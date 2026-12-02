@@ -725,6 +725,60 @@
       ]
     },
     {
+      "state": "vr-dev-overlay",
+      "viewport": "1280x720",
+      "build": "832ecf6",
+      "releaseProof": null,
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [
+        {
+          "x": 430,
+          "y": 520,
+          "w": 460,
+          "h": 200,
+          "why": "near track lane: notes pass close to the headset at song-dependent times"
+        },
+        {
+          "x": 0,
+          "y": 300,
+          "w": 430,
+          "h": 420,
+          "why": "outer Beat Saber lanes (0.6 m) pass the headset at song-dependent times"
+        }
+      ],
+      "what": "Dev mode on, Play in VR, playing: world-space dev panel to the right of the view (four ratings R x 100 and sigma, blend and score, level now, next switch, controller log); numbers change, so compared loosely",
+      "source": "local-fixed"
+    },
+    {
+      "state": "flat-dev-overlay",
+      "viewport": "1280x720",
+      "build": "832ecf6",
+      "releaseProof": null,
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [
+        {
+          "x": 270,
+          "y": 0,
+          "w": 70,
+          "h": 45,
+          "why": "fps counter"
+        },
+        {
+          "x": 440,
+          "y": 470,
+          "w": 520,
+          "h": 190,
+          "why": "near track lane: notes pass close to the camera at song-dependent times"
+        }
+      ],
+      "what": "Dev mode on, after Exit VR: Play paused in the flat view with the dev overlay panel in the top-right corner (monospace, semi-transparent)",
+      "source": "local-fixed"
+    },
+    {
       "state": "handoff-menu-vr",
       "viewport": "1280x720",
       "build": "5ef8c72",
