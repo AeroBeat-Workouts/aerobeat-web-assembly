@@ -1,7 +1,13 @@
 # Boxing map research: learning from ShadowBoxr
 
 Owner: Boxing research Task Lead (Pico). Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8.
-Status: three songs analysed; second-batch worker finished 2026-12-02 noon. Integrating and checking its findings. Research and internal reference only; no redistribution of reference audio/maps.
+Status (12:13 ET): three-song findings checked and reported (plan commit ff51ebe). Replay timing correction b101179 pushed and handed to Integration Lead for cherry-pick; waiting for publication to verify corrected public import. Research and internal reference only; no redistribution of reference audio/maps.
+
+### Current continuation (supersedes the older next-step list below)
+- Sync worker `dc39c821-000d-4888-aca2-d3400c5db1fc` finished; parent reran `node --test test/integration-research.test.js`: **7 pass, 0 fail, 0 skip**, including genuine source audio rebuild. Correction commit `b1011793d81f29ae7a35528752149326c41a0d3a` is pushed on `research/shadowboxr-b2b` and ready for Integration Lead's requested isolated cherry-pick. Bead `aerobeat-web-assembly-0jml` closed by worker.
+- Confirmed timing bug: raw event times were about 262.5 ms early against the source-note reference. Both Boxing charts and trace event lists now move +0.2625 s exactly once. Hashes regenerated. No importer/audioManifest/audio bytes, tempo anchors, durations or geometry changed. Both exports validate; every original interval preserved. First event 2.0015 s vs source 2.000; last 164.9965 vs source 165.000. Retained 584-match median residual −0.5 ms, p95 absolute 60.5 ms. Hardware latency remains unknown.
+- Focused files: `design/integration-research/b2b-shadowboxr.json`, `test/integration-research.test.js`, `test/fixtures/b2b-shadowboxr-timing.json`. Diagnosis in scratch `.research/boxpkg/sync-diagnosis.md`.
+- **Next:** wait for Integration Lead publication message; then verify published bundle carries calibrated first/middle/late times and browser import/Test still work. Do not publish or modify another owner's live tree. Report final limits to Coordinator, then complete goal only when delivered evidence supports it. No active workers or parent jobs remain. `schedule-17` was a worker-collection wait and is obsolete; hourly `schedule-1` stays armed while public verification remains open.
 
 ## RESUME — 2026-12-02 12:01 ET
 
