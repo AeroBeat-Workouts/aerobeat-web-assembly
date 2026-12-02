@@ -710,6 +710,37 @@ async function auth(J) {
     noErrors(J, '5b');
   } else console.log(`SKIP ${J.j} 5 paid: AEROBEAT_API_TOKEN not set`);
 
+  // "Play in this playlist's theme" (paid): the pill on a preview; home shows the personal theme.
+  if (paid) {
+    await J.ev(() => { localStorage.setItem('aerobeat.athleteThemeId', 'frutiger-aero'); localStorage.removeItem('aerobeat.playInPlaylistTheme'); });
+    await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
+    const homed = await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return x.menu && !x.menu.destroyed && x.menu.theme.id === 'frutiger-aero' && x.state.homeTheme?.source === 'athlete' && !x.menu.moving; }, null, 60000);
+    must(`${J.j} 8 paid with a personal theme: home resolves "home" to it (frutiger-aero)`, homed, JSON.stringify(await J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { theme: x.menu?.theme.id, home: x.state.homeTheme }; })));
+    await waitScreen(J, 'home', null, 20000); await rest(J);
+    await press(J, 'rec-1');
+    await waitScreen(J, 'preview', 1);
+    const pill = await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()['playlist-theme-toggle']), null, 10000);
+    must(`${J.j} 9 paid: the "Play in this playlist's theme" pill is on the preview`, pill, JSON.stringify(Object.keys(await rects(J))));
+    await settle(J, 600);
+    writeFileSync(path.join(outDir, 'preview-paid-theme-toggle.png'), await J.page.screenshot());   // evidence image, not a golden
+    const pid = await J.ev(() => (/** @type {any} */ (window)).__integration.content.recommended[0].id);
+    await press(J, 'playlist-theme-toggle');
+    const off = await until(J.page, (id) => JSON.parse(localStorage.getItem('aerobeat.playInPlaylistTheme') ?? '{}')[id] === false, pid, 10000);
+    must(`${J.j} 10 the pill turns the toggle off for this playlist (remembered per playlist)`, off, await J.ev(() => localStorage.getItem('aerobeat.playInPlaylistTheme') ?? 'null'));
+    await press(J, 'playlist-theme-toggle');
+    const on = await until(J.page, (id) => JSON.parse(localStorage.getItem('aerobeat.playInPlaylistTheme') ?? '{}')[id] === true, pid, 10000);
+    must(`${J.j} 10a and back on`, on, await J.ev(() => localStorage.getItem('aerobeat.playInPlaylistTheme') ?? 'null'));
+    await press(J, 'back'); await waitScreen(J, 'home');
+    // Signed out (free): no pill on the preview.
+    await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free || 'e2e-invalid-token');
+    await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return m && !m.destroyed && m.theme.id === 'frutiger-aqua' && !m.moving; }, null, 60000);
+    await waitScreen(J, 'home', null, 20000); await rest(J);
+    await press(J, 'rec-1'); await waitScreen(J, 'preview', 1); await settle(J, 300);
+    const none = await J.ev(() => !(/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()['playlist-theme-toggle']);
+    must(`${J.j} 11 free/guest: home is the default theme again and the preview has no pill`, none, JSON.stringify(Object.keys(await rects(J))));
+    await J.ev(() => { localStorage.removeItem('aerobeat.athleteThemeId'); localStorage.removeItem('aerobeat.playInPlaylistTheme'); });
+  }
+
   // Sign in (as a guest again, fresh page): navigates to the Cognito hosted page; intercepted.
   await J.page.goto(url, { waitUntil: 'load' });
   await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);

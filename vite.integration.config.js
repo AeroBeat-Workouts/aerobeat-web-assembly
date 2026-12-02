@@ -81,6 +81,11 @@ for (const { name, path } of packages.filter(({ name }) => name.startsWith("@aer
   }
 }
 assets.push(...themeFiles);
+// Theme catalog preview images (src/integration/theme-catalog.json previewUrl): theme-previews/<id>.jpg.
+for (const entry of JSON.parse(readFileSync(new URL("src/integration/theme-catalog.json", root), "utf8")).themes) {
+  if (assets.some(([n]) => n === entry.previewUrl)) throw new Error(`Integration asset name clash: ${entry.previewUrl}`);
+  assets.push([entry.previewUrl, readFileSync(new URL(`src/integration/${entry.previewUrl}`, root))]);
+}
 const fingerprint = sha256(Buffer.from(JSON.stringify(sources)));
 export const integrationSources = sources;
 

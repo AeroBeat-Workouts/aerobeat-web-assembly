@@ -13,7 +13,7 @@
         "to": "2099-12-31"
       },
       "menuStyle": "bubbles",
-      "previewUrl": "themes/frutiger-aqua/assets/preview.webp"
+      "previewUrl": "theme-previews/frutiger-aqua.jpg"
     },
     {
       "id": "frutiger-aero",
@@ -26,7 +26,7 @@
         "to": "2099-12-31"
       },
       "menuStyle": "panels",
-      "previewUrl": "themes/frutiger-aero/assets/preview.webp"
+      "previewUrl": "theme-previews/frutiger-aero.jpg"
     }
   ]
 }

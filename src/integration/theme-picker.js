@@ -7,8 +7,9 @@
 // the host's storage and Settings helpers. resolveTheme: home and menus show a paid athlete's
 // personal theme (free and guests: the default); playing a playlist shows the playlist's theme
 // (paid athletes can turn that off per playlist; the toggle UI is not built yet, so it is on).
-// previewUrl in the catalog is a placeholder path in the contract fixture's form until the theme
-// packages ship preview images.
+// Catalog previewUrl: theme-previews/<id>.jpg, 640x360 home shots committed under
+// src/integration/theme-previews/ and shipped next to the page (the pinned theme packages have no
+// manifest preview yet; replace them with the theme's own `preview` when its pin carries one).
 //
 // The catalog this build publishes is src/integration/theme-catalog.json (`aerobeat/theme_catalog`
 // v1): only the themes registered in this build. Only picker tiers (paid, admin) may pick a theme;
@@ -68,4 +69,43 @@ export function settingsPlaceSpec({ catalog, tier, currentId }) {
       action: "theme", themeId: t.id, locked: !picker
     }))
   };
+}
+
+/** localStorage key of the per-playlist "Play in this playlist's theme" choices: {playlistId: boolean}. */
+export const PLAYLIST_THEME_TOGGLE_STORAGE_KEY = "aerobeat.playInPlaylistTheme";
+
+/**
+ * @param {PickerStorage | null} storage
+ * @returns {Record<string, boolean>}
+ */
+function readToggleMap(storage) {
+  try {
+    const value = JSON.parse(storage?.getItem(PLAYLIST_THEME_TOGGLE_STORAGE_KEY) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+
+/**
+ * The athlete's "Play in this playlist's theme" choice for a playlist: true/false when they set
+ * it, undefined when not (resolveTheme then uses the contract default, on). Kept whatever the
+ * tier, like the personal theme.
+ * @param {PickerStorage | null} storage @param {string} playlistId
+ * @returns {boolean | undefined}
+ */
+export function readPlaylistThemeToggle(storage, playlistId) {
+  const value = readToggleMap(storage)[playlistId];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+/**
+ * Saves a picker-tier athlete's toggle for one playlist. Returns false (saves nothing) for other tiers.
+ * @param {PickerStorage | null} storage @param {{tier: string | null, playlistId: string, on: boolean}} choice
+ * @returns {boolean}
+ */
+export function savePlaylistThemeToggle(storage, { tier, playlistId, on }) {
+  if (!isThemePickerTier(tier) || !playlistId) return false;
+  const map = readToggleMap(storage);
+  map[playlistId] = on;
+  try { storage?.setItem(PLAYLIST_THEME_TOGGLE_STORAGE_KEY, JSON.stringify(map)); } catch { /* storage blocked */ }
+  return true;
 }

@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isThemeCatalog, themeCatalogProblems } from "@aerobeat/web-contracts/theme-kit-contracts";
-import { ATHLETE_THEME_STORAGE_KEY, DEFAULT_THEME_ID, isThemePickerTier, readAthleteThemeId, resolveTheme, saveAthleteThemeId, settingsPlaceSpec } from "../src/integration/theme-picker.js";
+import { ATHLETE_THEME_STORAGE_KEY, DEFAULT_THEME_ID, PLAYLIST_THEME_TOGGLE_STORAGE_KEY, isThemePickerTier, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "../src/integration/theme-picker.js";
 
 /** @type {import("../src/integration/theme-picker.js").ThemeCatalog} */
 const catalog = JSON.parse(readFileSync(new URL("../src/integration/theme-catalog.json", import.meta.url), "utf8"));
@@ -99,4 +99,33 @@ test("Settings place: locked (Premium) for guests and free athletes, pickable fo
   }
   const paid = settingsPlaceSpec({ catalog, tier: "paid", currentId: "frutiger-aero" });
   assert.deepEqual(paid.items.map((it) => [it.title, it.sub, it.locked]), [["Frutiger Aqua", "Switch theme", false], ["Frutiger Aero", "Current theme", false]]);
+});
+
+test("playlist theme toggle: per playlist, paid only to set, kept whatever the tier, unset = contract default (on)", () => {
+  const storage = memoryStorage();
+  assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
+  assert.equal(savePlaylistThemeToggle(storage, { tier: "free", playlistId: "p1", on: false }), false);
+  assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
+  assert.equal(savePlaylistThemeToggle(storage, { tier: "paid", playlistId: "p1", on: false }), true);
+  assert.equal(savePlaylistThemeToggle(storage, { tier: "admin", playlistId: "p2", on: true }), true);
+  assert.deepEqual(JSON.parse(storage.data.get(PLAYLIST_THEME_TOGGLE_STORAGE_KEY) ?? "{}"), { p1: false, p2: true });
+  assert.equal(readPlaylistThemeToggle(storage, "p1"), false);
+  const base = { context: /** @type {const} */ ("playlist"), catalog, defaultThemeId: DEFAULT_THEME_ID, athleteThemeId: "frutiger-aero", playlistThemeId: "frutiger-aqua" };
+  // Paid, off: the personal theme; unset: the playlist's theme.
+  assert.equal(resolveTheme({ ...base, athleteTier: "paid", playInPlaylistTheme: readPlaylistThemeToggle(storage, "p1") }).themeId, "frutiger-aero");
+  assert.equal(resolveTheme({ ...base, athleteTier: "paid", playInPlaylistTheme: readPlaylistThemeToggle(storage, "p3") }).themeId, "frutiger-aqua");
+  // Free: the toggle is ignored (kept), the playlist's theme plays.
+  assert.equal(resolveTheme({ ...base, athleteTier: "free", playInPlaylistTheme: readPlaylistThemeToggle(storage, "p1") }).themeId, "frutiger-aqua");
+  // Corrupt storage reads as unset.
+  storage.setItem(PLAYLIST_THEME_TOGGLE_STORAGE_KEY, "not json");
+  assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
+});
+
+test("catalog previews: every previewUrl is a committed JPEG the build ships", () => {
+  for (const t of catalog.themes) {
+    const bytes = readFileSync(new URL(`../src/integration/${t.previewUrl}`, import.meta.url));
+    assert.equal(t.previewUrl, `theme-previews/${t.id}.jpg`);
+    assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${t.previewUrl} is a JPEG`);
+    assert.ok(bytes.length < 300 * 1024, `${t.previewUrl} under the 300 KB preview limit`);
+  }
 });

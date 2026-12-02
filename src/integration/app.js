@@ -23,7 +23,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
 import { createAuth } from "./auth.js";
-import { DEFAULT_THEME_ID, readAthleteThemeId, resolveTheme, saveAthleteThemeId, settingsPlaceSpec } from "./theme-picker.js";
+import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -73,9 +73,10 @@ registry.register(frutigerAero);
 
 /** Where the athlete is: the menu, or a run of the game. */
 /** athleteTier: GET /v1/me tier when a token is set, else null (guest). theme: the last playlist-start resolution ({themeId, source, reason}). */
-/** premium: the paid playlists (archive, For You) once loaded for a paid athlete. */
+/** premium: the paid playlists (archive, For You) once loaded for a paid athlete. homeTheme: the last home/menu resolution. */
 const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {null | {purpose: "play" | "visual_test", map: CatalogMap, playlist: CatalogPlaylist, xr: boolean}} */ (null), lastResult: /** @type {null | Record<string, unknown>} */ (null), athleteTier: /** @type {string | null} */ (null), theme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null),
-  premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }) };
+  premium: /** @type {{archive: CatalogPlaylist[], forYou: {slot: string, title: string, playlist: CatalogPlaylist}[]}} */ ({ archive: [], forYou: [] }),
+  homeTheme: /** @type {null | import("./theme-picker.js").ResolvedTheme} */ (null) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -88,6 +89,7 @@ const switcher = createThemeSwitcher({
     menu = m;
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
+    mountPlaylistThemeToggle(m);
     await installPlaces(m);
     return m;
   }
@@ -449,12 +451,12 @@ async function pickTheme(id) {
  * Playlist start: resolve the theme for playing it (contract resolveTheme, context "playlist": the
  * playlist's theme; with none, a paid athlete's personal theme, else the default). In the flat menu
  * a different theme switches before the song; in VR the run keeps the running theme (the
- * fade-to-black theme swap in VR comes later). The "play in this playlist's theme" toggle has no UI
- * yet, so it is on (the contract default).
+ * fade-to-black theme swap in VR comes later). A paid athlete's "Play in this playlist's theme"
+ * toggle (the pill on the preview, remembered per playlist) turns the playlist's theme off.
  * @param {CatalogPlaylist & {themeId?: string | null}} playlist @param {boolean} xr
  */
 async function applyPlaylistTheme(playlist, xr) {
-  const resolved = resolveTheme({ context: "playlist", playlistThemeId: playlist.themeId ?? null, athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  const resolved = resolveTheme({ context: "playlist", playlistThemeId: playlist.themeId ?? null, athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), playInPlaylistTheme: readPlaylistThemeToggle(pickerStorage(), playlist.id), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
   state.theme = resolved;
   if (resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   if (xr || menu?.xr?.active) return;   // VR: no switch until the fade-to-black swap exists
@@ -464,6 +466,7 @@ async function applyPlaylistTheme(playlist, xr) {
 /** Home and menus: a paid athlete's personal theme, else the default (flat menu only, not in VR or a run). */
 async function applyHomeTheme() {
   const resolved = resolveTheme({ context: "home", athleteTier: state.athleteTier, athleteThemeId: readAthleteThemeId(pickerStorage()), catalog: themeCatalog, defaultThemeId: DEFAULT_THEME_ID });
+  state.homeTheme = resolved;
   if (state.mode !== "menu" || menu?.xr?.active || resolved.themeId === registry.current().id || !registry.get(resolved.themeId)) return;
   await switcher.show(resolved.themeId);
 }
@@ -492,6 +495,68 @@ async function applyAthlete() {
 async function applyApiToken(token) {
   await auth.setOverrideToken(token);
   return applyAthlete();
+}
+
+// ---------------------------------------------------------------------------
+// "Play in this playlist's theme" (paid): a pill on the playlist preview
+// ---------------------------------------------------------------------------
+
+/**
+ * A host-owned target (menu.addTarget) drawn as a pill above the preview's hero, shown only on a
+ * playlist preview for paid athletes. Selecting it flips the playlist's toggle (remembered per
+ * playlist in localStorage). Also: going home after a run shows the home theme again (a paid
+ * athlete's personal theme), since a run may have switched to the playlist's theme.
+ * @param {Record<string, any>} m
+ */
+function mountPlaylistThemeToggle(m) {
+  const { pc, ctx } = { pc: m.context.pc, ctx: m.context };
+  /** @param {boolean} on */
+  const draw = (on) => {
+    const c = document.createElement("canvas"); c.width = 760; c.height = 128;
+    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+    g.beginPath(); g.roundRect(4, 4, 752, 120, 60);
+    g.fillStyle = "rgba(255,255,255,0.92)"; g.fill(); g.lineWidth = 6; g.strokeStyle = "#0B4566"; g.stroke();
+    g.fillStyle = on ? "#1F8A4C" : "#8A99A6"; g.beginPath(); g.roundRect(28, 34, 104, 60, 30); g.fill();
+    g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(on ? 102 : 58, 64, 24, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#0B4566"; g.font = "700 44px system-ui, sans-serif"; g.textBaseline = "middle";
+    g.fillText("Play in this playlist's theme", 156, 66);
+    return ctx.texture(c, { mips: false });
+  };
+  const textures = { on: draw(true), off: draw(false) };
+  const material = new pc.StandardMaterial();
+  material.useLighting = false; material.useSkybox = false; material.useFog = false; material.useTonemap = false;
+  material.emissive = new pc.Color(1, 1, 1); material.diffuse = new pc.Color(0, 0, 0);
+  material.emissiveMap = textures.on; material.opacityMap = textures.on; material.opacityMapChannel = "a";
+  material.blendType = pc.BLEND_NORMAL; material.depthWrite = false; material.cull = pc.CULLFACE_NONE; material.update();
+  const pill = ctx.entity("playlist-theme-toggle");
+  ctx.addRender(ctx.entity("playlist-theme-toggle-visual", pill), ctx.quad, material, 190);
+  const depth = 2.2, px = ctx.pxAt(depth), w = 420, h = 70;
+  pill.setPosition(ctx.worldAt(800, 105, depth)); pill.setRotation(ctx.cameraRotation); pill.setLocalScale(w * px, h * px, 1);
+  pill.enabled = false;
+  let shown = /** @type {boolean | null} */ (null);
+  const target = m.addTarget("playlist-theme-toggle", pill, {
+    onSelect: () => {
+      const playlist = previewPlaylist(); if (!playlist) return;
+      const on = readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false;
+      if (savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: playlist.id, on: !on })) say(`Play in this playlist's theme: ${on ? "off" : "on"}`, 3000);
+      shown = null;
+    }
+  });
+  let lastScreen = "";
+  m.app.on("update", () => {
+    if (m.destroyed) return;
+    const playlist = previewPlaylist();
+    const visible = Boolean(playlist && isPremium(state.athleteTier) && !m.hidden && state.mode === "menu");
+    pill.enabled = visible;
+    if (visible && playlist) {
+      const on = readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false;
+      if (shown !== on) { material.emissiveMap = on ? textures.on : textures.off; material.opacityMap = material.emissiveMap; material.update(); shown = on; }
+      const k = target.hover ? 1.06 : 1;
+      pill.setLocalScale(w * px * k, h * px * k, 1);
+    }
+    const id = m.screen?.id ?? "";
+    if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); }
+  });
 }
 
 // ---------------------------------------------------------------------------
