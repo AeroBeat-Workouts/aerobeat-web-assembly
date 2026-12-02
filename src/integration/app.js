@@ -531,7 +531,8 @@ function mountPlaylistThemeToggle(m) {
   const pill = ctx.entity("playlist-theme-toggle");
   ctx.addRender(ctx.entity("playlist-theme-toggle-visual", pill), ctx.quad, material, 190);
   const depth = 2.2, px = ctx.pxAt(depth), w = 420, h = 70;
-  pill.setPosition(ctx.worldAt(800, 105, depth)); pill.setRotation(ctx.cameraRotation); pill.setLocalScale(w * px, h * px, 1);
+  // Negative Y scale: the runtime quad maps the canvas's top row to v=0 (upside down otherwise); cull is off.
+  pill.setPosition(ctx.worldAt(800, 105, depth)); pill.setRotation(ctx.cameraRotation); pill.setLocalScale(w * px, -h * px, 1);
   pill.enabled = false;
   let shown = /** @type {boolean | null} */ (null);
   const target = m.addTarget("playlist-theme-toggle", pill, {
@@ -552,7 +553,7 @@ function mountPlaylistThemeToggle(m) {
       const on = readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false;
       if (shown !== on) { material.emissiveMap = on ? textures.on : textures.off; material.opacityMap = material.emissiveMap; material.update(); shown = on; }
       const k = target.hover ? 1.06 : 1;
-      pill.setLocalScale(w * px * k, h * px * k, 1);
+      pill.setLocalScale(w * px * k, -h * px * k, 1);
     }
     const id = m.screen?.id ?? "";
     if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); }

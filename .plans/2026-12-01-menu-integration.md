@@ -177,3 +177,8 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - The next step is the handle (`PUT /v1/friends/me {handle}`, 3–16 letters, digits or underscores). Webcam and VR athletes need an on-screen keyboard or a handle suggestion.
   - Only then does home show.
   - Until this lands, the build does not block on `ageRequired`.
+- **Theme toggle and previews (`2409f18`, then the pill orientation fix):**
+  - Paid athletes see a "Play in this playlist's theme" pill on the playlist preview. It is a host target (`menu.addTarget`), so the runtime did not change. It defaults on and is remembered per playlist in `aerobeat.playInPlaylistTheme`.
+  - `resolveTheme("home")` runs at load, after sign-in or a tier change, and on returning home after a run. `resolveTheme("playlist")` runs at playlist start and passes the toggle.
+  - Catalog `previewUrl` points to `src/integration/theme-previews/<id>.jpg`, a 640x360 home shot shipped by the build. The pinned themes have no manifest `preview` yet.
+  - Local E2E: auth, home, flat-play, settings-theme, vr and advance pass 70/70, with goldens at 0.17–2.14%. A separate auth run passes 14/14. The pill screenshot was checked by eye.
