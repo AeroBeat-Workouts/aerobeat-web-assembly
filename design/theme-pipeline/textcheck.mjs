@@ -1,6 +1,7 @@
 // Text checks for checklist lines 23-25, on the real theme in Chromium.
 //
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/theme-pipeline/textcheck.mjs --theme <theme repo> --manifest <theme.json> [--out DIR]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/theme-pipeline/textcheck.mjs --theme <theme repo> --manifest <theme.json> [--out DIR] [--two-row-fixture F]
+//   node design/theme-pipeline/textcheck.mjs --theme <theme repo> --manifest <theme.json> [--two-row-fixture F] --check-fixture   (contract only, no browser)
 //
 // How it works. An init script wraps CanvasRenderingContext2D before the page runs:
 //   - fillText / strokeText record every text drawn: the string, font, x/y, alignment, maxWidth, the
@@ -25,6 +26,19 @@
 //   below the baseline, 0.5 design px tolerance) or out of a bubble's disc (radius w/2 - 3). With the demo content
 //   every cut fails, as in kit.js; with the long-content fixtures a cut with an ellipsis is expected (listed, not a
 //   failure), and a truncation that drops characters without an ellipsis fails.
+//   Line 24 also checks two more things (2026-12-02, Derrick's review):
+//   - Inner padding (panel themes): in every state, with every content, each text box must lie inside its panel's
+//     outline drawn PADDING_PX (8) design px INSIDE the edge (window.__themeProbe.edges([-8])). This is separate
+//     from line 23's outline 4 px outside the edge, which is unchanged. A text whose panel has no inner outline is
+//     a harness gap, never a pass.
+//   - Two rows, the common case: a third content, the theme's two-row fixture, is walked through every state like
+//     the other two. Every fixture string must be drawn, and never cut (no ellipsis, no dropped characters); each
+//     panel the fixture declares (twoRowTargets) must show at least one string drawn complete on exactly two rows.
+//     The result lists the true two-row coverage of every panel (a string on one row, or cut, does not count). Fixture contract: <theme>/tools/two-row-fixture.mjs (or
+//     --two-row-fixture F) exports twoRowContent (a self-contained function run in the page before data.js, as the
+//     long-content fixture is), twoRowStrings (the strings that must wrap onto exactly two rows) and optionally
+//     twoRowTargets (panel targets that must each show at least one two-row string). Without the fixture, line 24
+//     cannot pass (manual, "two-row fixture missing").
 // Line 25, preview with no UI: captures the theme at the preview size with the menu shown and with it
 //   hidden (menu.setHidden(true): no targets, content, wrist markers or Exit VR), and compares the preview
 //   with both inside the menu's area. Closer to the capture with the menu: fail. Close to the capture
@@ -159,6 +173,43 @@ export function cornersOutside(rect, poly) {
   return [[rect.left, rect.top], [rect.right, rect.top], [rect.left, rect.bottom], [rect.right, rect.bottom]].filter((p) => !inPolygon(p, poly));
 }
 
+/** Minimum inner padding (design px) between a text box and its panel's edge, checked with edges([-PADDING_PX]). */
+export const PADDING_PX = 8;
+/**
+ * How a string is drawn on one canvas (`drawn`: its lines in draw order): the first run of consecutive lines that
+ * spells it (lines joined by single spaces), as {rows, complete}. complete: the whole string is drawn; a run that
+ * ends in an ellipsised line is {rows, complete: false}. null when it is not drawn there.
+ */
+export function rowsOf(drawn, s) {
+  const want = s.trim().replace(/\s+/g, ' ');
+  for (let i = 0; i < drawn.length; i++) {
+    let got = '';
+    for (let j = i; j < drawn.length; j++) {
+      const line = drawn[j].trim().replace(/\s+/g, ' '), dots = ELLIPSIS.test(line), stem = stripDots(line);
+      const next = got ? got + ' ' + stem : stem;
+      if (!stem || !want.startsWith(next)) break;
+      if (dots) return { rows: j - i + 1, complete: false };
+      got = next;
+      if (got === want) return { rows: j - i + 1, complete: true };
+    }
+  }
+  return null;
+}
+/**
+ * Two-row coverage per panel. found: [{string, rows, complete, targets}], one per canvas that draws a fixture string
+ * (targets: the panels showing that canvas); targets: the panels to report. A string drawn complete on exactly two
+ * rows covers its panels. Returns {perTarget: {panel: n}, uncovered: [panels with none], cut: [found entries drawn
+ * incomplete (an ellipsis): clipping], otherRows: [complete but not on two rows: listed, a wider panel may fit it on
+ * one], missing: [strings never drawn]}.
+ */
+export function twoRowCoverage(strings, found, targets) {
+  const perTarget = Object.fromEntries(targets.map((t) => [t, 0]));
+  for (const f of found) if (f.complete && f.rows === 2) for (const t of f.targets) perTarget[t] = (perTarget[t] ?? 0) + 1;
+  return { perTarget, uncovered: Object.keys(perTarget).filter((t) => !perTarget[t]),
+    cut: found.filter((f) => !f.complete), otherRows: found.filter((f) => f.complete && f.rows !== 2),
+    missing: strings.filter((s) => !found.some((f) => f.string === s)) };
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // In-page instrumentation (an init script; textBox is inlined from above)
 // ---------------------------------------------------------------------------------------------------------
@@ -276,6 +327,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const here = fileURLToPath(new URL('.', import.meta.url));
   const outDir = resolve(arg('--out', join(here, 'out', manifest.id ?? basename(themeDir)))), shotDir = join(outDir, 'text');
   mkdirSync(shotDir, { recursive: true });
+  // the theme's two-row fixture (the common case: content that wraps onto exactly two rows)
+  const fixtureFile = arg('--two-row-fixture') ? resolve(arg('--two-row-fixture')) : join(themeDir, 'tools/two-row-fixture.mjs');
+  let twoRow = null;
+  if (existsSync(fixtureFile)) {
+    const m = await import(pathToFileURL(fixtureFile).href);
+    if (typeof m.twoRowContent !== 'function' || !Array.isArray(m.twoRowStrings) || !m.twoRowStrings.length) { console.error(`${fixtureFile}: must export twoRowContent (function) and twoRowStrings (non-empty array)`); process.exit(2); }
+    if (m.twoRowTargets !== undefined && !(Array.isArray(m.twoRowTargets) && m.twoRowTargets.every((t) => typeof t === 'string'))) { console.error(`${fixtureFile}: twoRowTargets must be an array of panel target names`); process.exit(2); }
+    twoRow = { file: fixtureFile, content: m.twoRowContent, strings: m.twoRowStrings, targets: m.twoRowTargets ?? null };
+  }
+  // --check-fixture: validate the fixture contract only (no browser)
+  if (process.argv.includes('--check-fixture')) {
+    if (!twoRow) { console.error(`no two-row fixture at ${fixtureFile}`); process.exit(2); }
+    console.log(JSON.stringify({ file: twoRow.file, strings: twoRow.strings.length, targets: twoRow.targets, contentIsFunction: true }));
+    process.exit(0);
+  }
   const statesFile = join(themeDir, 'tools/states.mjs');
   if (!existsSync(statesFile)) { console.error(`${statesFile} not found: the theme needs tools/states.mjs (menu states and probe)`); process.exit(2); }
   const T = await import(pathToFileURL(statesFile).href);
@@ -283,21 +349,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const browser = await T.launch();
   const errors = [];
   const panelTheme = manifest.worldUi?.textBacking === 'panel';
-  const result = { tool: 'textcheck', theme: manifest.id, generated: new Date().toISOString(), textBacking: manifest.worldUi?.textBacking ?? null, fixtures: {} };
+  const result = { tool: 'textcheck', theme: manifest.id, generated: new Date().toISOString(), textBacking: manifest.worldUi?.textBacking ?? null,
+    paddingPx: PADDING_PX, twoRowFixture: twoRow ? { file: twoRow.file, strings: twoRow.strings, targets: twoRow.targets } : null, fixtures: {} };
   let harness = null;
   try {
     // --- lines 23 and 24: every state, demo content and long content ---
-    for (const fixture of ['demo', 'long']) {
+    for (const fixture of ['demo', 'long', ...(twoRow ? ['common'] : [])]) {
       const withInit = { newPage: async (o) => {
         const p = await browser.newPage(o);
         await p.addInitScript({ content: INSTRUMENT });
         if (fixture === 'long') await p.addInitScript(longContent);
+        if (fixture === 'common') await p.addInitScript(twoRow.content);
         return p;
       } };
       const page = await T.open(withInit, url, 1600, 1000, { errors });
       const seen = new Map();   // text -> Set of "state (target)"
-      const shots = [], offPanel = [];
-      let outlines = 0;
+      const shots = [], offPanel = [], padding = [];
+      let outlines = 0, innerOutlines = 0, paddingChecked = 0;
       await T.walk(page, async (s) => {
         await page.evaluate((n) => { window.__tc.phase = n; }, s.name);
         const texts = await T.probe(page, 'texts');
@@ -313,6 +381,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             if (!poly) { offPanel.push({ text: t.text, problem: 'no panel outline for its target', states: [`${s.name} (${t.target})`] }); continue; }
             const out = cornersOutside(t.rect, poly);
             if (out.length) offPanel.push({ text: t.text, problem: `${out.length} corners of its box outside the panel`, states: [`${s.name} (${t.target})`] });
+          }
+          // inner padding: the same texts against the outline PADDING_PX inside the edge (a separate, stricter check)
+          const inner = new Map((await T.probe(page, 'edges', [-PADDING_PX])).map((o) => [o.target, o.pts.map((p) => p[0])]));
+          innerOutlines += inner.size;
+          for (const t of texts) {
+            paddingChecked++;
+            const poly = inner.get(t.target);
+            if (!poly) { padding.push({ text: t.text, problem: `harness gap: no inner outline (edges([-${PADDING_PX}])) for its target`, gap: true, states: [`${s.name} (${t.target})`] }); continue; }
+            const out = cornersOutside(t.rect, poly);
+            if (out.length) padding.push({ text: t.text, problem: `${out.length} corners of its box within ${PADDING_PX} design px of the panel edge`, states: [`${s.name} (${t.target})`] });
           }
         }
         const f = join(shotDir, `${fixture}-${s.name}.jpg`);
@@ -341,9 +419,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const uniq = (list) => { const m = new Map(); for (const x of list) { const k = x.text + '|' + (x.problems ?? [x.backing]).join(';'); if (!m.has(k)) m.set(k, x); } return [...m.values()]; };
       const offMap = new Map();
       for (const x of offPanel) { const k = x.text + '|' + x.problem; if (offMap.has(k)) offMap.get(k).states.push(...x.states); else offMap.set(k, { ...x }); }
+      const padMap = new Map();
+      for (const x of padding) { const k = x.text + '|' + x.problem; if (padMap.has(k)) padMap.get(k).states.push(...x.states); else padMap.set(k, { ...x }); }
       result.fixtures[fixture] = { texts: recs.length, canvases: dump.canvases.length, roundCanvases: dump.canvases.filter((c) => c.round).length,
         overflow: uniq(overflow), dropped: uniq(dropped), cut: uniq(cut), floating: uniq(floating),
-        panelGlass: uniq(glass), panelOutlines: outlines, offPanel: [...offMap.values()], shots };
+        panelGlass: uniq(glass), panelOutlines: outlines, offPanel: [...offMap.values()],
+        padding: [...padMap.values()], paddingChecked, innerOutlines, shots };
+      if (fixture === 'common') {
+        // which fixture strings each canvas draws, on how many rows, and on which panels (targets) they show
+        const targetsOf = (line) => [...new Set([...(seen.get(line) ?? [])].map((x) => /\((.*)\)$/.exec(x)?.[1]).filter(Boolean))];
+        const found = [];
+        for (const str of twoRow.strings) for (const c of dump.canvases) {
+          const r = rowsOf(c.drawn, str);
+          if (!r) continue;
+          const norm = (x) => stripDots(x.trim()).replace(/\s+/g, ' ');
+          const lines = c.drawn.filter((l) => norm(l) && str.trim().replace(/\s+/g, ' ').includes(norm(l)));
+          found.push({ string: str, ...r, canvas: `${c.w}x${c.h}`, targets: [...new Set(lines.flatMap((l) => targetsOf(l.trim())))] });
+        }
+        const allTargets = [...new Set([...seen.values()].flatMap((v) => [...v].map((x) => /\((.*)\)$/.exec(x)?.[1]).filter(Boolean)))];
+        result.fixtures.common.twoRow = { ...twoRowCoverage(twoRow.strings, found, twoRow.targets ?? allTargets), found, declaredTargets: twoRow.targets };
+      }
       console.error(`${fixture}: ${recs.length} texts on ${dump.canvases.length} canvases (${result.fixtures[fixture].roundCanvases} round); overflow ${result.fixtures[fixture].overflow.length}, dropped ${result.fixtures[fixture].dropped.length}, cut with ellipsis ${result.fixtures[fixture].cut.length}, floating ${result.fixtures[fixture].floating.length}, on panel glass ${result.fixtures[fixture].panelGlass.length} (off panel ${offMap.size}, ${outlines} outlines)`);
     }
 
@@ -396,7 +491,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const list = (items, fmt, n = 12) => items.slice(0, n).map(fmt).join('; ') + (items.length > n ? `; and ${items.length - n} more (textcheck.json)` : '');
   const at = (x) => x.states.slice(0, 3).join(', ') + (x.states.length > 3 ? ` and ${x.states.length - 3} more` : '');
   const shotsOf = () => fx.flatMap(([, f]) => f.shots);
-  if (harness || fx.length < 2) {
+  if (harness || fx.length < 2 + (twoRow ? 1 : 0)) {
     const note = `textcheck harness error: ${(harness ?? 'fixtures did not run').split('\n')[0]}`;
     result.line23 = { status: 'fail', note }; result.line24 = { status: 'fail', note };
     result.line25 = result.preview ?? { status: 'fail', note };
@@ -414,11 +509,36 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         : { status: 'pass', note: `Every text sits on a theme background: a fill on its canvas (>= 98% of its box opaque fill before it is drawn)${panelTheme ? ' or its panel (box inside the panel outline in every state)' : ''}. Checked ${total}.${panelNote}`, evidence: shotsOf() };
     // the demo content is real content (kit.js's E2E runs on its own): any cut label is clipping there. The
     // long-content fixtures must be cut; with them only a cut without an ellipsis is clipping (cuts are listed).
-    const clipped = fx.flatMap(([k, f]) => [...f.overflow, ...f.dropped, ...(k === 'demo' ? f.cut : [])].map((x) => ({ ...x, fixture: k })));
+    // The demo and the two-row fixture are real content: any cut there is clipping.
+    const clipped = fx.flatMap(([k, f]) => [...f.overflow, ...f.dropped, ...(k !== 'long' ? f.cut : [])].map((x) => ({ ...x, fixture: k })));
     const longCuts = result.fixtures.long?.cut ?? [];
-    result.line24 = clipped.length ? { status: 'fail',
-      note: `${clipped.length} clipped strings: ${list(clipped, (x) => `"${x.text}" ${x.problems.join(', ')} [${x.fixture}; ${at(x)}]`, 20)}.`, evidence: shotsOf() }
-      : { status: 'pass', note: `No label is cut in the demo content, and none spills past its part or out of a bubble's disc or loses characters without an ellipsis in either content (menu-layouts kit.js rules): ${total}, every state in tools/states.mjs. The long-content fixtures are cut with an ellipsis ${longCuts.length} times, as they should be.`, evidence: shotsOf() };
+    // inner padding (panel themes): every text in every state and content, PADDING_PX inside the panel edge
+    const pad = fx.flatMap(([k, f]) => (f.padding ?? []).map((x) => ({ ...x, fixture: k })));
+    const padFail = pad.filter((x) => !x.gap), padGap = pad.filter((x) => x.gap);
+    const noInner = panelTheme && fx.some(([, f]) => !f.innerOutlines);
+    const padChecked = fx.reduce((n, [, f]) => n + (f.paddingChecked ?? 0), 0);
+    const padNote = !panelTheme ? ` Inner padding: not checked (worldUi.textBacking "${manifest.worldUi?.textBacking}": text stays inside its own canvas by the rules above).`
+      : noInner ? ` Inner padding: the probe gives no inner outline (edges([-${PADDING_PX}])), so it is not checked (a harness gap, not a pass).`
+      : ` Inner padding: ${padChecked} text boxes (every state, every content) checked against their panel's outline ${PADDING_PX} design px inside the edge: ${padFail.length} too close${padGap.length ? `, ${padGap.length} with no inner outline (harness gap)` : ''}.`;
+    // two rows, the common case
+    const tr = result.fixtures.common?.twoRow;
+    const cov = tr ? Object.entries(tr.perTarget).map(([t, n]) => `${t} ${n}`).join(', ') : '';
+    const trFail = tr ? [...tr.cut.map((f) => `"${f.string}" cut after ${f.rows} row${f.rows === 1 ? '' : 's'} (two-row content must be complete) [${f.targets.join(', ') || f.canvas}]`),
+      ...tr.missing.map((s) => `"${s}" never drawn`), ...(tr.declaredTargets ? tr.uncovered.map((t) => `declared panel ${t} shows no two-row string`) : [])] : [];
+    const trGap = !tr ? `the two-row fixture is missing (tools/two-row-fixture.mjs: twoRowContent, twoRowStrings, optional twoRowTargets), so the common two-row case is not checked`
+      : !tr.declaredTargets && tr.uncovered.length ? `panels with no two-row string: ${tr.uncovered.join(', ')} (the fixture declares no twoRowTargets, so this is listed, not failed)` : '';
+    const trNote = tr ? ` Two rows (${basename(result.twoRowFixture.file)}): ${twoRow.strings.length} strings; ${tr.found.filter((f) => f.complete && f.rows === 2).length} drawings complete on exactly two rows, ${tr.otherRows.length} complete on another row count; two-row strings per panel: ${cov}.` : '';
+    const problems24 = [
+      ...clipped.map((x) => `"${x.text}" ${x.problems.join(', ')} [${x.fixture}; ${at(x)}]`),
+      ...padFail.map((x) => `"${x.text}" ${x.problem} [${x.fixture}; ${at(x)}]`),
+      ...padGap.map((x) => `"${x.text}" ${x.problem} [${x.fixture}; ${at(x)}]`),
+      ...trFail,
+    ];
+    const gaps = [noInner && `no inner panel outline (edges([-${PADDING_PX}]))`, trGap].filter(Boolean);
+    result.line24 = problems24.length ? { status: 'fail',
+      note: `${problems24.length} problems: ${list(problems24, (x) => x, 20)}.${padNote}${trNote}`, evidence: shotsOf() }
+      : gaps.length ? { status: 'manual', note: `No clipping found, but not every rule could be checked: ${gaps.join('; ')}.${padNote}${trNote} Checked ${total}.`, evidence: shotsOf() }
+      : { status: 'pass', note: `No label is cut in the demo or two-row content, and none spills past its part or out of a bubble's disc or loses characters without an ellipsis in any content (menu-layouts kit.js rules): ${total}, every state in tools/states.mjs. The long-content fixtures are cut with an ellipsis ${longCuts.length} times, as they should be.${padNote}${trNote}`, evidence: shotsOf() };
     result.line25 = result.preview;
   }
   writeFileSync(join(outDir, 'textcheck.json'), JSON.stringify(result, null, 1) + '\n');

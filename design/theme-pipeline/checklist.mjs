@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, basename } from 'node:path';
 import { here, projectsDir, arg, browserLock, browserLockHeld } from './lib.mjs';
-import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside } from './textcheck.mjs';
+import { overflowProblems, droppedWithoutEllipsis, cutLines, backing, cornersOutside, rowsOf, twoRowCoverage, PADDING_PX } from './textcheck.mjs';
 
 // --- negation-aware text scans (lines 7 and 15) ---
 // A word is not a hit when a negation ("no", "not", "without", "never", "avoid", "exclude", "free of") comes before
@@ -209,7 +209,51 @@ if (process.argv.includes('--selftest')) {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} panel outline ${JSON.stringify(rect)} -> ${got} corners outside${ok ? '' : ` (want ${want})`}`);
   }
-  const total = cases.length + 1 + ov.length + dr.length + cu.length + bk.length + pc.length;
+  // inner padding (line 24): a panel 0..200 x 0..100; line 23's outline sits 4 px outside it, the padding outline
+  // PADDING_PX inside. A text 6 px from the edge passes line 23 and fails padding; 8 px or more passes both.
+  const box = (o) => [[-o, -o], [200 + o, -o], [200 + o, 100 + o], [-o, 100 + o]];
+  const outer = box(4), inner = box(-PADDING_PX);
+  const pd = [
+    ['6 px from the left edge: line 23 ok', { left: 6, top: 30, right: 120, bottom: 50 }, outer, 0],
+    ['6 px from the left edge: padding fails', { left: 6, top: 30, right: 120, bottom: 50 }, inner, 2],
+    ['8.5 px in on every side: padding ok', { left: 8.5, top: 8.5, right: 191.5, bottom: 91.5 }, inner, 0],
+    ['7.5 px from the bottom: padding fails', { left: 20, top: 60, right: 120, bottom: 92.5 }, inner, 2],
+    ['past the edge: both fail', { left: -6, top: 30, right: 120, bottom: 50 }, outer, 2],
+  ];
+  for (const [name, rect, poly, want] of pd) {
+    const got = cornersOutside(rect, poly).length, ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} padding ${name} -> ${got} corners outside${ok ? '' : ` (want ${want})`}`);
+  }
+  // two rows (line 24): how a string is drawn on a canvas, and per-panel coverage
+  const S2 = 'Snow Day Cardio With Friends';
+  const rw = [
+    ['two complete rows', ['Snow Day Cardio', 'With Friends', '12 songs'], S2, { rows: 2, complete: true }],
+    ['one row', ['Snow Day Cardio With Friends'], S2, { rows: 1, complete: true }],
+    ['three rows', ['Snow Day', 'Cardio With', 'Friends'], S2, { rows: 3, complete: true }],
+    ['cut on row two', ['Snow Day Cardio', 'With Fri…'], S2, { rows: 2, complete: false }],
+    ['cut on row one', ['Snow Day Car…'], S2, { rows: 1, complete: false }],
+    ['rows after another label', ['Today', 'Snow Day Cardio', 'With Friends'], S2, { rows: 2, complete: true }],
+    ['not drawn', ['Holiday Mix'], S2, null],
+    ['extra spaces', ['Snow  Day Cardio ', ' With Friends'], S2, { rows: 2, complete: true }],
+  ];
+  for (const [name, drawn, str, want] of rw) {
+    const got = rowsOf(drawn, str), ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} rows ${name} -> ${JSON.stringify(got)}${ok ? '' : ` (want ${JSON.stringify(want)})`}`);
+  }
+  const cv = twoRowCoverage(['A b', 'C d', 'E f', 'G h'], [
+    { string: 'A b', rows: 2, complete: true, targets: ['hero'] },
+    { string: 'C d', rows: 1, complete: true, targets: ['rec-1'] },
+    { string: 'E f', rows: 2, complete: false, targets: ['rec-2'] },
+    { string: 'A b', rows: 2, complete: true, targets: ['rec-3'] },
+  ], ['hero', 'rec-1', 'rec-2', 'rec-3']);
+  const cvOk = JSON.stringify(cv.perTarget) === JSON.stringify({ hero: 1, 'rec-1': 0, 'rec-2': 0, 'rec-3': 1 })
+    && JSON.stringify(cv.uncovered) === JSON.stringify(['rec-1', 'rec-2']) && cv.cut.length === 1 && cv.otherRows.length === 1
+    && JSON.stringify(cv.missing) === JSON.stringify(['G h']);
+  if (!cvOk) failed++;
+  console.log(`${cvOk ? 'ok  ' : 'FAIL'} two-row coverage: one row and a cut do not count; per panel ${JSON.stringify(cv.perTarget)}, uncovered ${JSON.stringify(cv.uncovered)}, cut ${cv.cut.length}, other rows ${cv.otherRows.length}, missing ${JSON.stringify(cv.missing)}`);
+  const total = cases.length + 1 + ov.length + dr.length + cu.length + bk.length + pc.length + pd.length + rw.length + 1;
   console.log(failed ? `${failed} of ${total} failed` : `all ${total} passed`);
   process.exit(failed ? 1 : 0);
 }
