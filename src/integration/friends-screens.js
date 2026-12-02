@@ -111,3 +111,42 @@ export function reportScreen({ kit }, who, onPick, onBack) {
     ...REPORT_REASONS.map((r, i) => kit.add({ kind: "pill", x: 800, y: 300 + i * 90, w: 420, h: 66, label: r.label, name: "report-" + r.id, onSelect: () => onPick(r.id) })),
     backDome(kit, onBack)];
 }
+
+/**
+ * Overlays on the runtime's own screens (not kit screens): the Home Friends half-card and the
+ * Playlist detail "Friends" block in Your progress. Placed in free space measured on the live
+ * frutiger-aqua layout (design px), between the recommendations and More, and right of the song
+ * bubbles on a preview. Shown only on those screens, never during play.
+ * @param {{kit: Record<string, any>, ctl: ReturnType<typeof import("./friends.js").createFriendsController>, menu: Record<string, any>, content: () => Record<string, any> | null, isMenu: () => boolean, onOpen: () => void}} o
+ */
+export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen }) {
+  /** @type {Record<string, any>[]} */ let parts = []; let key = "";
+  const clear = () => { for (const p of parts) kit.remove(p); parts = []; };
+  async function sync() {
+    const s = menu.screen ?? {}, id = s.id ?? "";
+    const c = content();
+    const pl = id === "preview" ? (s.index === 0 ? c?.playlistOfTheDay : c?.recommended?.[s.index - 1]) : null;
+    const want = !isMenu() || menu.hidden ? "" : id === "home" ? "home" : id === "preview" && pl?.source === "aerobeat-api" ? `preview:${pl.id}` : "";
+    if (want === key) return;
+    key = want; clear();
+    if (!want) return;
+    if (want === "home") {
+      const v = ctl.homeCard();
+      parts = [kit.add({ kind: "panel", x: 1190, y: 585, w: 520, h: 150, depth: 1.85, name: "home-friends", onSelect: onOpen, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+        T(g, v.title, 24, 36, { size: 22 }); if (v.seeAll) T(g, `${v.seeAll} ›`, w - 24, 36, { size: 16, weight: 400, align: "right", color: SOFT });
+        v.lines.slice(0, 3).forEach((l, i) => T(g, l, 24, 70 + i * 28, { size: i ? 16 : 17, weight: i ? 400 : 700, max: w - 48 }));
+      } })];
+    } else {
+      const v = await ctl.playlist(pl.id);
+      if (key !== want || !v || (!v.rows.length && !v.mine)) return;
+      parts = [kit.add({ kind: "panel", x: 860, y: 800, w: 380, h: 40 + 30 * (v.rows.length + (v.mine ? 1 : 0) + (v.more ? 1 : 0)) + 20, depth: 1.85, name: "preview-friends", draw: (/** @type {CanvasRenderingContext2D} */ g) => {
+        let y = 34; T(g, "Your progress", 22, y, { size: 19 }); y += 30;
+        if (v.mine) { T(g, v.mine, 22, y, { size: 16, weight: 400 }); y += 30; }
+        for (const r of v.rows) { T(g, r, 22, y, { size: 16, weight: 400, max: 340 }); y += 30; }
+        if (v.more) T(g, v.more, 22, y, { size: 15, weight: 400, color: SOFT });
+      } })];
+    }
+    kit.reveal(parts, { delay: 0.4 });
+  }
+  return { sync, reset() { key = "__"; }, get parts() { return parts; } };
+}

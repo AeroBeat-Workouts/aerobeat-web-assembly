@@ -153,6 +153,8 @@ const STATES = {
   'friends-requests': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 860, 120]], what: 'Friends tab, Requests: one request with Accept and Decline (handle masked)' },
   'friends-feed': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 600, 110]], what: 'Friends tab, Feed: a friend\'s workout (handle masked), today, five reaction bubbles' },
   'friends-add': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Friends tab, Add friend: six code boxes (K7 typed), the paged 6-key keypad, Keys n/6, backspace, Send request (disabled until 6)' },
+  'friends-home-card': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[170, 110, 400, 350], [930, 520, 420, 130]], what: 'Home, signed in: the Friends half-card between the recommendations and More (card text masked: per account; hero masked: the daily changes)' },
+  'friends-preview-progress': { compare: 'loose', threshold: MENU_THRESHOLD, masks: [[0, 0, 1280, 450]], what: 'Playlist detail (today\'s API playlist): the Your progress block bottom centre between Back and Play with a friend\'s best (upper screen masked: the daily and its art change)' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
   'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
@@ -987,7 +989,7 @@ async function pressKit(J, key, timeout = 15000) {
 async function kitSection(J, id) {
   for (let i = 0; i < 3; i++) {
     await pressKit(J, 'friends-' + id);
-    if (await until(J.page, (s) => (/** @type {any} */ (window)).__integration.friends.state.section === s, id, 4000)) { await J.sleep(1200); return; }
+    if (await until(J.page, (s) => (/** @type {any} */ (window)).__integration.friends.state.section === s, id, 4000)) { await settle(J, 1500); return; }
   }
   throw new StepFailure(`${J.j}: section ${id} did not open`);
 }
@@ -997,7 +999,10 @@ async function friendsJourney(J) {
   await openPage(J);
   await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
   const api = (path, opts = {}) => J.ev(async ([p, o, t]) => { const r = await fetch(`https://api.aerobeat-workouts.com${p}`, { method: o.method ?? 'GET', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [path, opts, tb]);
+  must(`${J.j} 0 Home shows the Friends card when signed in`, await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 20000));
+  await J.sleep(1500); await shot(J, 'friends-home-card');
   await press(J, 'more'); await waitScreen(J, 'more');
+  must(`${J.j} 0a the card sinks away off Home`, await until(J.page, () => !Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 10000));
   await press(J, 'bubble-1'); await waitScreen(J, 'settings');
   const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
   await press(J, `bubble-${settingsItems.indexOf('privacy') + 1}`); await waitScreen(J, 'privacy');
@@ -1025,11 +1030,26 @@ async function friendsJourney(J) {
   const reacted = await until(J.page, () => ((/** @type {any} */ (window)).__integration.friends.state.feed?.items ?? []).some((i) => i.mine === 'fire'), null, 15000);
   const own = (await api('/v1/friends/feed')).body.items.find((i) => i.self);
   must(`${J.j} 5 A reacts 🔥 by click; B sees it on their own workout`, reacted && own?.reactions?.some((r) => r.emoji === 'fire'), JSON.stringify(own));
+  // Your progress on Playlist detail: B finishes today's API playlist; A opens its preview.
+  const daily = await J.ev(() => { const p = (/** @type {any} */ (window)).__integration.content.playlistOfTheDay; return p?.source === 'aerobeat-api' ? p.id : null; });
+  if (daily) {
+    await api('/v1/activity', { method: 'POST', body: { kind: 'playlist_play', playlist: daily, completed: true, partial: false, durationSec: 1200, score: { points: 48200 } } });
+    await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+    await pressKit(J, 'friends-back'); await waitScreen(J, 'privacy');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.menu.goTo({ id: 'preview', index: 0 }));
+    const shown = await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).length > 0 && (/** @type {any} */ (window)).__integration.kitHost.kit && [...(/** @type {any} */ (window)).__integration.kitHost.kit.items].some((it) => it.alive && it.key === 'preview-friends' && !it.removing), null, 20000);
+    must(`${J.j} 5a Playlist detail shows friends' bests (Your progress)`, shown);
+    await settle(J, 1500); await shot(J, 'friends-preview-progress');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.menu.goTo({ id: 'home' })); await waitScreen(J, 'home');
+    await J.ev(() => (/** @type {any} */ (window)).__integration.openFriends());
+    await until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost?.open === true, null, 15000);
+  } else console.log(`SKIP ${J.j} 5a: today's daily is not an API playlist`);
   await kitSection(J, 'add');
   for (const ch of ['K', '7']) { await J.ev((c) => { const f = (/** @type {any} */ (window)).__integration.friends; while (!f.keypad().keys.includes(c)) f.nextKeys(); (/** @type {any} */ (window)).__integration.kitHost.refresh(); }, ch); await pressKit(J, `kp-${ch}`); }
+  await settle(J, 1500);
   const typed = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.keypad().entered);
   must(`${J.j} 6 keypad types by click`, typed === 'K7', typed);
-  await J.sleep(800); await shot(J, 'friends-add');
+  await shot(J, 'friends-add');
   await pressKit(J, 'friends-back');
   must(`${J.j} 7 Back returns to the menu (Privacy)`, await waitScreen(J, 'privacy', null, 15000) && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.open)));
   noErrors(J, '7');

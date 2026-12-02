@@ -30,7 +30,7 @@ export function createKitHost({ menu, pc }) {
     get open() { return current !== null; },
     /** @param {(a: {kit: any, host: any}) => any[]} build */
     show(build) {
-      kit ??= createKit(menu, pc);
+      host.ensureKit();
       if (!current) menu.setHidden(true);
       current = build;
       kit.clear();
@@ -41,6 +41,8 @@ export function createKitHost({ menu, pc }) {
     /** Probe hooks for E2E: visible part names. */
     names() { return kit ? [...(kit.items ?? [])].filter((/** @type {Record<string, any>} */ it) => it.alive && it.key).map((/** @type {Record<string, any>} */ it) => it.key) : []; },
     get kit() { return kit; },
+    /** The kit, created on first use (overlays on runtime screens use it without a kit screen). */
+    ensureKit() { return (kit ??= createKit(menu, pc)); },
   };
   return host;
 }

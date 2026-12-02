@@ -29,7 +29,7 @@ import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveT
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { createKitHost } from "./kit/adapter.js";
-import { friendsTab, inviteScreen, reportScreen } from "./friends-screens.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -533,7 +533,7 @@ async function applyAthlete() {
   }
   await applyHomeTheme();
   friendsCtl ??= createFriendsController({ api: auth.api });
-  void friendsCtl.refresh();
+  void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
   if (auth.athlete?.ageRequired && menu && !menu.destroyed) await showAgePlace();
   return state.athleteTier;
 }
@@ -546,11 +546,20 @@ async function applyAthlete() {
 /** @type {ReturnType<typeof createFriendsController> | undefined} */ var friendsCtl;   // var: applyAthlete (hoisted) may run first
 friendsCtl ??= createFriendsController({ api: auth.api });
 const friendsNav = {
-  onBack: () => { kitHost?.close(); void menu.goTo({ id: "privacy" }); },
+  onBack: () => { kitHost?.close(); overlays?.reset(); void menu.goTo({ id: "privacy" }); },
   onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },
   onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
 };
-function showFriendsTab() { kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
+function showFriendsTab() { overlays?.reset(); kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
+/** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+/** Home card and Your progress block: start once the menu is up (signed in only). */
+function syncFriendsOverlays() {
+  if (!menu || menu.destroyed) return;
+  if (!auth.athlete || auth.athlete.ageRequired) { if (overlays) { overlays.reset(); void overlays.sync(); } }
+  kitHost ??= createKitHost({ menu, pc });
+  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends() });
+  void overlays.sync();
+}
 async function openFriends() {
   kitHost ??= createKitHost({ menu, pc });
   await friendsCtl.refresh();
@@ -773,7 +782,8 @@ function mountPlaylistThemeToggle(m) {
       pill.setLocalScale(w * px * k, -h * px * k, 1);
     }
     const id = m.screen?.id ?? "";
-    if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); }
+    if (id !== lastScreen) { lastScreen = id; if (id === "home" && state.mode === "menu") void applyHomeTheme(); syncFriendsOverlays(); }
+    else if (overlays && (state.mode !== "menu" || m.hidden) && overlays.parts.length && !kitHost?.open) void overlays.sync();
   });
 }
 

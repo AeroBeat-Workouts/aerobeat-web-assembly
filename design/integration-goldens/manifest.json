@@ -3,9 +3,9 @@
     {
       "state": "friends-code",
       "viewport": "1280x720",
-      "build": "77719c4+",
+      "build": "738a175+",
       "sources": {
-        "@aerobeat/web-assembly": "77719c4+",
+        "@aerobeat/web-assembly": "738a175+",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
@@ -44,14 +44,21 @@
         ]
       ],
       "what": "Friends tab (glass kit), Your code: section pills, code panel with QR, Invite and New code, Back (code and QR masked: per account)",
-      "source": "local-20261202-124631"
+      "source": "local-20261202-130015",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "77719c4+",
+          "change": "back-label-privacy-and-settled-capture"
+        }
+      ]
     },
     {
       "state": "friends-requests",
       "viewport": "1280x720",
-      "build": "77719c4+",
+      "build": "738a175+",
       "sources": {
-        "@aerobeat/web-assembly": "77719c4+",
+        "@aerobeat/web-assembly": "738a175+",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
@@ -84,14 +91,21 @@
         ]
       ],
       "what": "Friends tab, Requests: one request with Accept and Decline (handle masked)",
-      "source": "local-20261202-124631"
+      "source": "local-20261202-130015",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "77719c4+",
+          "change": "back-label-privacy-and-settled-capture"
+        }
+      ]
     },
     {
       "state": "friends-feed",
       "viewport": "1280x720",
-      "build": "77719c4+",
+      "build": "738a175+",
       "sources": {
-        "@aerobeat/web-assembly": "77719c4+",
+        "@aerobeat/web-assembly": "738a175+",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
@@ -124,14 +138,21 @@
         ]
       ],
       "what": "Friends tab, Feed: a friend's workout (handle masked), today, five reaction bubbles",
-      "source": "local-20261202-124631"
+      "source": "local-20261202-130015",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "77719c4+",
+          "change": "back-label-privacy-and-settled-capture"
+        }
+      ]
     },
     {
       "state": "friends-add",
       "viewport": "1280x720",
-      "build": "77719c4+",
+      "build": "738a175+",
       "sources": {
-        "@aerobeat/web-assembly": "77719c4+",
+        "@aerobeat/web-assembly": "738a175+",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
@@ -157,7 +178,107 @@
       "threshold": 40,
       "masks": [],
       "what": "Friends tab, Add friend: six code boxes (K7 typed), the paged 6-key keypad, Keys n/6, backspace, Send request (disabled until 6)",
-      "source": "local-20261202-124631"
+      "source": "local-20261202-130015",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "77719c4+",
+          "change": "back-label-privacy-and-settled-capture"
+        }
+      ]
+    },
+    {
+      "state": "friends-home-card",
+      "viewport": "1280x720",
+      "build": "738a175+",
+      "sources": {
+        "@aerobeat/web-assembly": "738a175+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "8b371ab",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "b5933b6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "strict",
+      "threshold": 40,
+      "masks": [
+        [
+          170,
+          110,
+          400,
+          350
+        ],
+        [
+          930,
+          520,
+          420,
+          130
+        ]
+      ],
+      "what": "Home, signed in: the Friends half-card between the recommendations and More (card text masked: per account; hero masked: the daily changes)",
+      "source": "local-20261202-125838"
+    },
+    {
+      "state": "friends-preview-progress",
+      "viewport": "1280x720",
+      "build": "738a175+",
+      "sources": {
+        "@aerobeat/web-assembly": "738a175+",
+        "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+        "@aerobeat/theme-frutiger-aqua": "39234ac",
+        "@aerobeat/web-api": "3789129",
+        "@aerobeat/web-audio": "c74fcb0",
+        "@aerobeat/web-content": "7e43a13",
+        "@aerobeat/web-content-authoring": "d56c0a0",
+        "@aerobeat/web-contracts": "9dc36c1",
+        "@aerobeat/web-cv": "c76057d",
+        "@aerobeat/web-gameplay": "8b371ab",
+        "@aerobeat/web-hash": "60de87b",
+        "@aerobeat/web-input": "77f52d3",
+        "@aerobeat/web-renderer": "b5933b6",
+        "@aerobeat/web-style": "c6f11dc",
+        "@aerobeat/web-ui": "efa45a6",
+        "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+        "@aerobeat/web-vendor-cognito": "646e858",
+        "@aerobeat/web-vendor-mediapipe": "8514747",
+        "@aerobeat/web-video": "eb48431"
+      },
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "threshold": 40,
+      "masks": [
+        [
+          0,
+          0,
+          1280,
+          450
+        ]
+      ],
+      "what": "Playlist detail (today's API playlist): the Your progress block bottom centre between Back and Play with a friend's best (upper screen masked: the daily and its art change)",
+      "source": "local-20261202-131623",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "738a175+",
+          "change": "moved-clear-of-song-bubbles"
+        }
+      ]
     },
     {
       "state": "friends-age",
