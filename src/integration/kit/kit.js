@@ -354,8 +354,8 @@ export function createKit(menu, pc) {
       onSelect: () => { hideTip(); onUpgrade(it); } });
     tip = { of: it, parts: [panel, btn], until: performance.now() + (pinned ? 4000 : 1800) };
     panel.want = 1; btn.want = 1;
-    // while the tip is open it is the only target (it overlaps its neighbours)
-    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== btn.id && !t.name.startsWith('premium-'));
+    // Mute neighbours, but keep the origin clickable so a hover tip can be pinned by tap.
+    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== it.id && t.name !== btn.id && !t.name.startsWith('premium-'));
     for (const t of tip.muted) t.disabled = true;
   }
   function hideTip() { if (!tip) return; for (const p of tip.parts) remove(p); for (const t of tip.muted ?? []) t.disabled = false; tip = null; }
