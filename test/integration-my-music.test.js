@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { addYouTubeLink, audioExt, libraryItem, musicPlaces, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
+import { addYouTubeLink, audioExt, retrySong, libraryItem, musicPlaces, readView, readySongs, sha256Hex, songsPlaylist, titleFromFileName, toMusicPlaylist, uploadSong, waitForSong } from "../src/integration/my-music.js";
 
 const SHA_A = "a".repeat(64), SHA_B = "b".repeat(64), SHA_C = "c".repeat(64);
 /** GET /v1/music as the live API answers it (bsgen-service src/domain/music.js view). */
@@ -123,4 +123,12 @@ test("waitForSong polls GET /v1/music until the song is ready", async () => {
   const song = await waitForSong({ request, match: (s) => s.sha === SHA_A, sleep: async () => {} });
   assert.equal(song.state, "ready");
   assert.equal(n, 3);
+});
+
+test("retrySong posts /v1/music/:sha/retry", async () => {
+  /** @type {unknown[]} */
+  const sent = [];
+  const request = async (/** @type {string} */ path, /** @type {{method?: string}} */ o = {}) => { sent.push([path, o.method]); return { status: 200, body: { sha: SHA_A, state: "generating" } }; };
+  assert.equal(await retrySong({ request, sha: SHA_A }), "generating");
+  assert.deepEqual(sent, [[`/v1/music/${SHA_A}/retry`, "POST"]]);
 });
