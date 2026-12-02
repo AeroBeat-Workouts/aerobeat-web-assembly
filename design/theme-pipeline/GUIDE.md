@@ -521,7 +521,7 @@ Run it on the theme repo first, then on the review copy:
 node $P/theme-e2e.mjs $T                                   # the theme's demo, served locally; takes the browser lock itself
 ```
 
-It writes screenshots and `e2e.json` to `$OUT/e2e/`, prints one `OK`/`FAIL` line per check, and exits 0 when all pass, 1 when one fails, 2 when it cannot run. Step 9 reads `e2e.json` for checklist line 11. The pilots: Winter Holidays (pop, draw) and New Year's (pop, launch) both pass.
+It writes screenshots and `e2e.json` to `$OUT/e2e/`, prints one `OK`/`FAIL` line per check, and exits 0 when all pass, 1 when one fails, 2 when it cannot run. A run takes about 20 minutes (most of it the presses on and beside every target, each followed by a return to the home screen). Step 9 reads `e2e.json` for checklist line 11. The pilots pass: Winter Holidays 28/28 (pop, draw) and New Year's 27/27 (pop, launch), 2026-12-02.
 
 Then make the **review copy**: a self-contained copy of the demo that loads only files inside `aerobeat-web-assembly/design/`, which is what the review site publishes. Both starting repos have the tool:
 
