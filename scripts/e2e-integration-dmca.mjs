@@ -34,6 +34,8 @@
 // AEROBEAT_E2E_PORT=<port> serves on another port (fixture mode only: the live API's CORS allows 5173).
 // --url <page>  the published page (e.g. https://www.aerobeat-workouts.com/review/integration/) instead of the
 //               local server; no build needed. Works with every mode above (fixtures answer CORS for its origin).
+// AEROBEAT_E2E_BROWSER_WS connects an allocated remote Playwright browser; credentials stay in this runner.
+// Live runs also check the published copyright-help heading/anchor and capture it (never a golden).
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -142,13 +144,17 @@ else {
 }
 /** The page's origin: fixture answers allow it (CORS); a live API must allow it itself. */
 const pageOrigin = new URL(base).origin;
-const browser = await chromium.launch({ headless: flag("headed") !== true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+const browser = process.env.AEROBEAT_E2E_BROWSER_WS
+  ? await chromium.connect(process.env.AEROBEAT_E2E_BROWSER_WS)
+  : await chromium.launch({ headless: flag("headed") !== true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 
 // ---------- fixture API (every api.aerobeat-workouts.com call; unknown paths 404) ----------
 const removed = fixture("dmca-removed-playlist.json"), replacement = fixture("dmca-replacement-playlist.json");
 /** @type {Record<string, unknown>} */
 const FIXTURES = {
-  "GET /v1/me": { athleteId: "e2e-dmca", tier: "paid", roles: [], devMode: false, capture: false, prefs: {} },
+  "GET /v1/me": { athleteId: "e2e-dmca", tier: "paid", roles: [], devMode: false, capture: false, prefs: {}, ageRequired: false, friends: { handle: "dmca_fixture#0001", ageBand: "adult" } },
+  "GET /v1/friends/me": { handle: "dmca_fixture#0001", ageBand: "adult" },
+  "GET /v1/music": { songs: [], rightsAcceptedAt: "2026-12-02T15:00:00.000Z" },
   "GET /v1/playlists/daily": fixture("dmca-daily-swapped.json"),
   "GET /v1/playlists": fixture("dmca-archive.json"),
   "GET /v1/playlists/mine": { playlists: [] },
@@ -303,6 +309,21 @@ try {
 
   // Sign in (paid): archive + inbox load
   const tier = await J.page.evaluate((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), REAL ? token : "e2e-dmca-fixture-token");
+  // Fresh owned rehearsal accounts complete the same visible onboarding as an athlete.
+  if (REAL) {
+    const kit = async (/** @type {string} */ key) => {
+      await J.page.waitForFunction((k) => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith(k + "#")), key);
+      await J.page.waitForTimeout(800);
+      const r = await J.page.evaluate((k) => { const all = (/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen(); const n = Object.keys(all).filter((x) => x.startsWith(k + "#")).sort((a, b) => Number(b.split("#")[1]) - Number(a.split("#")[1]))[0]; return all[n]; }, key);
+      await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      await J.page.mouse.move(1250, 30); await J.page.waitForTimeout(800);
+    };
+    const setup = () => J.page.evaluate(() => (/** @type {any} */ (window)).__integration.setup);
+    if ((await setup())?.ageOpen) { await kit("age-continue"); await kit("age-confirm"); }
+    if ((await setup())?.handleOpen) await kit("handle-0");
+    if ((await setup())?.rightsOpen) { await kit("rights-checkbox"); await kit("rights-continue"); }
+    step("2 onboarding: actual age confirmation, handle and rights steps complete", await waitScreen(J.page, "home"));
+  }
   s = await dmca(J.page);
   step("2 signed in (paid): archive loaded (removed playlists kept), inbox loaded", (tier === "paid" || tier === "admin") && (REAL || (s.archive.some((p) => p.removed && p.maps === 0) && s.inbox?.unread === 1)), JSON.stringify({ tier, archive: s.archive, unread: s.inbox?.unread ?? null }));
 
@@ -332,8 +353,9 @@ try {
       const run = await J.page.evaluate(() => { const r = (/** @type {any} */ (window)).__integration.state.run; return r && { playlist: r.playlist.id, name: r.playlist.name, songs: r.queue.length }; });
       const get = J.api.find((r) => r.method === "GET" && r.path.startsWith("/v1/playlists/") && r.path !== `/v1/playlists/${gone.id}` && !["/v1/playlists/daily", "/v1/playlists/mine"].includes(r.path));
       step("2d \"Play a similar playlist\" asks GET /v1/playlists/<replacement> and starts a run of it", asked && Boolean(get) && get?.status === 200 && Boolean(run) && run?.playlist === get?.path.split("/").pop(), JSON.stringify({ get, run }));
-      const playing = await until(J.page, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), ss = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && ss?.purpose === "play" && !["idle", "stopped", "completed"].includes(ss?.state); }, null, 180000);
-      step(`2e the replacement's first song plays in the game (${((Date.now() - t0) / 1000).toFixed(1)} s)`, playing, JSON.stringify(await J.page.evaluate(() => (/** @type {any} */ (window)).__notes.slice(-4))));
+      const playing = await until(J.page, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), ss = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("hosted") && Boolean(g.hostedFlat && g.sessionStartRequested) && ss?.purpose === "play" && ss?.state === "playing"; }, null, 90000);
+      step(`2e the replacement's first song plays in the game (${((Date.now() - t0) / 1000).toFixed(1)} s)`, playing, JSON.stringify(await J.page.evaluate(() => { const g = /** @type {any} */ (document.querySelector("aero-game")); return { body: document.body.className, state: g.graph?.gameplay.getSnapshot().session?.state, hosted: Boolean(g.hostedFlat), requested: g.sessionStartRequested, notes: (/** @type {any} */ (window)).__notes.slice(-4), error: g.lastError?.message }; })));
+      if (REAL) await shot(J.page, "dmca-replacement-playing");
       // Back to the menu: results after a run that played, home after a failed start.
       if (await J.page.locator("#back-to-menu").isVisible()) await J.page.locator("#back-to-menu").click();
       await until(J.page, () => { const x = (/** @type {any} */ (window)).__integration; return x.state.mode === "menu" && ["results", "home"].includes(x.menu.screen.id) && !x.menu.moving; }, null, 30000);
@@ -365,6 +387,15 @@ try {
   } else skip("3 inbox", "no inbox for this athlete (GET /v1/inbox 404 or failed)");
 
   step("4 no page errors", J.errors.length === 0, J.errors.slice(0, 3).join(" | "));
+  if (REAL) {
+    const help = await J.context.newPage();
+    const response = await help.goto("https://www.aerobeat-workouts.com/help/copyright/");
+    const heading = help.getByRole("heading", { level: 1, name: "Copyright notices and removals", exact: true });
+    await heading.waitFor();
+    step("5 public copyright help is a real document, not a site fallback", response?.status() === 200 && await heading.count() === 1 && await help.locator("#counter-notice").count() === 1 && await help.getByText("Pending registration.", { exact: true }).count() === 1);
+    await help.screenshot({ path: path.join(outDir, "copyright-help.png"), fullPage: true });
+    await help.close();
+  }
   await J.context.close();
 } catch (error) {
   if (!(error instanceof Error && ["no token", "vr-done"].includes(error.message))) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") ?? error.message : String(error));
