@@ -262,6 +262,8 @@ export class AeroGame extends HTMLElement {
     this.adaptiveContentDirty = false;
     /** @type {ReturnType<typeof planAdaptiveSong> | null} */
     this.adaptivePrepared = null;
+    /** Test hook for review runners (never in the UI): a library packageId that Play uses as-is, without adaptive difficulty. @type {string|null} */
+    this.forcedDifficultyPackageId = null;
     /** @type {string | null} */
     this.adaptiveNote = null;
     /** @type {{postPlay:(event: Readonly<Record<string, unknown>>)=>Promise<unknown>} | null} */
@@ -2581,6 +2583,20 @@ export class AeroGame extends HTMLElement {
     const content = graph.content.getSnapshot(), mode = content.selectedVariant?.mode;
     if (!playableContent(content) || (mode !== "flow" && mode !== "boxing")) return null;
     const collection = this.libraryView.collections.find((entry) => entry.collectionId === this.libraryView.selectedCollectionId && entry.difficulties.some((difficulty) => difficulty.packageId === content.packageId)) ?? null;
+    // Test hook (review runners, never shown to athletes): play exactly this difficulty package, no adapting.
+    const forced = typeof this.forcedDifficultyPackageId === "string" && this.forcedDifficultyPackageId ? this.forcedDifficultyPackageId : null;
+    if (forced) {
+      this.adaptiveNote = `adaptive difficulty off: forced ${forced}`;
+      if (forced === content.packageId && !this.adaptiveContentDirty) return null;
+      const target = librarySelectionTarget(this.libraryView.collections, collection?.collectionId ?? this.libraryView.selectedCollectionId, forced);
+      if (!target) throw new Error(`forced_difficulty_unknown:${forced}`);
+      const selectionGeneration = ++this.librarySelectionGeneration;
+      this.desiredLibrarySelection = Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });
+      const forcedCollections = activateLibraryCollection(this.libraryView.collections, target.collectionId, target.packageId);
+      this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections: forcedCollections, songs: publicLibrarySongs(forcedCollections) });
+      await this.selectLibraryPackage(target, selectionGeneration, owner, true);
+      return null;
+    }
     const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection });
     if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
     const startedAtMs = performance.now();
