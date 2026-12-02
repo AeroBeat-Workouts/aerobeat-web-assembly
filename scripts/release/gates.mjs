@@ -164,7 +164,9 @@ export function planGates(ctx) {
   add({ name: 'playlist-review-daily', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', dryArgs: `--maps=<daily from ${fixtures.daily.url}; on 404 the ${fixtures.daily.fallbackFixture} mapIds>`, applies: carries,
     prepare: async (c) => { c.daily = await resolveDaily(c); return ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${c.daily.maps.join(',')}`, '--modes=flow,boxing', '--sample-seconds=30', `--url=${vrPage}`]; } });
   const themeBase = pub ?? ctx.designBase;
-  add({ name: 'theme-review', group: 'e2e', required: true, cwd: repo, script: 'design/theme-demo/review-e2e.mjs', args: ['node', 'design/theme-demo/review-e2e.mjs', themeBase],
+  add({ name: 'theme-review', group: 'e2e', required: true, cwd: repo, script: 'design/theme-demo/review-e2e.mjs',
+    // The review pages' MediaPipe runtime + model are git-ignored; put them in place as design/publish-review.sh does.
+    prepare: async () => { if (!pub) execFileSync('node', ['design/theme-demo/mediapipe-assets.mjs'], { cwd: repo, stdio: 'ignore' }); return ['node', 'design/theme-demo/review-e2e.mjs', themeBase]; },
     applies: async () => (!pub || (await fetch(`${pub}theme-demo/index.html`, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : { status: 'n/a', reason: `the release build has no theme review pages (${pub}theme-demo/ not found)` }) });
   // (5) perf
   const perfTarget = pub ?? (existsSync(ctx.buildDir) || opts.only.includes('build') ? ctx.buildDir : path.join(repo, 'dist-integration'));
