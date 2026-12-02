@@ -384,7 +384,15 @@ try {
   await stopRun(F);
   step("free 5 no page errors", F.errors.length === 0, F.errors.slice(0, 4).join(" | "));
   await F.context.close();
-} catch (error) { if (!(error instanceof StepFailure)) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") : String(error)); }
+} catch (error) {
+  // Helpers can throw before must() records a row. Never report a truncated journey as green.
+  step("journey failed", false, error instanceof Error ? error.stack?.split("\n").slice(0, 4).join(" | ") : String(error));
+  const page = browser.contexts().at(-1)?.pages().at(-1);
+  if (page) {
+    await page.screenshot({ path: path.join(evidence, "failure.png") }).catch(() => {});
+    console.log("failure view", await page.evaluate(() => { const x = (/** @type {any} */ (window)).__integration; return { mode: x?.state.mode, screen: x?.menu.screen.id, hidden: x?.menu.hidden, kitOpen: x?.kitHost?.open }; }).catch(() => null));
+  }
+}
 finally {
   await browser.close(); server.close();
   await cleanup();

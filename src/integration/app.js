@@ -678,6 +678,7 @@ async function saveRightsSetup() {
     const { body: result } = await auth.api.request("/v1/me/rights", { method: "PUT", body: { accepted: true } });
     if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
     setup.rightsAcceptedAt = result.rightsAcceptedAt;
+    // close() already restores Home; a concurrent second goTo can sink the new targets.
     setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
   } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
   finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
