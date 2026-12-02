@@ -733,10 +733,10 @@ async function controls(J) {
 /** Sign-in gating for guest, free and paid athletes (tokens from the environment, never printed). */
 async function auth(J) {
   await openPage(J);
-  const view = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, signedIn: x.auth.signedIn, settings: x.settingsPlace().items.map((it) => ({ title: it.title, sub: it.sub, action: it.action, locked: it.locked ?? null })), lines: x.settingsPlace().lines, library: x.libraryPlace().items.filter((it) => it.action === 'premium').map((it) => ({ title: it.title, sub: it.sub, locked: it.locked })), premium: { archive: x.state.premium.archive.length, forYou: x.state.premium.forYou.length } }; });
+  const view = () => J.ev(() => { const x = (/** @type {any} */ (window)).__integration; return { tier: x.state.athleteTier, signedIn: x.auth.signedIn, devMode: x.game.devMode, apiDevMode: x.auth.athlete?.devMode === true, settings: x.settingsPlace().items.map((it) => ({ title: it.title, sub: it.sub, action: it.action, locked: it.locked ?? null })), lines: x.settingsPlace().lines, library: x.libraryPlace().items.filter((it) => it.action === 'premium').map((it) => ({ title: it.title, sub: it.sub, locked: it.locked })), premium: { archive: x.state.premium.archive.length, forYou: x.state.premium.forYou.length } }; });
   const themes = (v) => v.settings.filter((it) => it.action === 'theme');
   const guest = await view();
-  must(`${J.j} 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium)`, guest.tier === null && !guest.signedIn && themes(guest).length === 2 && themes(guest).every((it) => it.locked) && guest.settings.at(-1)?.action === 'sign-in' && guest.library.length === 2 && guest.library.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
+  must(`${J.j} 2 guest: themes locked, "Sign in" in Settings, Archive and For You locked (Premium)`, guest.tier === null && !guest.signedIn && guest.devMode === false && themes(guest).length === 2 && themes(guest).every((it) => it.locked) && guest.settings.at(-1)?.action === 'sign-in' && guest.library.length === 2 && guest.library.every((it) => it.locked && it.sub === 'Premium'), JSON.stringify(guest));
   // A locked Library item shows a note.
   await press(J, 'library');
   await waitScreen(J, 'library');
@@ -752,13 +752,13 @@ async function auth(J) {
   if (free) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), free);
     const v = await view();
-    must(`${J.j} 4 free (token): tier free, themes locked, "Account" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'account')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
+    must(`${J.j} 4 free (token): tier free, themes locked, "Account" (Free), Archive and For You locked`, tier === 'free' && v.signedIn && v.devMode === v.apiDevMode && themes(v).every((it) => it.locked) && v.settings.find((it) => it.action === 'account')?.sub === 'Free' && v.settings.at(-1)?.action === 'privacy' && v.library.length === 2 && v.library.every((it) => it.locked), JSON.stringify(v));
   } else console.log(`SKIP ${J.j} 4 free: AEROBEAT_API_TOKEN_FREE not set`);
   if (paid) {
     const tier = await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), paid);
     const v = await view();
     const premiumOk = v.library.every((it) => !it.locked) && v.library.length === (v.premium.archive > 0 ? 1 : 0) + (v.premium.forYou > 0 ? 1 : 0);
-    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Account" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'account')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
+    must(`${J.j} 5 paid (token): tier paid, themes unlocked, "Account" (Premium), archive / For You unlocked when the API has them`, (tier === 'paid' || tier === 'admin') && v.devMode === v.apiDevMode && themes(v).every((it) => !it.locked) && /Premium|Admin/u.test(v.settings.find((it) => it.action === 'account')?.sub ?? '') && v.settings.at(-1)?.action === 'privacy' && premiumOk, JSON.stringify(v));
     if (v.library.length) {
       await press(J, 'library'); await waitScreen(J, 'library');
       const first = await J.ev(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.findIndex((it) => it.action === 'premium'));
@@ -861,6 +861,9 @@ async function auth(J) {
     await J.ev(() => { localStorage.removeItem('aerobeat.athleteThemeId'); localStorage.removeItem('aerobeat.playInPlaylistTheme'); });
   }
 
+  await J.ev(() => (/** @type {any} */ (window)).__integration.setApiToken(null));
+  const cleared = await view();
+  must(`${J.j} developer mode clears with the signed-in account`, cleared.tier === null && cleared.devMode === false, JSON.stringify({ tier: cleared.tier, devMode: cleared.devMode }));
   // Sign in (as a guest again, fresh page): navigates to the Cognito hosted page; intercepted.
   await J.page.goto(url, { waitUntil: 'load' });
   await until(J.page, () => Boolean((/** @type {any} */ (window)).__integration?.menu), null, 90000);

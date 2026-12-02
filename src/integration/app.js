@@ -554,6 +554,8 @@ async function applyHomeTheme() {
  */
 async function applyAthlete() {
   state.athleteTier = auth.tier;
+  // Only the signed-in account's explicit API flag enables the read-only developer panel.
+  game.setDevMode(auth.athlete?.devMode === true);
   await applyCaptureAccount();
   [state.premium, state.inbox] = await Promise.all([
     isPremium(state.athleteTier) ? fetchPremiumPlaylists((path) => auth.api.request(path)) : { archive: [], forYou: [] },
