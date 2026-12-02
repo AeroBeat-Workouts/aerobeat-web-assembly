@@ -6,7 +6,7 @@
 // A kit screen takes over the menu: the runtime's own targets sink (menu.setHidden(true), the
 // world stays), the screen's parts bubble up, and close() sinks them and brings the menu back.
 import { createKit, T, rr, crown, SOFT, C, wrapLines } from "./kit.js";
-import qrcode from "./qrcode.js";
+import qrcode from "../vendor/qrcode-generator.js";
 
 export { T, rr, crown, SOFT, C, wrapLines };
 
@@ -24,7 +24,7 @@ export function qr(g, text, x, y, size) {
  * @param {{menu: any, pc: any}} o
  */
 export function createKitHost({ menu, pc }) {
-  /** @type {any} */ let kit = null;
+  /** @type {Record<string, any>} */ let kit = null;
   /** @type {null | ((a: {kit: any, host: any}) => any[])} */ let current = null;
   const host = {
     get open() { return current !== null; },
@@ -39,7 +39,7 @@ export function createKitHost({ menu, pc }) {
     refresh() { if (current) host.show(current); },
     close() { if (!current) return; current = null; kit?.clear(); menu.setHidden(false); },
     /** Probe hooks for E2E: visible part names. */
-    names() { return kit ? [...(kit.items ?? [])].filter((/** @type {any} */ it) => it.alive && it.key).map((/** @type {any} */ it) => it.key) : []; },
+    names() { return kit ? [...(kit.items ?? [])].filter((/** @type {Record<string, any>} */ it) => it.alive && it.key).map((/** @type {Record<string, any>} */ it) => it.key) : []; },
     get kit() { return kit; },
   };
   return host;

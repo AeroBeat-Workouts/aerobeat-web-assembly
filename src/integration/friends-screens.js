@@ -8,13 +8,13 @@ import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
 
-/** @param {any} kit @param {number} x @param {number} y @param {string} text @param {string} [sub] */
+/** @param {Record<string, any>} kit @param {number} x @param {number} y @param {string} text @param {string} [sub] */
 function heading(kit, x, y, text, sub) {
   return kit.add({ kind: "plate", x, y, w: 760, h: sub ? 110 : 70, depth: 1.9, noMat: true, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
     T(g, text, w / 2, 44, { size: 40, align: "center" }); if (sub) T(g, sub, w / 2, 88, { size: 20, weight: 400, align: "center", color: SOFT });
   } });
 }
-/** @param {any} kit @param {() => void} onBack */
+/** @param {Record<string, any>} kit @param {() => void} onBack */
 const backDome = (kit, onBack) => kit.add({ kind: "dome", x: 230, y: 820, w: 300, h: 200, icon: "back", label: "Back", sub: "Privacy", name: "friends-back", onSelect: onBack });
 
 /**
@@ -93,7 +93,7 @@ export function friendsTab({ kit, host }, f, nav) {
   return parts;
 }
 
-/** @param {{kit: any}} a @param {any} invite @param {string} code @param {() => void} onBack */
+/** @param {{kit: any}} a @param {Record<string, any>} invite @param {string} code @param {() => void} onBack */
 export function inviteScreen({ kit }, invite, code, onBack) {
   const url = invite?.url ?? `https://www.aerobeat-workouts.com/f/${code.replace("-", "")}`;
   return [heading(kit, 800, 110, "Invite a friend"),

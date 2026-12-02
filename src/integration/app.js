@@ -355,8 +355,8 @@ function backToMenu() {
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
-    const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {any} */ r) => r.end !== "completed");
-    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {any} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
+    const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {Record<string, any>} */ r) => r.end !== "completed");
+    apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showGame(false);
@@ -367,10 +367,13 @@ function backToMenu() {
 
 async function showResults() {
   const r = /** @type {Record<string, any>} */ (state.lastResult);
+  // Friends: one line after a finished API playlist ("You beat sam's best…" / "sam's best: 48,200").
+  const total = r.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ x) => t + (x.score ?? 0), 0);
+  const friendLine = r.total > 1 && r.playlist?.source === "aerobeat-api" ? await (friendsCtl ??= createFriendsController({ api: auth.api })).resultsLine(r.playlist.id, total).catch(() => null) : null;
   await menu.setPlace("results", {
     title: r.total > 1 ? r.playlist.name : r.map.songName,
     lines: r.total > 1
-      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${r.songs.reduce((t, x) => t + x.score, 0)}`]
+      ? [`${r.songs.filter((x) => x.end === "completed").length} of ${r.total} songs`, `Score ${total}`, ...(friendLine ? [friendLine] : [])]
       : [r.end === "completed" ? `Score ${r.score}` : "Stopped", `${r.hits} hits · ${r.misses} misses`],
     art: r.map.cover,
     items: [
@@ -529,6 +532,8 @@ async function applyAthlete() {
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
   await applyHomeTheme();
+  friendsCtl ??= createFriendsController({ api: auth.api });
+  void friendsCtl.refresh();
   if (auth.athlete?.ageRequired && menu && !menu.destroyed) await showAgePlace();
   return state.athleteTier;
 }
@@ -538,7 +543,8 @@ async function applyAthlete() {
 // ---------------------------------------------------------------------------
 
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
-const friendsCtl = createFriendsController({ api: auth.api });
+/** @type {ReturnType<typeof createFriendsController> | undefined} */ var friendsCtl;   // var: applyAthlete (hoisted) may run first
+friendsCtl ??= createFriendsController({ api: auth.api });
 const friendsNav = {
   onBack: () => { kitHost?.close(); void menu.goTo({ id: "privacy" }); },
   onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },

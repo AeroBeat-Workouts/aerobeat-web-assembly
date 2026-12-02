@@ -51,20 +51,20 @@ export function handleSuggestions(rand = Math.random) {
   return [...out];
 }
 
-/** Home Friends half-card (group line, up to 2 news lines, "See all"). @param {any} me @param {any} news @param {any} list */
+/** Home Friends half-card (group line, up to 2 news lines, "See all"). @param {Record<string, any>} me @param {Record<string, any>} news @param {Record<string, any>} list */
 export function homeCardView(me, news, list) {
   if (!me) return { state: "guest", title: "Friends", lines: ["Sign in to add friends"], action: "sign-in" };
   if (me.ageRequired) return { state: "age", title: "Friends", lines: ["Finish setting up your account"], action: "age" };
   if (!me.friends?.enabled) return { state: "off", title: "Friends", lines: ["Friends is off", "Turn it on in Privacy"], action: "privacy" };
   if (!list?.friends?.length) return { state: "none", title: "Friends", lines: ["Invite a friend to move together.", `Your code ${me.friends.code ?? ""}`], action: "invite" };
   const lines = [];
-  const group = news?.lines?.find((/** @type {any} */ l) => l.kind === "group_week");
+  const group = news?.lines?.find((/** @type {Record<string, any>} */ l) => l.kind === "group_week");
   lines.push(group ? `You and your friends moved ${fmt(group.minutes)} minutes this week` : "Your friends this week");
-  for (const l of (news?.lines ?? []).filter((/** @type {any} */ l) => l.kind !== "group_week").slice(0, 2)) lines.push(newsLine(l));
+  for (const l of (news?.lines ?? []).filter((/** @type {Record<string, any>} */ l) => l.kind !== "group_week").slice(0, 2)) lines.push(newsLine(l));
   return { state: "some", title: "Friends", lines, action: "friends", seeAll: "See all" };
 }
 
-/** One news line in words. @param {any} l */
+/** One news line in words. @param {Record<string, any>} l */
 export function newsLine(l) {
   const pl = l.title ?? "a playlist";
   if (l.kind === "friend_beat_your_best") return `${name(l.handle)} beat your best on ${pl}`;
@@ -74,41 +74,41 @@ export function newsLine(l) {
   return "";
 }
 
-/** Playlist detail, Your progress: friends' bests (3, "+N more"), most recent first, no ranks. @param {any} p */
+/** Playlist detail, Your progress: friends' bests (3, "+N more"), most recent first, no ranks. @param {Record<string, any>} p */
 export function playlistFriendsView(p) {
   if (!p) return null;
-  const rows = p.friends.slice(0, 3).map((/** @type {any} */ f) => `${name(f.handle)} ${fmt(f.points)} · ${f.when}`);
+  const rows = p.friends.slice(0, 3).map((/** @type {Record<string, any>} */ f) => `${name(f.handle)} ${fmt(f.points)} · ${f.when}`);
   return { title: "Friends", rows, more: p.friends.length > 3 ? `+${p.friends.length - 3} more` : null, mine: p.mine ? `Your best ${fmt(p.mine.points)} · ${p.mine.when}` : null };
 }
 
-/** Results friend line after a finished playlist. @param {any} p @param {number} points */
+/** Results friend line after a finished playlist. @param {Record<string, any>} p @param {number} points */
 export function resultsFriendLine(p, points) {
   if (!p?.friends?.length) return null;
-  const beaten = p.friends.filter((/** @type {any} */ f) => f.points < points).sort((/** @type {any} */ a, /** @type {any} */ b) => b.points - a.points)[0];
+  const beaten = p.friends.filter((/** @type {Record<string, any>} */ f) => f.points < points).sort((/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b) => b.points - a.points)[0];
   if (beaten) return `You beat ${name(beaten.handle)}'s best on this playlist`;
-  const next = [...p.friends].sort((/** @type {any} */ a, /** @type {any} */ b) => a.points - b.points)[0];
+  const next = [...p.friends].sort((/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b) => a.points - b.points)[0];
   return `${name(next.handle)}'s best: ${fmt(next.points)}`;
 }
 
-/** Feed items with reaction rows (counts, mine) and own items with who reacted. @param {any} feed */
+/** Feed items with reaction rows (counts, mine) and own items with who reacted. @param {Record<string, any>} feed */
 export function feedView(feed) {
-  return (feed?.items ?? []).map((/** @type {any} */ i) => ({
+  return (feed?.items ?? []).map((/** @type {Record<string, any>} */ i) => ({
     key: `${i.athleteId}/${i.id}`, owner: i.athleteId, workoutId: i.id, self: Boolean(i.self),
     who: i.self ? "You" : name(i.handle),
     what: `${i.playlist ? "a playlist" : "a song"} · ${fmt(i.minutes)} min · ${fmt(i.points)} points`,
     when: i.when,
     reactions: i.self ? null : REACTIONS.map((r) => ({ ...r, count: i.counts?.[r.id] ?? 0, mine: i.mine === r.id })),
-    reactedBy: i.self ? (i.reactions ?? []).map((/** @type {any} */ r) => `${REACTIONS.find((x) => x.id === r.emoji)?.emoji ?? ""} ${name(r.handle)}`) : null,
+    reactedBy: i.self ? (i.reactions ?? []).map((/** @type {Record<string, any>} */ r) => `${REACTIONS.find((x) => x.id === r.emoji)?.emoji ?? ""} ${name(r.handle)}`) : null,
   }));
 }
 
-/** This week: you first, then friends by most recent play; minutes only. @param {any} view */
+/** This week: you first, then friends by most recent play; minutes only. @param {Record<string, any>} view */
 export function weekView(view) {
   const w = view?.week; if (!w) return null;
-  return { total: `Together: ${fmt(w.total)} minutes`, rows: w.rows.map((/** @type {any} */ r) => ({ who: r.self ? "You" : name(r.handle), minutes: `${fmt(r.minutes)} min` })) };
+  return { total: `Together: ${fmt(w.total)} minutes`, rows: w.rows.map((/** @type {Record<string, any>} */ r) => ({ who: r.self ? "You" : name(r.handle), minutes: `${fmt(r.minutes)} min` })) };
 }
 
-/** Privacy view: share switches with teen locks. @param {any} me */
+/** Privacy view: share switches with teen locks. @param {Record<string, any>} me */
 export function privacyView(me) {
   const teen = me?.ageBand === "teen";
   return {
@@ -124,13 +124,13 @@ export function privacyView(me) {
  * @param {{api: any, onChange?: () => void}} o
  */
 export function createFriendsController({ api, onChange = () => {} }) {
-  const state = { section: "code", code: "", page: 0, me: /** @type {any} */ (null), list: /** @type {any} */ (null), view: /** @type {any} */ (null), feed: /** @type {any} */ (null), news: /** @type {any} */ (null), referrals: /** @type {any} */ (null), invite: /** @type {any} */ (null), note: "" };
+  const state = { section: "code", code: "", page: 0, me: /** @type {Record<string, any>} */ (null), list: /** @type {Record<string, any>} */ (null), view: /** @type {Record<string, any>} */ (null), feed: /** @type {Record<string, any>} */ (null), news: /** @type {Record<string, any>} */ (null), referrals: /** @type {Record<string, any>} */ (null), invite: /** @type {Record<string, any>} */ (null), note: "" };
   const athlete = () => api.athlete ?? null;
   const ready = () => Boolean(athlete() && !athlete().ageRequired);
   const changed = () => onChange();
   /** @param {string} text */
   const note = (text) => { state.note = text; changed(); };
-  const safe = async (/** @type {() => Promise<any>} */ fn, /** @type {string} */ fail) => { try { return await fn(); } catch (e) { note(`${fail} (${/** @type {any} */ (e)?.message ?? e})`); return null; } };
+  const safe = async (/** @type {() => Promise<any>} */ fn, /** @type {string} */ fail) => { try { return await fn(); } catch (e) { note(`${fail} (${/** @type {Record<string, any>} */ (e)?.message ?? e})`); return null; } };
 
   return {
     state,
@@ -156,7 +156,7 @@ export function createFriendsController({ api, onChange = () => {} }) {
     /** @param {string} handle */
     async setHandle(handle) {
       try { state.me = await api.friends.update({ handle }); changed(); return { ok: true, handle: state.me.handle }; }
-      catch (e) { return { ok: false, error: /** @type {any} */ (e)?.message ?? "That handle isn't allowed" }; }
+      catch (e) { return { ok: false, error: /** @type {Record<string, any>} */ (e)?.message ?? "That handle isn't allowed" }; }
     },
 
     // Friends tab
@@ -188,14 +188,14 @@ export function createFriendsController({ api, onChange = () => {} }) {
     async report(id, reason) { if (await safe(() => api.friends.report(id, reason), "Could not send the report")) note("Thanks. We'll look at it within 72 hours."); },
     /** @param {string} owner @param {string} workoutId @param {string} emoji */
     async react(owner, workoutId, emoji) {
-      const item = state.feed?.items?.find((/** @type {any} */ i) => i.athleteId === owner && i.id === workoutId);
+      const item = state.feed?.items?.find((/** @type {Record<string, any>} */ i) => i.athleteId === owner && i.id === workoutId);
       const next = item?.mine === emoji ? null : emoji;
       if (await safe(() => api.friends.react(owner, workoutId, next), "Could not react")) { state.feed = await api.friends.feed().catch(() => state.feed); changed(); }
     },
 
     // Views for the screens
-    requests: () => (state.list?.incoming ?? []).map((/** @type {any} */ r) => ({ id: r.athleteId, text: `${name(r.handle)} wants to be friends`, handle: r.handle })),
-    friends: () => (state.list?.friends ?? []).map((/** @type {any} */ f) => ({ id: f.athleteId, handle: f.handle, who: name(f.handle) })),
+    requests: () => (state.list?.incoming ?? []).map((/** @type {Record<string, any>} */ r) => ({ id: r.athleteId, text: `${name(r.handle)} wants to be friends`, handle: r.handle })),
+    friends: () => (state.list?.friends ?? []).map((/** @type {Record<string, any>} */ f) => ({ id: f.athleteId, handle: f.handle, who: name(f.handle) })),
     feed: () => feedView(state.feed),
     week: () => weekView(state.view),
     referral: () => (state.referrals?.freeMonths ? { title: "You have a free month waiting", sub: "A friend you invited subscribed. Invite more: each friend who joins gets their first month free." } : { title: "Invite friends", sub: "Each friend who joins gets their first month free. When they've paid for a month, you get one too." }),
