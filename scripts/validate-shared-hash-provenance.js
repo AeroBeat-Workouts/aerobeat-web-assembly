@@ -1,7 +1,7 @@
 // @ts-check
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { relative, resolve } from "node:path";
@@ -66,8 +66,9 @@ for (const pin of releaseDependencyPins) {
   const repository = resolve(parent, pin.directory);
   assert.equal(git(repository, "rev-parse", "HEAD"), pin.commit, `${pin.name} commit drifted`);
   assert.equal(git(repository, "rev-parse", "HEAD^{tree}"), pin.tree, `${pin.name} tree drifted`);
-  assert.equal(git(repository, "rev-parse", "origin/main"), pin.commit, `${pin.name} is not synchronized with public main`);
-  assert.equal(git(repository, "ls-remote", "origin", "refs/heads/main").split("\t")[0], pin.commit, `${pin.name} current public main drifted`);
+  // A frozen release pins a PUBLISHED commit; sibling mains keep moving after the freeze. So the pin must be on
+  // public main (an ancestor of origin/main), not its current tip.
+  assert.equal(spawnSync("git", ["-C", repository, "merge-base", "--is-ancestor", pin.commit, "origin/main"]).status, 0, `${pin.name} pin is not on public main`);
   validateReleaseDependencyStatus(gitRaw(repository, "status", "--porcelain=v1", "-z", "--untracked-files=all"), pin.name);
   assert.equal(git(repository, "remote", "get-url", "origin"), `git@github.com:AeroBeat-Workouts/${pin.directory}.git`, `${pin.name} public origin drifted`);
   const manifest = JSON.parse(readFileSync(resolve(repository, "package.json"), "utf8"));
