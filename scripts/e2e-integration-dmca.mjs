@@ -28,6 +28,9 @@
 //   npx vite build --config vite.integration.config.js
 //   node scripts/e2e-integration-dmca.mjs [--update-candidates] [--update-reason="..."] [--no-play]
 //   node scripts/e2e-integration-dmca.mjs --api https://api.aerobeat-workouts.com --token <id token> [--no-play]
+//   node scripts/e2e-integration-dmca.mjs --vr       fixture API, IWER Quest 3 only: Enter VR, ray + trigger
+//                                                    Library -> Archive -> removed card; shot dmca-removed-card-vr
+// AEROBEAT_E2E_PORT=<port> serves on another port (fixture mode only: the live API's CORS allows 5173).
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -51,6 +54,7 @@ const apiFlag = flag("api");
 const REAL = typeof apiFlag === "string";
 const API = REAL && apiFlag !== "real" ? apiFlag.replace(/\/+$/u, "") : PAGE_API;
 const PLAY = flag("no-play") !== true;
+const VR = flag("vr") === true;
 const updateCandidates = flag("update-candidates") === true;
 const updateReason = typeof flag("update-reason") === "string" ? String(flag("update-reason")) : null;
 const token = typeof flag("token") === "string" ? String(flag("token")) : process.env.AEROBEAT_API_TOKEN ?? "";
@@ -72,6 +76,7 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: "status note (#note) text varie
 const STATES = /** @type {Record<string, {what: string, masks: {x: number, y: number, w: number, h: number, why: string}[]}>} */ ({
   "dmca-daily-swapped": { what: "Flat home, frutiger-aqua, fixture API: the daily was swapped after a copyright notice; the small line under the daily's title (DMCA, Bead 1vnn)", masks: [NOTE] },
   "dmca-removed-card": { what: "Flat, frutiger-aqua, fixture API: Library -> Archive -> a removed playlist: grey card, title struck through, \"This playlist was removed after a copyright notice.\", bubble \"Play a similar playlist\" (DMCA, Bead 1vnn)", masks: [NOTE] },
+  "dmca-removed-card-vr": { what: "VR (IWER Quest 3, left eye), frutiger-aqua, fixture API: controller ray + trigger Library -> Archive -> the removed playlist: the grey card in the headset with \"Play a similar playlist\" (DMCA, Bead 1vnn)", masks: [NOTE, { x: 0, y: 470, w: 1280, h: 250, why: "animated water / ground ripples" }] },
   "dmca-inbox-open": { what: "Flat, frutiger-aqua, fixture API: Library -> Inbox -> the unread message opened: its title, body and date on the card (DMCA, Bead 1vnn)", masks: [NOTE] }
 });
 const stamp = new Date().toISOString().replace(/[-:]/gu, "").replace("T", "-").slice(0, 15);
@@ -141,8 +146,10 @@ const FIXTURES = {
 const cors = { "access-control-allow-origin": `http://localhost:${port}`, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "content-type": "application/json" };
 
 /** A fresh context and page: API calls recorded; in fixture mode answered from FIXTURES. */
+const iwerPath = process.env.AEROBEAT_IWER ?? path.join(repo, "../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js");
 async function open() {
   const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  if (VR) await context.addInitScript({ content: `${readFileSync(iwerPath, "utf8")}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   const page = await context.newPage();
   /** @type {{method: string, path: string, status: number}[]} */
   const api = [];
@@ -197,11 +204,59 @@ let buildInfo = null;
 try {
   // The built page calls its own API origin; --api names that origin (a different one cannot be reached without a rebuild).
   if (REAL && new URL(API).origin !== PAGE_API) { step(`setup --api ${API}: the built page talks to ${PAGE_API} only`, false); throw new Error("no token"); }
+  if (REAL && VR) { step("setup --vr runs with the fixture API only", false); throw new Error("no token"); }
   if (REAL && !token) { step("setup --api needs --token <id token> (or AEROBEAT_API_TOKEN; a paid athlete)", false); throw new Error("no token"); }
   console.log(`--- DMCA (${REAL ? "real API" : "fixture API"}) on ${base} ---`);
   const J = await open();
   buildInfo = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.build);
   step("0 the built page opens; playlists shown", J.ok, J.shown);
+
+  if (VR) {
+    // VR: one journey to the removed card, driven by the right controller's ray and trigger.
+    const ev = (/** @type {any} */ fn, /** @type {unknown} */ arg) => J.page.evaluate(fn, arg);
+    const trigger = (/** @type {number} */ v) => ev((/** @type {number} */ val) => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue("trigger", val), v);
+    const aim = (/** @type {string} */ name) => ev((/** @type {string} */ n) => {
+      const m = (/** @type {any} */ (window)).__integration.menu, dev = (/** @type {any} */ (window)).__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition(), h = dev.position;
+      c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+      const o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z }, t = m.targets.find((/** @type {any} */ x) => x.name === n).hit.getPosition();
+      let d = { x: t.x - o.x, y: t.y - o.y, z: t.z - o.z }; const L = Math.hypot(d.x, d.y, d.z); d = { x: d.x / L, y: d.y / L, z: d.z / L };
+      let q = [d.y, -d.x, 0, 1 - d.z]; const qn = Math.hypot(...q); q = q.map((v) => v / qn); c.quaternion.set(q[0], q[1], q[2], q[3]);
+    }, name);
+    const select = async (/** @type {string} */ name, /** @type {string} */ screen) => {
+      await until(J.page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null, 15000);
+      // Look away first: a target that rises under a resting ray must be left once (menu safety rule).
+      await ev(() => { const c = (/** @type {any} */ (window)).__xrDevice.controllers.right; c.quaternion.set(0.7071, 0, 0, 0.7071); });
+      await J.page.waitForTimeout(400);
+      await aim(name); await J.page.waitForTimeout(400);
+      await trigger(1); await until(J.page, (/** @type {string} */ id) => (/** @type {any} */ (window)).__integration.menu.screen.id === id, screen, 6000);
+      await J.page.waitForTimeout(150); await trigger(0); await J.page.waitForTimeout(300);
+      return waitScreen(J.page, screen);
+    };
+    await J.page.evaluate((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), "e2e-dmca-fixture-token");
+    await until(J.page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null, 10000);
+    await J.page.locator("button.aerobeat-vr-button").click();
+    const active = await until(J.page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 10000);
+    await ev(() => { const d = (/** @type {any} */ (window)).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+    await J.page.waitForTimeout(1200);
+    step("vr 1 Enter VR (IWER Quest 3): the menu presents", active);
+    const lib = await select("library", "library");
+    const ai = await libraryBubble(J.page, "place", "archive");
+    const arc = lib && await select(`bubble-${ai}`, "archive");
+    const ri = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.state.premium.archive.slice(0, 4).findIndex((/** @type {any} */ p) => p.removed) + 1);
+    const card = arc && ri > 0 && await select(`bubble-${ri}`, "removed");
+    await J.page.waitForTimeout(800);
+    const s1 = await dmca(J.page);
+    const vis = await J.page.evaluate(() => { const m = (/** @type {any} */ (window)).__integration.menu; return { xr: m.xr.active, card: m.app.root.findByName("dmca-card")?.enabled ?? false, bubbles: m.targets.filter((/** @type {any} */ o) => o.visible && o.name.startsWith("bubble-")).map((/** @type {any} */ o) => o.name) }; });
+    step("vr 2 ray + trigger: Library -> Archive -> the removed playlist opens its card in VR (shown, one bubble), no run", Boolean(card) && vis.xr && vis.card && vis.bubbles.length === 1 && s1.cards.removed?.body === "This playlist was removed after a copyright notice." && s1.mode === "menu", JSON.stringify({ lib, arc, ri, screen: s1.screen, vis, card: s1.cards.removed, mode: s1.mode }));
+    await J.page.waitForTimeout(600);
+    let buf = Buffer.alloc(0);
+    for (let i = 0; i < 40; i++) { buf = await J.page.screenshot(); if (buf.length > 30000) break; await J.page.waitForTimeout(100); }
+    writeFileSync(path.join(outDir, "dmca-removed-card-vr.png"), buf);
+    captures.push({ state: "dmca-removed-card-vr", buf });
+    step("vr 3 no page errors", J.errors.length === 0, J.errors.slice(0, 3).join(" | "));
+    await J.context.close();
+    throw new Error("vr-done");
+  }
 
   // 1 swapped daily
   await settle(J.page);
@@ -278,7 +333,7 @@ try {
   step("4 no page errors", J.errors.length === 0, J.errors.slice(0, 3).join(" | "));
   await J.context.close();
 } catch (error) {
-  if (!(error instanceof Error && error.message === "no token")) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") ?? error.message : String(error));
+  if (!(error instanceof Error && ["no token", "vr-done"].includes(error.message))) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") ?? error.message : String(error));
 } finally {
   // Goldens: fixture runs only (the real API's content changes).
   if (!REAL) {
