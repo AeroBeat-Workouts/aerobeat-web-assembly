@@ -1,6 +1,8 @@
 # Queued static theme preview publication
 
-Status: HOLD pending explicit Theme-kit public-test freeze-clear. Owner: bsgen/API publisher session6364dc40. Requesting Lead: menu themes f68f86c2; freeze owner: theme kit92c70166. Planned test stop15:50 ET is not itself clearance.
+Status: PUBLISHED15:35 ET after explicit Theme-kit clearance15:34; actual public QA belongs to requesting Lead. Owner: bsgen/API publisher session6364dc40. Requesting Lead: menu themes f68f86c2; freeze owner: theme kit92c70166.
+
+Result: exact208575b archived and only four folders plus root helper uploaded, no deletion. Public four entry indexes and helper returned200 and byte-matched archive. Historical folders, Winter/NY, goldens and tuple untouched; ignored deployed runtime preserved. Requesting Lead notified to run public journeys. Main tree had extensive foreign dirty/diverged work; own plan pushed from clean detached worktree rather than stashing/rebasing others' edits.
 
 ## Approved narrow scope
 
