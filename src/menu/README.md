@@ -186,7 +186,7 @@ The stored id is only a hint: an id that is not registered, or a theme that no l
 
 # How to create an AeroBeat menu theme
 
-This is the one guide for theme authors. The two existing themes are working examples: `aerobeat-theme-frutiger-aqua` (few assets, the simplest to copy) and `aerobeat-theme-frutiger-aero` (procedural scenery, ambient life, shaders built from the camera).
+This is the menu-module code reference. For the full authoring workflow and starting templates, follow the [theme pipeline guide](../../design/theme-pipeline/GUIDE.md). Its pilot repos are `aerobeat-theme-winter-holidays` (panels) and `aerobeat-theme-new-years` (bubbles). The older `aerobeat-theme-frutiger-aqua` and `aerobeat-theme-frutiger-aero` remain working examples, not starting templates.
 
 ## What a theme is
 
@@ -250,7 +250,7 @@ Camera context: `ctx.cameraPosition`/`ctx.cameraRotation` are the fixed design c
 
 ## Repo layout
 
-Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Copy `aerobeat-theme-frutiger-aqua` and keep its shape:
+Make one repo per theme, named `aerobeat-theme-<name>`, side by side with `aerobeat-web-assembly` and `aerobeat-web-contracts`. Start from the pilot repos and steps in the [theme pipeline guide](../../design/theme-pipeline/GUIDE.md), not the older Frutiger themes. The menu module uses this general layout:
 
 | Path | What |
 |---|---|

@@ -1,0 +1,12 @@
+[
+ {
+  "canvas": "seam/canvas.png",
+  "out": "seam/gen_s16.png",
+  "seed": 16,
+  "steps": 28,
+  "cfg": 5.0,
+  "lora": 0.9,
+  "prompt": "<your round's pano_prompt and style, unchanged>",
+  "blend": { "raw": "pano.png", "hw": 64, "pad": 0, "free_last": 0 }
+ }
+]
