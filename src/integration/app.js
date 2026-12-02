@@ -23,6 +23,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
 import { createAuth } from "./auth.js";
+import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -299,7 +300,8 @@ function songEnded(run, end, s) {
   run.songEnding = run.position;
   const result = { map: run.map, end, score: s.score ?? 0, hits: s.hits ?? 0, misses: s.misses ?? 0, maxCombo: s.maxCombo ?? 0 };
   run.songs.push(result);
-  if (run.purpose === "play") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
+  // song_play is posted by the game (setAthleteApi); the host only posts it for an older game.
+  if (run.purpose === "play" && typeof game.setAthleteApi !== "function") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
   // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
   // reused and the T-pose kept), as long as the menu's session is still running.
@@ -524,8 +526,11 @@ async function applyCaptureAccount() {
   if (state.athleteTier === null) {
     state.prefs = {};
     await Promise.resolve(game.setCaptureAccount?.(null)).catch(() => {});
+    try { game.setAthleteApi?.(null); } catch { /* older game */ }
     return;
   }
+  // The game posts song_play itself (athlete score, community totals) once it has the signed-in client.
+  try { game.setAthleteApi?.(auth.api, { region: browserRegion }); } catch (error) { console.warn("aerobeat athlete api:", message(error)); }
   await Promise.resolve(game.setCaptureAccount?.({ apiBase: "https://api.aerobeat-workouts.com", getAccessToken: () => auth.getToken() })).catch((error) => console.warn("aerobeat capture account:", message(error)));
   try { const me = await auth.api.request("/v1/me"); const prefs = me.body?.prefs; state.prefs = prefs && typeof prefs === "object" ? { regionOptOut: prefs.regionOptOut === true } : {}; } catch { state.prefs = {}; }
 }
