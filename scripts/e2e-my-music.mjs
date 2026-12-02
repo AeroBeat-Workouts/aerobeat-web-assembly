@@ -1,0 +1,313 @@
+// @ts-check
+// My Music in the real game (src/integration/my-music.js, plan .plans/2026-12-02-my-music.md M3),
+// on the built page (dist-integration, public /review/ CSP, http://localhost:5173) against the live
+// AeroBeat API, S3 and the chart workers.
+//
+//   paid    Library → My Music → Add song: a beat file made here goes through the real file input
+//           with the rights box (Add stays disabled until it is ticked), uploads (presigned PUT),
+//           waits for its maps, then My Music → Songs plays it in the game. My playlists → New
+//           playlist, then Share with the free friend (friend checklist from GET /v1/friends).
+//   free    Library → My Music: only Shared with me is open; the friend's playlist plays.
+//
+// Accounts are throwaway (like aerobeat-vendor-aws ops/e2e-music.sh: Cognito admin create, admin
+// tier change by email, friend request by code) and deleted at the end with their songs, playlists
+// and records (KEEP=1 keeps them). Needs AWS_PROFILE=aerobeat credentials. Tokens stay in memory.
+// Screenshots: evidence/my-music/.
+//
+//   npx vite build --config vite.integration.config.js && flock ~/.dsh/projects/aerobeat/.browser.lock node scripts/e2e-my-music.mjs
+import http from "node:http";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const projects = path.resolve(repo, "..");
+const evidence = path.join(repo, "evidence/my-music");
+const work = path.join(repo, ".tmp/e2e-my-music");
+mkdirSync(evidence, { recursive: true }); mkdirSync(work, { recursive: true });
+const B = "https://api.aerobeat-workouts.com";
+const POOL = "us-east-1_5vfqfRKzQ", CID = "5muqonff85cduklpdd0941qftn";
+const KEEP = process.env.KEEP === "1";
+const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://aerobeat-charts-843645575621.s3.amazonaws.com https://aerobeat-charts-843645575621.s3.us-east-1.amazonaws.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const TYPES = /** @type {Record<string, string>} */ ({ ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".glb": "model/gltf-binary", ".task": "application/octet-stream", ".woff2": "font/woff2", ".otf": "font/otf", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".ktx2": "image/ktx2", ".ogg": "audio/ogg", ".mp3": "audio/mpeg" });
+
+/** @type {{name: string, pass: boolean}[]} */
+const results = [];
+const step = (/** @type {string} */ name, /** @type {boolean} */ pass, detail = "") => { results.push({ name, pass }); console.log(`${pass ? "PASS" : "FAIL"} ${name}${detail ? ` :: ${detail}` : ""}`); return pass; };
+class StepFailure extends Error {}
+const must = (/** @type {string} */ name, /** @type {boolean} */ pass, detail = "") => { if (!step(name, pass, detail)) throw new StepFailure(name); };
+
+// ---------- accounts (ops/e2e-music.sh) ----------
+const env = { ...process.env, AWS_PROFILE: process.env.AWS_PROFILE ?? "aerobeat", AWS_REGION: "us-east-1", AWS_PAGER: "" };
+const aws = (/** @type {string[]} */ args) => execFileSync("aws", args, { env, encoding: "utf8" }).trim();
+/** @param {string} token @param {string} p @param {{method?: string, body?: unknown}} [o] */
+async function api(token, p, o = {}) {
+  const r = await fetch(B + p, { method: o.method ?? (o.body ? "POST" : "GET"), headers: { authorization: `Bearer ${token}`, ...(o.body ? { "content-type": "application/json" } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
+  const text = await r.text(); let body = null; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: r.status, body: /** @type {any} */ (body) };
+}
+const flowsBefore = JSON.parse(aws(["cognito-idp", "describe-user-pool-client", "--user-pool-id", POOL, "--client-id", CID, "--query", "UserPoolClient.ExplicitAuthFlows", "--output", "json"]));
+/** e2e-music.sh's client settings, with the given explicit auth flows. @param {string[]} flows */
+function setFlows(flows) {
+  aws(["cognito-idp", "update-user-pool-client", "--user-pool-id", POOL, "--client-id", CID, "--client-name", "aerobeat-game", "--allowed-o-auth-flows", "code", "--allowed-o-auth-flows-user-pool-client", "--allowed-o-auth-scopes", "openid", "email", "profile", "--supported-identity-providers", "COGNITO", "Google",
+    "--callback-urls", "https://aerobeat-workouts.com/auth/callback", "https://www.aerobeat-workouts.com/auth/callback", "http://localhost:5173/auth/callback", "--logout-urls", "https://aerobeat-workouts.com/", "https://www.aerobeat-workouts.com/", "http://localhost:5173/",
+    "--read-attributes", "email", "email_verified", "custom:tier", "--write-attributes", "email", "--explicit-auth-flows", ...flows, "--prevent-user-existence-errors", "ENABLED", "--enable-token-revocation",
+    "--access-token-validity", "60", "--id-token-validity", "60", "--refresh-token-validity", "30", "--token-validity-units", "AccessToken=minutes,IdToken=minutes,RefreshToken=days"]);
+}
+const adminFlow = !flowsBefore.includes("ALLOW_ADMIN_USER_PASSWORD_AUTH");
+if (adminFlow) setFlows([...flowsBefore, "ALLOW_ADMIN_USER_PASSWORD_AUTH"]);
+/** @type {{email: string, password: string, token: string, athleteId: string}[]} */
+const accounts = [];
+/** @param {string} kind */
+async function makeAccount(kind) {
+  const email = `pico-test+mmgame${kind}${Date.now()}@aerobeat-workouts.com`, password = `T${randomBytes(18).toString("base64url")}!9`;
+  aws(["cognito-idp", "admin-create-user", "--user-pool-id", POOL, "--username", email, "--user-attributes", `Name=email,Value=${email}`, "Name=email_verified,Value=true", "--message-action", "SUPPRESS"]);
+  const account = { email, password, token: "", athleteId: "" };
+  accounts.push(account);
+  aws(["cognito-idp", "admin-set-user-password", "--user-pool-id", POOL, "--username", email, "--password", password, "--permanent"]);
+  account.token = aws(["cognito-idp", "admin-initiate-auth", "--user-pool-id", POOL, "--client-id", CID, "--auth-flow", "ADMIN_USER_PASSWORD_AUTH", "--auth-parameters", `USERNAME=${email},PASSWORD=${password}`, "--query", "AuthenticationResult.IdToken", "--output", "text"]);
+  account.athleteId = (await api(account.token, "/v1/me")).body.athleteId;
+  return account;
+}
+async function cleanup() {
+  if (KEEP) { console.log(`KEEP=1: accounts kept: ${accounts.map((a) => a.email).join(", ")}`); return; }
+  for (const a of accounts) {
+    try {
+      if (a.token) {
+        const view = (await api(a.token, "/v1/music")).body;
+        for (const s of view?.songs ?? []) await api(a.token, `/v1/music/${s.sha ?? s.youtubeId}`, { method: "DELETE" });
+        for (const p of view?.playlists ?? []) await api(a.token, `/v1/music/playlists/${p.id}`, { method: "DELETE" });
+      }
+      if (a.athleteId) {
+        const items = JSON.parse(aws(["dynamodb", "query", "--table-name", "aerobeat-social", "--key-condition-expression", "pk = :p", "--expression-attribute-values", JSON.stringify({ ":p": { S: `ath#${a.athleteId}` } }), "--query", "Items[].sk.S", "--output", "json"]));
+        for (const sk of items) aws(["dynamodb", "delete-item", "--table-name", "aerobeat-social", "--key", JSON.stringify({ pk: { S: `ath#${a.athleteId}` }, sk: { S: sk } })]);
+        const keys = JSON.parse(aws(["dynamodb", "scan", "--table-name", "aerobeat-social", "--filter-expression", "athleteId = :a", "--expression-attribute-values", JSON.stringify({ ":a": { S: a.athleteId } }), "--query", "Items[].pk.S", "--output", "json"]));
+        for (const k of keys) aws(["dynamodb", "delete-item", "--table-name", "aerobeat-social", "--key", JSON.stringify({ pk: { S: k }, sk: { S: "key" } })]);
+        const meta = JSON.parse(aws(["dynamodb", "scan", "--table-name", "aerobeat-meta", "--query", `Items[?contains(pk.S,'${a.athleteId}')].pk.S`, "--output", "json"]));
+        for (const k of meta) aws(["dynamodb", "delete-item", "--table-name", "aerobeat-meta", "--key", JSON.stringify({ pk: { S: k } })]);
+      }
+      const sub = aws(["cognito-idp", "admin-get-user", "--user-pool-id", POOL, "--username", a.email, "--query", "UserAttributes[?Name=='sub'].Value|[0]", "--output", "text"]);
+      aws(["cognito-idp", "admin-delete-user", "--user-pool-id", POOL, "--username", a.email]);
+      for (const k of [a.athleteId, `ident#cognito:${sub}`, `email#${a.email.toLowerCase()}`]) if (k) aws(["dynamodb", "delete-item", "--table-name", "aerobeat-athletes", "--key", JSON.stringify({ athleteId: { S: k } })]);
+      console.log(`cleanup: ${a.email} deleted`);
+    } catch (error) { console.log(`cleanup: ${a.email} incomplete: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`); }
+  }
+  // `aws s3 ls` exits 1 for an empty prefix.
+  const left = JSON.parse(aws(["s3api", "list-objects-v2", "--bucket", "aerobeat-charts-843645575621", "--prefix", `library-audio/${accounts[0]?.athleteId ?? "none"}/`, "--query", "length(Contents || `[]`)", "--output", "json"]));
+  step("cleanup: the paid athlete's library files are deleted", left === 0, `${left} left`);
+}
+
+// ---------- page ----------
+const root = path.join(repo, "dist-integration");
+if (!existsSync(path.join(root, "integration.html"))) { console.log("FAIL setup :: build first: npx vite build --config vite.integration.config.js"); process.exit(1); }
+const server = http.createServer(async (req, res) => {
+  const { pathname } = new URL(req.url ?? "/", "http://local");
+  const rel = decodeURIComponent(pathname.replace(/^\/review\/integration\//u, ""));
+  const file = path.normalize(path.join(root, rel === "" ? "integration.html" : rel));
+  if (!pathname.startsWith("/review/integration/") || !file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+  try { const body = await readFile(file); res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "content-security-policy": CSP, "cache-control": "no-cache" }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((resolve) => server.listen(5173, "localhost", () => resolve(undefined)));
+const base = "http://localhost:5173/review/integration/";
+// Fake webcam: the recorded athlete (e2e-integration.mjs), so Play can calibrate.
+const y4m = path.join(repo, ".tmp/integration-e2e/cache/person-shifted.y4m");
+const fixture = path.join(projects, "aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4");
+if (!existsSync(y4m) && existsSync(fixture)) { mkdirSync(path.dirname(y4m), { recursive: true }); execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", fixture, "-vf", "scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black", "-pix_fmt", "yuv420p", y4m]); }
+const browser = await chromium.launch({ headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...(existsSync(y4m) ? [`--use-file-for-fake-video-capture=${y4m}`] : [])] });
+
+/** @param {string} label */
+async function open(label) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+  await context.grantPermissions(["camera", "microphone"], { origin: "http://localhost:5173" });
+  await context.addInitScript(() => { const w = /** @type {any} */ (window); w.__notes = []; addEventListener("DOMContentLoaded", () => { const n = document.getElementById("note"); if (n) new MutationObserver(() => { if (n.textContent) w.__notes.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }); });
+  const page = await context.newPage();
+  /** @type {string[]} */
+  const errors = [];
+  /** @type {{method: string, url: string, status: number, auth: boolean, location?: string, failure?: string}[]} */
+  const net = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 240)}`); });
+  page.on("response", (r) => { const u = new URL(r.url()); if ((u.host === "api.aerobeat-workouts.com" || u.host.includes("amazonaws.com")) && r.request().method() !== "OPTIONS") net.push({ method: r.request().method(), url: `${u.host}${u.pathname}${u.search && u.host.includes("amazonaws") ? "?…" : u.search}`, status: r.status(), auth: Boolean(r.request().headers().authorization), ...(r.headers().location ? { location: "(presigned)" } : {}) }); });
+  page.on("requestfailed", (r) => { const u = new URL(r.url()); if (u.host.includes("aerobeat") || u.host.includes("amazonaws")) net.push({ method: r.method(), url: `${u.host}${u.pathname}`, status: -1, auth: Boolean(r.headers().authorization), failure: r.failure()?.errorText ?? "" }); });
+  await page.route("https://api.aerobeat-workouts.com/v1/activity", (route) => route.request().method() === "POST" ? route.fulfill({ status: 201, headers: { "access-control-allow-origin": "http://localhost:5173", "content-type": "application/json" }, body: '{"id":"intercepted"}' }) : route.continue());
+  const response = await page.goto(base, { waitUntil: "load", timeout: 90000 });
+  await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__integration?.menu), null, { timeout: 90000 });
+  await page.evaluate(() => (/** @type {any} */ (window)).__integration.contentShown);
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector("aero-game")); return Boolean(g.graph && g.lifecycle === "connected"); }, null, { timeout: 90000 });
+  const J = { label, context, page, errors, net, ok: response?.ok() === true };
+  return J;
+}
+/** @typedef {Awaited<ReturnType<typeof open>>} Journey */
+const until = (/** @type {Journey} */ J, /** @type {any} */ fn, /** @type {any} */ arg, timeout = 15000) => J.page.waitForFunction(fn, arg, { timeout, polling: 200 }).then(() => true, () => false);
+const screen = (/** @type {Journey} */ J) => J.page.evaluate(() => { const m = (/** @type {any} */ (window)).__integration.menu; return { id: m.screen.id, moving: m.moving }; });
+const waitScreen = (/** @type {Journey} */ J, /** @type {string} */ id, timeout = 15000) => until(J, (/** @type {string} */ i) => { const m = (/** @type {any} */ (window)).__integration.menu; return m && !m.destroyed && m.screen.id === i && !m.moving; }, id, timeout);
+async function settle(/** @type {Journey} */ J, ms = 500) {
+  await until(J, () => { const m = (/** @type {any} */ (window)).__integration.menu; if (!m || m.destroyed) return false; const on = m.hands.targetsOnScreen(); return !m.moving && m.targets.filter((/** @type {any} */ o) => o.visible).every((/** @type {any} */ o) => on[o.name]); }, null, 20000);
+  await J.page.waitForTimeout(ms);
+}
+/** Click a menu target's centre with the mouse, then rest the mouse clear of targets. */
+async function press(/** @type {Journey} */ J, /** @type {string} */ name) {
+  await settle(J, 250);
+  const r = (await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()))[name];
+  if (!r) throw new StepFailure(`${J.label}: target ${name} not on screen (${JSON.stringify(await screen(J))})`);
+  await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  await J.page.mouse.move(1250, 30, { steps: 2 });
+}
+async function shot(/** @type {Journey} */ J, /** @type {string} */ name) {
+  let buf = Buffer.alloc(0);
+  for (let i = 0; i < 30; i++) { buf = await J.page.screenshot(); if (buf.length > 30000) break; await J.page.waitForTimeout(100); }
+  writeFileSync(path.join(evidence, `${name}.png`), buf);
+  console.log(`  screenshot evidence/my-music/${name}.png`);
+}
+const notes = (/** @type {Journey} */ J) => J.page.evaluate(() => (/** @type {any} */ (window)).__notes.slice(-6));
+const gameState = (/** @type {Journey} */ J) => J.page.evaluate(() => {
+  const g = /** @type {any} */ (document.querySelector("aero-game")), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
+  return { body: document.body.classList.contains("playing"), mode: x.state.mode, run: x.state.run && { map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, score: s?.scorePartitions?.at?.(-1) ?? null, error: g.lastError?.message ?? null };
+});
+/** Wait for the run's song to import and its Play session to start (calibrating or playing). */
+const waitRun = (/** @type {Journey} */ J, timeout = 300000) => until(J, () => { const g = /** @type {any} */ (document.querySelector("aero-game")), s = g.graph?.gameplay.getSnapshot().session; return document.body.classList.contains("playing") && s?.purpose === "play" && !["idle", "stopped", "completed"].includes(s?.state); }, null, timeout);
+const placeItems = (/** @type {Journey} */ J, /** @type {string} */ id) => J.page.evaluate((i) => (/** @type {any} */ (window)).__integration.myMusic.places()[i]?.items ?? null, id);
+/** Click a place item by its title (the menu bubble with that index). */
+async function pressTitle(/** @type {Journey} */ J, /** @type {string} */ placeId, /** @type {string} */ title) {
+  const items = placeId === "library" ? await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items) : await placeItems(J, placeId);
+  const index = (items ?? []).findIndex((/** @type {any} */ it) => it.title === title);
+  if (index < 0) throw new StepFailure(`${J.label}: no "${title}" on ${placeId}: ${JSON.stringify(items)}`);
+  await press(J, `bubble-${index + 1}`);
+}
+/** Back to the menu from a run (Menu button), the results screen shows. */
+async function stopRun(/** @type {Journey} */ J) {
+  await J.page.locator("#back-to-menu").click();
+  await until(J, () => (/** @type {any} */ (window)).__integration.state.mode === "menu", null, 20000);
+  await waitScreen(J, "results", 20000);
+}
+
+// ---------- the journey ----------
+let paid = /** @type {Awaited<ReturnType<typeof makeAccount>> | null} */ (null), free = /** @type {Awaited<ReturnType<typeof makeAccount>> | null} */ (null);
+try {
+  console.log("--- accounts ---");
+  paid = await makeAccount("paid"); free = await makeAccount("free");
+  const adm = aws(["secretsmanager", "get-secret-value", "--secret-id", "aerobeat-admin-token", "--query", "SecretString", "--output", "text"]);
+  const tier = await api(adm, `/v1/admin/athletes/${encodeURIComponent(paid.email)}/tier`, { body: { tier: "paid", reason: "my music game e2e" } });
+  for (const a of [paid, free]) await api(a.token, "/v1/me/age", { method: "PUT", body: { month: 4, year: 1990 } });
+  await api(paid.token, "/v1/friends/me", { method: "PUT", body: { handle: "e2e_mmgame" } });
+  await api(free.token, "/v1/friends/me", { method: "PUT", body: { handle: "e2e_mmfree" } });
+  const code = (await api(free.token, "/v1/friends/me")).body.code;
+  await api(paid.token, "/v1/friends/requests", { body: { code } });
+  const accepted = await api(free.token, `/v1/friends/requests/${paid.athleteId}/accept`, { method: "POST" });
+  const limits = (await api(paid.token, "/v1/music")).body;
+  must("setup: a paid athlete and a free friend (throwaway accounts)", tier.status === 200 && accepted.status === 200 && limits.tier === "paid", JSON.stringify({ tier: tier.status, accepted: accepted.status, music: { tier: limits.tier, limits: limits.limits } }));
+  must("setup: the paid library takes songs (limits.maxSongs > 0)", Number(limits.limits?.maxSongs) > 0, JSON.stringify(limits.limits));
+
+  // A beat file made here (we own it); a random tone makes its hash new, so its maps are generated.
+  const beat = path.join(work, "beat.mp3"), tone = 300 + Math.floor(Math.random() * 400);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `aevalsrc='0.7*sin(2*PI*55*t)*exp(-25*mod(t,0.5))+0.25*sin(2*PI*${tone}*t)*exp(-8*mod(t+0.25,0.5))+0.15*sin(2*PI*660*t)*exp(-6*mod(t,1))':d=90:s=44100`, "-c:a", "libmp3lame", "-q:a", "4", beat]);
+  const title = `E2E Game Beat ${tone}`;
+
+  console.log("--- paid: Library → My Music → Add song → play ---");
+  const P = await open("paid");
+  must("paid 1 open the built page", P.ok);
+  const t = await P.page.evaluate((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), paid.token);
+  must("paid 2 signed in as paid", t === "paid", String(t));
+  await press(P, "library");
+  must("paid 3 Library opens with My Music", await waitScreen(P, "library"), JSON.stringify(await P.page.evaluate(() => (/** @type {any} */ (window)).__integration.libraryPlace().items.map((/** @type {any} */ i) => i.title))));
+  await pressTitle(P, "library", "My Music");
+  must("paid 4 My Music opens (Songs, My playlists, Shared with me, Add song)", await waitScreen(P, "my-music") && JSON.stringify((await placeItems(P, "my-music")).map((/** @type {any} */ i) => i.title)) === JSON.stringify(["Songs", "My playlists", "Shared with me", "Add song"]), JSON.stringify(await placeItems(P, "my-music")));
+  await settle(P, 800); await shot(P, "01-my-music-paid");
+  await pressTitle(P, "my-music", "Add song");
+  must("paid 5 Add song opens the overlay", await P.page.locator(".mm-overlay:not([hidden]) [data-mm=file]").isVisible());
+  await P.page.locator("[data-mm=file]").setInputFiles(beat);
+  await P.page.locator("[data-mm=title]").fill(title);
+  await P.page.locator("[data-mm=artist]").fill("AeroBeat E2E");
+  const disabledBefore = await P.page.locator("[data-mm=submit]").isDisabled();
+  await P.page.locator("[data-mm=rights]").check();
+  const enabledAfter = await P.page.locator("[data-mm=submit]").isEnabled();
+  must("paid 6 Add stays disabled until \"I have the rights to upload this\" is ticked", disabledBefore && enabledAfter);
+  await shot(P, "02-add-song-overlay");
+  const t0 = Date.now();
+  await P.page.locator("[data-mm=submit]").click();
+  const uploaded = await until(P, () => /Making your maps|^Ready|Could not/u.test(document.querySelector("[data-mm=progress]")?.textContent ?? ""), null, 120000);
+  await P.page.waitForResponse((r) => r.url().endsWith("/complete"), { timeout: 60000 }).catch(() => null);
+  const put = P.net.find((r) => r.method === "PUT" && r.url.includes("amazonaws.com"));
+  must("paid 7 the file uploads: POST /v1/music/uploads, PUT to S3 (no token), complete", uploaded && put?.status === 200 && !put.auth && P.net.some((r) => r.url.endsWith("/complete") && r.status === 200), JSON.stringify({ progress: await P.page.locator("[data-mm=progress]").textContent(), net: P.net.filter((r) => r.url.includes("music") || r.url.includes("amazonaws")) }));
+  await shot(P, "03-add-song-making-maps");
+  const ready = await until(P, () => /^Ready|Could not/u.test(document.querySelector("[data-mm=progress]")?.textContent ?? ""), null, 25 * 60000);
+  const progressText = await P.page.locator("[data-mm=progress]").textContent();
+  must(`paid 8 the maps are made and the overlay says ready (${((Date.now() - t0) / 1000).toFixed(0)} s)`, ready && /^Ready/u.test(progressText ?? ""), String(progressText));
+  await shot(P, "04-add-song-ready");
+  await P.page.locator("[data-mm=cancel]").click();
+  await P.page.waitForFunction(() => (/** @type {any} */ (window)).__integration.myMusic.places()["my-music"].items[0].sub !== "No songs yet", null, { timeout: 20000 }).catch(() => {});
+  await settle(P, 600);
+  await shot(P, "05-my-music-with-song");
+  await pressTitle(P, "my-music", "Songs");
+  const started = await waitRun(P);
+  const g1 = await gameState(P);
+  const audio = P.net.filter((r) => r.url.includes("/v1/maps/upload/") || (r.url.includes("amazonaws.com") && r.method === "GET"));
+  must("paid 9 Songs plays the uploaded song in the game (package + audio from the API, imported, session started)", started && g1.run?.song === title && Boolean(g1.run?.map.startsWith("upload:")), JSON.stringify({ g1, audio, notes: await notes(P) }));
+  await P.page.waitForTimeout(4000);
+  const g2 = await gameState(P);
+  await shot(P, "06-gameplay-uploaded-song");
+  step("paid 9a gameplay state after 4 s", ["calibrating", "playing", "countdown"].includes(String(g2.state)), JSON.stringify(g2));
+  await stopRun(P);
+
+  console.log("--- paid: New playlist → Share with the free friend ---");
+  await press(P, "back"); await waitScreen(P, "home");
+  await press(P, "library"); await waitScreen(P, "library");
+  await pressTitle(P, "library", "My Music"); await waitScreen(P, "my-music");
+  await pressTitle(P, "my-music", "My playlists");
+  must("paid 10 My playlists opens", await waitScreen(P, "mm-playlists"), JSON.stringify(await placeItems(P, "mm-playlists")));
+  await pressTitle(P, "mm-playlists", "New playlist");
+  await P.page.locator("[data-mm=playlist-title]").fill("E2E Game Mix");
+  must("paid 11 New playlist lists my ready song, checked", (await P.page.locator("[data-mm=song]").count()) === 1 && await P.page.locator("[data-mm=song]").isChecked());
+  await P.page.locator("[data-mm=submit]").click();
+  must("paid 12 the playlist is created and opens", await waitScreen(P, "mm-playlist", 20000), JSON.stringify(await placeItems(P, "mm-playlist")));
+  await pressTitle(P, "mm-playlist", "Share");
+  await P.page.locator("[data-mm=friend]").first().waitFor({ timeout: 15000 });
+  const friendRows = await P.page.locator(".mm-list .mm-check").allTextContents();
+  must("paid 13 Share lists the friend from GET /v1/friends", friendRows.some((x) => x.startsWith("e2e_mmfree")), JSON.stringify(friendRows));
+  await P.page.locator("[data-mm=friend]").first().check();
+  await P.page.locator("[data-mm=submit]").click();
+  const shared = await until(P, () => /Shared with 1 friend/u.test(document.querySelector("[data-mm=progress]")?.textContent ?? ""), null, 20000);
+  await shot(P, "07-share-playlist");
+  must("paid 14 shared with the free friend (PUT …/shares 200)", shared && P.net.some((r) => r.method === "PUT" && r.url.endsWith("/shares") && r.status === 200), JSON.stringify(P.net.filter((r) => r.url.includes("playlists"))));
+  await P.page.locator("[data-mm=cancel]").click();
+  step("paid 15 no page errors", P.errors.length === 0, P.errors.slice(0, 4).join(" | "));
+  await P.context.close();
+
+  console.log("--- free: Library → My Music → Shared with me → play ---");
+  const F = await open("free");
+  const ft = await F.page.evaluate((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), free.token);
+  must("free 1 signed in as free", ft === "free", String(ft));
+  await press(F, "library"); await waitScreen(F, "library");
+  await pressTitle(F, "library", "My Music");
+  const fItems = await placeItems(F, "my-music");
+  must("free 2 My Music: Shared with me open, Songs / My playlists / Add song locked (Premium)", await waitScreen(F, "my-music") && fItems.filter((/** @type {any} */ i) => i.locked).map((/** @type {any} */ i) => i.title).join() === "Songs,My playlists,Add song" && fItems[2].title === "Shared with me" && !fItems[2].locked, JSON.stringify(fItems));
+  await settle(F, 800); await shot(F, "08-my-music-free");
+  await pressTitle(F, "my-music", "Shared with me");
+  const sItems = await placeItems(F, "mm-shared");
+  must("free 3 Shared with me shows the friend's playlist", await waitScreen(F, "mm-shared") && sItems[0]?.title === "E2E Game Mix" && /e2e_mmgame/u.test(sItems[0]?.sub ?? ""), JSON.stringify(sItems));
+  await settle(F, 800); await shot(F, "09-shared-with-me-free");
+  await pressTitle(F, "mm-shared", "E2E Game Mix");
+  const fStarted = await waitRun(F);
+  const f1 = await gameState(F);
+  must("free 4 the shared playlist plays the friend's uploaded song (owner's copy)", fStarted && Boolean(f1.run?.map.startsWith("upload:")) && f1.run?.playlist === "E2E Game Mix", JSON.stringify({ f1, net: F.net.filter((r) => r.url.includes("/v1/maps/upload/") || r.url.includes("amazonaws")), notes: await notes(F) }));
+  await F.page.waitForTimeout(4000);
+  await shot(F, "10-gameplay-shared-free");
+  step("free 4a no pick spent (no POST /v1/picks for an upload song)", !F.net.some((r) => r.method === "POST" && r.url.endsWith("/v1/picks")), JSON.stringify(F.net.filter((r) => r.url.endsWith("/v1/picks"))));
+  await stopRun(F);
+  step("free 5 no page errors", F.errors.length === 0, F.errors.slice(0, 4).join(" | "));
+  await F.context.close();
+} catch (error) { if (!(error instanceof StepFailure)) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") : String(error)); }
+finally {
+  await browser.close(); server.close();
+  await cleanup();
+  if (adminFlow) setFlows(flowsBefore);
+  rmSync(work, { recursive: true, force: true });
+}
+const failed = results.filter((r) => !r.pass);
+console.log(`ORACLE my-music ${failed.length ? "FAIL" : "PASS"} (${results.length - failed.length}/${results.length}${failed.length ? `; failed: ${failed.map((r) => r.name).join(", ")}` : ""})`);
+process.exit(failed.length ? 1 : 0);
