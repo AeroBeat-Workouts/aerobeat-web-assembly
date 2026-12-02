@@ -87,9 +87,10 @@ mkdirSync(outDir, { recursive: true });
 for (const d of ['candidates', 'accepted']) mkdirSync(path.join(goldensDir, d), { recursive: true });
 
 // The public /review/ header (read from the live site 2026-11-30 after the BeatSaver fix; see e2e-vr-visual-test.mjs),
-// plus the Cognito token endpoint in connect-src for sign-in (requested of the bsgen Lead 2026-12-01;
-// the auth journey's step 7 checks the target's real header).
-const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+// plus the Cognito token endpoint (sign-in) and the charts bucket (Capture Data uploads) in connect-src,
+// as published in policy aerobeat-site-review-v5 (2026-12-01); the auth journey's step 7 checks the
+// target's real header.
+const FIXED_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://eu.cdn.beatsaver.com https://na.cdn.beatsaver.com; font-src 'self'; connect-src 'self' blob: data: https://api.beatsaver.com https://r2cdn.beatsaver.com https://cfcdn.beatsaver.com https://api.aerobeat-workouts.com https://aerobeat-workouts.auth.us-east-1.amazoncognito.com https://aerobeat-charts-843645575621.s3.amazonaws.com https://aerobeat-charts-843645575621.s3.us-east-1.amazonaws.com https://cdn.jsdelivr.net https://storage.googleapis.com; media-src 'self' blob: https://cfcdn.beatsaver.com https://r2cdn.beatsaver.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
 // ---------- reporting ----------
 const results = [];
@@ -737,7 +738,9 @@ async function auth(J) {
     must(`${J.j} 13a Privacy shows "Share my play data" (= !captureSettings.optedOut) and "Show my country"`, place[0]?.title === 'Share my play data' && place[0].on === before.share && place[1]?.title === 'Show my country' && place[1].on === (before.me?.prefs?.regionOptOut !== true), JSON.stringify({ place, before: { share: before.share, capture: before.me?.capture, prefs: before.me?.prefs } }));
     // PUT /v1/me/prefs needs the API's CORS to allow PUT (2026-12-01 it allows DELETE,GET,OPTIONS,POST
     // only: bsgen Lead asked). Until then the toggles must fail visibly (a note), not silently.
-    const putAllowed = await J.ev(async () => { try { const r = await fetch('https://api.aerobeat-workouts.com/v1/me/prefs', { method: 'OPTIONS' }); return /PUT/u.test(r.headers.get('access-control-allow-methods') ?? ''); } catch { return false; } });
+    // A real CORS preflight (from Node: a page fetch with method OPTIONS is not a preflight).
+    const putAllowed = await fetch('https://api.aerobeat-workouts.com/v1/me/prefs', { method: 'OPTIONS', headers: { origin: new URL(url).origin, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'authorization,content-type' } })
+      .then((r) => /PUT/u.test(r.headers.get('access-control-allow-methods') ?? '') && Boolean(r.headers.get('access-control-allow-origin')), () => false);
     if (!putAllowed) {
       await J.ev(() => { (/** @type {any} */ (window)).__notes = []; });
       await press(J, 'bubble-1');
@@ -752,10 +755,13 @@ async function auth(J) {
     // Share my play data: flip and back (real API).
     await press(J, 'bubble-1');
     const flipped = await until(J.page, (b) => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut !== b, before.share, 15000);
-    const mid = await meOf();
+    // The local opt-out flips before the PUT returns: wait for the account (/v1/me) to follow.
+    let mid = await meOf();
+    for (let i = 0; i < 20 && mid?.capture !== !before.share; i++) { await J.sleep(500); mid = await meOf(); }
     must(`${J.j} 14 "Share my play data" flips Capture Data (PUT /v1/me/prefs captureOptOut; /v1/me capture follows)`, flipped && mid?.capture === !before.share && prefsCalls.some((c) => c?.includes('captureOptOut')), JSON.stringify({ capture: mid?.capture, prefs: mid?.prefs, puts: prefsCalls }));
     await press(J, 'bubble-1');
     await until(J.page, (b) => !(/** @type {any} */ (window)).__integration.game.captureSettings.optedOut === b, before.share, 15000);
+    for (let i = 0; i < 20 && (await meOf())?.capture !== before.me?.capture; i++) await J.sleep(500);
     // Show my country: flip and back.
     await press(J, 'bubble-2');
     const regionSet = await until(J.page, (was) => (/** @type {any} */ (window)).__integration.state.prefs.regionOptOut === !was, before.me?.prefs?.regionOptOut === true, 15000);
@@ -763,7 +769,8 @@ async function auth(J) {
     must(`${J.j} 15 "Show my country" sets regionOptOut on the account (PUT /v1/me/prefs)`, regionSet && (mid2?.prefs?.regionOptOut === true) === !(before.me?.prefs?.regionOptOut === true) && prefsCalls.some((c) => c?.includes('regionOptOut')), JSON.stringify({ prefs: mid2?.prefs, puts: prefsCalls }));
     await press(J, 'bubble-2');
     await until(J.page, (was) => (/** @type {any} */ (window)).__integration.state.prefs.regionOptOut === was, before.me?.prefs?.regionOptOut === true, 15000);
-    const after = await meOf();
+    let after = await meOf();
+    for (let i = 0; i < 20 && (after?.prefs?.regionOptOut === true) !== (before.me?.prefs?.regionOptOut === true); i++) { await J.sleep(500); after = await meOf(); }
     step(`${J.j} 15a both settings are back as they were`, after?.capture === before.me?.capture && (after?.prefs?.regionOptOut === true) === (before.me?.prefs?.regionOptOut === true), JSON.stringify({ before: { capture: before.me?.capture, prefs: before.me?.prefs }, after: { capture: after?.capture, prefs: after?.prefs } }));
     await press(J, 'back'); await waitScreen(J, 'home');
     }

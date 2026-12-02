@@ -203,4 +203,5 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - The merge takes main's pins: contracts `9dc36c1` (which contains `c0c5d75`), renderer `c0a94f3`, gameplay `8b371ab`, ui `efa45a6` and content-authoring `d56c0a0`. We keep our pins for the themes, web-api and cognito. Lock version is 0.1.0.
   - After sign-in the page calls `game.setCaptureAccount`; after sign-out it calls `setCaptureAccount(null)`.
   - Settings → Privacy, for signed-in athletes only, has two toggles: "Share my play data" (`captureSettings`) and "Show my country" (`PUT /v1/me/prefs {regionOptOut}`).
-  - Blocker (bsgen): the API's CORS does not allow PUT on `/v1/me/prefs`, so both toggles fail from the browser and show a note. Auth E2E: 19/20; the one failure is this known blocker.
+  - The bsgen Lead fixed both blockers on 2026-12-01. The API's CORS now allows PUT. The review CSP v5 adds Cognito and the charts S3 bucket.
+  - Auth E2E: 22/22 against the real API with dev3. Capture opt-out and region opt-out both flip, `/v1/me` follows, and both are restored.
