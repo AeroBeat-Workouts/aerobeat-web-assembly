@@ -302,10 +302,10 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 522122,
-      "totalBytes": 522122,
+      "coreBytes": 563946,
+      "totalBytes": 563946,
       "gpuTextureBytes": 58915372,
-      "triangles": 49964,
+      "triangles": 82866,
       "drawCalls": 24,
       "frameMsQuest2": 0.9,
       "heroAssets": []
@@ -337,18 +337,18 @@
       "tier": "core"
     },
     {
-      "url": "assets/preview.webp",
-      "bytes": 17506,
-      "sha256": "633d92f85b931df39678c8727ff962e8a42765d0ebae3073b4b3f91bad7b2885",
+      "url": "assets/preview.jpg",
+      "bytes": 59330,
+      "sha256": "47e1db3aea07d834be8bf25481dee059249dddb3a068abac35fbe293925a1c07",
       "tier": "core"
     }
   ],
   "preview": {
-    "url": "assets/preview.webp",
+    "url": "assets/preview.jpg",
     "width": 640,
     "height": 360,
-    "bytes": 17506,
-    "sha256": "633d92f85b931df39678c8727ff962e8a42765d0ebae3073b4b3f91bad7b2885"
+    "bytes": 59330,
+    "sha256": "47e1db3aea07d834be8bf25481dee059249dddb3a068abac35fbe293925a1c07"
   },
   "provenance": {
     "models": [
