@@ -101,14 +101,18 @@ const stripDots = (s) => s.replace(ELLIPSIS, '').trimEnd();
  * drawn lines must carry the rest of that string (word wrap) until it is complete or a line ends in an
  * ellipsis. If the lines run out or stop matching first, characters were dropped. Returns [{text, from}]:
  * the last drawn line of the cut string and the longest measured string it was cut from.
+ * A drawn line the theme measured exactly as itself is its own label, not a cut, against a longer string that
+ * continues mid-word after it ("Play" beside a measured "Playlist Titles…"), unless the theme also measured the
+ * line plus that string's next character: the trail a character-by-character trim leaves.
  */
 export function droppedWithoutEllipsis(drawn, measured) {
   const out = [], seen = new Set();
-  const full = [...new Set(measured.map(stripDots))];
+  const full = [...new Set(measured.map(stripDots))], exact = new Set(measured);
+  const ownLabel = (t, m) => exact.has(t) && /[\p{L}\p{N}]/u.test(m[t.length]) && !exact.has(t + m[t.length]);
   drawn.forEach((raw, i) => {
     const t = raw.trim();
     if (!t || ELLIPSIS.test(t)) return;
-    const longer = full.filter((m) => m.length > t.length && m.startsWith(t));
+    const longer = full.filter((m) => m.length > t.length && m.startsWith(t) && !ownLabel(t, m));
     if (!longer.length) return;
     let last = t;
     const continues = (m) => {
