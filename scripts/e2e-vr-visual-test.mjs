@@ -11,6 +11,8 @@
 //           scores a hit (score, haptics); 5 Exit VR restores the flat view.
 //   play    3 Flow, "Play in VR" from the menu: camera-free Play (audio-only lease, no camera/CV),
 //           waits for a controller T-pose; 4 T-pose -> countdown -> playing with the in-world HUD;
+//           4d (m5ix.22) the track ramps onto the theme floor's north edge (1.0 m ahead, floor top, 1.2 m wide);
+//           4e theme-kit note colours (frutiger-aero), no song colour; golden vr-play-track-floor (headset pitched down);
 //           5 hit a real note (XR score partition, haptics); 6 B pauses / A resumes;
 //           7 Exit VR pauses the run.
 //   hands   3 Boxing when the imported map has a Boxing variant (else Flow), Test, Enter VR, switch
@@ -33,7 +35,8 @@
 //           (exactly one requestSession, the menu's Enter VR, and no session "end" until the user exits);
 //           5 in-world "Loading song" while the playlist's first BeatSaver map imports (real network),
 //           then the T-pose prompt; 6 T-pose -> countdown -> playing, notes approach from the front over
-//           the water with the lane between them and the water (shadows on); 7 an aimed swing scores in
+//           the water with the lane between them and the water (shadows on); 6d (m5ix.22) frutiger-aqua kit colours
+//           and the track ramps onto the aqua floor's north edge (golden handoff-track-floor); 7 an aimed swing scores in
 //           the XR partition; 8 Exit VR ends that one session: the run pauses, the game goes back to its
 //           own canvas and the menu is back (home screen, flat view).
 //   capture (Bead m5ix.17) 3 Boxing when the map has it (else Flow), Play in VR; 4 T-pose -> playing; 5 punches /
@@ -177,6 +180,7 @@ const STATES = {
   'vr-after-hit': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Right after the first scored controller hit, both sabers held in front again (score registered; the sliced note has passed)' },
   'flat-after-exit': { compare: 'loose', masks: FLAT_MASKS, what: 'After Exit VR: flat camera and canvas restored, Enter VR button back' },
   'vr-play-tpose-prompt': { compare: 'loose', masks: LANE, what: 'Play in VR: calibrating, in-world HUD "Get ready / Hold a T-pose", controllers at the sides' },
+  'vr-play-track-floor': { compare: 'loose', masks: [{ x: 0, y: 0, w: 1280, h: 300, why: 'upper view: notes approach along the track at song-dependent times' }], what: 'Play in VR, headset pitched down: the track runs past the hit plane and ramps onto the frutiger-aero floor north edge; theme note colours' },
   'vr-play-countdown': { compare: 'loose', masks: LANE, optional: true, what: 'Play in VR: T-pose held, in-world countdown numeral (only captured when the run is still counting down)' },
   'vr-play-playing-hud': { compare: 'loose', masks: [...LANE, ...NEAR_SIDES], what: 'Play in VR: playing, in-world Score / Combo HUD, both sabers held in front' },
   'vr-play-paused': { compare: 'loose', masks: LANE, what: 'Play in VR: B pressed, in-world Paused HUD with score and "A / X: resume"' },
@@ -187,6 +191,7 @@ const STATES = {
   'handoff-menu-vr': { compare: 'loose', masks: [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water/ground ripples' }, { x: 0, y: 170, w: 260, h: 120, why: 'drifting cloud' }, { x: 1080, y: 170, w: 200, h: 120, why: 'drifting cloud' }], build: HANDOFF_BUILD, what: 'VR menu handoff page: frutiger-aqua menu in VR (emulated Quest 3 left eye), playlist of the day preview open, controller ray on Play (before the trigger)' },
   'handoff-loading': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene and one session: menu targets sunk away, the aqua sea and sky kept, gameplay lane under the athlete, in-world "Loading song" panel with the first map name while it imports from BeatSaver' },
   'handoff-tpose': { compare: 'loose', masks: AQUA_WORLD, build: HANDOFF_BUILD, what: 'VR menu handoff, one scene: first map imported, camera-free Play calibrating in the aqua world, in-world "Hold a T-pose" prompt, controllers at the sides' },
+  'handoff-track-floor': { compare: 'loose', masks: [{ x: 0, y: 0, w: 1280, h: 300, why: 'upper view: notes approach along the track at song-dependent times' }, { x: 0, y: 300, w: 380, h: 420, why: 'animated aqua sea left of the track and floor' }, { x: 900, y: 300, w: 380, h: 420, why: 'animated aqua sea right of the track and floor' }], build: HANDOFF_BUILD, what: 'VR menu handoff, playing, headset pitched down: the track ramps onto the frutiger-aqua floor north edge under the athlete; aqua note colours' },
   'handoff-playing': { compare: 'loose', masks: [{ x: 420, y: 220, w: 500, h: 500, why: 'track corridor and HUD panel: notes freeze at song-dependent positions; the score text varies by hit' }, { x: 1180, y: 360, w: 100, h: 200, why: 'right edge: a passing note' }, ...NEAR_SIDES], build: HANDOFF_BUILD, what: 'VR menu handoff: playing the menu playlist\'s first map after a scored controller hit, in-world Score / Combo HUD, both sabers held in front' }
 };
 
@@ -573,6 +578,43 @@ async function hitRealNote({ game, sleep }) {
 }
 const partitionLabel = (p) => ({ partition: `${p.partitionId.split('|').slice(0, 4).join('|')}…${p.partitionId.split('|').pop()}`, score: p.score, combo: p.combo });
 
+/**
+ * VR track join (m5ix.22): the theme kit's colours and floor as the renderer holds them, the rendered ramp (scene model
+ * object kind 'track_ramp', entity 'track-join-ramp') and its bottom edge mapped back to reference metres through the
+ * XR rig entity (hosted: the host's athlete rig): presentation -> worldRoot world -> inverse rig world. Distances are
+ * measured from the calibrated body centre along the facing direction.
+ */
+const trackJoinState = (game) => game.evaluate((g) => {
+  const r = g.graph.renderer, pc = r.playcanvas, c = g.xrPresentation.calibration, d = r.describe(), join = d.xr.trackJoin, objects = r.lastModel?.objects ?? [];
+  const ramp = objects.find((o) => o.kind === 'track_ramp')?.ramp ?? null, track = objects.find((o) => o.kind === 'track') ?? null, entity = r.worldRoot.findByName('track-join-ramp');
+  const toRef = r.xr.rig.getWorldTransform().clone().invert(), root = r.worldRoot.getWorldTransform(), worldY = ramp ? +root.transformPoint(new pc.Vec3(0, ramp.bottomY, ramp.edgeZ), new pc.Vec3()).y.toFixed(3) : null;
+  const ref = (x, y, z) => toRef.transformPoint(root.transformPoint(new pc.Vec3(x, y, z), new pc.Vec3()), new pc.Vec3());
+  const s = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), round = (v) => +v.toFixed(3);
+  const body = (p) => { const dx = p.x - c.bodyCentreM.x, dz = p.z - c.bodyCentreM.z; return { aheadM: round(-dx * s - dz * co), rightM: round(dx * co - dz * s), heightM: round(p.y) }; };
+  const bottom = ramp ? body(ref(0, ramp.bottomY, ramp.edgeZ)) : null, a = ramp ? ref(-ramp.bottomWidth / 2, ramp.bottomY, ramp.edgeZ) : null, b = ramp ? ref(ramp.bottomWidth / 2, ramp.bottomY, ramp.edgeZ) : null;
+  return {
+    themeKitId: g.themeKitId, gameplayTheme: d.gameplayTheme, floor: d.xr.floor, join: join && Object.fromEntries(Object.entries(join).map(([k, v]) => [k, round(v)])),
+    ramp: ramp && Object.fromEntries(Object.entries(ramp).map(([k, v]) => [k, round(v)])), trackNearZ: track ? round(track.position.z + 36) : null,
+    rampEntity: { exists: Boolean(entity), enabled: Boolean(entity?.enabled), owned: entity === r.trackRamp?.entity },
+    bottom, bottomWorldY: worldY, joinWidthM: a && b ? round(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)) : null,
+    // Song colours never reach gameplay: every hand-coloured (left/right) object carries its theme hand colour (or the miss
+    // grey); neutral objects (guidance bands) keep the renderer's fixed receptor colour.
+    songColoured: objects.filter((o) => (o.role === 'left' || o.role === 'right') && o.appearanceColor !== null && o.appearanceColor !== undefined && !(o.state === 'miss' && o.appearanceColor === '#2a3038') && o.appearanceColor.toUpperCase() !== String(o.role === 'left' ? d.gameplayTheme?.noteColors.left : o.role === 'right' ? d.gameplayTheme?.noteColors.right : null).toUpperCase()).map((o) => `${o.kind}:${o.role}:${o.appearanceColor}`).slice(0, 6),
+    coloured: objects.filter((o) => (o.role === 'left' || o.role === 'right') && o.appearanceColor).length
+  };
+});
+const sameTheme = (t, want) => [t?.noteColors?.left, t?.noteColors?.right, t?.playfieldColor].map((v) => String(v).toUpperCase()).join() === [want.left, want.right, want.playfield].join();
+
+/** Pitch the emulated headset down by `deg` (about its own X axis) so the floor at the feet and the track's north join are in view; returns a restore function. */
+async function lookDown(page, deg) {
+  const saved = await page.evaluate((a) => {
+    const q = /** @type {any} */ (window).__xrDevice.quaternion, was = [q.x, q.y, q.z, q.w], h = -a * Math.PI / 360, p = [Math.sin(h), 0, 0, Math.cos(h)];
+    const m = (x, y) => [x[3] * y[0] + x[0] * y[3] + x[1] * y[2] - x[2] * y[1], x[3] * y[1] - x[0] * y[2] + x[1] * y[3] + x[2] * y[0], x[3] * y[2] + x[0] * y[1] - x[1] * y[0] + x[2] * y[3], x[3] * y[3] - x[0] * y[0] - x[1] * y[1] - x[2] * y[2]];
+    q.set(...m(was, p)); return was;
+  }, deg);
+  return () => page.evaluate((was) => /** @type {any} */ (window).__xrDevice.quaternion.set(...was), saved);
+}
+
 /** Step 3: Test, then Enter VR; returns the flat view to compare on exit and the VR button. */
 async function testThenEnterVr({ page, game, sleep, shot, j }, modeLabel, captureFlat) {
   const testButton = game.locator("aero-session-actions button[data-intent='session-test']");
@@ -740,6 +782,21 @@ async function journeyPlay(J, captureMenu) {
   must(`${j} 4b then playing with the in-world Score HUD`, s.state === 'playing' && /^Score/u.test(s.hud[0] ?? ''), JSON.stringify({ state: s.state, hud: s.hud }));
   const cal = await game.evaluate((g) => g.xrPresentation?.calibration ?? null);
   step(`${j} 4c calibration from the controller T-pose (span 1.6 m, shoulders 1.4 m); Flow geometry = Beat Saber 0.6 m lanes, hit plane 0.9 m`, Boolean(cal) && Math.abs(cal.armSpanM - 1.6) < 0.03 && Math.abs(cal.shoulderHeightM - 1.4) < 0.03 && Math.abs(cal.cellMetres - 0.6) < 1e-9 && Math.abs(cal.hitPlaneDistanceM - 0.9) < 1e-9, JSON.stringify(cal && { armSpanM: +cal.armSpanM.toFixed(3), shoulderHeightM: +cal.shoulderHeightM.toFixed(3), cellMetres: +cal.cellMetres.toFixed(3), hitPlaneDistanceM: cal.hitPlaneDistanceM, facingYawRad: +cal.facingYawRad.toFixed(3) }));
+  // 4d. m5ix.22 (Derrick): in VR the track runs toward the athlete and ramps down onto the theme floor's north edge:
+  //     radius 1.0 m ahead of the body centre, at the floor top (frutiger-aero: 0 m), 1.2 m wide.
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.lastModel?.objects.some((o) => o.kind === 'track_ramp'), null, { timeout: 5000 }).catch(() => {});
+  const tj = await trackJoinState(game);
+  console.log(`  track join: ${JSON.stringify({ join: tj.join, ramp: tj.ramp, trackNearZ: tj.trackNearZ, bottom: tj.bottom, joinWidthM: tj.joinWidthM, entity: tj.rampEntity })}`);
+  must(`${j} 4d track runs onto the theme floor: ramp bottom ${tj.bottom?.aheadM} m ahead of the body centre (1.0 ± 0.02), height ${tj.bottom?.heightM} m (0 ± 0.02), width ${tj.joinWidthM} m (1.2 ± 0.01); track near end at the ramp top (nearZ < edgeZ); ramp entity enabled`,
+    Boolean(tj.join && tj.ramp && tj.bottom) && Math.abs(tj.bottom.aheadM - 1.0) <= 0.02 && Math.abs(tj.bottom.rightM) <= 0.02 && Math.abs(tj.bottom.heightM - 0) <= 0.02 && Math.abs(tj.joinWidthM - 1.2) <= 0.01 && tj.join.nearZ < tj.join.edgeZ && Math.abs(tj.trackNearZ - tj.join.nearZ) < 1e-3 && tj.rampEntity.exists && tj.rampEntity.enabled && tj.rampEntity.owned,
+    JSON.stringify({ floor: tj.floor, join: tj.join, bottom: tj.bottom, joinWidthM: tj.joinWidthM, trackNearZ: tj.trackNearZ, rampEntity: tj.rampEntity }));
+  // 4e. Note and track colours come from the theme kit (default frutiger-aero), never from the song.
+  must(`${j} 4e theme colours: frutiger-aero note/playfield colours, no song colour on any gameplay object`, tj.themeKitId === 'frutiger-aero' && sameTheme(tj.gameplayTheme, { left: '#1C9BE8', right: '#7CD43A', playfield: '#E8F6FF' }) && tj.songColoured.length === 0, JSON.stringify({ themeKitId: tj.themeKitId, gameplayTheme: tj.gameplayTheme, coloured: tj.coloured, songColoured: tj.songColoured }));
+  const restoreHead = await lookDown(page, 58);
+  await sleep(700);
+  await shot('vr-play-track-floor');
+  await restoreHead();
+  await sleep(300);
 
   // 5. Hit a real note with that calibration.
   const { hit, attempts, after } = await hitRealNote(J);
@@ -1440,6 +1497,18 @@ async function journeyHandoff(J) {
   const front = ahead.length > 0 && Math.min(...ahead.map((p) => p.z)) < geo.head.z - 3;
   const above = geo.track && ahead.every((p) => p.y > geo.track.y + 0.1) && geo.track.y > 0 && geo.track.y < geo.head.y - 0.5 && Math.abs(geo.track.x - geo.head.x) < 1;
   must(`${j} 6c notes approach from the front over the water, the lane below them above the sea, shadows on, menu world kept`, front && above && geo.trackEntity && geo.shadows.cast === true && geo.shadows.floor && geo.shadows.receiverOnCamera && geo.shadows.targetsOnCamera && geo.world.water && geo.world.sky, JSON.stringify(geo));
+  // 6d. m5ix.22: the page applies the frutiger-aqua kit: its colours, and the track ramps onto the aqua floor's north
+  //     edge (radius 1.0 m, top 0.012 m) in the menu world: ramp bottom through worldRoot -> the host (athlete) rig.
+  const tj = await trackJoinState(game);
+  console.log(`  track join (hosted): ${JSON.stringify({ join: tj.join, ramp: tj.ramp, bottom: tj.bottom, bottomWorldY: tj.bottomWorldY, joinWidthM: tj.joinWidthM, entity: tj.rampEntity })}`);
+  must(`${j} 6d aqua theme + track joins the aqua floor: kit ${tj.themeKitId}, ramp bottom ${tj.bottom?.aheadM} m ahead of the athlete (1.0 ± 0.03), height ${tj.bottom?.heightM} m (0.012 ± 0.03), width ${tj.joinWidthM} m; no song colour`,
+    tj.themeKitId === 'frutiger-aqua' && sameTheme(tj.gameplayTheme, { left: '#20C4D8', right: '#F2C14E', playfield: '#DFF7FA' }) && tj.songColoured.length === 0 && Boolean(tj.join && tj.ramp && tj.bottom) && Math.abs(tj.join.topHeightM - 0.012) < 1e-6 && Math.abs(tj.bottom.aheadM - 1.0) <= 0.03 && Math.abs(tj.bottom.rightM) <= 0.03 && Math.abs(tj.bottom.heightM - 0.012) <= 0.03 && Math.abs(tj.bottomWorldY - 0.012) <= 0.03 && Math.abs(tj.joinWidthM - 1.2) <= 0.01 && tj.join.nearZ < tj.join.edgeZ && tj.rampEntity.enabled,
+    JSON.stringify({ themeKitId: tj.themeKitId, gameplayTheme: tj.gameplayTheme, floor: tj.floor, join: tj.join, bottom: tj.bottom, bottomWorldY: tj.bottomWorldY, joinWidthM: tj.joinWidthM, rampEntity: tj.rampEntity, songColoured: tj.songColoured }));
+  const restoreHead = await lookDown(page, 58);
+  await sleep(700);
+  await shot('handoff-track-floor');
+  await restoreHead();
+  await sleep(300);
 
   // 7. An aimed swing (or punch) at a real upcoming note scores in the XR partition.
   const { hit, attempts, after } = await hitRealNote(J);

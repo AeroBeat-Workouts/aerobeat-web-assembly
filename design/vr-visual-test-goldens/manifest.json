@@ -332,6 +332,26 @@
       ]
     },
     {
+      "state": "vr-play-track-floor",
+      "viewport": "1280x720",
+      "build": "84c5053 (vite dev)",
+      "releaseProof": null,
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 300,
+          "why": "upper view: notes approach along the track at song-dependent times"
+        }
+      ],
+      "what": "Play in VR, headset pitched down: the track runs past the hit plane and ramps onto the frutiger-aero floor north edge; theme note colours",
+      "source": "dev"
+    },
+    {
       "state": "vr-play-countdown",
       "viewport": "1280x720",
       "build": "66a09fb+working-tree (vite dev)",
