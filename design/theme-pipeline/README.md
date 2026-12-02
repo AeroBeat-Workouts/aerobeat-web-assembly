@@ -4,12 +4,12 @@ These scripts take one AeroBeat theme from brief to publish, the same way every 
 Plan: `aerobeat-web-assembly/.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the checklist). Bead `aerobeat-web-assembly-4pgr`.
 New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme": it gives every step in order, with setup. This README is the tool reference.
 
-**Where the tools are.** This folder lives on branch `theme-kit-pipeline` of `aerobeat-web-assembly` until it is merged into `main`; `main` does not have it yet. Get it with `git worktree add ../aerobeat-web-assembly-theme-kit-pipeline theme-kit-pipeline` from your `aerobeat-web-assembly` checkout (`GUIDE.md` step 0). The tools find `aerobeat-web-contracts` and the theme repos as siblings of that worktree.
+**Where the tools are.** This folder is on `aerobeat-web-assembly` `main` (integrated at `f09ce1a`); see `GUIDE.md` step 0. The tools find `aerobeat-web-contracts` and theme repos as siblings of the assembly checkout.
 
 | File | What it does |
 |---|---|
 | `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Record its result only from a calibrated GPU (see "Calibrated GPUs" below); on GB10 pass `--gpu-factor 11.1`. Advisory until the factor is spot-checked on a real Quest 2. |
-| `theme-e2e.mjs` | **Theme E2E** (step 8, checklist line 11): reads `theme.json` and exercises only the declared verbs (pop, draw, launch, spin) with mouse, touch and emulated VR; menu targets win over and next to every home target; VR look N/E/S/W, eye 1.6 m, floor at y = 0. Takes the browser lock itself. Writes `out/<id>/e2e/e2e.json`. No song play (the game repo's E2E covers gameplay). About 20 min a run. 2026-12-02: winter-holidays 28/28, new-years 27/27 (exit 0). |
+| `theme-e2e.mjs` | **Theme E2E** (step 8, checklist line 11): reads `theme.json` and exercises only the declared verbs (pop, draw, launch, spin) with mouse, touch and emulated VR; menu targets win over and next to every home target; VR look N/E/S/W, eye 1.6 m, floor at y = 0. Takes the browser lock itself. Writes `out/<id>/e2e/e2e.json`. No song play (the game repo's E2E covers gameplay). Allow at least 20 min per run on software rendering. Earlier pilot runs passed 28/28 and 27/27 before a band-test path defect was found; the corrected runner's public E2Es are pending. Do not treat those earlier totals as acceptance of the corrected band test. |
 | `catalog-preview.py` | The 640×360 catalog JPEG (step 13) from the theme's `assets/preview.webp`. |
 | `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by asset tier, triangles and draw calls of the whole visible scene, texture memory, and each hero asset (non-skybox prop). Exit 1 when anything is over. |
@@ -129,7 +129,7 @@ Per view (gpuMsScaled p95 / cpuMs p95 / draw calls):
 - **It is not a fixed per-frame cost.** A bare PlayCanvas WebXR page with no draws (`.review/gate-floor/aerobeat-theme-empty`) measures **0.001 ms** raw GPU. One full-screen textured sphere measures **0.15 ms**. The ~0.9 ms "floor" above is the themes' own full-screen fill.
 - GB10 is about 2.25× slower than the RTX 3080 on this fill-bound work (aqua raw 0.99 vs 0.44 ms) at equal FP32 TFLOPS. Its shared memory bandwidth is about 273 GB/s, against 760 GB/s on the 3080.
 
-**Proposed method (not adopted; for the pipeline owner):**
+**Calibration rationale: factor 11.1 is provisional; real-headset verification is pending.** The optional floor subtraction below is a proposed follow-up, not an implemented gate feature:
 
 1. On each machine, measure the empty page first and subtract its raw p95 before scaling: `(raw − floor) × factor`. On GB10 the floor is 0.001 ms, so this changes nothing there. It is only a guard for hosts that do have a fixed cost.
 2. Calibrate the factor from a reference GPU on the same theme, not from TFLOPS. GB10: 24.83 × 0.443 / 0.99 ≈ **11.1**; pass it with `--gpu-factor 11.1`. With that factor, winter-holidays would score ≈ 10.7 ms and new-years ≈ 11.2 ms.
