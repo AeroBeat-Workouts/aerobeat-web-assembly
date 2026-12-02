@@ -5,18 +5,22 @@ Owner: theme-kit Lead session-92c70166. Shared menu runtime remains the menu the
 
 ## Current decision and next check
 
-Implement Winter's observed snowfall and panel-layout fixes. Add shared preview camera rotation through the menu owner. Mock New Year's alternatives, but **do not choose or replace its production effect before Derrick picks**.
+Derrick selected **New Year's option B, sparkler writing**, relayed by the Coordinator at16:10 ET. Implement that interaction in place of the Aqua-like ambient bubbles/rings, keeping sky-click fireworks and menu precedence. The selection does not approve the whole theme or its performance.
+
+Derrick also clarified that Winter's sharp boundary is the **drawn snow trail**, not falling flakes: his hand outline ends at the finite draw surface near the bottom of the view. Fade that boundary smoothly or extend it across the visible floor. The first snowfall extension is not evidence for this newly clarified requirement. The two independent source workers now own these effect changes; the parent owns manifest reconciliation and publication.
 
 The old public copies (`75f4d78`) completed both corrected full E2Es: Winter 28/28 and New Year's 27/27. The publisher freeze cleared at15:34. These passes predate the review fixes and do not validate them.
 
-A revised two-folder review is prepared at `3c5690589d74b83712f9a74fc6701ec6868d7a01` on `review/theme-demo-pilots`. Publishing is held for the corrected padding fixture rerun; the New Year's mock browser check has passed. The explicit spark-b extension ends at16:25 ET, with our own stop at16:20. Only the two pilot folders may be synced. New Year's options are nested inside `new-years/options/`. No 0.1.2 release-tuple change.
+The revised two-folder review published at16:01 as `9183b69`. Actual native input found a real shared-runtime defect: the helper called an existing ray query that the menu's public wrapper did not expose. The owner fixed the wrapper in `c4d8cb5`. Pilot copies `194dd1dbd8e2f8b9e56c37b25c211449fd9d4ce6` published at16:11; actual postfix checks are underway. Original failure artifacts remain preserved.
+
+The Center explicitly extended the existing spark-b allocation again at16:15: software-only,3 cores, until16:55 ET; our own stop is16:50. Only the two pilot folders may be synced. New Year's proposals remain nested inside `new-years/options/`. No 0.1.2 release-tuple change.
 
 ## Tasks
 
 1. **Shared preview camera rotation — qemk.** Right-button drag and touch drag look around on every theme-demo page, like Aero. Reuse the existing drag-look behavior rather than copying a camera controller into every theme. Preserve menu target precedence, toy interactions, and XR head tracking. Coordinate with the menu themes owner. Check actual Winter and New Year's public pages: rotate through the panorama; ordinary target clicks/taps and snow drawing must still work.
-2. **Winter snowfall cutoff — umps.** Extend the effect or fade its distant boundary smoothly. The snow and drawing themselves were praised. Keep their appearance and Quest budgets; no panorama regeneration. Worker owns scenery/shader files only. Parent updates the manifest after the independent art edit lands. Inspect actual flat playback at north and oblique headings.
+2. **Winter drawn-trail cutoff — umps, clarified16:10.** Fade the finite stroke texture's boundary into plain snow, or extend the drawable floor. Keep the interior hand drawing and resource budget. Worker owns shader/source checks; parent reconciles the manifest. Check real flat far/side edges and VR near/side edges. The earlier far-particle extension is retained but does not fulfill this clarified task.
 3. **Winter panel padding — j4jm.** Use consistent inner padding. Exercise every panel type with common two-row text and retain all real demo text. Deliberate ellipses remain allowed for extreme fixtures. Worker owns art and focused fixtures; parent updates the kit checklist and manifest. Check real flat/VR panels and the reusable padding/two-row rule. Do not update golden baselines to erase the change.
-4. **New Year's interaction proposals — zzjy.** Make two or three distinct, visible mock options suited to water and the city skyline at night. Keep the successful sky-click fireworks. Candidates may include warm floating lanterns, sparkler trails and small water-surface firework bursts. Label each clearly, show its interaction, and briefly explain the tradeoff. These are proposals, not approved design truth. Derrick picks before product implementation.
+4. **New Year's selected interaction — g7sc, following completed zzjy.** Three proposals were delivered and passed20/20 actual public checks. Derrick chose option B at16:10. Implement white-to-gold-to-ember sparkler writing, roughly2s lifetime and a quick-tap star burst. Remove the Aqua-like ambient balloons/ripples, not the menu's backing panels. Keep sky-click fireworks and target precedence. Source `30a5435db0f3b91842a69f39c7692db34ab357fb` is ready for its first actual shader compile and updated mouse/touch/XR flow tests. No whole-theme design or performance acceptance is implied.
 5. **Documentation and targeted publish.** Update kit rules and source READMEs for new behavior. Rebuild the two self-contained review copies from coherent pins, include camera runtime/model assets, and ask the bsgen publisher to sync only the two folders. Report real public screenshots/tests and give Derrick the revised links and mock choices.
 
 ## Live workers
@@ -34,7 +38,11 @@ The snow, art, proposal and kit-doc workers have delivered their source changes.
 
 Prepared review source: Winter product/art/snow/caller `319dbc7` (the later `1c0a0c4` changes only its test fixture), New Year's `4b9b731`, and clean assembly `fce36ee` containing shared helper `f60130b`. Both camera runtime/model sets are present. The public artifact is `3c56905`.
 
-Next, in order: rerun the corrected Winter padding fixture; obtain the publisher's targeted two-folder result; run the prepared real public Winter/NY look, drawing, launch and XR checks. Inspect oblique snow views. Run the existing scene textcheck for the8px inset and fixture integration if time allows. Optional Aero/Aqua/chooser checks follow the mandatory pilots. Stop and collect our processes/results by16:20; report cleanup to the Center before16:25. Actual headset/performance, refreshed candidate goldens and Derrick's design approvals remain outstanding.
+Continuation updated16:23: corrected padding75 cases and public proposal20/20 checks have passed. Actual scene textcheck found no overflow/off-panel text and426 boxes clear of the8px inset; its sole dropped-copy finding was Play misidentified as a Playlist prefix. Matcher fix `2d6fef0` passes83 unit tests and needs the focused real rerun.
+
+The shared controller's actual native missing-query failure was fixed by `c4d8cb5`. On public `194dd1d`, all four required Winter/NY flat-look and XR executions now fully pass: native rotation, resets, target precedence, crossing guards, Winter mouse/touch drawing and fade, NY sky launch without drag-launch, and XR offset/headtracking/exit. QA corrected its scenery origin to require the actual canvas—the old NY point hit an HTML banner—and serialized only needed surface flags instead of a circular entity. No product workaround or assertion was removed. Earlier failed/incomplete logs remain preserved. Actual native Winter north/NE/NW frames were captured, but are not proof of the new drawn-trail fix. The old16:20 guard cleaned up; new work uses the explicit16:55 Center allocation, ownstop16:50.
+
+New Winter drawn-trail shader `3c1cc59` plus reconciled manifest/docs `38ea106` is ready for actual flat/VR edge checks. No resources were added by that shader fade. Approved NY B is source-ready at `30a5435` (g7sc); it replaces the legacy effects rather than keeping parallel paths. The coherent new-effect artifact is `09c2fd1cec366e78a5f96f6b5b41132216d593a6` on `review/theme-demo-pilots`, generated from clean Winter38ea106, NY30a5435 and runtime/tooling2d6fef0. It is **not published yet**. QA53's next batch first compiles and exercises these actual new sources, then the parent may give the two-folder publish GO and obtain affected public checks. Optional Aero/Aqua/chooser checks follow mandatory pilots. Physical-headset/performance and full-theme approvals remain outstanding.
 
 ## Acceptance and source ownership
 
@@ -42,4 +50,29 @@ The live acceptance matrix stays in Lead session-92c70166's native tracker. Exis
 
 Winter art and snowfall workers must not both rewrite `theme.json`; parent reconciles its asset hashes and download totals once. No pico browsers and no cookie authority. Shared Spark work is software-only and uses the assigned window; no worker makes a competing claim.
 
-UI fidelity: New Year's options are **unapproved proposals**, not fidelity references. Existing pilot designs retain their parent-plan status. Record Derrick's selected option as the new design reference before production replacement.
+## UI fidelity: selected sparkler concept
+
+Derrick approved option B's interaction concept, relayed16:10 ET on December2. The mock's controls, captions and dashed menu outlines are diagnostic UI, not a production-screen design. Options A and C remain unselected. The new effect has implementation freedom in the real3D scene; this does not approve the rest of the theme.
+
+```yaml
+ui_fidelity:
+  design_truth:
+    repo: aerobeat-web-assembly
+    files: [design/theme-demo/new-years-options/index.html, design/theme-demo/new-years-options/background.jpg]
+    approved: 2026-12-02
+    revision: 1
+    source: 878f8b3, option B; 155b5a5 only qualifies unmeasured hardware cost
+  viewports:
+    desktop: {width: 1600, height: 1000}
+  states:
+    - state: sparkler-writing
+      tier: freeform
+      mockup: {file: design/theme-demo/new-years-options/index.html, anchor: '#c, option B'}
+      drive: Native drag below skyline, release, observe white-to-gold-to-ember fade; tap for star burst; retain sky fireworks and target precedence.
+      selectors: {effect_canvas: canvas}
+  real_app:
+    build: New Year's theme source; actual rebuilt review candidate, not the2D proposal page
+  human_gate: Before declaring the theme approved; publishing review candidates remains authorized.
+```
+
+Capture the selected mock and actual effect on the same host at the canonical viewport. Keep the source/reference/real screenshots, an advisory diff and metric, a parity table explicitly marking non-applicable freeform tokens, and residual differences. Do not claim a fidelity verdict without that artifact set. Existing full-theme golden and performance gates remain unchanged.
