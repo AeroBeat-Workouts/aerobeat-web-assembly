@@ -40,6 +40,15 @@
 //           swings at upcoming targets for ~25 s (hits and misses); 6 B pauses, B leaves VR; 7 menu Download Data
 //           saves the VR capture (.abxc.gz); 8 scripts/replay-vr-capture.mjs re-judges it offline through the same
 //           gameplay coordinator and XR source: every judgement, the score and the final state are identical.
+//   adaptive (athlete score, Bead 3r8t.4) 2 the library and BeatSaver detail show no Difficulty select or difficulty
+//           name; 3 Flow, Play in VR as a new guest: the game picks the starting chart itself (Easy warm-up) and
+//           holds all five charts; 4 T-pose -> playing; 5 both controllers swing through every note; the chart
+//           steps up mid-song (element.athleteScoreDebug), notes keep coming from the new chart, the score keeps
+//           rising after the switch and no note is lost or judged twice; 6 B pauses, B leaves VR, Stop: the result
+//           (accuracy, average stars, rating before/after, athlete score) is published and the guest rating is in
+//           sessionStorage.
+//   struggle (athlete score) a guest whose session rating is 5.4 stars starts on Expert; after a few seconds of
+//           hits the athlete misses most notes; the chart steps down mid-song and the rating drops.
 //   goldens screenshots at stable states compared with goldens (5% of pixels may differ).
 // Element state is read only for assertions and for aiming the swing.
 //
@@ -79,7 +88,7 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge' };
+const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | boxing | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
@@ -870,6 +879,129 @@ async function journeyBoxing(J, captureMenu) {
   must(`${j} 7b B on the pause panel leaves VR; Play stays paused`, !s.presenting && s.state === 'paused_manual', JSON.stringify({ presenting: s.presenting, state: s.state }));
 }
 
+// ---------- journeys: athlete score / adaptive difficulty (Bead aerobeat-web-assembly-3r8t.4) ----------
+/**
+ * Page-side two-handed Flow driver: each controller swings through every note of its hand in the chart being
+ * served right now (it follows live chart switches), 360 ms swings along the authored direction, shortened when
+ * same-hand notes are closer. `missFrom` (song ms) and `missRatio` make the athlete deliberately skip notes:
+ * a skipped note's hand stays at rest. Bombs are not aimed at.
+ */
+async function installEveryNoteDriver(game, options) {
+  await game.evaluate((g, opts) => {
+    const w = /** @type {any} */ (window);
+    const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-Math.SQRT1_2, Math.SQRT1_2], 'up-right': [Math.SQRT1_2, Math.SQRT1_2], 'down-left': [-Math.SQRT1_2, -Math.SQRT1_2], 'down-right': [Math.SQRT1_2, -Math.SQRT1_2] };
+    const NAMES = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
+    const yawQ = (yaw) => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+    const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+    const pitchQ = (deg) => { const h = deg * Math.PI / 360; return [Math.sin(h), 0, 0, Math.cos(h)]; };
+    const hash = (id) => { let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+    const pose = (hand, jx, jy, pitch) => { const c = g.xrPresentation?.calibration; if (!c) return; const right = (jx - 1.5) * c.cellMetres, up = c.shoulderHeightM + (jy - 1) * c.cellMetres, f = c.hitPlaneDistanceM, sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad); const d = w.__xrDevice.controllers[hand]; d.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co); d.quaternion.set(...mul(yawQ(c.facingYawRad), pitchQ(pitch))); };
+    let cacheSource = null, byHand = { left: [], right: [] };
+    const notes = () => {
+      const events = g.graph.content.getSnapshot().resolvedEvents;
+      if (events !== cacheSource) { cacheSource = events; byHand = { left: [], right: [] }; for (const e of events) { const b = e.authoredBeat; if (b?.type === 'note' && (b.hand === 'left' || b.hand === 'right') && Number.isInteger(b.placement)) byHand[b.hand].push(e); } for (const h of ['left', 'right']) byHand[h].sort((a, b) => a.centerTimestampMs - b.centerTimestampMs); }
+      return byHand;
+    };
+    const skipped = (e) => opts.missFrom !== null && e.centerTimestampMs >= opts.missFrom && hash(e.eventId) < opts.missRatio;
+    w.__everyNote = { aimed: 0, skipped: new Set() };
+    const tick = () => {
+      if (!g.xrPresentation || g.graph.gameplay.getSnapshot().session?.state !== 'playing') return;
+      const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000, lists = notes();
+      for (const hand of ['left', 'right']) {
+        const list = lists[hand];
+        // The note this hand works on: the first one whose swing has not finished yet.
+        let i = list.findIndex((e) => e.centerTimestampMs + 200 >= now);
+        while (i >= 0 && i < list.length && skipped(list[i])) { w.__everyNote.skipped.add(list[i].eventId); i += 1; }
+        const e = i >= 0 ? list[i] : null;
+        if (!e) { pose(hand, hand === 'left' ? -0.6 : 3.6, -0.7, 0); continue; }
+        const b = e.authoredBeat, col = b.placement % 4, row = Math.floor(b.placement / 4), name = typeof b.direction === 'number' ? NAMES[b.direction] : b.direction, dir = DIRS[name] ?? DIRS.down;
+        const prev = list[i - 1], next = list[i + 1];
+        const room = Math.min(prev ? e.centerTimestampMs - prev.centerTimestampMs : 1e9, next ? next.centerTimestampMs - e.centerTimestampMs : 1e9);
+        const duration = Math.max(140, Math.min(360, room * 0.8)), length = 2.4 * duration / 360;
+        const t = Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)), s = (t - 0.5) * length;
+        pose(hand, col + dir[0] * s, 2 - row + dir[1] * s, 60);
+      }
+    };
+    clearInterval(w.__swingTimer);
+    w.__swingTimer = setInterval(tick, 4);
+  }, options);
+}
+
+async function journeyAdaptive(J, struggle) {
+  const { page, game, sleep, shot, j } = J;
+  if (struggle) {
+    // A guest who has already played this session at 5.4 stars (Flow, VR): the controller starts on Expert.
+    await page.addInitScript(() => { const now = Date.now(); sessionStorage.setItem('aerobeat.athleteScore.guest.v1', JSON.stringify({ version: 1, ratings: { 'flow-vr': { R: 5.4, sigma: 0.3, sections: 80 } }, playSeconds: { 'flow-vr': 600 }, mostRecentKey: 'flow-vr', sessionStartedAtMs: now - 5 * 60000, lastPlayedAtMs: now - 60000, songsThisSession: 2 })); });
+  }
+  const { library } = await openAndImport(J, false);
+  // 2. No difficulty anywhere: library and BeatSaver detail.
+  const ui = await game.evaluate((g) => { const text = (sel) => (g.shadowRoot.querySelector(sel)?.shadowRoot?.textContent ?? '').replace(/\s+/gu, ' '); const roots = ['aero-content-library', 'aero-beatsaver-browser'].map((sel) => g.shadowRoot.querySelector(sel)?.shadowRoot); return { selects: roots.reduce((n, r) => n + (r?.querySelectorAll("select[data-intent$='difficulty-select'], [part='difficulty-select']").length ?? 0), 0), names: ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus', 'Difficulty'].filter((word) => new RegExp(`\\b${word}\\b`, 'u').test(text('aero-content-library') + ' ' + text('aero-beatsaver-browser'))), songs: g.libraryView.collections.map((c) => ({ song: c.songName, charts: c.difficulties.map((d) => d.difficultyId) })) }; });
+  must(`${j} 2g no Difficulty select and no difficulty name in the library or BeatSaver detail; the song is one library entry holding its charts`, ui.selects === 0 && ui.names.length === 0 && ui.songs.length === 1 && ui.songs[0].charts.length >= 2, JSON.stringify(ui));
+  void library;
+  // 3. Play in VR: the game picks the chart.
+  const grips = (left, right) => page.evaluate(([l, r]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...l); d.controllers.right.position.set(...r); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [left, right]);
+  const press = async (hand, buttonId) => { await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 1), [hand, buttonId]); await sleep(250); await page.evaluate(([h, b]) => /** @type {any} */ (window).__xrDevice.controllers[h].updateButtonValue(b, 0), [hand, buttonId]); };
+  const debug = () => game.evaluate((g) => { const d = g.athleteScoreDebug, s = g.graph.gameplay.getSnapshot(), c = g.graph.content.getSnapshot(); return { d: JSON.parse(JSON.stringify(d)), state: s.session?.state, t: s.session?.timelinePositionMs, score: s.scorePartitions.reduce((n, p) => n + Number(p.score ?? 0), 0), judged: s.judgements.filter((x) => !x.shadow).length, hits: s.judgements.filter((x) => !x.shadow && x.result === 'hit').length, swaps: s.chartSwaps, siblings: c.siblingCharts ? c.siblingCharts.charts.map((x) => x.difficulty) : null, active: c.siblingCharts?.activeDifficulty ?? null, chartId: c.selectedVariant?.chartId }; });
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  await playButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.athleteScoreDebug.active; }, null, { timeout: 30000 }).catch(() => {});
+  let d = await debug();
+  const startExpect = struggle ? 'Expert' : 'Easy';
+  must(`${j} 3a Play in VR: the game holds all ${d.siblings?.length ?? 0} charts and starts on ${startExpect} (${struggle ? 'session rating 5.4' : 'new guest, warm-up'})`, d.state === 'calibrating' && d.d.active && d.siblings?.length === 5 && d.d.song?.servedDifficulty === startExpect && d.d.song?.ratingKey === 'flow-vr', JSON.stringify({ state: d.state, siblings: d.siblings, song: d.d.song && { served: d.d.song.servedDifficulty, key: d.d.song.ratingKey, rating: d.d.song.ratingBefore, siblingLoadMs: d.d.song.siblingLoadMs, log: d.d.song.log }, note: d.d.note }));
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
+  d = await debug();
+  must(`${j} 4 T-pose -> playing`, d.state === 'playing', JSON.stringify({ state: d.state }));
+  await installEveryNoteDriver(game, struggle ? { missFrom: 12000, missRatio: 0.7 } : { missFrom: null, missRatio: 0 });
+  // 5. Play until the chart switches (and a few seconds past it), at most ~110 s of song.
+  const wantedTo = struggle ? 'Hard' : 'Normal';
+  const deadline = Date.now() + 150000;
+  let atSwitch = null;
+  while (Date.now() < deadline) {
+    await sleep(1000);
+    d = await debug();
+    if (!atSwitch && d.d.song?.swaps?.length) { atSwitch = d; console.log(`  switch: ${JSON.stringify(d.d.song.swaps[0])} at song ${(d.t / 1000).toFixed(1)} s, score ${d.score}, ${d.hits}/${d.judged} hits`); }
+    // Past the switch by a few seconds and past the first minute (a song stopped earlier does not count).
+    if (atSwitch && d.t > atSwitch.d.song.swaps[0].switchAtMs + 6000 && d.t > 65000) break;
+    if (d.state !== 'playing') break;
+  }
+  const song = d.d.song;
+  console.log(`  controller log: ${(song?.log ?? []).join(' | ')}`);
+  console.log(`  controller decisions: ${(song?.controllerDecisions ?? []).slice(-12).join(' | ')}`);
+  const first = song?.swaps?.[0];
+  must(`${j} 5a the chart steps ${struggle ? 'down' : 'up'} mid-song: ${startExpect} -> ${wantedTo} (live, no pause)`, Boolean(first) && first.from === startExpect && first.to === wantedTo && d.state === 'playing', JSON.stringify({ swaps: song?.swaps, served: song?.servedDifficulty, state: d.state, hits: `${d.hits}/${d.judged}` }));
+  must(`${j} 5b gameplay and content switched together at one switch point beyond the visible lead`, d.swaps.length === song.swaps.length && Math.abs(d.swaps[0].switchAtMs - first.switchAtMs) < 1e-6 && first.switchAtMs - first.decidedAtMs >= 1000 && d.active === song.servedDifficulty && /-flow-/u.test(d.chartId ?? '') && d.chartId.endsWith(`-${song.servedDifficulty.toLowerCase()}`), JSON.stringify({ gameplay: d.swaps, adaptive: song.swaps, content: d.active, chartId: d.chartId }));
+  const stream = await game.evaluate((g, swaps) => {
+    const events = g.graph.content.getSnapshot().resolvedEvents, judged = g.graph.gameplay.getJudgements().filter((x) => !x.shadow), ids = events.map((e) => String(e.eventId));
+    const late = events.filter((e) => e.centerTimestampMs < g.graph.gameplay.getSnapshot().session.timelinePositionMs - 1500 && ['note', 'bomb'].includes(e.authoredBeat?.type));
+    const judgedIds = new Set(judged.map((x) => x.eventId)), outcomes = new Set(g.graph.gameplay.getSnapshot().hazardOutcomes.map((x) => x.eventId));
+    // Every event belongs to the chart served at its time: the starting chart before the first switch, then each switch's chart.
+    const servedAt = (t) => { let d = swaps[0].from; for (const w of swaps) if (t >= w.switchAtMs) d = w.to; return d.toLowerCase(); };
+    const wrong = events.filter((e) => !String(e.chartId).endsWith(`-${servedAt(e.centerTimestampMs)}`)).map((e) => `${e.eventId}@${Math.round(e.centerTimestampMs)}`).slice(0, 5);
+    const sw = swaps[0];
+    return { unique: new Set(ids).size === ids.length, judgedTwice: judged.length - judgedIds.size, unjudged: late.filter((e) => e.authoredBeat.type === 'note' ? !judgedIds.has(String(e.eventId)) : !outcomes.has(String(e.eventId))).map((e) => e.eventId).slice(0, 5), switches: swaps.length, wrongChart: wrong, judgedAfter: judged.filter((x) => x.beatCenterTimestampMs >= sw.switchAtMs).length, hitsAfter: judged.filter((x) => x.beatCenterTimestampMs >= sw.switchAtMs && x.result === 'hit').length };
+  }, song.swaps);
+  must(`${j} 5c no note lost or doubled: each note comes from the chart served at its time (every switch), every passed note judged once`, stream.unique && stream.judgedTwice === 0 && stream.unjudged.length === 0 && stream.wrongChart.length === 0 && stream.judgedAfter > 0, JSON.stringify(stream));
+  if (!struggle) must(`${j} 5d the score keeps rising on the new chart (hits after the switch)`, d.score > atSwitch.score && stream.hitsAfter > 0, JSON.stringify({ scoreAtSwitch: atSwitch.score, scoreNow: d.score, hitsAfterSwitch: stream.hitsAfter, judgedAfterSwitch: stream.judgedAfter, overall: `${d.hits}/${d.judged}` }));
+  await shot(`diagnostic-${j}-after-switch`);
+  // 6. Leave: B pauses, B leaves VR, Stop ends the song; the result is published.
+  await page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer));
+  const events = [];
+  await page.exposeFunction(`__athleteEvent_${j}`, (e) => events.push(e)).catch(() => {});
+  await page.evaluate((name) => document.querySelector('aero-game').addEventListener('aero-game-event', (e) => { if (e.detail?.type === 'athlete_score_changed') /** @type {any} */ (window)[name](e.detail.payload); }), `__athleteEvent_${j}`);
+  await press('right', 'b-button'); await sleep(400); await press('right', 'b-button');
+  await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
+  await game.evaluate((g) => g.stop());
+  await sleep(500);
+  const result = await game.evaluate((g) => JSON.parse(JSON.stringify(g.athleteResult)));
+  const stored = await page.evaluate(() => JSON.parse(sessionStorage.getItem('aerobeat.athleteScore.guest.v1') ?? 'null'));
+  console.log(`  result: ${JSON.stringify(result)}`);
+  must(`${j} 6a stopping after a minute publishes the song result: accuracy, average stars, rating before/after, athlete score 0-100`, result?.counted === true && Number.isFinite(result.accuracy) && result.avgStars > 0 && Number.isFinite(result.rating.before) && Number.isFinite(result.rating.after) && result.athleteScore.after >= 0 && result.athleteScore.after <= 100 && events.length >= 1, JSON.stringify({ result, events: events.length }));
+  must(`${j} 6b the rating ${struggle ? 'drops' : 'rises'} and the guest rating is kept in sessionStorage (flow-vr)`, (struggle ? result.rating.after < result.rating.before : result.rating.after > result.rating.before) && Math.abs((stored?.ratings?.['flow-vr']?.R ?? NaN) - result.rating.after) < 1e-9, JSON.stringify({ before: result.rating.before, after: result.rating.after, stored: stored?.ratings }));
+}
+
 // ---------- journey: Capture Data (m5ix.17): record a VR Play run, download it, replay it offline ----------
 async function journeyCapture(J, captureMenu) {
   const { page, game, sleep, j } = J;
@@ -897,7 +1029,8 @@ async function journeyCapture(J, captureMenu) {
   await playButton.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   await playButton.click();
-  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 15000 }).catch(() => {});
+  // A configured song already sits in 'calibrating' before Play: also wait for the Play session itself (it loads the song's sibling charts first).
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.sessionStartRequested && g.activeSessionAction === 'start' && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 30000 }).catch(() => {});
   let s = await state();
   must(`${j} 3 ${mode} Play in VR: calibrating, and the run is being captured`, s.presenting && s.state === 'calibrating' && s.capturing, JSON.stringify(s));
   await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
@@ -1153,7 +1286,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }

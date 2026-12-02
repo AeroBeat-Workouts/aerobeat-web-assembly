@@ -2,6 +2,19 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## In development: the game picks the difficulty (athlete score, slice 3a)
+
+Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.
+
+- **No Difficulty select anywhere.** A downloaded song is one library entry; its difficulty packages (Easy..ExpertPlus) are siblings. BeatSaver detail and the library show no difficulty names (web-ui `efa45a6`).
+- **Start of a Play song** (webcam or VR; Visual Test and recorded Test never adapt): `src/athlete-adaptive.js` plans the song with the difficulty controller from `@aerobeat/web-gameplay` and the athlete's rating for this mode and input (`flow-webcam`, `flow-vr`, `boxing-webcam`, `boxing-vr`). The game loads the chart it starts on and holds all siblings (`content.loadSiblingPackages`). A new athlete's first song of a session starts on Easy.
+- **During play**: every judgement (and bomb or wall contact) feeds the controller; at each 4-bar boundary it decides. On a level change the game finds a seam (`findChartSeam`, at least the visible note lead plus 250 ms ahead), then `content.swapSiblingChart` and `gameplay.applyLiveChartSwap` with the same switch time. Score, combo and past judgements carry over; spawn distance stays the starting chart's. Songs with tempo changes or only one chart play without switching.
+- **End of song** (completed, or stopped after the first minute): the rating is updated and stored. `element.athleteResult` and the `athlete_score_changed` game event carry `{accuracy, avgStars, rating: {before, after}, athleteScore: {before, after}}` (0–100); `aerobeat-hosted-play-end` adds it as `summary.athlete`.
+- **Guests** keep their four ratings in `sessionStorage` (`aerobeat.athleteScore.guest.v1`). Signed-in ratings (slice 4) plug in with `element.setAthleteRatingStore({load, save})`.
+- **Dev view**: `element.athleteScoreDebug` returns the stored ratings, the blended score, the level playing, the controller's decisions and each live switch (for the slice 4b dev overlay).
+
+Checks: `node --test test/athlete-adaptive.test.js` (in `npm test`), and the E2E journeys `node scripts/e2e-vr-visual-test.mjs --dev --journey=adaptive` (new guest hits every note in VR Play: Easy → Normal mid-song, nothing lost, score keeps rising, rating rises and is stored) and `--journey=struggle` (a 5.4-star guest misses most notes: Expert → Hard → Normal → Easy, rating drops).
+
 ## Public 0.0.158 — circular bomb-core collision
 
 Bomb contact now targets the circular0.22WU central body of the canonical bomb,

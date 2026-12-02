@@ -170,6 +170,23 @@ Flow switches and 100% of Boxing switches. Siblings are matched by song and sour
 identity plus identical tempo and offset (lengths differ by 1–2 s, so length is not
 compared). Boxing event IDs repeat across difficulties; incoming duplicates are renamed.
 
+**Slice 3a result (2026-12-01, Bead 3r8t.4; HUD panel not in scope).** The live game adapts.
+Difficulty is gone from BeatSaver detail and the library (web-ui efa45a6). At Play start
+(webcam or VR only) `src/athlete-adaptive.js` plans the song from the guest rating in
+sessionStorage, loads the start chart and holds all five siblings. During play, judgements
+feed the controller, it decides at each 4-bar boundary, and a level change splices content
+and gameplay at one seam at least the visible lead plus 250 ms ahead. At song end (completed,
+or stopped after a minute) the rating is stored and the result goes on `element.athleteResult`,
+the `athlete_score_changed` event and `aerobeat-hosted-play-end` `summary.athlete`.
+`element.athleteScoreDebug` is the dev-mode getter; `setAthleteRatingStore` is the slice 4
+seam. E2E on the dev build with real BeatSaver Bad Hatter in emulated Quest 3 VR: a new guest
+hitting every note steps Easy → Normal at bar 16 (0 lost, 0 doubled, rating 2.00 → 2.82,
+score 10 → 26); a 5.4-star guest missing most notes steps Expert → Hard → Normal → Easy
+(rating 5.40 → 4.71). Five charts on one song: about 4.2× one Expert chart, about 235 KB
+gzipped in total, and no extra download (the BeatSaver ZIP and the bsgen bundle already
+hold all five). Remaining: themed HUD panel (awaits Derrick), end card, home badge, review
+page rebuild, webcam flat E2E of the switch.
+
 **Notes in flight.** New-chart notes appear at their normal lead time, so some spawn while
 old-chart notes are still approaching. That is fine as long as the gap rule holds.
 Old-chart notes spawned for times after `T` never exist, because the switch is decided

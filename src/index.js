@@ -17,7 +17,7 @@ import {
 import { canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
-import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume, beatSaverDifficultyColors } from "@aerobeat/web-ui";
+import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
 import { mediaPipeDefaultModelSizeBytes } from "@aerobeat/web-vendor-mediapipe";
 import { createLiveCameraSourceDescriptor } from "@aerobeat/web-video";
 import { appMetadata } from "./release-metadata.js";
@@ -72,6 +72,7 @@ import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
+import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong } from "./athlete-adaptive.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
@@ -249,6 +250,20 @@ export class AeroGame extends HTMLElement {
     this.playMovementStartedAtMs = null;
     /** @type {{grips:unknown,hands:unknown}|null} */
     this.xrRawInput = null;
+    /** Athlete score (plan 2026-12-01-athlete-score, slice 3a): where ratings live (guest: sessionStorage; slice 4 swaps in the account), the adaptive run of the current Play song, and the last finished song. */
+    this.athleteRatingStore = createGuestAthleteRatingStore();
+    /** @type {ReturnType<typeof createAdaptiveSongRun> | null} */
+    this.adaptiveRun = null;
+    /** @type {ReturnType<typeof createAdaptiveSongRun> | null} */
+    this.adaptiveLastRun = null;
+    /** @type {ReturnType<typeof recordAdaptiveSong> | null} */
+    this.lastAthleteResult = null;
+    /** True after a live chart swap: the loaded content is spliced and must be reloaded before another run. */
+    this.adaptiveContentDirty = false;
+    /** @type {ReturnType<typeof planAdaptiveSong> | null} */
+    this.adaptivePrepared = null;
+    /** @type {string | null} */
+    this.adaptiveNote = null;
     /** @type {(() => void) | null} */
     this.playMovementUnsubscribe = null;
     this.playMovementCameraSurface = null;
@@ -564,6 +579,13 @@ export class AeroGame extends HTMLElement {
     if (purpose === "visual_test") { this.recordedTestPlayback?.dispose(); this.recordedTestPlayback = null; this.recordedTestAdvancePending = null; }
     const graph = this.graph; const connectionGeneration = this.connectedGeneration; const action = purpose === "visual_test" ? "test" : "start"; const actionGeneration = this.sessionActionGeneration; const actionIntentOrdinal = ++this.sessionActionIntentOrdinal;
     this.pendingSessionActionOrdinal = actionIntentOrdinal; this.pendingSessionAction = action; this.menuStarting = true; this.lastError = null; this.musicPrerequisite = ""; this.renderPresenters();
+    // Athlete score: close the outgoing song, then (Play only) load the chart the controller starts on
+    // and hold all its sibling charts. Its own intent, so a different start package is selected
+    // exactly like a library selection before this session's generation is taken.
+    this.finishAdaptiveSong("restart");
+    if (purpose === "play") this.lastAthleteResult = null;
+    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera").catch((error) => { this.adaptivePrepared = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
+    if (!adaptivePrepare) this.adaptivePrepared = null;
     const intent = this.enqueueLifecycleIntent(`session-${action}`, async (owner) => {
       const participant = this.leaseParticipant; const sessionGeneration = ++this.sessionGeneration;
       const previousTransportTail = this.transportIntentTail; const previousTerminalTail = this.terminalServiceTail; const previousMenuPauseTail = this.menuPauseTail; const previousAudioSyncTail = this.audioSyncTail;
@@ -606,6 +628,15 @@ export class AeroGame extends HTMLElement {
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           }
+        }
+        const adaptivePlan = purpose === "play" ? this.adaptivePrepared : null; this.adaptivePrepared = null;
+        let adaptiveSiblings = null;
+        if (adaptivePlan && graph.content.getSnapshot().siblingCharts) {
+          try {
+            adaptiveSiblings = new Map();
+            for (const entry of adaptivePlan.collection.difficulties) { const chart = await graph.content.getSiblingChartEvents(entry.difficultyId); adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: chart.resolvedEvents }); }
+          } catch (error) { adaptiveSiblings = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); }
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
         if (purpose === "visual_test" && this.recordedTestPrepared) {
           // Fresh starts re-resolve the full selected chart above. Bind those
@@ -658,6 +689,7 @@ export class AeroGame extends HTMLElement {
         else await this.commitInitialAudioForAction(owner, sessionGeneration, actionGeneration);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         sessionCommitted = true;
+        if (adaptivePlan && adaptiveSiblings) this.beginAdaptiveSong(graph, adaptivePlan, adaptiveSiblings, sessionGeneration);
         if (purpose === "play" && !xrInput) this.beginPlayMovementRecording(graph);
         else { this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; }
         this.startFrameLoop(); this.syncContentPlayback();
@@ -936,6 +968,7 @@ export class AeroGame extends HTMLElement {
 
   async stop() {
     this.assertConnected();
+    this.finishAdaptiveSong("stopped");
     const generation = this.connectedGeneration; const graph = this.graph; const participant = this.leaseParticipant; const previousTransportTail = this.transportIntentTail;
     this.sessionStartRequested = false; this.activeSessionAction = ""; this.pendingSessionAction = ""; this.pendingSessionActionOrdinal = 0; this.visualTestTransportArmedOrdinal = -1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.audioSyncPending = false;
     this.resetTestEquipmentAuthoringState({ render:false });
@@ -1087,6 +1120,7 @@ export class AeroGame extends HTMLElement {
       else if (kind === "direct") await graph.content.loadPackage(normalized.package, this.contentLoadOptions());
       else throw new TypeError("Unsupported content source kind");
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
+    this.adaptiveContentDirty = false;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     try { await this.loadSelectedAudio(graph); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
@@ -2263,6 +2297,7 @@ export class AeroGame extends HTMLElement {
             if (initial) this.playMovementRecorder.observe(initial);
           }
         }
+        this.adaptiveFrame(graph);
         this.syncAudioForGameplay();
         if (frameNow - this.lastContentSyncAtMs >= 1000 / 15) { this.lastContentSyncAtMs = frameNow; this.syncContentPlayback(); }
       } catch (error) {
@@ -2439,7 +2474,8 @@ export class AeroGame extends HTMLElement {
     this.hostedPlayEnding = true;
     try {
       const graph = this.graph;
-      const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state }; })() : null;
+      this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
+      const summary = graph ? (() => { const g = graph.gameplay.getSnapshot(), p = Array.isArray(g.scorePartitions) ? g.scorePartitions[0] : null; return { score: Number(p?.score ?? 0), maxCombo: Number(p?.maxCombo ?? 0), hits: Number(p?.hits ?? 0), misses: Number(p?.misses ?? 0), state: g.session.state, athlete: this.lastAthleteResult }; })() : null;
       // detach() in hosted mode finishes the gameplay presentation without ending the host session;
       // its onEnd handler (see enterVr) clears xrPresentation and fires aerobeat-xr-change.
       this.hostedPlayEndReason = reason;
@@ -2520,6 +2556,136 @@ export class AeroGame extends HTMLElement {
     } catch (error) { if (this.xrPresentation === presentation) { this.xrPresentation = null; this.testAutomaticFeedbackEnabled = presentation.automaticFeedback; } throw error; }
     finally { this.syncVrButton(); }
   }
+
+  /** Lane settings a selected song's Boxing chart is regenerated with (library selection and its siblings). */
+  boxingReprocessSettings() {
+    const setup = this.desiredGameSetup;
+    return { guardSpacing: setup.guardSpacing, ...(setup.sameHandPunchMinGapMs > 0 ? { sameHandPunchMinGapMs: setup.sameHandPunchMinGapMs } : {}), uppercutOppositeLane: setup.uppercutOppositeLane, anyOppositeLane: setup.anyOppositeLane };
+  }
+
+  /**
+   * Athlete score, start of a Play song (plan 2026-12-01-athlete-score, slice 3a): plan the song with the
+   * difficulty controller, load the chart it starts on (a library selection, without cancelling the
+   * pending start) and hold every sibling difficulty package of the song in the content runtime.
+   * Visual Test and recorded Test never come here, so only webcam and VR Play count.
+   * @param {{generation:number, connectionGeneration:number, graph:ReturnType<typeof createAeroGameServiceGraph>, kind:string}} owner @param {"xr"|"camera"} input
+   */
+  async prepareAdaptiveSong(owner, input) {
+    const graph = owner.graph; this.adaptivePrepared = null;
+    const content = graph.content.getSnapshot(), mode = content.selectedVariant?.mode;
+    if (!playableContent(content) || (mode !== "flow" && mode !== "boxing")) return null;
+    const collection = this.libraryView.collections.find((entry) => entry.collectionId === this.libraryView.selectedCollectionId && entry.difficulties.some((difficulty) => difficulty.packageId === content.packageId)) ?? null;
+    const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection });
+    if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
+    const startedAtMs = performance.now();
+    if (plan.start.packageId !== content.packageId || this.adaptiveContentDirty) {
+      const target = librarySelectionTarget(this.libraryView.collections, plan.collection.collectionId, plan.start.packageId);
+      if (!target) return null;
+      const selectionGeneration = ++this.librarySelectionGeneration;
+      this.desiredLibrarySelection = Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });
+      const collections = activateLibraryCollection(this.libraryView.collections, target.collectionId, target.packageId);
+      this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections, songs: publicLibrarySongs(collections) });
+      await this.selectLibraryPackage(target, selectionGeneration, owner, true);
+      if (!this.isLifecycleIntentOwner(owner) || graph.content.getSnapshot().packageId !== plan.start.packageId) return null;
+    }
+    const loadedHash = graph.content.getSnapshot().packageHash?.value ?? null;
+    const stored = [];
+    for (const entry of plan.collection.difficulties) {
+      const loaded = await graph.authoring.loadPackage({ key: entry.packageKey, packageId: entry.packageId });
+      if (!this.isLifecycleIntentOwner(owner)) return null;
+      stored.push({ entry, loaded });
+    }
+    // A selected song's Boxing chart is regenerated with the current lane settings (selectLibraryPackage);
+    // regenerate every sibling the same way so all five charts match and the loaded one is among them.
+    const startStored = stored.find((item) => item.entry.packageId === plan.start.packageId);
+    const regenerate = startStored && startStored.loaded.handle.packageHash.value !== loadedHash && typeof graph.authoring.reprocessBoxing === "function";
+    const packages = [];
+    for (const { entry, loaded } of stored) {
+      let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
+      if (regenerate) {
+        try { wrapper = await graph.authoring.reprocessBoxing({ key: entry.packageKey, packageId: entry.packageId }, this.boxingReprocessSettings()); }
+        catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
+        if (!this.isLifecycleIntentOwner(owner)) return null;
+      }
+      packages.push(wrapper);
+    }
+    await graph.content.loadSiblingPackages(packages);
+    if (!this.isLifecycleIntentOwner(owner)) return null;
+    this.adaptivePrepared = Object.freeze({ ...plan, siblingLoadMs: performance.now() - startedAtMs });
+    return this.adaptivePrepared;
+  }
+
+  /** Before a run that does not adapt (Visual Test), reload the selected chart when a live swap spliced it. */
+  async restoreSplicedContent(owner) {
+    const target = librarySelectionTarget(this.libraryView.collections, this.libraryView.selectedCollectionId, this.libraryView.selectedPackageId);
+    if (!target || !this.adaptiveContentDirty) return null;
+    const selectionGeneration = ++this.librarySelectionGeneration;
+    this.desiredLibrarySelection = Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });
+    return this.selectLibraryPackage(target, selectionGeneration, owner, true);
+  }
+
+  /** Start the live adaptive run once the Play session has committed. */
+  beginAdaptiveSong(graph, plan, siblings, sessionGeneration) {
+    const timing = graph.content.getSnapshot().song?.timing;
+    const tempo = timing?.tempoSegments;
+    if (!Array.isArray(tempo) || tempo.length !== 1 || (timing.stopSegments?.length ?? 0) > 0 || !(Number(tempo[0].bpm) > 0)) { this.adaptiveNote = "adaptive difficulty off: song has tempo changes"; return; }
+    const beatsPerBar = Number(timing.timeSignatureSegments?.[0]?.numerator) || 4;
+    this.adaptiveRun = createAdaptiveSongRun(plan, {
+      content: graph.content, gameplay: graph.gameplay, siblings, sessionGeneration,
+      timing: { bpm: Number(tempo[0].bpm), offsetMs: Number(timing.anchorMs) || 0, beatsPerBar },
+      // Everything already drawn must stay: switch beyond the longest presentation lead (spawn + sky prelude).
+      visibleLeadMs: () => Math.max(Number(this.renderEventIndex?.maximumPresentationLeadMs) || 0, (this.renderSpawnDistanceWorldUnits ?? 0) / canonicalWorldUnitsPerMs, 1000),
+      syncContentPlayback: () => this.syncContentPlayback(),
+      onContentSpliced: () => { this.adaptiveContentDirty = true; }
+    });
+    this.adaptiveNote = null;
+  }
+
+  /** Per display frame: feed judgements, decide at 4-bar boundaries, switch charts; close the song when it completes. */
+  adaptiveFrame(graph) {
+    const run = this.adaptiveRun; if (!run) return;
+    if (run.sessionGeneration !== this.sessionGeneration) { this.adaptiveRun = null; return; }
+    try {
+      if (graph.gameplay.getSnapshot().session.state === "completed") { this.finishAdaptiveSong("completed"); return; }
+      run.frame();
+    } catch (error) { run.disable(`adaptive difficulty off: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  /**
+   * Close the current adaptive song: update the stored rating and keep the results (accuracy, average
+   * stars, rating before/after, athlete score) for the end-of-song summary. Songs stopped in their
+   * first minute do not count.
+   * @param {"completed"|"stopped"|"restart"} reason
+   */
+  finishAdaptiveSong(reason) {
+    const run = this.adaptiveRun; if (!run) return null;
+    this.adaptiveRun = null; this.adaptiveLastRun = run;
+    let result = null;
+    try { result = recordAdaptiveSong(this.athleteRatingStore, run.plan, run.finish(reason), Date.now(), reason); }
+    catch (error) { console.warn("Athlete score:", error instanceof Error ? error.message : String(error)); return null; }
+    this.lastAthleteResult = result;
+    if (this.lifecycle === "connected") this.emitGameEvent("athlete_score_changed", { result });
+    return result;
+  }
+
+  /** The results of the last finished Play song (null before one counts): the menu's results place reads this. */
+  get athleteResult() { return this.lastAthleteResult; }
+
+  /**
+   * Developer view of the athlete score (slice 4b's dev overlay reads this): the four stored ratings and the
+   * blended score, the level playing, the controller's decisions and each live chart switch.
+   */
+  get athleteScoreDebug() {
+    const state = this.athleteRatingStore.load(), run = this.adaptiveRun ?? this.adaptiveLastRun;
+    return Object.freeze({
+      store: this.athleteRatingStore.kind ?? "custom", ratings: state.ratings, playSeconds: state.playSeconds, songsThisSession: state.songsThisSession,
+      blended: blendedAthleteScore(state), active: Boolean(this.adaptiveRun), note: this.adaptiveNote ?? null,
+      song: run ? run.snapshot() : null, lastResult: this.lastAthleteResult
+    });
+  }
+
+  /** Slice 4: a signed-in athlete's ratings come from the account instead of sessionStorage. @param {import("./athlete-adaptive.js").AthleteRatingStore} store */
+  setAthleteRatingStore(store) { if (!store || typeof store.load !== "function" || typeof store.save !== "function") throw new TypeError("athlete_rating_store_invalid"); this.athleteRatingStore = store; }
 
   exitVr() { return typeof this.graph?.renderer.endXrPresentation === "function" ? this.graph.renderer.endXrPresentation() : Promise.resolve(); }
 
@@ -3718,7 +3884,6 @@ export class AeroGame extends HTMLElement {
     setPresenter(this, "aero-content-import-progress", { ...this.graph.authoring.getSnapshot(), bulkReimport: this.bulkReimport });
     setPresenter(this, "aero-content-library", { ...this.libraryView, selectedPackageId: this.libraryView.selectedPackageId, preview: this.previewView, bulkReimport: this.bulkReimport });
     setPresenter(this, "aero-beatsaver-browser", { ...this.beatSaverView, preview: this.previewView });
-    renderBeatSaverDifficultyCircles(this.shadowRoot?.querySelector("aero-beatsaver-browser"), this.beatSaverView.results);
     setPresenter(this, "aero-background-environment", content.background ?? { kind: "css-fallback" });
     setPresenter(this, "aero-fullscreen-button", this.fullscreenSnapshot());
     setPresenter(this, "aero-session-actions", this.sessionActionsSnapshot());
@@ -3825,9 +3990,7 @@ export class AeroGame extends HTMLElement {
     if (!ownsSelection()) return null;
     if (typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
-        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, {
-          guardSpacing: this.desiredGameSetup.guardSpacing, ...(this.desiredGameSetup.sameHandPunchMinGapMs > 0 ? { sameHandPunchMinGapMs: this.desiredGameSetup.sameHandPunchMinGapMs } : {}), uppercutOppositeLane: this.desiredGameSetup.uppercutOppositeLane, anyOppositeLane: this.desiredGameSetup.anyOppositeLane
-        });
+        const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings());
         if (!ownsSelection()) return null;
         await graph.content.replaceBoxingPackage(replacement);
       } catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
@@ -4047,7 +4210,7 @@ export class AeroGame extends HTMLElement {
     const input = event.currentTarget;
     if (!(input instanceof HTMLInputElement) || !input.files?.[0]) return;
     const file = input.files[0]; input.value = "";
-    const options = { difficulty: this.beatSaverView.selectedDifficulty || "Expert", sourceId: file.name.replace(/\.zip$/iu, "").slice(0, 256) || "local" };
+    const options = { sourceId: file.name.replace(/\.zip$/iu, "").slice(0, 256) || "local" };
     try { await this.importLocalZip(file, options); } catch (error) { this.handleError(error); }
   }
 
@@ -4421,13 +4584,11 @@ export class AeroGame extends HTMLElement {
     else if (detail.type === "beatsaver-latest") void this.browseLatestBeatSaver().catch((error) => this.handleError(error));
     else if (detail.type === "beatsaver-select-map") { try { this.selectBrowsedMap(dataValue(detail.payload, "mapId")); } catch (error) { this.handleError(error); } }
     else if (detail.type === "beatsaver-version-select") { try { this.selectBrowsedVersion(dataValue(detail.payload, "versionHash")); } catch (error) { this.handleError(error); } }
-    else if (detail.type === "beatsaver-difficulty-select") { const difficulty = dataValue(detail.payload, "difficultyId"); if (typeof difficulty === "string" && this.beatSaverView.difficulties.includes(difficulty)) { this.stopPreview(); this.beatSaverView = Object.freeze({ ...this.beatSaverView, selectedDifficulty: difficulty }); this.renderPresenters(); } }
     else if (detail.type === "beatsaver-preview-toggle") void this.toggleBeatSaverPreview(dataValue(detail.payload, "mapId"), dataValue(detail.payload, "versionHash")).catch((error) => this.handleError(error));
-    else if (detail.type === "beatsaver-import") void this.importBeatSaverById(dataValue(detail.payload, "mapId"), dataValue(detail.payload, "versionHash"), { difficulty: dataValue(detail.payload, "difficultyId"), sourceId: dataValue(detail.payload, "mapId") }).catch((error) => this.handleError(error));
+    else if (detail.type === "beatsaver-import") void this.importBeatSaverById(dataValue(detail.payload, "mapId"), dataValue(detail.payload, "versionHash"), { sourceId: dataValue(detail.payload, "mapId") }).catch((error) => this.handleError(error));
     else if (detail.type === "local-zip-request") { this.stopPreview(); this.localZipInput().click(); }
     else if (detail.type === "content-import-cancel") this.cancelImport();
     else if (detail.type === "library-select") { const collectionId = dataValue(detail.payload, "collectionId"); const collection = this.libraryView.collections.find((entry) => entry.collectionId === collectionId); if (collection) void this.requestLibrarySelection(collection.collectionId, collection.activePackageId); }
-    else if (detail.type === "library-difficulty-select") { const collectionId = dataValue(detail.payload, "collectionId"); const packageId = dataValue(detail.payload, "packageId"); void this.requestLibrarySelection(collectionId, packageId); }
     else if (detail.type === "library-preview-toggle") void this.toggleLibraryPreview(dataValue(detail.payload, "packageId")).catch((error) => this.handleError(error));
     else if (detail.type === "library-export") { const target = libraryPackageTarget(this.libraryView.collections, dataValue(detail.payload, "packageId")); if (target) void this.exportLibraryPackage(target).catch((error) => this.handleError(error)); }
     else if (detail.type === "library-delete") void this.deleteLibraryCollection(dataValue(detail.payload, "collectionId")).catch((error) => this.handleError(error));
@@ -4559,6 +4720,7 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
+    this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false;
     this.stopPreview({ render: false });
     this.resetTestEquipmentAuthoringState({ render:false });
     this.connectedGeneration += 1; this.visibilityGeneration += 1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.pendingSessionActionOrdinal = 0; this.pendingSessionAction = ""; this.visualTestTransportArmedOrdinal = -1; this.menuStarting = false; this.audioSyncTail = Promise.resolve(); this.audioSyncPending = false; this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; this.lifecycleIntentTail = Promise.resolve(null); this.librarySelectionGeneration += 1; this.pendingLibrarySelection = null; this.resetEnvironmentLoadObservation(); this.renderEventSource = null; this.renderEventIndex = null; this.renderPresentationConfig = null; this.renderSpawnDistanceWorldUnits = null; this.testPresentationConfig = defaultTestPresentationConfig; this.testPresentationStatus = ""; this.invalidateTestPresentationPicker(); this.testPresentationAuthoringEnabled = false; this.equipmentConfig = validateEquipmentConfig(equipmentConfigDefaults); this.equipmentConfigDraft = this.equipmentConfig; this.equipmentConfigStatus = ""; this.kneePadRotationTuning = DEFAULT_KNEE_PAD_ROTATIONS; this.testEquipmentVisible = false; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.endPlayMovementRecording("stopped", true); this.playMovementRecorder = null; this.playMovementRecordingSessionGeneration = -1; this.playMovementCameraSurface = null; this.activeGameplayConfiguration = null; this.lifecycle = finalState; this.activeAbort.abort(); this.detachPrivateCameraPresentation(); this.stopFrameLoop();
@@ -5057,31 +5219,6 @@ function contentPresenterDataSignature(snapshot) {
 }
 function mapSummary(map) { const versions = playableVersions(map); return Object.freeze({ mapId: map.mapId, name: map.mapName || map.songName, songAuthorName: map.songAuthorName, levelAuthorName: map.levelAuthorName, versionCount: versions.length, versions: Object.freeze(versions.slice(0, 8).map((version, index) => Object.freeze({ versionHash: version.hash, label: String(index + 1) }))), difficulties: Object.freeze([...new Set(versions.flatMap(standardDifficulties))]) }); }
 /** Decorate remote song titles after the shared UI presenter renders, without altering its selection controls. */
-function renderBeatSaverDifficultyCircles(browser, results) {
-  if (!browser?.shadowRoot) return;
-  const titles = browser.shadowRoot.querySelectorAll('[part="results"] [part="result"] .choice-copy > strong');
-  for (let index = 0; index < titles.length; index += 1) {
-    const title = titles[index];
-    const supported = results?.[index]?.difficulties;
-    if (!Array.isArray(supported)) continue;
-    const row = document.createElement("span");
-    row.style.cssText = "display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%";
-    const label = document.createElement("span");
-    label.textContent = title.textContent;
-    label.style.cssText = "min-width:0;overflow-wrap:anywhere";
-    row.append(label);
-    for (const difficulty of Object.keys(beatSaverDifficultyColors)) {
-      if (!supported.includes(difficulty)) continue;
-      const circle = document.createElement("span");
-      circle.setAttribute("role", "img");
-      circle.setAttribute("aria-label", `${difficulty} difficulty`);
-      circle.title = difficulty;
-      circle.style.cssText = `display:inline-block;flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:${beatSaverDifficultyColors[difficulty]};box-shadow:0 0 0 1px rgba(16,52,71,.35)`;
-      row.append(circle);
-    }
-    title.replaceChildren(row);
-  }
-}
 // Difficulties BeatSaver reports with zero notes (e.g. 49ae Easy) are not offered: nothing to play.
 function standardDifficulties(version) { return Object.freeze((version?.difficulties ?? []).filter((entry) => entry.characteristic === "Standard" && !(typeof entry.notes === "number" && entry.notes <= 0)).map((entry) => entry.difficulty).filter((entry, index, all) => all.indexOf(entry) === index)); }
 function playableVersions(map) { return Object.freeze((map?.versions ?? []).filter((version) => standardDifficulties(version).length > 0)); }

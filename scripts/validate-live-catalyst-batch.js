@@ -19,11 +19,10 @@ try {
     Object.defineProperty(preview, "play", { configurable: true, value() { queueMicrotask(() => preview.dispatchEvent(new Event("playing"))); return Promise.resolve(); } }); Object.defineProperty(preview, "pause", { configurable: true, value() {} }); Object.defineProperty(preview, "load", { configurable: true, value() {} });
     const imported = await element.importBeatSaverById(fixture.mapId, fixture.versionHash, { sourceId: fixture.mapId });
     const authoringCollections = await element.graph.authoring.listCollections(); const packages = await element.graph.authoring.listPackages();
-    const library = element.shadowRoot.querySelector("aero-content-library"); const difficulty = library.shadowRoot.querySelector("select[data-intent='library-difficulty-select']");
-    const firstPackageId = difficulty.options[0].value; const secondPackageId = difficulty.options[1].value;
+    // Athlete score (3r8t.4): the library has no Difficulty select; the song's charts are its collection's siblings.
+    const collection = element.libraryView.collections[0]; const firstPackageId = collection.difficulties[0].packageId; const secondPackageId = collection.difficulties[1].packageId;
     await element.toggleLibraryPreview(firstPackageId); const firstPreview = { state: element.previewView.state, packageId: element.previewView.packageId }; element.stopPreview();
-    const currentDifficulty = library.shadowRoot.querySelector("select[data-intent='library-difficulty-select']");
-    currentDifficulty.value = secondPackageId; currentDifficulty.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    void element.requestLibrarySelection(collection.collectionId, secondPackageId);
     const deadline = performance.now() + 20_000; while (element.graph.content.getSnapshot().packageId !== secondPackageId && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
     await element.toggleLibraryPreview(secondPackageId); const secondPreview = { state: element.previewView.state, packageId: element.previewView.packageId }; element.stopPreview();
     const publicText = JSON.stringify(element.getSnapshot());
