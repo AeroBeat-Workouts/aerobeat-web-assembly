@@ -1,7 +1,41 @@
 # Athlete score: a rating that picks the difficulty for you
 
-Status: **APPROVED 2026-12-01 (all six decisions answered). Executing slice 0, then in
-order.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`. No code yet. Date: 2026-12-01.
+Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
+
+## RESUME — 2026-12-02 12:00 ET
+
+This section supersedes older status prose below. Remain a bounded athlete-score Task Lead, not a Coordinator. Owning repo: `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly`. Current Lead session: `session-dda2cd23-21bd-417f-9011-c0a31f515d82`.
+
+**Shipped source and evidence**
+- Slices 0–2: shared beat grid checked; gameplay rating math `21bdbf8`, safe chart seam/live swap `e19f00d`; content siblings `7e43a13`. Unit suites passed. Rating doubt shrinks 2% per counted section (not original 7%).
+- Slice 3a: assembly `5f8faeb` automatically selects and live-switches charts; `8e63ea3` posts counted songs through host-supplied `setAthleteApi`. UI `efa45a6` removes difficulty choice. Worker reported 115 node tests, VR adaptive 17/17 and struggle 15/15 on a local dev build. Parent independently verified initial adaptive unit tests 8/8. These are not public-build acceptance results.
+- Slice 4 server/client: API live tests passed 7/7; web-api `4bd6c57` fixes canonical `/v1/activity` and percent accuracy; `9384d41` adds Boxing punches and browserRegion. Integration Lead owns API pin and sign-in/out hookup; verify its landing before claiming signed-in operation. Account rating storage still needs `setAthleteRatingStore` integration.
+- HUD proposal revision 2: assembly `e0ebcaa`, published at `https://www.aerobeat-workouts.com/review/gameplay-hud-proposal/index.html` and `shots.html`. Seven review points applied, 22 candidate screenshots. Worker verified standalone bundle, both themes and IWER VR; parent inspected Aero desktop screenshot. This is a proposal, not a production HUD or approved golden.
+- Test override: **do not resurrect** local-only `1b8e4cd` / `setChartOverride` / `?chart=`. Coordinator cancelled it; branch/worktree removed. VR Lead shipped `game.forcedDifficultyPackageId` in `e8898d5`, published; Playlist Reviewer uses it.
+
+**Live workers (registry checked 11:59 ET: all three running)**
+1. Webcam live-switch E2E — child `2b117db3-6d00-4e62-abf6-8fb613296fa1`; worktree `.athlete-webcam`, branch `athlete-webcam-e2e`; remote reboot checkpoint `fcb4651`, local HEAD last observed `25ae672`. Journey `adaptive-webcam` must exercise webcam Play, step up, preserve notes/score and persist the webcam rating. Await actual report; no verified result yet. Worker also touched release gates: coordinate with release Lead before treating gate changes as owned.
+2. Slice 4b read-only dev overlay — child `c852c1b7-f710-419c-a252-17684a2561b9`; worktree `.athlete-devmode`, branch `athlete-devmode`; remote reboot checkpoint `40081a4`, local HEAD last observed `7d83392`. Host API `setDevMode(me.devMode)`; local dev URL exception only. Show four ratings, blended score, level, next switch and decision log in flat DOM and VR HUD. Require tests plus candidate screenshots. Await report; not shipped/accepted yet.
+3. Real Aero HUD parts — child `2b965796-e4ce-4fd0-9a16-57488bfb62cc`; worktree `.athlete-hudparts`, last observed clean detached HEAD `7635483`. Replace proposal placeholders with theme 0.4.0 `FS_PANEL` and exported `aeroIconButton` from theme commits `ca9f044` / `badc3c6`; rebuild and recapture. Do not publish independently. Await report; no parts-swap commit verified.
+
+**Exact next steps**
+- Collect these three workers. On restore use `list_agents`; ready means stored, not completed. Resume exact children with `send_message` if needed; do not assume running from elapsed time or timer messages.
+- Verify returned commits/files and focused actual built journeys. Browser runs share `flock /home/derrick/.dsh/projects/aerobeat/.browser.lock`. Existing VR gate command is `node scripts/e2e-vr-visual-test.mjs --local --journey=adaptive` (also struggle); `--local` uses committed static review build, which must be rebuilt from the relevant source commit by the VR Lead. Local dev pass does not prove published review acceptance.
+- Give release Lead the webcam command and integration Lead the devMode host call. Request proposal republish through Coordinator after real parts swap; production HUD awaits Derrick's approval. No new difficulty controls in athlete UI.
+- Remaining scope: production HUD, results card/home badge, account rating store/claim/history integration, session-best carry-over between songs, 14-day idle doubt, final published E2E/goldens/docs (slice 5). Do not describe the whole epic as complete.
+- Shared main checkout is dirty and diverged (11:59: ahead 9/behind 96), with extensive foreign edits. Never pull/reset/stash/stage it wholesale. Use isolated worktrees from origin/main and explicit owned paths. Rebase before push; don't overwrite peer work.
+- Hourly timer `schedule-1` remains armed. Use real registry/git checks, not repeated unsupported status claims. No known parent background shell jobs. Original planning-only goal was completed; do not infer a current implementation goal.
+
+**Contacts (all on Pico; use full session IDs)**
+- Assigned Coordinator: `session-43415b9f-d800-4133-977e-393b093a76a8`. Send only questions, blockers or verified milestones.
+- Release Lead: `session-4c3a4f76-3b21-4ed8-8d63-f2aa8b810958` (owns gate set and release decision).
+- Integration Lead: `session-4672642e-3b18-4eaa-b364-1df9269fb221` (menu-integration, account API hookup, totals).
+- Menu themes Lead: `session-f68f86c2-3be7-4e7a-af0b-65670940c67e` (real Aero frost/icon parts now landed).
+- Theme kit Lead: `session-92c70166-d9d1-4bfd-bc39-71e66ccde096` (HUD schema after approved revision).
+- bsgen/API Lead: `session-6364dc40-67fe-4170-9abf-f676429d7b6c`.
+- Playlist Reviewer: `session-c1650448-f3df-4165-a84b-c87bb469e301` (already uses forcedDifficultyPackageId).
+- VR gameplay Lead: discover exact current session through Coordinator/session listing; owns review rebuilds and existing forced chart hook.
+
 Owner: athlete-score Task Lead under the AeroBeat Coordinator (Pico, session-43415b9f).
 Verification: `2026-11-30-aerobeat-verification-standard.md` applies to every slice.
 
