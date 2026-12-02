@@ -219,8 +219,8 @@ function notifications({ kit, nav, params }) {
       T(g, 'Phone number', 26, 40, { size: 18, max: W - 52 }); rr(g, 26, 54, W - 52, 46, 12); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke();
       T(g, '+1 (555) 010-4821', 42, 85, { size: 20, weight: 400, max: W - 84 });
       rr(g, 26, 122, 22, 22, 5); g.lineWidth = 1.6; g.strokeStyle = C.ink; g.stroke();
-      wrapLines(g, 'I agree to receive AeroBeat texts about my friends and workouts. Up to 4 a week. Reply STOP to stop. Message and data rates may apply.', W - 90, { size: 14 })
-        .slice(0, 5).forEach((l, i) => T(g, l, 60, 138 + i * 19, { size: 14, weight: 400, max: W - 86 }));
+      wrapLines(g, 'Text me AeroBeat friend alerts. Up to 3 msgs/week. Msg & data rates may apply. Reply STOP to cancel, HELP for help. Consent is not required to use AeroBeat.', W - 90, { size: 14 })
+        .forEach((l, i) => T(g, l, 60, 138 + i * 19, { size: 14, weight: 400, max: W - 86 }));
     } }));
     parts.push(kit.add({ kind: 'pill', x: 1040, y: 640, w: 260, h: 56, accent: true, label: 'Send code', name: 'sms-send', onSelect: () => nav.go('notifications', { sms: 'code' }) }));
   } else if (step === 'code') {
