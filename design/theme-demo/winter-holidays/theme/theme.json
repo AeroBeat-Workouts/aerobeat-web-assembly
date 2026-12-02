@@ -1,0 +1,442 @@
+{
+  "schema": "aerobeat/theme_kit",
+  "version": 1,
+  "id": "winter-holidays",
+  "name": "Winter Holidays",
+  "themeVersion": "0.1.0",
+  "occasion": {
+    "kind": "holiday",
+    "from": "2026-12-18",
+    "to": "2027-01-01"
+  },
+  "minClient": "0.1.0",
+  "viewpoint": {
+    "panoramaEyeHeight": 1.6,
+    "scale": "Generated panorama (W4s16 v2) painted from the athlete's eye (1.6 m): the decorated tree about 10 m north, the village behind it. The floor, snow ground, aurora, snowfall, smoke, window twinkle and ornaments are real geometry at 1 unit = 1 m."
+  },
+  "environment": {
+    "panorama": [
+      {
+        "tier": "quest",
+        "url": "assets/sky/winter-holidays-360-4k.webp",
+        "width": 4096,
+        "height": 2048,
+        "bytes": 258424
+      }
+    ],
+    "sun": {
+      "bearing": 250,
+      "elevation": -6
+    }
+  },
+  "elements": [
+    {
+      "id": "sky-and-stars",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama (procedural blue-hour sky only if it fails to load)",
+      "reason": "Far, still blue-hour sky.",
+      "kind": "sky"
+    },
+    {
+      "id": "forest-treeline",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: pine forest W and NW-NE, hills E, dense forest S",
+      "reason": "Distant and static.",
+      "kind": "plant"
+    },
+    {
+      "id": "village-and-decorated-tree",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: tree due north (about 10 m, star +20.5 deg), five timber houses behind it (bearings -22 to +22), lanterns along the W forest foot and the S snow bank, footbridge over a frozen channel E",
+      "reason": "Far, still buildings, lanterns and the decorated tree are painted; the smoke and window flicker on them are listed separately.",
+      "kind": "structure"
+    },
+    {
+      "id": "snow-ground",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "ground y = 0, 80 m disc",
+      "reason": "The athlete stands on it and draws in it; ray-cast so it stays put in VR.",
+      "kind": "terrain"
+    },
+    {
+      "id": "snow-timber-floor",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "under the athlete, y = 0, 1.0 m radius",
+      "reason": "Packed-snow disc with a low timber rim; the athlete stands on it and the playfield track ramps onto its north edge, where the rim leaves a gap. Never rotates.",
+      "kind": "structure"
+    },
+    {
+      "id": "snow-drawing",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "ground y = 0, 1-6 m north of the athlete, 4 m wide",
+      "reason": "Verb draw: grooves pressed into the snow, fading over about 60 s.",
+      "kind": "effect"
+    },
+    {
+      "id": "aurora",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "north, bearings -60 to 60, 3.5-15 deg up, 180 m",
+      "reason": "Northern lights drift; their own band layer in front of the sky, shown only over open sky in the painting.",
+      "kind": "light"
+    },
+    {
+      "id": "snowfall",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "around the athlete, 0.6-11 m out, 0-8 m up",
+      "reason": "Falling snow moves; particles, never in the skybox.",
+      "kind": "effect"
+    },
+    {
+      "id": "snowflake-ornaments",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "around and behind the menu, 2-7 m",
+      "reason": "Poppable ornaments (verb pop).",
+      "kind": "prop"
+    },
+    {
+      "id": "chimney-smoke",
+      "placement": "impostor",
+      "moves": true,
+      "anchor": "chimney tops at bearings -11.4, -10.3, +13.8 (elevation +1.2 to +2.0), 150 m out",
+      "reason": "Rising smoke moves: one merged mesh of 24 puffs over the painted chimneys, animated in the vertex shader.",
+      "kind": "effect"
+    },
+    {
+      "id": "window-lights",
+      "placement": "impostor",
+      "moves": true,
+      "anchor": "11 painted village windows and door glows, bearings -21 to +21.3 (elevation -2.2 to +0.1)",
+      "reason": "Flickering lights move: one merged mesh of warm additive glows over the painted windows.",
+      "kind": "light"
+    }
+  ],
+  "floor": {
+    "elementId": "snow-timber-floor",
+    "shape": "disc",
+    "radius": 1,
+    "topHeight": 0,
+    "rotates": false,
+    "trackJoin": {
+      "bearing": 0,
+      "width": 1.2
+    }
+  },
+  "palette": {
+    "sky": "#112659",
+    "ink": "#0A1E4A",
+    "accent": "#F2B642",
+    "panel": "#123E8C",
+    "panelInk": "#FFFFFF",
+    "cue": "#F2B642",
+    "guard": "#EEF4FF",
+    "obstacle": "#C8323C",
+    "receptor": "#EEF4FF"
+  },
+  "typography": {
+    "family": "Selawik",
+    "weights": [
+      400,
+      600,
+      700
+    ],
+    "url": "fonts/selawk.woff2",
+    "licence": "OFL-1.1"
+  },
+  "menuStyle": "panels",
+  "worldUi": {
+    "menuDistance": [
+      1.5,
+      2
+    ],
+    "eyeHeight": 1.6,
+    "textBacking": "panel",
+    "minContrast": {
+      "normal": 4.5,
+      "large": 3
+    }
+  },
+  "hud": {
+    "panel": {
+      "fill": "#123E8CE6",
+      "stroke": "#FFFFFF",
+      "ink": "#FFFFFF",
+      "radius": 0.04,
+      "fontSize": 0.05,
+      "glow": null,
+      "states": {
+        "stepUp": {
+          "glow": "#FFD877"
+        },
+        "dimmed": {
+          "fill": "#123E8C80",
+          "ink": "#FFFFFF99"
+        }
+      }
+    },
+    "header": {
+      "fill": "#00000000",
+      "stroke": "#00000000",
+      "ink": "#FFFFFF",
+      "radius": 0.01,
+      "fontSize": 0.055,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#F2B642"
+        },
+        "scoreChanged": {
+          "glow": "#F2B642"
+        }
+      }
+    },
+    "row": {
+      "fill": "#123E8CCC",
+      "stroke": "#BFE3FF",
+      "ink": "#FFFFFF",
+      "radius": 0.02,
+      "fontSize": 0.04,
+      "glow": null,
+      "states": {
+        "played": {
+          "ink": "#FFFFFFA6"
+        }
+      }
+    },
+    "rowActive": {
+      "fill": "#1E5BD6E6",
+      "stroke": "#FFFFFF",
+      "ink": "#FFFFFF",
+      "radius": 0.024,
+      "fontSize": 0.045,
+      "glow": null,
+      "states": {
+        "paused": {
+          "fill": "#123E8CCC"
+        }
+      }
+    },
+    "timeline": {
+      "track": {
+        "fill": "#0A1E4A99",
+        "stroke": "#BFE3FF66",
+        "ink": "#FFFFFF",
+        "radius": 0.006,
+        "fontSize": 0.03,
+        "glow": null
+      },
+      "fill": {
+        "fill": "#F2B642",
+        "stroke": "#FFFFFF",
+        "ink": "#0A1E4A",
+        "radius": 0.006,
+        "fontSize": 0.03,
+        "glow": null
+      },
+      "head": {
+        "fill": "#FFFFFF",
+        "stroke": "#F2B642",
+        "ink": "#0A1E4A",
+        "radius": 0.012,
+        "fontSize": 0.03,
+        "glow": "#FFD877",
+        "states": {
+          "paused": {
+            "fill": "#BFE3FF"
+          }
+        }
+      }
+    },
+    "level": {
+      "step": {
+        "fill": "#0A1E4A99",
+        "stroke": "#BFE3FF",
+        "ink": "#FFFFFF",
+        "radius": 0.012,
+        "fontSize": 0.03,
+        "glow": null,
+        "states": {
+          "on": {
+            "fill": "#F2B642",
+            "glow": "#FFD877"
+          }
+        }
+      },
+      "indicator": {
+        "fill": "#00000000",
+        "stroke": "#00000000",
+        "ink": "#FFFFFF",
+        "radius": 0.01,
+        "fontSize": 0.03,
+        "glow": null,
+        "states": {
+          "stepUp": {
+            "glow": "#FFD877"
+          },
+          "stepDown": {
+            "glow": "#BFE3FF"
+          }
+        }
+      }
+    },
+    "iconButton": {
+      "fill": "#123E8CCC",
+      "stroke": "#BFE3FF",
+      "ink": "#FFFFFF",
+      "radius": 0.03,
+      "fontSize": 0.045,
+      "glow": null,
+      "states": {
+        "hover": {
+          "stroke": "#FFFFFF"
+        },
+        "hold": {
+          "glow": "#FFD877"
+        },
+        "selected": {
+          "fill": "#F2B642",
+          "ink": "#0A1E4A"
+        },
+        "accent": {
+          "fill": "#F2B642",
+          "ink": "#0A1E4A"
+        },
+        "disabled": {
+          "ink": "#FFFFFF66",
+          "fill": "#123E8C66"
+        }
+      }
+    },
+    "icons": {
+      "pause": "builtin",
+      "resume": "builtin",
+      "calibrate": "builtin",
+      "volume": "builtin",
+      "volumeMuted": "builtin",
+      "fullscreen": "builtin",
+      "exitVr": "builtin",
+      "recenter": "builtin"
+    }
+  },
+  "gameplay": {
+    "noteColors": {
+      "left": "#3FA9FF",
+      "right": "#F2B642"
+    },
+    "playfieldColor": "#EAF3FF"
+  },
+  "verbs": [
+    {
+      "name": "pop",
+      "version": 1,
+      "fallback": "off"
+    },
+    {
+      "name": "draw",
+      "version": 1,
+      "fallback": "off"
+    }
+  ],
+  "budget": {
+    "measured": {
+      "coreBytes": 473180,
+      "totalBytes": 473180,
+      "gpuTextureBytes": 81787224,
+      "triangles": 14130,
+      "drawCalls": 41,
+      "frameMsQuest2": 13.9,
+      "heroAssets": []
+    }
+  },
+  "assets": [
+    {
+      "url": "assets/sky/winter-holidays-360-4k.webp",
+      "bytes": 258424,
+      "sha256": "b445b72c3aeaa435069d3a884af4a13c7bbfedbd1b76989cc0e7bb8ead9cf7ef",
+      "tier": "core"
+    },
+    {
+      "url": "src/index.js",
+      "bytes": 42110,
+      "sha256": "868ff9346fc69e71c6eaba89d5de76c89cbc92d16e431fa453a08059aef317af",
+      "tier": "core"
+    },
+    {
+      "url": "src/shaders.js",
+      "bytes": 28500,
+      "sha256": "82038fc61e519ab847baf18de231fba35b50f9e92eddcfb93f0bfaa4f1136329",
+      "tier": "core"
+    },
+    {
+      "url": "src/art.js",
+      "bytes": 12744,
+      "sha256": "324768820b9fd0ff4514b502010fb088c96f825df667d5bdda0a9624de1fbd55",
+      "tier": "core"
+    },
+    {
+      "url": "src/palette.js",
+      "bytes": 1063,
+      "sha256": "8f1886622b45d0f64f33417c40ab6c82016dcbb097c6cdf384e77aa071a584f9",
+      "tier": "core"
+    },
+    {
+      "url": "src/geometry.js",
+      "bytes": 6093,
+      "sha256": "64a054aa12d7e40af146c74e7046cba867a10839200e18244eebfa1e5505c619",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/selawk.woff2",
+      "bytes": 14632,
+      "sha256": "0f11afe1e85c8fd5d35d33e0142bd140e460a48cf3b42317d0c34e40c2b7118b",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/selawksb.woff2",
+      "bytes": 14896,
+      "sha256": "83767c05ef6b99e054a20e85ed538223c3d3147fd3bea8c372ca9c46764d8c5b",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/selawkb.woff2",
+      "bytes": 14424,
+      "sha256": "e8e9896309b2b003e2eefca4c51f82d2d3fb693a440cb969dd0650f0d5070012",
+      "tier": "core"
+    },
+    {
+      "url": "assets/preview.webp",
+      "bytes": 80294,
+      "sha256": "5be60557562b293d072fce1c27e00e9748e061f637d0ff6229dcfbe71d430c0b",
+      "tier": "core"
+    }
+  ],
+  "preview": {
+    "url": "assets/preview.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 80294,
+    "sha256": "5be60557562b293d072fce1c27e00e9748e061f637d0ff6229dcfbe71d430c0b"
+  },
+  "provenance": {
+    "models": [
+      {
+        "name": "FLUX.2 klein base 4B (black-forest-labs)",
+        "licence": "Apache-2.0"
+      },
+      {
+        "name": "nomadoor/flux-2-klein-4B-360-erp-outpaint-lora",
+        "licence": "Apache-2.0"
+      }
+    ],
+    "checklist": "pending",
+    "reviewer": ""
+  }
+}

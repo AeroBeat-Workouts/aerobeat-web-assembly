@@ -1,0 +1,458 @@
+{
+  "schema": "aerobeat/theme_kit",
+  "version": 1,
+  "id": "new-years",
+  "name": "New Year's",
+  "themeVersion": "0.1.0",
+  "occasion": {
+    "kind": "holiday",
+    "from": "2026-12-28",
+    "to": "2027-01-04"
+  },
+  "minClient": "0.1.0",
+  "viewpoint": {
+    "panoramaEyeHeight": 1.6,
+    "scale": "Generated panorama (NY6s6) painted from the athlete's eye (1.6 m) on a rooftop terrace: plain grey paving inside a low dark parapet (its top about 10-12 deg below the horizon to the north), the harbour beyond it, the skyline and clock tower across the water to the north (far waterline 3.5-4 deg up). Below the horizon the painting is ray-cast onto y = 0 from the design eye (the parapet lands about 7-9 m out, the water beyond), so it stays put in VR. The terrace floor, fireworks, balloons and quay twinkle are real geometry at 1 unit = 1 m."
+  },
+  "environment": {
+    "panorama": [
+      {
+        "tier": "quest",
+        "url": "assets/sky/new-years-360-4k.webp",
+        "width": 4096,
+        "height": 2048,
+        "bytes": 327672
+      }
+    ],
+    "sun": {
+      "bearing": 0,
+      "elevation": -30
+    }
+  },
+  "elements": [
+    {
+      "id": "night-sky-and-stars",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama (procedural midnight-blue sky only if it fails to load)",
+      "reason": "Far, still navy sky, even from horizon to zenith.",
+      "kind": "sky"
+    },
+    {
+      "id": "generic-skyline",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: skyline across the harbour about -60 to +25, densest -55 to -5; a generic clock tower (plain round face) due north; the shore thins east of north",
+      "reason": "Distant and static, painted; generic towers, no real landmark.",
+      "kind": "structure"
+    },
+    {
+      "id": "city-glow",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: the lit shore and skyline low in the north half",
+      "reason": "Still light, painted.",
+      "kind": "light"
+    },
+    {
+      "id": "harbour-water",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: open harbour about -105 to +75, beyond the painted parapet (ray-cast onto y = 0 from the design eye, so it stays put in VR)",
+      "reason": "Far, still water painted with soft short reflections. The procedural ripple water is only the fallback if the panorama fails to load.",
+      "kind": "water"
+    },
+    {
+      "id": "painted-terrace",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama below the horizon: plain grey paving inside a low dark parapet all round, ray-cast onto y = 0 from the design eye",
+      "reason": "The terrace the athlete stands on, painted; the real floor disc sits on it at the centre.",
+      "kind": "structure"
+    },
+    {
+      "id": "quays-and-rooftops",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama: E promenade and lit waterfront blocks +55 to +145; W festoon-lit low bridge and promenade -115 to -80; low rooftops S +155 to -125",
+      "reason": "Far, still buildings and quays, painted; the twinkle on the east quay's string lights is listed separately.",
+      "kind": "structure"
+    },
+    {
+      "id": "quay-string-lights",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "84 painted festoon bulbs on the east quay, bearings +88.4 to +122.7, elevation +1.6 to +4.3, 150 m out",
+      "reason": "Twinkling lights move: one merged mesh of small warm additive glows over the painted bulbs, one draw call.",
+      "kind": "light"
+    },
+    {
+      "id": "terrace-floor",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "under the athlete, top at y = 0, radius 1.0 m",
+      "reason": "A round rooftop-terrace slab of pavers with a subtle gold rim; it never rotates and the playfield track runs onto it from the north.",
+      "kind": "structure"
+    },
+    {
+      "id": "background-fireworks",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "N/NE/NW, bearings -60 to 60, 150-400 m out, burst centres 8-26 deg up",
+      "reason": "Fireworks loop by themselves (about one burst every 1.5 s): GPU particles, never in the skybox.",
+      "kind": "effect"
+    },
+    {
+      "id": "launch-fireworks",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "toward the pointed sky, 220 m out, at least 12 deg up",
+      "reason": "Verb launch: the athlete's own firework, through the same particle component.",
+      "kind": "effect"
+    },
+    {
+      "id": "balloons",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "around the athlete outside the menu area, 3-11 m, 0.6-7 m up; two small ones 6-8 m in front, low",
+      "reason": "Verb pop: abstract gold and champagne foil spheres (no faces, no markings) that rise slowly and pop into paper flecks.",
+      "kind": "prop"
+    },
+    {
+      "id": "water-ripples-and-drops",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "y = 0 under each menu target (its water line)",
+      "reason": "Effects where the menu meets the water (bubbles rising and sinking, wrist ripples); real geometry, never painted.",
+      "kind": "effect"
+    }
+  ],
+  "floor": {
+    "elementId": "terrace-floor",
+    "shape": "disc",
+    "radius": 1,
+    "topHeight": 0,
+    "rotates": false,
+    "trackJoin": {
+      "bearing": 0,
+      "width": 1.2
+    }
+  },
+  "palette": {
+    "sky": "#040A22",
+    "ink": "#0E1B3D",
+    "accent": "#E9B949",
+    "panel": "#F7EED9",
+    "panelInk": "#0E1B3D",
+    "cue": "#E9B949",
+    "guard": "#F3E3C0",
+    "obstacle": "#D9435A",
+    "receptor": "#F7EED9"
+  },
+  "typography": {
+    "family": "Aqua Sans",
+    "weights": [
+      400,
+      700
+    ],
+    "url": "fonts/aqua-sans-regular.otf",
+    "licence": "GUST Font License (TeX Gyre Heros, renamed)"
+  },
+  "menuStyle": "bubbles",
+  "worldUi": {
+    "menuDistance": [
+      1.5,
+      2
+    ],
+    "eyeHeight": 1.6,
+    "textBacking": "mat",
+    "minContrast": {
+      "normal": 4.5,
+      "large": 3
+    }
+  },
+  "hud": {
+    "panel": {
+      "fill": "#13245AE6",
+      "stroke": "#E9B94999",
+      "ink": "#F7EED9",
+      "radius": 0.03,
+      "fontSize": 0.022,
+      "glow": null,
+      "states": {
+        "stepUp": {
+          "glow": "#E9B949"
+        },
+        "dimmed": {
+          "fill": "#13245A80",
+          "ink": "#F7EED999"
+        }
+      }
+    },
+    "header": {
+      "fill": "#00000000",
+      "stroke": "#00000000",
+      "ink": "#F7EED9",
+      "radius": 0.01,
+      "fontSize": 0.026,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#E9B949"
+        },
+        "scoreChanged": {
+          "glow": "#E9B949"
+        }
+      }
+    },
+    "row": {
+      "fill": "#0A164000",
+      "stroke": "#F7EED933",
+      "ink": "#F7EED9",
+      "radius": 0.012,
+      "fontSize": 0.02,
+      "glow": null,
+      "states": {
+        "played": {
+          "ink": "#F7EED999"
+        }
+      }
+    },
+    "rowActive": {
+      "fill": "#E9B94924",
+      "stroke": "#E9B949",
+      "ink": "#F7EED9",
+      "radius": 0.016,
+      "fontSize": 0.024,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#E9B94980"
+        }
+      }
+    },
+    "timeline": {
+      "track": {
+        "fill": "#F7EED926",
+        "stroke": "#F7EED940",
+        "ink": "#F7EED9",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "fill": {
+        "fill": "#E9B949",
+        "stroke": "#F3E3C0CC",
+        "ink": "#0E1B3D",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "head": {
+        "fill": "#F7EED9",
+        "stroke": "#E9B949",
+        "ink": "#0E1B3D",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": "#E9B949",
+        "states": {
+          "paused": {
+            "glow": null
+          }
+        }
+      }
+    },
+    "level": {
+      "step": {
+        "fill": "#F7EED933",
+        "stroke": "#E9B94999",
+        "ink": "#F7EED9",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "on": {
+            "fill": "#E9B949"
+          }
+        }
+      },
+      "indicator": {
+        "fill": "#E9B949",
+        "stroke": "#F3E3C0CC",
+        "ink": "#0E1B3D",
+        "radius": 0.01,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "stepUp": {
+            "glow": "#E9B949"
+          },
+          "stepDown": {
+            "fill": "#E9B94966"
+          }
+        }
+      }
+    },
+    "iconButton": {
+      "fill": "#13245ACC",
+      "stroke": "#E9B949B3",
+      "ink": "#F7EED9",
+      "radius": 0.018,
+      "fontSize": 0.014,
+      "glow": null,
+      "states": {
+        "hover": {
+          "fill": "#22336ECC"
+        },
+        "hold": {
+          "glow": "#E9B949"
+        },
+        "selected": {
+          "glow": "#F3E3C0"
+        },
+        "accent": {
+          "fill": "#E9B949",
+          "ink": "#0E1B3D"
+        },
+        "disabled": {
+          "ink": "#F7EED959"
+        }
+      }
+    },
+    "icons": {
+      "pause": "builtin",
+      "resume": "builtin",
+      "calibrate": "builtin",
+      "volume": "builtin",
+      "volumeMuted": "builtin",
+      "fullscreen": "builtin",
+      "exitVr": "builtin",
+      "recenter": "builtin"
+    }
+  },
+  "gameplay": {
+    "noteColors": {
+      "left": "#2F8CFF",
+      "right": "#F2C14E"
+    },
+    "playfieldColor": "#E9E4D8"
+  },
+  "verbs": [
+    {
+      "name": "pop",
+      "version": 1,
+      "fallback": "off"
+    },
+    {
+      "name": "launch",
+      "version": 1,
+      "fallback": "off"
+    }
+  ],
+  "budget": {
+    "measured": {
+      "coreBytes": 749887,
+      "totalBytes": 749887,
+      "gpuTextureBytes": 34344172,
+      "triangles": 85486,
+      "drawCalls": 58,
+      "frameMsQuest2": 13.9,
+      "heroAssets": []
+    }
+  },
+  "assets": [
+    {
+      "url": "assets/sky/new-years-360-4k.webp",
+      "bytes": 327672,
+      "sha256": "51b46955d06e24f6bc8457f6388aaee32b544e61c0ba5c1b0a2b5b96db237271",
+      "tier": "core"
+    },
+    {
+      "url": "src/index.js",
+      "bytes": 34974,
+      "sha256": "45f780e3c89a9c31999967dd320189f3b3910a130b16634c6ba42ccc3d1a2479",
+      "tier": "core"
+    },
+    {
+      "url": "src/shaders.js",
+      "bytes": 22838,
+      "sha256": "10223f49bc87066f6d651db9d9ace79dcae3844ade59f7eb988ecdcd8df86f35",
+      "tier": "core"
+    },
+    {
+      "url": "src/art.js",
+      "bytes": 11388,
+      "sha256": "ed9c347a7a8a41b469e0ccb973bdf7f55f4335854756452dd0078424c840c9e9",
+      "tier": "core"
+    },
+    {
+      "url": "src/balloons.js",
+      "bytes": 9528,
+      "sha256": "a85ff51a1ec92932dad1266a2aafd65b7411811d1ff7fdfc0fce69d55ed1d245",
+      "tier": "core"
+    },
+    {
+      "url": "src/palette.js",
+      "bytes": 1288,
+      "sha256": "53d1e939d5d6ccd50a14e1e99ed77b05589c594ea28bab081fcae83c65de742c",
+      "tier": "core"
+    },
+    {
+      "url": "src/geometry.js",
+      "bytes": 11029,
+      "sha256": "4f92fe00427bdba129c3627396d61a2faa6a663481f6ff5fe5f877c839a87c74",
+      "tier": "core"
+    },
+    {
+      "url": "src/kit/fireworks.js",
+      "bytes": 10910,
+      "sha256": "415b0da4f48d2bb7452eebda00e2ac8af5b155531f8c4866abcf9bb0154b2185",
+      "tier": "core"
+    },
+    {
+      "url": "src/kit/common.js",
+      "bytes": 5570,
+      "sha256": "2a3621e8bfb46fca227571985e8310a84b283c34f69c03a78314a364882f383c",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/aqua-sans-regular.otf",
+      "bytes": 133600,
+      "sha256": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+      "tier": "core"
+    },
+    {
+      "url": "fonts/aqua-sans-bold.otf",
+      "bytes": 135204,
+      "sha256": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60",
+      "tier": "core"
+    },
+    {
+      "url": "assets/preview.webp",
+      "bytes": 45886,
+      "sha256": "208cbe0d9d4771ab703d10371ae8aa3bbfb97f1e16ed6ae86cbb75b50d992a2f",
+      "tier": "core"
+    }
+  ],
+  "preview": {
+    "url": "assets/preview.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 45886,
+    "sha256": "208cbe0d9d4771ab703d10371ae8aa3bbfb97f1e16ed6ae86cbb75b50d992a2f"
+  },
+  "provenance": {
+    "models": [
+      {
+        "name": "FLUX.2 klein base 4B (black-forest-labs)",
+        "licence": "Apache-2.0"
+      },
+      {
+        "name": "nomadoor/flux-2-klein-4B-360-erp-outpaint-lora",
+        "licence": "Apache-2.0"
+      }
+    ],
+    "checklist": "pending",
+    "reviewer": ""
+  }
+}
