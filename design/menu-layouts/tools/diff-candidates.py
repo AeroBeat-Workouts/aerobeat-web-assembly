@@ -21,12 +21,12 @@ for reference in sorted((root / 'reference').glob('*.jpg')):
     delta.point(lambda value: min(255, value * 4)).save(output)
     rows.append({'state': reference.stem, 'viewport': list(before.size), 'status': 'candidate',
                  'reference': str(reference.relative_to(shots)), 'referenceBuild': '6f285fe/round3',
-                 'actual': actual.name, 'actualBuild': 'round4/index-BizlKV68.js',
+                 'actual': actual.name, 'actualBuild': ('round4/index-Bb6o7yWR.js' if actual.name.startswith('13-options-') else 'round4/index-BizlKV68.js'),
                  'diff': output.name, 'changedPixelsPercent': round(changed, 3),
                  'channelThreshold': 24, 'defaultTolerancePercent': 5,
                  'withinDefaultTolerance': changed <= 5})
 report = {'purpose': 'Review artifacts for intentionally changed round4 candidates, not a golden pass.',
-          'residuals': ['Back centering, signup toggle/QR label, pause layout and removed Music banner are approved changes.',
+          'residuals': ['Approved round4 changes include white bubble mats/Back centering, signup/QR/day Birthday, Home/chip layout, preview gap, difficulty and pause/Music layout.',
                         'Unmasked water animation and clouds can also contribute to full-frame differences.',
                         'No round4 golden has Derrick approval. Live bbox/overflow and real mouse tests are separate checks.'],
           'states': rows}

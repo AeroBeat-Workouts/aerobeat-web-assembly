@@ -31,7 +31,7 @@ export const SHOTS = [
   ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => { const it = [...window.__ml.kit.items].find(i => i.key === 'search' && !i.removing); window.__ml.kit.showTip(it, true); }, 1500)"],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
-  ['options', 'options', { id: 'daily' }, {}],
+  ['options', 'options', { id: 'daily' }, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
   ['library', 'library', {}, { account: 'premium' }],
   ['play', 'play', { id: 'daily' }, { account: 'premium' }, "window.__mlStart('daily')"],
   ['between-stats-a', 'between', {}, { account: 'premium' }, "window.__mlBetween({ paused: true, option: 'A' })"],
@@ -95,6 +95,7 @@ export const SHOTS = [
   ['playlist-theme-on', 'playlist', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.useTheme = true; window.__ml.nav.go('playlist', { id: 'daily' });"],
   ['playlist-theme-off', 'playlist', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.useTheme = false; window.__ml.nav.go('playlist', { id: 'daily' });"],
   ['options-fixed-level', 'options', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.options.difficulty = 3; window.__ml.nav.go('options', { id: 'daily' });"],
+  ['fixed-level-play', 'play', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.options.difficulty = 1; window.__mlStart('daily');"],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
@@ -183,7 +184,7 @@ for (const s of SHOTS) {
 if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
 <h1>Menu layouts mockup: every screen, flat and VR (IWER Quest 3)</h1>
-${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (emulated Quest 3, both eyes)</figcaption></figure>`).join('\n')}`);
+${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`).join('\n')}`);
 } finally {
   try { await Promise.all(contexts.map((context) => context.close())); }
   finally { await browser.close(); server?.close(); }

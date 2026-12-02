@@ -124,6 +124,28 @@ async function checkHome(signedIn) {
     ok(p?.kind === 'bubble' && p.icon === icon && !p.sub, `${name} is an icon bubble without a subtitle`);
   }
 }
+async function songEndsBetween() {
+  await page.evaluate(() => { window.__mlFast = 400; });
+  await page.waitForFunction(() => {
+    if (window.__ml.nav.current === 'between') window.__mlFast = 1;
+    return window.__screen === 'between';
+  }, null, { timeout: 15000 }).catch(() => {});
+  await page.evaluate(() => { window.__mlFast = 1; });
+  ok(await screen() === 'between', 'a song ending shows the between-songs screen');
+  await settle(); await checkText();
+}
+async function checkHudLevel(level, precedingRows) {
+  // gameplay.songRows draws five radius9 dots at x92+26k, y84+48*precedingRows+107.
+  // Read the actual HUD canvas, not prefs or private gameplay state; C.sun is #FFD978.
+  const dots = await page.evaluate((precedingRows) => {
+    const it = [...window.__ml.kit.items].find((i) => i.key === 'hud-panel' && i.alive && !i.removing);
+    if (!it) return null;
+    const g = it.canvas.getContext('2d'), sx = it.canvas.width / it.plateSize[0], sy = it.canvas.height / it.plateSize[1];
+    return Array.from({ length: 5 }, (_, k) => [...g.getImageData(Math.round((92 + k * 26) * sx), Math.round((191 + precedingRows * 48) * sy), 1, 1).data]);
+  }, precedingRows);
+  ok(Boolean(dots) && dots.every(([r, g, b, a], k) => (a === 255 && Math.abs(r - 255) <= 3 && Math.abs(g - 217) <= 3 && Math.abs(b - 120) <= 3) === (k < level)),
+    `actual HUD renders exactly ${level} filled level dots on song${precedingRows + 1}: ${JSON.stringify(dots)}`);
+}
 async function checkThemeColour() {
   const on = await page.evaluate(() => window.__ml.state.prefs.useTheme);
   const fills = (await part('theme-toggle'))?.fills ?? [];
@@ -327,16 +349,7 @@ await step('rewind', 'pause');
 await step('jump-3', 'confirm');
 await step('confirm-yes', 'pause');
 await step('pause-resume', 'play');
-await page.evaluate(() => { window.__mlFast = 400; });
-await page.waitForFunction(() => {
-  // Stop acceleration in the browser as soon as the song ends; it otherwise also consumes
-  // the ten-second interstitial before a slow remote round trip can restore normal time.
-  if (window.__ml.nav.current === 'between') window.__mlFast = 1;
-  return window.__screen === 'between';
-}, null, { timeout: 15000 }).catch(() => {});
-await page.evaluate(() => { window.__mlFast = 1; });
-ok(await screen() === 'between', 'a song ending shows the between-songs screen');
-await settle(); await checkText();
+await songEndsBetween();
 await step('mock-stats-option', 'between');
 await step('between-pause', 'between');
 await step('between-next', 'play');
@@ -523,6 +536,8 @@ await step('opt-difficulty', 'options');
 ok((await part('opt-difficulty'))?.text.includes('Level 1'), 'Premium can select a fixed difficulty level');
 for (let i = 0; i < 5; i++) await step('opt-difficulty', 'options');
 ok((await part('opt-difficulty'))?.text.includes('Automatic'), 'fixed difficulty levels cycle back to Automatic');
+await step('opt-difficulty', 'options');
+ok((await part('opt-difficulty'))?.text.includes('Level 1'), 'select Fixed1 through Options before the workout');
 await step('opt-done', 'playlist');
 ok(await page.evaluate(() => window.__ml.nav.params.id === 'mine-2' && window.__ml.nav.params.from === 'library'
   && window.__ml.nav.params.fromParams?.pl === 'mine-2'), 'Options round trip preserves own playlist and My Music return destination');
@@ -530,6 +545,10 @@ await step('back', 'library');
 ok(await page.evaluate(() => window.__ml.nav.params.tab === 'playlists' && window.__ml.nav.params.pl === 'mine-2'), 'own preview Back restores My playlists and its selection');
 await playlistPreview('music-pl-play', 'mine-2', 'playlists');
 await step('play', 'play');
+await checkHudLevel(1, 0);
+await songEndsBetween();
+await step('between-next', 'play');
+await checkHudLevel(1, 1);
 await step('hud-pause', 'pause');
 await step('pause-quit', 'confirm');
 await step('confirm-yes', 'results');

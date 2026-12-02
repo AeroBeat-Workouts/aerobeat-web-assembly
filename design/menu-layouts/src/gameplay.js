@@ -8,7 +8,7 @@
 // button under the panel (everything else lives in the pause panel), "Exit workout" instead of
 // "Quit playlist", and an interstitial between songs (Up next, progress, stats, a 10 s countdown).
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from './kit.js';
-import { state, signedIn, FRIENDS } from './data.js';
+import { state, signedIn, isPaid, FRIENDS } from './data.js';
 import { cover } from './data.js';
 
 const NOTE = { L: '#2EC9CF', R: '#FF8A5B' };   // theme kit fixture colours (left/right hand)
@@ -21,6 +21,8 @@ const run = {
   statsOption: 'A',      // between songs: which stats option the mockup shows (A Workout, B Streak & score, C Effort)
   between: null,         // between songs: { left (s), paused, last: { sec, moves, level } } while on the 'between' screen
 };
+/** A Premium athlete's fixed difficulty (Options): level 1-5, or null for Automatic (free athletes always). */
+const fixedLevel = () => { const d = state.prefs?.options?.difficulty; return isPaid() && Number.isInteger(d) && d >= 1 && d <= 5 ? d : null; };
 const EXIT_CONFIRM = { title: 'Exit this workout?', body: 'You go to Results. Songs you did not play are not counted.', yes: 'Exit' };
 
 function noteCanvas(color, dir, boxing) {
@@ -266,7 +268,7 @@ const STATS = {
 function songDone(nav) {
   const s = run.playlist.songs[run.song];
   run.between = { left: BETWEEN_S, paused: false, last: { sec: s.sec, moves: Math.round(s.sec * (run.mode === 'boxing' ? 1.1 : 0.9)), level: run.level } };
-  run.t = 0; run.song++; run.level = Math.min(5, run.level + (run.song % 2));
+  run.t = 0; run.song++; run.level = fixedLevel() ?? Math.min(5, run.level + (run.song % 2));   // a fixed level stays put
   if (run.song >= run.playlist.songs.length) { run.song = run.playlist.songs.length - 1; run.between = null; finish(nav); return; }
   nav.go('between', {}, {});
 }
@@ -383,7 +385,7 @@ function buildResults({ kit, nav, params }) {
 export const gameplay = {
   run,
   start(playlist, mode) {
-    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, combo: 1, level: 3, skipped: false, rewound: false });
+    Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false });
   },
   screens: {
     play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishMock(a)]; }, strip: false, transient: true,

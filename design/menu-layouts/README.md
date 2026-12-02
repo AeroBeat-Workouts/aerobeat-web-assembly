@@ -2,7 +2,7 @@
 
 **Status: mockup for Derrick to feel the flow.** It is design work, not game code. It covers every screen in [`.plans/2026-12-01-menu-design.md`](../../.plans/2026-12-01-menu-design.md), in the Frutiger Aqua theme only, with fake data. The friends screens from the friends Lead are included too.
 
-Open it at `/review/menu-layouts/` once it is published. It works flat (mouse, touch, keyboard as pointers) and in VR with Enter VR. Grey dashed pills labelled **Mock · …** stand in for things an API or the athlete would do, such as "approved on phone" or "finish playlist".
+Public links: [Menu layouts review](https://www.aerobeat-workouts.com/review/menu-layouts/) · [Screenshot gallery](https://www.aerobeat-workouts.com/review/menu-layouts/shots/). These update when this folder is published. It works flat (mouse, touch, keyboard as pointers) and in VR with Enter VR. Grey dashed pills labelled **Mock · …** stand in for things an API or the athlete would do, such as "approved on phone" or "finish playlist".
 
 ## The flow
 
@@ -63,7 +63,7 @@ Revision 4 includes Derrick's 2026-12-02 review and 15:23 signup addendum. Home 
 
 **Navigation.** There is no history: each screen names its own Back target (for example Options → its playlist, Privacy → Account), so Back always goes to the same place however you arrived.
 
-**Text rule (all themes).** Text never floats free: every label sits on a panel, pill or mat. Corner controls keep a white background. Back labels and subtitles are centred by their visible text bounds. Every label must fit its part; the E2E fails if one is cut or spills (see below).
+**Text rule (all themes).** Text never floats free: every label sits on a panel, pill or mat. Every round bubble with text or an icon—including Library, Search, Back and Play—has the theme's white contrast backing inside its glass. Empty decorative bubbles stay clear. Back labels and subtitles are centred by their visible text bounds. Every label must fit its part; the E2E fails if one is cut or spills (see below).
 
 ## Mock-only stand-ins (must not reach the real game)
 
