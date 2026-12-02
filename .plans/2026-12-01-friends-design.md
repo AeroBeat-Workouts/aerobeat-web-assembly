@@ -181,20 +181,28 @@ would live in the existing `aerobeat-meta` table:
 
 | Route | Who | What |
 |---|---|---|
-| `GET /v1/community?scope=global\|country\|playlist:<id>` | anyone | This week and all-time: athletes, minutes, hits. Cached 5 minutes. |
-| `PUT /v1/me/age {month, year}` | signed in, once | Sets the age band; under 13 deletes the account. |
-| `GET/PUT /v1/friends/me` | signed in | On/off, handle, share switches, searchable, notification settings. |
-| `POST /v1/friends/code/rotate` · `POST /v1/friends/invites` | signed in | New friend code; new invite link and QR. |
-| `POST /v1/friends/requests {code\|invite\|handle}` | signed in | Send a request. |
+| `GET /v1/community?window=7d\|30d&playlist=&song=&region=` | anyone | Totals (athletes, plays, minutes, punches, hits), refreshed hourly. Regions with fewer than 50 athletes return `hidden`. Built by the bsgen Lead. |
+| `GET /v1/me` | signed in | Adds `ageRequired` and `friends` (own profile view). |
+| `PUT /v1/me/age {month, year}` | signed in, once | Sets the age band. Under 13 deletes the account. |
+| `GET/PUT /v1/friends/me` | signed in | Handle, on/off, share switches, searchable. |
+| `DELETE /v1/friends/me` | signed in | Deletes all friends data, both sides, including invites; keeps the age band. |
+| `POST /v1/friends/code/rotate` · `POST /v1/friends/invites` | signed in | New friend code; new invite link (7 days, 10 uses). |
+| `POST /v1/friends/requests {code\|invite\|handle}` | signed in | Send a request. Always answers `{sent: true}`. |
 | `POST /v1/friends/requests/:athlete/accept\|decline` | signed in | Answer a request. |
-| `DELETE /v1/friends/:athlete` · `POST/DELETE /v1/friends/:athlete/block` | signed in | Remove; block or unblock. Blocking also removes the friend and any requests. |
-| `GET /v1/friends` | signed in | Friends with their shared summaries, plus pending requests. |
-| `GET /v1/friends/feed?before=` | signed in | Merged recent workouts of friends and self, with reaction counts and your own reaction. |
-| `PUT/DELETE /v1/friends/feed/:athlete/:eventId/reaction {emoji}` | signed in, friends only | React, or remove a reaction. |
+| `DELETE /v1/friends/:athlete` · `POST/DELETE /v1/friends/:athlete/block` | signed in | Remove; block or unblock. Blocking also removes the friend, any requests and reactions. |
+| `GET /v1/friends` | signed in | Friend list, incoming and outgoing requests, blocked. |
+| `GET /v1/friends/view` | signed in | Friends' shared summaries plus the weekly card. |
+| `GET /v1/friends/feed` | signed in | Newest 50 workouts of friends and self, with reactions. Opaque workout ids. |
+| `PUT/DELETE /v1/friends/feed/:athlete/:workoutId/reaction {emoji}` | signed in, friends only | React with one of `thumbs_up`, `hundred`, `high_five`, `heart`, `fire`, or remove the reaction. |
 | `GET /v1/friends/playlist/:id` · `GET /v1/friends/news` | signed in | Friends' bests on a playlist; up to 5 news lines. |
-| `GET /v1/me/trends` | paid | Weekly minutes, points and athlete score over 26 weeks. |
-| `POST /v1/notify/sms/start {phone}` · `/confirm {code}` · `DELETE /v1/notify/sms` | adult | SMS double opt-in, and opt-out. |
-| `POST /v1/reports` · `GET /v1/admin/reports` · `POST /v1/admin/athletes/:id/handle-reset` | signed in / admin | Moderation. |
+| `GET /v1/friends/referrals` | signed in | Own referrals and free months earned. |
+| `GET /v1/me/trends` | paid | Weekly minutes, songs and points over 26 weeks. |
+| `GET/PUT /v1/notify/me {email:{event: bool}, tz}` | signed in | Notification settings. Teens: email for friend requests only. |
+| `POST /v1/notify/sms/start {phone, consent, tz}` · `POST /v1/notify/sms/confirm {code}` · `DELETE /v1/notify/sms` | adult | SMS double opt-in, and opt-out. |
+| `GET /v1/notify/alerts` · `GET /v1/notify/unsubscribe?a=&t=` | signed in / anyone | Pending request count; one-click email unsubscribe. |
+| `POST /v1/billing/checkout` | signed in | Adds a 30-day trial for a referred friend's first subscription. |
+| `POST /v1/reports` · `GET /v1/admin/reports` · `POST /v1/admin/reports/:id` · `POST /v1/admin/athletes/:id/handle-reset` · `DELETE /v1/admin/athletes/:id/social` | signed in / admin | Moderation. |
+| `POST /v1/admin/referrals/run` · `POST /v1/admin/referrals/:invitee/void` | admin | Referral job (also nightly at 07:30 UTC through EventBridge `aerobeat-nightly`) and void. |
 
 ### Limits (all server settings)
 
@@ -632,6 +640,20 @@ service-only and can run while the menu UI is built.
   - The time zone comes from the browser, with no New York default. SMS start requires it.
 - **Self-service delete:** `DELETE /v1/friends/me` removes all friends data, both sides. Only
   the age band stays, so a teen can't re-answer as an adult.
+- **Invite links:** self-service delete also removes the athlete's unexpired invite links.
+- **CAN-SPAM:** email sends only when the `notify.postalAddress` setting holds the company's
+  postal address, which goes in every footer. Derrick fills it in as part of the SES set-up
+  steps below.
+
+**Derrick's set-up steps before email and SMS turn on** (Pico has these):
+1. SES: a domain identity for aerobeat-workouts.com with Easy DKIM, and its 3 CNAMEs in
+   Route 53.
+2. SES production access: transactional, opt-in, with unsubscribe.
+3. The company postal address: `PUT /v1/admin/settings {"changes":{"notify.postalAddress":"<street, city, state ZIP>"},"reason":"CAN-SPAM"}`,
+   or ask an agent to set it.
+4. A toll-free number in AWS End User Messaging SMS, plus its registration (1–3 weeks).
+5. Then an agent wires the SES and SMS providers and sets `notify.email.enabled` /
+   `notify.sms.enabled`.
 - **Privacy policy published**, effective 2026-12-02. It covers Friends, age, teen limits,
   invites and free months, and email/SMS. The old "never show one person's activity" line
   is replaced.
