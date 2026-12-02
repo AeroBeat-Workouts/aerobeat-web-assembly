@@ -2,13 +2,13 @@
 // Layout is on the 1600x1000 design frame. The system strip sits bottom centre (y 930-990) and the
 // account chip top right; screens keep clear of both.
 import { C, SOFT, T, glyph, crown, crownBadge, coverDisc, coverRect, hairline, sunPill, toggle, wrapLines, rr, mat } from './kit.js';
-import { PLAYLISTS, LIBRARY, FRIENDS, state, isPaid, signedIn } from './data.js';
+import { PLAYLISTS, LIBRARY, MUSIC, FRIENDS, state, isPaid, signedIn } from './data.js';
 import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
 import { musicScreens } from './screens-music.js';
 
-const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries(LIBRARY.map((p) => [p.id, p])) });
+const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
 const fmtScore = (n) => n.toLocaleString('en-US');
 /** In-world mockup controls (grey, labelled "Mock"): drive states the real APIs would. */
@@ -225,7 +225,7 @@ function playlist({ kit, nav, state: st, params }) {
     T(g, p.themeName, 136, 62, { size: 15, weight: 400, color: SOFT, max: W - 230 });
     toggle(g, W - 76, H / 2 - 15, paid ? pref.useTheme : true, { locked: !paid });
   } }));
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 680, w: 180, h: 52, label: 'Options', icon: 'options', size: 18, name: 'options', onSelect: () => nav.go('options', { id: p.id }) }));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: 680, w: 180, h: 52, label: 'Options', icon: 'options', size: 18, name: 'options', onSelect: () => nav.go('options', { ...params, id: p.id }) }));
   // right: your progress and the community line
   parts.push(kit.add({ kind: 'panel', x: 1310, y: 390, w: 420, h: 560, depth: 1.8, name: 'your-progress', draw: (g, W, H) => {
     T(g, 'Your progress', 28, 44, { size: 26 }); hairline(g, 24, 60, W - 48);
@@ -249,8 +249,8 @@ function playlist({ kit, nav, state: st, params }) {
     wrapLines(g, p.community, W - 56, { size: 19 }).forEach((l, i) => T(g, l, 28, H - 50 + i * 24, { size: 19, max: W - 56 }));
   } }));
   // Back and Play stay where they are today: Back on the left dome, Play on the right
-  parts.push(backDome(kit, nav, 'Home'));
-  const play = kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play',
+  parts.push(backDome(kit, nav, params.from === 'library' ? 'My Music' : 'Home'));
+  const play = kit.add({ kind: 'dome', x: 1300, y: 830, w: 340, h: 170, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
     locked: !p.free && !paid && PLAYLISTS[p.id] && p.id !== 'daily',
     onSelect: () => { gameplay.start(p, pref.mode); nav.go('play', { id: p.id }); } });
   parts.push(play);
@@ -285,7 +285,7 @@ export const screens = {
   home: { build: home },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
-  options: { build: options, back: (p) => ['playlist', { id: p.id }] },
+  options: { build: options, back: (p) => ['playlist', { ...p }] },
   ...gameplay.screens,
   ...accountScreens,
   ...musicScreens,

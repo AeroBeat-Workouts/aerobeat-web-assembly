@@ -163,54 +163,86 @@ function songProgress() { const s = run.playlist.songs[run.song]; return Math.mi
 
 function pause(nav, focus = null) { run.paused = true; nav.go('pause', { focus }); }
 
+/** A borderless inner area on the pause panel: a soft fill (the current row in lagoon), no hairline. */
+function soft(g, W, H, on = false, r = 16) {
+  rr(g, 1, 1, W - 2, H - 2, r); g.fillStyle = on ? 'rgba(46,201,207,0.16)' : 'rgba(11,69,102,0.05)'; g.fill();
+}
 function buildPaused({ kit, nav, menu, params }) {
   const p = run.playlist, vr = menu.xr.active;
   const parts = [];
-  const W = 720, H = 640, x = 560, y = 470;
+  // the panel: 720 x 620 centred at (560, 470), so it spans x 200-920 and y 160-780 on the design frame
+  const W = 720, H = 620, x = 560, y = 470, L = x - W / 2, TOP = y - H / 2;
+  const ROWS = 5, ROW_H = 58, ROW_GAP = 8, ROW_Y0 = 262;      // panel-local y of the first row's top
+  const songs = p.songs;
+  const maxStart = Math.max(0, songs.length - ROWS);
+  const start = Math.min(maxStart, Math.max(0, params.scroll ?? Math.min(run.song - 1, maxStart)));
+  const here = (patch = {}) => nav.go('pause', { scroll: start, ...patch }, {});
+  // the panel itself: header and the current song's area (title, time and timeline in one place)
   parts.push(kit.add({ kind: 'panel', x, y, w: W, h: H, depth: 1.6, name: 'pause-panel', draw: (g) => {
     const nameW = T(g, p.name, 30, 46, { size: 28, max: 380 }); sunPill(g, 'Paused', 30 + nameW + 14, 22, 15);
-    T(g, run.score.toLocaleString('en-US'), W - 30, 44, { size: 26, align: 'right' });
-    hairline(g, 26, 70, W - 52);
-    T(g, 'Jump to a song', 30, 102, { size: 16, weight: 400, color: SOFT });
-    // song rows are drawn by the row targets below; here the timeline for the current song
-    const s = p.songs[run.song], ty = 470, tx = 40, tw = W - 80;
-    T(g, s.title, 30, ty - 40, { size: 20, max: W - 220 });
-    T(g, `${fmt(run.t)} / ${s.length}`, W - 30, ty - 40, { size: 16, weight: 400, align: 'right' });
-    rr(g, tx, ty, tw, 14, 7); g.fillStyle = 'rgba(11,69,102,0.08)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(11,69,102,0.45)'; g.stroke();
+    T(g, run.score.toLocaleString('en-US'), W - 30, 44, { size: 26, align: 'right', max: 160 });
+    const s = songs[run.song];
+    g.save(); g.translate(22, 72); soft(g, W - 44, 170, true, 20); g.restore();
+    coverDisc(g, cover(s.cover), 64, 118, 26);
+    T(g, s.title, 104, 112, { size: 22, max: W - 290 });
+    T(g, s.artist, 104, 136, { size: 15, weight: 400, max: W - 290 });
+    T(g, `${fmt(run.t)} / ${s.length}`, W - 40, 120, { size: 18, weight: 400, align: 'right', max: 140 });
+    const tx = 40, tw = W - 80, ty = 160;
+    rr(g, tx, ty, tw, 14, 7); g.fillStyle = 'rgba(11,69,102,0.10)'; g.fill();
     rr(g, tx + 1.5, ty + 1.5, Math.max(4, tw * songProgress()), 11, 5.5); g.fillStyle = C.sun; g.fill();
-    T(g, 'Drag or aim along the timeline to seek', 30, ty + 44, { size: 14, weight: 400, color: SOFT });
-    // volumes
-    T(g, 'Music', 30, 580, { size: 17 }); T(g, 'Sound effects', 380, 580, { size: 17 });
+    g.beginPath(); g.arc(tx + tw * songProgress(), ty + 7, 9, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = C.ink; g.stroke();
+    T(g, `Song ${run.song + 1} of ${songs.length}`, 30, ROW_Y0 - 12, { size: 15, weight: 400, color: SOFT, max: 300 });
   } }));
-  // song rows: tap to jump (with confirm)
-  const songs = p.songs, start = Math.max(0, Math.min(run.song - 1, songs.length - 5));
-  for (let i = start; i < Math.min(songs.length, start + 5); i++) {
-    const s = songs[i];
-    parts.push(kit.add({ kind: 'pill', x: x, y: y - H / 2 + 140 + (i - start) * 54, w: W - 70, h: 46, depth: 1.56, name: 'jump-' + i, accent: i === run.song,
-      onSelect: () => { if (i !== run.song) nav.go('confirm', { title: `Jump to “${s.title}”?`, body: 'The song you skip is not counted, and this run is marked partial.', yes: 'Jump', onYes: () => { run.song = i; run.t = 0; run.skipped = true; nav.go('pause', {}, {}); }, onNo: () => nav.go('pause', {}, {}) }); },
+  // seek and rewind sit in the current song's area, under its timeline
+  const seekY = TOP + 72 + 170 - 40;
+  const seekPart = (o) => kit.add({ kind: 'plate', y: seekY, h: 50, depth: 1.56, noMat: true, ...o,
+    draw: (g, Wd, Hd) => { soft(g, Wd, Hd, false, Hd / 2); if (o.icon) { glyph(g, o.icon, 30, Hd / 2, 9); T(g, o.label, 52, Hd / 2 + 6, { size: 17, max: Wd - 60 }); } else T(g, o.label, Wd / 2, Hd / 2 + 6, { size: 17, align: 'center', max: Wd - 16 }); } });
+  parts.push(seekPart({ x: L + 40 + 70, w: 140, icon: 'rewind', label: '10 s', name: 'rewind', onSelect: () => { run.t = Math.max(0, run.t - 10); run.rewound = true; here(); } }));
+  [0.25, 0.5, 0.75].forEach((k, i) => parts.push(seekPart({ x: L + 230 + 55 + i * 126, w: 110, label: `${Math.round(k * 100)}%`, name: 'seek-' + Math.round(k * 100),
+    onSelect: () => { const s = songs[run.song]; if (s.sec * k < run.t) run.rewound = true; else run.skipped = true; run.t = s.sec * k; here(); } })));
+  // song rows (tap to jump, with confirm): taller rows, no borders, room for the scroll buttons on the right
+  const rowW = W - 44 - 96;
+  for (let i = start; i < Math.min(songs.length, start + ROWS); i++) {
+    const s = songs[i], cy = TOP + ROW_Y0 + (i - start) * (ROW_H + ROW_GAP) + ROW_H / 2;
+    parts.push(kit.add({ kind: 'plate', x: L + 22 + rowW / 2, y: cy, w: rowW, h: ROW_H, depth: 1.56, noMat: true, name: 'jump-' + i,
+      onSelect: () => { if (i !== run.song) nav.go('confirm', { title: `Jump to “${s.title}”?`, body: 'The song you skip is not counted, and this run is marked partial.', yes: 'Jump',
+        onYes: () => { run.song = i; run.t = 0; run.skipped = true; nav.go('pause', {}, {}); }, onNo: () => here() }); },
       draw: (g, Wd, Hd) => {
-        T(g, String(i + 1), 26, Hd / 2 + 6, { size: 15, color: SOFT, align: 'center' });
-        coverDisc(g, cover(s.cover), 62, Hd / 2, 15);
-        T(g, s.title, 88, Hd / 2 + 7, { size: 18, max: 380 }); T(g, i === run.song ? 'Now' : i < run.song ? 'Played' : s.length, Wd - 24, Hd / 2 + 6, { size: 15, weight: 400, align: 'right', color: SOFT });
+        soft(g, Wd, Hd, i === run.song, 14);
+        if (i < run.song) glyph(g, 'check', 30, Hd / 2, 7, SOFT);
+        else T(g, String(i + 1), 30, Hd / 2 + 6, { size: 16, color: SOFT, align: 'center', max: 36 });
+        coverDisc(g, cover(s.cover), 74, Hd / 2, 20);
+        T(g, s.title, 106, Hd / 2 - 2, { size: 19, max: Wd - 200 });
+        T(g, s.artist, 106, Hd / 2 + 17, { size: 13, weight: 400, color: SOFT, max: Wd - 200 });
+        T(g, i === run.song ? 'Now' : i < run.song ? 'Played' : s.length, Wd - 22, Hd / 2 + 6, { size: 15, weight: 400, align: 'right', color: SOFT, max: 72 });
       } }));
   }
-  // timeline scrub: three seek points and rewind 10 s
-  parts.push(kit.add({ kind: 'pill', x: x - 260, y: y + 175, w: 140, h: 50, icon: 'rewind', label: '10 s', size: 18, name: 'rewind', onSelect: () => { run.t = Math.max(0, run.t - 10); run.rewound = true; nav.go('pause', {}, {}); } }));
-  [0.25, 0.5, 0.75].forEach((k, i) => parts.push(kit.add({ kind: 'pill', x: x - 90 + i * 130, y: y + 175, w: 110, h: 50, label: `${Math.round(k * 100)}%`, size: 17, name: 'seek-' + Math.round(k * 100),
-    onSelect: () => { const s = p.songs[run.song]; if (s.sec * k < run.t) run.rewound = true; else run.skipped = true; run.t = s.sec * k; nav.go('pause', {}, {}); } })));
-  // volumes: minus / plus
-  for (const [key, vx] of [['music', 150], ['sfx', 500]]) {
-    parts.push(kit.add({ kind: 'pill', x: x - W / 2 + vx + 140, y: y + 270, w: 150, h: 46, depth: 1.56, name: 'vol-' + key, draw: (g, Wd, Hd) => {
-      for (let k = 0; k < 10; k++) { rr(g, 14 + k * 12.5, Hd / 2 - 8, 9, 16, 3); g.fillStyle = k < run.volume[key] ? C.lagoon : 'rgba(11,69,102,0.15)'; g.fill(); }
-    }, onSelect: () => { run.volume[key] = (run.volume[key] + 2) % 12; nav.go('pause', {}, {}); } }));
+  // Up / Down inside the panel, beside the rows, for long playlists
+  if (songs.length > ROWS) {
+    const bx = L + W - 22 - 40, listTop = TOP + ROW_Y0, listH = ROWS * (ROW_H + ROW_GAP) - ROW_GAP;
+    const scrollBtn = (dir) => kit.add({ kind: 'plate', x: bx, y: dir < 0 ? listTop + 44 : listTop + listH - 44, w: 76, h: 84, depth: 1.56, noMat: true,
+      name: dir < 0 ? 'pause-up' : 'pause-down', disabled: dir < 0 ? start === 0 : start >= maxStart,
+      onSelect: () => here({ scroll: Math.min(maxStart, Math.max(0, start + dir * ROWS)) }),
+      draw: (g, Wd, Hd) => { soft(g, Wd, Hd, false, 18); g.save(); g.translate(Wd / 2, Hd / 2 - 8); g.rotate(dir < 0 ? -Math.PI / 2 : Math.PI / 2); glyph(g, 'next', 0, 0, 12); g.restore();
+        T(g, dir < 0 ? 'Up' : 'Down', Wd / 2, Hd - 12, { size: 14, align: 'center', max: Wd - 8 }); } });
+    parts.push(scrollBtn(-1), scrollBtn(1));
+    parts.push(kit.add({ kind: 'plate', x: bx, y: listTop + listH / 2, w: 76, h: 40, depth: 1.58, noMat: true,
+      draw: (g, Wd, Hd) => T(g, `${start + 1}–${Math.min(songs.length, start + ROWS)}`, Wd / 2, Hd / 2 + 6, { size: 14, weight: 400, align: 'center', color: SOFT, max: Wd - 4 }) }));
   }
-  // the right column: Resume (accent), Restart song, Calibrate, Fullscreen (flat) or Recenter + Exit VR (VR), Exit workout
+  // the right column: Resume (accent), Restart song, Calibrate, Fullscreen (flat) or Recenter + Exit VR (VR),
+  // Exit workout, then Music and Sound effects volume (tap to step)
   const col = [['resume', 'Resume', () => { run.paused = false; nav.go('play', {}, {}); }, true],
     ['restart', 'Restart song', () => { run.t = 0; run.paused = false; nav.go('play', {}, {}); }],
     ['calibrate', 'Calibrate', () => nav.go('tpose', { then: 'pause' })],
     ...(vr ? [['recenter', 'Recenter', () => {}], ['exitvr', 'Exit VR', () => menu.xr.exit().catch(() => {})]] : [['fullscreen', 'Fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})]]),
-    ['quit', 'Exit workout', () => nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => finish(nav, true), onNo: () => nav.go('pause', {}, {}) })]];
-  col.forEach(([icon, label, on, accent], i) => parts.push(kit.add({ kind: 'pill', x: 1150, y: 230 + i * 92, w: 300, h: 70, icon, label, accent, size: 22, name: 'pause-' + icon, onSelect: on })));
+    ['quit', 'Exit workout', () => nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => finish(nav, true), onNo: () => here() })]];
+  const COL_X = 1150, COL_Y0 = 200, STEP = 84, BH = 64;
+  col.forEach(([icon, label, on, accent], i) => parts.push(kit.add({ kind: 'pill', x: COL_X, y: COL_Y0 + i * STEP, w: 300, h: BH, icon, label, accent, size: 22, name: 'pause-' + icon, onSelect: on })));
+  [['music', 'Music'], ['sfx', 'Sound effects']].forEach(([key, label], j) => parts.push(kit.add({ kind: 'pill', x: COL_X, y: COL_Y0 + (col.length + j) * STEP + 12, w: 300, h: BH, depth: 1.75, name: 'vol-' + key,
+    draw: (g, Wd, Hd) => {
+      T(g, label, 24, Hd / 2 + 6, { size: 17, max: 120 });
+      for (let k = 0; k < 10; k++) { rr(g, 150 + k * 13, Hd / 2 - 9, 9, 18, 3); g.fillStyle = k < run.volume[key] ? C.lagoon : 'rgba(11,69,102,0.15)'; g.fill(); }
+    }, onSelect: () => { run.volume[key] = (run.volume[key] + 2) % 12; here(); } })));
   return parts;
 }
 

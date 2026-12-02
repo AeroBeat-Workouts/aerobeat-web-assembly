@@ -236,16 +236,23 @@ function notifications({ kit, nav, params }) {
 
 // ---------------------------------------------------------------------------------------------
 // Sign in: flat = hosted login page; VR = device code + QR, "Open in browser" as the second way.
-// `params.from` is where Back (and a finished "Leaving VR") returns.
+// Back respects calibration; params.from/fromParams name the successful hosted-return destination.
+// Hosted authentication is simulated here: only an explicit new-account return enters registration.
 // ---------------------------------------------------------------------------------------------
 function signin({ kit, nav, menu, params }) {
   const vr = menu.xr.active || params.vr;
   const status = params.status ?? 'waiting';
   const again = (patch) => nav.go('signin', { ...params, ...patch });
+  const complete = () => nav.go('signin-done', { ...params });
+  let hosted = null;
+  const hostedLabel = () => params.newAccount === true ? 'Continue to sign up' : 'Continue to sign in';
+  const pathLabel = () => `Mock · ${params.newAccount === true ? 'new account' : 'returning'}`;
+  const path = kit.add({ kind: 'pill', x: 800, y: vr ? 760 : 560, w: 340, h: 46, depth: 1.9, size: 16, name: 'signin-account-path', label: pathLabel(),
+    onSelect: (it) => { params.newAccount = params.newAccount !== true; it.set({ label: pathLabel() }); hosted?.set({ label: hostedLabel() }); } });
   if (!vr) {
-    return [heading(kit, 800, 150, 'Sign in', 'Opens the AeroBeat login page in a popup.'),
-      kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: 'Continue to sign in', name: 'signin-flat', onSelect: () => nav.go('signin-done') }),
-      kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }),
+    hosted = kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: hostedLabel(), name: 'signin-flat', onSelect: complete });
+    return [heading(kit, 800, 150, 'Sign in', 'Mock hosted login return. No popup is opened.'), hosted,
+      kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }), path,
       backDome(kit, nav)];
   }
   const code = 'K7QM';
@@ -260,12 +267,12 @@ function signin({ kit, nav, menu, params }) {
     const msg = { waiting: 'Waiting for you to approve…', expired: 'This code expired. Get a new one.', done: 'Signed in' }[status];
     if (status === 'waiting') sunPill(g, msg, 40, 312, 17); else T(g, msg, 40, 336, { size: 20, max: tw });
     qr(g, `https://aerobeat-workouts.com/link?code=${code}`, W - 300, 60, 260);
-    T(g, 'Or scan with your phone', W - 170, 350, { size: 16, weight: 400, align: 'center', color: SOFT, max: 260 });
+    T(g, 'Mock QR · not a live login', W - 170, 350, { size: 16, weight: 400, align: 'center', color: SOFT, max: 260 });
   } }));
   parts.push(kit.add({ kind: 'pill', x: 640, y: 680, w: 360, h: 66, icon: 'browser', label: 'Open in browser', name: 'signin-open-browser',
     onSelect: () => nav.go('leave-vr', { why: 'sign in', from: 'signin', fromParams: { ...params } }) }));
   if (status === 'expired') parts.push(kit.add({ kind: 'pill', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code', name: 'signin-new-code', onSelect: () => again({ status: 'waiting' }) }));
-  parts.push(mockPill(kit, 1180, 860, 'approved on phone', () => nav.go('signin-done')));
+  parts.push(path, mockPill(kit, 1180, 860, 'approved on phone', complete));
   parts.push(mockPill(kit, 1180, 800, 'code expires', () => again({ status: 'expired' })));
   parts.push(backDome(kit, nav));
   return parts;
@@ -275,12 +282,18 @@ function leaveVr({ kit, nav, params, menu }) {
     kit.add({ kind: 'pill', x: 800, y: 480, w: 320, h: 66, accent: true, label: 'Continue', name: 'leave-vr-continue', onSelect: () => { if (menu.xr.active) menu.xr.exit().catch(() => {}); nav.back(); } }),
     kit.add({ kind: 'pill', x: 800, y: 570, w: 320, h: 60, label: 'Stay in VR', name: 'leave-vr-cancel', onSelect: () => nav.back() })];
 }
-/** After sign-in: first time goes through age and handle; returning goes home. */
-function signinDone({ nav }) {
-  state.account = 'free'; state.chrome.rebuild();
-  setTimeout(() => { if (nav.current === 'signin-done') nav.go('age', {}); }, 30);
+/** Simulated hosted return: returning skips registration; sign-up explicitly starts it. */
+function signinDone({ nav, params }) {
+  if (!signedIn()) state.account = 'free';
+  state.chrome.rebuild();
+  setTimeout(() => {
+    if (nav.current !== 'signin-done' || nav.params !== params) return;
+    if (params.newAccount === true) nav.go('age', { from: params.from, fromParams: params.fromParams });
+    else { const [id, p] = signinReturn(params); nav.go(id, p); }
+  }, 30);
   return [];
 }
+const signinReturn = (params) => !state.input || !state.calibrated ? ['setup', {}] : [params.from ?? 'home', params.fromParams ?? {}];
 // Birth month and year remain editable from Account. Steppers redraw only their value panel.
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
@@ -301,7 +314,7 @@ function age({ kit, nav, params }) {
       const today = new Date();
       const years = today.getFullYear() - params.y - (params.m > today.getMonth() ? 1 : 0);
       if (years < 13) nav.go('age', { result: 'under13' });
-      else { state.birthday = { m: params.m, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild(); nav.go(params.edit ? 'account' : 'handle', {}); }
+      else { state.birthday = { m: params.m, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild(); nav.go(params.edit ? 'account' : 'handle', params.edit ? {} : { from: params.from, fromParams: params.fromParams }); }
     } }));
   } else {
     parts.push(heading(kit, 800, 120, 'What is your birthday?'));
@@ -322,6 +335,8 @@ function age({ kit, nav, params }) {
 }
 // First sign-in, step 2: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
 // Speak (dictation). VR: the Quest system keyboard and Speak. Typing redraws only the field.
+// Fixed mock suggestions, not availability checks. The bad/rude substring refusal below is a
+// demonstration only, not production moderation; Speak and Quest typing also use canned values.
 const SUGGEST = ['tidal_fox', 'glass_kite', 'sunny_wave', 'blue_otter_7'];
 const REFUSED = "That handle isn't allowed; please choose another";
 function handle({ kit, nav, params, menu }) {
@@ -340,7 +355,7 @@ function handle({ kit, nav, params, menu }) {
   status.hidden = !statusText();
   const save = kit.add({ kind: 'pill', x: 800, y: 710, w: 300, h: 66, accent: valid(), disabled: !valid(), label: 'Save handle', name: 'handle-save', onSelect: () => {
     if (/bad|rude/i.test(params.name)) setName(params.name, { err: REFUSED });
-    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.home(); }
+    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); const [id, p] = signinReturn(params); nav.go(id, p); }
   } });
   function setName(name, { err = null, heard = null } = {}) {
     params.name = name.slice(0, 16); params.err = err; params.heard = heard;
@@ -546,7 +561,7 @@ export const accountScreens = {
   privacy: { build: privacy, back: to('account') },
   notifications: { build: notifications, back: to('account') },
   signin: { build: signin, back: signinBack },
-  'signin-done': { build: signinDone, transient: true, strip: false, back: creationBack },
+  'signin-done': { build: signinDone, transient: true, strip: false, back: (p) => p.newAccount === true ? creationBack() : signinBack() },
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   age: { build: age, strip: false, back: (p) => p.edit ? ['account', {}] : creationBack() },
   handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },

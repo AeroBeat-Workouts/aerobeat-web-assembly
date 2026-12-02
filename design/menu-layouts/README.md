@@ -6,7 +6,7 @@ Open it at `/review/menu-layouts/` once it is published. It works flat (mouse, t
 
 ## The flow
 
-Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and confirmation are separate screens; account creation can be canceled back to guest. Birthday can be edited later in Account. Premium prompts dim the screen and sit in front; locked items are darkened. Bubble labels sit directly on the bubble, without an extra pill.
+Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtitles are centered by their visible text bounds. Returning sign-in skips registration; the mock new-account path shows birthday and handle only after hosted signup returns. My Music playlists open a preview before Play. Pause has taller rows, internal Up/Down scrolling and separate audio controls. The round3 birthday editing, cancellation and Premium prompt behavior remains.
 
 1. **Welcome and setup.** A progress bar, then **"Welcome To AeroBeat"** (or **"Welcome Back, <handle>"** for a remembered athlete) and "How are you working out today?": **Webcam** or **VR**.
    - Below them: **Sign In** when signed out, **Switch Account** when an athlete is remembered. The top-right guest chip reads **Guest Athlete** and is not a button; signed-in athletes use their chip to open Account. The chip is also inactive during sign-in. Back from sign-in returns to Welcome unless input was chosen and calibration completed.
@@ -35,14 +35,17 @@ Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and c
    - **C Effort:** level reached, moves this song, active time.
 6. **Pause.** The notes freeze and the world dims. The panel expands:
    - Resume (the accent), Restart song, Calibrate, Fullscreen (Recenter and Exit VR in VR), and **Exit workout** (with confirm, goes to Results);
-   - jump to any song (with confirm), seek points on the timeline, rewind 10 s, music and sound volume.
+   - taller song rows with unclipped icons; internal Up/Down paging for long playlists. Current title, time and timeline share one borderless area, without instructional headings.
+   - Jump confirmation, seek points and rewind 10 s remain interactive. Music and Sound effects sit in the separate right-hand options column, clear of the panel border.
 7. **Results.** Minutes, accuracy, athlete score change (+12 → 66), calories, songs N of M, streak, a friend line, reactions, and the community line. A run with skips, rewinds or an early exit is marked **Partial**. Play again and Home.
 8. **Settings.** Group bubbles: Personal theme, Account, Comfort, Audio, Input, and Dev mode (dev/admin only).
    - Personal theme: a grid of each theme's world with no UI, crowned for free athletes. Choosing one shows the swap: a fade to black in VR, a crossfade flat.
 9. **Account.** Sign in/out, tier, handle, friend code, subscription, privacy (capture opt-out, friends and share switches, teen 18+ locks), notifications (email switches, SMS opt-in with consent and a 6-digit code, time zone).
-10. **Sign-in.** Flat: "Continue to sign in" (the hosted login page in a popup).
-    - VR: the device code **K7QM** with a QR code, "Waiting for you to approve…", expired and done states, and **Open in browser** (with a "Leaving VR" step).
-    - The first sign-in then asks for **birth month and year** (with a confirm step; under 13 goes back to guest) and a **handle**: suggestions, the world-space keyboard and a **Speak** (dictation) button for webcam athletes; in VR, the Quest system keyboard or Speak.
+10. **Sign-in.** Flat: **Continue to sign in** represents hosted login; no real popup opens in this mock. **Mock · returning / new account** chooses which hosted return to demonstrate.
+    - Returning athletes sign in and return to their origin screen (or setup if not calibrated), without birthday or handle steps.
+    - Only a new account, after hosted signup returns, asks for **birth month and year** (with confirmation; under 13 returns to guest) and a **handle**. The same choice applies to device-code approval.
+    - VR: device code **K7QM**, clearly labeled **Mock QR**, waiting/expired/done states, and **Open in browser** with a Leaving VR step. No QR login works in this mock.
+    - Handle entry has fixed suggestions, the world-space keyboard or **Speak** on webcam; Quest keyboard or Speak in VR. See the explicit mock/server distinction below.
 11. **Premium.** Hover or aim at any crowned item: "Part of AeroBeat Premium" and one **Upgrade** button. A tapped tip stays until Upgrade or its close button.
     - Flat: Stripe Checkout in a popup.
     - VR: **Open in browser** or **Send me a link** (email plus a link and QR code to finish on a phone). The tier updates on return.
@@ -51,8 +54,8 @@ Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and c
 13. **My Music** (the Library; `src/screens-music.js`). Tabs down the left, as in Friends:
     - **Songs:** a paged list (Up / More) under "212 of 500 songs". Each row shows its state: **Making your maps…**, **Ready**, **Failed** (Try again) or **Removed after a copyright notice.** (Learn more). Selecting a Ready song offers **Play**.
     - **Add song:** flat, **Choose file / Paste link** opens a small form: an audio file or a YouTube link, title, artist and the box **"I have the rights to upload this"**. Add stays disabled until the box is ticked. In VR: **Add songs from a browser** with **Open in browser** (the same "Leaving VR" step as sign-in).
-    - **My playlists:** "3 of 50 playlists", a playlist's songs, **Play** and **Share** (a friend picker, "3 of 25 friends"), and **New playlist** (name from the keyboard, or the Quest keyboard in VR).
-    - **Shared with me:** playlists friends shared ("from sam#4821"), each with **Play**.
+    - **My playlists:** "3 of 50 playlists", songs, **Preview**, **Share** (a friend picker, "3 of 25 friends"), and **New playlist** (keyboard name). Selecting a playlist or Preview opens the common playlist detail; only its Play starts gameplay.
+    - **Shared with me:** playlists friends shared ("from sam#4821"). Selecting a row or Preview opens the same playlist detail; Back restores Shared with me. No redundant free/Premium explanatory banners.
     - Free athletes open on Shared with me; Songs, Add song and My playlists carry the crown.
 
 **Navigation.** There is no history: each screen names its own Back target (for example Options → its playlist, Privacy → Account), so Back always goes to the same place however you arrived.
@@ -65,6 +68,14 @@ Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and c
 - **All data is fake:** playlists, scores, friends, stats, the device code and the payment link.
 - **Grey dashed "Mock · …" pills** stand in for an API or for the athlete (for example "approved on phone", "whole body in view", "stats option").
 - **Only Frutiger Aqua is built.** The theme swap shows the transition and returns.
+
+## Suggested handles and crude-name filtering
+
+The four names in this mock are fixed examples, not a live generator or availability check. The `rude_word` refusal is an illustrative mock state, not an actual server verdict; that literal is accepted by the real filter.
+
+Friends Lead confirmed the production candidate uses two lists of 12 words (adjectives and nouns), randomly deduplicating four `adjective_noun` suggestions from 144 combinations. Its current setup UI shows three plus More/Cancel. No email or Google name is used. Candidate UI3803ece, merged2d05fac, was not yet public at this check.
+
+Live service5b268a1 validates every handle update: 3–16 ASCII letters, digits or underscores. Filtering lowercases, strips underscores and maps 0→o, 1→i, 3→e, 4→a, 5→s, 7→t before checking 30 blocked profanity, sexual, hate, self-harm or impersonation fragments. A random four-digit suffix and atomic claim provide uniqueness. This is a basic substring list: false positives and evasions in other spellings/languages remain possible; it is not comprehensive moderation.
 
 ## How it is built
 
@@ -88,8 +99,8 @@ Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and c
 
 ```sh
 node design/menu-layouts/build.mjs
-flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs
-flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url]
+BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/shots.mjs [url]
+BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/e2e.mjs [url]
 ```
 
 ## Decided (Derrick, 2026-12-02)

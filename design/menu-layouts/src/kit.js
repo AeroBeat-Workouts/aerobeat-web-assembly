@@ -32,15 +32,20 @@ export function makeCanvas(w, h, draw, S = 2) {
 }
 export const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); };
 /** Text in Aqua Sans; returns its width. Ellipsises past `max`. */
-export function T(g, s, x, y, { size = 20, weight = 700, color = C.ink, align = 'left', max = 9999, font = FONT } = {}) {
+export function T(g, s, x, y, { size = 20, weight = 700, color = C.ink, align = 'left', max = 9999, font = FONT, inkCenter = false, onBounds } = {}) {
   g.save();
   g.font = `${weight} ${size}px ${font}`;
   let t = String(s);
   const full = g.measureText(t).width;
   if (full > max) { while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); t += '…'; }
   g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillStyle = color;
+  const metrics = g.measureText(t);
+  // Canvas centre alignment centres advance width, not the visible glyph bounds.
+  if (inkCenter) x += (metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight) / 2;
   g.fillText(t, x, y);
-  const w = g.measureText(t).width; g.restore();
+  if (onBounds) onBounds({ text: t, left: x - metrics.actualBoundingBoxLeft, right: x + metrics.actualBoundingBoxRight,
+    top: y - metrics.actualBoundingBoxAscent, bottom: y + metrics.actualBoundingBoxDescent });
+  const w = metrics.width; g.restore();
   // text-overflow check: a label that had to be cut, or that runs past its part's edges, is recorded
   // (window.__mlOverflow, read by the E2E) so clipping fails a test instead of hiding in a screenshot
   const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
@@ -260,7 +265,11 @@ export function createKit(menu, pc) {
       const ball = new pc.Entity('dome'); inner.addChild(ball);
       ctx.addRender(ball, SPHERE, gm, order + 1); ball.setLocalScale(R, R, R); ball.setLocalPosition(0, -h / 2, 0);
       it.domeFloor = true;
-      plate.setLocalPosition(0, -h / 2 + plateH / 2 + 6, R * 0.25);
+      const plateZ = R * 0.25;
+      // Back's forward text plane must stay on the dome's projected centre ray.
+      // Otherwise the left-hand button's text projects farther left than its root.
+      const plateX = o.label === 'Back' ? (800 - o.x) * px / depth * plateZ : 0;
+      plate.setLocalPosition(plateX, -h / 2 + plateH / 2 + 6, plateZ);
     } else if (o.kind === 'ring') {
       const R = w / 2, tube = w * 0.068, gm = glass(0.45, 0, { uTube: tube });
       it.glassMats.push(gm); it.mats.push(gm);
@@ -271,6 +280,7 @@ export function createKit(menu, pc) {
     it.redraw = (draw = it.draw) => {
       it.draw = draw;
       const [pw, ph] = it.plateSize;
+      it.textBounds = [];
       TEXT_BOX.current = { name: it.key ?? it.id, w: pw, h: ph, round: o.kind === 'bubble' || o.kind === 'ring' };
       if (globalThis.__mlOverflow) globalThis.__mlOverflow = globalThis.__mlOverflow.filter((r) => r.part !== (it.key ?? it.id));
       const c = makeCanvas(pw, ph, (g) => {
@@ -339,8 +349,11 @@ export function createKit(menu, pc) {
         const subSize = Math.round(size * 0.58);
         const cy = it.sub ? h / 2 - subSize * 0.65 : h / 2;
         if (it.icon) glyph(g, it.icon, w / 2 - tw / 2 - size * 0.36 - 12, cy, size * 0.36);
-        T(g, it.label ?? '', w / 2, cy + size * 0.36, { size, align: 'center', max: w - 32 });
-        if (it.sub) T(g, it.sub, w / 2, cy + size * 0.36 + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: w - 32 });
+        const centered = (role) => it.label === 'Back' ? {
+          inkCenter: true, onBounds: (bounds) => it.textBounds.push({ role, ...bounds }),
+        } : {};
+        T(g, it.label ?? '', w / 2, cy + size * 0.36, { size, align: 'center', max: w - 32, ...centered('label') });
+        if (it.sub) T(g, it.sub, w / 2, cy + size * 0.36 + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: w - 32, ...centered('subtitle') });
       }
       if (it.locked) crownBadge(g, w * 0.82, h * 0.25, 20);
       return;
@@ -452,8 +465,34 @@ export function createKit(menu, pc) {
   }
   menu.app.on('update', (dt) => update(Math.min(0.1, dt)));
 
+  /** Live Back text ink bounds. Local units are canvas px; projected units are
+   * camera render-target px (not CSS px). Assert deltaX for each label/subtitle;
+   * their separate vertical baselines intentionally differ. Hidden/exiting parts are omitted.
+   */
+  function textBounds() {
+    const rows = [];
+    for (const it of items) {
+      if (!it.alive || it.removing || it.hidden || it.show < 0.99 || it.want < 1) continue;
+      const [w, h] = it.plateSize;
+      const bubble = ctx.camera.camera.worldToScreen(it.root.getPosition());
+      const matrix = it.plate.getWorldTransform();
+      for (const b of it.textBounds ?? []) {
+        const points = [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]].map(([x, y]) =>
+          ctx.camera.camera.worldToScreen(matrix.transformPoint(new pc.Vec3(x / w - 0.5, 0.5 - y / h, 0))));
+        const left = Math.min(...points.map((p) => p.x)), right = Math.max(...points.map((p) => p.x));
+        rows.push({ part: it.key ?? it.id, id: it.id, role: b.role, text: b.text,
+          local: { left: b.left, right: b.right, top: b.top, bottom: b.bottom,
+            centerX: (b.left + b.right) / 2, bubbleCenterX: w / 2, deltaX: (b.left + b.right - w) / 2 },
+          projected: { left, right, top: Math.min(...points.map((p) => p.y)), bottom: Math.max(...points.map((p) => p.y)),
+            centerX: (left + right) / 2, bubbleCenterX: bubble.x, deltaX: (left + right) / 2 - bubble.x } });
+      }
+    }
+    return rows;
+  }
+  globalThis.__mlTextBounds = textBounds;
+
   return {
-    ctx, pc, add, remove, items, hideTip, showTip,
+    ctx, pc, add, remove, items, hideTip, showTip, textBounds,
     set onUpgrade(fn) { onUpgrade = fn; },
     /** Removes every item (screen change), except those flagged `keep`. */
     clear(filter = () => true) { hideTip(); for (const it of items) if (!it.keep && filter(it)) remove(it); },

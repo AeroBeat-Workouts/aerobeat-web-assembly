@@ -62,9 +62,10 @@ async function click(name) {
 const seenScreens = new Set();
 async function checkText() {
   const s = await screen();
-  const stateKey = await page.evaluate(() => window.__screen === 'age'
-    ? `age:${window.__ml.nav.params.confirm ? 'confirmation' : 'editor'}:${window.__ml.nav.params.edit ? 'edit' : 'creation'}`
-    : window.__screen);
+  const stateKey = await page.evaluate(() => {
+    const p = window.__ml.nav.params;
+    return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab })}`;
+  });
   if (seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
   const bad = await page.evaluate(() => {
@@ -72,6 +73,17 @@ async function checkText() {
     return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
   });
   ok(bad.length === 0, `text fits on ${s}${bad.length ? ': ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+  const back = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
+    const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];
+    return live.map((i) => ({ name: i.key, subtitle: Boolean(i.sub), subtitleText: i.sub, bounds: bounds.filter((b) => b.id === i.id) }));
+  });
+  for (const b of back) {
+    const roles = b.subtitle ? ['label', 'subtitle'] : ['label'];
+    ok(roles.every((role) => b.bounds.some((r) => r.role === role && r.text === (role === 'label' ? 'Back' : b.subtitleText))), `expected Back label${b.subtitle ? ' and subtitle' : ''} texts have measured bounds on ${s}`);
+    ok(b.bounds.length > 0 && b.bounds.every((r) => Number.isFinite(r.local.deltaX) && Number.isFinite(r.projected.deltaX)
+      && Math.abs(r.local.deltaX) <= 1 && Math.abs(r.projected.deltaX) <= 1), `Back ink is centered locally and on screen on ${s}: ${JSON.stringify(b.bounds.map((r) => ({ role: r.role, local: r.local.deltaX, projected: r.projected.deltaX })))}`);
+  }
 }
 async function step(name, expect) {
   await click(name);
@@ -83,7 +95,7 @@ async function step(name, expect) {
 
 const part = (name) => page.evaluate((n) => {
   const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
-  return it ? { kind: it.kind, label: it.label, sub: it.sub, icon: it.icon, interactive: Boolean(it.target && !it.target.disabled),
+  return it ? { kind: it.kind, label: it.label, sub: it.sub, icon: it.icon, disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [] } : null;
 }, name);
 async function checkHome(signedIn) {
@@ -107,8 +119,35 @@ async function guestSignin() {
   await step('account-signin', 'signin');
 }
 async function codeApproved() {
+  ok((await part('signin-account-path'))?.label === 'Mock · returning', 'sign-in defaults to returning athlete');
+  await step('signin-account-path', 'signin');
   await step('signin-code', 'signin');
+  ok((await part('signin-account-path'))?.label === 'Mock · new account', 'new-account selection survives switching to device code');
   await step('mock-approved-on-phone', 'age');
+}
+async function returningSignin(method, expect) {
+  ok((await part('signin-account-path'))?.label === 'Mock · returning', 'returning login is the default');
+  const logStart = await page.evaluate(() => window.__screenLog.length);
+  if (method === 'code') await step('signin-code', 'signin');
+  await step(method === 'code' ? 'mock-approved-on-phone' : 'signin-flat', expect);
+  ok(await page.evaluate((start) => window.__ml.state.account !== 'guest'
+    && !window.__screenLog.slice(start).some((s) => s === 'age' || s === 'handle'), logStart), `returning ${method} login signs in without birthday/handle`);
+}
+async function signout() {
+  await step('account-chip', 'account');
+  await step('account-signout', 'home');
+}
+async function playlistPreview(selector, id, tab) {
+  const start = await page.evaluate(() => window.__screenLog.length);
+  await step(selector, 'playlist');
+  ok(await page.evaluate(([start, id, tab]) => window.__ml.nav.params.id === id
+    && window.__ml.nav.params.from === 'library' && window.__ml.nav.params.fromParams?.tab === tab
+    && !window.__screenLog.slice(start).includes('play'), [start, id, tab]), `${selector} opens the correct ${tab} playlist preview without starting playback`);
+  ok(Boolean(await part('play')), 'preview exposes the explicit Play control');
+  const title = { 'mine-2': 'Lunch Sprint', 'shared-1': 'Sweat Set', 'shared-2': 'Friday Rounds' }[id];
+  ok(Boolean(title) && await page.evaluate((title) => [...window.__ml.kit.items].filter((i) => i.alive && !i.removing)
+    .some((i) => (window.__mlDrawnText.get(i.canvas) ?? []).includes(title)), title), `preview renders ${title}, not a fallback playlist`);
+  ok((await part('back'))?.sub === 'My Music', 'preview Back names My Music');
 }
 async function checkBirthdayConfirmation() {
   ok(Boolean(await part('age-change') && await part('age-confirm') && await part('age-confirm-card')), 'birthday confirmation shows Change and Confirm');
@@ -122,6 +161,24 @@ await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'welcome sign-in Back preserves uncalibrated guest setup');
+await step('setup-signin', 'signin');
+await returningSignin('hosted', 'setup');
+await step('setup-switch', 'signin');
+await returningSignin('code', 'setup');
+await step('setup-switch', 'signin');
+await step('signin-account-path', 'signin');
+ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted path offers sign up');
+await step('signin-flat', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm', 'handle');
+await step('suggest-0', 'handle');
+await step('handle-save', 'setup');
+ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes birthday/handle but still requires setup');
+await step('setup-switch', 'signin');
+await step('signin-account-path', 'signin');
+await step('signin-flat', 'age');
+await step('back', 'setup');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest setup');
 await step('setup-webcam', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 await step('mock-only-torso-in-view', 'setup-webcam');
@@ -144,6 +201,10 @@ await checkHome(false);
 await guestSignin();
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && window.__ml.state.calibrated), 'sign-in Back returns to Home only after real webcam setup and calibration');
+await guestSignin();
+await returningSignin('hosted', 'account');
+await step('back', 'home');
+await signout();
 await click('foryou-popular'); await settle();
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'crowned For You shows "Part of AeroBeat Premium"');
 await click('premium-close'); await settle();
@@ -151,7 +212,10 @@ ok(await page.evaluate(() => ![...window.__ml.kit.items].some((i) => i.key === '
 await click('foryou-popular'); await page.waitForTimeout(6000);
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'a tapped tip stays open');
 await step('premium-upgrade', 'upgrade');
+await step('upgrade-signin', 'signin');
+await returningSignin('code', 'upgrade');
 await step('back', 'home');
+await signout();
 await step('daily', 'playlist');
 const plBuilds = await page.evaluate(() => window.__screenLog.length);
 await step('mode-boxing', 'playlist');
@@ -169,6 +233,13 @@ console.log('Play, pause, results');
 await step('play', 'play');
 await page.waitForTimeout(800);
 await step('hud-pause', 'pause');
+const pauseRows = () => page.evaluate(() => [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && /^jump-\d+$/.test(i.key ?? '')).map((i) => i.key).sort());
+ok(JSON.stringify(await pauseRows()) === JSON.stringify(['jump-0', 'jump-1', 'jump-2', 'jump-3', 'jump-4']), 'pause initially shows five taller song rows including jump-3');
+ok((await part('pause-up'))?.disabled === true && (await part('pause-down'))?.disabled === false, 'long-playlist Up starts disabled and Down enabled');
+await step('pause-down', 'pause');
+ok(Boolean(await part('jump-5')) && await part('jump-0') === null && (await pauseRows()).length === 5, 'Down pages to the next five songs');
+await step('pause-up', 'pause');
+ok(Boolean(await part('jump-0') && await part('jump-3')) && (await part('pause-up'))?.disabled === true, 'Up restores the first page and stops at its boundary');
 await step('rewind', 'pause');
 await step('jump-3', 'confirm');
 await step('confirm-yes', 'pause');
@@ -217,8 +288,9 @@ await guestSignin(); await codeApproved();
 await step('age-continue', 'age'); await step('age-confirm', 'handle');
 await step('suggest-1', 'handle');
 await step('key-x', 'handle');
-await step('handle-save', 'home');
-ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#')), 'signed in with handle');
+await step('handle-save', 'account');
+ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#')), 'new account saves handle and returns signed-in to its Account origin');
+await step('back', 'home');
 await checkHome(true);
 ok((await part('account-chip'))?.interactive === true, 'signed-in account chip is the Account entry');
 await step('account-chip', 'account');
@@ -237,8 +309,12 @@ ok(await page.evaluate(() => { const live = (n) => [...window.__ml.kit.items].fi
 await click('music-tab-songs'); await settle();
 ok(await page.evaluate(() => window.__screen === 'library' && [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'free: a crowned tab shows the Premium tip');
 await click('premium-close'); await settle();
-await step('music-shared-play-0', 'play');
-ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'free athlete plays a playlist a friend shared');
+await playlistPreview('music-shared-0', 'shared-1', 'shared');
+await step('back', 'library');
+ok(await page.evaluate(() => window.__ml.nav.params.tab === 'shared'), 'shared preview Back returns to Shared with me');
+await playlistPreview('music-shared-play-0', 'shared-1', 'shared');
+await step('play', 'play');
+ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'free athlete explicitly starts a friend playlist from preview');
 await step('hud-pause', 'pause');
 await step('pause-quit', 'confirm');
 await step('confirm-yes', 'results');
@@ -296,6 +372,7 @@ await step('back', 'library');
 await step('music-row-1', 'library');
 await step('music-song-play', 'play');
 await step('hud-pause', 'pause');
+ok(await part('pause-up') === null && await part('pause-down') === null && (await pauseRows()).length === 1, 'single-song pause has no paging controls');
 await step('pause-quit', 'confirm');
 await step('confirm-yes', 'results');
 await step('results-home', 'home');
@@ -317,9 +394,21 @@ await settle();
 ok(await page.evaluate(() => !document.getElementById('music-add') && window.__screen === 'library' && window.__ml.nav.params.tab === 'songs'), 'Add closes the form and shows Songs');
 ok(formOpen, 'Choose file / Paste link opened the form');
 await step('music-tab-playlists', 'library');
-const plBuilds2 = await page.evaluate(() => window.__screenLog.length);
-await step('music-pl-1', 'library');
-ok(await page.evaluate((n) => window.__screenLog.length === n, plBuilds2), 'choosing a playlist redraws in place');
+await playlistPreview('music-pl-1', 'mine-2', 'playlists');
+await step('options', 'options');
+await step('opt-done', 'playlist');
+ok(await page.evaluate(() => window.__ml.nav.params.id === 'mine-2' && window.__ml.nav.params.from === 'library'
+  && window.__ml.nav.params.fromParams?.pl === 'mine-2'), 'Options round trip preserves own playlist and My Music return destination');
+await step('back', 'library');
+ok(await page.evaluate(() => window.__ml.nav.params.tab === 'playlists' && window.__ml.nav.params.pl === 'mine-2'), 'own preview Back restores My playlists and its selection');
+await playlistPreview('music-pl-play', 'mine-2', 'playlists');
+await step('play', 'play');
+await step('hud-pause', 'pause');
+await step('pause-quit', 'confirm');
+await step('confirm-yes', 'results');
+await step('results-home', 'home');
+await step('library', 'library');
+await step('music-tab-playlists', 'library');
 await step('music-pl-share', 'music-share');
 await step('share-friend-0', 'music-share');
 await step('share-done', 'library');
@@ -330,7 +419,8 @@ await step('key-n', 'music-new');
 await step('music-new-create', 'library');
 ok(await page.evaluate(() => window.__ml.nav.params.tab === 'playlists' && String(window.__ml.nav.params.pl).startsWith('mine-')), 'new playlist created and selected');
 await step('music-tab-shared', 'library');
-await step('music-shared-play-1', 'play');
+await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
+await step('play', 'play');
 
 } finally {
   try { await context.close(); }

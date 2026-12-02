@@ -9,7 +9,7 @@
 // Adding a song is a flat-screen action: "Choose file / Paste link" opens a small DOM form (file
 // picker, YouTube link, title, artist and the required rights box). In VR the tab says "Add songs
 // from a browser" and goes through the same "Leaving VR" step as sign-in.
-import { C, SOFT, T, coverDisc, hairline, sunPill, toggle, crown, wrapLines } from './kit.js';
+import { C, SOFT, T, coverDisc, hairline, sunPill, toggle, wrapLines } from './kit.js';
 import { MUSIC, FRIENDS, state, isPaid, signedIn, cover } from './data.js';
 import { heading } from './screens.js';
 import { keyboard } from './screens-account.js';
@@ -23,6 +23,7 @@ const STATUS = {
   making: ['Making your maps…', C.sun], ready: ['Ready', '#BFF3E3'], failed: ['Failed', '#F8C9C4'],
 };
 const play = (nav, p) => { gameplay.start(p, state.prefs.mode); nav.go('play', { id: p.id }); };
+const preview = (nav, p, tab) => nav.go('playlist', { id: p.id, from: 'library', fromParams: { tab, ...(tab === 'playlists' ? { pl: p.id } : {}) } });
 /** A one-song run (a Ready song played from the Songs tab). */
 const songRun = (s) => ({ id: s.id, name: s.title, songs: [s], community: 'From My Music', theme: 'frutiger-aqua' });
 const songCounter = () => `${MUSIC.songs.length} of ${MUSIC.maxSongs} songs`;
@@ -180,21 +181,15 @@ function openAddForm(nav) {
 const sharedLine = (p) => `${p.sharedWith.length} of ${MUSIC.maxShareFriends} friends`;
 function playlistsTab({ kit, nav, params, top }) {
   const list = MUSIC.playlists;
-  let cur = list.find((p) => p.id === params.pl) ?? list[0];
+  const cur = list.find((p) => p.id === params.pl) ?? list[0];
   const parts = [top(`${list.length} of ${MUSIC.maxPlaylists} playlists`, `Share each with up to ${MUSIC.maxShareFriends} friends`, 'music-pl-counter')];
   const pills = list.slice(0, 5).map((p, i) => kit.add({ kind: 'pill', x: X - 250, y: 258 + i * 84, w: 400, h: 70, depth: 1.8, name: 'music-pl-' + i, accent: p === cur,
-    onSelect: () => {
-      // choosing a playlist redraws only the list highlight, the detail and its buttons
-      cur = p; params.pl = p.id;
-      for (const it of pills) it.set({ accent: it.pl === p });
-      detail.redraw(); playBtn.set({ disabled: !cur.songs.length });
-    },
+    onSelect: () => preview(nav, p, 'playlists'),
     draw: (g, Wd, H) => {
       coverDisc(g, cover(p.cover), 40, H / 2, 20);
       T(g, p.name, 74, 31, { size: 19, max: Wd - 104 });
       T(g, `${p.songs.length} songs · shared with ${sharedLine(p)}`, 74, 53, { size: 14, weight: 400, color: SOFT, max: Wd - 104 });
     } }));
-  pills.forEach((it, i) => { it.pl = list[i]; });
   parts.push(...pills);
   parts.push(kit.add({ kind: 'pill', x: X - 250, y: 258 + Math.min(5, list.length) * 84, w: 300, h: 58, label: '+ New playlist', size: 19, name: 'music-pl-new',
     disabled: list.length >= MUSIC.maxPlaylists, onSelect: () => nav.go('music-new', {}) }));
@@ -213,8 +208,8 @@ function playlistsTab({ kit, nav, params, top }) {
     hairline(g, 24, H - 60, Wd - 48);
     T(g, `Shared with ${sharedLine(cur)}`, 28, H - 26, { size: 17, max: Wd - 56 });
   } });
-  const playBtn = kit.add({ kind: 'pill', x: X + 150, y: 700, w: 190, h: 62, accent: true, icon: 'play', label: 'Play', size: 20, name: 'music-pl-play', disabled: !cur.songs.length,
-    onSelect: () => cur.songs.length && play(nav, cur) });
+  const playBtn = kit.add({ kind: 'pill', x: X + 150, y: 700, w: 190, h: 62, accent: true, icon: 'next', label: 'Preview', size: 20, name: 'music-pl-play', disabled: !cur.songs.length,
+    onSelect: () => cur.songs.length && preview(nav, cur, 'playlists') });
   const shareBtn = kit.add({ kind: 'pill', x: X + 350, y: 700, w: 190, h: 62, icon: 'friends', label: 'Share', size: 20, name: 'music-pl-share', onSelect: () => nav.go('music-share', { id: cur.id }) });
   parts.push(detail, playBtn, shareBtn);
   return parts;
@@ -265,20 +260,16 @@ function newPlaylist({ kit, nav, params, menu }) {
 
 // ---- Shared with me: playlists friends shared (free athletes can play them) --------------------------
 function sharedTab({ kit, nav, top, paid }) {
-  const parts = [top('Playlists your friends shared with you', paid ? null : 'Free accounts can play them', 'music-shared-counter')];
+  const parts = [top('Playlists your friends shared with you', null, 'music-shared-counter')];
   MUSIC.shared.forEach((p, i) => {
     const y = 270 + i * 96;
-    parts.push(kit.add({ kind: 'panel', x: X - 130, y, w: 640, h: 80, depth: 1.8, name: 'music-shared-' + i, draw: (g, Wd, H) => {
+    parts.push(kit.add({ kind: 'panel', x: X - 130, y, w: 640, h: 80, depth: 1.8, name: 'music-shared-' + i, onSelect: () => preview(nav, p, 'shared'), draw: (g, Wd, H) => {
       coverDisc(g, cover(p.cover), 46, H / 2, 24);
       T(g, p.name, 84, 34, { size: 21, max: Wd - 110 });
       T(g, `from ${p.from} · ${p.songs.length} songs · ${p.total}`, 84, 60, { size: 15, weight: 400, color: SOFT, max: Wd - 110 });
     } }));
-    parts.push(kit.add({ kind: 'pill', x: X + 330, y, w: 200, h: 62, icon: 'play', label: 'Play', size: 20, accent: i === 0, name: 'music-shared-play-' + i, onSelect: () => play(nav, p) }));
+    parts.push(kit.add({ kind: 'pill', x: X + 330, y, w: 200, h: 62, icon: 'next', label: 'Preview', size: 20, accent: i === 0, name: 'music-shared-play-' + i, onSelect: () => preview(nav, p, 'shared') }));
   });
-  if (!paid) parts.push(kit.add({ kind: 'panel', x: X, y: 600, w: W, h: 64, depth: 1.8, name: 'music-free-note', draw: (g, Wd, H) => {
-    crown(g, 40, H / 2, 13);
-    T(g, 'Your own songs, uploads and playlists are part of AeroBeat Premium.', 66, H / 2 + 7, { size: 18, weight: 400, max: Wd - 96 });
-  } }));
   return parts;
 }
 

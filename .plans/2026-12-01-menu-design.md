@@ -2,7 +2,20 @@
 
 Status: agreed with Derrick on 2026-12-01. These are the rules every menu, theme and integration Lead builds to. Owner: Pico (AeroBeat Coordinator).
 
-## Current slice — Derrick review round 3 (2026-12-02 13:05 ET)
+## Current slice — Derrick review round 4 (2026-12-02 14:52 ET)
+
+Coordinator relayed Derrick approval: apply all feedback, republish, public E2E on Spark. Same isolated worktree/branch. Previous delivery6f285fe is clean/pushed; publicb790dd0. Never treat round3 passes as round4 acceptance.
+
+- Kit worker0750a0bc owns only src/kit.js: center Back label AND subtitle on every bubble, expose measured text-bbox center for automated check; preserve other styles.
+- Account worker0db62c6f owns only src/screens-account.js: returning hosted signin returns signed-in without registration; new-account path after hosted signup has birthday/handle/rights, mock new/returning toggle, honest Mock QR label. Preserve SMS legal copy.
+- Gameplay worker48eb517b owns only src/gameplay.js: pause layout cleanup, taller rows/icons, no inner borders, combined title/time/timeline, volumes outside panel, internal Up/Down scroll, remove instructional headings.
+- Parent owns src/screens-music.js and tests/docs/integration: remove redundant Premium/free banners; every My Music playlist opens preview/detail rather than gameplay. Add automated text-bbox centering check and new/returning flow and scroll journeys, build, Spark flat/IWER capture sweep plus mouse E2E, publisher folder-only sync then actual public Spark E2E.
+- Asked Friends Lead for actual handle suggestion/profanity rule and pin; mock static examples/refusal must not be misrepresented as production algorithm. Asked Spark Center for fresh CPU-only15:15–16:15 window; previous server stopped/lease released. Timer schedule7 armed.
+- Bead aerobeat-web-assembly-qhbv in_progress, owned by menu-layouts Task Lead. Native acceptance now round4 with7 required rows: preserved stable gate keys round3-local-e2e/round3-captures/round3-public-e2e (descriptions/references updated to round4), plus back-centering/signin-paths/music-preview/pause-layout. No old pass counts. Source/tools workers done; integrated build and syntax/diff checks pass, actual QA pending.
+- Fresh Spark Center allocation: spark-d CPU-only15:15–16:15 ET, own /home/derrick/aerobeat-menu-layouts-round4 directory, few cores, SwiftShader/disable-gpu. Own launchServer9225, stop explicitly by16:15. Leave audio/review/bsgen alone. a→d key is intentionally forced rank probe; do NOT alter. Center explicitly approved Pico-mediated read-only tar copy of Chromium1234+Node+Playwright into own d directory, completed. Own Python5211 job196 and SSH forward9225/reverse5211 job197 running; browser not started before15:15.
+- Extraction remains HOLD until Derrick approves a layouts round; no production/mock fidelity tier granted.
+
+## Completed slice — Derrick review round 3 (2026-12-02 13:05 ET)
 
 Approved through Coordinator: apply all changes, republish, and run E2E on Spark. All three round3 workers completed; no active delegation. Published61d6e88 at14:29 ET, bundle index-UrzACsis.js. Spark local mouse E2E234/234 passed.54 flat/IWER capture pairs passed with no page errors/overflow; affected Premium pair recaptured after geometry-only dimmer edge correction. Full public Spark mouse E2E completed14:39 (bash-154),234/234 passed with no page errors/live overflow. Round3 native acceptance3/3 passed at61d6e88. Separate Coordinator-approved14:40 legal-copy delta: SMS consent matches approved3/week+STOP+HELP+optional-consent wording, initially empty checkbox unchanged. Local affected flat/IWER capture passes, full text visually inspected; mock only, never registration or production UI evidence. Small delta b790dd0 published14:43, bundle index-DSGZz7Ib.js; actual public affected flat/IWER check passed14:44 with no page errors/overflow and full legal wording/unchecked checkbox visually inspected. No behavioral changes; full234/234 public round3 result remains pinned61d6e88, not misreported as a full rerun on b790dd0. Current native acceptance rows are authoritative; prior-build results do not count for the new bundle without affected-boundary proof.
 

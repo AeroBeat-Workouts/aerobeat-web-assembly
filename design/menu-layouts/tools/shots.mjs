@@ -76,6 +76,15 @@ export const SHOTS = [
   // Keep existing screenshot numbers stable; new round3 anchors are appended.
   ['birthday-account-confirm', 'age', { m: 4, y: 1994, confirm: true, edit: true }, { account: 'premium' }],
   ['home-free-week-stamps', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
+  // Round4 anchors are additive: existing returning-login captures keep their original meaning.
+  ['signin-new-account-flat', 'signin', { newAccount: true, from: 'setup' }, { account: 'guest' }],
+  ['signin-new-account-code', 'signin', { newAccount: true, vr: true, from: 'setup' }, { account: 'guest' }],
+  ['signin-returning-flat', 'signin', { newAccount: false, from: 'account' }, { account: 'guest' }],
+  ['signin-returning-code', 'signin', { newAccount: false, vr: true, from: 'account' }, { account: 'guest' }],
+  ['pause-next-page', 'pause', { scroll: 5 }, { account: 'premium' }, "window.__mlStart('daily', true)"],
+  ['pause-five-songs', 'pause', {}, { account: 'premium' }, "window.__mlStart('mine-3', true)"],
+  ['music-own-playlist-preview', 'playlist', { id: 'mine-2', from: 'library', fromParams: { tab: 'playlists', pl: 'mine-2' } }, { account: 'premium' }],
+  ['music-shared-playlist-preview', 'playlist', { id: 'shared-1', from: 'library', fromParams: { tab: 'shared' } }, { account: 'free' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
@@ -101,14 +110,34 @@ const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'erro
 async function show(page, [, screen, params, patch, js]) {
   await page.evaluate(([screen, params, patch, js]) => {
     const ml = window.__ml; Object.assign(ml.state, patch); ml.state.chrome.rebuild(); 
-    if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', {}); }
+    if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
   }, [screen, params, patch, js ?? null]);
   await page.waitForTimeout(400);
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
+  const actual = await page.evaluate(() => window.__screen);
+  if (actual !== screen) throw new Error(`Capture state mismatch: expected ${screen}, got ${actual}`);
+  if (screen === 'playlist' && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
+    throw new Error(`Capture playlist mismatch: expected ${params.id}`);
+  if (screen === 'signin' && !await page.evaluate((isNew) => (window.__ml.nav.params.newAccount === true) === isNew, params.newAccount === true))
+    throw new Error('Capture sign-in path mismatch');
 }
 
+async function checkBackBounds(page, label) {
+  const bad = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
+    const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];
+    return live.flatMap((i) => {
+      const rows = bounds.filter((b) => b.id === i.id);
+      const roles = i.sub ? ['label', 'subtitle'] : ['label'];
+      return roles.every((role) => rows.some((r) => r.role === role && r.text === (role === 'label' ? 'Back' : i.sub))) && rows.every((r) => Number.isFinite(r.local.deltaX)
+        && Number.isFinite(r.projected.deltaX) && Math.abs(r.local.deltaX) <= 1 && Math.abs(r.projected.deltaX) <= 1)
+        ? [] : [{ part: i.key, expected: roles, bounds: rows }];
+    });
+  });
+  if (bad.length) errors.push(`Back text centering on ${label}: ${JSON.stringify(bad)}`);
+}
 const rows = [];
 try {
 const flat = await open(false);
@@ -120,11 +149,13 @@ await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quater
 for (const s of SHOTS) {
   const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
+  await checkBackBounds(flat, `${s[0]} flat`);
   // text-overflow check (kit.js T): every label on this screen fits its part
   const over = await flat.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
   if (over.length) errors.push(`text overflow on ${s[0]}: ${JSON.stringify(over.slice(0, 6))}`);
   const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
   await show(vr, s);
+  await checkBackBounds(vr, `${s[0]} VR`);
   const vp = join(out, `${id}-vr.png`);
   for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
   jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);
