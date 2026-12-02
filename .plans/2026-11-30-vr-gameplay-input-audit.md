@@ -678,3 +678,29 @@ Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in on
 **Follow-ups for Derrick.**
 - VR-only 200 ms floor or per-input charts would bring Back 2 Back from 350 to about 485 punches (ShadowBoxr: 530).
 - Approve the two Boxing golden candidates.
+
+## Hosted start waits for a playable song (2026-12-02, Bead `m5ix.24`, 0.1.1)
+
+**Bug.** In the menu integration, a flat hosted Play (`game.playInHosted(host, {maps:[{id}]}, {purpose:"play"})`) sometimes ended at once with "Download Music first.". The integration Lead's workaround (import, await `pendingLibrarySelection`, then `playInHosted({collectionId, packageId})`) sometimes left `hostedFlat` false.
+
+**Cause.** A hosted start checked the song only once, before `startSession`. But a library selection can land while the start is in flight: the import's own selection, the boot library refresh, an adaptive start chart, or a host that selects a difficulty. `requestLibrarySelection` cancels a pending start (`invalidatePendingSessionStart`). Depending on timing, the start then either throws "Download Music first." (the old song is no longer the selected one) or returns without starting. In both cases `playInHosted` ends the hosted run (`hosted_start_failed`, `hostedFlat` false). `playInVr` and `playInHostedVr` had the same single check.
+
+**Fix (`src/index.js`).** `playInHosted`, `playInHostedVr` and `playInVr` all start through `startWhenPlayable`:
+- `settlePlayableSelection` waits for the pending library selection and every queued content intent, then checks `downloadedPlayable()`. If nothing is pending and the song is still not playable, it selects the imported or requested song again.
+- If a selection lands during the start and cancels it, the start runs again on the new selection (up to 3 attempts).
+- Everything is bounded at 20 s. A song that never becomes playable fails with `hosted_song_not_ready: …`, not "Download Music first.".
+- An import result now names its collection (`importedSelectionTarget`). The game re-selects that song, not whatever the library had selected.
+
+**Verification.**
+- New `scripts/e2e-hosted-scene.mjs --journey=race`. Each step must end hosted (`hostedFlat`), started, and playing the selected chart:
+  - r1: `{maps}` import.
+  - r2: `{collectionId, packageId}` tapped while another difficulty's selection is pending.
+  - r3: a difficulty selection lands while the start is in flight.
+- Without the fix: r3 FAIL (`hosted_start_failed`, `hostedFlat` false, the old chart still loaded); r1 and r2 pass. With the fix: 4/4.
+- Full `e2e-hosted-scene.mjs` on the rebuilt `design/vr-menu-handoff`: 22/22 functional steps.
+  - `advance 7` now waits for countdown or playing. Song 2 passes through calibrating, with no prompt, for a moment; the old wait could sample that moment. It failed this way before the fix too.
+  - Goldens: `hosted-flat-playing` sits at 3.6% or about 47%, varying between runs. The 47% runs show the note at a different song time; the same happens on the build before the fix (4/4 runs). `hosted-advance-song1` is at 8–9.7%, the same as before the fix. Both are existing candidates and are left for a re-record.
+- `e2e-vr-visual-test.mjs --local`: play 30/30 (includes race 3r), handoff 23/23, boxing 27/27.
+- Integration branch `menu-integration-hosted-flat` with this `src/index.js`, running the `{maps}` app.js from before the Lead's workaround: flat-play, controls, flat-test and library pass 53/54 three times in a row. The one failure is the `game-test-flat` golden, which is at 92.49% both before and after the fix.
+- Separate integration-build gap, reported to the integration Lead (not part of this fix). The integration build loads MediaPipe's `vision_bundle.js` from cdn.jsdelivr.net, which the E2E's local public CSP blocks. Camera Play then ends at once with an `importScripts` error (hosted-play-end "host" while calibrating). From the outside this looks like the reported bug. The local E2E allows the CDN only in a throwaway copy; the published CSP blocks it too.
+- Not run: a real Quest 2.
