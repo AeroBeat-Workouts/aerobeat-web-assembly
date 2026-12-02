@@ -14,7 +14,7 @@ export const REACTIONS = Object.freeze([
 ]);
 export const SHARE_LABELS = Object.freeze({ workouts: "Workouts", streak: "Streak", week: "Weekly minutes", bests: "Playlist bests", score: "Athlete score" });
 export const REPORT_REASONS = Object.freeze([{ id: "offensive_handle", label: "Offensive handle" }, { id: "harassment", label: "Harassment" }, { id: "cheating", label: "Cheating" }]);
-export const SECTIONS = Object.freeze([["code", "Your code"], ["add", "Add friend"], ["requests", "Requests"], ["feed", "Feed"], ["week", "This week"], ["list", "Friend list"], ["referrals", "Referrals"]]);
+export const SECTIONS = Object.freeze([["code", "Your code"], ["add", "Add friend"], ["requests", "Requests"], ["feed", "Feed"], ["week", "This week"], ["list", "Friend list"], ["referrals", "Referrals"], ["privacy", "Privacy"]]);
 export const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -124,7 +124,7 @@ export function privacyView(me) {
  * @param {{api: any, onChange?: () => void}} o
  */
 export function createFriendsController({ api, onChange = () => {} }) {
-  const state = { section: "code", code: "", page: 0, me: /** @type {Record<string, any>} */ (null), list: /** @type {Record<string, any>} */ (null), view: /** @type {Record<string, any>} */ (null), feed: /** @type {Record<string, any>} */ (null), news: /** @type {Record<string, any>} */ (null), referrals: /** @type {Record<string, any>} */ (null), invite: /** @type {Record<string, any>} */ (null), note: "" };
+  const state = { section: "code", code: "", page: 0, me: /** @type {Record<string, any>} */ (null), list: /** @type {Record<string, any>} */ (null), view: /** @type {Record<string, any>} */ (null), feed: /** @type {Record<string, any>} */ (null), news: /** @type {Record<string, any>} */ (null), referrals: /** @type {Record<string, any>} */ (null), invite: /** @type {Record<string, any>} */ (null), note: "", privacySaving: false };
   const athlete = () => api.athlete ?? null;
   const ready = () => Boolean(athlete() && !athlete().ageRequired);
   const changed = () => onChange();
@@ -132,16 +132,36 @@ export function createFriendsController({ api, onChange = () => {} }) {
   const note = (text) => { state.note = text; changed(); };
   const safe = async (/** @type {() => Promise<any>} */ fn, /** @type {string} */ fail) => { try { return await fn(); } catch (e) { note(`${fail} (${/** @type {Record<string, any>} */ (e)?.message ?? e})`); return null; } };
 
+  const clearSocial = () => Object.assign(state, { list: null, view: null, feed: null, news: null, referrals: null, invite: null });
+  async function loadSocial() {
+    const [list, view, feed, news, referrals] = await Promise.all([api.friends.list(), api.friends.view(), api.friends.feed(), api.friends.news(), api.friends.referrals()].map((p) => p.catch(() => null)));
+    Object.assign(state, { list, view, feed, news, referrals });
+  }
+  /** Privacy is not optimistic: only a successful server response changes the displayed choices.
+   * @param {Record<string, any>} changes @param {string} failure
+   */
+  async function savePrivacy(changes, failure) {
+    if (!ready() || !state.me || state.privacySaving) return null;
+    state.privacySaving = true; state.note = ""; changed();
+    try {
+      const profile = await api.friends.update(changes);
+      if (!profile || typeof profile.enabled !== "boolean" || !profile.share) throw new Error("No saved profile returned");
+      state.me = profile;
+      if (!profile.enabled) clearSocial();
+      return profile;
+    } catch (e) { note(`${failure} (${/** @type {Record<string, any>} */ (e)?.message ?? e})`); return null; }
+    finally { state.privacySaving = false; changed(); }
+  }
+
   return {
     state,
     /** Refresh everything Friends shows. */
     async refresh() {
       if (!ready()) { Object.assign(state, { me: null, list: null, view: null, feed: null, news: null }); changed(); return; }
       state.me = await safe(() => api.friends.me(), "Could not load Friends");
-      if (state.me?.enabled) {
-        const [list, view, feed, news, referrals] = await Promise.all([api.friends.list(), api.friends.view(), api.friends.feed(), api.friends.news(), api.friends.referrals()].map((p) => p.catch(() => null)));
-        Object.assign(state, { list, view, feed, news, referrals });
-      }
+      if (state.me && state.note.startsWith("Could not load Friends")) state.note = "";
+      if (state.me?.enabled) await loadSocial();
+      else clearSocial();
       changed();
     },
     homeCard: () => homeCardView(athlete() ? { ageRequired: athlete().ageRequired, friends: state.me ?? athlete().friends } : null, state.news, state.list),
@@ -203,9 +223,13 @@ export function createFriendsController({ api, onChange = () => {} }) {
 
     // Privacy and notifications
     /** @param {boolean} on */
-    async setFriendsOn(on) { const r = await safe(() => api.friends.update({ enabled: on }), "Could not change Friends"); if (r) { state.me = r; await this.refresh(); } },
+    async setFriendsOn(on) { const r = await savePrivacy({ enabled: on }, "Could not change Friends"); if (r?.enabled) { await loadSocial(); changed(); } return r; },
     /** @param {string} id @param {boolean} on */
-    async setShare(id, on) { const r = await safe(() => api.friends.update(id === "search" ? { searchable: on } : { share: { [id]: on } }), "Could not change sharing"); if (r) { state.me = r; changed(); } },
+    async setShare(id, on) {
+      if (!state.me || state.privacySaving) return null;
+      if ((id === "search" || id === "score") && state.me.ageBand === "teen") { note("Athlete score sharing and handle search are locked until 18."); return null; }
+      return savePrivacy(id === "search" ? { searchable: on } : { share: { [id]: on } }, "Could not change sharing");
+    },
     async deleteAll() { if (await safe(() => api.friends.deleteAll(), "Could not delete")) { note("Your Friends data is deleted."); await this.refresh(); } },
     notify: {
       get: () => api.notify.get(),

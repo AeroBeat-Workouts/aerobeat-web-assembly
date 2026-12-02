@@ -3,7 +3,7 @@
 // actions, against a fake api.friends/api.notify. No ranks, no times, teen locks, handles only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFriendsController, keypadPage, homeCardView, newsLine, playlistFriendsView, resultsFriendLine, feedView, weekView, privacyView, ageView, ageResultView, handleSuggestions, showCode } from "../src/integration/friends.js";
+import { createFriendsController, SECTIONS, keypadPage, homeCardView, newsLine, playlistFriendsView, resultsFriendLine, feedView, weekView, privacyView, ageView, ageResultView, handleSuggestions, showCode } from "../src/integration/friends.js";
 
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -25,6 +25,36 @@ function kitFixture(menu) {
   const added = [], removed = [];
   return { added, removed, items: [], clear() {}, reveal() {}, remove(p) { removed.push(p); },
     add(spec) { menu.app.root.addChild(); added.push(spec); return spec; } };
+}
+const friendsTabSource = screensSource.slice(screensSource.indexOf("export function friendsTab"), screensSource.indexOf("export function inviteScreen"));
+const friendsTab = vm.runInNewContext(`${friendsTabSource.replaceAll("export function", "function")}\nfriendsTab`, {
+  SECTIONS, X: 960, W: 900, SOFT: "gray", C: { ink: "black" },
+  heading: (_kit, _x, _y, title, sub) => ({ title, sub }), backDome: () => ({}),
+  T: (g, text) => g.fillText(text), rr: () => {}, qr: () => {},
+});
+const SHARE_IDS = ["workouts", "streak", "week", "bests", "score"];
+const privacyProfile = (extra = {}) => ({ enabled: true, ageBand: "adult", code: "AAAA-AA", searchable: false, share: { workouts: true, streak: false, week: true, bests: false, score: true }, ...extra });
+function friendsFixture(profile = privacyProfile(), update = async () => profile) {
+  const calls = [];
+  const api = { athlete: { ageRequired: false }, friends: {
+    me: async () => profile,
+    update: (payload) => { calls.push(payload); return update(payload); },
+    list: async () => ({ friends: [{ athleteId: "b", handle: "sam#1" }], incoming: [{ athleteId: "c", handle: "jo#2" }] }),
+    view: async () => ({ week: { total: 10, rows: [] } }),
+    feed: async () => ({ items: [{ athleteId: "b", id: "w1", minutes: 10, points: 1 }] }),
+    news: async () => NEWS, referrals: async () => ({ freeMonths: 1 }),
+  } };
+  return { c: createFriendsController({ api }), api, calls };
+}
+function privacyParts(c) {
+  return friendsTab({ kit: { add: (p) => p }, host: { refresh: () => {} } }, c, { onBack: () => {}, onInvite: () => {}, onReport: () => {} });
+}
+function drawn(parts) {
+  const text = [], strokes = [];
+  const noop = () => {};
+  const g = { fillText: (s) => text.push(s), strokeRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: () => strokes.push(true), fill: noop, save: noop, restore: noop, measureText: (s) => ({ width: s.length }) };
+  for (const p of parts) p.draw?.(g, p.w);
+  return { text, strokes };
 }
 
 const NEWS = { lines: [{ kind: "group_week", minutes: 412 }, { kind: "friend_beat_your_best", handle: "sam#4821", title: "Winter Nights", when: "today" }, { kind: "friend_streak", handle: "ana#0042", days: 20, when: "today" }, { kind: "you_beat_friend_best", handle: "jo#1111", title: "X", when: "this week" }] };
@@ -78,6 +108,175 @@ test("privacy: teen locks shown as 18+", () => {
   assert.equal(t.search.locked, true); assert.equal(t.search.lockLabel, "18+");
   assert.equal(t.switches.find((s) => s.id === "score")?.locked, true);
   assert.equal(privacyView({ ageBand: "adult", share: {} }).search.locked, false);
+});
+
+test("Friends Privacy is a real section with adult initial values and immediate kit actions, not Save", async () => {
+  assert.ok(SECTIONS.some(([id, label]) => id === "privacy" && label === "Privacy"));
+  const { c } = friendsFixture();
+  await c.refresh(); c.section("privacy");
+  const view = c.privacy();
+  assert.equal(view.friendsOn, true);
+  assert.deepEqual(view.switches.map(({ id, on, locked }) => ({ id, on, locked })), SHARE_IDS.map((id) => ({ id, on: c.state.me.share[id], locked: false })));
+  assert.equal(view.search.on, false); assert.equal(view.search.locked, false);
+  const actions = [];
+  c.setFriendsOn = async (next) => { actions.push(["enabled", next]); };
+  c.setShare = async (id, next) => { actions.push([id, next]); };
+  let parts = privacyParts(c);
+  const names = ["friends-enabled", ...SHARE_IDS.map((id) => "share-" + id), "share-search"];
+  for (const name of names) {
+    const part = parts.find((p) => p.name === name);
+    assert.ok(part, name); assert.equal(Boolean(part.disabled), false, name);
+    assert.equal(typeof part.onSelect, "function", name);
+    await part.onSelect();
+  }
+  assert.deepEqual(actions, [["enabled", false], ...SHARE_IDS.map((id) => [id, !c.state.me.share[id]]), ["search", true]]);
+  assert.ok(!parts.some((p) => /save/i.test(p.name || p.label || "")), "each control saves immediately");
+  for (const name of names) {
+    const on = name === "friends-enabled" ? true : name === "share-search" ? false : c.state.me.share[name.slice(6)];
+    const current = drawn([parts.find((p) => p.name === name)]);
+    assert.equal(current.strokes.length > 0, on, `${name} draws its checked state`);
+  }
+  c.state.me = privacyProfile({ enabled: false, searchable: true, share: Object.fromEntries(SHARE_IDS.map((id) => [id, false])) });
+  parts = privacyParts(c);
+  assert.equal(c.privacy().friendsOn, false); assert.equal(c.privacy().search.on, true);
+  assert.equal(drawn([parts.find((p) => p.name === "friends-enabled")]).strokes.length, 0);
+  assert.ok(drawn([parts.find((p) => p.name === "share-search")]).strokes.length > 0);
+  await parts.find((p) => p.name === "friends-enabled").onSelect();
+  await parts.find((p) => p.name === "share-search").onSelect();
+  assert.deepEqual(actions.slice(-2), [["enabled", true], ["search", false]]);
+});
+
+test("privacy updates send only the immediate field, stay nonoptimistic, and use the returned profile", async () => {
+  for (const id of ["enabled", ...SHARE_IDS, "search"]) {
+    let finish;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const original = privacyProfile();
+    const { c, calls } = friendsFixture(original, () => pending);
+    await c.refresh(); c.section("privacy");
+    assert.equal(c.state.privacySaving, false);
+    c.state.note = "Old error";
+    const next = id === "enabled" ? false : id === "search" ? true : !original.share[id];
+    const work = id === "enabled" ? c.setFriendsOn(next) : c.setShare(id, next);
+    assert.deepEqual(calls, [id === "enabled" ? { enabled: next } : id === "search" ? { searchable: next } : { share: { [id]: next } }]);
+    assert.equal(c.state.privacySaving, true);
+    assert.strictEqual(c.state.me, original, "no optimistic profile replacement");
+    assert.deepEqual(c.privacy(), privacyView(original), "checkbox values stay unchanged before completion");
+    for (const part of privacyParts(c).filter((p) => p.name === "friends-enabled" || p.name?.startsWith("share-"))) {
+      assert.equal(part.disabled, true, part.name);
+      await part.onSelect?.();
+    }
+    await c.setShare("week", false); await c.setFriendsOn(true);
+    assert.equal(calls.length, 1, "pending blocks overlapping mutations at controller boundary");
+    const returned = privacyProfile({ enabled: false, searchable: false, share: { workouts: false, streak: true, week: false, bests: true, score: false } });
+    finish(returned); await work;
+    assert.strictEqual(c.state.me, returned, "saved profile, not an optimistic local merge, is authoritative");
+    assert.equal(c.state.privacySaving, false); assert.equal(c.state.note, "");
+  }
+});
+
+test("Friends off and back on persist immediately without discarding category choices or stale Home state", async () => {
+  let profile = privacyProfile();
+  const originalShare = { ...profile.share };
+  const { c, api, calls } = friendsFixture(profile, async (payload) => { profile = { ...profile, ...payload }; return profile; });
+  api.friends.me = async () => profile;
+  await c.refresh();
+  await c.setFriendsOn(false);
+  assert.deepEqual(calls, [{ enabled: false }]);
+  assert.equal(c.privacy().friendsOn, false); assert.deepEqual(c.state.me.share, originalShare);
+  assert.equal(c.homeCard().state, "off");
+  await c.setFriendsOn(true);
+  assert.deepEqual(calls, [{ enabled: false }, { enabled: true }]);
+  assert.equal(c.privacy().friendsOn, true); assert.deepEqual(c.state.me.share, originalShare);
+  assert.notEqual(c.homeCard().state, "off");
+});
+
+test("privacy failure preserves old profile and offers a note; successful retry clears it", async () => {
+  for (const id of ["enabled", "workouts", "search"]) {
+    let fail = true;
+    const original = privacyProfile(), returned = privacyProfile({ searchable: true });
+    const { c, calls } = friendsFixture(original, async () => { if (fail) throw new Error("network unavailable"); return returned; });
+    await c.refresh();
+    const change = () => id === "enabled" ? c.setFriendsOn(false) : c.setShare(id, true);
+    await change();
+    assert.strictEqual(c.state.me, original); assert.deepEqual(c.privacy(), privacyView(original));
+    assert.equal(c.state.privacySaving, false);
+    assert.match(c.state.note, /Could not change/); assert.match(c.state.note, /network unavailable/);
+    fail = false; await change();
+    assert.equal(calls.length, 2); assert.strictEqual(c.state.me, returned);
+    assert.equal(c.state.note, ""); assert.equal(c.state.privacySaving, false);
+  }
+});
+
+test("teen score and search are disabled and refused by controller while other categories work", async () => {
+  let profile = privacyProfile({ ageBand: "teen", searchable: false, share: { workouts: true, streak: false, week: true, bests: false, score: false } });
+  const { c, calls } = friendsFixture(profile, async (payload) => { profile = { ...profile, share: { ...profile.share, ...payload.share } }; return profile; });
+  await c.refresh(); c.section("privacy");
+  let parts = privacyParts(c);
+  for (const id of ["score", "search"]) {
+    const part = parts.find((p) => p.name === "share-" + id);
+    assert.equal(part.disabled, true);
+    await part.onSelect?.();
+    await c.setShare(id, true);
+  }
+  assert.equal(calls.length, 0, "teen cannot bypass disabled kit targets");
+  assert.equal(c.state.me.searchable, false); assert.equal(c.state.me.share.score, false);
+  for (const id of SHARE_IDS.filter((id) => id !== "score")) {
+    assert.equal(Boolean(parts.find((p) => p.name === "share-" + id).disabled), false);
+    const before = { ...c.state.me.share };
+    await c.setShare(id, !before[id]);
+    assert.deepEqual(calls.at(-1), { share: { [id]: !before[id] } });
+    assert.deepEqual(c.state.me.share, { ...before, [id]: !before[id] });
+  }
+  parts = privacyParts(c);
+  assert.ok(drawn(parts).text.some((s) => s.includes("18+")), "teen locks are explained");
+});
+
+test("privacy load failure has a real refresh retry and clears the error after success", async () => {
+  const { c, api } = friendsFixture();
+  api.friends.me = async () => { throw new Error("offline"); };
+  await c.refresh(); c.section("privacy");
+  assert.equal(c.state.me, null); assert.match(c.state.note, /Could not load Friends/);
+  const parts = privacyParts(c);
+  assert.ok(!parts.some((p) => p.name === "friends-enabled" || p.name?.startsWith("share-")), "no false default controls while profile unavailable");
+  const retry = parts.find((p) => p.name === "friends-privacy-retry");
+  assert.equal(typeof retry?.onSelect, "function");
+  api.friends.me = async () => privacyProfile();
+  await retry.onSelect();
+  assert.equal(c.state.me.enabled, true); assert.equal(c.state.note, "");
+  assert.ok(privacyParts(c).some((p) => p.name === "friends-enabled"));
+});
+
+test("refresh while Friends is off clears stale social data, changes Home, and hides social controls", async () => {
+  const { c, api } = friendsFixture();
+  await c.refresh();
+  assert.equal(c.homeCard().state, "some");
+  const staleSocial = Object.fromEntries(["list", "view", "feed", "news", "referrals"].map((id) => [id, c.state[id]]));
+  const off = privacyProfile({ enabled: false });
+  let socialLoads = 0;
+  api.friends.me = async () => off;
+  for (const id of ["list", "view", "feed", "news", "referrals"]) api.friends[id] = async () => { socialLoads++; throw new Error("must not load while off"); };
+  c.state.invite = { url: "old invite" };
+  await c.refresh();
+  assert.equal(socialLoads, 0);
+  for (const id of ["list", "view", "feed", "news", "referrals", "invite"]) assert.equal(c.state[id], null, id);
+  assert.deepEqual(c.friends(), []); assert.deepEqual(c.requests(), []); assert.deepEqual(c.feed(), []); assert.equal(c.week(), null);
+  assert.equal(c.homeCard().state, "off"); assert.equal(c.homeCard().action, "privacy");
+  assert.ok(!c.homeCard().lines.some((s) => s.includes("sam")));
+  // Even if stale responses are still around, the off UI must gate every social section.
+  Object.assign(c.state, staleSocial);
+  for (const [section] of SECTIONS.filter(([id]) => id !== "privacy")) {
+    c.section(section);
+    const parts = privacyParts(c);
+    assert.ok(drawn(parts).text.some((s) => /Friends is off/i.test(s)), section);
+    const open = parts.find((p) => p.name === "friends-open-privacy");
+    assert.equal(typeof open?.onSelect, "function", section);
+    assert.ok(!parts.some((p) => /^(kp-|req-|react-|friend-|feed-|friends-(invite|new-code|send|search|accept|decline|remove|block|report|react))/.test(p.name || "")), section);
+    await open.onSelect(); assert.equal(c.state.section, "privacy");
+  }
+  api.friends.me = async () => privacyProfile();
+  api.friends.list = async () => ({ friends: [] });
+  await c.refresh();
+  assert.equal(c.homeCard().state, "none"); assert.equal(c.homeCard().action, "invite");
 });
 
 test("SMS consent is explicit, phone and browser time zone are required", () => {
