@@ -9,6 +9,7 @@
 - Control the menu with mouse, touch, your webcam (raise your wrists) or a VR headset.
 - In VR, you go from the menu into a song and back without leaving VR.
 - Smoother VR play: fewer hitches when notes appear.
+- Difficulty now adapts to you automatically.
 
 ## Known issues
 
