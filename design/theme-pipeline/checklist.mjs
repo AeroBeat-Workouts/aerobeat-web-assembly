@@ -475,7 +475,7 @@ const lines = [
     `validator: floor "${manifest.floor?.elementId}" (${manifest.floor?.shape}, radius ${manifest.floor?.radius} m, top ${manifest.floor?.topHeight} m) is geometry, never rotates, track joins at north (${manifest.floor?.trackJoin?.width} m wide). Reviewer: VR screenshot looking down the track at the floor join (theme tools/floor-shots.mjs).`)],
   [22, 'No preview image, or preview not representative (wrong theme, menu missing)', fromValidator('preview',
     `validator: preview ${manifest.preview?.url} (${manifest.preview?.width}x${manifest.preview?.height}, ${manifest.preview?.bytes} bytes) within limits and listed in assets as core with the same bytes and hash. Line 25 compares it with real captures of the theme.`)],
-  [23, 'Text floats free (not on a panel, mat or pill)', textLine(23)],
+  [23, 'Text or an icon floats free (not on the theme\'s own backing inside its element: a panel, mat or pill)', textLine(23)],
   [24, 'Text overflows or is clipped (long titles and song names included)', textLine(24)],
   [25, 'Preview image shows UI (menu targets, content, wrist marker or Exit VR)', textLine(25)],
 ];

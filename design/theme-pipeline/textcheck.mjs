@@ -465,10 +465,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const total = fx.map(([k, f]) => `${f.texts} texts (${k} content)`).join(', ');
     const panelNote = panelTheme ? ` ${glass.length} distinct texts lie on clear canvas pixels over the theme's shader panel (worldUi.textBacking "panel"); on screen, every text box in every state is checked against its panel's outline.` : '';
     const bad = [...floating.map((x) => `"${x.text}" ${x.backing} [${x.fixture}; ${at(x)}]`), ...offPanel.map((x) => `"${x.text}" ${x.problem} [${x.fixture}; ${at(x)}]`)];
-    result.line23 = bad.length ? { status: 'fail', note: `${bad.length} texts float free: ${list(bad, (x) => x)}. Checked ${total}.${panelNote}`, evidence: shotsOf() }
+    const iconNote = ' Icons are not measured here: the reviewer checks in the state screenshots that every icon sits on the theme\'s own backing inside its element.';
+    result.line23 = bad.length ? { status: 'fail', note: `${bad.length} texts float free: ${list(bad, (x) => x)}. Checked ${total}.${panelNote}${iconNote}`, evidence: shotsOf() }
       : noOutlines && glass.length ? { status: 'manual',
-        note: `No text sits on cover art or off its canvas, but the theme's probe gives no panel outline (edges()), so text on its shader panel cannot be checked: the reviewer checks it in the state screenshots. Checked ${total}.`, evidence: shotsOf() }
-        : { status: 'pass', note: `Every text sits on a theme background: a fill on its canvas (>= 98% of its box opaque fill before it is drawn)${panelTheme ? ' or its panel (box inside the panel outline in every state)' : ''}. Checked ${total}.${panelNote}`, evidence: shotsOf() };
+        note: `No text sits on cover art or off its canvas, but the theme's probe gives no panel outline (edges()), so text on its shader panel cannot be checked: the reviewer checks it in the state screenshots. Checked ${total}.${iconNote}`, evidence: shotsOf() }
+        : { status: 'pass', note: `Every text sits on a theme background: a fill on its canvas (>= 98% of its box opaque fill before it is drawn)${panelTheme ? ' or its panel (box inside the panel outline in every state)' : ''}. Checked ${total}.${panelNote}${iconNote}`, evidence: shotsOf() };
     // the demo content is real content (kit.js's E2E runs on its own): any cut label is clipping there. The
     // long-content fixtures must be cut; with them only a cut without an ellipsis is clipping (cuts are listed).
     // the demo content is real content (kit.js's E2E runs on its own): any cut label is clipping there. The
@@ -489,7 +490,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const hFail = !helper ? [] : !hr ? ['padding helper did not run'] : !hr.ok ? [`padding helper (tools/padding.mjs): ${hr.error}`]
       : !(hr.padding >= PADDING_PX) ? [`padding helper inset ${hr.padding} design px is under the ${PADDING_PX} px minimum`] : [];
     const hGap = !helper ? 'the theme has no padding helper (tools/padding.mjs: TWO_ROW, checkPadding), so common two-row content and the art inset are not checked' : '';
-    const hNote = helper && hr?.ok ? ` Padding helper: ${hr.cases} cases on the real canvas (all demo content, ${helper.twoRow.length} two-row cases, extremes) inside a ${hr.padding} design px inset, no common or demo copy cut, no overlapping text; two-row coverage per panel kind: ${Object.entries(hc.perKind).map(([k, v]) => `${k} ${v.length}`).join(', ')}.` : '';
+    const twoAsserted = hr?.ok && Array.isArray(hr.results) ? hr.results.filter((r) => helper.twoRow.includes(r.name) || /two-row/.test(r.name)).length : null;
+    const hNote = helper && hr?.ok ? ` Padding helper (tools/padding.mjs, the theme's own art functions on the real canvas): ${hr.cases} cases passed (all demo content, ${twoAsserted ?? helper.twoRow.length} asserted two-row cases from ${helper.twoRow.length} TWO_ROW variants, extremes) inside the art's ${hr.padding} design px inset, no common or demo copy cut, no overlapping text; two-row variants per panel kind: ${Object.entries(hc.perKind).map(([k, v]) => `${k} ${v.length}`).join(', ')}. This is the art's own inset on its canvas; the ${PADDING_PX} px check above is the separate on-screen clearance from the panel outline in the scene.` : '';
     const problems24 = [
       ...clipped.map((x) => `"${x.text}" ${x.problems.join(', ')} [${x.fixture}; ${at(x)}]`),
       ...padFail.map((x) => `"${x.text}" ${x.problem} [${x.fixture}; ${at(x)}]`),
