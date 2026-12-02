@@ -2,6 +2,14 @@
 
 Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
 
+## Latest checkpoint — 2026-12-02 15:58 ET
+
+- No active workers at this checkpoint. Webcam journey and dev overlay are on main; current open conditions are Derrick's HUD visual review and explicit clearance of the 0.1.2 freeze before the fixed-difficulty amendment. Do not reactivate completed workers just because their registry state says ready.
+- HUD final menu-aligned revision is `fc125b9`, superseding `9ffa5c6`. Folder-only publication completed. Public worker QA matched index/chunks to that exact build and passed 58 desktop, phone portrait/landscape and IWER VR checks across both themes; no load/page/console errors or text overflow. Evidence: `/home/derrick/.dsh/projects/aerobeat/.hud-public-qa/run.log`, `public-flow.mjs`, and 14 real public captures in its `shots/`. These are SwiftShader/IWER results, not physical-headset results. Calibration and recentring remain explicitly unwired demo notes.
+- Native acceptance tracker belongs to Lead `session-dda2cd23-21bd-417f-9011-c0a31f515d82`, scope HUD proposal r3 only, build `fc125b9`: keys `hud-r3-public-flows` and `hud-r3-visual-approval`. Query it for live state; no duplicate percentage here. Candidate visuals need Derrick's approval before becoming production design truth.
+- Public integration auth hookup proof belongs to integration Lead: latest reported `963ad1d` free/paid real `/me` enables devMode and clearing token disables it. Panel implementation/renderer equality to built-local source `832ecf6` was checked by that Lead. Local panel 25/25 is not public VR panel proof. Our redundant Pico auth runner was stopped; its AWS setup defect was `file:///dev/stdin` on an execFileSync socket (ENXIO), not permissions. Do not reuse its defective auth call or rerun successful owner auth proof.
+- Release Lead owns upcoming public webcam/panel gates. No new production edits or release-branch changes from this checkpoint. Existing unrelated full-suite failures must be repaired by owners, never waived by these focused passes.
+
 ## Approved follow-on: premium fixed difficulty — 0.1.3
 
 Coordinator approval relayed by backend Lead 2026-12-02 15:28 ET. **Planning only until the 0.1.2 freeze is explicitly cleared. Do not change its freeze branch.** This amendment supersedes the original no-difficulty-choice rule only for premium playlist Options. Guests/free athletes remain Automatic; no in-play difficulty selector is introduced.
