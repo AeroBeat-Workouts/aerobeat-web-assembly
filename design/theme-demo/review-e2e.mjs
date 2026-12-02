@@ -23,7 +23,7 @@
 // Rendering: Chromium with --use-angle=vulkan (on a machine without a GPU this is Mesa llvmpipe).
 // The fake webcam file is built on first use with ffmpeg into design/theme-demo/.e2e-cache/
 // (git-ignored). IWER comes from the frutiger-aqua theme repo's node_modules.
-import pw from '/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js';
+import pw from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
