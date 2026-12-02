@@ -32,6 +32,8 @@
 //                                                    swapped-daily line (shot dmca-daily-swapped-vr), then ray +
 //                                                    trigger Library -> Archive -> removed card (dmca-removed-card-vr)
 // AEROBEAT_E2E_PORT=<port> serves on another port (fixture mode only: the live API's CORS allows 5173).
+// --url <page>  the published page (e.g. https://www.aerobeat-workouts.com/review/integration/) instead of the
+//               local server; no build needed. Works with every mode above (fixtures answer CORS for its origin).
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -110,23 +112,36 @@ async function compareImages(browser, actual, golden, masks) {
   } finally { await context.close(); }
 }
 
-// ---------- static server: dist-integration under /review/integration/ (localhost:5173: the API's CORS origin) ----------
-const root = path.join(repo, "dist-integration");
-if (!existsSync(path.join(root, "integration.html"))) { console.log("FAIL setup :: build first: npx vite build --config vite.integration.config.js"); process.exit(1); }
-const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url ?? "/", "http://local");
-  const rel = decodeURIComponent(pathname.replace(/^\/review\/integration\//u, ""));
-  const file = path.normalize(path.join(root, rel === "" ? "integration.html" : rel));
-  if (!pathname.startsWith("/review/integration/") || !file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
-  try { const body = await readFile(file); res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "content-security-policy": CSP, "cache-control": "no-cache" }); res.end(body); }
-  catch { res.writeHead(404); res.end(); }
-});
-const port = Number(process.env.AEROBEAT_E2E_PORT ?? 5173);
-for (let attempt = 0; ; attempt++) {
-  try { await new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, "localhost", () => { server.off("error", reject); resolve(undefined); }); }); break; }
-  catch (error) { if (/** @type {{code?: string}} */ (error).code !== "EADDRINUSE" || attempt >= 24) throw error; console.log(`port ${port} busy; waiting 5 s`); await new Promise((r) => setTimeout(r, 5000)); }
+// ---------- the page: a published URL (--url), else a local static server for dist-integration ----------
+// Local: dist-integration under /review/integration/ on localhost:5173 (the live API's CORS origin) with the public CSP.
+const urlFlag = flag("url");
+if (urlFlag === true) { console.log("FAIL setup :: --url needs a page URL, e.g. https://www.aerobeat-workouts.com/review/integration/"); process.exit(1); }
+/** @type {http.Server | null} */
+let server = null;
+/** @type {string} */
+let base;
+if (typeof urlFlag === "string") base = new URL(urlFlag).href;
+else {
+  const root = path.join(repo, "dist-integration");
+  if (!existsSync(path.join(root, "integration.html"))) { console.log("FAIL setup :: build first: npx vite build --config vite.integration.config.js (or --url <published page>)"); process.exit(1); }
+  const local = http.createServer(async (req, res) => {
+    const { pathname } = new URL(req.url ?? "/", "http://local");
+    const rel = decodeURIComponent(pathname.replace(/^\/review\/integration\//u, ""));
+    const file = path.normalize(path.join(root, rel === "" ? "integration.html" : rel));
+    if (!pathname.startsWith("/review/integration/") || !file.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+    try { const body = await readFile(file); res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "content-security-policy": CSP, "cache-control": "no-cache" }); res.end(body); }
+    catch { res.writeHead(404); res.end(); }
+  });
+  const port = Number(process.env.AEROBEAT_E2E_PORT ?? 5173);
+  for (let attempt = 0; ; attempt++) {
+    try { await new Promise((resolve, reject) => { local.once("error", reject); local.listen(port, "localhost", () => { local.off("error", reject); resolve(undefined); }); }); break; }
+    catch (error) { if (/** @type {{code?: string}} */ (error).code !== "EADDRINUSE" || attempt >= 24) throw error; console.log(`port ${port} busy; waiting 5 s`); await new Promise((r) => setTimeout(r, 5000)); }
+  }
+  server = local;
+  base = `http://localhost:${port}/review/integration/`;
 }
-const base = `http://localhost:${port}/review/integration/`;
+/** The page's origin: fixture answers allow it (CORS); a live API must allow it itself. */
+const pageOrigin = new URL(base).origin;
 const browser = await chromium.launch({ headless: flag("headed") !== true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 
 // ---------- fixture API (every api.aerobeat-workouts.com call; unknown paths 404) ----------
@@ -145,7 +160,7 @@ const FIXTURES = {
   "POST /v1/activity": { id: "intercepted" },
   "GET /v1/rating": { ratings: {} }
 };
-const cors = { "access-control-allow-origin": `http://localhost:${port}`, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "content-type": "application/json" };
+const cors = { "access-control-allow-origin": pageOrigin, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "content-type": "application/json" };
 
 /** A fresh context and page: API calls recorded; in fixture mode answered from FIXTURES. */
 const iwerPath = process.env.AEROBEAT_IWER ?? path.join(repo, "../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js");
@@ -381,9 +396,9 @@ try {
     if (changed) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   }
   await browser.close();
-  server.close();
+  server?.close();
 }
 const failed = results.filter((r) => r.pass === false);
 const ok = failed.length === 0 && results.some((r) => r.pass);
-console.log(`ORACLE integration-dmca ${ok ? "PASS" : "FAIL"} (${results.filter((r) => r.pass).length} pass, ${failed.length} fail, ${results.filter((r) => r.pass === null).length} skip; api ${REAL ? "real" : "fixtures"}; build ${buildInfo?.["@aerobeat/web-assembly"] ?? "?"}; shots .tmp/integration-e2e/${runLabel}${failed.length ? `; failed: ${failed.map((r) => r.name).join(", ")}` : ""})`);
+console.log(`ORACLE integration-dmca ${ok ? "PASS" : "FAIL"} (${results.filter((r) => r.pass).length} pass, ${failed.length} fail, ${results.filter((r) => r.pass === null).length} skip; api ${REAL ? "real" : "fixtures"}; page ${base}; build ${buildInfo?.["@aerobeat/web-assembly"] ?? "?"}; shots .tmp/integration-e2e/${runLabel}${failed.length ? `; failed: ${failed.map((r) => r.name).join(", ")}` : ""})`);
 process.exit(ok ? 0 : 1);
