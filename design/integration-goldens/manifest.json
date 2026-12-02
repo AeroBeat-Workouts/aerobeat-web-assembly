@@ -509,16 +509,16 @@
     {
       "state": "sms-consent-unchecked",
       "viewport": "1280x720",
-      "build": "6c489e4+",
+      "build": "f03e5b6",
       "sources": {
-        "@aerobeat/web-assembly": "6c489e4+",
+        "@aerobeat/web-assembly": "f03e5b6",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
         "@aerobeat/web-audio": "c74fcb0",
         "@aerobeat/web-content": "471902d",
         "@aerobeat/web-content-authoring": "d500752",
-        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-contracts": "8eaa01e",
         "@aerobeat/web-cv": "c76057d",
         "@aerobeat/web-gameplay": "10b294c",
         "@aerobeat/web-hash": "60de87b",
@@ -537,21 +537,28 @@
       "threshold": 40,
       "masks": [],
       "what": "SMS opt-in: consent text, initially unchecked checkbox, empty phone and disabled Send",
-      "source": "local-20261202-200854"
+      "source": "local-20261202-204758",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "6c489e4+",
+          "change": "Approved Terms and Privacy Policy links directly below unchanged SMS consent; own actual popup proof"
+        }
+      ]
     },
     {
       "state": "sms-consent-checked",
       "viewport": "1280x720",
-      "build": "6c489e4+",
+      "build": "f03e5b6",
       "sources": {
-        "@aerobeat/web-assembly": "6c489e4+",
+        "@aerobeat/web-assembly": "f03e5b6",
         "@aerobeat/theme-frutiger-aero": "9b5f2a1",
         "@aerobeat/theme-frutiger-aqua": "39234ac",
         "@aerobeat/web-api": "3789129",
         "@aerobeat/web-audio": "c74fcb0",
         "@aerobeat/web-content": "471902d",
         "@aerobeat/web-content-authoring": "d500752",
-        "@aerobeat/web-contracts": "93da740",
+        "@aerobeat/web-contracts": "8eaa01e",
         "@aerobeat/web-cv": "c76057d",
         "@aerobeat/web-gameplay": "10b294c",
         "@aerobeat/web-hash": "60de87b",
@@ -570,7 +577,14 @@
       "threshold": 40,
       "masks": [],
       "what": "SMS opt-in: entered test phone, explicit checked consent and browser time zone, Send enabled before start",
-      "source": "local-20261202-200854"
+      "source": "local-20261202-204758",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "6c489e4+",
+          "change": "Approved Terms and Privacy Policy links directly below unchanged SMS consent; own actual popup proof"
+        }
+      ]
     },
     {
       "state": "sms-consent-code",
