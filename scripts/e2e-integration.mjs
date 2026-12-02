@@ -480,6 +480,7 @@ async function settingsTheme(J) {
   must(`${J.j} 6 paid: picking frutiger-aero reloads the menu in frutiger-aero, back on Settings, saved as aerobeat.athleteThemeId`, switched && s1.theme === 'frutiger-aero' && s1.current === 'frutiger-aero' && s1.stored === 'frutiger-aero' && s1.canvases === 1 && s1.cam === 1 && s1.vr <= 1, JSON.stringify(s1));
   await press(J, 'back');
   must(`${J.j} 6a Back returns home (frutiger-aero, live playlists)`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  must(`${J.j} 6a.1 Friends Home target returns on the replacement theme`, await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 20000));
   await settle(J, 1500);
   await shot(J, 'home-frutiger-aero');
   await J.page.reload({ waitUntil: 'load' });
@@ -503,6 +504,10 @@ async function settingsTheme(J) {
   const back = await until(J.page, () => { const m = (/** @type {any} */ (window)).__integration.menu; return Boolean(m && !m.destroyed && m.theme.id === 'frutiger-aqua' && !m.moving); }, null, 60000);
   const s3 = await J.ev(() => ({ theme: (/** @type {any} */ (window)).__integration.menu.theme.id, stored: localStorage.getItem('aerobeat.athleteThemeId') }));
   must(`${J.j} 8 paid: switching back to frutiger-aqua works and is saved`, back && s3.theme === 'frutiger-aqua' && s3.stored === 'frutiger-aqua', JSON.stringify(s3));
+  await waitScreen(J, 'settings');
+  await press(J, 'back');
+  must(`${J.j} 8a Back returns Home after the second theme replacement`, await waitScreen(J, 'home'), JSON.stringify(await screenOf(J)));
+  must(`${J.j} 8b Friends Home target returns after the second replacement`, await until(J.page, () => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith('home-friends#')), null, 20000));
   noErrors(J, '9');
 }
 
