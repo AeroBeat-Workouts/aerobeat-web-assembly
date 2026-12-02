@@ -347,8 +347,8 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 473180,
-      "totalBytes": 473180,
+      "coreBytes": 476099,
+      "totalBytes": 476099,
       "gpuTextureBytes": 81787224,
       "triangles": 14130,
       "drawCalls": 41,
@@ -365,20 +365,20 @@
     },
     {
       "url": "src/index.js",
-      "bytes": 42110,
-      "sha256": "868ff9346fc69e71c6eaba89d5de76c89cbc92d16e431fa453a08059aef317af",
+      "bytes": 42777,
+      "sha256": "19b8ac606daceb8e8c7796bf6c298cb61d1fe7551e186958295541c41ddbe318",
       "tier": "core"
     },
     {
       "url": "src/shaders.js",
-      "bytes": 28500,
-      "sha256": "82038fc61e519ab847baf18de231fba35b50f9e92eddcfb93f0bfaa4f1136329",
+      "bytes": 28861,
+      "sha256": "c68063f572b780f973c1676a080c4ad339377fe77d2c0e536b45fdef8e315921",
       "tier": "core"
     },
     {
       "url": "src/art.js",
-      "bytes": 12744,
-      "sha256": "324768820b9fd0ff4514b502010fb088c96f825df667d5bdda0a9624de1fbd55",
+      "bytes": 14635,
+      "sha256": "635cb7866dd6cbe0ce85db5202d0be672798799d45af981c5177ccbde5d58259",
       "tier": "core"
     },
     {

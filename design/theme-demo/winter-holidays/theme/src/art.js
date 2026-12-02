@@ -17,6 +17,9 @@ export const PANEL = {
   song: { w: 360, h: 200 },          // song items and text-only items (label)
   action: { w: 380, h: 184 },        // Library, More, Back bars and the Play gel (>= 170 px tall: the hit-size rule)
 };
+// Content stays at least 32 design px inside every panel (including covers, icon discs and pills).
+// Shadows may soften into this gutter; the panel geometry and 1.5x canvas scale do not change.
+export const PANEL_PADDING = 32;
 const INK_ON_WHITE = C.navy;         // chip and icon ink on white (15:1 on white)
 const SHADOW = 'rgba(2,10,40,0.45)'; // a faint navy text shadow; the probe ignores it
 
@@ -120,13 +123,31 @@ function cover(g, imgs, x, y, s, r) {
   g.restore();
   rr(g, x + 0.75, y + 0.75, s - 1.5, s - 1.5, r); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.5; g.stroke();
 }
-/** A white pill with navy ink text, or the warm-gold cue pill. */
-function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
-  const { g } = p, w = p.measure(s, size, 700) + size * 1.2, h = Math.round(size * 1.7);
+/** Fit common copy by wrapping first, then reducing type only when needed; extremes end in an ellipsis. */
+function textBlock(p, s, maxW, rows, size, min = size, weight = 700) {
+  let lines;
+  do {
+    p.measure(s, size, weight); // keep the full source visible to the existing textcheck instrumentation
+    lines = p.wrap(s, maxW, rows, size, weight);
+    if (!lines.some((l) => l.endsWith('…')) || size <= min) break;
+    size--;
+  } while (true);
+  return { lines, size, step: size + 4, height: (lines.length - 1) * (size + 4) + size * 1.05 };
+}
+function drawBlock(p, b, x, top, options = {}) {
+  b.lines.forEach((l, i) => p.text(l, x, top + b.size * 0.8 + i * b.step, { size: b.size, ...options }));
+}
+
+/** A white pill with navy ink text, or the warm-gold cue pill, bounded by its text column. */
+function chip(p, s, x, y, { size = 18, align = 'left', gold = false, max = 9999 } = {}) {
+  const { g } = p;
+  while (size > 18 && p.measure(s, size, 700) + size * 1.2 > max) size--;
+  font(g, size, 700);
+  const t = fit(g, s, max - size * 1.2), w = p.measure(t, size, 700) + size * 1.2, h = Math.round(size * 1.7);
   const left = align === 'center' ? x - w / 2 : x;
   rr(g, left, y, w, h, h / 2);
   g.fillStyle = gold ? C.gold : '#FFFFFF'; g.fill();
-  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', shadow: false });
+  p.text(t, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', shadow: false });
   return w;
 }
 
@@ -164,33 +185,42 @@ function icon(g, kind, cx, cy, R, accent) {
 export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = null }) {
   const { w: W, h: H } = PANEL.info;
   return panelCanvas(W, H, (p) => {
-    const lineAt = (s, x, y, i, align) => (i === cue
-      ? chip(p, s, x, y - 26, { size: 22, align, gold: true })
-      : p.text(s, x, y, { size: 22, weight: 600, align, max: align === 'center' ? W - 64 : W - x - 30 }));
+    const pad = PANEL_PADDING, innerW = W - 2 * pad;
+    const lineAt = (s, x, y, i, align) => {
+      const max = align === 'center' ? innerW : W - x - pad;
+      if (i === cue) return chip(p, s, x, y - 26, { size: 22, align, gold: true, max });
+      const b = textBlock(p, s, max, 1, 22, 18, 600);
+      p.text(b.lines[0], x, y, { size: b.size, weight: 600, align, max });
+    };
     if (art && songs?.length) {
-      cover(p.g, art, 30, 30, 196, 24);
-      const tl = p.wrap(title, W - 280, 2, 40, 700);
-      tl.forEach((l, i) => p.text(l, 252, 72 + i * 44, { size: 40 }));
-      let y = 72 + tl.length * 44 - 2;
-      if (owner) { p.text('by ' + owner, 252, y, { size: 20, weight: 600, max: W - 280 }); y += 34; }
-      // the owner line is drawn once (a preview's info lines may repeat it)
-      lines.forEach((l, i) => { if (owner && l === 'by ' + owner) return; lineAt(l, 252, y, i, 'left'); y += 36; });
-      p.text('UP NEXT', 32, 268, { size: 17, weight: 700 });
+      cover(p.g, art, pad, pad, 192, 24);
+      const x = 248, max = W - x - pad;
+      const b = textBlock(p, title, max, 2, 40, 28);
+      drawBlock(p, b, x, 40);
+      let y = 40 + b.height + 30;
+      if (owner) {
+        const by = textBlock(p, 'by ' + owner, max, 1, 20, 18, 600);
+        p.text(by.lines[0], x, y, { size: by.size, weight: 600, max }); y += 34;
+      }
+      // The owner line is drawn once (a preview's info lines may repeat it).
+      lines.forEach((l, i) => { if (owner && l === 'by ' + owner) return; lineAt(l, x, y, i, 'left'); y += 36; });
+      p.text('UP NEXT', pad, 256, { size: 17, weight: 700 });
       songs.slice(0, 3).forEach((s, i) => {
-        const y0 = 282 + i * 56;
-        cover(p.g, s.art ?? null, 32, y0, 46, 10);
-        p.text(s.title, 92, y0 + 31, { size: 21, weight: 600, max: W - 124 });
+        const y0 = 272 + i * 54;
+        cover(p.g, s.art ?? null, pad, y0, 44, 10);
+        const song = textBlock(p, s.title, W - 92 - pad, 2, 21, 18, 600);
+        drawBlock(p, song, 92, y0 + (44 - song.height) / 2, { weight: 600 });
       });
     } else if (art) {
-      cover(p.g, art, W / 2 - 104, 30, 208, 26);
-      const tl = p.wrap(title, W - 64, 1, 42, 700);
-      p.text(tl[0], W / 2, 298, { size: 42, align: 'center', max: W - 64 });
-      lines.forEach((l, i) => lineAt(l, W / 2, 346 + i * 40, i, 'center'));
+      cover(p.g, art, W / 2 - 96, pad, 192, 26);
+      const b = textBlock(p, title, innerW, 2, 42, 32);
+      drawBlock(p, b, W / 2, 248, { align: 'center' });
+      lines.forEach((l, i) => lineAt(l, W / 2, 248 + b.height + 36 + i * 40, i, 'center'));
     } else {
-      const tl = p.wrap(title, W - 80, 2, 60, 700);
-      const y0 = 190 - (tl.length - 1) * 32;
-      tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 64, { size: 60, align: 'center' }));
-      lines.forEach((l, i) => lineAt(l, W / 2, y0 + (tl.length - 1) * 64 + 64 + i * 38, i, 'center'));
+      const b = textBlock(p, title, innerW, 2, 60, 40);
+      const top = 152 - (b.height - 63) / 2;
+      drawBlock(p, b, W / 2, top, { align: 'center' });
+      lines.forEach((l, i) => lineAt(l, W / 2, top + b.height + 42 + i * 38, i, 'center'));
     }
   });
 }
@@ -198,33 +228,39 @@ export function infoCanvas({ art, title, lines, cue = -1, owner = null, songs = 
 export function recCanvas({ art, title, songCount = null }) {
   const { w: W, h: H } = PANEL.recommendation;
   return panelCanvas(W, H, (p) => {
-    cover(p.g, art, 24, 22, 148, 20);
-    const tl = p.wrap(title, W - 28, 2, 26, 700);
-    const y0 = (songCount ? 204 : 218) - (tl.length - 1) * 14;
-    tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 28, { size: 26, align: 'center' }));
-    if (songCount) p.text(`${songCount} songs`, W / 2, 252, { size: 20, weight: 600, align: 'center' });
+    const pad = PANEL_PADDING, innerW = W - 2 * pad;
+    cover(p.g, art, pad, pad, innerW, 20);
+    const b = textBlock(p, title, innerW, 2, 24, 18);
+    const bottom = songCount !== null ? 222 : H - pad;
+    drawBlock(p, b, W / 2, bottom - b.height, { align: 'center' });
+    if (songCount !== null) p.text(`${songCount} songs`, W / 2, H - pad - 5, { size: 18, weight: 600, align: 'center', max: innerW });
   });
 }
 /** A song card (360 x 200): cover and title. */
 export function songCanvas({ art, title }) {
   const { w: W, h: H } = PANEL.song;
   return panelCanvas(W, H, (p) => {
-    cover(p.g, art ?? null, 24, 32, 136, 20);
-    // 27 px on up to two lines; a longer title steps down to 24 px (three lines at most)
-    let size = 27, tl = p.wrap(title, W - 206, 3, size, 700);
-    if (tl.length > 2) { size = 24; tl = p.wrap(title, W - 206, 3, size, 700); }
-    const lh = size + 5, y0 = H / 2 + size * 0.36 - (tl.length - 1) * lh / 2;
-    tl.forEach((l, i) => p.text(l, 182, y0 + i * lh, { size, max: W - 206 }));
+    const pad = PANEL_PADDING, x = 176, max = W - x - pad;
+    cover(p.g, art ?? null, pad, (H - 120) / 2, 120, 20);
+    // Two rows are the common case; three retain the real demo's longer song names.
+    let b = textBlock(p, title, max, 2, 27, 24);
+    if (b.lines.some((l) => l.endsWith('…'))) b = textBlock(p, title, max, 3, 24, 22);
+    drawBlock(p, b, x, (H - b.height) / 2, { max });
   });
 }
 /** A text-only item on a song card ("+17 / more songs", "Settings"). */
 export function labelCanvas({ title, sub = null }) {
   const { w: W, h: H } = PANEL.song;
   return panelCanvas(W, H, (p) => {
-    const tl = p.wrap(title, W - 60, 2, 40, 700);
-    const y0 = H / 2 + 14 - (tl.length - 1) * 22 - (sub ? 16 : 0);
-    tl.forEach((l, i) => p.text(l, W / 2, y0 + i * 44, { size: 40, align: 'center' }));
-    if (sub) p.text(sub, W / 2, y0 + (tl.length - 1) * 44 + 38, { size: 22, weight: 600, align: 'center' });
+    const max = W - 2 * PANEL_PADDING;
+    let b = textBlock(p, title, max, 2, 40, 30);
+    const sb = sub ? textBlock(p, sub, max, 2, 22, 18, 600) : null;
+    while (b.size > 30 && b.height + (sb ? 10 + sb.height : 0) > H - 2 * PANEL_PADDING) {
+      b = textBlock(p, title, max, 2, b.size - 1, 30);
+    }
+    const height = b.height + (sb ? 10 + sb.height : 0), top = (H - height) / 2;
+    drawBlock(p, b, W / 2, top, { align: 'center' });
+    if (sb) drawBlock(p, sb, W / 2, top + b.height + 10, { weight: 600, align: 'center' });
   });
 }
 /** A bar (380 x 184): icon disc, title and sub-line. Play is the warm-gold bar with navy type. */
@@ -232,12 +268,16 @@ export function actionCanvas({ id, title, sub }) {
   const { w: W, h: H } = PANEL.action;
   const play = id === 'play';
   return panelCanvas(W, H, (p) => {
-    icon(p.g, id, 84, H / 2, 50, play);
-    const x = 158;
-    p.text(title, x, H / 2 + 8, { size: play ? 52 : 46, max: W - x - 22, ...(play ? { color: C.navy, shadow: false } : {}) });
-    if (sub) {
-      let size = 22; while (size > 19 && p.measure(sub, size, 600) > W - x - 24) size--;
-      p.text(sub, x + 2, H / 2 + 44, { size, weight: 600, max: W - x - 24, ...(play ? { color: C.navy, shadow: false } : {}) });
+    const pad = PANEL_PADDING, x = 136, max = W - x - pad;
+    icon(p.g, id, pad + 41, H / 2, 40, play); // include the 1px outer ring stroke in the gutter
+    let b = textBlock(p, title, max, 2, play ? 52 : 46, 28);
+    const sb = sub ? textBlock(p, sub, max, 2, 22, 18, 600) : null;
+    while (b.size > 28 && b.height + (sb ? 8 + sb.height : 0) > H - 2 * pad) {
+      b = textBlock(p, title, max, 2, b.size - 1, 28);
     }
+    const height = b.height + (sb ? 8 + sb.height : 0), top = (H - height) / 2;
+    const ink = play ? { color: C.navy, shadow: false } : {};
+    drawBlock(p, b, x, top, { max, ...ink });
+    if (sb) drawBlock(p, sb, x, top + b.height + 8, { max, weight: 600, ...ink });
   });
 }

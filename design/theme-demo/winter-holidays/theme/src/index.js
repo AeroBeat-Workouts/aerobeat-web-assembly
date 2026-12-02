@@ -438,32 +438,41 @@ function buildFloor(ctx) {
   S.floor = { e, m, mi: ctx.addRender(e, floorMesh(ctx.mesh, { R: FLOOR.radius, rimW: FLOOR.rimW, rimH: FLOOR.rimH, gapDeg: FLOOR.gapDeg }), m, ORDER.floor) };
 }
 /**
- * Falling snow around the athlete: N flakes in a ring 0.6-11 m out and 0-8 m up, one merged mesh
- * (one draw call; 2 triangles a flake), animated entirely in the vertex shader. No flakes in the
- * wedge between the athlete and the menu (they would cross the text).
+ * Falling snow around the athlete, one merged mesh (one draw call; 2 triangles a flake), animated
+ * entirely in the vertex shader. Two sets of flakes crossfade, so the snowfall thins out with
+ * distance instead of ending at a visible edge (Bead aerobeat-web-assembly-umps):
+ * - near: N flakes 0.6-11 m out (denser close in), fading out over 7-11 m;
+ * - far: N_FAR flakes spread evenly 6-18 m out, fading in over 6-8.5 m and out over 10-18 m.
+ * Both are 0-8 m up. No flakes in the wedge between the athlete and the menu (they would cross the
+ * text). A far flake carries seed + 10; the shader splits it off.
  */
 function buildSnow(ctx) {
-  const N_FLAKES = ctx.software ? 500 : 900;
+  const N_FLAKES = ctx.software ? 500 : 900, N_FAR = ctx.software ? 390 : 700;
   const P = [], Nn = [], U = [], I = [];
-  reseed(23);
-  let n = 0;
-  while (n < N_FLAKES) {
-    const bearing = rnd() * 360, dist = 0.6 + Math.pow(rnd(), 0.7) * 10.4, y = rnd() * 8, seed = rnd();
-    const ab = Math.abs(((bearing + 180) % 360) - 180);
-    if (ab < 65 && dist < 2.4) continue;                 // keep the space in front of the menu clear
+  const flake = (bearing, dist, y, seed) => {
     const [x, , z] = dirAt(bearing);
     const i0 = P.length / 3;
     for (const [cx, cy, u, v] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
       P.push(x * dist, y, z * dist); Nn.push(cx, cy, seed); U.push(u, v);
     }
     I.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+  };
+  reseed(23);
+  let n = 0;
+  while (n < N_FLAKES) {
+    const bearing = rnd() * 360, dist = 0.6 + Math.pow(rnd(), 0.7) * 10.4, y = rnd() * 8, seed = rnd();
+    const ab = Math.abs(((bearing + 180) % 360) - 180);
+    if (ab < 65 && dist < 2.4) continue;                 // keep the space in front of the menu clear
+    flake(bearing, dist, y, seed);
     n++;
   }
+  // drawn after the near set, so the near flakes keep their positions
+  for (let k = 0; k < N_FAR; k++) flake(rnd() * 360, 6 + rnd() * 12, rnd() * 8, 10 + rnd());
   const m = material(ctx, 'snow', S.SH.FS_SNOW, { vs: S.SH.VS_SNOW });
   const e = ctx.entity('snowfall');
   const mi = ctx.addRender(e, ctx.mesh(P, Nn, U, I), m, ORDER.snow);
   mi.cull = false;
-  S.snow = { e, m, mi, count: N_FLAKES };
+  S.snow = { e, m, mi, count: N_FLAKES + N_FAR, near: N_FLAKES, far: N_FAR };
 }
 /** The draw verb's state (probes and tests): on, strokes so far, total groove depth (texel sum). */
 export const drawState = () => ({ on: Boolean(S.draw?.on), strokes: S.draw?.strokes ?? 0, ink: S.draw?.ink ?? 0, area: { ...DRAW } });

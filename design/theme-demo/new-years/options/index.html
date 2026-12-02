@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroBeat New Year's: three interaction options (proposal mock)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050b1c; font: 15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #f6ecd6; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #bar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 2; flex-wrap: wrap; justify-content: center; }
+  #bar button { font: 600 15px system-ui, sans-serif; color: #0e1b3d; background: #f6ecd6; border: 2px solid #c9a24a; border-radius: 22px; padding: 8px 16px; cursor: pointer; opacity: 0.82; }
+  #bar button.on { opacity: 1; background: #ffd36e; box-shadow: 0 0 14px rgba(255, 200, 90, 0.7); }
+  #bar button.small { font-weight: 400; font-size: 13px; padding: 6px 12px; }
+  #card { position: fixed; left: 14px; bottom: 14px; max-width: min(560px, calc(100vw - 28px)); z-index: 2; background: rgba(8, 16, 40, 0.78); border: 1px solid rgba(201, 162, 74, 0.7); border-radius: 14px; padding: 12px 16px; }
+  #card h1 { margin: 0 0 4px; font-size: 19px; color: #ffd36e; }
+  #card p { margin: 4px 0; }
+  #card .k { color: #ffd36e; font-weight: 600; }
+  #note { position: fixed; right: 14px; bottom: 14px; max-width: 330px; z-index: 2; font-size: 12px; color: rgba(246, 236, 214, 0.75); background: rgba(8, 16, 40, 0.6); border-radius: 10px; padding: 8px 10px; }
+  @media (max-width: 900px) { #note { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button data-o="a">A · Wish lanterns</button>
+  <button data-o="b">B · Sparkler writing</button>
+  <button data-o="c">C · Harbour fountains</button>
+  <button id="menuBtn" class="small">Menu areas: shown</button>
+</div>
+<div id="card"><h1 id="t"></h1><p id="try"></p><p id="trade"></p></div>
+<div id="note">Proposal mock, not product code: a 2D canvas drawn over the real New Year's panorama (NY6s6), framed like the menu's design view (north, 40° field of view). The menu itself is shown only as dashed outlines, and a click inside one does nothing, because menu targets always win. Every option keeps the sky-click fireworks. Derrick picks one; it is then rebuilt in the theme as a real effect (PlayCanvas, VR, Quest budget).</div>
+<script>
+'use strict';
+// ---- design frame (1600 x 1000, 40 deg vertical FOV, eye 1.6 m over the water) ----
+const DW = 1600, DH = 1000, F = 500 / Math.tan(20 * Math.PI / 180), EYE = 1.6;
+const HZ = 440;            // the far waterline in background.jpg (measured)
+const PARAPET = 836;       // top of the terrace parapet: no water below this row
+const rnd = (a, b) => a + (b - a) * Math.random();
+const sx = (x, d) => DW / 2 + F * x / d;                 // world (x, d) -> screen x
+const sy = (h, d) => HZ + F * (EYE - h) / d;             // world height h at distance d -> screen y
+const waterAt = (px, py) => {                            // screen -> point on the water (or null)
+  if (py < HZ + 8 || py > PARAPET - 2) return null;
+  const d = F * EYE / (py - HZ);
+  return { x: (px - DW / 2) * d / F, d };
+};
+
+// ---- the menu (dashed outlines only; targets win) ----
+const MENU = [
+  { c: [468, 430, 255], n: 'hero' }, { c: [928, 378, 102], n: 'rec' }, { c: [1195, 376, 102], n: 'rec' }, { c: [1463, 376, 106], n: 'rec' },
+  { r: [150, 760, 330, 240], n: 'Library' }, { r: [1250, 770, 260, 230], n: 'More' },
+];
+const inMenu = (x, y) => MENU.some((m) => m.c ? Math.hypot(x - m.c[0], y - m.c[1]) < m.c[2] : x > m.r[0] && x < m.r[0] + m.r[2] && y > m.r[1] && y < m.r[1] + m.r[3]);
+let showMenu = true;
+
+// ---- canvas ----
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let S = 1, OX = 0, OY = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth, H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  S = Math.max(W / DW, H / DH); OX = (W - DW * S) / 2; OY = (H - DH * S) / 2;
+}
+window.addEventListener('resize', resize); resize();
+const bg = new Image(); let bgReady = false; bg.onload = () => { bgReady = true; }; bg.src = 'background.jpg';
+
+// glow sprites (radial gradients), one per colour
+const glowCache = {};
+function glow(col) {
+  if (glowCache[col]) return glowCache[col];
+  const g = document.createElement('canvas'); g.width = g.height = 64;
+  const x = g.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, col); gr.addColorStop(0.25, col.replace(/[\d.]+\)$/, '0.45)')); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  return (glowCache[col] = g);
+}
+const blob = (x, y, r, col, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(glow(col), x - r, y - r, 2 * r, 2 * r); ctx.globalAlpha = 1; };
+const GOLD = ['rgba(255,214,120,1)', 'rgba(255,236,190,1)', 'rgba(255,190,80,1)', 'rgba(255,250,235,1)'];
+
+// ---- particles (design px; used by every option) ----
+const P = [];   // {x,y,vx,vy,g,drag,life,max,col,r,refl,streak,wy}
+function spark(o) { if (P.length < 900) P.push(Object.assign({ g: 60, drag: 1, r: 3, refl: false, streak: false, life: 1, col: GOLD[0] }, o, { max: o.life ?? 1 })); }
+function stepParticles(dt) {
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    p.life -= dt; if (p.life <= 0) { P.splice(i, 1); continue; }
+    const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vy += p.g * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.wy !== undefined && p.y > p.wy) { P.splice(i, 1); continue; }   // fell back into the water
+  }
+}
+function drawParticles(t) {
+  for (const p of P) {
+    const a = Math.min(1, p.life / p.max * 1.6), tw = 0.75 + 0.25 * Math.sin(t * 40 + p.x);
+    if (p.streak) {
+      ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1, p.r * 0.6);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    blob(p.x, p.y, p.r * 2.4, p.col, a * tw);
+    if (p.refl) {   // its reflection on the water, about its own waterline (or the horizon for sky bursts)
+      const w = p.wy ?? HZ, ry = w + (w - p.y) * (p.wy !== undefined ? 1 : 0.55);
+      if (ry > HZ + 2 && ry < PARAPET) blob(p.x + Math.sin(t * 9 + p.y) * 2, ry, p.r * 2.2, p.col, a * 0.28);
+    }
+  }
+}
+
+// ---- kept in every option: click open sky -> firework (as in the current theme) ----
+const rockets = [];
+function skyFirework(x, y) {
+  rockets.push({ x0: x + rnd(-40, 40), y0: HZ - 4, x, y, t: 0, dur: 0.75 });
+}
+function stepRockets(dt) {
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i]; r.t += dt;
+    if (r.t >= r.dur) {
+      rockets.splice(i, 1);
+      const n = 90, col = GOLD[(Math.random() * GOLD.length) | 0];
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + rnd(-0.05, 0.05), v = rnd(140, 250);
+        spark({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 55, drag: 1.3, life: rnd(1.3, 2.1), col: Math.random() < 0.7 ? col : GOLD[3], r: 2.6, refl: true });
+      }
+    }
+  }
+}
+function drawRockets() {
+  for (const r of rockets) {
+    const k = r.t / r.dur, e = 1 - (1 - k) * (1 - k), x = r.x0 + (r.x - r.x0) * e, y = r.y0 + (r.y - r.y0) * e;
+    blob(x, y, 7, GOLD[1], 0.9);
+    ctx.strokeStyle = 'rgba(255,220,150,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (r.x - r.x0) * 0.08, y + 40); ctx.stroke();
+  }
+}
+
+// ---- "menu target wins" flashes ----
+const flashes = [];
+const menuWins = (x, y) => flashes.push({ x, y, t: 1.2 });
+
+// =================================================================================
+// A · Wish lanterns: paper lanterns float on the harbour; tap one and it lifts off
+// into the sky; tap open water to set a new one down.
+// =================================================================================
+const A = { lanterns: [], next: 0 };
+function lanternAt(px, py, h = 0.22) {
+  const w = waterAt(px, py); if (!w) return null;
+  return { x: w.x, d: w.d, h, vy: 0, state: 'float', ph: rnd(0, 6.3), a: 0, drift: rnd(-0.04, 0.04), hue: Math.random() };
+}
+function initA() {
+  A.lanterns = [];
+  for (const [x, y] of [[820, 520], [1010, 560], [1250, 600], [1510, 545], [900, 700], [1160, 690], [70, 470], [1560, 700], [760, 610]]) {
+    const l = lanternAt(x, y); if (l) { l.a = 1; A.lanterns.push(l); }
+  }
+}
+function lanternScreen(l) {
+  const w = F * 0.34 / l.d, hh = F * 0.42 / l.d;
+  return { x: sx(l.x, l.d), y: sy(l.h, l.d), w, hh };
+}
+function tapA(x, y) {
+  // a floating lantern under the pointer lifts off
+  let best = null, bd = 1e9;
+  for (const l of A.lanterns) {
+    if (l.state !== 'float') continue;
+    const s = lanternScreen(l), dd = Math.hypot(x - s.x, y - (s.y - s.hh / 2));
+    if (dd < Math.max(22, s.hh) && dd < bd) { best = l; bd = dd; }
+  }
+  if (best) {
+    best.state = 'rise'; best.vy = 0.35;
+    const s = lanternScreen(best);
+    for (let k = 0; k < 14; k++) spark({ x: s.x + rnd(-s.w, s.w) * 0.5, y: s.y, vx: rnd(-30, 30), vy: rnd(-60, -15), g: 40, life: rnd(0.4, 0.8), col: GOLD[1], r: 1.6 });
+    return true;
+  }
+  // open water: set a new lantern down there
+  const l = lanternAt(x, y);
+  if (l) {
+    const floating = A.lanterns.filter((q) => q.state === 'float');
+    if (floating.length >= 14) { floating[0].state = 'rise'; floating[0].vy = 0.35; }
+    A.lanterns.push(l);
+    return true;
+  }
+  return false;
+}
+function stepA(dt, t) {
+  for (let i = A.lanterns.length - 1; i >= 0; i--) {
+    const l = A.lanterns[i];
+    l.a = Math.min(1, l.a + dt * 1.5);
+    if (l.state === 'float') { l.x += l.drift * dt; l.h = 0.22 + 0.025 * Math.sin(t * 1.4 + l.ph); }
+    else { l.vy = Math.min(1.6, l.vy + 0.35 * dt); l.h += l.vy * dt; l.x += Math.sin(t * 0.8 + l.ph) * 0.15 * dt; if (sy(l.h, l.d) < -80) A.lanterns.splice(i, 1); }
+  }
+  // keep the harbour from emptying: a lantern drifts in now and then
+  A.next -= dt;
+  if (A.next <= 0) {
+    A.next = rnd(2.5, 4.5);
+    if (A.lanterns.filter((q) => q.state === 'float').length < 7) {
+      for (let k = 0; k < 8; k++) { const x = rnd(40, 1560), y = rnd(470, 720); if (!inMenu(x, y)) { const l = lanternAt(x, y); if (l) { A.lanterns.push(l); break; } } }
+    }
+  }
+}
+function drawA(t) {
+  // far first
+  const list = A.lanterns.slice().sort((p, q) => q.d - p.d);
+  for (const l of list) {
+    const s = lanternScreen(l), fl = 0.85 + 0.15 * Math.sin(t * 7 + l.ph * 3) * Math.sin(t * 3.1 + l.ph);
+    const warm = l.hue < 0.5 ? 'rgba(255,170,70,1)' : 'rgba(255,205,110,1)';
+    // reflection: a warm wobbling streak on the water under it
+    const ry = sy(-l.h, l.d), fade = l.state === 'rise' ? Math.max(0, 1 - (l.h - 0.22) / 6) : 1;
+    if (ry < PARAPET && fade > 0) {
+      for (let k = 0; k < 5; k++) blob(s.x + Math.sin(t * 2.2 + k + l.ph) * s.w * 0.25, ry + k * s.hh * 0.55, s.w * (0.9 - k * 0.12), warm, 0.22 * l.a * fade * fl);
+    }
+    // glow around it
+    blob(s.x, s.y - s.hh * 0.45, s.w * 2.6, warm, 0.55 * l.a * fl);
+    // the paper body: a slightly tapered box, lit from inside
+    const top = s.y - s.hh, bw = s.w, tw2 = s.w * 0.82;
+    const gr = ctx.createLinearGradient(0, top, 0, s.y);
+    gr.addColorStop(0, 'rgba(255,214,140,' + (0.85 * l.a) + ')'); gr.addColorStop(0.7, 'rgba(255,150,60,' + (0.95 * l.a) + ')'); gr.addColorStop(1, 'rgba(230,110,40,' + (0.95 * l.a) + ')');
+    ctx.fillStyle = gr; ctx.beginPath();
+    ctx.moveTo(s.x - tw2 / 2, top); ctx.lineTo(s.x + tw2 / 2, top); ctx.lineTo(s.x + bw / 2, s.y); ctx.lineTo(s.x - bw / 2, s.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,70,25,' + (0.5 * l.a) + ')'; ctx.lineWidth = Math.max(0.6, s.w * 0.03);
+    ctx.beginPath(); ctx.moveTo(s.x, top); ctx.lineTo(s.x, s.y); ctx.stroke();
+    blob(s.x, s.y - s.hh * 0.25, s.w * 0.55, 'rgba(255,248,215,1)', 0.9 * l.a * fl);   // the flame inside
+  }
+}
+
+// =================================================================================
+// B · Sparkler writing: drag in front of you to write with a sparkler (it glows and
+// fades in about 2 s); tap for a little star burst. Tap high sky: firework, as now.
+// =================================================================================
+const B = { strokes: [], cur: null, emit: 0 };
+const DRAW_TOP = 300;   // the drawing surface: a plane in front of you, below the skyline tops
+function startB(x, y) { if (y < DRAW_TOP || y > PARAPET) return false; B.cur = { pts: [{ x, y, t: now }] }; B.strokes.push(B.cur); return true; }
+function moveB(x, y) {
+  if (!B.cur) return;
+  if (inMenu(x, y) || y < DRAW_TOP || y > PARAPET) { B.cur = null; return; }   // drawing yields to menu targets
+  const last = B.cur.pts[B.cur.pts.length - 1];
+  if (Math.hypot(x - last.x, y - last.y) > 3) B.cur.pts.push({ x, y, t: now });
+}
+function endB() { B.cur = null; }
+function starB(x, y) {
+  for (let k = 0; k < 36; k++) { const a = rnd(0, 6.3), v = rnd(120, 300); spark({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 380, drag: 2.2, life: rnd(0.25, 0.6), col: GOLD[(k % 4)], r: 1.5, streak: true }); }
+}
+function sparklerHead(x, y, dt, rate) {
+  B.emit += dt * rate;
+  while (B.emit >= 1) {
+    B.emit -= 1; const a = rnd(0, 6.3), v = rnd(150, 360);
+    spark({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 420, drag: 2.5, life: rnd(0.15, 0.4), col: GOLD[(Math.random() * 4) | 0], r: 1.3, streak: true });
+  }
+}
+// the idle sparkler stuck in the parapet (an affordance: "this theme writes with sparklers")
+const STAND = { x: 1080, y: PARAPET + 4, len: 70 };
+function stepB(dt) {
+  for (const s of B.strokes) s.pts = s.pts.filter((p) => now - p.t < 2.4);
+  B.strokes = B.strokes.filter((s) => s.pts.length || s === B.cur);
+  if (B.cur && B.cur.pts.length) { const p = B.cur.pts[B.cur.pts.length - 1]; sparklerHead(p.x, p.y, dt, 160); }
+  sparklerHead(STAND.x, STAND.y - STAND.len, dt, 35);
+}
+function drawB(t) {
+  // the stand
+  ctx.strokeStyle = 'rgba(120,110,100,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(STAND.x, STAND.y); ctx.lineTo(STAND.x, STAND.y - STAND.len); ctx.stroke();
+  blob(STAND.x, STAND.y - STAND.len, 16, GOLD[3], 0.9); blob(STAND.x, STAND.y - STAND.len, 40, GOLD[0], 0.35);
+  for (const s of B.strokes) {
+    const pts = s.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const a = now - pts[i].t, k = Math.max(0, 1 - a / 2.4);
+      // hot white near the head, gold, then a dull ember red
+      const col = a < 0.25 ? '255,250,235' : a < 1.2 ? '255,205,110' : '235,110,50';
+      ctx.strokeStyle = 'rgba(' + col + ',' + (0.35 * k) + ')'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + col + ',' + k + ')'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    if (s === B.cur && pts.length) { const p = pts[pts.length - 1]; blob(p.x, p.y, 18, GOLD[3], 1); blob(p.x, p.y, 46, GOLD[0], 0.45); }
+  }
+}
+
+// =================================================================================
+// C · Harbour fountains: tap the water and a small firework fountain bursts up from
+// the surface, mirrored in the water; distant ones go off by themselves now and then.
+// =================================================================================
+const C = { fountains: [], next: 2 };
+function fountain(px, py, scale = 1) {
+  const w = waterAt(px, py); if (!w) return false;
+  C.fountains.push({ x: px, y: py, s: F / w.d * scale, t: 0, dur: 0.55, emit: 0 });
+  return true;
+}
+function stepC(dt) {
+  for (let i = C.fountains.length - 1; i >= 0; i--) {
+    const f = C.fountains[i]; f.t += dt;
+    if (f.t < f.dur) {
+      f.emit += dt * 170;
+      while (f.emit >= 1) {
+        f.emit -= 1;
+        const vy = -rnd(3.5, 7.5) * f.s, vx = rnd(-1.3, 1.3) * f.s;
+        spark({ x: f.x + rnd(-0.1, 0.1) * f.s, y: f.y, vx, vy, g: 6 * f.s, drag: 0.6, life: rnd(1.0, 1.7), col: GOLD[(Math.random() * 4) | 0], r: Math.max(1.2, 0.05 * f.s), refl: true, wy: f.y, streak: true });
+      }
+    } else if (f.t > f.dur + 2) C.fountains.splice(i, 1);
+  }
+  C.next -= dt;   // far ones on their own, so the harbour shows what it does
+  if (C.next <= 0) {
+    C.next = rnd(3.5, 6.5);
+    for (let k = 0; k < 8; k++) { const x = rnd(60, 1540), y = rnd(452, 480); if (!inMenu(x, y)) { fountain(x, y); break; } }
+  }
+}
+function drawC() {
+  for (const f of C.fountains) {
+    const k = Math.max(0, 1 - f.t / (f.dur + 0.4));
+    blob(f.x, f.y, Math.max(10, 0.9 * f.s), GOLD[3], k);                      // the flash on the surface
+    blob(f.x, f.y + 0.2 * f.s, Math.max(16, 2.2 * f.s), GOLD[0], 0.4 * k);    // and its glow in the water
+  }
+}
+
+// ---- options ----
+const OPT = {
+  a: { title: 'A · Wish lanterns', init: initA,
+    try: '<span class="k">Try:</span> tap a lantern on the water and it lifts off and rises into the sky. Tap open water to set a new one down. Tap the sky for a firework (kept).',
+    trade: '<span class="k">Tradeoff:</span> the calmest option, warm against the cool harbour, and it reads as a midnight wish. The cheapest too: one lit card and a glow each, fine on Quest 2. But it is the least energetic (a slow lift, not a pop), and floating lanterns feel festival-generic more than New Year specific.' },
+  b: { title: 'B · Sparkler writing', init: () => { B.strokes = []; B.cur = null; },
+    try: '<span class="k">Try:</span> drag in front of you (below the skyline) to write with a sparkler: "2027", a heart, your name. It glows white, then gold, then fades in about 2 s. A quick tap is a little star burst. Tap high sky for a firework (kept).',
+    trade: '<span class="k">Tradeoff:</span> the most active and personal: big arm movements suit a fitness game, and it is the most New Year specific. It needs the draw verb (Winter already uses it) on a surface in front of you that always yields to the menu. Sparks are the costliest of the three, so they need a particle cap (about 300).' },
+  c: { title: 'C · Harbour fountains', init: () => { C.fountains = []; C.next = 0.6; },
+    try: '<span class="k">Try:</span> tap the water and a small firework fountain bursts up off the surface, mirrored in the harbour. Distant ones go off by themselves now and then. Tap the sky for a firework (kept).',
+    trade: '<span class="k">Tradeoff:</span> one show: the same family as the sky fireworks that were liked, now using the water the panorama is full of. But it is the loudest, so bursts close in front could compete with the menu (they stay low on the water and off the panels). It needs a water-tap hit (a pop target or draw start on the water plane).' },
+};
+let opt = 'a';
+function choose(o) {
+  if (!OPT[o]) o = 'a';
+  opt = o; P.length = 0; rockets.length = 0; OPT[o].init();
+  document.getElementById('t').textContent = OPT[o].title;
+  document.getElementById('try').innerHTML = OPT[o].try;
+  document.getElementById('trade').innerHTML = OPT[o].trade;
+  for (const b of document.querySelectorAll('#bar button[data-o]')) b.classList.toggle('on', b.dataset.o === o);
+  if (location.hash !== '#' + o) history.replaceState(null, '', '#' + o);
+}
+for (const b of document.querySelectorAll('#bar button[data-o]')) b.addEventListener('click', () => choose(b.dataset.o));
+document.getElementById('menuBtn').addEventListener('click', (e) => { showMenu = !showMenu; e.target.textContent = 'Menu areas: ' + (showMenu ? 'shown' : 'hidden'); });
+window.addEventListener('keydown', (e) => { if (e.key === '1') choose('a'); if (e.key === '2') choose('b'); if (e.key === '3') choose('c'); });
+window.addEventListener('hashchange', () => choose(location.hash.slice(1)));
+
+// ---- input ----
+let down = null, now = 0;
+const toDesign = (e) => ({ x: (e.clientX - OX) / S, y: (e.clientY - OY) / S });
+cv.addEventListener('pointerdown', (e) => {
+  const p = toDesign(e); down = { x: p.x, y: p.y, t: now, drew: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (_) { /* older browsers */ }
+  if (inMenu(p.x, p.y)) { menuWins(p.x, p.y); down = null; return; }
+  if (opt === 'b' && startB(p.x, p.y)) down.drew = true;
+});
+cv.addEventListener('pointermove', (e) => { if (down && opt === 'b') { const p = toDesign(e); moveB(p.x, p.y); } });
+function up(e) {
+  if (!down) return;
+  const p = toDesign(e), tap = Math.hypot(p.x - down.x, p.y - down.y) < 8 && now - down.t < 0.35;
+  if (opt === 'b') {
+    endB();
+    if (tap) { const st = B.strokes[B.strokes.length - 1]; if (st && st.pts.length <= 1) B.strokes.pop(); }
+  }
+  if (tap) {
+    let used = false;
+    if (opt === 'a') used = tapA(p.x, p.y);
+    else if (opt === 'c') used = fountain(p.x, p.y);
+    else if (opt === 'b' && p.y >= DRAW_TOP && p.y <= PARAPET) { starB(p.x, p.y); used = true; }
+    if (!used && p.y < HZ - 20) skyFirework(p.x, p.y);   // open sky: the kept firework
+  }
+  down = null;
+}
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', () => { down = null; endB(); });
+
+// ---- frame ----
+let last = performance.now();
+function frame(ms) {
+  const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms; now += dt;
+  stepRockets(dt); stepParticles(dt);
+  if (opt === 'a') stepA(dt, now); else if (opt === 'b') stepB(dt); else stepC(dt);
+  for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t -= dt; if (flashes[i].t <= 0) flashes.splice(i, 1); }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#050b1c'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(S * DPR, 0, 0, S * DPR, OX * DPR, OY * DPR);
+  if (bgReady) ctx.drawImage(bg, 0, 0, DW, DH);
+  ctx.globalCompositeOperation = 'lighter';
+  drawRockets();
+  if (opt === 'a') { ctx.globalCompositeOperation = 'source-over'; drawA(now); ctx.globalCompositeOperation = 'lighter'; }
+  else if (opt === 'b') drawB(now); else drawC();
+  drawParticles(now);
+  ctx.globalCompositeOperation = 'source-over';
+  if (showMenu) {
+    ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(246,236,214,0.45)';
+    ctx.fillStyle = 'rgba(246,236,214,0.6)'; ctx.font = '600 20px system-ui, sans-serif'; ctx.textAlign = 'center';
+    for (const m of MENU) {
+      ctx.beginPath();
+      if (m.c) { ctx.arc(m.c[0], m.c[1], m.c[2], 0, Math.PI * 2); ctx.stroke(); ctx.fillText(m.n === 'hero' ? 'menu (hero)' : 'menu', m.c[0], m.c[1] + 7); }
+      else { ctx.rect(m.r[0], m.r[1], m.r[2], m.r[3]); ctx.stroke(); ctx.fillText(m.n, m.r[0] + m.r[2] / 2, m.r[1] + 50); }
+    }
+    if (opt === 'b') { ctx.strokeStyle = 'rgba(255,211,110,0.35)'; ctx.beginPath(); ctx.rect(4, DRAW_TOP, DW - 8, PARAPET - DRAW_TOP); ctx.stroke(); ctx.fillStyle = 'rgba(255,211,110,0.55)'; ctx.textAlign = 'left'; ctx.fillText('sparkler surface', 14, DRAW_TOP + 26); }
+    ctx.setLineDash([]);
+  }
+  ctx.textAlign = 'center'; ctx.font = '600 22px system-ui, sans-serif';
+  for (const f of flashes) { ctx.fillStyle = 'rgba(255,211,110,' + Math.min(1, f.t) + ')'; ctx.fillText('menu target wins', f.x, f.y - 14); }
+  requestAnimationFrame(frame);
+}
+choose(location.hash.slice(1) || 'a');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

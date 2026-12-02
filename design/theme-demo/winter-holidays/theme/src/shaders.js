@@ -185,13 +185,15 @@ export function makeShaders() {
 
   // Snowfall: one merged mesh of camera-facing quads (one draw call). aPosition is the flake's
   // home (x, start height, z), aNormal its quad corner (x, y) and seed; it falls and wraps over
-  // 0..H metres, sways a little, and fades near the ground, the top and far away.
+  // 0..H metres, sways a little, and fades near the ground and the top. With horizontal distance
+  // from the eye, the near set fades out over 7-11 m while the far set (seed + 10, spread 6-18 m)
+  // fades in over 6-8.5 m and out over 10-18 m: the snowfall thins out with no visible edge.
   const VS_SNOW = `
   attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv0;
   uniform mat4 matrix_viewProjection; uniform vec3 view_position; uniform float uTime;
   varying vec2 vUv; varying float vA;
   void main(){
-    float seed = aNormal.z, H = 8.0;
+    float far = step(5.0, aNormal.z), seed = aNormal.z - 10.0 * far, H = 8.0;
     float speed = 0.32 + 0.30 * fract(seed * 7.13);
     float y = mod(aPosition.y - uTime * speed, H);
     vec3 p = vec3(aPosition.x + sin(uTime * 0.55 + seed * 20.0) * 0.12, y, aPosition.z + cos(uTime * 0.43 + seed * 13.0) * 0.12);
@@ -201,7 +203,9 @@ export function makeShaders() {
     float s = 0.010 + 0.014 * fract(seed * 3.7);
     p += (right * aNormal.x + up * aNormal.y) * s;
     vUv = aUv0;
-    vA = smoothstep(0.0, 0.3, y) * (1.0 - smoothstep(H - 1.0, H, y)) * (1.0 - smoothstep(9.0, 13.0, length(toC)));
+    float d = length(toC.xz);
+    float dist = mix(1.0 - smoothstep(7.0, 11.0, d), smoothstep(6.0, 8.5, d) * (1.0 - smoothstep(10.0, 18.0, d)), far);
+    vA = smoothstep(0.0, 0.3, y) * (1.0 - smoothstep(H - 1.0, H, y)) * dist;
     gl_Position = matrix_viewProjection * vec4(p, 1.0);
   }`;
   const FS_SNOW = `
