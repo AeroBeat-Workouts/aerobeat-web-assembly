@@ -30,7 +30,7 @@ const obj = (v) => (v && typeof v === "object" ? /** @type {Record<string, unkno
  * @typedef {{reason: string, at: string | null, replacement: {id: string, title: string} | null}} PlaylistRemoval
  * @typedef {{id: string, kind: string, title: string, body: string, link: string | null, at: string | null, read: boolean}} InboxMessage
  * @typedef {{items: InboxMessage[], unread: number}} Inbox
- * @typedef {{title: string, body: string, strike?: boolean, grey?: boolean, foot?: string | null}} CardSpec
+ * @typedef {{title: string, body: string, strike?: boolean, grey?: boolean, foot?: string | null, bodyLines?: string[], page?: number, pageCount?: number}} CardSpec
  */
 
 /**
@@ -153,9 +153,14 @@ export function inboxPlace(inbox) {
     items: items.length ? items : [{ title: "Empty", sub: "No messages" }], more: false
   };
 }
-/** One opened message: the card shows its body; items go back to the inbox (and open its link). @param {InboxMessage} m */
-export function messagePlace(m) {
-  return { title: "", lines: [], items: [{ title: "Inbox", sub: "All messages", action: "inbox" }, ...(m.link ? [{ title: "Open link", sub: "In a browser", action: "link", href: m.link }] : [])], more: false };
+/** One opened message, with pager targets only where a neighbouring page exists.
+ * @param {InboxMessage} m @param {Partial<CardSpec>} [card]
+ */
+export function messagePlace(m, card = {}) {
+  const page = card.page ?? 0, count = card.pageCount ?? 1;
+  return { title: "", lines: [], items: [{ title: "Inbox", sub: "All messages", action: "inbox" }, ...(m.link ? [{ title: "Open link", sub: "In a browser", action: "link", href: m.link }] : []),
+    ...(page > 0 ? [{ title: "Previous", sub: "", action: "message-page", page: page - 1 }] : []),
+    ...(page + 1 < count ? [{ title: "Next", sub: "", action: "message-page", page: page + 1 }] : [])], more: false };
 }
 /** @param {InboxMessage} m @returns {CardSpec} */
 export const messageCard = (m) => ({ title: m.title, body: m.body, foot: shortDate(m.at) });
@@ -183,6 +188,57 @@ export function wrapText(g, text, maxW, maxLines = 8) {
   return lines;
 }
 
+/** Wrap a message without a line limit; split overwide tokens without losing characters.
+ * Whitespace is collapsed as on the existing cards.
+ * @param {{measureText: (s: string) => {width: number}}} g @param {string} text @param {number} maxW
+ */
+export function wrapMessageBody(g, text, maxW) {
+  /** @type {string[]} */
+  const lines = [];
+  let cur = "";
+  for (const word of text.trim().split(/\s+/u).filter(Boolean)) {
+    const joined = cur ? `${cur} ${word}` : word;
+    if (g.measureText(joined).width <= maxW) { cur = joined; continue; }
+    if (cur) { lines.push(cur); cur = ""; }
+    for (const char of word) {
+      if (cur && g.measureText(cur + char).width > maxW) { lines.push(cur); cur = ""; }
+      cur += char;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** Shared by pagination and painting: title, first body baseline and body-line capacity.
+ * @param {{font: string, measureText: (s: string) => {width: number}}} g @param {CardSpec} spec @param {number} w @param {number} h
+ */
+function cardLayout(g, spec, w, h) {
+  g.font = `700 34px ${FONT}`;
+  const title = wrapText(g, spec.title, w - 60, 2);
+  const y = 62 + title.length * 40 + 8;
+  const room = Math.max(1, Math.floor((h - y - (spec.foot ? 46 : 18)) / 33));
+  g.font = `400 26px ${FONT}`;
+  return { title, y, room };
+}
+
+/** Measure with the actual card font/geometry and return one unellipsized body page.
+ * The full body remains on the spec for existing read-only probes.
+ * @param {InboxMessage} m @param {number} [page]
+ * @param {{font: string, measureText: (s: string) => {width: number}}} [g] @param {number} [w] @param {number} [h]
+ * @returns {CardSpec & {bodyLines: string[], page: number, pageCount: number}}
+ */
+export function messagePageCard(m, page = 0, g = /** @type {CanvasRenderingContext2D} */ (document.createElement("canvas").getContext("2d")), w = 470, h = 330) {
+  const spec = messageCard(m);
+  let { room } = cardLayout(g, spec, w, h);
+  const lines = wrapMessageBody(g, spec.body, w - 60);
+  // A dateless short message keeps its old room; a multipage one needs a footer for the count.
+  if (lines.length > room && !spec.foot) room = cardLayout(g, { ...spec, foot: "Page" }, w, h).room;
+  const pageCount = Math.max(1, Math.ceil(lines.length / room));
+  page = Math.max(0, Math.min(pageCount - 1, Number.isFinite(page) ? Math.trunc(page) : 0));
+  return { ...spec, bodyLines: lines.slice(page * room, (page + 1) * room), page, pageCount,
+    foot: pageCount > 1 ? [spec.foot, `Page ${page + 1} of ${pageCount}`].filter(Boolean).join(" · ") : spec.foot };
+}
+
 /** The card (w x h design px, drawn at 2x): grey for removed items, the title struck through. @param {CardSpec} spec @param {number} w @param {number} h */
 export function cardCanvas(spec, w = 460, h = 320) {
   const c = document.createElement("canvas"); c.width = w * 2; c.height = h * 2;
@@ -191,20 +247,20 @@ export function cardCanvas(spec, w = 460, h = 320) {
   g.beginPath(); g.roundRect(3, 3, w - 6, h - 6, 28);
   g.fillStyle = spec.grey ? "#D6DADE" : "#FFFFFF"; g.fill();
   g.lineWidth = 3; g.strokeStyle = spec.grey ? "#7A8590" : INK; g.stroke();
-  const ink = spec.grey ? "#3E4A55" : INK, pad = 30;
+  const ink = spec.grey ? "#3E4A55" : INK;
   g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = ink;
+  const layout = cardLayout(g, spec, w, h);
   g.font = `700 34px ${FONT}`;
-  const title = wrapText(g, spec.title, w - pad * 2, 2);
+  const title = layout.title;
   let y = 62;
   for (const line of title) {
     g.fillText(line, w / 2, y);
     if (spec.strike) { const lw = g.measureText(line).width; g.fillRect(w / 2 - lw / 2 - 4, y - 12, lw + 8, 3); }
     y += 40;
   }
-  y += 8;
+  y = layout.y;
   g.font = `400 26px ${FONT}`;
-  const room = Math.max(1, Math.floor((h - y - (spec.foot ? 46 : 18)) / 33));
-  for (const line of wrapText(g, spec.body, w - pad * 2, room)) { g.fillText(line, w / 2, y + 8); y += 33; }
+  for (const line of spec.bodyLines ?? wrapText(g, spec.body, w - 60, layout.room)) { g.fillText(line, w / 2, y + 8); y += 33; }
   if (spec.foot) { g.font = `700 20px ${FONT}`; g.fillText(spec.foot, w / 2, h - 24); }
   return c;
 }

@@ -2,6 +2,7 @@
 // DMCA states in the integration build (src/integration/dmca-ui.js and the api-content.js parsing),
 // with fixture bodies in the API shapes of .plans/2026-12-02-dmca-tombstone.md
 // (test/fixtures/dmca-*.json).
+import "./dmca-ui-pagination.test.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

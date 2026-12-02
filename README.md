@@ -55,6 +55,16 @@ Use `--baseline` only to verify the old misleading state on an unchanged public
 build. The existing V4 assembly regression also checks failed acquisition,
 cancellation and a subsequent supported V4 import.
 
+## In development: complete inbox notices (0.1.3)
+
+Long inbox messages use Previous / Next on the existing flat and VR card, with a
+page count beside the date. Text keeps its existing size; long notice IDs and URLs
+wrap without losing characters. Short messages keep the same card and controls.
+Page turns do not make inbox/read requests. Opening a message starts at page one.
+Focused source check: `node --test test/dmca-ui-pagination.test.js` (also included
+by the existing integration DMCA unit suite). Actual built flat/VR traversal and
+release publication remain separate QA; this change is not deployed.
+
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 
 Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.
