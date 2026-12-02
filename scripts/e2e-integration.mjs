@@ -127,7 +127,10 @@ async function startServer() {
     try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(process.env.AEROBEAT_E2E_PORT ?? 5173), '127.0.0.1', () => { server.off('error', reject); resolve(undefined); }); }); break; }
     catch (error) { if (/** @type {any} */ (error).code !== 'EADDRINUSE' || attempt >= 24) throw error; console.log('port 5173 busy; waiting 5 s'); await new Promise((r) => setTimeout(r, 5000)); }
   }
-  return { server, url: `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}/review/integration/` };
+  // A remote browser can reach this dedicated local port through a reverse tunnel at
+  // localhost:5173, preserving the real API CORS origin while another Lead owns 5173 here.
+  const origin = process.env.AEROBEAT_E2E_BROWSER_ORIGIN ?? `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}`;
+  return { server, url: `${origin}/review/integration/` };
 }
 
 // ---------- fake webcam: the recorded athlete, shifted lower-left so raised wrists meet on targets ----------
@@ -260,7 +263,7 @@ async function openJourney(journey, { touch = false, xr = false, camera = false 
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(m.text().slice(0, 300)); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !expectedApiAnswer(m)) errors.push(`${m.text().slice(0, 300)} @ ${m.location().url.split(/[?#]/u)[0]}`); else if (m.type() === 'warning' && /^VR:|aerobeat/iu.test(m.text())) console.log(`  page console: ${m.text().slice(0, 200)}`); });
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const shot = async (state) => {
