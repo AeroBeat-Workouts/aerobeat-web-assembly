@@ -3,7 +3,17 @@
 Status: in progress. Bead `aerobeat-web-assembly-1vnn`. Owner: DMCA Task Lead, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Design: `.plans/2026-12-02-music-sourcing-research.md` §"DMCA tombstone mechanism". Proof: `.plans/2026-11-30-aerobeat-verification-standard.md`.
 
-## RESUME — 2026-12-02 11:55 Eastern
+## RESUME — latest 2026-12-02 12:03 Eastern
+
+- Full local built game + real API passed **11/11**, one skip for unchanged daily. Replacement song actually plays (17.7 seconds). Inbox read POST200 and unread1→0 verified in prior no-play run9/9. Logs: `.dmca-run/game-real-play.log` and `game-real.log`. This supersedes the earlier playback gap for live served replacements.
+- Held job `bash-15` finished: **29/29**, restored and cleaned rehearsal-mx6d3wix (two accounts/two playlists/two calendar slots). Token file removed. No active held rehearsal remains.
+- Cleanup worker **815b2166-33d3-4def-ac78-cd2077611651** finished exact killed rehearsal-mx6d12kd. Parent inspected `.dmca-run/interrupted-recovery.log`: restored only that notice, removed two users/six identity rows/two playlists/two calendar rows/ten social rows/two queued emails/notice/swap; zero targeted leftovers, two audit rows preserved. No cleanup debt remains.
+- UI branch through **6cfb274**; VR fixture controller journey **5/5**, candidate `dmca-removed-card-vr.png` inspected. Game source remains b6fd5ba; 6cfb274 adds test/candidate only. Original child d3ad41a4 is done.
+- Coordinator notified branch ready for integration/publication. Waiting for combined published build before installed game proof. My Music Lead notified helper exports and need to wire/verify removed library row.
+- Native acceptance tracker owner: `session-8f8f563e-547b-49b1-ab48-49ff357f5109`. Required keys: `api-dmca-lifecycle`, `game-removed-replacement`, `game-swapped-daily`, `game-inbox`, `game-removed-library`. Build snapshot `api-8acec5a-aws-a6fe015_ui-b6fd5ba`. Candidates are not human-approved goldens. API has installed evidence; published game rows remain pending despite local-built success.
+- Next: collect cleanup worker; update operator README; await Coordinator publication, then run published game journey plus removed-library check. Do not reset sibling checkouts for unrelated fixture provenance drift.
+
+### Previous resume details — historical, superseded above
 
 - Owner: DMCA Lead; Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`. Bead `aerobeat-web-assembly-1vnn` remains in progress.
 - Backend deployed: bsgen `8acec5a`, AWS `67d583f`. Live rehearsal passed **29/29**, guard **68/68**. Source suite **196/196**. Later bsgen cosmetic plan-output commit was pushed (look up current main); not necessarily deployed.
@@ -72,10 +82,10 @@ One admin action takes a song or playlist off AeroBeat everywhere. Stored audio 
 |---|---|---|
 | 1 | dmca.js + playlists removal/replace + handler routes + inbox + notify transactional + unit tests | done (bsgen 08e7477…8acec5a, 196 tests) |
 | 2 | vendor-aws wiring (lambda nightly) and deploy | done (6f03ba2; deployed 11:24, guard 68/68) |
-| 3 | ops/dmca-rehearsal.mjs dry-run + rehearse, live run | in progress: dry run on prod works; rehearse 26/29 (replacement gap fix 8acec5a needs deploy + rerun) |
+| 3 | ops/dmca-rehearsal.mjs dry-run + rehearse, live run | done: live rehearsal29/29, dry-run no writes, cleanup verified for successful run |
 | 4 | Game: removed card, swapped line, inbox, library row (integration branch) + real-game E2E with screenshots | in progress (worker, branch dmca-ui) |
 | 5 | My Music hook-up (library dep) once that Lead's music.js lands | done (vendor-aws ff4d6b3 library: music.forDmca) |
-| 6 | Docs: bsgen README, vendor-aws README, this plan's results | pending |
+| 6 | Docs: bsgen README, vendor-aws README, this plan's results | in progress: API docs f873f1a and operator README b082d5d pushed; final publication results pending |
 
 ## Results
 
