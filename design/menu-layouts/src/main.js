@@ -76,20 +76,18 @@ const chrome = (() => {
         : { icon: 'fullscreen', label: document.fullscreenElement ? 'Window' : 'Fullscreen', name: 'strip-fullscreen',
           on: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) },
       { icon: 'settings', label: 'Settings', name: 'strip-settings', on: () => nav.go('settings') },
-      { icon: 'account', label: 'Account', name: 'strip-account', on: () => nav.go('account') },
     ];
     const w = 190, gap = 18, x0 = 800 - ((strip.length - 1) * (w + gap)) / 2;
     parts = strip.map((s, i) => kit.add({ kind: 'pill', x: x0 + i * (w + gap), y: 958, w, h: 58, depth: 1.6, icon: s.icon, label: s.label, size: 21,
       name: s.name, keep: true, onSelect: s.on }));
     // the account chip: always the same corner
     const guest = state.account === 'guest';
-    parts.push(kit.add({ kind: 'pill', x: 1390, y: 66, w: 320, h: guest ? 78 : 70, depth: 1.75, name: 'account-chip', keep: true, accent: guest,
-      onSelect: () => nav.go(state.account === 'guest' ? 'signin' : 'account'),
+    parts.push(kit.add({ kind: 'pill', x: 1390, y: 66, w: 320, h: 70, depth: 1.75, name: 'account-chip', keep: true,
+      onSelect: guest ? undefined : () => { if (nav.current !== 'signin') nav.go('account'); },
       draw: (g, W, H) => {
         if (guest) {
           kitGlyph(g, 'account', 40, H / 2, 15);
-          kitT(g, 'Sign in', 68, H / 2 - 4, { size: 22 });
-          kitT(g, 'to keep your athlete score', 68, H / 2 + 20, { size: 15, weight: 400 });
+          kitT(g, 'Guest Athlete', 68, H / 2 + 8, { size: 22, max: W - 90 });
         } else {
           g.beginPath(); g.arc(38, H / 2, 22, 0, 7); g.fillStyle = '#2EC9CF'; g.fill();
           kitT(g, state.handle[0].toUpperCase(), 38, H / 2 + 8, { size: 22, align: 'center', color: '#fff' });
@@ -106,6 +104,9 @@ const chrome = (() => {
     sync(on) {
       if (on && !shown) { kit.reveal(build(), { delay: 0.3 }); shown = true; }
       else if (!on && shown) { for (const p of parts) kit.remove(p); parts = []; shown = false; }
+      const chip = parts.find((p) => p.key === 'account-chip');
+      const hit = chip && menu.hands.targets.find((t) => t.name === chip.id);
+      if (hit) hit.disabled = state.account === 'guest' || nav.current === 'signin';
     },
     rebuild() { if (shown) kit.reveal(build(), { delay: 0 }); },
     get parts() { return parts; },

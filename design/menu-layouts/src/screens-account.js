@@ -175,6 +175,19 @@ function account({ kit, nav }) {
     row(kit, 1000, 490, 360, { name: 'account-notifications', label: 'Notifications', sub: 'Email, SMS, time zone', value: '›', onSelect: () => nav.go('notifications') }),
     row(kit, 600, 580, 360, { name: 'account-theme', label: 'Personal theme', sub: THEMES.find((t) => t.id === state.personalTheme)?.name, value: '›', locked: paid ? undefined : 'crown', onSelect: () => nav.go('settings-theme') }),
     row(kit, 1000, 580, 360, { name: 'account-signout', label: 'Sign out', value: '', onSelect: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); } }),
+    kit.add({ kind: 'panel', x: 800, y: 690, w: 760, h: 130, depth: 1.8, name: 'account-progress', onSelect: () => nav.go('friends', { sec: 'you' }), draw: (g, W) => {
+      T(g, 'Your progress', 28, 32, { size: 22, max: 390 });
+      T(g, `${state.streak}-day streak · ${state.weekStreak ?? 3}-week streak`, 28, 66, { size: 19, weight: 400, max: 390 });
+      T(g, `${state.totalHours ?? 24} total hours · ${state.weekMinutes} min this week`, 28, 100, { size: 18, weight: 400, max: 390 });
+      T(g, 'Athlete score trend', W - 28, 30, { size: 17, align: 'right', max: 270 });
+      rr(g, W - 300, 44, 272, 64, 10); g.fillStyle = 'rgba(46,201,207,0.10)'; g.fill();
+      if (paid) {
+        g.beginPath();
+        for (let i = 0; i < 26; i++) { const x = W - 290 + i * 10, y = 96 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * 44; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.strokeStyle = C.lagoon; g.lineWidth = 3; g.stroke();
+      } else { crown(g, W - 270, 76, 12); T(g, 'Premium trends', W - 240, 83, { size: 18, max: 190 }); }
+    } }),
+    row(kit, 1000, 800, 360, { name: 'account-birthday', label: 'Birthday', value: 'Edit ›', onSelect: () => nav.go('age', { edit: true }) }),
     backDome(kit, nav, 'Home')];
 }
 function privacy({ kit, nav }) {
@@ -265,42 +278,46 @@ function leaveVr({ kit, nav, params, menu }) {
 /** After sign-in: first time goes through age and handle; returning goes home. */
 function signinDone({ nav }) {
   state.account = 'free'; state.chrome.rebuild();
-  setTimeout(() => nav.go('age', {}), 30);
+  setTimeout(() => { if (nav.current === 'signin-done') nav.go('age', {}); }, 30);
   return [];
 }
-// First sign-in, step 1: birth month and year (set once, so it confirms). The steppers redraw only
-// the month and year panels; Continue/Change switch the layout.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Birth month and year remain editable from Account. Steppers redraw only their value panel.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
+const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
 function age({ kit, nav, params }) {
-  params.m ??= 4; params.y ??= 1994;
-  const confirm = params.confirm;
+  params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
   if (params.result === 'under13') {
     return [heading(kit, 800, 260, 'AeroBeat accounts are for 13 and over', 'You can keep playing as a guest.'),
-      kit.add({ kind: 'pill', x: 800, y: 460, w: 380, h: 70, accent: true, label: 'Keep playing as a guest', name: 'age-guest', onSelect: () => { state.account = 'guest'; state.chrome.rebuild(); nav.home(); } })];
+      kit.add({ kind: 'pill', x: 800, y: 460, w: 380, h: 70, accent: true, label: 'Keep playing as a guest', name: 'age-guest', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
+      backDome(kit, nav)];
   }
-  const parts = [heading(kit, 800, 120, 'When were you born?', 'Month and year only. You can set this once.')];
-  const month = kit.add({ kind: 'panel', x: 760, y: 300, w: 160, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-  const year = kit.add({ kind: 'panel', x: 760, y: 420, w: 160, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-  const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); confirmCard?.redraw(); };
-  const setY = (d) => () => { params.y += d; year.redraw(); confirmCard?.redraw(); };
-  let confirmCard = null;
-  parts.push(kit.add({ kind: 'pill', x: 620, y: 300, w: 80, h: 80, icon: 'back', name: 'month-prev', onSelect: setM(-1) }), month,
-    kit.add({ kind: 'pill', x: 900, y: 300, w: 80, h: 80, icon: 'next', name: 'month-next', onSelect: setM(1) }),
-    kit.add({ kind: 'pill', x: 620, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
-    kit.add({ kind: 'pill', x: 900, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
-    kit.add({ kind: 'pill', x: 1060, y: 420, w: 120, h: 60, label: '−10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }));
-  if (!confirm) parts.push(kit.add({ kind: 'pill', x: 800, y: 570, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
-  else {
-    confirmCard = kit.add({ kind: 'panel', x: 800, y: 580, w: 680, h: 90, depth: 1.7, name: 'age-confirm-card',
-      draw: (g, W) => T(g, `${MONTHS[params.m]} ${params.y}: is that right? You can't change it later.`, W / 2, 54, { size: 21, align: 'center', max: W - 40 }) });
-    parts.push(confirmCard);
-    parts.push(kit.add({ kind: 'pill', x: 680, y: 690, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }));
-    parts.push(kit.add({ kind: 'pill', x: 920, y: 690, w: 220, h: 62, accent: true, label: 'Confirm', name: 'age-confirm', onSelect: () => {
-      const years = 2026 - params.y - (params.m > 10 ? 1 : 0);
+  const parts = [];
+  if (params.confirm) {
+    parts.push(kit.add({ kind: 'panel', x: 800, y: 350, w: 760, h: 100, depth: 1.7, name: 'age-confirm-card',
+      draw: (g, W) => T(g, `${MONTHS[params.m]} ${params.y}: is your birthday?`, W / 2, 60, { size: 28, align: 'center', max: W - 40 }) }));
+    parts.push(kit.add({ kind: 'pill', x: 680, y: 500, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }));
+    parts.push(kit.add({ kind: 'pill', x: 920, y: 500, w: 220, h: 62, accent: true, label: 'Confirm', name: 'age-confirm', onSelect: () => {
+      const today = new Date();
+      const years = today.getFullYear() - params.y - (params.m > today.getMonth() ? 1 : 0);
       if (years < 13) nav.go('age', { result: 'under13' });
-      else { state.age = years < 18 ? 'teen' : 'adult'; nav.go('handle', {}); }
+      else { state.birthday = { m: params.m, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild(); nav.go(params.edit ? 'account' : 'handle', {}); }
     } }));
+  } else {
+    parts.push(heading(kit, 800, 120, 'What is your birthday?'));
+    const month = kit.add({ kind: 'panel', x: 800, y: 300, w: 260, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
+    const year = kit.add({ kind: 'panel', x: 800, y: 420, w: 160, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
+    const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); };
+    const setY = (d) => () => { params.y += d; year.redraw(); };
+    parts.push(kit.add({ kind: 'pill', x: 600, y: 300, w: 80, h: 80, icon: 'back', name: 'month-prev', onSelect: setM(-1) }), month,
+      kit.add({ kind: 'pill', x: 1000, y: 300, w: 80, h: 80, icon: 'next', name: 'month-next', onSelect: setM(1) }),
+      kit.add({ kind: 'pill', x: 480, y: 420, w: 120, h: 60, label: '-10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }),
+      kit.add({ kind: 'pill', x: 660, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
+      kit.add({ kind: 'pill', x: 940, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
+      kit.add({ kind: 'pill', x: 1120, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
+      kit.add({ kind: 'pill', x: 800, y: 570, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
   }
+  parts.push(backDome(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
   return parts;
 }
 // First sign-in, step 2: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
@@ -345,6 +362,7 @@ function handle({ kit, nav, params, menu }) {
   }
   parts.push(save);
   parts.push(mockPill(kit, 1250, 860, 'refused name', () => setName('rude_word', { err: REFUSED })));
+  parts.push(backDome(kit, nav, 'Keep playing as a guest'));
   return parts;
 }
 
@@ -495,7 +513,7 @@ function friends({ kit, nav, params }) {
       wrapLines(g, 'pax#3307 joined with your code. Invite more: each friend who joins gets 30 days of Premium.', W - 72, { size: 18 }).slice(0, 3)
         .forEach((l, i) => T(g, l, 36, 140 + i * 26, { size: 18, weight: 400, max: W - 72 })); }));
   }
-  parts.push(backDome(kit, nav, 'Home'));
+  parts.push(backDome(kit, nav, 'Account'));
   return parts;
 }
 function report({ kit, nav, params }) {
@@ -527,15 +545,15 @@ export const accountScreens = {
   account: { build: account, back: to('home') },
   privacy: { build: privacy, back: to('account') },
   notifications: { build: notifications, back: to('account') },
-  signin: { build: signin, back: (p) => [p.from ?? 'home', {}] },
-  'signin-done': { build: signinDone, transient: true, strip: false, back: to('home') },
+  signin: { build: signin, back: signinBack },
+  'signin-done': { build: signinDone, transient: true, strip: false, back: creationBack },
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
-  age: { build: age, strip: false, back: to('home') },
-  handle: { build: handle, strip: false, back: to('home'), onXr: ({ nav }) => nav.refresh() },
+  age: { build: age, strip: false, back: (p) => p.edit ? ['account', {}] : creationBack() },
+  handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },
   upgrade: { build: upgrade, back: to('home') },
   'upgrade-done': { build: upgradeDone, back: to('home') },
   manage: { build: manage, back: to('account') },
-  friends: { build: friends, back: to('home') },
+  friends: { build: friends, back: to('account') },
   report: { build: report, back: to('friends', { sec: 'list' }) },
   invite: { build: invite, back: to('friends', { sec: 'code' }) },
 };

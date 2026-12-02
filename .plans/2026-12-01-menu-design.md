@@ -2,6 +2,14 @@
 
 Status: agreed with Derrick on 2026-12-01. These are the rules every menu, theme and integration Lead builds to. Owner: Pico (AeroBeat Coordinator).
 
+## Current slice — Derrick review round 3 (2026-12-02 13:05 ET)
+
+Approved through Coordinator: apply all changes, republish, and run E2E on Spark. Keep overflow checks. Parent owns main.js/screens.js, tools/docs and integration. Verified running children: coder `0db62c6f-21d0-4ded-a93e-9b6f27f3cff7` owns screens-account.js (birthday, cancellation, account progress); coder `0750a0bc-5988-4f07-aaa9-c483e0742a97` owns kit.js (bubble text, Premium layers/dimming, locked darkening and diagnosed hover-click pin fix). No child builds/commits/browsers.
+
+Tasks: birthday title/editor/non-editing confirmation and cancellation; Guest Athlete noninteractive chip; remove Account strip button; signin Back respects setup; plain centered bubble text; separate calibration figure/text; padded topmost Premium prompt with screen dim and dark locked elements; remove Home progress, signed-in score+Mon–Sun stamps, move progress to Account; Library/Search icon tiles and no Daily Free badge; update tests/docs/captures, request publish, Spark public E2E. Next acceptance check: build merged round3 then Spark mouse E2E and screenshots with overflow check.
+
+Pre-round3 Spark result: 148 passed,8 failed. My Music journeys pass. Premium hover-click pin regression reproduced (debug note), transient theme-swap assertion and temporary-server404 remain separate diagnostics. Spark browser window shared by My Music Lead until13:15, CPU-only; remote connection/tunnel managed by parent, do not kill shared Chromium server. Round3 integrated source build and syntax checks passed at13:12. Targeted Spark hover150ms→click→leave→3s check now PASSES; actual screenshot shows padded foreground prompt and dimmed background. Isolated favicon404 fixed with inline favicon declaration. Tools coder `0421521d-d37d-4d94-a834-e78783ba01a6` verified running, owns E2E/shots updates including remote browser support. Full round3 QA window offered13:40–13:50 on My Music Lead's9223 shared Spark server; use own5211 reverse tunnel and disconnect only own context. No browser remains active from our completed targeted test.
+
 ## RESUME — menu layouts Lead (2026-12-02 12:03 ET)
 
 - Owner: menu layouts Task Lead, working in the isolated `aerobeat-web-assembly-menu-layouts` worktree, branch `menu-layouts`. Do not edit the unrelated shared-main worktree. Coordinator: `session-43415b9f-d800-4133-977e-393b093a76a8` (local Pico).

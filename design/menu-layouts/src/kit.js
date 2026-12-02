@@ -9,7 +9,7 @@
 // and type (Aqua Sans): clear glass around a white mat with an ink hairline, and the band of sunlight
 // as hold progress. Coordinates are design px on the 1600x1000 frame; an item stands `depth` metres
 // from the eye and its local units are design px.
-import { FS_GLASS, FS_TEX, VS } from '@aerobeat/theme-aqua/shaders.js';
+import { FS_GLASS_TINT, FS_TEX, VS } from '@aerobeat/theme-aqua/shaders.js';
 import { sphereMesh, torusMesh, roundedBox } from '@aerobeat/theme-aqua/geometry.js';
 import { C, FONT } from '@aerobeat/theme-aqua/palette.js';
 
@@ -130,6 +130,7 @@ export function glyph(g, kind, cx, cy, u, ink = C.ink) {
     g.beginPath(); g.arc(cx, cy + u * 1.05, u * 0.9, Math.PI * 1.12, Math.PI * 1.88); g.closePath(); g.fill();
   } else if (kind === 'back') { g.lineWidth = u * 0.3; line(0.4, -0.9, -0.5, 0, 0.4, 0.9); }
   else if (kind === 'next') { g.lineWidth = u * 0.3; line(-0.4, -0.9, 0.5, 0, -0.4, 0.9); }
+  else if (kind === 'library') { g.lineWidth = u * 0.18; for (const dx of [-0.72, 0, 0.72]) { rr(g, cx + dx * u - u * 0.24, cy - u * 0.9, u * 0.48, u * 1.8, u * 0.08); g.stroke(); } }
   else if (kind === 'search') { g.lineWidth = u * 0.24; g.beginPath(); g.arc(cx - u * 0.2, cy - u * 0.2, u * 0.62, 0, 7); g.stroke(); line(0.25, 0.25, 0.95, 0.95); }
   else if (kind === 'check') { g.lineWidth = u * 0.3; line(-0.8, 0, -0.25, 0.6, 0.85, -0.6); }
   else if (kind === 'close') { g.lineWidth = u * 0.28; line(-0.7, -0.7, 0.7, 0.7); line(0.7, -0.7, -0.7, 0.7); }
@@ -194,8 +195,8 @@ export function createKit(menu, pc) {
     m.update();
     return m;
   }
-  const glass = (base, mode = 1, extra = {}) => material('glass', FS_GLASS, { depthWrite: true, cull: pc.CULLFACE_BACK,
-    params: { uTube: 1, uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: 0, uBase: base, uPx: 0.001, ...extra } });
+  const glass = (base, mode = 1, extra = {}) => material('glass', FS_GLASS_TINT, { depthWrite: true, cull: pc.CULLFACE_BACK,
+    params: { uTint: [1, 1, 1], uTube: 1, uBand: 1, uProg: 0, uHead: 0, uHover: 0, uFlash: 0, uMode: mode, uRefl: 0, uBase: base, uPx: 0.001, ...extra } });
   const texMat = (tex) => material('tex', FS_TEX, { depthWrite: true, params: { uTex: tex, uSink: 1 } });
 
   const items = new Set();
@@ -272,7 +273,13 @@ export function createKit(menu, pc) {
       const [pw, ph] = it.plateSize;
       TEXT_BOX.current = { name: it.key ?? it.id, w: pw, h: ph, round: o.kind === 'bubble' || o.kind === 'ring' };
       if (globalThis.__mlOverflow) globalThis.__mlOverflow = globalThis.__mlOverflow.filter((r) => r.part !== (it.key ?? it.id));
-      const c = makeCanvas(pw, ph, (g) => drawContent(g, pw, ph, it), o.kind === 'panel' || o.kind === 'plate' ? 2 : 3);
+      const c = makeCanvas(pw, ph, (g) => {
+        drawContent(g, pw, ph, it);
+        if (it.locked) {
+          g.save(); g.globalCompositeOperation = 'source-atop';
+          g.fillStyle = 'rgba(0,20,35,0.28)'; g.fillRect(0, 0, pw, ph); g.restore();
+        }
+      }, o.canvasScale ?? (o.kind === 'panel' || o.kind === 'plate' ? 2 : 3));
       TEXT_BOX.current = null;
       const old = it.tex;
       it.canvas = c; it.tex = ctx.texture(c, { mips: true });
@@ -301,8 +308,11 @@ export function createKit(menu, pc) {
     const k = it.kind;
     if (k === 'bubble' || k === 'ring') {
       const r = w / 2;
-      g.beginPath(); g.arc(r, r, r - 1.5, 0, Math.PI * 2); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
-      g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.beginPath(); g.arc(r, r, r - 2, 0, Math.PI * 2); g.stroke();
+      // Bubbles carry type/icons directly on glass; only the hero ring keeps its disc.
+      if (k === 'ring') {
+        g.beginPath(); g.arc(r, r, r - 1.5, 0, Math.PI * 2); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.beginPath(); g.arc(r, r, r - 2, 0, Math.PI * 2); g.stroke();
+      }
       if (it.draw) it.draw(g, w, h, it);
       else {
         const hasIcon = Boolean(it.icon);
@@ -321,20 +331,16 @@ export function createKit(menu, pc) {
     if (k === 'dome') {
       if (it.draw) it.draw(g, w, h, it);
       else {
-        // the label sits on a white mat (text never floats on glass), centred with its icon
+        // Plain type directly on the dome. Keep the label itself on the centre axis,
+        // with its icon beside it rather than shifting Back/Home/Play off-centre.
         const size = Math.round(Math.min(44, h * 0.28));
         g.font = `700 ${size}px ${FONT}`;
-        const tw = g.measureText(it.label ?? '').width, iw = it.icon ? size * 0.7 : 0, gap = it.icon ? 12 : 0, x0 = (w - tw - iw - gap) / 2;
+        const tw = g.measureText(it.label ?? '').width;
         const subSize = Math.round(size * 0.58);
-        let sw = 0; if (it.sub) { g.font = `400 ${subSize}px ${FONT}`; sw = g.measureText(it.sub).width; }
-        const mw = Math.min(w - 8, Math.max(tw + iw + gap, sw) + 48), mh = it.sub ? size * 1.95 + 16 : size * 1.5 + 12;
-        const my = (h - mh) / 2 + 4;
-        rr(g, (w - mw) / 2, my, mw, mh, Math.min(mh / 2, 26)); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
-        g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.stroke();
-        const ty = my + size * 1.08 + 4;
-        if (it.icon) glyph(g, it.icon, x0 + iw / 2, ty - size * 0.35, size * 0.36);
-        T(g, it.label ?? '', x0 + iw + gap, ty, { size });
-        if (it.sub) T(g, it.sub, w / 2, ty + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: mw - 24 });
+        const cy = it.sub ? h / 2 - subSize * 0.65 : h / 2;
+        if (it.icon) glyph(g, it.icon, w / 2 - tw / 2 - size * 0.36 - 12, cy, size * 0.36);
+        T(g, it.label ?? '', w / 2, cy + size * 0.36, { size, align: 'center', max: w - 32 });
+        if (it.sub) T(g, it.sub, w / 2, cy + size * 0.36 + subSize * 1.35, { size: subSize, weight: 400, align: 'center', max: w - 32 });
       }
       if (it.locked) crownBadge(g, w * 0.82, h * 0.25, 20);
       return;
@@ -367,18 +373,28 @@ export function createKit(menu, pc) {
     if (tip && tip.of === it) { tip.until = Math.max(tip.until, until); return; }
     hideTip();
     const right = it.x < 1100;
-    const w = 320, h = 132, x = Math.max(w / 2 + 20, Math.min(1600 - w / 2 - 20, right ? it.x + (it.w / 2) + w / 2 + 10 : it.x - it.w / 2 - w / 2 - 10));
-    const y = Math.max(h / 2 + 20, Math.min(1000 - h / 2 - 60, it.y));
-    const panel = add({ kind: 'panel', x, y, w, h, depth: (it.depth ?? 1.75) - 0.05, order: 180, name: 'premium-tip',
-      draw: (g) => { crown(g, 36, 40, 16); T(g, 'Part of AeroBeat Premium', 62, 47, { size: 21 }); } });
-    const close = add({ kind: 'bubble', x: x + w / 2 + 6, y: y - h / 2 - 6, w: 56, depth: (it.depth ?? 1.75) - 0.09, order: 186, icon: 'close', name: 'premium-close',
+    const w = 400, h = 184, x = Math.max(w / 2 + 60, Math.min(1600 - w / 2 - 60, right ? it.x + (it.w / 2) + w / 2 + 10 : it.x - it.w / 2 - w / 2 - 10));
+    const y = Math.max(h / 2 + 60, Math.min(1000 - h / 2 - 60, it.y));
+    const dim = add({ kind: 'plate', x: 800, y: 500, w: 4800, h: 3000, canvasScale: 0.125, depth: 1, order: 400, noMat: true, name: 'premium-dim',
+      draw: (g, W, H) => { g.fillStyle = 'rgba(0,15,30,0.48)'; g.fillRect(0, 0, W, H); } });
+    const panel = add({ kind: 'panel', x, y, w, h, depth: (it.depth ?? 1.75) - 0.05, order: 410, name: 'premium-tip',
+      draw: (g) => {
+        crown(g, 38, 52, 16);
+        T(g, 'Part of AeroBeat Premium', 70, 59, { size: 21, max: w - 96 });
+      } });
+    const close = add({ kind: 'bubble', x: x + w / 2 + 6, y: y - h / 2 - 6, w: 56, depth: (it.depth ?? 1.75) - 0.09, order: 430, icon: 'close', name: 'premium-close',
       onSelect: () => hideTip() });
-    const btn = add({ kind: 'pill', x, y: y + 26, w: 200, h: 52, depth: (it.depth ?? 1.75) - 0.08, order: 185, accent: true, label: 'Upgrade', name: 'premium-upgrade',
+    const btn = add({ kind: 'pill', x, y: y + 40, w: 200, h: 52, depth: (it.depth ?? 1.75) - 0.08, order: 420, accent: true, label: 'Upgrade', name: 'premium-upgrade',
       onSelect: () => { hideTip(); onUpgrade(it); } });
-    tip = { of: it, parts: [panel, btn, close], until };
-    panel.want = 1; btn.want = 1; close.want = 1;
-    // while the tip is open it is the only target (it overlaps its neighbours)
-    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== btn.id && t.name !== close.id);
+    // Manual draw order alone cannot beat depth written by foreground glass.
+    // These existing kit materials render after the dimmer without depth rejection.
+    for (const p of [dim, panel, btn, close]) for (const m of p.mats) {
+      m.depthTest = false; m.depthWrite = false; m.update();
+    }
+    tip = { of: it, parts: [dim, panel, btn, close], until };
+    // Keep the originating target selectable so a click/hold can pin its hover tip;
+    // all neighbours stay muted, including those under the prompt controls.
+    tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== it.id && t.name !== btn.id && t.name !== close.id);
     for (const t of tip.muted) t.disabled = true;
   }
   function hideTip() { if (!tip) return; for (const p of tip.parts) remove(p); for (const t of tip.muted ?? []) t.disabled = false; tip = null; }
@@ -418,6 +434,7 @@ export function createKit(menu, pc) {
       const alpha = clamp01(it.show * 1.4) * (it.disabled ? 0.45 : 1) * (it.fade ?? 1);
       for (const m of it.mats) m.setParameter('uAlpha', alpha);
       for (const m of it.glassMats) {
+        m.setParameter('uTint', it.locked ? [0.48, 0.55, 0.6] : [1, 1, 1]);
         m.setParameter('uHover', it.hoverAmt); if (!it.manualProg) m.setParameter('uProg', it.accent ? Math.max(it.armSm, 1) : it.armSm);
         m.setParameter('uFlash', it.flash);
       }

@@ -105,7 +105,7 @@ const setupVrScreen = { build: setupVr, strip: false, onXr: ({ nav, menu }) => {
 function tpose({ kit, nav, state: st, params }) {
   const ring = kit.add({ kind: 'ring', x: 800, y: 450, w: 480, name: 'tpose-ring', draw: (g, W, H, it) => {
     const r = W / 2;
-    g.save(); g.translate(r, r + 10); g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
+    g.save(); g.translate(r, r - 28); g.scale(0.82, 0.82); g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
     g.beginPath(); g.arc(0, -82, 20, 0, 7); g.fillStyle = C.ink; g.fill();
     g.beginPath(); g.moveTo(-105, -45); g.lineTo(105, -45); g.moveTo(0, -58); g.lineTo(0, 25); g.moveTo(0, 25); g.lineTo(-38, 100); g.moveTo(0, 25); g.lineTo(38, 100); g.stroke(); g.restore();
     T(g, it.done ? 'Calibrated' : 'Hold a T-pose', r, W - 56, { size: 24, align: 'center', max: W * 0.55 });
@@ -141,7 +141,6 @@ function home({ kit, nav, state: st }) {
     T(g, d.name, r, 228, { size: 40, align: 'center', max: W - 60 });
     T(g, "Today's playlist", r, 266, { size: 24, weight: 400, align: 'center' });
     T(g, `${d.songs.length} songs · ${d.total}`, r, 300, { size: 22, weight: 400, align: 'center', color: SOFT });
-    sunPill(g, 'Free', r, 312, 15, { align: 'center' });
   } }));
   // For You: Recommended, Popular, New To You (crowned when locked)
   parts.push(kit.add({ kind: 'panel', x: 1190, y: 200, w: 210, h: 54, depth: 1.9, draw: (g, W, H) => {
@@ -157,43 +156,21 @@ function home({ kit, nav, state: st }) {
       T(g, p.kind, r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
     } }));
   });
-  // your progress + friends (signed in) or the sign-in nudge (guest), under For You
-  parts.push(kit.add({ kind: 'panel', x: 1190, y: 600, w: 700, h: 210, depth: 1.8, name: 'home-progress', onSelect: () => nav.go(signedIn() ? 'friends' : 'signin'), draw: (g, W, H) => {
-    if (!signedIn()) {
-      T(g, 'Your progress', 30, 46, { size: 24 });
-      T(g, 'Guests can play today’s playlist.', 30, 86, { size: 20, weight: 400 });
-      T(g, 'Sign in to keep your athlete score, streak and friends.', 30, 116, { size: 20, weight: 400 });
-      sunPill(g, 'Sign in to add friends', 30, 140, 17);
-      return;
-    }
-    // left half: you this week, with the (paid) trend line
-    T(g, 'You', 30, 42, { size: 22 });
-    T(g, `Athlete score ${st.score} · ${st.streak}-day streak`, 30, 72, { size: 18, weight: 400 });
-    T(g, `${st.weekMinutes} minutes this week`, 30, 98, { size: 18, weight: 400 });
-    const cx = 30, cy = 120, cw = 290, ch = 62;
-    rr(g, cx, cy, cw, ch, 10); g.fillStyle = 'rgba(46,201,207,0.10)'; g.fill();
-    g.beginPath(); for (let i = 0; i < 26; i++) { const x = cx + 8 + i * (cw - 16) / 25, y = cy + ch - 10 - (Math.sin(i * 0.5) * 0.3 + i / 26 * 0.6 + 0.1) * (ch - 20); i ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.lineWidth = 2.4; g.strokeStyle = paid ? C.lagoon : 'rgba(11,69,102,0.25)'; g.stroke();
-    T(g, '26 weeks', cx + cw - 8, cy + 18, { size: 13, weight: 400, align: 'right', color: SOFT });
-    if (!paid) crownBadge(g, cx + cw - 20, cy + ch - 18, 14);
-    // right half: friends card
-    hairline(g, 345, 24, 1); g.fillStyle = 'rgba(11,69,102,0.16)'; g.fillRect(345, 24, 1.2, H - 48);
-    T(g, 'Friends', 370, 42, { size: 22 });
-    if (st.friends === 'none') {
-      T(g, 'Invite a friend to move together.', 370, 76, { size: 18, weight: 400 });
-      T(g, 'Your code: K7QM-2P', 370, 106, { size: 18 });
-      sunPill(g, 'Invite', 370, 126, 16);
-      return;
-    }
-    T(g, 'You and your friends moved', 370, 72, { size: 16, weight: 400 }); T(g, '412 minutes this week', 370, 92, { size: 16 });
-    T(g, 'sam#4821 beat your best on Morning Mix', 370, 122, { size: 15, weight: 400, max: 310 });
-    T(g, 'rio_k#1093 kept a 9-day streak  🙌', 370, 146, { size: 15, weight: 400, max: 310 });
-    T(g, 'See all ›', W - 30, H - 22, { size: 16, align: 'right', color: SOFT });
+  // Home shows only score and this week's workout stamps; detailed progress lives in Account.
+  if (signedIn()) parts.push(kit.add({ kind: 'panel', x: 1190, y: 600, w: 640, h: 170, name: 'home-week', draw: (g, W) => {
+    T(g, `Athlete score ${st.score}`, 24, 38, { size: 24, max: W - 48 });
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    days.forEach((day, i) => {
+      const x = 24 + i * 85;
+      rr(g, x, 56, 78, 90, 10); g.fillStyle = 'rgba(46,201,207,0.13)'; g.fill();
+      T(g, day, x + 39, 80, { size: 16, align: 'center', max: 68 });
+      if ([0, 1, 3, 4].includes(i)) glyph(g, 'check', x + 39, 112, 14);
+    });
   } }));
   // Library = My Music (screens-music.js): Premium gets it all; a signed-in free athlete gets it for
   // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).
-  parts.push(kit.add({ kind: 'dome', x: 300, y: 830, w: 320, h: 160, label: 'Library', sub: paid ? 'My Music' : signedIn() ? 'Shared with me' : 'Premium', name: 'library', locked: !signedIn(), onSelect: () => nav.go('library') }));
-  parts.push(kit.add({ kind: 'dome', x: 1300, y: 830, w: 320, h: 160, label: 'Search', sub: 'Coming later', icon: 'search', name: 'search', locked: !paid, onSelect: () => nav.go('search') }));
+  parts.push(kit.add({ kind: 'bubble', x: 300, y: 820, w: 210, label: 'Library', icon: 'library', name: 'library', locked: !signedIn(), onSelect: () => nav.go('library') }));
+  parts.push(kit.add({ kind: 'bubble', x: 1300, y: 820, w: 210, label: 'Search', icon: 'search', name: 'search', locked: !paid, onSelect: () => nav.go('search') }));
   if (!signedIn()) parts.push(mockPill(kit, 800, 860, 'sign in as Premium', () => { st.account = 'premium'; st.chrome.rebuild(); nav.refresh(); }, 260));
   return parts;
 }

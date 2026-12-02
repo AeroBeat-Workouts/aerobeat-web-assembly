@@ -6,19 +6,20 @@ Open it at `/review/menu-layouts/` once it is published. It works flat (mouse, t
 
 ## The flow
 
-Revision 2 applies Derrick's review of 2026-12-02 (see "Decided" below).
+Revision 3 applies Derrick's latest review of 2026-12-02. Birthday editing and confirmation are separate screens; account creation can be canceled back to guest. Birthday can be edited later in Account. Premium prompts dim the screen and sit in front; locked items are darkened. Bubble labels sit directly on the bubble, without an extra pill.
 
 1. **Welcome and setup.** A progress bar, then **"Welcome To AeroBeat"** (or **"Welcome Back, <handle>"** for a remembered athlete) and "How are you working out today?": **Webcam** or **VR**.
-   - Below them: **Sign In** when signed out, **Switch Account** when an athlete is remembered. This is one of two places to sign in; the account chip on every menu screen is the other. Both are intended.
+   - Below them: **Sign In** when signed out, **Switch Account** when an athlete is remembered. The top-right guest chip reads **Guest Athlete** and is not a button; signed-in athletes use their chip to open Account. The chip is also inactive during sign-in. Back from sign-in returns to Welcome unless input was chosen and calibration completed.
    - Webcam: Allow camera, then framing. Once the body is in view the T-pose starts on its own. If the knees are out of view the athlete can **continue torso-only**, with knee strikes turned off. Blocked-camera state included.
    - VR: Enter VR, then T-pose.
    - T-pose: hold for 3 s while a band of sunlight fills the ring. It happens once per session; Settings and the pause panel can redo it.
 2. **Home.**
    - The daily playlist is the glass ring on the left (free; guests can play it).
    - **For You** (Recommended, Popular, New To You) and **Search** carry a crown when locked. **Library** opens **My Music** (item 13): Premium gets all of it; a signed-in free athlete gets only "Shared with me"; a guest sees the crown.
-   - The account chip sits top right. A guest sees a sunlit "Sign in to keep your athlete score"; a signed-in athlete sees handle, tier and athlete score.
-   - The progress card shows you and a friends summary, with a 26-week trend line (crowned for free athletes).
-   - The **system strip** sits bottom centre on every menu screen: Fullscreen (Exit VR in VR), Settings, Account.
+   - The account chip sits top right. A guest sees **Guest Athlete**; a signed-in athlete sees handle, tier and athlete score.
+   - Signed-in athletes see their score and seven Monday–Sunday workout-day stamps. Streaks, total hours, graphs and friends live in Account, not Home.
+   - Library and Search are icon-and-label tiles without subtitles; crowns indicate locks. Today's playlist has no Free badge.
+   - The **system strip** sits bottom centre on every menu screen: Fullscreen (Exit VR in VR) and Settings. Account is reached through the signed-in chip.
 3. **Playlist detail.**
    - Left: songs with lengths, total time, a one-line theme note, and paging (Up / More) for long playlists.
    - Centre: the art, **Flow / Boxing**, **Use Theme** (the playlist's theme, with its preview image; crowned for free athletes) and **Options**. These are remembered **per athlete**: the next playlist opens with your last choices. Changing one redraws only that control.
