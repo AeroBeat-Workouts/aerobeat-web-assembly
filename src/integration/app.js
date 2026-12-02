@@ -533,21 +533,28 @@ async function applyAthlete() {
 // First sign-in: age (once) and handle (friends plan §2; places until the glass kit lands)
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false };
+const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, page: "year" };
 async function showAgePlace() {
   const v = ageView(setup);
   await menu.setPlace("age", setup.confirming
     ? { title: v.confirm, lines: ["This can't be changed later.", "We keep only 13–17 or adult."], items: [{ title: "Yes", sub: "Continue", action: "confirm" }, { title: "Change", sub: "Go back", action: "edit" }] }
-    : { title: "When were you born?", lines: [`${v.monthLabel} ${v.year}`, "Month and year only"], items: [{ title: "Month", sub: v.monthLabel, action: "month" }, { title: "Year −1", sub: String(v.year), action: "year-down" }, { title: "Year +1", sub: String(v.year), action: "year-up" }, { title: "Next", sub: "Confirm", action: "continue" }] });
+    // Two pages: the year (−10 / −1 / +1 keep older athletes to a few holds), then the month.
+    : setup.page === "year"
+      ? { title: String(v.year), lines: ["What year were you born?", "Then the month"], items: [{ title: "Year −10", sub: String(v.year - 10), action: "year-down-10" }, { title: "Year −1", sub: String(v.year - 1), action: "year-down" }, { title: "Year +1", sub: String(Math.min(new Date().getUTCFullYear(), v.year + 1)), action: "year-up" }, { title: "Next", sub: "Month", action: "to-month" }] }
+      : { title: `${v.monthLabel} ${v.year}`, lines: ["And the month?", "Month and year only"], items: [{ title: "Month −1", sub: ageView({ month: setup.month - 1, year: setup.year }).monthLabel, action: "month-down" }, { title: "Month +1", sub: ageView({ month: setup.month + 1, year: setup.year }).monthLabel, action: "month" }, { title: "Year", sub: "Go back", action: "to-year" }, { title: "Next", sub: "Confirm", action: "continue" }] });
   await menu.goTo({ id: "age" });
 }
 /** @param {string} action */
 async function ageAction(action) {
   if (action === "month") setup.month = setup.month % 12 + 1;
   if (action === "year-down") setup.year -= 1;
+  if (action === "year-down-10") setup.year -= 10;
+  if (action === "month-down") setup.month = (setup.month + 10) % 12 + 1;
+  if (action === "to-month") setup.page = "month";
+  if (action === "to-year") setup.page = "year";
   if (action === "year-up") setup.year = Math.min(new Date().getUTCFullYear(), setup.year + 1);
   if (action === "continue") setup.confirming = true;
-  if (action === "edit") setup.confirming = false;
+  if (action === "edit") { setup.confirming = false; setup.page = "year"; }
   if (action !== "confirm") { await showAgePlace(); return; }
   try {
     const r = await auth.api.friends.setAge(setup.month, setup.year);

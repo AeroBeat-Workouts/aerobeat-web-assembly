@@ -149,7 +149,8 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
-  'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 300, 360, 80]], what: 'First sign-in, age step: Month, Year -1, Year +1, Next around the hero "When were you born?" (the default year follows the current year, masked)' },
+  'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
+  'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
   'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
   'friends-handle': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[200, 150, 160, 90], [200, 350, 160, 90], [940, 150, 160, 90]], what: 'Handle step: three suggested names (random, masked) and More around "Pick a handle"' },
   'home-frutiger-aqua': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [{ x: 170, y: 110, w: 400, h: 350, why: 'hero: the playlist of the day (API daily) changes every day' }], what: 'Flat home, frutiger-aqua: the live playlist of the day on the hero and three recommendations (covers from BeatSaver), Library, More, Enter VR / Use camera buttons' },
@@ -938,11 +939,16 @@ async function friendsSetup(J) {
   await J.ev((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), t);
   must(`${J.j} 1 first sign-in shows the age step`, await waitScreen(J, 'age', null, 20000), JSON.stringify(await screenOf(J)));
   await shot(J, 'friends-age');
-  await press(J, 'bubble-1');   // Month: January → February
-  for (let i = 0; i < 3; i++) await press(J, 'bubble-2');   // Year −1 ×3
+  await press(J, 'bubble-1');   // Year −10
+  await press(J, 'bubble-2');   // Year −1
+  await press(J, 'bubble-4');   // Next: month page
+  await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.page === 'month', null, 5000);
+  await settle(J);
+  await shot(J, 'friends-age-month');
+  await press(J, 'bubble-2');   // Month +1: January → February
   const set = await J.ev(() => ({ ...(/** @type {any} */ (window)).__integration.setup }));
-  must(`${J.j} 2 steppers move (Feb, 3 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 28, JSON.stringify(set));
-  await press(J, 'bubble-4');   // Continue
+  must(`${J.j} 2 steppers move (Feb, 11 years back)`, set.month === 2 && set.year === new Date().getUTCFullYear() - 36, JSON.stringify(set));
+  await press(J, 'bubble-4');   // Next: confirm
   await until(J.page, () => (/** @type {any} */ (window)).__integration.setup.confirming === true, null, 5000);
   await settle(J);
   await shot(J, 'friends-age-confirm');
