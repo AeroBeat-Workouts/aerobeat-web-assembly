@@ -239,3 +239,19 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
 - community totals display.
 
 **Tonight:** 00:20 ET wake for the live-daily E2E.
+
+### 2026-12-02 morning
+
+- **0.1.0 gate failures fixed**
+  - `41fc636`: a refused token no longer leaves the previous athlete signed in. The webcam E2E presses Play again when needed.
+  - `7b54b1a`: frutiger-aero home golden re-recorded; the home journey and goldens are aware of the API daily.
+  - The Release Lead re-cuts 0.1.0 from `7b54b1a` for the 14:00 freeze.
+- **Live daily "December Kickoff" (API) verified**
+  - fallback/daily 4/4, review 4/4.
+  - api-song 13760: package → library → Play.
+  - `cbf4324`: the host posts only `playlist_play`; `song_play` is the game's.
+- **0.1.1 menu renderer:** Pico ruled the menu layouts Lead's glass kit with free placement.
+  - The kit is today `design/menu-layouts/src/kit.js` on branch `menu-layouts`: `createKit(menu, pc)`, `kit.add({kind, x, y, w, h, …, onSelect, locked})`, `kit.reveal/remove/clear`, and screens as `{build}` objects.
+  - Agreed target: `src/menu/kit/`, co-owned with the menu themes Lead; the theme supplies the visuals; declarative `kit.screen(id, layout)` and `kit.show(id)`.
+  - It waits on Derrick approving the layouts.
+- **Pico disk is 99% full.** Run heavy E2E and builds on a Spark through the Spark Center. I pruned old `.tmp/integration-e2e` runs.
