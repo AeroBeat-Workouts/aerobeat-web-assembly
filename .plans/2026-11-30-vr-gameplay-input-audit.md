@@ -676,7 +676,7 @@ Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in on
 - Not run: a real Quest 2 or a real webcam.
 
 **Follow-ups for Derrick.**
-- VR-only 200 ms floor or per-input charts would bring Back 2 Back from 350 to about 485 punches (ShadowBoxr: 530).
+- ~~VR-only 200 ms floor or per-input charts~~ Done in `m5ix.25` below.
 - Approve the two Boxing golden candidates.
 
 ## Hosted start waits for a playable song (2026-12-02, Bead `m5ix.24`, 0.1.1)
@@ -703,4 +703,60 @@ Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in on
 - `e2e-vr-visual-test.mjs --local`: play 30/30 (includes race 3r), handoff 23/23, boxing 27/27.
 - Integration branch `menu-integration-hosted-flat` with this `src/index.js`, running the `{maps}` app.js from before the Lead's workaround: flat-play, controls, flat-test and library pass 53/54 three times in a row. The one failure is the `game-test-flat` golden, which is at 92.49% both before and after the fix.
 - Separate integration-build gap, reported to the integration Lead (not part of this fix). The integration build loads MediaPipe's `vision_bundle.js` from cdn.jsdelivr.net, which the E2E's local public CSP blocks. Camera Play then ends at once with an `importScripts` error (hosted-play-end "host" while calibrating). From the outside this looks like the reported bug. The local E2E allows the CDN only in a throwaway copy; the published CSP blocks it too.
+- Not run: a real Quest 2.
+
+## 0.1.1 VR-only Boxing chart, 200 ms floor (2026-12-02, Bead `m5ix.25`)
+
+**Decision (Derrick).** VR and webcam Boxing charts may now differ. VR gets a denser chart with a 200 ms floor between events. Webcam keeps 250 ms. Both keep 400 ms between two punches of the same hand.
+
+**Mechanism.** Each import now carries one more Boxing chart, so every song has four charts. The game picks the chart by input.
+- Converter (content-authoring `c5372eb`): a new collider chart `boxing_collider_vr_v1` with chart ID `…-boxing-collider-vr-<difficulty>`.
+  - The rules are the same as the webcam no-knee chart except the 200 ms event floor (`colliderVrPunchMinGapMs`). The VR chart has no knees.
+  - Chart order: no-knee, knee, VR, Flow; the traces follow the same order.
+  - `reprocessBoxingChart` now takes `"standard" | "knee" | "vr"`.
+  - Stored packages with one or two collider charts still validate and reprocess.
+- Contracts (`93da740`): the new ruleset ID.
+- Content runtime (`435e96a`): accepts the four-chart package. The VR chart is its own variant with its own score identity.
+- Gameplay (`10b294c`): the VR ruleset is judged exactly like the no-knee chart. `chartSeamRules.boxingVrGapMs` = 200.
+- Assembly:
+  - `preferredBoxingColliderVariant(variants, knees, xr)` returns the VR chart when the input is `xr`. That covers camera-free Play in VR and hosted VR (both go through `playInVr`). Older packages without a VR chart fall back to the no-knee chart.
+  - Webcam is unchanged: no-knee, or knee when knee strikes are on.
+  - `isBoxingColliderRulesetId` replaces the two-ruleset checks in `index.js` (localized edits only).
+  - Adaptive difficulty: when the playing chart is the VR chart, seams use 200 ms. The siblings follow the playing ruleset, so VR siblings are VR charts.
+- Score partitions are per chart and input. A VR run scores in `ab-chart-…-boxing-collider-vr-<difficulty>|…|boxing_collider_vr_v1…|input:xr`, separate from the webcam charts.
+
+**Density, VR chart vs webcam chart, `measure-spacing.mjs` (`RULESET=boxing_collider_vr_v1`).** ShadowBoxr on 32ca9: 530 punches, 12% guards, median gap 210 ms.
+
+| Map | Webcam punches | VR punches | VR guard share | VR punches/min | VR median gap | VR opposite-hand median | VR same-hand median |
+|---|---|---|---|---|---|---|---|
+| 32ca9 Back 2 Back (150 BPM) | 350 | 485 | 7.8% | 178.3 | 300 ms | 200 ms | 600 ms |
+| 275e3 (160) | 335 | 349 | 10.5% | 122.5 | 375 ms | 375 ms | 938 ms |
+| 28052 (121) | 396 | 533 | 11.2% | 143.5 | 372 ms | 372 ms | 744 ms |
+| 28240 (184) | 355 | 356 | 11.9% | 104.6 | 489 ms | 489 ms | 978 ms |
+| f91e (92) | 290 | 290 | 9.1% | 99.6 | 489 ms | 489 ms | 978 ms |
+
+Maps whose half-beat is 200–249 ms gain the most (32ca9, 28052). Faster maps (half-beat < 200 ms) or slower ones (≥ 250 ms) barely change.
+
+**Verification (2026-12-02).**
+- Converter `npm test` passes, including the new `validate-boxing-vr.js`:
+  - VR events ≥ 200 ms apart, with some pairs under 250 ms; webcam ≥ 250 ms;
+  - same hand ≥ 400 ms on all three charts; no knees on the VR chart;
+  - stored 1-, 2- and 3-collider packages reprocess;
+  - VR boundary: 200 ms is kept and 199 ms is dropped.
+  - Two pinned hashes were re-pinned (authoring-service, 3C9D).
+- Contracts, content and gameplay `npm test` pass. Gameplay checks that a 200 ms seam passes for the VR chart and slides for webcam.
+- Assembly:
+  - `test/athlete-adaptive.test.js` 10/10. A new test checks that a VR Boxing run switches difficulty at a 200 ms seam half a beat earlier than webcam; it fails without the change.
+  - `test/xr-equipment-source.test.js` 23/23, now judged on the VR ruleset.
+  - `validate-gameplay-mode-selection.js`: VR picks the VR chart; webcam picks no-knee or knee; VR falls back to no-knee.
+  - VR harness unchanged: every family hits 50/50 at every height except long hooks at 46/50; the held glove misses.
+  - Four validators were updated for the fourth chart.
+  - `test:unit`: the same four checks fail only because of the worktree setup, as in `m5ix.23`.
+- E2E VR, `e2e-vr-visual-test.mjs --dev --journey=boxing`: 29/29 on a real import of 1dcf4.
+  - 4k: VR Play loads `boxing_collider_vr_v1`.
+  - 4l: on every imported difficulty the VR chart keeps ≥ 200 ms between events and ≥ 400 ms same hand, and the webcam chart ≥ 250 ms.
+  - 4m: the VR chart really uses its floor. On ExpertPlus it has 431 events against 366 webcam, with 111 gaps under 250 ms (the shortest 245.9 ms).
+  - Punches hit: straights 7/7, hooks 22/22, uppercuts 1/1.
+  - Goldens `vr-boxing-tpose` and `vr-boxing-playing` were rewritten as candidates with a manifest reason. They await Derrick; before the rewrite they differed by 0.00% and 1.74%.
+- E2E webcam, `validate-boxing-own-side-hook-browser.js` on the 250 ms chart: still 5/5.
 - Not run: a real Quest 2.

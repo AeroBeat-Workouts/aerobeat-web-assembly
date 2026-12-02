@@ -547,7 +547,7 @@
     {
       "state": "vr-boxing-tpose",
       "viewport": "1280x720",
-      "build": "db8605e (vite dev)",
+      "build": "aa0f77a+working-tree (vite dev)",
       "releaseProof": null,
       "date": "2026-12-02",
       "status": "candidate",
@@ -569,13 +569,18 @@
           "date": "2026-12-02",
           "replacedBuild": "2236cb8 (vite dev)",
           "change": "0.1.1 m5ix.23: Boxing charts re-converted (own-side inner-column hooks, 250/400 ms floors, both hands -> one punch, up-diagonal guards); captured on the new converter + judge"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "db8605e (vite dev)",
+          "change": "0.1.1 m5ix.25: VR Play now loads the VR Boxing chart (boxing_collider_vr_v1, 200 ms event floor); captured on the new converter + content runtime"
         }
       ]
     },
     {
       "state": "vr-boxing-playing",
       "viewport": "1280x720",
-      "build": "db8605e (vite dev)",
+      "build": "aa0f77a+working-tree (vite dev)",
       "releaseProof": null,
       "date": "2026-12-02",
       "status": "candidate",
@@ -610,6 +615,11 @@
           "date": "2026-12-02",
           "replacedBuild": "2236cb8 (vite dev)",
           "change": "0.1.1 m5ix.23: Boxing charts re-converted (own-side inner-column hooks, 250/400 ms floors, both hands -> one punch, up-diagonal guards); captured on the new converter + judge"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "db8605e (vite dev)",
+          "change": "0.1.1 m5ix.25: VR Play now loads the VR Boxing chart (boxing_collider_vr_v1, 200 ms event floor); captured on the new converter + content runtime"
         }
       ]
     },

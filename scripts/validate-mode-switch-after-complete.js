@@ -31,13 +31,15 @@ const methods = new Function(
   "gameplayBoxingColliderSettings",
   "VISUAL_TEST_CONTENT_OPTIONS",
   "conversionRecipeIds",
+  "isBoxingColliderRulesetId",
   `return ({${extendScoringClock},${configure},${selectVariant},${selectContent.replace(/\n  async recoverFailedContentConfiguration\(/u, ",\n  async recoverFailedContentConfiguration(")}})`
 )(
   { flow: "flow_colliders_v1", boxingCollider: "boxing_collider_v1" },
   () => defaultFlowColliderSettings,
   () => ({}),
   { purpose: "visual_test" },
-  []
+  [],
+  (rulesetId) => ["boxing_collider_v1", "boxing_collider_knee_v1", "boxing_collider_vr_v1"].includes(rulesetId)
 );
 
 const hash = "a".repeat(64);

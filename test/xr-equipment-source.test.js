@@ -24,7 +24,7 @@ const metres = (jx, jy, forwardM) => Object.freeze({ x: (jx - 1.5) * cell, y: ca
 const lerp = (a, b, p) => a + (b - a) * Math.max(0, Math.min(1, p));
 
 function variant(mode) {
-  return { variantId: `xr-${mode}`, chartId: `xr-${mode}-chart`, mode, rulesetId: mode === "flow" ? "flow_colliders_v1" : "boxing_collider_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } };
+  return { variantId: `xr-${mode}`, chartId: `xr-${mode}-chart`, mode, rulesetId: mode === "flow" ? "flow_colliders_v1" : "boxing_collider_vr_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } };
 }
 
 /**

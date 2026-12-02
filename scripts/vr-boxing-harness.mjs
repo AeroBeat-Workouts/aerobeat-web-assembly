@@ -1,5 +1,5 @@
 // @ts-check
-// VR Boxing data harness (node, no browser): realistic punches (scripts/vr-boxing-kinematics.js) at
+// VR Boxing data harness (node, no browser; judges the VR chart ruleset boxing_collider_vr_v1, m5ix.25): realistic punches (scripts/vr-boxing-kinematics.js) at
 // 72 Hz through the REAL xrTposeCalibration + xrModeCalibration + xrEquipmentFrame and the REAL gameplay
 // coordinator in camera-free XR Play (input "xr"), with the assembly's real Boxing collider settings.
 // For every punch it reports the verdict and, for misses, which gate rejects it (no geometric contact,
@@ -28,7 +28,7 @@ const VOLUME = { scale: SETTINGS.colliderScale, depthForward: SETTINGS.colliderD
 const COLUMN = { straight: { left: 1, right: 2 }, hook: { left: 1, right: 2 }, uppercut: { left: 1, right: 2 } };
 const ROWS = { straight: [0], hook: [0, 1, 2], uppercut: [0, 1] };
 
-function variant() { return { variantId: "h", chartId: "h-chart", mode: "boxing", rulesetId: "boxing_collider_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } }; }
+function variant() { return { variantId: "h", chartId: "h-chart", mode: "boxing", rulesetId: "boxing_collider_vr_v1", recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, scoreIdentityHash: { schema: "aerobeat/content_hash", version: 1, algorithm: "sha256", value: HASH }, provenance: { kind: "imported" } }; }
 
 /**
  * Run one punch through the real coordinator. Returns the verdict, the pose histories it built and

@@ -40,6 +40,7 @@ import {
   firstUseBoxingRecipeId,
   flowGameplayRulesetIds,
   preferredBoxingColliderVariant,
+  isBoxingColliderRulesetId,
   gameplayRulesetIds,
   readBoxingRecipeIntent,
   readGameplayRulesetIntent,
@@ -629,8 +630,8 @@ export class AeroGame extends HTMLElement {
         if (contentPlayable) {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
-            const preferred = !this.recordedTestPrepared && (selected.rulesetId === gameplayRulesetIds.boxingCollider || selected.rulesetId === gameplayRulesetIds.boxingColliderKnee)
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled) ?? selected // VR controllers cannot strike knee targets
+            const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
@@ -1224,11 +1225,11 @@ export class AeroGame extends HTMLElement {
         this.renderPresenters();
         return this.getSnapshot();
       }
-      const target = rulesetId === gameplayRulesetIds.boxingCollider || rulesetId === gameplayRulesetIds.boxingColliderKnee
+      const target = isBoxingColliderRulesetId(rulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : exactGameplayVariant(content.variants, rulesetId, recipeId);
       if (!target?.variantId) {
-        if (rulesetId === gameplayRulesetIds.boxingCollider || rulesetId === gameplayRulesetIds.boxingColliderKnee) {
+        if (isBoxingColliderRulesetId(rulesetId)) {
           // 0.0.54 W2-E: the selected package predates Boxing collider authoring
           // (no boxing_collider_v1 variant exists in it). Surface the bounded
           // reimport reason through the same lastError/info-action UX path the
@@ -1832,7 +1833,7 @@ export class AeroGame extends HTMLElement {
   selectedScoringClockMinimum(content, setup) {
     const variant = content.selectedVariant;
     if (content.state !== "ready" || !variant || !Array.isArray(content.resolvedEvents)) return undefined;
-    const settings = variant.rulesetId === gameplayRulesetIds.flow ? gameplayFlowColliderSettings(setup) : [gameplayRulesetIds.boxingCollider,gameplayRulesetIds.boxingColliderKnee].includes(variant.rulesetId) ? gameplayBoxingColliderSettings(setup) : null;
+    const settings = variant.rulesetId === gameplayRulesetIds.flow ? gameplayFlowColliderSettings(setup) : isBoxingColliderRulesetId(variant.rulesetId) ? gameplayBoxingColliderSettings(setup) : null;
     return settings ? scoringClockMinimumDurationSeconds(content.resolvedEvents, variant, settings) : undefined;
   }
 
@@ -1898,7 +1899,7 @@ export class AeroGame extends HTMLElement {
     if (futureOnly && this.activeSessionSetup) this.extendSelectedScoringClock(this.activeSessionSetup);
     this.extendSelectedScoringClock(setup);
     if (futureOnly && setup !== this.desiredGameSetup) this.extendSelectedScoringClock(this.desiredGameSetup);
-    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && [gameplayRulesetIds.boxingCollider,gameplayRulesetIds.boxingColliderKnee].includes(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}), ...(!futureOnly && content.selectedVariant.rulesetId === gameplayRulesetIds.boxingColliderKnee ? { kneeColliderSettings: gameplayKneeColliderSettings(setup) } : {}) };
+    const configuration = { packageId: content.packageId, selectedVariant: content.selectedVariant, resolvedEvents, profileIdentity: scoring.identity, scoringSettings: scoring.settings, obstaclesEnabled:setup.obstaclesEnabled, ...(content.selectedVariant.rulesetId === gameplayRulesetIds.flow ? { ...(!futureOnly ? { flowColliderSettings: gameplayFlowColliderSettings(setup) } : {}) } : {}), ...(!futureOnly && isBoxingColliderRulesetId(content.selectedVariant.rulesetId) ? { boxingColliderSettings: gameplayBoxingColliderSettings(setup) } : {}), ...(!futureOnly && content.selectedVariant.rulesetId === gameplayRulesetIds.boxingColliderKnee ? { kneeColliderSettings: gameplayKneeColliderSettings(setup) } : {}) };
     if (futureOnly) this.graph.gameplay.applyFutureContent(configuration);
     else {
       // A new package cannot inherit the outgoing song's active Test transport.
@@ -3103,7 +3104,7 @@ export class AeroGame extends HTMLElement {
     const activeRun = Boolean(session?.packageId) && !["idle", "stopped", "completed"].includes(session.state);
     const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
     const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
-    const boxing = ruleset === gameplayRulesetIds.boxingCollider || ruleset === gameplayRulesetIds.boxingColliderKnee;
+    const boxing = isBoxingColliderRulesetId(ruleset);
     graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
   }
 
@@ -4109,7 +4110,7 @@ export class AeroGame extends HTMLElement {
     // (a different recipe must not silently reset the mode to Flow).
     const equivalent = flowGameplayRulesetIds.includes(retainedRulesetId)
       ? content.variants.find((variant) => variant.rulesetId === retainedRulesetId && (variant.recipeId===null||variant.recipeId===undefined))
-      : retainedRulesetId === gameplayRulesetIds.boxingCollider || retainedRulesetId === gameplayRulesetIds.boxingColliderKnee
+      : isBoxingColliderRulesetId(retainedRulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : content.variants.find((variant) => variant.rulesetId === retainedRulesetId && variant.recipeId === retainedRecipeId)
           ?? content.variants.find((variant) => variant.rulesetId === retainedRulesetId);
@@ -4120,7 +4121,7 @@ export class AeroGame extends HTMLElement {
     if (selected?.variantId) this.lastGameplayRulesetId = graph.content.getSnapshot().selectedVariant?.rulesetId ?? gameplayRulesetIds.flow;
     if (this.pendingRetainedModeFallback) {
       const pending = this.pendingRetainedModeFallback; this.pendingRetainedModeFallback = null;
-      const targetVariant = pending.rulesetId === gameplayRulesetIds.boxingCollider || pending.rulesetId === gameplayRulesetIds.boxingColliderKnee
+      const targetVariant = isBoxingColliderRulesetId(pending.rulesetId)
         ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
         : exactGameplayVariant(content.variants, pending.rulesetId, pending.recipeId);
       if (!targetVariant?.variantId) {
@@ -5219,7 +5220,7 @@ function renderPlayCalibrationChecklist(root, menuOpen, sessionStartRequested, s
   if (!active) return;
   const checklist = input.calibrationChecklist;
   const knees = checklist?.kneesRequired === true;
-  const boxing = session.rulesetId === gameplayRulesetIds.boxingCollider || session.rulesetId === gameplayRulesetIds.boxingColliderKnee;
+  const boxing = isBoxingColliderRulesetId(session.rulesetId);
   const eyebrow = boxing ? (knees ? `BOXING · KNEE STRIKES ON · ${setup.kneeStrikeChancePercent}% CHANCE` : "BOXING · KNEE STRIKES OFF") : "FLOW · KNEES NOT REQUIRED";
   const duration = Number.isFinite(calibration?.holdDurationMs) && calibration.holdDurationMs > 0 ? calibration.holdDurationMs : 2000;
   const progress = Math.min(duration, Math.max(0, Number(calibration?.holdProgressMs) || 0));
@@ -5396,13 +5397,13 @@ function packageCarriesConverterProfile(packageValue, profile) {
     const expected = canonicalPrototypeProfileJson(profile); const source = dataValue(packageValue, "source"); const trace = dataValue(packageValue, "conversionTrace");
     if (canonicalPrototypeProfileJson(dataValue(source, "converterProfile")) !== expected || canonicalPrototypeProfileJson(dataValue(trace, "converterProfile")) !== expected) return false;
     const boxing = dataValue(trace, "boxing"); const flow = dataValue(trace, "flow"); const charts = dataValue(packageValue, "charts");
-    // New packages pair no-knee/knee Boxer charts; historical single-Boxer and
+    // New packages carry no-knee/knee (+ 0.1.1 VR) Boxer charts; historical single-Boxer and
     // four-Boxer packages remain readable, but mixed profile shapes fail closed.
-    if (!Array.isArray(boxing) || ![1, 2, 4].includes(boxing.length) || boxing.some((entry) => canonicalPrototypeProfileJson(dataValue(entry, "converterProfile")) !== expected)) return false;
+    if (!Array.isArray(boxing) || ![1, 2, 3, 4].includes(boxing.length) || boxing.some((entry) => canonicalPrototypeProfileJson(dataValue(entry, "converterProfile")) !== expected)) return false;
     if (!Array.isArray(flow) || flow.some((entry) => dataValue(entry, "converterProfile") !== undefined)) return false;
     const boxingCharts = Array.isArray(charts) ? charts.filter((chart) => dataValue(chart, "mode") === "boxing") : [];
     if (boxingCharts.length !== boxing.length || !boxingCharts.every((chart) => canonicalPrototypeProfileJson(dataValue(dataValue(chart, "prototype"), "converterProfile")) === expected)) return false;
-    return boxing.length !== 2 || (dataValue(dataValue(boxingCharts[0], "prototype"), "rulesetId") === "boxing_collider_v1" && dataValue(dataValue(boxingCharts[1], "prototype"), "rulesetId") === "boxing_collider_knee_v1" && boxing.every((entry, index) => dataValue(entry, "chartId") === dataValue(boxingCharts[index], "chartId")));
+    return (boxing.length !== 2 && boxing.length !== 3) || (dataValue(dataValue(boxingCharts[0], "prototype"), "rulesetId") === "boxing_collider_v1" && dataValue(dataValue(boxingCharts[1], "prototype"), "rulesetId") === "boxing_collider_knee_v1" && (boxing.length === 2 || dataValue(dataValue(boxingCharts[2], "prototype"), "rulesetId") === "boxing_collider_vr_v1") && boxing.every((entry, index) => dataValue(entry, "chartId") === dataValue(boxingCharts[index], "chartId")));
   } catch { return false; }
 }
 /** Return keyboard-focusable controls in composed tree order, including open presenter roots. @param {Element | ShadowRoot} root @returns {HTMLElement[]} */

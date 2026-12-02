@@ -802,7 +802,34 @@ async function journeyBoxing(J, captureMenu) {
   const calLine = consoleLines.find((t) => t.startsWith('[aerobeat] VR T-pose calibration:')) ?? null;
   console.log(`  page console: ${calLine ?? '(no calibration line)'}`);
   const variantNow = await game.evaluate((g) => g.graph.content.getSnapshot().selectedVariant?.rulesetId ?? null);
-  must(`${j} 4k VR Play uses the non-knee Boxing variant (controllers cannot strike knee targets)`, variantNow === 'boxing_collider_v1', String(variantNow));
+  must(`${j} 4k VR Play uses the VR Boxing chart (boxing_collider_vr_v1: no knees, 200 ms floor; m5ix.25)`, variantNow === 'boxing_collider_vr_v1', String(variantNow));
+  // 0.1.1 (m5ix.25): per-input Boxing charts. The stored package carries the webcam chart (250 ms between events)
+  // and the VR chart (200 ms); both keep 400 ms between punches of one hand. Gaps in song ms from the authored beats.
+  const chartGaps = await game.evaluate(async (g) => {
+    const c = g.libraryView.collections.find((x) => x.collectionId === g.libraryView.selectedCollectionId), playing = g.graph.content.getSnapshot().packageId;
+    const gapsOf = (pkg, rulesetId) => {
+      const chart = pkg.charts.find((x) => x.prototype?.rulesetId === rulesetId); if (!chart) return null;
+      const bpm = pkg.song.timing.tempoSegments[0].bpm, ms = (b) => Number(b.start) * 60000 / bpm, events = chart.beats.filter((b) => /^(straight|hook|uppercut)_|^guard$|^knee_/u.test(b.type)).sort((a, b) => a.start - b.start);
+      let minAny = Infinity, minSame = Infinity, under250 = 0; const last = {};
+      for (let i = 0; i < events.length; i++) {
+        if (i) { const d = ms(events[i]) - ms(events[i - 1]); minAny = Math.min(minAny, d); if (d < 249.999) under250++; }
+        const hand = /_left$/u.test(events[i].type) ? 'left' : /_right$/u.test(events[i].type) ? 'right' : null;
+        if (hand && /^(straight|hook|uppercut)_/u.test(events[i].type)) { if (last[hand] !== undefined) minSame = Math.min(minSame, ms(events[i]) - last[hand]); last[hand] = ms(events[i]); }
+      }
+      return { events: events.length, minGapMs: +minAny.toFixed(1), minSameHandMs: +minSame.toFixed(1), under250 };
+    };
+    const rows = [];
+    for (const d of c?.difficulties ?? []) {
+      const pkg = (await g.graph.authoring.loadPackage({ key: d.packageKey, packageId: d.packageId })).package;
+      rows.push({ difficulty: pkg.source.difficulty, loaded: d.packageId === playing, webcam: gapsOf(pkg, 'boxing_collider_v1'), vr: gapsOf(pkg, 'boxing_collider_vr_v1') });
+    }
+    return rows;
+  });
+  console.log(`  Boxing charts per difficulty (webcam vs VR): ${JSON.stringify(chartGaps)}`);
+  const floorsHold = chartGaps.length > 0 && chartGaps.every((r) => r.vr && r.webcam && r.vr.minGapMs >= 199.999 && r.vr.minSameHandMs >= 399.999 && r.webcam.minGapMs >= 249.999 && r.webcam.under250 === 0 && r.webcam.minSameHandMs >= 399.999 && r.vr.events >= r.webcam.events);
+  must(`${j} 4l every imported difficulty: the VR chart keeps >= 200 ms between events and >= 400 ms same hand, the webcam chart >= 250 ms (loaded: ${chartGaps.find((r) => r.loaded)?.difficulty})`, floorsHold, JSON.stringify(chartGaps));
+  // The denser VR floor is really used on this song: some VR gaps are under 250 ms and the VR chart has more events.
+  must(`${j} 4m the VR chart uses its 200 ms floor (gaps under 250 ms, more events than webcam) on the song's densest difficulty`, chartGaps.some((r) => r.vr.under250 > 0 && r.vr.minGapMs < 249.999 && r.vr.events > r.webcam.events), JSON.stringify(chartGaps.map((r) => ({ difficulty: r.difficulty, webcam: r.webcam.events, vr: r.vr.events, vrUnder250: r.vr.under250, vrMin: r.vr.minGapMs }))));
   must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).
