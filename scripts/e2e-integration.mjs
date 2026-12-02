@@ -45,6 +45,11 @@
 //                   place: the user code from the live POST /v1/auth/device on the hero with a QR code of the
 //                   approval link (made locally); the poll answers authorization_pending; Cancel stops it.
 //                   Approval in a browser is not done here (aerobeat-web-api scripts/validate-device-link.mjs).
+//   vr-advance      IWER Quest 3: Enter VR, then a two-song run (short BeatSaver maps 1d436, 268df, as
+//                   scripts/e2e-hosted-scene.mjs) started like Play in VR: song 1 T-pose -> plays -> completes;
+//                   song 2 starts in the SAME session (requestSession 1, session ends 0) with no T-pose prompt
+//                   (game.hostedAdvance), then the run ends on results in VR. Songs play to their end (no seek:
+//                   the transport seek is a Visual Test control, and hosted VR runs are Play).
 //   goldens         stable states compared with design/integration-goldens (accepted, else candidate;
 //                   a missing one is written as a candidate): a state fails when more than 5% of compared
 //                   pixels differ. Diff images + metrics: .tmp/integration-e2e/<run>/.
@@ -69,7 +74,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -873,9 +878,44 @@ async function vrSignin(J) {
   noErrors(J, '6');
 }
 
+/** VR playlist advance: two short songs in one XR session, the second without a T-pose prompt. */
+async function vrAdvance(J) {
+  const { page, ev, sleep } = J;
+  await openPage(J);
+  const grips = (l, r) => ev(([a, b]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
+  const xrs = () => ev(() => { const r = (/** @type {any} */ (window)).__xrRec; return { requestSession: r.calls.length, ends: r.ends }; });
+  const playState = () => ev(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot(), xr = g.graph.renderer.describe(); return { state: s.session?.state ?? null, presenting: xr.xr.presenting, hud: [...(xr.xr.hud?.lines ?? [])], hosted: Boolean(g.hostedVr), worldBuilds: xr.hosted?.worldBuilds ?? null, worldReuses: xr.hosted?.worldReuses ?? null }; });
+  await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null, 10000);
+  await page.locator('button.aerobeat-vr-button').click();
+  const active = await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null, 10000);
+  await ev(() => { const d = /** @type {any} */ (window).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+  must(`${J.j} 2 Enter VR on the menu`, active, '');
+  await ev(() => { const w = /** @type {any} */ (window); w.__runEvents = []; for (const t of ['aerobeat-integration-song-end', 'aerobeat-integration-run-end']) addEventListener(t, (e) => w.__runEvents.push({ type: t, ...(/** @type {CustomEvent} */ (e)).detail })); });
+  await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+  await ev(() => { const x = (/** @type {any} */ (window)).__integration, p = x.content.recommended[0]; const maps = [{ id: '1d436', name: '1d436', songName: '1d436', artist: '', mapper: '', cover: null }, { id: '268df', name: '268df', songName: '268df', artist: '', mapper: '', cover: null }]; x.startRun('play', { ...p, id: 'e2e-vr-advance', name: 'VR advance', maps }, maps, true); });
+  const cal = await until(page, () => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.join(' ').includes('T-pose'); }, null, 150000);
+  must(`${J.j} 3 song 1 imports inside VR (hosted) and asks for the T-pose`, cal, JSON.stringify(await playState()));
+  await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+  await until(page, () => ['countdown', 'playing', 'completed'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, 15000);
+  await grips([-0.25, 1.2, -0.35], [0.25, 1.2, -0.35]);
+  const ended1 = await until(page, () => (/** @type {any} */ (window)).__runEvents.some((e) => e.type === 'aerobeat-integration-song-end'), null, 180000);
+  const ev1 = await ev(() => (/** @type {any} */ (window)).__runEvents);
+  must(`${J.j} 4 song 1 completes inside VR and names song 2 as next`, ended1 && ev1[0]?.map === '1d436' && ev1[0]?.result?.end === 'completed' && ev1[0]?.next === '268df', JSON.stringify(ev1));
+  const s2 = await until(page, () => { const x = (/** @type {any} */ (window)).__integration, g = x.game, st = g.graph.gameplay.getSnapshot().session?.state; return x.state.run?.position === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, 150000);
+  const p2 = await playState(), sess = await xrs();
+  must(`${J.j} 5 song 2 plays in the same XR session (requestSession 1, ends 0), world reused, no T-pose prompt`, s2 && p2.hosted && p2.presenting && p2.state !== 'calibrating' && !p2.hud.join(' ').includes('T-pose') && sess.requestSession === 1 && sess.ends === 0 && p2.worldReuses >= 1, JSON.stringify({ ...p2, ...sess }));
+  await shot(J, 'vr-advance-song2');
+  const done = await until(page, () => (/** @type {any} */ (window)).__runEvents.some((e) => e.type === 'aerobeat-integration-run-end'), null, 180000);
+  const runEnd = await ev(() => (/** @type {any} */ (window)).__runEvents.find((e) => e.type === 'aerobeat-integration-run-end'));
+  const back = await waitScreen(J, 'results', null, 20000);
+  const end = await ev(() => { const x = (/** @type {any} */ (window)).__integration; return { active: x.menu.xr.active, screen: x.menu.screen.id, hidden: x.menu.hidden }; });
+  must(`${J.j} 6 both songs complete; the run ends on results inside VR (same session)`, done && back && runEnd?.songs?.length === 2 && runEnd.songs.every((x) => x.end === 'completed') && end.active && end.screen === 'results' && !end.hidden && (await xrs()).ends === 0, JSON.stringify({ runEnd, end, ...(await xrs()) }));
+  noErrors(J, '7');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin };
-const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, webcam: { camera: true } };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance };
+const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 
 try {
@@ -886,7 +926,7 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('journey timed out after 8 min')), 480000));
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${journey === 'vr-advance' ? 12 : 8} min`)), journey === 'vr-advance' ? 720000 : 480000));
       await Promise.race([RUN[journey](J), timeout]);
     } catch (error) {
       if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));

@@ -209,3 +209,8 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - (a) The playlist-theme toggle is remembered per athlete, not per playlist; today it is keyed per playlist.
   - (b) Webcam or VR is required to reach home, with no mouse-only path.
 - For 0.1.1: activity schema v3 (Coordinator). The host sends a finishing `playlist_play` at Results with `completed: true`, `partial`, and the total `score.points`, so that playlist bests are set.
+- **m5ix.20 hosted play (Coordinator, 2026-12-01 20:37):**
+  - VR playlist advance is on for 0.1.0. The advance gate is `game.hostedAdvance && menu.xr.active`.
+  - New E2E journey `vr-advance` (short maps 1d436 and 268df, played to their end with no seek): 7/7. Both songs play in one XR session (requestSession 1, ends 0), the world is reused, song 2 has no T-pose prompt, and the run ends on results in VR. `vr` passes 13/13.
+  - Flat hosted play (`game.playInHosted`) is **not** in 0.1.0; flat play keeps the old path. It is parked on branch `menu-integration-hosted-flat` (9abfee4). Gameplay does draw in the menu canvas with one canvas, and the E2E one-canvas check passed. But a flat hosted Play can end at once with "Download Music first.": `playInHosted` starts the session with `requireDownloaded: true` while the BeatSaver import's library selection has not settled. That race needs the VR gameplay Lead, so it was not fixable before 21:00.
+

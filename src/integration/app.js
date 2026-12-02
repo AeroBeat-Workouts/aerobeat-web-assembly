@@ -301,9 +301,9 @@ function songEnded(run, end, s) {
   run.songs.push(result);
   if (run.purpose === "play") apiContent.songEnded({ playlist: run.playlist, map: run.map, end, score: result.score, maxCombo: result.maxCombo, startedAt: run.startedAt ?? null, xr: run.xr });
   state.lastResult = { purpose: run.purpose, map: run.map, playlist: run.playlist, ...result, songs: run.songs, total: run.queue.length };
-  // VR: a second hosted run in the same session waits on the gameplay Lead's pooled teardown
-  // (Bead m5ix.20); until game.hostedAdvance is true, a VR run ends after one song (results in VR).
-  const canAdvance = !run.xr || game.hostedAdvance === true;
+  // VR: the next song plays in the same XR session (game.hostedAdvance, m5ix.20: the parked world is
+  // reused and the T-pose kept), as long as the menu's session is still running.
+  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
   const next = end === "completed" && canAdvance ? run.queue[run.position + 1] ?? null : null;
   dispatchEvent(new CustomEvent("aerobeat-integration-song-end", { detail: { index: run.position, map: run.map.id, result, next: next?.id ?? null } }));
   if (!next) { backToMenu(); return; }
@@ -717,7 +717,7 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps) => startRun(purpose, playlist, maps[0], false, maps), contentShown, build,
+Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });
