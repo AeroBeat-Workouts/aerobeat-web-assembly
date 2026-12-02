@@ -1,0 +1,113 @@
+// @ts-check
+// Friends screens drawn with the glass kit (through ./kit/adapter.js), placed as in the menu
+// layouts mockup (design/menu-layouts/src/screens-account.js): section pills down the left
+// (x≈260), content panel on the right (x 510–1410), Back dome bottom left. Data and words come
+// from the controller (friends.js); these functions only lay it out.
+import { T, rr, crown, SOFT, C, qr } from "./kit/adapter.js";
+import { SECTIONS, REPORT_REASONS } from "./friends.js";
+
+const X = 960, W = 900;
+
+/** @param {any} kit @param {number} x @param {number} y @param {string} text @param {string} [sub] */
+function heading(kit, x, y, text, sub) {
+  return kit.add({ kind: "plate", x, y, w: 760, h: sub ? 110 : 70, depth: 1.9, noMat: true, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+    T(g, text, w / 2, 44, { size: 40, align: "center" }); if (sub) T(g, sub, w / 2, 88, { size: 20, weight: 400, align: "center", color: SOFT });
+  } });
+}
+/** @param {any} kit @param {() => void} onBack */
+const backDome = (kit, onBack) => kit.add({ kind: "dome", x: 230, y: 820, w: 300, h: 200, icon: "back", label: "Back", sub: "Privacy", name: "friends-back", onSelect: onBack });
+
+/**
+ * The Friends tab.
+ * @param {{kit: any, host: any}} a @param {ReturnType<typeof import("./friends.js").createFriendsController>} f
+ * @param {{onBack: () => void, onInvite: () => void, onReport: (id: string, handle: string) => void}} nav
+ */
+export function friendsTab({ kit, host }, f, nav) {
+  const sec = f.state.section;
+  const parts = [heading(kit, 800, 80, "Friends", f.state.note || undefined)];
+  SECTIONS.forEach(([id, label], i) => parts.push(kit.add({ kind: "pill", x: 260, y: 170 + i * 76, w: 260, h: 60, label, size: 20, accent: id === sec, name: "friends-" + id,
+    onSelect: () => { f.section(id); host.refresh(); } })));
+  const panel = (/** @type {number} */ h, /** @type {(g: CanvasRenderingContext2D) => void} */ draw, name = "friends-panel") => kit.add({ kind: "panel", x: X, y: 150 + h / 2, w: W, h, depth: 1.8, name, draw });
+  const me = f.state.me;
+  if (sec === "code") {
+    const code = me?.code ?? "";
+    parts.push(panel(240, (g) => { T(g, "Your friend code", 36, 56, { size: 22, weight: 400 }); T(g, code, 36, 130, { size: 70 }); T(g, "Share it, or let a friend scan the QR.", 36, 190, { size: 18, weight: 400, color: SOFT });
+      if (code) qr(g, `https://www.aerobeat-workouts.com/f/${code.replace("-", "")}`, W - 220, 20, 200); }));
+    parts.push(kit.add({ kind: "pill", x: X - 150, y: 470, w: 260, h: 64, accent: true, icon: "link", label: "Invite", name: "friends-invite", onSelect: () => nav.onInvite() }));
+    parts.push(kit.add({ kind: "pill", x: X + 150, y: 470, w: 260, h: 64, label: "New code", name: "friends-new-code", onSelect: async () => { await f.newCode(); host.refresh(); } }));
+  } else if (sec === "add") {
+    const kp = f.keypad();
+    parts.push(panel(140, (g) => { T(g, "Enter a friend code", 36, 50, { size: 20, weight: 400 });
+      const raw = kp.entered.replace("-", "");
+      for (let k = 0; k < 6; k++) { rr(g, 36 + k * 70 + (k > 3 ? 20 : 0), 66, 60, 60, 10); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); if (raw[k]) T(g, raw[k], 66 + k * 70 + (k > 3 ? 20 : 0), 110, { size: 32, align: "center" }); }
+      T(g, "-", 36 + 4 * 70 + 4, 106, { size: 30 }); }));
+    kp.keys.forEach((ch, i) => parts.push(kit.add({ kind: "bubble", x: X - 300 + i * 120, y: 400, w: 100, label: ch, name: "kp-" + ch, onSelect: () => { f.key(ch); host.refresh(); } })));
+    parts.push(kit.add({ kind: "pill", x: X - 220, y: 500, w: 200, h: 56, label: `Keys ${kp.page + 1}/${kp.pages} ›`, size: 18, name: "kp-page", onSelect: () => { f.nextKeys(); host.refresh(); } }));
+    parts.push(kit.add({ kind: "pill", x: X, y: 500, w: 140, h: 56, label: "⌫", size: 22, name: "kp-back", onSelect: () => { f.backspace(); host.refresh(); } }));
+    parts.push(kit.add({ kind: "pill", x: X + 220, y: 500, w: 220, h: 56, accent: kp.full, disabled: !kp.full, label: "Send request", size: 18, name: "kp-send", onSelect: async () => { await f.sendCode(); host.refresh(); } }));
+  } else if (sec === "requests") {
+    const reqs = f.requests();
+    if (!reqs.length) parts.push(panel(100, (g) => T(g, "No requests right now.", 36, 60, { size: 20, weight: 400, color: SOFT })));
+    reqs.slice(0, 5).forEach((r, i) => {
+      parts.push(kit.add({ kind: "panel", x: X - 140, y: 210 + i * 100, w: 600, h: 80, depth: 1.8, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ _w, /** @type {number} */ H) => T(g, r.text, 30, H / 2 + 8, { size: 21 }) }));
+      parts.push(kit.add({ kind: "pill", x: X + 260, y: 210 + i * 100, w: 150, h: 56, accent: true, label: "Accept", size: 18, name: "req-accept-" + i, onSelect: async () => { await f.accept(r.id); host.refresh(); } }));
+      parts.push(kit.add({ kind: "pill", x: X + 400, y: 210 + i * 100, w: 120, h: 56, label: "Decline", size: 16, name: "req-decline-" + i, onSelect: async () => { await f.decline(r.id); host.refresh(); } }));
+    });
+  } else if (sec === "feed") {
+    const items = f.feed();
+    if (!items.length) parts.push(panel(100, (g) => T(g, "Workouts from you and your friends show here.", 36, 60, { size: 20, weight: 400, color: SOFT })));
+    items.slice(0, 5).forEach((it, i) => {
+      parts.push(kit.add({ kind: "panel", x: X - 130, y: 200 + i * 112, w: 640, h: 92, depth: 1.8, name: "feed-" + i, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ Wd) => {
+        T(g, it.who, 26, 36, { size: 20 }); T(g, it.when, Wd - 26, 36, { size: 15, weight: 400, align: "right", color: SOFT });
+        T(g, it.what, 26, 66, { size: 18, weight: 400, max: Wd - 220 });
+        const counts = (it.reactions ?? []).filter((r) => r.count).map((r) => `${r.emoji} ${r.count}`).join("  ");
+        const by = it.reactedBy?.length ? it.reactedBy.join(", ") : "";
+        T(g, by || counts, Wd - 26, 66, { size: 16, weight: 400, align: "right", max: 240 });
+      } }));
+      (it.reactions ?? []).forEach((r, k) => parts.push(kit.add({ kind: "bubble", x: X + 230 + k * 52, y: 200 + i * 112, w: 48, depth: 1.75, name: `react-${i}-${r.id}`, label: r.emoji, accent: r.mine,
+        onSelect: async () => { await f.react(it.owner, it.workoutId, r.id); host.refresh(); } })));
+    });
+  } else if (sec === "week") {
+    const w = f.week();
+    parts.push(panel(520, (g) => {
+      T(g, w?.total ?? "This week", 36, 50, { size: 24 });
+      const rows = w?.rows ?? [], max = Math.max(30, ...rows.map((r) => parseFloat(r.minutes.replace(/,/g, "")) || 0));
+      rows.slice(0, 6).forEach((r, i) => { const y = 100 + i * 66, m = parseFloat(r.minutes.replace(/,/g, "")) || 0;
+        T(g, r.who, 36, y + 6, { size: 20, max: 220 }); rr(g, 280, y - 12, Math.max(12, (m / max) * 420), 24, 12); g.fillStyle = i ? C.lagoon : C.sun; g.fill();
+        T(g, r.minutes, W - 36, y + 6, { size: 18, weight: 400, align: "right" }); });
+    }));
+  } else if (sec === "list") {
+    const list = f.friends();
+    if (!list.length) parts.push(panel(100, (g) => T(g, "No friends yet. Share your code to start.", 36, 60, { size: 20, weight: 400, color: SOFT })));
+    list.slice(0, 6).forEach((fr, i) => {
+      parts.push(kit.add({ kind: "panel", x: X - 200, y: 200 + i * 92, w: 480, h: 74, depth: 1.8, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ _w, /** @type {number} */ H) => T(g, fr.who, 26, H / 2 + 7, { size: 21 }) }));
+      parts.push(kit.add({ kind: "pill", x: X + 180, y: 200 + i * 92, w: 110, h: 50, label: "Remove", size: 16, name: `friend-remove-${i}`, onSelect: async () => { await f.remove(fr.id); host.refresh(); } }));
+      parts.push(kit.add({ kind: "pill", x: X + 300, y: 200 + i * 92, w: 110, h: 50, label: "Block", size: 16, name: `friend-block-${i}`, onSelect: async () => { await f.block(fr.id); host.refresh(); } }));
+      parts.push(kit.add({ kind: "pill", x: X + 420, y: 200 + i * 92, w: 110, h: 50, label: "Report", size: 16, name: `friend-report-${i}`, onSelect: () => nav.onReport(fr.id, fr.who) }));
+    });
+  } else if (sec === "referrals") {
+    const r = f.referral();
+    parts.push(panel(240, (g) => { crown(g, 60, 70, 26); T(g, r.title, 100, 82, { size: 30 }); T(g, r.sub, 36, 150, { size: 18, weight: 400, max: W - 72 }); }));
+  }
+  parts.push(backDome(kit, nav.onBack));
+  return parts;
+}
+
+/** @param {{kit: any}} a @param {any} invite @param {string} code @param {() => void} onBack */
+export function inviteScreen({ kit }, invite, code, onBack) {
+  const url = invite?.url ?? `https://www.aerobeat-workouts.com/f/${code.replace("-", "")}`;
+  return [heading(kit, 800, 110, "Invite a friend"),
+    kit.add({ kind: "panel", x: 800, y: 400, w: 820, h: 380, depth: 1.7, name: "invite-card", draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
+      T(g, "Your code", 40, 70, { size: 22, weight: 400 }); T(g, code, 40, 160, { size: 84 });
+      T(g, url.replace(/^https:\/\/(www\.)?/, ""), 40, 220, { size: 18, max: w - 400 });
+      T(g, "Their first month is free;", 40, 280, { size: 18, weight: 400 }); T(g, "you get one once they've paid a month.", 40, 306, { size: 18, weight: 400 });
+      qr(g, url, w - 320, 50, 280); } }),
+    backDome(kit, onBack)];
+}
+
+/** @param {{kit: any}} a @param {string} who @param {(reason: string) => void} onPick @param {() => void} onBack */
+export function reportScreen({ kit }, who, onPick, onBack) {
+  return [heading(kit, 800, 150, `Report ${who}`, "Why are you reporting them?"),
+    ...REPORT_REASONS.map((r, i) => kit.add({ kind: "pill", x: 800, y: 300 + i * 90, w: 420, h: 66, label: r.label, name: "report-" + r.id, onSelect: () => onPick(r.id) })),
+    backDome(kit, onBack)];
+}

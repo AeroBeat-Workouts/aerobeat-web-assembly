@@ -27,7 +27,9 @@ import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
-import { ageView, handleSuggestions } from "./friends.js";
+import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
+import { createKitHost } from "./kit/adapter.js";
+import { friendsTab, inviteScreen, reportScreen } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -163,6 +165,7 @@ function onItem(item) {
     else startRun(purpose, r.playlist, r.map, item.xr);
   };
   // First sign-in: age (month/year steppers, then confirm) and handle (pick one of 4 suggestions).
+  if (item.screen === "privacy" && data?.action === "friends") { void openFriends(); return; }
   if (item.screen === "age" && data?.action) { void ageAction(data.action); return; }
   if (item.screen === "handle" && data?.handle) { void chooseHandle(data.handle); return; }
   if (item.screen === "handle" && data?.action === "more") { void showHandlePlace(); return; }
@@ -409,7 +412,7 @@ function settingsPlace() {
   return {
     ...spec,
     lines: [...spec.lines, signedIn ? `Signed in · ${tierLabel(state.athleteTier)}` : "Not signed in"],
-    items: [...spec.items, ...(signedIn ? [{ title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" }, { title: "Privacy", sub: "Play data, country", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
+    items: [...spec.items, ...(signedIn ? [{ title: "Sign out", sub: tierLabel(state.athleteTier), action: "sign-out" }, { title: "Privacy", sub: "Friends, play data", action: "privacy" }] : [{ title: "Sign in", sub: "Account", action: "sign-in" }])]
   };
 }
 
@@ -426,7 +429,8 @@ function privacyPlace() {
     title: "Privacy", lines: ["Your data choices", tierLabel(state.athleteTier)],
     items: [
       { title: "Share my play data", sub: share ? "On" : "Off", action: "capture", on: share },
-      { title: "Show my country", sub: region ? "On · community totals" : "Off · community totals", action: "region", on: region }
+      { title: "Show my country", sub: region ? "On · community totals" : "Off · community totals", action: "region", on: region },
+      ...(auth.athlete && !auth.athlete.ageRequired ? [{ title: "Friends", sub: "Code, requests, feed", action: "friends" }] : [])
     ], more: true
   };
 }
@@ -527,6 +531,24 @@ async function applyAthlete() {
   await applyHomeTheme();
   if (auth.athlete?.ageRequired && menu && !menu.destroyed) await showAgePlace();
   return state.athleteTier;
+}
+
+// ---------------------------------------------------------------------------
+// Friends tab (glass kit over the hidden menu; friends-screens.js, controller friends.js)
+// ---------------------------------------------------------------------------
+
+/** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
+const friendsCtl = createFriendsController({ api: auth.api });
+const friendsNav = {
+  onBack: () => { kitHost?.close(); void menu.goTo({ id: "privacy" }); },
+  onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },
+  onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
+};
+function showFriendsTab() { kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
+async function openFriends() {
+  kitHost ??= createKitHost({ menu, pc });
+  await friendsCtl.refresh();
+  showFriendsTab();
 }
 
 // ---------------------------------------------------------------------------
@@ -779,7 +801,7 @@ function placeholderContent() {
 // records what it tested.
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
-Object.assign(window, { __integration: { get auth() { return auth; }, setup, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });

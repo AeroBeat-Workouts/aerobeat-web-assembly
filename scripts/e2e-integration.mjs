@@ -74,7 +74,7 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup'];
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends'];
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -149,6 +149,10 @@ const NOTE = { x: 340, y: 0, w: 600, h: 70, why: 'status note (#note) text varie
 const WATER = [{ x: 0, y: 470, w: 1280, h: 250, why: 'animated water / ground ripples' }];
 const VR_WORLD = [...WATER, { x: 0, y: 140, w: 280, h: 160, why: 'drifting cloud (left)' }, { x: 1000, y: 140, w: 280, h: 160, why: 'drifting cloud (right)' }];
 const STATES = {
+  'friends-code': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[560, 190, 330, 90], [1150, 155, 190, 190]], what: 'Friends tab (glass kit), Your code: section pills, code panel with QR, Invite and New code, Back (code and QR masked: per account)' },
+  'friends-requests': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 860, 120]], what: 'Friends tab, Requests: one request with Accept and Decline (handle masked)' },
+  'friends-feed': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[540, 130, 600, 110]], what: 'Friends tab, Feed: a friend\'s workout (handle masked), today, five reaction bubbles' },
+  'friends-add': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [], what: 'Friends tab, Add friend: six code boxes (K7 typed), the paged 6-key keypad, Keys n/6, backspace, Send request (disabled until 6)' },
   'friends-age': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 250, 360, 90], [200, 185, 150, 30], [200, 385, 150, 30], [930, 185, 150, 30]], what: 'First sign-in, age step, year page: Year -10, Year -1, Year +1, Next around the year (follows the current year, masked)' },
   'friends-age-month': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[460, 260, 360, 60]], what: 'Age, month page: Month −1, Month +1, Year (back), Next around "<Month> <year>" (year masked)' },
   'friends-age-confirm': { compare: 'strict', threshold: MENU_THRESHOLD, masks: [[500, 260, 280, 80]], what: 'Age confirm: "Born February <year>?" with Yes and Change (year masked)' },
@@ -964,8 +968,75 @@ async function friendsSetup(J) {
   noErrors(J, '5');
 }
 
+/** Press a glass-kit part by its stable name (kit target names are "<name>#<n>"). */
+async function pressKit(J, key, timeout = 15000) {
+  const ok = await until(J.page, (k) => Object.keys((/** @type {any} */ (window)).__integration.menu.hands.targetsOnScreen()).some((n) => n.startsWith(k + '#')), key, timeout);
+  if (!ok) throw new StepFailure(`${J.j}: kit part ${key} not on screen (${JSON.stringify(Object.keys(await rects(J)))})`);
+  await J.sleep(700);   // parts bubble up; the resting-pointer rule needs them settled
+  // Newest part with that name (a rebuilt screen's old parts are still sinking).
+  const all = await rects(J); const name = Object.keys(all).filter((n) => n.startsWith(key + '#')).sort((x, y) => Number(y.split('#')[1]) - Number(x.split('#')[1]))[0];
+  const r = all[name]; await J.page.mouse.click((r.left + r.right) / 2, (r.top + r.bottom) / 2); await rest(J);
+}
+
+/**
+ * friends (AEROBEAT_API_TOKEN_A / _B: two adult dev accounts with handles; the caller resets their
+ * social state): Settings → Privacy → Friends opens the glass-kit tab; B sends A a request by code
+ * through the API; A accepts in Requests by a real click; B plays; A reacts 🔥 in Feed; the API shows it.
+ */
+/** Open a Friends section by click and wait until it is the shown one. */
+async function kitSection(J, id) {
+  for (let i = 0; i < 3; i++) {
+    await pressKit(J, 'friends-' + id);
+    if (await until(J.page, (s) => (/** @type {any} */ (window)).__integration.friends.state.section === s, id, 4000)) { await J.sleep(1200); return; }
+  }
+  throw new StepFailure(`${J.j}: section ${id} did not open`);
+}
+async function friendsJourney(J) {
+  const ta = process.env.AEROBEAT_API_TOKEN_A ?? '', tb = process.env.AEROBEAT_API_TOKEN_B ?? '';
+  if (!ta || !tb) { console.log(`SKIP ${J.j}: AEROBEAT_API_TOKEN_A/_B not set`); return; }
+  await openPage(J);
+  await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
+  const api = (path, opts = {}) => J.ev(async ([p, o, t]) => { const r = await fetch(`https://api.aerobeat-workouts.com${p}`, { method: o.method ?? 'GET', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [path, opts, tb]);
+  await press(J, 'more'); await waitScreen(J, 'more');
+  await press(J, 'bubble-1'); await waitScreen(J, 'settings');
+  const settingsItems = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
+  await press(J, `bubble-${settingsItems.indexOf('privacy') + 1}`); await waitScreen(J, 'privacy');
+  const privacy = await J.ev(() => (/** @type {any} */ (window)).__integration.menu.screen);
+  void privacy;
+  await press(J, 'bubble-3');
+  must(`${J.j} 1 Privacy → Friends opens the glass-kit tab`, await until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost?.open === true, null, 15000));
+  await kitSection(J, 'code');
+  await shot(J, 'friends-code');
+  const code = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.state.me.code);
+  const sent = await api('/v1/friends/requests', { method: 'POST', body: { code } });
+  must(`${J.j} 2 B requests A by code (API)`, sent.status === 200 && sent.body.sent === true, JSON.stringify(sent));
+  await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+  await kitSection(J, 'requests');
+  await shot(J, 'friends-requests');
+  await pressKit(J, 'req-accept-0');
+  const list = await until(J.page, () => ((/** @type {any} */ (window)).__integration.friends.state.list?.friends ?? []).length === 1, null, 15000);
+  must(`${J.j} 3 A accepts by click; both are friends`, list && (await api('/v1/friends')).body.friends.length === 1);
+  const play = await api('/v1/activity', { method: 'POST', body: { kind: 'song_play', song: 'beatsaver:562b2', durationSec: 180, completed: true, score: { points: 5000 } } });
+  must(`${J.j} 4 B plays`, play.status === 201);
+  await J.ev(() => (/** @type {any} */ (window)).__integration.friends.refresh());
+  await kitSection(J, 'feed');
+  await shot(J, 'friends-feed');
+  await pressKit(J, 'react-0-fire');
+  const reacted = await until(J.page, () => ((/** @type {any} */ (window)).__integration.friends.state.feed?.items ?? []).some((i) => i.mine === 'fire'), null, 15000);
+  const own = (await api('/v1/friends/feed')).body.items.find((i) => i.self);
+  must(`${J.j} 5 A reacts 🔥 by click; B sees it on their own workout`, reacted && own?.reactions?.some((r) => r.emoji === 'fire'), JSON.stringify(own));
+  await kitSection(J, 'add');
+  for (const ch of ['K', '7']) { await J.ev((c) => { const f = (/** @type {any} */ (window)).__integration.friends; while (!f.keypad().keys.includes(c)) f.nextKeys(); (/** @type {any} */ (window)).__integration.kitHost.refresh(); }, ch); await pressKit(J, `kp-${ch}`); }
+  const typed = await J.ev(() => (/** @type {any} */ (window)).__integration.friends.keypad().entered);
+  must(`${J.j} 6 keypad types by click`, typed === 'K7', typed);
+  await J.sleep(800); await shot(J, 'friends-add');
+  await pressKit(J, 'friends-back');
+  must(`${J.j} 7 Back returns to the menu (Privacy)`, await waitScreen(J, 'privacy', null, 15000) && !(await J.ev(() => (/** @type {any} */ (window)).__integration.kitHost.open)));
+  noErrors(J, '7');
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney };
 const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
 const journeyTimes = {};
 
