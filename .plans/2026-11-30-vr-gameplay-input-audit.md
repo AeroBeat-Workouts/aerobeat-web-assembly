@@ -760,3 +760,31 @@ Maps whose half-beat is 200–249 ms gain the most (32ca9, 28052). Faster maps (
   - Goldens `vr-boxing-tpose` and `vr-boxing-playing` were rewritten as candidates with a manifest reason. They await Derrick; before the rewrite they differed by 0.00% and 1.74%.
 - E2E webcam, `validate-boxing-own-side-hook-browser.js` on the 250 ms chart: still 5/5.
 - Not run: a real Quest 2.
+
+## Theme gameplay colours; VR track runs onto the theme floor (2026-12-02, Bead `m5ix.22`, 0.1.1)
+
+**Derrick's rules.** Note, arrow and equipment shapes are always AeroBeat's. Left/right note colours and the playfield (track) colour come from the active theme, never from the song, in webcam and VR. In VR the track must not stop short of the athlete: it runs onto the theme floor at north.
+
+**What changed.**
+- Content (`aerobeat-web-content` `471902d`): render events no longer carry the song's `appearanceColor`, and the private effective-palette accessor is gone. Package `notePalette` validation is unchanged; the client just no longer uses it for colour.
+- Renderer (`aerobeat-web-renderer` `cf2d67b`):
+  - `setGameplayTheme({noteColors:{left,right}, playfieldColor} | null)`. The note colours are the hand colours everywhere: live notes and punches, corpses, guard fills, knee pads, sabers, gloves, wrist markers, collider overlays. The playfield colour tints the track glass (`mat/blue_glass`); the cyan lane edges keep their colour. A target's `appearanceColor` is ignored. `describe().gameplayTheme`.
+  - `setXrFloor(floor | null)` takes the theme kit's `floor` block (radius, topHeight, trackJoin.width), checked against the contract limits. `setXrRig` takes an optional `hitPlaneDistanceM`.
+  - VR only: the track's near end moves past the hit plane and a 35° glass ramp, tapering from the track width to `trackJoin.width`, drops to the floor's north edge (z = −radius from the body centre, y = floor top). `describe().xr.trackJoin` reports it. Flat and webcam geometry are unchanged (identical scene objects and pixels with or without a floor).
+- Assembly:
+  - `<aero-game>.setThemeKit(kit)` (`src/theme-kit-gameplay.js`) reads the kit's `gameplay` and `floor` blocks only and calls the two renderer setters. With no kit, the game uses frutiger-aero (left #1C9BE8, right #7CD43A, playfield #E8F6FF; floor radius 1.0 m, top 0, join 1.2 m). Also `configure({themeKit})` and `game.themeKitId`.
+  - The per-song palette path (content and renderer symbols, aftermath `appearanceColor`) is removed. `xrRendererRig` also returns `hitPlaneDistanceM`.
+  - `design/vr-menu-handoff` applies the frutiger-aqua kit from its `theme.json` (left #20C4D8, right #F2C14E, playfield #DFF7FA; floor top 0.012 m).
+  - Repinned renderer `cf2d67b` and content `471902d` in `scripts/release-fingerprint.js` (read by `validate-environment-assembly.js` and `sync-gameplay-assets.js`). `design/vr-visual-test` and `design/vr-menu-handoff/game` rebuilt from `3682fe3`.
+
+**Verification (2026-12-02).**
+- Content `npm test` passes (render events carry no `appearanceColor` for Flow and every Boxing variant; invalid palettes are still rejected).
+- Renderer `npm run check` passes. New `scripts/validate-gameplay-theme-browser.js` passes: note fills follow the theme and ignore `appearanceColor`; the track follows `playfieldColor`; flat geometry is identical with or without a floor; the VR ramp's bottom edge lands at (±0.6, 0, −1.0) m. Hosted depth, hosted lifecycle, material-state cache (0 updates when the theme is unchanged, 1 for a playfield change), marker tint, shadows and feedback validators pass. `validate-browser-renderer` fails only its photosphere triangle-budget assert (1024 vs 960), which fails the same way on `c0a94f3`.
+- Assembly node tests 123/123 (new `test/theme-kit-gameplay.test.js`).
+- E2E VR, `node scripts/e2e-vr-visual-test.mjs --local --journey=all` on the rebuilt pages:
+  - `play 4d`: the ramp's bottom is 1.000 m in front of the body centre, at 0.000 m height, 1.200 m wide; the track's near end is the ramp's top (presentation z −0.924 vs edge −0.167).
+  - `play 4e`: frutiger-aero colours, no gameplay object carries a song colour.
+  - `handoff 6d`: kit frutiger-aqua, aqua colours, ramp bottom 1.0 m ahead at 0.012 m, 1.2 m wide.
+- E2E webcam/flat, new `scripts/validate-theme-note-colors-browser.js` (real connected `<aero-game>`, two songs imported through the real authoring path with different source palettes, red/green and magenta/yellow): both render identical frames (0 of 49,533 play-area pixels differ); note fills are the theme hues; `setThemeKit(aqua)` turns them aqua; `setThemeKit(null)` restores aero exactly. The aero and aqua playfield colours differ by at most 9/255, which the glass rounds to no visible change; a distinct playfield colour (#FF20A0) changes 42,891 track pixels.
+- Goldens: new candidates `vr-play-track-floor` and `handoff-track-floor`. Thirteen existing candidates (flat Test, VR Test, VR Play, hands, Boxing playing, handoff loading/T-pose) differed by 5.6–10% because note/saber/glove colours and the near track changed; they were rewritten with a manifest history reason. All await Derrick.
+- Not run: a real Quest 2.
