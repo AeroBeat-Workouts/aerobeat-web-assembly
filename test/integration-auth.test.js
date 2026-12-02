@@ -22,7 +22,7 @@ function fakes({ stored = /** @type {string | null} */ (null), tiers = /** @type
   const created = [];
   /** @type {string[]} */
   const calls = [];
-  const createSignIn = (/** @type {Record<string, unknown>} */ o) => { created.push(o); return { beginSignIn: async () => { calls.push("begin"); }, completeSignIn: async () => { calls.push("complete"); }, getToken: async () => stored, signOut: async () => { calls.push("signout"); stored = null; }, isSignedIn: () => stored !== null }; };
+  const createSignIn = (/** @type {Record<string, unknown>} */ o) => { created.push(o); return { beginSignIn: async (/** @type {unknown} */ o) => { calls.push(`begin ${JSON.stringify(o ?? {})}`); }, completeSignIn: async () => { calls.push("complete"); }, getToken: async () => stored, signOut: async () => { calls.push("signout"); stored = null; }, isSignedIn: () => stored !== null }; };
   /** @type {typeof fetch} */
   const fetchImpl = async (input, init = {}) => {
     const auth = /** @type {Record<string, string>} */ (init.headers ?? {}).authorization ?? "";
@@ -80,4 +80,16 @@ test("a sign-in redirect back to the registered page completes and keeps the pag
   assert.ok(f.calls.includes("complete"));
   assert.deepEqual(replaced, ["/review/integration/"]);
   assert.equal(auth.tier, "paid");
+});
+
+test("sign-in from an unregistered page sends its return path for the /auth/callback forwarder; a registered page does not", async () => {
+  const release = fakes();
+  Object.assign(release.location, { href: "https://www.aerobeat-workouts.com/releases/0.1.0/?x=1", origin: "https://www.aerobeat-workouts.com", pathname: "/releases/0.1.0/", search: "?x=1" });
+  const a = createAuth({ location: release.location, history: release.history, fetch: release.fetchImpl, createSignIn: release.createSignIn });
+  await a.signIn();
+  assert.ok(release.calls.includes('begin {"returnPath":"/releases/0.1.0/?x=1"}'), JSON.stringify(release.calls));
+  const reg = fakes();
+  const b = createAuth({ location: reg.location, history: reg.history, fetch: reg.fetchImpl, createSignIn: reg.createSignIn });
+  await b.signIn();
+  assert.ok(reg.calls.some((c) => c.startsWith("begin") && !c.includes("returnPath")), JSON.stringify(reg.calls));
 });
