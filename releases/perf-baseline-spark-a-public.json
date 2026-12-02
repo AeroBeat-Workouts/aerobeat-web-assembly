@@ -1,0 +1,11 @@
+{
+  "schema": "aerobeat/release_perf_baseline",
+  "why": "PUBLIC-URL perf baseline (load over the CDN is not comparable with a local server) for release gates run on dgx-spark-a (arm64, 20 cores; SwiftShader software rendering, IWER metaQuest2, CPU 4x). Software frame times depend on the machine, so each runner keeps its own baseline; releases/perf-baseline.json is pico's. Written by perf-release.mjs --write-baseline on the first passing spark-a run. Use with AEROBEAT_PERF_BASELINE=releases/perf-baseline-spark-a.json.",
+  "regressionLimit": 0.2,
+  "ceilings": {
+    "loadMs": 60000,
+    "frameP95Ms": 250,
+    "heapMB": 1500
+  },
+  "baseline": null
+}

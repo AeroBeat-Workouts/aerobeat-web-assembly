@@ -173,7 +173,7 @@ export function planGates(ctx) {
     applies: async () => (!pub || (await fetch(`${pub}theme-demo/index.html`, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : { status: 'n/a', reason: `the release build has no theme review pages (${pub}theme-demo/ not found)` }) });
   // (5) perf
   const perfTarget = pub ?? (existsSync(ctx.buildDir) || opts.only.includes('build') ? ctx.buildDir : path.join(repo, 'dist-integration'));
-  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(process.env.AEROBEAT_PERF_BASELINE ? [`--baseline=${process.env.AEROBEAT_PERF_BASELINE}`] : []), ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
+  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(process.env.AEROBEAT_PERF_BASELINE ? [`--baseline=${pub ? process.env.AEROBEAT_PERF_BASELINE.replace(/\.json$/u, '-public.json') : process.env.AEROBEAT_PERF_BASELINE}`] : []), ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
   return gates.filter((g) => opts.only.includes(g.group) && (!opts.gates || opts.gates.includes(g.name)));
 }
 
