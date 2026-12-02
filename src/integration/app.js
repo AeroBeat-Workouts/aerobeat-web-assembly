@@ -23,6 +23,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists } from "./api-content.js";
 import { createAuth } from "./auth.js";
+import { createMyMusic } from "./my-music.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
@@ -57,6 +58,8 @@ const auth = createAuth();
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
+// My Music (my-music.js): a Library item, its places and the flat Add song / Share overlays. Plays through startRun.
+const myMusic = createMyMusic({ request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier, play: (p, xr) => startRun("play", p, p.maps[0], xr, p.maps), onChange: () => refreshLibraryPlace() });
 const authReady = auth.ready();
 const contentReady = apiContent.load().then((c) => { content = c; return c; }, (error) => {
   say(`Could not load playlists: ${error instanceof Error ? error.message : String(error)}`, 0);
@@ -131,6 +134,7 @@ function onPlay(item) { startRun("play", item.playlist, item.playlist.maps[0], i
 /** @param {{screen: string, index: number, data: unknown, xr: boolean}} item */
 function onItem(item) {
   const data = /** @type {Record<string, any> | null} */ (item.data);
+  if (myMusic.onItem(item)) return;
   if (item.screen === "preview") {
     // A song on a playlist preview: play that song.
     const playlist = previewPlaylist();
@@ -382,6 +386,7 @@ async function installPlaces(m) {
   await m.setPlace("settings", settingsPlace());
   await m.setPlace("library", libraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
+  await myMusic.install(m);
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
@@ -428,7 +433,7 @@ function libraryPlace() {
   const songs = Array.isArray(game.libraryView?.songs) ? game.libraryView.songs : [];
   const premium = isPremium(state.athleteTier);
   /** @type {Record<string, unknown>[]} */
-  const extras = [];
+  const extras = [myMusic.libraryItem()];
   for (const [place, title, count] of /** @type {[string, string, number][]} */ ([["archive", "Archive", state.premium.archive.length], ["for-you", "For You", state.premium.forYou.length]])) {
     if (!premium) extras.push({ title, sub: "Premium", action: "premium", place, locked: true });
     else if (count > 0) extras.push({ title, sub: `${count} playlist${count === 1 ? "" : "s"}`, action: "premium", place, locked: false });
@@ -513,6 +518,7 @@ async function applyAthlete() {
     for (const [id, spec] of premiumPlaces()) await menu.setPlace(id, spec);
     if (state.athleteTier !== null) await menu.setPlace("privacy", privacyPlace());
   }
+  await myMusic.refresh();
   await applyHomeTheme();
   return state.athleteTier;
 }
@@ -725,4 +731,4 @@ const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : _
 Object.assign(window, { __integration: { get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
-  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace } });
+  /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace, myMusic } });
