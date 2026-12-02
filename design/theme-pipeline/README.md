@@ -2,11 +2,12 @@
 
 These scripts take one AeroBeat theme from brief to publish, the same way every time, so we can ship about four themes a week.
 Plan: `.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the checklist). Bead `aerobeat-web-assembly-4pgr`.
+New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme". This README is the tool reference.
 
 | File | What it does |
 |---|---|
 | `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). |
-| `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, and discards the result if one starts mid-run. |
+| `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
 | `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
 | `checklist.mjs` | **Checklist runner**: all 19 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
 | `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
@@ -24,14 +25,14 @@ Python needs `opencv-python-headless` and `numpy`. The runner uses `~/.dsh/proje
 Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=aerobeat-theme-<id>`.
 
 1. **Brief.** One page: occasion, place, what is at N/E/S/W, what moves, menu style, verbs, palette. Scan it for blocked names before any image is made: `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --skip crops,contrast,xr,budget,quest2` (line 7).
-2. **Reference views.** FLUX.2 klein base 4B on cookie, one view per heading, horizon band only, wide gaps, "no people" in every prompt (`theme-concepts/frutiger-aero-360-v2/scripts/klein360.py`).
-3. **Panorama.** One-pass outpaint with the nomadoor 360 ERP LoRA on cookie, 4–8 seeds a round. Log every round as defect → change → result.
+2. **Reference views.** FLUX.2 klein base 4B on a GPU assigned by the Coordinator, one view per heading, horizon band only, wide gaps, "no people" in every prompt (`theme-concepts/frutiger-aero-360-v2/scripts/klein360.py`).
+3. **Panorama.** One-pass outpaint with the nomadoor 360 ERP LoRA on a GPU assigned by the Coordinator, 4–8 seeds a round. Log every round as defect → change → result.
 4. **Crops and numbers.** `python $P/crops.py pano.png out/pano`. Fix passes as needed (`polish.py` for the upper sky, `detrain.py`-style clone-outs for painted things that must move).
 5. **Upscale and measure.** Equirect-aware upscale to 4096×2048. Measure the sun and key bearings. Make the water, snow or floor masks.
 6. **Build the theme.** New repo per `TEMPLATE.md`. Fill in `theme.json` (schema `aerobeat/theme_kit` v1).
-7. **Automatic checks.** `npm test` in the theme (manifest validator, `align.mjs`, flow, `xr.mjs`), `node tools/contrast.mjs`, `node $P/budget.mjs $T/theme.json $T --map …`, and on cookie `$P/gpu-free-run.sh node $P/quest2-frame.mjs $T`.
+7. **Automatic checks.** `npm test` in the theme (manifest validator, `align.mjs`, flow, `xr.mjs`), `node tools/contrast.mjs`, `node $P/budget.mjs $T/theme.json $T --map …`, and on a GPU assigned by the Coordinator `GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T`.
 8. **Goldens and end-to-end.** `node tools/goldens.mjs` (5% tolerance). The E2E test runs on the published review URL and uses each verb with mouse, touch, emulated VR and a fake webcam.
-9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map … --quest2-result <cookie quest2 JSON>`. This runs steps 4 and 7 again and writes `out/<id>/checklist.md`.
+9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map … --quest2-result <quest2-frame JSON from the assigned GPU>`. This runs steps 4 and 7 again and writes `out/<id>/checklist.md`.
 10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `out/<id>/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
 11. **Lead confidence gate.** No checklist line is fail, no-verdict or not-run; the reviewer reports zero `likely` faults; goldens and E2E pass.
 12. **Derrick review.** He gets one link, `checklist.md` and the crop sheets. Each fault he catches becomes a new checklist line.
@@ -40,8 +41,8 @@ Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=a
 ## Quest 2 frame gate (`quest2-frame.mjs`)
 
 ```sh
-# on cookie (RTX 3080), which is the reference machine; GPU must be free of the panorama jobs
-design/theme-pipeline/gpu-free-run.sh node design/theme-pipeline/quest2-frame.mjs <url | theme-repo | review-copy dir> [--out f.json]
+# on a GPU assigned by the Coordinator; GPU_LOCK is the lock file every GPU job on that machine takes
+GPU_LOCK=<lock file> design/theme-pipeline/gpu-free-run.sh node design/theme-pipeline/quest2-frame.mjs <url | theme-repo | review-copy dir> [--out f.json]
 ```
 
 **This is an emulation, not a headset.** It tells you whether a theme is in the right range for Quest 2-class hardware. Treat a narrow pass as "probably fine" rather than proven, and spot-check on a real Quest 2.
@@ -56,7 +57,7 @@ How it works:
 - **Pass rule.** `frameMs = max(cpuMs p95, gpuMsScaled p95)` over all views. Quest 2 runs a frame's CPU and GPU work in parallel, so the slower one sets the pace. The gate passes at ≤ 13.9 ms (72 Hz), which is `themeKitQuest2Budget.frameMs` in the contract.
 - **Output.** JSON with `{cpuMs, gpuMsScaled, frameMs, budgetMs, pass}`, plus per-view numbers, the GPU clock, draw calls, the host, the CPU, the renderer and the factors used. Exit 0 pass, 1 over, 2 harness error, 3 software renderer (no verdict).
 
-**`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command under `flock ~/.dsh/tmp/pano-v2/gpu.lock`, the cookie GPU lock that both Leads' panorama jobs take, so no panorama round starts mid-measurement. It discards the result (exit 75) if a python job appears anyway. Lock test, 15:24: while the gate ran, `fuser gpu.lock` showed the flock and its child; helvetica-aqua (now `aerobeat-theme-frutiger-aqua`, with `helvetica-aqua` as a symlink) passed at 9.94 ms.
+**`gpu-free-run.sh`** waits until no python compute app (the panorama jobs) is on the NVIDIA GPU for three checks in a row. It then runs the command under `flock "$GPU_LOCK"`. `GPU_LOCK` is required and has no default: agree the lock file with the Coordinator when they assign the GPU, and make every panorama job on that machine take the same lock, so no panorama round starts mid-measurement. Without `GPU_LOCK` the script exits 2. It discards the result (exit 75) if a python job appears anyway. Lock test, 2026-12-01 15:24 (cookie, before it was returned to Derrick, with its lock `~/.dsh/tmp/pano-v2/gpu.lock`): while the gate ran, `fuser gpu.lock` showed the flock and its child; helvetica-aqua (now `aerobeat-theme-frutiger-aqua`, with `helvetica-aqua` as a symlink) passed at 9.94 ms.
 
 ### GPU factor: per GPU, chosen from the renderer string
 
@@ -64,10 +65,12 @@ The factor is the measuring GPU's FP32 throughput divided by the Adreno 650's (Q
 
 | GPU | FP32 TFLOPS | Clock it assumes | Factor |
 |---|---|---|---|
-| NVIDIA GeForce RTX 3080 (cookie) | 29.8 (8704 CUDA cores × 2 × 1.71 GHz) | 1710 MHz | **24.83** |
+| NVIDIA GeForce RTX 3080 (cookie, returned to Derrick 2026-12-01) | 29.8 (8704 CUDA cores × 2 × 1.71 GHz) | 1710 MHz | **24.83** |
 | AMD Radeon 780M (pico, Ryzen Z1 Extreme) | 8.9 (RDNA 3 dual-issue; 4.15 single-issue) | 2700 MHz | 7.42 |
 
 **Why the clock correction exists.** A desktop GPU drawing a light scene at 60 Hz drops to an idle power state: the RTX 3080 sat at P8, 210 MHz. That made frames look about 8× slower, and the first cookie runs reported 125–170 ms. Uncapping the frame rate keeps the GPU busy and boosted (1725–1905 MHz in the runs below). The measured time is then scaled to 1710 MHz, so a GPU that boosts higher is not credited for it.
+
+**A new machine needs calibrating.** The gate refuses a GPU missing from `GPU_TFLOPS` unless you pass `--gpu-factor`, and an unknown CPU falls back to rate 2. When the Coordinator assigns a machine that is not in either table, run the CPU calibration below, look up the GPU's FP32 TFLOPS and rated boost clock, and add both rows (Bead `aerobeat-web-assembly-8eaz`).
 
 ### CPU throttle rate: per host CPU, from JetStream 2
 
@@ -81,6 +84,8 @@ The factor is the measuring GPU's FP32 throughput divided by the Adreno 650's (Q
 Rerun the calibration after a Chromium or machine change: `node calibration/jetstream2.mjs [--rate N]` (it needs internet).
 
 ### Results: real GPU (cookie, RTX 3080), 2026-12-01
+
+These runs were made on cookie before Derrick took it back the same day. They stay as the reference results; new runs go on a GPU assigned by the Coordinator.
 
 Both runs: theme repos served locally (`aerobeat-theme-*/demo`, synced from pico at 13:39). Renderer `ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA GeForce RTX 3080))`, timer queries available, CPU rate 10, GPU factor 24.83, GPU free of the panorama job (`gpu-free-run.sh`). Each view had about 5,000–6,700 GPU-pass frames and 240 CPU-pass frames.
 
@@ -107,7 +112,7 @@ Per view, run 2 (gpuMsScaled p95 / cpuMs p95 / draw calls):
 
 **Limits. Read these before trusting a number.**
 
-- **Real GPU required.** On a software renderer (llvmpipe, SwiftShader) the gate prints `cannot-measure` and exits 3. This happens, for example, in a DSH sandbox without `/dev/dri` (pico sessions). `--allow-software` runs it anyway for harness testing; those numbers are never a result. On cookie, `--use-angle=vulkan` gets the NVIDIA GPU; `--use-angle=gl` falls back to SwiftShader.
+- **Real GPU required.** On a software renderer (llvmpipe, SwiftShader) the gate prints `cannot-measure` and exits 3. This happens, for example, in a DSH sandbox without `/dev/dri` (pico sessions). `--allow-software` runs it anyway for harness testing; those numbers are never a result. On an NVIDIA machine (cookie was tested), `--use-angle=vulkan` gets the NVIDIA GPU; `--use-angle=gl` falls back to SwiftShader.
 - **GPU scaling is linear in FLOPS.** Quest 2's tile-based Adreno handles overdraw, blending and memory bandwidth differently from a desktop GPU, so frosted panels and full-screen transparent layers may cost relatively more on the headset. Fixed foveated rendering and lens-distortion compositing are not modelled.
 - **CPU throttling slows the page's main thread evenly.** It does not model the Quest browser's compositor, heat throttling over a long session, or memory bandwidth.
 - **IWER adds a copy of each frame to the page canvas.** That copy is inside the measured GPU time, which makes the result stricter.
@@ -163,7 +168,7 @@ Result on frutiger-aero, 2026-12-01 (llvmpipe), first run with the 14 seed lines
 
 - **Line 2 fail.** contrast.mjs found 5 of 88 text lines below the limit; the worst is "Silver Songs" at 3.61:1 in VR over the western cumulus. 4 of 24 panel edges fail, the worst 2.22:1.
 - **Line 6 fail.** xr.mjs: "trigger held: rec-1 arms: arm 0.00".
-- **Line 14 no-verdict.** There is no real GPU in this sandbox. Measured on cookie afterwards, frutiger-aero fails (above).
+- **Line 14 no-verdict.** There is no real GPU in this sandbox. Measured afterwards on cookie's real GPU, frutiger-aero fails (above).
 - **Line 9 note.** None of the 5 klein-r7 prompts says "no people".
 
 The validator reports the manifest as valid. Both failures come from the theme's own tools run against the current frutiger-aero working tree, which has uncommitted changes. They are for the menu themes Lead to confirm on the real GPU; this pipeline does not decide them.
