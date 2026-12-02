@@ -95,22 +95,46 @@ async function install() {
       const raf = () => { tick(); if (!w.done) requestAnimationFrame(raf); }; raf();
       window.__e2eW = w; w.stop = () => { w.done = true; clearInterval(id); return { drawing: w.drawing, grabbed: w.grabbed }; };
     };
+    // Poppables under the pointer during a press. A theme also disables its own poppables (fading,
+    // drifting off), so only one that was under the pointer path or the controller ray counts as popped.
+    window.__e2eUnder = new Set();
+    window.__e2eMark = (x, y) => {
+      const cam = m.context.camera;
+      window.__e2eVerbs().poppables.forEach((p, i) => {
+        if (!p.enabled) return;
+        const w = p.entity.getPosition(), c = cam.camera.worldToScreen(w), e = cam.camera.worldToScreen(w.clone().add(cam.right.clone().mulScalar(p.radius)));
+        if (w.clone().sub(cam.getPosition()).dot(cam.forward) > 0 && Math.hypot(c.x - x, c.y - y) <= Math.abs(e.x - c.x) + 12) window.__e2eUnder.add(i);
+      });
+    };
+    window.__e2eMarkRay = () => {
+      const dev = window.__xrDevice, c = dev.controllers.right, R = m.context.camera.parent.getPosition();
+      const o = [R.x + c.position.x, R.y + c.position.y, R.z + c.position.z];
+      const [qx, qy, qz, qw] = [c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w];
+      // -Z rotated by the controller quaternion
+      const d = [-(2 * (qx * qz + qw * qy)), -(2 * (qy * qz - qw * qx)), -(1 - 2 * (qx * qx + qy * qy))];
+      window.__e2eVerbs().poppables.forEach((p, i) => {
+        if (!p.enabled) return;
+        const w = p.entity.getPosition(), v = [w.x - o[0], w.y - o[1], w.z - o[2]], t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+        if (t > 0 && Math.hypot(v[0] - t * d[0], v[1] - t * d[1], v[2] - t * d[2]) <= p.radius * 1.5 + 0.05) window.__e2eUnder.add(i);
+      });
+    };
     window.__e2eSnap = () => {
       const v = window.__e2eVerbs();
-      return { pops: v.poppables.map((p) => p.enabled), skies: v.skies.map((k) => k.last), spins: v.spinnables.map((s) => Math.hypot(...s.angularVelocity)),
+      return { under: [...window.__e2eUnder], pops: v.poppables.map((p) => p.enabled), skies: v.skies.map((k) => k.last), spins: v.spinnables.map((s) => Math.hypot(...s.angularVelocity)),
         sel: { ...window.__e2eSel }, screen: m.screen.id };
     };
   });
 }
 const snap = () => page.evaluate(() => window.__e2eSnap());
-const watch = () => page.evaluate(() => window.__e2eWatch());
+const watch = () => page.evaluate(() => { window.__e2eUnder = new Set(); window.__e2eWatch(); });
+const mark = (x, y) => page.evaluate(([a, b]) => window.__e2eMark(a, b), [x, y]);
 const unwatch = () => page.evaluate(() => window.__e2eW.stop());
 const idle = () => page.waitForFunction(() => window.__menu.targets.every((o) => !o.visible || o.live) && !window.__menu.moving, null, { timeout: 20000 }).catch(() => {});
 const rects = () => page.evaluate(() => window.__hands.targetsOnScreen());
 const selCount = (s) => Object.values(s.sel).reduce((a, b) => a + b, 0);
 /** What fired between two snapshots: pops (of the given poppable indices, or any), launches, spins, selections. */
 function fired(a, b, w, pops = null) {
-  const popped = a.pops.map((e, i) => e && !b.pops[i] && (!pops || pops.includes(i)) ? i : -1).filter((i) => i >= 0);
+  const popped = a.pops.map((e, i) => e && !b.pops[i] && b.under.includes(i) && (!pops || pops.includes(i)) ? i : -1).filter((i) => i >= 0);
   return {
     pop: popped.length > 0, popped,
     launch: b.skies.some((t, i) => t !== a.skies[i]),
@@ -171,6 +195,8 @@ await park();
 async function press(kind, x, y, { dx = 14, dy = 0, steps = 12, pops = null } = {}) {
   const a = await snap(); await watch();
   const [X, Y] = px(x, y);
+  await mark(x, y);
+  for (let i = 1; i <= steps && kind.endsWith('drag'); i++) await mark(x + dx * i, y + dy * i);
   if (kind === 'mouse-click') { await page.mouse.move(X, Y); await page.mouse.down(); await sleep(40); await page.mouse.up(); }
   else if (kind === 'mouse-drag') {
     await page.mouse.move(X, Y); await page.mouse.down();
@@ -310,10 +336,11 @@ for (const name of homeTargets) {
     await home(); await sleep(200);
     const t = (await rects())[name]; if (!t) continue;
     const cx = (t.left + t.right) / 2, cy = (t.top + t.bottom) / 2;
-    // over: the centre selects the target; no verb fires
+    // over: no verb fires; a click or tap also selects the target (a drag need not: touch selects only by tap)
     const f = await press(kind, cx, cy, { dx: 4, steps: 5 });
     overN++;
-    if (f.select > 0 && !verbsFired(f).length) overOk++; else overFails.push(`${name} ${kind}: ${fmtF(f)}`);
+    const needSelect = kind === 'mouse-click' || kind === 'tap';
+    if ((!needSelect || f.select > 0) && !verbsFired(f).length) overOk++; else overFails.push(`${name} ${kind}: ${fmtF(f)}`);
     await home(); await sleep(200);
     // next to: 14 px outside each edge (inside the band, a 28 px wrist radius): no verb fires
     const r2 = await rects(), t2 = r2[name];
@@ -328,7 +355,7 @@ for (const name of homeTargets) {
     }
   }
 }
-ok(overN > 0 && overOk === overN, `menu targets win (${kinds.join(', ')}): pressing the centre of each home target (${homeTargets.join(', ')}) selects it and fires no verb`, `${overOk}/${overN}${overFails.length ? '; ' + overFails.slice(0, 4).join(' | ') : ''}`);
+ok(overN > 0 && overOk === overN, `menu targets win (${kinds.join(', ')}): pressing the centre of each home target (${homeTargets.join(', ')}) fires no verb; a click or tap selects it`, `${overOk}/${overN}${overFails.length ? '; ' + overFails.slice(0, 4).join(' | ') : ''}`);
 ok(nextN > 0 && nextOk === nextN, 'the menu band: presses just next to each target (14 px out, inside the wrist radius) fire no verb', `${nextOk}/${nextN}${nextFails.length ? '; ' + nextFails.slice(0, 4).join(' | ') : ''}`);
 await home(); await shot('flat-home.png');
 await context.close();
@@ -382,13 +409,20 @@ if (canVr) {
       if (!e) e = root.find((x) => /floor/i.test(x.name) && (x.render || x.children.some((c) => c.render)))[0] ?? null;
       if (!e) return { name: null };
       const p = e.getPosition(), q = e.getRotation();
-      return { name: e.name, y: p.y, x: p.x, z: p.z, rot: Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z), cam: window.__menu.context.camera.getPosition().y };
+      return { name: e.name, y: +p.y.toFixed(4), q: [q.x, q.y, q.z, q.w].map((v) => +v.toFixed(5)), cam: +window.__menu.context.camera.getPosition().y.toFixed(3) };
     }, floorName);
   };
+  // never rotates: the same rotation with the head at 1.6 m, at 0.2 m, and 1.5 s later
+  let q0 = null;
   for (const y of [1.6, 0.2]) {
     const f = await floorAt(y);
-    ok(f.name && Math.abs(f.y) < 1e-3 && f.rot < 1e-4 && Math.abs(f.cam - y) < 0.02, `VR: looking down with the eye at ${y} m, the floor entity is at y = 0 and not rotated`, JSON.stringify(f));
+    if (!q0) q0 = f.q;
+    const same = f.q && f.q.every((v, i) => Math.abs(v - q0[i]) < 1e-4);
+    ok(f.name && Math.abs(f.y) < 1e-3 && same && Math.abs(f.cam - y) < 0.02, `VR: looking down with the eye at ${y} m, the floor entity is at y = 0 and has not turned`, JSON.stringify(f));
   }
+  await sleep(1500);
+  const f2 = await floorAt(1.6);
+  ok(f2.q && f2.q.every((v, i) => Math.abs(v - q0[i]) < 1e-4), 'VR: the floor does not rotate over time (1.5 s later)', JSON.stringify(f2.q));
   await page.evaluate(() => { window.__xrDevice.position.set(0, 1.6, 0); window.__xrDevice.quaternion.set(0, 0, 0, 1); });
   await sleep(400);
 
@@ -406,6 +440,7 @@ if (canVr) {
   /** A trigger press (held ms), with what fired. */
   const vrPress = async (holdMs = 200, pops = null) => {
     const a = await snap(); await watch();
+    await page.evaluate(() => window.__e2eMarkRay());
     await trigger(1); await sleep(holdMs); await trigger(0); await sleep(300);
     const w = await unwatch(), b = await snap();
     return fired(a, b, w, pops);
@@ -497,7 +532,10 @@ if (canVr) {
     if (f.select > 0 && !verbsFired(f).length) vOver++; else vFails.push(`over ${name}: ${fmtF(f)}`);
     await home(); await sleep(200);
     // next to: find where 0.1 m to the right lands on the design frame, then aim 14 px past the right edge
+    await idle();
+    await page.waitForFunction((n) => Boolean(window.__hands.targetsOnScreen()[n]), name, { timeout: 5000 }).catch(() => {});
     const t = (await page.evaluate(() => window.__hands.targetsOnScreen()))[name];
+    if (!t) { vFails.push(`next to ${name}: target not on screen after returning home`); vNextN++; continue; }
     await aimAt(tw.p, false); await sleep(250); const h0 = await hitAt();
     const w1 = tw.p.map((v, i) => v + tw.right[i] * 0.1);
     await aimAt(w1, false); await sleep(250); const h1 = await hitAt();
