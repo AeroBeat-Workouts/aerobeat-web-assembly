@@ -1,0 +1,27 @@
+Running existing friends journey on public build expected 3f2cd84; parent verifies recorded build identity.
+target https://www.aerobeat-workouts.com/review/integration/; journeys: friends; out .tmp/integration-e2e/public-20261202-212323
+--- journey: friends ---
+PASS friends 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS friends 0 Home shows the Friends card when signed in
+PASS friends 0a the card sinks away off Home
+PASS friends 1 Privacy → Friends opens the glass-kit tab
+PASS friends 2 B requests A by code (API) :: {"status":200,"body":{"sent":true}}
+PASS friends 3 A accepts by click; both are friends
+PASS friends 4 B plays
+PASS friends 5 A reacts 🔥 by click; B sees it on their own workout :: {"athleteId":"8cf81394-a620-4a72-a73d-7042f5be475c","self":true,"handle":"swift_a432313d#3735","id":"_A3wDS3U0_4w","minutes":3,"points":5000,"song":"beatsaver:562b2","reactions":[{"handle":"swift_392384f0#8678","emoji":"fire"}],"when":"today"}
+PASS friends 5a Playlist detail shows friends' bests (Your progress)
+PASS friends 6 keypad types by click :: K7
+PASS friends 7 Back returns to the menu (Privacy)
+PASS friends 7 no page errors
+--- goldens ---
+PASS golden friends-home-card :: 0.47% differ (4352/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-home-card.png; diff .tmp/integration-e2e/public-20261202-212323/friends-home-card-diff.png
+PASS golden friends-code :: 1.50% differ (13843/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-code.png; diff .tmp/integration-e2e/public-20261202-212323/friends-code-diff.png
+PASS golden friends-requests :: 0.46% differ (4226/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-requests.png; diff .tmp/integration-e2e/public-20261202-212323/friends-requests-diff.png
+PASS golden friends-feed :: 0.33% differ (3078/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-feed.png; diff .tmp/integration-e2e/public-20261202-212323/friends-feed-diff.png
+PASS golden friends-preview-progress :: 1.41% differ (203/14400, loose 160x90 channel>40) vs design/integration-goldens/candidates/friends-preview-progress.png; diff .tmp/integration-e2e/public-20261202-212323/friends-preview-progress-diff.png
+PASS golden friends-add :: 0.31% differ (2874/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-add.png; diff .tmp/integration-e2e/public-20261202-212323/friends-add-diff.png
+ORACLE integration-e2e PASS (18/18 steps; journeys friends; target https://www.aerobeat-workouts.com/review/integration/; build 3f2cd84; test @79a3d48; seconds {"friends":55})
+FAIL cleanup data for owned actor A; parent must inspect retained owned records
+Owned cleanup locator: {"label": "A", "email": "e2e-ui-friends-45806fe0cef20432db50cabe@aerobeat-workouts.com", "sub": "2468d418-f0b1-70ad-e4ab-17863799314b", "aid": "f1f6d0bb-0b2d-4805-a695-f2c413b2cb85"}
+FAIL cleanup data for owned actor B; parent must inspect retained owned records
+Owned cleanup locator: {"label": "B", "email": "e2e-ui-friends-12379f23eafa3d01d1bb3193@aerobeat-workouts.com", "sub": "b4e84438-2011-70a7-3ca3-7add9fc74615", "aid": "8cf81394-a620-4a72-a73d-7042f5be475c"}

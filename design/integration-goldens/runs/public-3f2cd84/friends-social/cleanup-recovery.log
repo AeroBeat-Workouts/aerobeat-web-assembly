@@ -1,0 +1,5 @@
+Before A: social=["friend#8cf81394-a620-4a72-a73d-7042f5be475c", "profile", "ref#8cf81394-a620-4a72-a73d-7042f5be475c", "rights"]; activity=[]
+Before B: social=["friend#f1f6d0bb-0b2d-4805-a695-f2c413b2cb85", "profile", "react#_A3wDS3U0_4w#f1f6d0bb-0b2d-4805-a695-f2c413b2cb85", "rights", "summary"]; activity=["2026-12-02T21:23:52.341Z#wuf4wp", "2026-12-02T21:23:57.865Z#691fhw"]
+ABSENT A: social partition, activity partition, canonical athlete, Cognito identity index, email index, look counters 21:23–21:29Z and request/reaction day counters
+ABSENT B: social partition, activity partition, canonical athlete, Cognito identity index, email index, look counters 21:23–21:29Z and request/reaction day counters
+ABSENT: all 4 exact owned handle/code indexes. No Cognito, browser, queue, settings, totals or foreign-partition mutations.

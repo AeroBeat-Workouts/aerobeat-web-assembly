@@ -1,0 +1,187 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/integration/",
+  "journeys": [
+    "friends"
+  ],
+  "journeySeconds": {
+    "friends": 55
+  },
+  "build": {
+    "@aerobeat/web-assembly": "3f2cd84",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "8eaa01e",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "79a3d48",
+  "date": "2026-12-02T21:24:24.289Z",
+  "steps": [
+    {
+      "journey": "friends",
+      "name": "friends 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 0 Home shows the Friends card when signed in",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 0a the card sinks away off Home",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 1 Privacy → Friends opens the glass-kit tab",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 2 B requests A by code (API)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 3 A accepts by click; both are friends",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 4 B plays",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 5 A reacts 🔥 by click; B sees it on their own workout",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 5a Playlist detail shows friends' bests (Your progress)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 6 keypad types by click",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 7 Back returns to the menu (Privacy)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-home-card",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-code",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-requests",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-feed",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-preview-progress",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-add",
+      "pass": true
+    }
+  ],
+  "metrics": [
+    {
+      "state": "friends-home-card",
+      "golden": "design/integration-goldens/candidates/friends-home-card.png",
+      "compare": "strict",
+      "ratio": 0.0047,
+      "differing": 4352,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-home-card-diff.png"
+    },
+    {
+      "state": "friends-code",
+      "golden": "design/integration-goldens/candidates/friends-code.png",
+      "compare": "strict",
+      "ratio": 0.015,
+      "differing": 13843,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-code-diff.png"
+    },
+    {
+      "state": "friends-requests",
+      "golden": "design/integration-goldens/candidates/friends-requests.png",
+      "compare": "strict",
+      "ratio": 0.0046,
+      "differing": 4226,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-requests-diff.png"
+    },
+    {
+      "state": "friends-feed",
+      "golden": "design/integration-goldens/candidates/friends-feed.png",
+      "compare": "strict",
+      "ratio": 0.0033,
+      "differing": 3078,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-feed-diff.png"
+    },
+    {
+      "state": "friends-preview-progress",
+      "golden": "design/integration-goldens/candidates/friends-preview-progress.png",
+      "compare": "loose",
+      "ratio": 0.0141,
+      "differing": 203,
+      "compared": 14400,
+      "note": "loose 160x90 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-preview-progress-diff.png"
+    },
+    {
+      "state": "friends-add",
+      "golden": "design/integration-goldens/candidates/friends-add.png",
+      "compare": "strict",
+      "ratio": 0.0031,
+      "differing": 2874,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261202-212323/friends-add-diff.png"
+    }
+  ],
+  "pageErrors": []
+}
