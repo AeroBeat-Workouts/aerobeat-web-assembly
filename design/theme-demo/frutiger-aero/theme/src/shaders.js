@@ -16,11 +16,9 @@ export const NB = 24;
  */
 export const PANEL_TINT = '#0273F5', PANEL_TINT_TOP = 0.30, PANEL_TINT_BOTTOM = 0.20, PANEL_LIFT_TOP = 0.03, PANEL_LIFT_BOTTOM = 0.08;
 /** The soft outer shadow that separates a panel from the scene (no stroke): colour, peak alpha, falloff (design px). */
-export const PANEL_SHADOW = '#001438', PANEL_SHADOW_A = 0.45, PANEL_SHADOW_W = 18;
+export const PANEL_SHADOW = '#001438', PANEL_SHADOW_A = 0.30, PANEL_SHADOW_W = 18;
 /** Where the outer shadow (and every other effect outside the glass) has faded to exactly zero (design px from the edge); the quad's margin is 60 px. */
 export const PANEL_SHADOW_END = 50;
-/** The faint navy halo just outside the outline (strongest at the edge, gone by 26 px): peak alpha. Kept light (Derrick: lighter, smoother shadow). */
-export const PANEL_HALO_A = 0.30;
 /** A soft light glow just inside the glass's edge (Aero glass catches light at its edges): peak lift and width (design px). */
 export const PANEL_EDGE_GLOW = 0.40, PANEL_EDGE_GLOW_W = 8;
 const gl3 = (v) => `vec3(${v.x.toFixed(6)},${v.y.toFixed(6)},${v.z.toFixed(6)})`;
@@ -251,10 +249,6 @@ export function makeShaders({ SUNDIR }) {
     // edge still at ~6%: a visible hard line, Derrick's review of 0.4.0)
     float fadeOut = 1.0 - smoothstep(0.0, ${PANEL_SHADOW_END.toFixed(1)}, max(sd, 0.0));
     float sh = ${PANEL_SHADOW_A.toFixed(3)} * exp(-max(sd, 0.0) / ${PANEL_SHADOW_W.toFixed(1)}) * fadeOut * fadeOut * (1.0 - inside);
-    // a faint navy halo hugging the outline (after Winter Holidays, theme kit e5379e6, but light: Derrick
-    // asked for a lighter, smoother shadow): strongest at the edge, gone by 26 px with no plateau
-    sh = max(sh, (1.0 - smoothstep(0.0, 26.0, d)) * ${PANEL_HALO_A.toFixed(3)} * (1.0 - inside));
-    sh *= fadeOut;
     vec4 o = vec4(${glv(PANEL_SHADOW)} * sh, sh);
     float ga = inside * 0.985;
     o = vec4(g, 1.0) * ga + o * (1.0 - ga);

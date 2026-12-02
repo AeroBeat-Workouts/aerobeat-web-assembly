@@ -49,6 +49,8 @@ export function mountDragLook(menu, { button = true } = {}) {
 
   const onDown = (e) => {
     if (!flat() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (drag || e.isPrimary === false) return;
+    moved = false;                                         // a fresh gesture must not inherit a touch drag's suppressed click
     const p = pt(e);
     if (onSomething(p.x, p.y)) return;                       // the runtime's press: select, pop or spin
     drag = { id: e.pointerId, x: p.x, y: p.y, yaw, pitch };
@@ -65,13 +67,17 @@ export function mountDragLook(menu, { button = true } = {}) {
     yaw = drag.yaw + dx * k;
     pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, drag.pitch + dy * k));
     apply();
+    // A look drag is not a simulated-wrist hold, even when a panel crosses its path.
+    menu.hands.setPointer(null);
+    e.stopImmediatePropagation();
+    e.preventDefault();
   };
   const onUp = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
   // a drag that turned the view is not a click (no select, pop or launch where it ended)
   const onClickCapture = (e) => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } };
   const onDbl = (e) => { const p = pt(e); if (flat() && !onSomething(p.x, p.y)) reset(); };
   canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointermove', onMove, { capture: true, passive: false });
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
   canvas.addEventListener('click', onClickCapture, true);
@@ -99,7 +105,7 @@ export function mountDragLook(menu, { button = true } = {}) {
     get looking() { return Boolean(yaw || pitch); },
     destroy() {
       clearInterval(xrPoll);
-      canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('click', onClickCapture, true); canvas.removeEventListener('dblclick', onDbl);
       resetBt?.remove();

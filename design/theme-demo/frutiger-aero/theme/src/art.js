@@ -1,9 +1,8 @@
 // Content drawings (canvas 2D) for the frosted-glass panels. Every canvas is exactly its panel's
 // design size (drawn at 2x); its transparent parts show the glass (FS_PANEL), so a panel's content
 // is only cover art, icons, text and small chips. Type is Selawik, white and bold (no text shadow,
-// Derrick's review of 0.4.0), on the light Aero glass. Contrast comes from the type itself and a denser frost patch
-// behind each line (FROST, a soft-edged blue wash only there), not from a dark panel
-// (WCAG-checked by tools/contrast.mjs; see README "Text contrast").
+// Derrick's review), directly on the light Aero glass. There is no per-line wash, backing or stroke.
+// Contrast is reported honestly by tools/contrast.mjs; see README "Text contrast".
 //
 // Every text line drawn here is recorded on its canvas (canvas.__texts: box in canvas design px,
 // colour, size, weight), and in probe mode (?probe=1) each canvas also gets a copy
@@ -20,8 +19,6 @@ export const PANEL = {
   action: { w: 380, h: 184 },        // Library, More, Back bars and the Play gel (>= 170 px tall: the hit-size rule)
 };
 const INK_ON_WHITE = '#0A4FB8';      // chip and icon ink on white (8:1 on white)
-/** The denser frost behind each text line: an Aero-blue wash with soft edges (alpha at its core). */
-const FROST = { color: [3, 50, 150], alpha: 0.88, pad: 16, feather: 13 };
 
 let probeMode = null;
 /** Probe mode (tools/contrast.mjs, tools/env-shots.mjs): ?probe=1. */
@@ -79,14 +76,12 @@ function painter(g, texts, showText) {
      * One line of text. align left|center|right; y is the baseline. Returns its width.
      * colour is opaque (no alpha), so the glyph colour on screen is exactly this colour.
      */
-    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, label = s, frost = true } = {}) {
+    text(s, x, y, { size = 22, weight = 700, color = '#FFFFFF', align = 'left', max = 9999, label = s } = {}) {
       font(g, size, weight);
       const t = fit(g, s, max), m = g.measureText(t), w = m.width;
       const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
       const top = y - (m.actualBoundingBoxAscent || size * 0.72), hh = (m.actualBoundingBoxAscent || size * 0.72) + (m.actualBoundingBoxDescent || size * 0.2);
       texts.push({ label, text: t, x: left, y: top, w, h: hh, color, size, weight });
-      // the frost patch behind the line is part of the panel's look, drawn with or without the text
-      if (frost) frostPatch(g, left, top, w, hh);
       if (!showText) return w;
       g.save();
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
@@ -101,16 +96,6 @@ function painter(g, texts, showText) {
 }
 
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
-/** A soft-edged blue wash behind a text box (x, y, w, h): denser frost only where the type is. */
-function frostPatch(g, x, y, w, h) {
-  const { color: [r, gg, b], alpha, pad, feather } = FROST;
-  g.save();
-  g.globalCompositeOperation = 'destination-over';   // behind whatever is already drawn: never over a pill, cover or another line
-  g.filter = `blur(${feather}px)`;
-  g.fillStyle = `rgba(${r},${gg},${b},${alpha})`;
-  rr(g, x - pad, y - pad, w + 2 * pad, h + 2 * pad, (h + 2 * pad) / 2); g.fill();
-  g.restore();
-}
 /** Cover art in a rounded square with a soft shadow and an Aero lens on top. imgs: 1 cover or up to 4. */
 function cover(g, imgs, x, y, s, r) {
   g.save();
@@ -138,7 +123,7 @@ function chip(p, s, x, y, { size = 18, align = 'left', gold = false } = {}) {
   // a soft dark halo round the pill so it reads on light glass
   g.save(); g.shadowColor = 'rgba(0,24,84,0.8)'; g.shadowBlur = 10;
   rr(g, left, y, w, h, h / 2); g.fillStyle = gold ? C.sun : '#FFFFFF'; g.fill(); g.restore();
-  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center', frost: false });
+  p.text(s, left + w / 2, y + h / 2 + size * 0.36, { size, weight: 700, color: gold ? C.ink : INK_ON_WHITE, align: 'center' });
   return w;
 }
 

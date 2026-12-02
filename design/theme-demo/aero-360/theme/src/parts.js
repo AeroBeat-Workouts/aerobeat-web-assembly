@@ -6,7 +6,7 @@
 // it carrying a white glyph, and an optional label centred below the tile. API in README "Aero icon button".
 
 /** Glyphs the icon button can draw. */
-export const ICON_KINDS = ['library', 'more', 'back', 'play', 'settings', 'search'];
+export const ICON_KINDS = ['library', 'more', 'back', 'play', 'settings', 'search', 'pause', 'calibrate', 'volume', 'fullscreen', 'recenter', 'exitVr', 'next', 'replay'];
 
 /** Default colours: the tile's glass gradient, the lens, the glyph and the label. */
 export const ICON_STYLE = {
@@ -37,6 +37,43 @@ export function drawGlyph(g, kind, cx, cy, u, ink = '#FFFFFF') {
   } else if (kind === 'search') {
     g.lineWidth = u * 0.3; g.beginPath(); g.arc(cx - u * 0.2, cy - u * 0.2, u * 0.6, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.moveTo(cx + u * 0.25, cy + u * 0.25); g.lineTo(cx + u, cy + u); g.stroke();
+  } else if (kind === 'pause') {
+    for (const dx of [-0.65, 0.25]) { rr(g, cx + dx * u, cy - u, u * 0.4, u * 2, u * 0.08); g.fill(); }
+  } else if (kind === 'calibrate') {
+    // Three adjustment sliders, distinct from the settings gear and recenter target.
+    g.lineWidth = u * 0.22;
+    for (let i = -1; i <= 1; i++) {
+      const x = cx + i * u * 0.75, y = cy + (i === 0 ? -0.4 : 0.4) * u;
+      g.beginPath(); g.moveTo(x, cy - u); g.lineTo(x, y - u * 0.25); g.moveTo(x, y + u * 0.25); g.lineTo(x, cy + u); g.stroke();
+      rr(g, x - u * 0.25, y - u * 0.25, u * 0.5, u * 0.5, u * 0.08); g.fill();
+    }
+  } else if (kind === 'volume') {
+    g.beginPath(); g.moveTo(cx - u, cy - u * 0.4); g.lineTo(cx - u * 0.55, cy - u * 0.4); g.lineTo(cx + u * 0.05, cy - u * 0.9); g.lineTo(cx + u * 0.05, cy + u * 0.9); g.lineTo(cx - u * 0.55, cy + u * 0.4); g.lineTo(cx - u, cy + u * 0.4); g.closePath(); g.fill();
+    g.lineWidth = u * 0.22;
+    for (const r of [0.6, 1.05]) { g.beginPath(); g.arc(cx, cy, u * r, -Math.PI / 3, Math.PI / 3); g.stroke(); }
+  } else if (kind === 'fullscreen') {
+    g.lineWidth = u * 0.26;
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+      g.beginPath(); g.moveTo(cx + dx * u * 0.35, cy + dy * u); g.lineTo(cx + dx * u, cy + dy * u); g.lineTo(cx + dx * u, cy + dy * u * 0.35); g.stroke();
+    }
+  } else if (kind === 'recenter') {
+    g.lineWidth = u * 0.22; g.beginPath(); g.arc(cx, cy, u * 0.7, 0, Math.PI * 2); g.stroke();
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * u * 0.5, cy + Math.sin(a) * u * 0.5); g.lineTo(cx + Math.cos(a) * u * 1.1, cy + Math.sin(a) * u * 1.1); g.stroke();
+    }
+    g.beginPath(); g.arc(cx, cy, u * 0.16, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'exitVr') {
+    // Open doorway with an outward arrow.
+    g.lineWidth = u * 0.26;
+    g.beginPath(); g.moveTo(cx, cy - u); g.lineTo(cx - u * 0.9, cy - u); g.lineTo(cx - u * 0.9, cy + u); g.lineTo(cx, cy + u); g.stroke();
+    g.beginPath(); g.moveTo(cx - u * 0.2, cy); g.lineTo(cx + u, cy); g.moveTo(cx + u * 0.5, cy - u * 0.5); g.lineTo(cx + u, cy); g.lineTo(cx + u * 0.5, cy + u * 0.5); g.stroke();
+  } else if (kind === 'next') {
+    g.beginPath(); g.moveTo(cx - u * 0.9, cy - u); g.lineTo(cx + u * 0.5, cy); g.lineTo(cx - u * 0.9, cy + u); g.closePath(); g.fill();
+    rr(g, cx + u * 0.65, cy - u, u * 0.3, u * 2, u * 0.06); g.fill();
+  } else if (kind === 'replay') {
+    g.lineWidth = u * 0.26;
+    g.beginPath(); g.arc(cx, cy, u * 0.85, -Math.PI / 2, Math.PI * 1.15); g.stroke();
+    g.beginPath(); g.moveTo(cx + u * 0.45, cy - u * 1.2); g.lineTo(cx, cy - u * 0.85); g.lineTo(cx + u * 0.45, cy - u * 0.5); g.stroke();
   }
   g.restore();
 }
@@ -80,6 +117,7 @@ export function aeroIconButton(g, { kind, x, y, size, label, labelSize, accent =
   if (label) {
     const ls = labelSize ?? Math.max(20, Math.round(size * 0.26)), by = y + size + ls * 1.15;
     g.save();
+    g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
     g.font = `700 ${ls}px ${S.font}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = S.label;
     g.fillText(label, x, by);
     g.restore();
