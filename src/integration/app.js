@@ -649,6 +649,8 @@ async function openSms() {
 function showSms() {
   overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
   kitHost.show((a) => smsScreen(a, sms, {
+    terms: () => { window.open("https://www.aerobeat-workouts.com/legal/terms/", "_blank", "noopener,noreferrer"); },
+    privacy: () => { window.open("https://www.aerobeat-workouts.com/legal/privacy/", "_blank", "noopener,noreferrer"); },
     key: smsKey, toggle: () => { if (!sms.saving) { sms.checked = !sms.checked; showSms(); } },
     submit: () => { void submitSms(); }, change: () => { if (!sms.saving) { sms.step = "consent"; sms.code = ""; sms.checked = false; sms.error = ""; showSms(); } },
     cancel: () => { if (!sms.saving) { closeSms(); void showAccountPlace(); } }, stop: () => { void stopSms(); },

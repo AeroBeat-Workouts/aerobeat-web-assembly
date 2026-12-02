@@ -1,0 +1,17 @@
+--- DMCA (real API) on https://www.aerobeat-workouts.com/review/integration/ ---
+PASS 0 the built page opens; playlists shown :: ok
+SKIP 1 swapped daily :: the live daily is not swapped today
+PASS 2 onboarding: actual age confirmation, handle and rights steps complete
+PASS 2 signed in (paid): archive loaded (removed playlists kept), inbox loaded :: {"tier":"paid","archive":[{"id":"daily-2026-12-02","name":"December Kickoff","maps":4,"removed":false},{"id":"rehearsal-mx6ll37p-past","name":"Rehearsal rehearsal-mx6ll37p-past","maps":0,"removed":true}],"unread":1}
+PASS 2a Library -> Archive
+PASS 2b the removed playlist opens its card: title struck through, grey, the copyright text; it does not play :: {"screen":"removed","card":{"title":"Rehearsal rehearsal-mx6ll37p-past","body":"This playlist was removed after a copyright notice.","strike":true,"grey":true,"foot":"Similar: December Kickoff"},"mode":"menu"}
+PASS 2c one bubble: "Play a similar playlist" :: ["bubble-1"]
+PASS 2d "Play a similar playlist" asks GET /v1/playlists/<replacement> and starts a run of it :: {"get":{"method":"GET","path":"/v1/playlists/daily-2026-12-02","status":200},"run":{"playlist":"daily-2026-12-02","name":"December Kickoff","songs":4}}
+PASS 2e audio clock advances during actual gameplay :: {"before":{"state":"playing","supported":true,"generation":1,"sourceId":"ab-songpkg-dancing-queen-708293935e08-easy:audio","positionSeconds":0.23466666666666214,"durationSeconds":232.1706875,"contextState":"running","autoplayState":"allowed","visibilityState":"visible","leaseState":"active"},"after":{"state":"playing","supported":true,"generation":1,"sourceId":"ab-songpkg-dancing-queen-708293935e08-easy:audio","positionSeconds":3.349333333333334,"durationSeconds":232.1706875,"contextState":"running","autoplayState":"allowed","visibilityState":"visible","leaseState":"active"}}
+PASS 2e the replacement's first song plays in the game (42.3 s) :: {"body":"hosted","state":"playing","hosted":true,"requested":true,"notes":["You're brave_fox#9351","Loading a similar playlist…","Loading Abba - Dancing Queen…"]}
+PASS 3 Library shows the Inbox row with the unread count :: {"title":"Inbox","sub":"1 new","action":"inbox"}
+PASS 3a the Inbox row opens the message list
+PASS 3b opening a message shows its title and body; POST /v1/inbox/<id>/read; unread drops :: {"card":{"title":"A song was removed after a copyright notice","body":"We removed 'rehearsal-mx6ll37p song' from your library after a copyright notice from Rehearsal Rights Holder. If you believe this was a mistake, you can send a counter-notice: https://www.aerobeat-workouts.com/help/copyright/#counter-notice. This is notice 1 of 3; after 3, uploads are turned off.","foot":"Dec 2"},"post":{"method":"POST","path":"/v1/inbox/2026-12-02T204806804Z-150989/read","status":200},"unread":0}
+PASS 4 no page errors
+PASS 5 public copyright help is a real document, not a site fallback
+ORACLE integration-dmca PASS (14 pass, 0 fail, 1 skip; api real; page https://www.aerobeat-workouts.com/review/integration/; build 963ad1d; shots .tmp/integration-e2e/dmca-real-20261202-204908)

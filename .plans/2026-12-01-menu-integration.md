@@ -2,7 +2,13 @@
 
 Status: slices 1 and 2 COMPLETE; 0.1.1 integration queue pending after 14:00 ET freeze. Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
 
-## CURRENT — 2026-12-02 15:44 ET
+## CURRENT — 2026-12-02 15:55 ET
+
+**DMCA's actual public audio follow-up now passes14/14, with one unchanged-daily skip.** Genuine held-T-pose webcam/CV calibration reaches gameplay and audio `playing`; the audio clock advances0.235→3.349 seconds. This supersedes the earlier calibration-only failed check, which remains preserved as historical evidence. The new17-line log and actual screenshot are in `design/integration-goldens/runs/public-963ad1d/dmca/published-audio.log` and `dmca-replacement-playing.png`. Parent read the log and viewed the screenshot. Test-only4618d1e was cherry-picked as3cf3eac: real-origin camera permission and strict audio-clock assertion. No runtime/source pin changed. The new rehearsal29/29 was fully cleaned; DMCA's separately owned browser/SSH stopped and Center released at15:52.
+
+The live tracker has **13/16 installed passes**, revision103761/current963ad1d. Only Friends/onboarding/birthday, SMS, and the public developer-panel row remain pending. Core121/121, research and MyMusic53/53 stay green. Release is preparing a QA-only candidate at16:00 with outstanding rows explicit; no freeze/publication approval is implied. Parent has no active jobs/workers. Next: preserve this completed audio evidence, send the exact evidence-only branch tip, and collect the remaining owner/Release checks. No product edit or parent browser session is planned.
+
+## Previous checkpoint — 2026-12-02 15:44 ET
 
 **Spark cleanup is complete.** DMCA disconnected at15:41. Parent gracefully stopped only the verified owned browser server PID3724593, collected SSH/tunnel job bash-157 with exit0, and independently verified the PID was gone and localhost9237 refused connections. Center received completion at15:42. The15:50 cleanup reminder was removed. Copied public runtimes/camera/launcher remain only under `~/aerobeat-menu-int`; no credentials were copied. Do not reconnect to the old browser address.
 
