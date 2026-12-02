@@ -128,3 +128,61 @@ test("capture upload: gated on GET /v1/me capture, idle queue, create/PUT/comple
   assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), false, "capture:false (opted out on another device) -> not eligible");
   assert.equal(sink.settings.optedOut, true);
 });
+
+test("final API request order: gzip first, then POST /v1/captures {bytes}, then PUT exactly that many bytes, then complete", async () => {
+  const { createCaptureSink } = await import("../src/capture-upload.js");
+  const { recorder } = await recordRun();
+  const gz = await recorder.toBlob();
+  /** @type {string[]} */ const order = []; let createdBytes = null, putBytes = null;
+  const fetchImpl = /** @type {typeof fetch} */ (async (url, init) => {
+    const u = String(url);
+    if (u.endsWith("/v1/me")) return new Response(JSON.stringify({ capture: true }), { status: 200 });
+    if (u.endsWith("/v1/captures")) { order.push("create"); createdBytes = JSON.parse(String(init?.body)).bytes; return new Response(JSON.stringify({ captureId: "c9", uploadUrl: "https://s3.example/c9", expiresIn: 3600, maxBytes: 10485760 }), { status: 201 }); }
+    if (u.startsWith("https://s3")) { order.push("put"); putBytes = /** @type {Blob} */ (init?.body).size; assert.equal(init?.headers?.["content-type"], "application/octet-stream"); return new Response(null, { status: putBytes === createdBytes ? 200 : 403 }); }
+    if (u.endsWith("/complete")) { order.push("complete"); assert.equal(JSON.parse(String(init?.body)).bytes, createdBytes); return new Response("{}", { status: 201 }); }
+    return new Response("{}", { status: 404 });
+  });
+  const saved = new Map(); let n = 0;
+  const queue = { add: async (c) => { order.push("gzipped+queued"); saved.set(n++, c); }, list: async () => [...saved].map(([id, v]) => ({ id, ...v })), remove: async (id) => { saved.delete(id); }, clear: async () => { saved.clear(); } };
+  const sink = createCaptureSink({ isBusy: () => false, queue, fetchImpl, storage: null, schedule: (fn) => fn() });
+  await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" });
+  sink.enqueueWhenIdle(async () => ({ blob: await recorder.toBlob(), meta: { input: "vr", map: { beatSaverMapId: "1DCF4", mode: "flow" }, durationSec: 9 } }));
+  for (let i = 0; i < 100 && saved.size + order.length < 4; i++) await new Promise((r) => setTimeout(r, 10));
+  await sink.flush();
+  assert.deepEqual(order, ["gzipped+queued", "create", "put", "complete"]);
+  assert.equal(createdBytes, gz.size); assert.equal(putBytes, gz.size);
+  assert.equal(saved.size, 0);
+});
+
+test("opted out (GET /v1/me capture:false, or captureSettings.setOptedOut(true)): a VR run records nothing and uploads nothing", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const { createCaptureSink } = await import("../src/capture-upload.js");
+  // The element's own capture hooks, lifted from src/index.js.
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const method = (head) => { const start = source.indexOf(`  ${head}`); let depth = 0, i = source.indexOf("{", start); for (; i < source.length; i++) { if (source[i] === "{") depth++; else if (source[i] === "}" && --depth === 0) break; } return source.slice(start, i + 1); };
+  const Owner = runInNewContext(`(class { ${method("beginXrCapture(graph, purpose, xrInput) {")}\n${method("finishXrCapture() {")} })`, { createXrCaptureRecorder, appMetadata: { packageVersion: "t", buildStamp: "t" }, console });
+  const calls = [];
+  const fetchImpl = /** @type {typeof fetch} */ (async (url, init) => { calls.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`); return new Response(JSON.stringify({ capture: false }), { status: 200 }); });
+  const store = new Map();
+  const sink = createCaptureSink({ isBusy: () => false, queue: { add: async () => { calls.push("queued"); }, list: async () => [], remove: async () => {}, clear: async () => {} }, fetchImpl, storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } }, schedule: (fn) => fn() });
+  assert.equal(await sink.setAccount({ apiBase: "https://api.example", getAccessToken: () => "tok" }), false);
+  assert.equal(sink.settings.optedOut, true, "capture:false on the account means opted out");
+  const g = tapGameplayCoordinator(createAeroGameplaySessionCoordinator({ sessionId: "s", instanceId: "i", reprojectEquipmentPose: xrIdentityEquipmentProjector }));
+  const owner = Object.assign(new Owner(), { captureSink: sink, sessionGeneration: 1, instanceId: "i", xrCapture: null, lastXrCapture: null, xrPresentation: {}, hostedVr: null, activeSessionSetup: null, equipmentConfigIdentity: CONFIG });
+  const graph = { gameplay: g, content: { getSnapshot: () => ({ packageId: "p", selectedVariant: variant, lineage: { sourceId: "1dcf4" } }) } };
+  owner.beginXrCapture(graph, "play", true);
+  assert.equal(owner.xrCapture, null, "opted out: no recorder");
+  owner.finishXrCapture();
+  assert.deepEqual(calls.filter((c) => c !== "GET /v1/me"), [], "nothing queued or uploaded");
+  // Opting back in records again; setOptedOut(true) persists and tells the account.
+  await sink.settings.setOptedOut(false);
+  owner.beginXrCapture(graph, "play", true);
+  assert.ok(owner.xrCapture, "opted in: recording");
+  owner.xrCapture = null;
+  await sink.settings.setOptedOut(true);
+  assert.equal(store.get("aerobeat.captureOptOut"), "true");
+  assert.ok(calls.includes("PUT /v1/me/prefs"));
+  owner.beginXrCapture(graph, "play", true);
+  assert.equal(owner.xrCapture, null, "setOptedOut(true): no recorder");
+});
