@@ -2,7 +2,15 @@
 
 Status: slices 1 and 2 COMPLETE; 0.1.1 integration queue pending after 14:00 ET freeze. Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
 
-## CURRENT — 2026-12-02 15:55 ET
+## CURRENT — 2026-12-02 16:01 ET
+
+**Final runtime3f2cd84 is public, including approved SMS Terms/Privacy links.** Friends delivered Coordinator-approved15:33 delta f03e5b6 and candidates79a3d48; these merged as4a5530d and3f2cd84. The two controls open exact live policy pages without changing consent or submitting SMS. Consent text, adult eligibility, disabled sender, and genuine confirmation boundaries are unchanged. Parent inspected the actual unchecked candidate: copy and controls are clear and separate. Canonical `bash scripts/build-integration-review.sh` passed; source checks comprise81 integration tests plus5 developer-overlay tests, all86 passing, and JSDoc passed. The public bundle is **integration-B1XsFaTu.js**. Publisher confirmed HTTP200/exact supplied artifact/no rebuild at16:00. Release has the final source for a QA-only0.1.2 update.
+
+**New-build installed evidence is pending.** The tracker now targets `menu-integration@3f2cd84` (revision106296), retaining all16 required rows and correctly staling older963ad1d evidence. No previous run is relabeled as a new-build run. Friends was notified to run the affected public30/30 SMS journey and three captures in its approved Spark-a window until16:15; Release avoids overlapping browser/performance work there. Release-led current-tuple QA remains open, including the public developer panel. Earlier963ad1d results remain preserved: core121/121, MyMusic53/53, research/real-account hook, and DMCA14/14+one unchanged-daily skip with actual advancing audio. DMCA audio evidence is committed in a68a24c. These are prior-build results, not current-tuple credit.
+
+Parent has no active browser, tunnel, worker or managed job. All owned Spark cleanup completed and was verified. The only remaining actions are receiving current public owner/Release evidence, preserving it, and updating acceptance. Do not request another product change, rebuild, or publication absent an actual new failure. Sending stays disabled; no carrier-readiness or final freeze claim is made.
+
+## Previous checkpoint — 2026-12-02 15:55 ET
 
 **DMCA's actual public audio follow-up now passes14/14, with one unchanged-daily skip.** Genuine held-T-pose webcam/CV calibration reaches gameplay and audio `playing`; the audio clock advances0.235→3.349 seconds. This supersedes the earlier calibration-only failed check, which remains preserved as historical evidence. The new17-line log and actual screenshot are in `design/integration-goldens/runs/public-963ad1d/dmca/published-audio.log` and `dmca-replacement-playing.png`. Parent read the log and viewed the screenshot. Test-only4618d1e was cherry-picked as3cf3eac: real-origin camera permission and strict audio-clock assertion. No runtime/source pin changed. The new rehearsal29/29 was fully cleaned; DMCA's separately owned browser/SSH stopped and Center released at15:52.
 
