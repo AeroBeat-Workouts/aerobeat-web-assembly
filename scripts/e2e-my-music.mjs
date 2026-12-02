@@ -23,8 +23,7 @@
 // only that run's owned upload, checks the admin plan before action, and restores in finally.
 // Cleanup refuses the global restore job if an unrelated counter-notice is due; a cleanup gap
 // fails the run and leaves our notice for the operator (never deletes another notice/audit).
-// SOURCE BLOCKER: the requested mmgame-copyright-* ID is not eligible for the service's
-// rehearsal-only zero-day clock. Until its prefix is agreed, the opt-in fails BEFORE intake/action.
+// The rehearsal-mmgame-copyright-* ID uses the service's supported rehearsal-only zero-day clock.
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -265,15 +264,12 @@ async function rehearseCopyright(owner, adm, title) {
   const song = Array.isArray(songs) && songs.length === 1 ? songs[0] : null;
   must("copyright setup: exactly our ready upload", before.status === 200 && song?.title === title && song?.state === "ready" && !song?.removed && /^[0-9a-f]{64}$/u.test(song?.sha ?? ""));
   const sha = song.sha;
-  const id = `mmgame-copyright-${Date.now().toString(36)}-${randomBytes(5).toString("hex")}`;
+  const id = `rehearsal-mmgame-copyright-${Date.now().toString(36)}-${randomBytes(5).toString("hex")}`;
   const noticePath = `/v1/admin/dmca/notices/${id}`;
   let created = false, actionAttempted = false;
   /** @type {Journey | null} */
   let C = null;
   try {
-    // Current service only accepts the zero-day counter clock for rehearsal-* IDs.
-    // Never action a notice whose supported restoration would necessarily be refused.
-    must("copyright setup: notice supports the rehearsal restore clock", id.startsWith("rehearsal-"), "dmca.js counter() requires rehearsal-* for testClockBusinessDays; resolve the notice prefix before action");
     const received = await api(adm, "/v1/admin/dmca/notices", { body: { id, claimant: { name: "Synthetic My Music rehearsal" }, work: "Owned disposable test audio", items: [{ kind: "song", key: `upload:${sha}` }] } });
     created = received.status === 200;
     must("copyright notice created", created && received.body?.id === id, `notice=${id}; status=${received.status}`);
