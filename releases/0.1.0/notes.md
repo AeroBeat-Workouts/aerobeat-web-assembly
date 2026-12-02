@@ -10,7 +10,7 @@
 - In VR, you go from the menu into a song and back without leaving VR.
 - Smoother VR play: fewer hitches when notes appear.
 - Difficulty now adapts to you automatically.
-- Paid athletes can pick their menu theme.
+- Theme picker (paid accounts only): choose your menu theme.
 - Sign in on the computer, or in VR with a short code or QR code.
 
 ## Known issues
