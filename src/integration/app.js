@@ -139,7 +139,9 @@ function hideGameControls() {
   const root = game.shadowRoot; if (!root) return;
   const style = document.createElement("style");
   style.dataset.integration = "hide-game-controls";
-  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}";
+  // Hosted flat play uses the menu canvas; keep only the game's HUD above that world.
+  style.textContent = ".menu-button,.backdrop,.drawer,aero-visual-test-transport,.debug-camera-controls,.status,.fps-counter{display:none!important}" +
+    ":host([data-integration-hosted]){background:transparent!important}:host([data-integration-hosted]) .renderer,:host([data-integration-hosted]) .environment{display:none!important}";
   root.appendChild(style);
 }
 
@@ -225,7 +227,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
 }
 
 /**
- * Plays the run's current song: VR inside the menu's session, flat through the game's import.
+ * Plays the run's current song inside the menu's world, in flat or VR.
  * @param {Record<string, any>} run
  */
 async function playSong(run) {
@@ -254,15 +256,12 @@ async function playSong(run) {
   state.mode = "game";
   stopMenuCamera();
   menu.setHidden(true);
+  showHosted(true);
   say(`Loading ${map.songName}…`, 0);
   try {
-    await game.importBeatSaverById(map.id);
-    if (game.pendingLibrarySelection) await game.pendingLibrarySelection;
-    if (state.run !== run || run.map !== map) return;
-    showGame(true);
-    say("");
-    if (purpose === "visual_test") await game.startFromMenu("visual_test"); else await game.startFromMenu("play");
-  } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); }
+    await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }, { purpose });
+    if (state.run === run && run.map === map) say("");
+  } catch (error) { if (state.run === run && run.map === map) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } }
 }
 
 /**
@@ -273,10 +272,8 @@ async function playLibrarySong(run, selection) {
   state.mode = "game";
   try {
     if (run.xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection); return; }
-    await game.requestLibrarySelection(selection.collectionId, selection.packageId);
-    if (state.run !== run) return;
-    showGame(true);
-    await game.startFromMenu(run.purpose);
+    showHosted(true);
+    await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection, { purpose: run.purpose });
   } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }
 
@@ -292,9 +289,8 @@ async function playDownloaded(data, xr, purpose = "play") {
   menu.setHidden(true);
   try {
     if (xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }); return; }
-    await game.requestLibrarySelection(data.collectionId, data.packageId);
-    showGame(true);
-    await game.startFromMenu(purpose);
+    showHosted(true);
+    await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }, { purpose });
   } catch (error) { say(`Could not start ${data.title}: ${message(error)}`); backToMenu(); }
 }
 
@@ -310,16 +306,8 @@ function onGameEvent(event) {
   if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
   // The game's drawer is hidden, so its errors are shown in the page note.
   if (detail?.type === "error" && state.mode === "game") say(String(detail.payload?.message ?? "The game reported an error"), 8000);
-  if (detail?.type !== "session_changed" || state.mode !== "game" || !state.run) return;
-  const session = detail.payload?.snapshot?.session;
-  if (session?.state === "completed" || session?.state === "stopped") finishRun(detail.payload.snapshot, session.state);
-}
-
-/** @param {Record<string, any>} gameplay @param {string} end */
-function finishRun(gameplay, end) {
-  const run = state.run; if (!run || run.xr) return;   // VR: aerobeat-hosted-play-end (or leaving VR)
-  const partition = Array.isArray(gameplay?.scorePartitions) ? gameplay.scorePartitions.at(-1) : null;
-  songEnded(run, end, partition ?? {});
+  // Flat and VR both finish only on aerobeat-hosted-play-end. session_changed completes before
+  // hosted teardown; advancing there would finish the same song twice and race the next attachment.
 }
 
 /**
@@ -347,8 +335,7 @@ function songEnded(run, end, s) {
   void playSong(run);
 }
 
-// VR: a hosted run ends inside the session (song completed, or "menu" on the pause panel): the
-// gameplay world leaves the menu's scene and the menu comes back in VR with the results.
+// Flat and VR: hosted teardown hands the same world back to the menu, or starts the next song.
 game.addEventListener("aerobeat-hosted-play-end", (/** @type {CustomEvent} */ event) => {
   const run = state.run; if (state.mode !== "game" || !run) return;
   songEnded(run, event.detail?.reason === "completed" ? "completed" : "stopped", event.detail?.summary ?? {});
@@ -370,7 +357,8 @@ backButton.addEventListener("click", () => {
     run.position = run.queue.length;   // leaving ends the run, no next song
     songEnded(run, "stopped", partition ?? {});
   }
-  void game.stop?.().catch(() => {});
+  // songEnded has cleared the run, so the teardown's hosted-end event cannot finish it again.
+  void (game.hostedFlat ? game.endHostedPlay("host") : game.stop())?.catch(() => {});
   if (state.mode === "game") backToMenu();
 });
 
@@ -384,7 +372,7 @@ function backToMenu() {
     apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
-  showGame(false);
+  showHosted(false);
   menu.setHidden(false);
   refreshLibraryPlace();
   if (state.lastResult && run) void showResults(); 
@@ -409,9 +397,10 @@ async function showResults() {
   menu.goTo({ id: "results" });
 }
 
-/** @param {boolean} on */
-function showGame(on) {
-  document.body.classList.toggle("playing", on);
+/** Keep the menu world rendering; show only the game's HUD over it. @param {boolean} on */
+function showHosted(on) {
+  document.body.classList.toggle("hosted", on);
+  game.toggleAttribute("data-integration-hosted", on);
   backButton.hidden = !on;
 }
 
