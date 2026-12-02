@@ -188,3 +188,14 @@ Verification: same standard. The E2E gains journeys for playlist advance (a shor
   - `auth.js` adapter token order: override, then device session, then Cognito. The README lists what `aerobeat-web-api` would need to replace the adapter.
   - E2E `vr-signin`: 6/6. The live code and QR show, the poll stays pending, and Cancel stops it. `vr` still passes.
   - Follow-up: the QR is small, because it sits in the theme's hero art slot. A bigger QR needs a dedicated place layout from the menu themes Lead.
+
+### Resume point (19:50 ET, before the pico DSH restart)
+
+- Branch clean at `2cabfc4`, pushed. Done since 19:00: sign-in (`f8b7137`), resolveTheme plus the paid playlist-theme toggle (`2409f18`, `0ff9299`), VR device sign-in (`2cabfc4`).
+- Remaining for 0.1.0 (freeze commit to the Release Lead, session-4c3a4f76, by 21:30), in this order:
+  1. Merge origin/main: contracts 9dc36c1, renderer c0a94f3, m5ix.20 `748f451`, Capture Data `711f4c8`, release tooling. Conflicts in `.gitignore`, `package-lock.json` (take version 0.1.0, keep our deps) and `release-fingerprint.js` (keep our pin lines).
+  2. Merge `origin/research/shadowboxr-b2b` (`d9cbcd7`, approved).
+  3. Wire m5ix.20: VR advance through `game.hostedAdvance`, then flat `playInHosted` (or keep the old flat path if it isn't solid by 21:00).
+  4. Capture Data hook plus the Settings toggles.
+  5. Build, run the E2E including `advance` (the Release Lead saw a flake under load), then hand off the commit.
+- The worker is subagent b521c95b. Device sign-in has been done ahead of order.
