@@ -24,4 +24,4 @@ Failed approaches: earlier Infinity pin alone did not keep source selectable.
 Corrective action: retain originating target in modal target set.
 Verification test: targeted hover-then-click retention; existing E2E afterward.
 Related files/components: design/menu-layouts/src/kit.js, tools/e2e.mjs.
-Remaining uncertainty: independent theme-swap transient assertion and404 resource.
+Remaining uncertainty: full integrated round3 regression suite pending. Targeted rebuilt Spark check PASSED at13:13: tip survives hover150ms→click→leave→3s; screenshot round3-premium-flat.png shows foreground prompt with padding and dimmed background. Server log identified404 as favicon.ico; inline empty favicon declaration eliminates that request without suppressing page errors. Theme-swap assertion is being changed to require the actual navigation-log entry and final picker, not that a transient screen outlives software-renderer settling.

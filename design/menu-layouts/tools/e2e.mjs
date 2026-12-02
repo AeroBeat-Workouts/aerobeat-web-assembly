@@ -8,15 +8,31 @@ import { serve, pw, GPU_ARGS } from '../../components/serve.mjs';
 const arg = process.argv[2];
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
-const browser = await pw.chromium.launch({ args: GPU_ARGS });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+// A launchServer endpoint keeps Chromium on the assigned Spark. Closing a connected
+// Browser disconnects this client, not the shared launchServer process.
+const browser = process.env.BROWSER_WS
+  ? await pw.chromium.connect(process.env.BROWSER_WS)
+  : await pw.chromium.launch({ args: GPU_ARGS });
+const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
 const errors = [];
+let pass = 0, fail = 0;
+try {
+const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// Observe text sent to the real canvas renderer, without injecting menu/account state.
+await page.addInitScript(() => {
+  window.__mlDrawnText = new WeakMap();
+  const fillText = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+    const texts = window.__mlDrawnText.get(this.canvas) ?? [];
+    texts.push(String(text)); window.__mlDrawnText.set(this.canvas, texts);
+    return fillText.call(this, text, ...args);
+  };
+});
 await page.goto(url + (url.includes('?') ? '&' : '?') + 'e2e=1', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
 
-let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) { pass++; console.log('  ok  ', msg); } else { fail++; console.log('  FAIL', msg); } };
 const screen = () => page.evaluate(() => window.__screen);
 const settle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(150); };
@@ -46,8 +62,11 @@ async function click(name) {
 const seenScreens = new Set();
 async function checkText() {
   const s = await screen();
-  if (seenScreens.has(s)) return;
-  seenScreens.add(s);
+  const stateKey = await page.evaluate(() => window.__screen === 'age'
+    ? `age:${window.__ml.nav.params.confirm ? 'confirmation' : 'editor'}:${window.__ml.nav.params.edit ? 'edit' : 'creation'}`
+    : window.__screen);
+  if (seenScreens.has(stateKey)) return;
+  seenScreens.add(stateKey);
   const bad = await page.evaluate(() => {
     const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id));
     return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
@@ -62,13 +81,56 @@ async function step(name, expect) {
   if (s === expect) await checkText();
 }
 
+const part = (name) => page.evaluate((n) => {
+  const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
+  return it ? { kind: it.kind, label: it.label, sub: it.sub, icon: it.icon, interactive: Boolean(it.target && !it.target.disabled),
+    text: window.__mlDrawnText.get(it.canvas) ?? [] } : null;
+}, name);
+async function checkHome(signedIn) {
+  ok(await part('strip-account') === null, 'no duplicate Account strip button');
+  const homeText = await page.evaluate(() => [...window.__ml.kit.items].filter((i) => i.alive && !i.removing)
+    .flatMap((i) => window.__mlDrawnText.get(i.canvas) ?? []));
+  ok(await part('progress') === null && await part('home-progress') === null && !homeText.includes('Your progress'), 'Home has no detailed progress panel');
+  ok(!homeText.includes('Daily Free'), 'Home has no Daily Free badge');
+  const week = await part('home-week');
+  ok(signedIn ? Boolean(week && week.text.includes(`Athlete score ${await page.evaluate(() => window.__ml.state.score)}`)
+    && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].every((d) => week.text.includes(d))) : week === null,
+    signedIn ? 'signed-in Home shows athlete score and Mon–Sun stamps' : 'guest Home has no personal week panel');
+  for (const [name, icon] of [['library', 'music'], ['search', 'search']]) {
+    const p = await part(name);
+    ok(p?.kind === 'bubble' && p.icon === icon && !p.sub, `${name} is an icon bubble without a subtitle`);
+  }
+}
+async function guestSignin() {
+  await step('strip-settings', 'settings');
+  await step('settings-account', 'account');
+  await step('account-signin', 'signin');
+}
+async function codeApproved() {
+  await step('signin-code', 'signin');
+  await step('mock-approved-on-phone', 'age');
+}
+async function checkBirthdayConfirmation() {
+  ok(Boolean(await part('age-change') && await part('age-confirm') && await part('age-confirm-card')), 'birthday confirmation shows Change and Confirm');
+  const editor = ['heading', 'month-prev', 'month', 'month-next', 'year-dec', 'year-prev', 'year', 'year-next', 'year-inc', 'age-continue'];
+  ok((await Promise.all(editor.map(part))).every((p) => p === null), 'birthday confirmation has no editing controls');
+}
+
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 await settle(); await checkText();
+const guestChip = await part('account-chip');
+ok(guestChip?.text.includes('Guest Athlete') && !guestChip.interactive, 'guest chip says Guest Athlete and is noninteractive');
+await step('setup-signin', 'signin');
+await step('back', 'setup');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'welcome sign-in Back preserves uncalibrated guest setup');
 await step('setup-webcam', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 await step('mock-only-torso-in-view', 'setup-webcam');
 await step('back', 'setup');
+await step('setup-signin', 'signin');
+await step('back', 'setup');
+ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'choosing webcam without calibration does not let sign-in Back bypass setup');
 await step('setup-webcam', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 await click('mock-whole-body-in-view');
@@ -78,6 +140,10 @@ await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 15
 ok(await screen() === 'home', 'T-pose completes → home');
 
 console.log('Home (guest)');
+await checkHome(false);
+await guestSignin();
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && window.__ml.state.calibrated), 'sign-in Back returns to Home only after real webcam setup and calibration');
 await click('foryou-popular'); await settle();
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'crowned For You shows "Part of AeroBeat Premium"');
 await click('premium-close'); await settle();
@@ -121,17 +187,46 @@ await step('confirm-yes', 'results');
 ok(await page.evaluate(() => window.__ml.kit.items.size > 0 && window.__screenLog.includes('results')), 'results shown');
 await step('results-home', 'home');
 
-console.log('Sign in (device code), first sign-in, handle');
-await step('account-chip', 'signin');
-await step('signin-code', 'signin');
-await step('mock-approved-on-phone', 'age');
-await step('year-prev', 'age');
-await step('age-continue', 'age');
+console.log('Sign in (device code), birthday, cancellation, handle');
+await guestSignin(); await codeApproved();
+ok((await part('heading'))?.text.includes('What is your birthday?'), 'birthday editor asks What is your birthday?');
+const initialYear = await page.evaluate(() => window.__ml.nav.params.y);
+for (const [name, delta] of [['year-dec', -10], ['year-prev', -11], ['year-next', -10], ['year-inc', 0]]) {
+  await step(name, 'age');
+  ok(await page.evaluate(() => window.__ml.nav.params.y) === initialYear + delta, `${name} changes the year by the expected amount`);
+}
+const years = await Promise.all(['year-dec', 'year-prev', 'year', 'year-next', 'year-inc'].map((name) => page.evaluate((n) =>
+  [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing)?.x, name)));
+ok(years.every((x, i) => Number.isFinite(x) && (!i || x > years[i - 1])), 'birthday year controls run prev10 / prev / year / next / next10');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-change', 'age');
+ok(Boolean(await part('year') && await part('age-continue')) && await part('age-confirm') === null, 'Change returns to the birthday editor');
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday Back resets account creation to guest');
+await guestSignin(); await codeApproved();
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
+await guestSignin(); await codeApproved();
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('age-confirm', 'handle');
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'handle Back resets account creation to guest');
+await guestSignin(); await codeApproved();
+await step('age-continue', 'age'); await step('age-confirm', 'handle');
 await step('suggest-1', 'handle');
 await step('key-x', 'handle');
 await step('handle-save', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#')), 'signed in with handle');
+await checkHome(true);
+ok((await part('account-chip'))?.interactive === true, 'signed-in account chip is the Account entry');
+await step('account-chip', 'account');
+ok(Boolean(await part('account-progress')), 'detailed progress lives in Account');
+await step('account-birthday', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('back', 'account');
+ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'canceling an existing athlete birthday edit keeps the signed-in account');
+await step('back', 'home');
 
 console.log('My Music (free): Library opens on Shared with me, the rest crowned');
 await step('library', 'library');
@@ -158,7 +253,7 @@ await step('comfort-reduced', 'settings-comfort');
 ok(await page.evaluate((n) => window.__screenLog.length === n, comfortBuilds), 'a toggle redraws only its row');
 await step('back', 'settings');
 await step('back', 'home');
-await step('strip-account', 'account');
+await step('account-chip', 'account');
 await step('account-subscription', 'upgrade');
 await step('upgrade-vr', 'upgrade');
 await step('pay-send-link', 'upgrade');
@@ -167,12 +262,16 @@ ok(await page.evaluate(() => window.__ml.state.account === 'premium'), 'tier is 
 await step('upgrade-home', 'home');
 await step('strip-settings', 'settings');
 await step('settings-theme', 'settings-theme');
-await step('theme-winter-holidays', 'theme-swap');
-await page.waitForTimeout(1600);
+const themeLogStart = await page.evaluate(() => window.__screenLog.length);
+await click('theme-winter-holidays');
+await page.waitForFunction((start) => window.__screen === 'settings-theme' && window.__screenLog.slice(start).includes('theme-swap'), themeLogStart, { timeout: 15000 }).catch(() => {});
+await settle();
+ok(await page.evaluate((start) => window.__screenLog.slice(start).includes('theme-swap'), themeLogStart), 'theme selection navigates through theme-swap');
 ok(await screen() === 'settings-theme', 'theme swap returns to the picker');
+await checkText();
 await step('back', 'settings');
 await step('back', 'home');
-await step('strip-account', 'account');
+await step('account-chip', 'account');
 await step('account-friends', 'friends');
 await step('friends-add', 'friends');
 await step('kp-2', 'friends');
@@ -183,6 +282,7 @@ await step('friends-invite', 'invite');
 
 console.log('My Music (Premium)');
 await step('back', 'friends');
+await step('back', 'account');
 await step('back', 'home');
 await step('library', 'library');
 ok(await page.evaluate(() => [...window.__ml.kit.items].find((i) => i.key === 'music-tab-songs' && i.alive && !i.removing)?.accent === true), 'Premium: Library opens on Songs');
@@ -231,7 +331,10 @@ ok(await page.evaluate(() => window.__ml.nav.params.tab === 'playlists' && Strin
 await step('music-tab-shared', 'library');
 await step('music-shared-play-1', 'play');
 
-await browser.close(); server?.close();
+} finally {
+  try { await context.close(); }
+  finally { await browser.close(); server?.close(); }
+}
 const uniq = [...new Set(errors)];
 if (uniq.length) { console.log('PAGE ERRORS\n' + uniq.join('\n')); fail += uniq.length; }
 console.log(`${pass} passed, ${fail} failed`);

@@ -24,9 +24,10 @@ export const SHOTS = [
   ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
   ['setup-webcam-torso-only', 'setup-webcam', { step: 'torso' }, {}],
   ['tpose', 'tpose', {}, {}],
+  // Round3: guest has no week/progress panel; signed-in Home has score + Mon–Sun stamps.
   ['home-guest', 'home', {}, { account: 'guest' }],
-  ['home-free', 'home', {}, { account: 'free' }],
-  ['home-premium', 'home', {}, { account: 'premium' }],
+  ['home-free', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
+  ['home-premium', 'home', {}, { account: 'premium', score: 54, handle: 'tidal_fox#4821' }],
   ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => window.__ml.select('foryou-popular'), 1500)"],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
@@ -49,8 +50,9 @@ export const SHOTS = [
   ['signin-flat', 'signin', {}, { account: 'guest' }],
   ['signin-device-code', 'signin', { vr: true }, { account: 'guest' }],
   ['signin-expired', 'signin', { vr: true, status: 'expired' }, { account: 'guest' }],
-  ['age', 'age', {}, { account: 'free' }],
-  ['age-confirm', 'age', { confirm: true }, { account: 'free' }],
+  ['age', 'age', { m: 4, y: 1994 }, { account: 'free' }],
+  // Separate non-editing confirmation: birthday sentence, Change, Confirm and Back (cancel creation).
+  ['age-confirm', 'age', { m: 4, y: 1994, confirm: true }, { account: 'free' }],
   ['handle', 'handle', { name: 'tidal_fox' }, { account: 'free', age: 'adult' }],
   ['handle-vr', 'handle', { name: 'tidal_fox', vr: true }, { account: 'free', age: 'adult' }],
   ['upgrade-flat', 'upgrade', {}, { account: 'free' }],
@@ -71,14 +73,22 @@ export const SHOTS = [
   ['music-shared', 'library', { tab: 'shared' }, { account: 'premium' }],
   ['music-free', 'library', {}, { account: 'free' }],
   ['music-copyright', 'music-copyright', { page: 0 }, { account: 'premium' }],
+  // Keep existing screenshot numbers stable; new round3 anchors are appended.
+  ['birthday-account-confirm', 'age', { m: 4, y: 1994, confirm: true, edit: true }, { account: 'premium' }],
+  ['home-free-week-stamps', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
 
-const browser = await pw.chromium.launch({ args: GPU_ARGS });
+const browser = process.env.BROWSER_WS
+  ? await pw.chromium.connect(process.env.BROWSER_WS)
+  : await pw.chromium.launch({ args: GPU_ARGS });
+const contexts = [];
 const errors = [];
 async function open(xr) {
-  const page = await browser.newPage({ viewport: xr ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } });
+  const context = await browser.newContext({ viewport: xr ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } });
+  contexts.push(context);
+  const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${xr ? 'vr' : 'flat'}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()}`); });
   if (xr) await page.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `
@@ -99,14 +109,14 @@ async function show(page, [, screen, params, patch, js]) {
   await page.waitForTimeout(500);
 }
 
+const rows = [];
+try {
 const flat = await open(false);
 const vr = await open(true);
 await vr.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
 await vr.locator('#vr').click();
 await vr.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
 await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
-const rows = [];
-let n = 0;
 for (const s of SHOTS) {
   const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
   await show(flat, s);
@@ -125,6 +135,9 @@ if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta c
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
 <h1>Menu layouts mockup: every screen, flat and VR (IWER Quest 3)</h1>
 ${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (emulated Quest 3, both eyes)</figcaption></figure>`).join('\n')}`);
-await browser.close(); server?.close();
+} finally {
+  try { await Promise.all(contexts.map((context) => context.close())); }
+  finally { await browser.close(); server?.close(); }
+}
 if (errors.length) { console.log('ERRORS\n' + [...new Set(errors)].join('\n')); process.exit(1); }
 console.log(`${rows.length} screens, flat + VR, no page errors`);
