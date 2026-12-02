@@ -1,5 +1,5 @@
 // Checklist runner: fills in the theme kit common-issues checklist (plan 2026-12-01-theme-kit.md,
-// section 4, 22 lines) for one theme, with evidence per line. Writes checklist.md and checklist.json.
+// section 4, 25 lines) for one theme, with evidence per line. Writes checklist.md and checklist.json.
 //
 //   node design/theme-pipeline/checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [options]
 //     --pano FILE        the panorama (default: the manifest's quest-tier panorama, relative to the theme)
@@ -7,7 +7,7 @@
 //     --brief FILE       the theme brief (text scanned for blocked names)
 //     --prompts F1,F2    prompt files (JSON or text) used to make the art (scanned for blocked names, "no people")
 //     --out DIR          where to write (default: design/theme-pipeline/out/<theme id>)
-//     --skip a,b         skip checks: crops, contrast, xr, budget, quest2 (their lines become "not-run")
+//     --skip a,b         skip checks: crops, contrast, xr, budget, quest2, text (their lines become "not-run")
 //     --map id=a+b,...   passed to budget.mjs (scene entity names per manifest element)
 //     --quest2-result F  use a quest2-frame.mjs JSON made on a GPU assigned by the Coordinator, for line 14
 //   Exit 0 when no line is fail/not-run/no-verdict (manual lines are expected: the adversarial reviewer
@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, basename } from 'node:path';
 import { here, projectsDir, arg } from './lib.mjs';
+import { overflowProblems, droppedWithoutEllipsis, backing, cornersOutside } from './textcheck.mjs';
 
 // --- negation-aware text scans (lines 7 and 15) ---
 // A word is not a hit when a negation ("no", "not", "without", "never", "avoid", "exclude", "free of") comes before
@@ -124,7 +125,64 @@ if (process.argv.includes('--selftest')) {
   const epOk = ep.length === 2 && ep.every((p) => p.endsWith('No people, no animals.'));
   if (!epOk) failed++;
   console.log(`${epOk ? 'ok  ' : 'FAIL'} effectivePrompts joins each prompt with its style -> ${JSON.stringify(ep)}`);
-  console.log(failed ? `${failed} failed` : `all ${cases.length + 1} passed`);
+  // overflow math (line 24): a recorded fillText as textcheck.mjs stores it; T is the context transform
+  const R = (o) => ({ x: 100, y: 50, maxWidth: null, width: 80, abL: 0, abR: 80, asc: 20, desc: 5, T: [1, 0, 0, 1, 0, 0], cw: 400, ch: 200, ...o });
+  const ov = [
+    ['fits', R({}), 0],
+    ['wider than maxWidth', R({ maxWidth: 60 }), 1],
+    ['exactly maxWidth', R({ maxWidth: 80 }), 0],
+    ['past the right edge', R({ x: 350 }), 1],
+    ['centred past the left edge', R({ x: 20, abL: 40, abR: 40 }), 1],
+    ['right-aligned inside', R({ x: 390, abL: 80, abR: 0 }), 0],
+    ['above the top', R({ y: 10 }), 1],
+    ['below the bottom', R({ y: 198 }), 1],
+    ['1 px over is tolerated', R({ x: 321 }), 0],
+    ['2x scale pushes it out', R({ x: 150, T: [2, 0, 0, 2, 0, 0] }), 1],
+    ['2x scale fits', R({ x: 100, T: [2, 0, 0, 2, 0, 0] }), 0],
+    ['translated off the canvas', R({ T: [1, 0, 0, 1, 300, 0] }), 1],
+    ['wider than maxWidth and off the edge', R({ x: 380, maxWidth: 50 }), 2],
+  ];
+  for (const [name, r, want] of ov) {
+    const got = overflowProblems(r).length, ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} overflow ${name} -> ${got} problems${ok ? '' : ` (want ${want})`}`);
+  }
+  const dr = [
+    ['ellipsis kept', ['Supercalifr…'], ['Supercalifragilistic', 'Supercalifr…'], 0],
+    ['cut without ellipsis', ['Supercalifr'], ['Supercalifragilistic'], 1],
+    ['word wrap continues', ['The Longest', 'Song Title'], ['The Longest Song Title', 'The Longest'], 0],
+    ['wrap continues into an ellipsised line', ['The Longest', 'Song Ti…'], ['The Longest Song Title Ever', 'Song Ti…'], 0],
+    ['three dots count as an ellipsis', ['Long Tit...'], ['Long Title'], 0],
+    ['whole string drawn', ['Short'], ['Short'], 0],
+    ['last wrap line cut without ellipsis', ['The Longest', 'Song'], ['The Longest Song', 'Song Title', 'The Longest Song Title'], 1],
+    ['wrap candidate measured, rest on the next line', ['The Longest', 'Song Title'], ['The Longest Song', 'The Longest Song Title'], 0],
+    ['another string drawn after a cut line', ['Supercalifr', '13 songs'], ['Supercalifragilistic', '13 songs'], 1],
+  ];
+  for (const [name, drawn, measured, want] of dr) {
+    const got = droppedWithoutEllipsis(drawn, measured).length, ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} truncation ${name} -> ${got} dropped${ok ? '' : ` (want ${want})`}`);
+  }
+  // backing (line 23): pixel counts under a text box before it is drawn
+  const bk = [
+    [{ total: 100, inside: 100, fill: 100, image: 0 }, 'backed'], [{ total: 100, inside: 100, fill: 99, image: 1 }, 'backed'],
+    [{ total: 100, inside: 100, fill: 0, image: 90 }, 'on-image'], [{ total: 100, inside: 100, fill: 10, image: 0 }, 'clear'],
+    [{ total: 100, inside: 60, fill: 60, image: 0 }, 'off-canvas'], [{ total: 0, inside: 0, fill: 0, image: 0 }, 'unknown'],
+  ];
+  for (const [u, want] of bk) {
+    const got = backing(u), ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} backing ${JSON.stringify(u)} -> ${got}${ok ? '' : ` (want ${want})`}`);
+  }
+  const sq = [[0, 0], [100, 0], [100, 50], [0, 50]];
+  const pc = [[{ left: 10, top: 10, right: 90, bottom: 40 }, 0], [{ left: 80, top: 10, right: 120, bottom: 40 }, 2], [{ left: -5, top: -5, right: 105, bottom: 55 }, 4]];
+  for (const [rect, want] of pc) {
+    const got = cornersOutside(rect, sq).length, ok = got === want;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} panel outline ${JSON.stringify(rect)} -> ${got} corners outside${ok ? '' : ` (want ${want})`}`);
+  }
+  const total = cases.length + 1 + ov.length + dr.length + bk.length + pc.length;
+  console.log(failed ? `${failed} of ${total} failed` : `all ${total} passed`);
   process.exit(failed ? 1 : 0);
 }
 
@@ -245,11 +303,20 @@ if (arg('--quest2-result')) {             // a gate result from the GPU machine 
   const r = run('node', [join(here, 'quest2-frame.mjs'), url, '--out', out], { browser: true });
   results.quest2 = { status: r.status === 0 ? 'pass' : r.status === 3 ? 'no-verdict' : 'fail', note: tail(r.stderr, 1), evidence: [out] };
 }
-const notRun = (k) => ({ status: 'not-run', note: `skipped (--skip ${k})` });
+// 23, 24, 25: text on a background, text overflow, preview with no UI (textcheck.mjs, theme's tools/states.mjs)
+let textcheck = null;
+if (!skip.has('text')) {
+  const out = join(outDir, 'textcheck.json');
+  const r = run('node', [join(here, 'textcheck.mjs'), '--theme', themeDir, '--manifest', manifestPath, '--out', outDir], { browser: true });
+  try { textcheck = JSON.parse(readFileSync(out, 'utf8')); if (r.status === 2) textcheck = { error: tail(r.stderr) }; } catch { textcheck = { error: tail(r.stderr || r.stdout) }; }
+  if (!textcheck.error) for (const n of [23, 24, 25]) textcheck['line' + n].evidence = [out, ...(textcheck['line' + n].evidence ?? [])];
+}
+const textLine = (n) => (skip.has('text') ? notRun('text') : textcheck?.error ? { status: 'fail', note: `textcheck.mjs failed: ${textcheck.error}` } : textcheck['line' + n]);
+function notRun(k) { return { status: 'not-run', note: `skipped (--skip ${k})` }; }
 let livingEntities = [];
 try { livingEntities = Object.keys(JSON.parse(readFileSync(join(outDir, 'budget.json'), 'utf8')).detail.sceneryByEntity).filter((n) => n.split(/[^a-z]+/i).some((w) => LIVING.includes(w.toLowerCase()))); } catch { /* budget not run */ }
 
-// --- the 22 lines ---
+// --- the 25 lines ---
 const cropNote = crops?.error ? `crops failed: ${crops.error}` : null;
 const visual = (note, ev) => cropNote ? { status: 'fail', note: cropNote } : { status: 'manual', note, evidence: ev };
 const moving = (manifest.elements ?? []).filter((e) => e.moves);
@@ -313,7 +380,10 @@ const lines = [
   [21, 'No floor, floor rotates, or the playfield track does not run onto the floor', fromValidator('floor',
     `validator: floor "${manifest.floor?.elementId}" (${manifest.floor?.shape}, radius ${manifest.floor?.radius} m, top ${manifest.floor?.topHeight} m) is geometry, never rotates, track joins at north (${manifest.floor?.trackJoin?.width} m wide). Reviewer: VR screenshot looking down the track at the floor join (theme tools/floor-shots.mjs).`)],
   [22, 'No preview image, or preview not representative (wrong theme, menu missing)', fromValidator('preview',
-    `validator: preview ${manifest.preview?.url} (${manifest.preview?.width}x${manifest.preview?.height}, ${manifest.preview?.bytes} bytes) within limits and listed in assets as core with the same bytes and hash. Reviewer: compare it with a real capture of the theme.`)],
+    `validator: preview ${manifest.preview?.url} (${manifest.preview?.width}x${manifest.preview?.height}, ${manifest.preview?.bytes} bytes) within limits and listed in assets as core with the same bytes and hash. Line 25 compares it with real captures of the theme.`)],
+  [23, 'Text floats free (not on a panel, mat or pill)', textLine(23)],
+  [24, 'Text overflows or is clipped (long titles and song names included)', textLine(24)],
+  [25, 'Preview image shows UI (menu targets, content, wrist marker or Exit VR)', textLine(25)],
 ];
 
 const bad = lines.filter(([, , r]) => ['fail', 'not-run', 'no-verdict'].includes(r.status));

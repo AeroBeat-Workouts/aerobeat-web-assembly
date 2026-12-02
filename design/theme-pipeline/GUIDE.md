@@ -62,7 +62,7 @@ The validator refuses a theme without any of these. There are no generic fallbac
 
 - **Floor.** A platform under the athlete that grounds them in VR. It is real geometry, never painted. It never rotates. The playfield track runs onto its north edge, so the track never cuts off before the athlete. Winter Holidays uses a packed-snow disc with a low timber rim that leaves a gap at north for the track.
 - **HUD parts.** Styled parts for the in-song gameplay panel: the panel, its header, playlist rows, the progress timeline, the level indicator, round icon buttons and their icons. The **HUD** (heads-up display) is the panel the athlete sees while playing.
-- **Preview image.** A generated image for the theme picker grid. It must be a real capture of the theme with the menu in view, not concept art.
+- **Preview image.** A generated image for the theme picker grid. It must be a real capture of the theme with **no UI loaded**: no menu targets, no menu content, no wrist marker and no Exit VR, just the place. Capture it with the menu hidden (`menu.setHidden(true)`), not as concept art (checklist line 25).
 
 ### The placement rule
 
@@ -102,7 +102,7 @@ Validate as you go. In a theme repo built from the template, `npm run check:kit`
 | `palette` | Named colours: `sky`, `ink`, `accent`, `panel`, `panelInk`, `cue`, `guard`, `obstacle`, `receptor` | `#RRGGBB`. Note colours are not here; `gameplay.noteColors` is their only source. |
 | `typography` | Font family, weights, file URL, licence | Fonts are open-licence (for example OFL) and bundled with the theme. |
 | `menuStyle` | `bubbles` or `panels` | The two menu styles that exist. You pick one and recolour it. |
-| `worldUi` | Menu distance, eye height, text backing, minimum contrast | Menus sit 1.5–2 m away at a 1.6 m eye. All text has a panel or mat behind it. Contrast is at least 4.5:1 for normal text and 3:1 for large text, measured against the real background. |
+| `worldUi` | Menu distance, eye height, text backing, minimum contrast | Menus sit 1.5–2 m away at a 1.6 m eye. Every piece of text sits on a theme background element: a panel, mat or pill (`textBacking` `panel` or `mat`; checklist line 23). Text fits its container, with an ellipsis when it is cut (line 24). Contrast is at least 4.5:1 for normal text and 3:1 for large text, measured against the real background. |
 | `hud` | Styles for the gameplay HUD parts | Required, every part (list: `themeKitHudParts`). Each styled slot gives fill, stroke, ink, radius, font size, glow and an optional texture, plus optional per-state overrides (`themeKitHudStates`). Icons are image URLs or `"builtin"`. |
 | `gameplay` | `noteColors.left`, `noteColors.right`, `playfieldColor` | Exactly these three colours. Any other key is refused. |
 | `verbs` | `[{name, version, fallback}]` | Names and versions come from the verb registry (`themeKitVerbs`). `fallback` is `off` or `ambient`. Use `[]` for no verbs. |
@@ -327,7 +327,7 @@ The **end-to-end (E2E) test** runs on the published review URL. It opens the the
 node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map <…> --quest2-result out/<id>/quest2-frame.json
 ```
 
-It reruns the crops and the automatic checks and writes `out/<id>/checklist.md` and `checklist.json`, one row per checklist line with evidence links. Pass `--quest2-result` when the frame gate ran on another machine. Section 6 lists every line and how it is checked.
+It reruns the crops and the automatic checks (including the text checks for lines 23–25, about 5 minutes) and writes `out/<id>/checklist.md` and `checklist.json`, one row per checklist line with evidence links. Pass `--quest2-result` when the frame gate ran on another machine. Section 6 lists every line and how it is checked.
 
 ### Step 10. Adversarial review
 
@@ -365,7 +365,7 @@ Then:
 
 ## 6. The common-issues checklist
 
-Each line is checked with evidence, a crop or a measurement, not by eye alone. The source is the plan, section 4. Line numbers are stable: Derrick's catches are added at the end.
+Each line is checked with evidence, a crop or a measurement, not by eye alone. The source is the plan, section 4. Line numbers are stable: Derrick's catches and standing rules are added at the end (23–25 are his standing rules for every theme, 2026-12-02).
 
 "Validator" means the contract's validator (`npm run check:kit`). "Runner" means `checklist.mjs`. "Reviewer" means the adversarial reviewer in step 10.
 
@@ -392,9 +392,12 @@ Each line is checked with evidence, a crop or a measurement, not by eye alone. T
 | 19 | Cloud or sky type changes between horizon and zenith | Runner attaches the sky sheet (horizon to straight up at four headings). Reviewer checks that it is the same kind of sky all the way up. |
 | 20 | Theme changes gameplay shapes, or sets colours beyond `noteColors` and `playfieldColor` | Validator refuses any other `gameplay` key. |
 | 21 | No floor, the floor rotates, or the playfield track does not run onto the floor | Validator requires `floor`, `rotates: false` and a north track join. A VR screenshot looking down the track at the floor join (`tools/floor-shots.mjs` in the Winter Holidays repo). |
-| 22 | No preview image, or a preview that is not representative (wrong theme, menu missing) | Validator requires `preview`. Reviewer compares the preview with a real capture. |
+| 22 | No preview image, or a preview that is not representative (wrong theme or place) | Validator requires `preview`. Line 25 compares it with real captures. |
+| 23 | Text floats free: not on a panel, mat or pill | Automatic (`textcheck.mjs`): every canvas `fillText`/`strokeText` is recorded with its box and canvas, and the pixels under the box before the text is drawn must be opaque background fill on that canvas (cover art does not count). For a `panel` theme, whose panel is drawn by a shader behind a clear canvas, every text box must lie inside its panel's outline on screen, in every state. |
+| 24 | Text overflows or is clipped | Automatic (`textcheck.mjs`): in every state of the theme's `tools/states.mjs`, with the demo content and with very long playlist titles, owners and song names, it fails on text wider than its `maxWidth`, text that runs past its canvas, and a truncation that drops characters without an ellipsis. Each clipped string is reported with its state. |
+| 25 | Preview image shows UI | Automatic (`textcheck.mjs`): captures the theme with the menu and with it hidden, and compares the preview with both where the menu sits. It fails when the preview matches the capture with the menu; when it matches neither, the line is manual with both images attached. |
 
-The runner fills all 22 lines. Lines 17, 20, 21 and 22 come straight from the contract's validator, so they agree with `npm run check:kit`. The screenshots named above still go to the reviewer.
+The runner fills all 25 lines. Lines 17, 20, 21 and 22 come straight from the contract's validator, so they agree with `npm run check:kit`. Lines 23–25 come from `textcheck.mjs`, which needs the theme's `tools/states.mjs` and its probe (`window.__themeProbe.texts()`, and `edges()` for a panel theme). The screenshots named above still go to the reviewer.
 
 ## 7. Theme resolution and the picker
 

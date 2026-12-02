@@ -26,7 +26,8 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 | Theme brief | One page: occasion, place, compass layout (north, east, south, west), what moves, menu style, verbs, palette. Judge the images against it. |
 | Panorama crop sheets `*_crops.jpg` | The panorama is the painted 360° image (equirectangular, north at the image centre). Each sheet is a 5×2 grid of 512 px tiles. Top row, left to right: `N NE E SE S`. Bottom row: `SW W NW UP DOWN`. |
 | VR screenshots | The theme seen from the athlete's eye (1.6 m) in emulated VR, looking N, E, S, W, up and down. |
-| Menu-state screenshots | The menu in each state (idle, hover, hold, selected, preview, Library, and so on) over the real background. |
+| Menu-state screenshots | The menu in each state (idle, hover, hold, selected, preview, Library, and so on) over the real background. `text/demo-<state>.jpg` uses the demo content, `text/long-<state>.jpg` very long playlist titles, owners and song names. |
+| `textcheck.json`, `text/preview.*`, `text/capture-no-ui.png`, `text/capture-with-menu.png` | The text checks (lines 23–25): every clipped or free-floating string with its state, and the preview next to captures of the theme without and with the menu. |
 | `checklist.md` / `checklist.json` | Output of `design/theme-pipeline/checklist.mjs`. One row per checklist line with a mark (pass, fail, manual, no-verdict or not-run) and its evidence. Also `pano_floor.jpg` (the floor: 8 headings 45° down plus straight down, 3×3), `pano_seam.jpg` (the seam at S, 60° FOV, straight on and ±20°) `seam_sheet.jpg` (the seam at S, 30° FOV, pitch +15/0/−15) and `pano_sky.jpg` (horizon to zenith: N, E, S, W at +10° and +45°, then +60° and UP). |
 | `theme.json` | The theme manifest (schema `aerobeat/theme_kit` v1): elements and their placement, viewpoint, palette, verbs, budget, assets, provenance. |
 
@@ -37,7 +38,7 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 - **Seam:** the left/right edge of the panorama, at south. **Poles:** straight up (zenith) and straight down (nadir).
 - **Verb:** a small toy in the scene: `pop`, `draw` (in snow), `launch` (fireworks) or `spin` (grab a floating object and flick it; it keeps turning).
 
-## The 22 checklist lines: what to look for
+## The 25 checklist lines: what to look for
 
 1. **Regions blending with no natural reason.** Look at every join between neighbouring tiles. Faults: a lake fading into a forest, a city melting into a hillside, a hard straight edge, an invented pond or patch of water the brief never asked for, a building or tree cut in half.
 2. **Menu text contrast.** Read the menu-state shots. Faults: white text over bright sky, cloud, sun glare or snow; text with no panel or mat behind it; text you must squint to read. The contrast tool's numbers can be wrong if the state was mis-set; check by eye too.
@@ -60,7 +61,10 @@ The Lead (the agent who owns the theme) sends it to Derrick only when you report
 19. **Cloud and sky type changes between horizon and zenith.** Open `pano_sky.jpg`. Each column is one heading (N, E, S, W) from the horizon (+10°) through +45°; the bottom row is +60° and straight up (`UP`). The sky must be the same kind of sky all the way up. Faults: a cirrus fan at the zenith over cumulus, a swirl or radial streaks at `UP`, a sudden change in cloud scale, colour or lighting between rows.
 20. **Theme changes gameplay shapes, or sets colours beyond `noteColors`/`playfieldColor`.** Note, arrow and equipment shapes are always AeroBeat's own; a theme sets only `gameplay.noteColors.left`, `.right` and `gameplay.playfieldColor`. The checklist's validator result covers the keys. In gameplay screenshots, faults: notes, arrows or equipment that look reshaped, re-textured or recoloured beyond those three colours; note colours that do not stand out against the scenery or differ only in brightness.
 21. **No floor, floor rotates, or the playfield track does not run onto the floor.** Every theme has a non-rotating floor under the athlete (real geometry), and the playfield track meets it at north. The checklist's validator result covers `floor`. In the floor-join VR shot (looking down the track), faults: a gap or step between the track and the floor, the track cut off before the athlete, a floor that is painted rather than geometry, or a floor that turns.
-22. **No preview image, or preview not representative.** `theme.json` `preview` is the picker image. The checklist's validator result covers its size and asset entry. Compare the image with the menu-state and VR shots. Faults: a different theme or place, no menu in view, concept art instead of a real capture, or a palette that does not match the running theme.
+22. **No preview image, or preview not representative.** `theme.json` `preview` is the picker image. The checklist's validator result covers its size and asset entry. Compare the image with the VR shots and `text/capture-no-ui.png`. Faults: a different theme or place, concept art instead of a real capture, or a palette that does not match the running theme. (Whether it shows UI is line 25.)
+23. **Text floats free.** Every piece of text sits on a theme background element: a panel, mat or pill. Read every state shot, demo and long content. Faults: a word or line on bare glass, sky or scenery; text that hangs past the edge of its mat or pill; text sitting on cover art instead of a mat. `textcheck.json` lists each text it found off a background fill (`floating`) or outside its panel (`offPanel`).
+24. **Text overflow.** Text must fit its container; a cut must end in an ellipsis. Read the `long-*` state shots hardest. Faults: a label cut off at a panel or mat edge, a title running past its bubble, letters missing with no "…", two lines overlapping, text spilling over cover art. `textcheck.json` lists each clipped string with its state; check that each is really visible as clipped, and look for clipping it missed.
+25. **Preview image shows UI.** The preview must be the theme with no UI loaded: no menu targets, no menu content, no wrist marker, no Exit VR. Compare `text/preview.*` with `text/capture-no-ui.png` (the theme with the menu hidden) and `text/capture-with-menu.png`. Fault: any menu bubble, panel, label, cover, cursor or button in the preview.
 
 Lines marked `manual` in the checklist have no automatic check. Judge them from the crops and screenshots.
 Lines marked `pass` still need your own check where the images can show the fault.
@@ -115,9 +119,9 @@ Reply with **one JSON object** and nothing else.
 }
 ```
 
-`verdict` is `no-likely-faults` only when no fault is rated `likely`. `checkedLines` has one entry for each of lines 1–22.
+`verdict` is `no-likely-faults` only when no fault is rated `likely`. `checkedLines` has one entry for each of lines 1–25.
 
-Example (shortened; a real reply lists all 22 lines):
+Example (shortened; a real reply lists all 25 lines):
 
 ```json
 {
