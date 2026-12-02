@@ -15,7 +15,8 @@
 import { readFileSync } from 'node:fs';
 import { serve, pw, GPU_ARGS, iwerPath } from './serve.mjs';
 
-const { server, url } = await serve();
+const PUBLIC = process.argv[2]; // e.g. https://www.aerobeat-workouts.com/review/components/index.html
+const { server, url } = PUBLIC ? { server: { close() {} }, url: PUBLIC } : await serve();
 const browser = await pw.chromium.launch({ args: GPU_ARGS });
 let failed = false;
 const ok = (cond, label, detail = '') => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${label}${detail ? ': ' + detail : ''}`); if (!cond) failed = true; };
