@@ -19,6 +19,12 @@
 // AEROBEAT_BROWSER_WS connects to an allocated remote Playwright browser (no local Chromium).
 // Forward Pico localhost:5173 to the browser host's localhost:5173 through SSH; keep AWS credentials local.
 // Pass the published page URL as argv[2] to test that installed page instead (no local server/forward needed).
+// AEROBEAT_MUSIC_DMCA=1 adds a real copyright-removal rehearsal after paid/free play. It uses
+// only that run's owned upload, checks the admin plan before action, and restores in finally.
+// Cleanup refuses the global restore job if an unrelated counter-notice is due; a cleanup gap
+// fails the run and leaves our notice for the operator (never deletes another notice/audit).
+// SOURCE BLOCKER: the requested mmgame-copyright-* ID is not eligible for the service's
+// rehearsal-only zero-day clock. Until its prefix is agreed, the opt-in fails BEFORE intake/action.
 import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -250,6 +256,104 @@ async function stopRun(/** @type {Journey} */ J) {
   await waitScreen(J, "results", 20000);
 }
 
+// ---------- optional live copyright rehearsal ----------
+/** @param {Awaited<ReturnType<typeof makeAccount>>} owner @param {string} adm @param {string} title */
+async function rehearseCopyright(owner, adm, title) {
+  console.log("--- copyright: owned upload → actual removed row → Learn more ---");
+  const before = await api(owner.token, "/v1/music");
+  const songs = before.body?.songs;
+  const song = Array.isArray(songs) && songs.length === 1 ? songs[0] : null;
+  must("copyright setup: exactly our ready upload", before.status === 200 && song?.title === title && song?.state === "ready" && !song?.removed && /^[0-9a-f]{64}$/u.test(song?.sha ?? ""));
+  const sha = song.sha;
+  const id = `mmgame-copyright-${Date.now().toString(36)}-${randomBytes(5).toString("hex")}`;
+  const noticePath = `/v1/admin/dmca/notices/${id}`;
+  let created = false, actionAttempted = false;
+  /** @type {Journey | null} */
+  let C = null;
+  try {
+    // Current service only accepts the zero-day counter clock for rehearsal-* IDs.
+    // Never action a notice whose supported restoration would necessarily be refused.
+    must("copyright setup: notice supports the rehearsal restore clock", id.startsWith("rehearsal-"), "dmca.js counter() requires rehearsal-* for testClockBusinessDays; resolve the notice prefix before action");
+    const received = await api(adm, "/v1/admin/dmca/notices", { body: { id, claimant: { name: "Synthetic My Music rehearsal" }, work: "Owned disposable test audio", items: [{ kind: "song", key: `upload:${sha}` }] } });
+    created = received.status === 200;
+    must("copyright notice created", created && received.body?.id === id, `notice=${id}; status=${received.status}`);
+    const plan = await api(adm, `${noticePath}/plan`);
+    const p = plan.body;
+    must("copyright plan: only expected SHA, one uploader, no curated playlists or days", plan.status === 200 && p?.notice?.id === id && Array.isArray(p.songs) && p.songs.length === 1 && p.songs[0].key === `upload:${sha}` && p.songs[0].uploaders === 1 && p.songs[0].alreadyTombstoned === false && p.notify?.uploaders === 1 && p.strikes?.athletes === 1 && Array.isArray(p.playlists) && p.playlists.length === 0 && Array.isArray(p.days) && p.days.length === 0 && !p.dailyFallbackHit, JSON.stringify(p));
+    actionAttempted = true;
+    const action = await api(adm, `${noticePath}/action`, { body: {} });
+    must("copyright notice actioned for only our uploader", action.status === 200 && action.body?.notice?.status === "actioned" && action.body.notice.result?.uploaders?.length === 1 && action.body.notice.result.uploaders[0] === owner.athleteId, `notice=${id}; status=${action.status}`);
+    const removed = await api(owner.token, "/v1/music");
+    const row = removed.body?.songs?.find((/** @type {any} */ s) => s.sha === sha);
+    must("copyright API: retained original title and copyright removal", removed.status === 200 && row?.title === title && row?.removed?.reason === "copyright" && row.removed.noticeId === id, JSON.stringify(row));
+
+    C = await open("copyright paid");
+    must("copyright fresh paid page opens", C.ok && await C.page.evaluate((tok) => (/** @type {any} */ (window)).__integration.setApiToken(tok), owner.token) === "paid");
+    await acceptAccountRights(C);
+    await press(C, "library");
+    must("copyright Library opens", await waitScreen(C, "library"));
+    await openMusic(C);
+    must("copyright My Music Songs opens", await waitMusic(C, "songs"));
+    await settleKit(C);
+    const view = await musicView(C);
+    const index = view.songs.findIndex((/** @type {any} */ s) => s.sha === sha && s.title === title && s.removed?.reason === "copyright");
+    const parts = await C.page.evaluate(() => {
+      const x = (/** @type {any} */ (window)).__integration;
+      return [...x.kitHost.kit.items].filter((/** @type {any} */ it) => it.alive && !it.removing).map((/** @type {any} */ it) => ({ key: it.key, kind: it.kind, removed: it.removed === true, clickable: Boolean(it.target), label: it.label, disabled: Boolean(it.disabled), painted: Boolean(it.canvas && it.tex), shown: it.show >= 0.99 }));
+    });
+    // The real removed panel paints the original title and fixed copyright message; capture
+    // its pixels for review, rather than manufacturing DOM text or injecting a library view.
+    must("copyright kit: retained removed panel, Learn more, no Play", index === 0 && view.songs.length === 1 && parts.some((p) => p.key === `music-row-${index}` && p.kind === "panel" && p.removed && !p.clickable && p.painted && p.shown) && parts.some((p) => p.key === `music-learn-${index}` && p.label === "Learn more" && !p.disabled && p.shown) && !parts.some((p) => p.key === "music-song-play" || p.label === "Play"), JSON.stringify({ row: view.songs[index], parts }));
+    await shot(C, "11-copyright-removed");
+    /** @type {import('playwright').Response[]} */
+    const helpResponses = [];
+    C.context.on("response", (r) => { if (new URL(r.url()).pathname === "/help/copyright/" && r.request().resourceType() === "document") helpResponses.push(r); });
+    const popupPromise = C.page.waitForEvent("popup", { timeout: 15000 });
+    await pressKit(C, `music-learn-${index}`);
+    const popup = await popupPromise;
+    await popup.waitForLoadState("domcontentloaded");
+    must("copyright Learn more opens the actual help path", new URL(popup.url()).pathname === "/help/copyright/", popup.url());
+    if (["localhost", "127.0.0.1", "[::1]"].includes(new URL(base).hostname)) {
+      console.log(`GAP copyright help document: local preview does not serve the public route; popup path only verified (HTTP ${helpResponses.at(-1)?.status() ?? "unknown"})`);
+    } else {
+      const response = helpResponses.at(-1);
+      must("copyright published help document loads (not just a 404 path)", response?.ok() === true && /text\/html/iu.test(response.headers()["content-type"] ?? "") && /copyright/iu.test(await popup.locator("body").innerText()), `HTTP ${response?.status() ?? "unknown"}`);
+    }
+    await popup.close();
+    step("copyright no game page errors", C.errors.length === 0, C.errors.slice(0, 4).join(" | "));
+  } finally {
+    // Restore even after failed UI assertions; KEEP does not skip legal-state cleanup.
+    if (created) {
+      try {
+        if (actionAttempted) {
+          const current = await api(adm, noticePath);
+          must("copyright cleanup: action completed before restoration", current.status === 200 && ["actioned", "counter_received"].includes(current.body?.status), `notice=${id}; status=${current.body?.status ?? current.status}; partial action requires operator recovery`);
+          if (current.body.status === "actioned") {
+            const counter = await api(adm, `${noticePath}/counter`, { body: { from: owner.athleteId, statement: "Synthetic rehearsal restore", testClockBusinessDays: 0 } });
+            must("copyright cleanup: zero-day counter received", counter.status === 200 && counter.body?.status === "counter_received", `notice=${id}; HTTP ${counter.status}`);
+          }
+          // run() restores ALL due notices. Do not trigger unrelated legal actions.
+          const listed = await api(adm, "/v1/admin/dmca/notices");
+          must("copyright cleanup: notices can be inspected before global run", listed.status === 200 && Array.isArray(listed.body?.notices));
+          const now = Date.now();
+          const unrelated = listed.body.notices.filter((/** @type {any} */ n) => n.id !== id && n.status === "counter_received" && !n.lawsuit && (!Number.isFinite(Date.parse(n.counter?.restoreAfter)) || Date.parse(n.counter.restoreAfter) <= now));
+          must("copyright cleanup: no unrelated due counter-notices", unrelated.length === 0, `refuse global run; unrelated=${JSON.stringify(unrelated.map((/** @type {any} */ n) => ({ id: n.id, restoreAfter: n.counter?.restoreAfter })))}`);
+          const run = await api(adm, "/v1/admin/dmca/run", { body: {} });
+          must("copyright cleanup: restored only our expected notice", run.status === 200 && Array.isArray(run.body?.restored) && run.body.restored.length === 1 && run.body.restored[0] === id, JSON.stringify(run.body));
+          const restored = await api(owner.token, "/v1/music");
+          const restoredRow = restored.body?.songs?.find((/** @type {any} */ s) => s.sha === sha);
+          must("copyright cleanup: retained row restored (audio must be re-uploaded)", restored.status === 200 && restoredRow?.title === title && !restoredRow?.removed && restoredRow?.state === "missing", JSON.stringify(restoredRow));
+        }
+        const deleted = await api(adm, noticePath, { method: "DELETE" });
+        must("copyright cleanup: only our synthetic notice deleted", deleted.status === 200 && deleted.body?.purged === true, `notice=${id}; HTTP ${deleted.status}`);
+      } catch (error) {
+        step("copyright cleanup gap", false, `notice=${id}; retained for operator recovery; no foreign notice/audit deleted; ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (C) await C.context.close();
+  }
+}
+
 // ---------- the journey ----------
 let paid = /** @type {Awaited<ReturnType<typeof makeAccount>> | null} */ (null), free = /** @type {Awaited<ReturnType<typeof makeAccount>> | null} */ (null);
 try {
@@ -385,6 +489,8 @@ try {
   await stopRun(F);
   step("free 5 no page errors", F.errors.length === 0, F.errors.slice(0, 4).join(" | "));
   await F.context.close();
+
+  if (process.env.AEROBEAT_MUSIC_DMCA === "1") await rehearseCopyright(paid, adm, title);
 } catch (error) {
   // Helpers can throw before must() records a row. Never report a truncated journey as green.
   step("journey failed", false, error instanceof Error ? error.stack?.split("\n").slice(0, 4).join(" | ") : String(error));
