@@ -90,6 +90,10 @@ The tools drive the demo through these globals. Keep them working:
 
 If you remove a toy, remove its probe hook and the steps in `tools/states.mjs` and `tools/env-shots.mjs` that use it.
 
+For a `panels` theme, `edges(offsets)` must accept negative offsets (inside the panel edge): the pipeline checks inner padding with `edges([-8])`. Use one inner padding for every panel, at least 8 design px.
+
+**Two-row fixture.** Add `tools/two-row-fixture.mjs` with common content that wraps onto two rows on every panel: `twoRowContent` (a self-contained function the page runs before `data.js`, setting `window.AEROBEAT_PROTOTYPE` the way the pipeline's long-content fixture does), `twoRowStrings` and `twoRowTargets`. `textcheck.mjs` (checklist line 24) walks every state with it; without it, line 24 cannot pass.
+
 ## 7. Scripts
 
 The copied `package.json` already has them:
