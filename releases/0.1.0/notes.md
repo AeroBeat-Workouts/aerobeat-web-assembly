@@ -11,10 +11,11 @@
 - Smoother VR play: fewer hitches when notes appear.
 - Difficulty now adapts to you automatically.
 - Theme picker (paid accounts only): choose your menu theme.
-- Sign in on the computer, or in VR with a short code or QR code.
+- Sign in on the computer, or in VR with a short code or QR code (see Known issues).
 
 ## Known issues
 
+- Sign-in works only on the integration review page for now; guests and the BeatSaver fallback work everywhere.
 - VR has been tested on an emulated headset; please report anything odd on a real Quest.
 - "Play in this playlist's theme" is remembered per playlist, not once for you.
 - The menu still works with the mouse alone; webcam or VR will be required in a later version.
