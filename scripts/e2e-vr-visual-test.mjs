@@ -88,7 +88,7 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' };
+const JOURNEYS = { forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' };
 let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : [journeyFlag];
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (test | play | hands | boxing | handoff | all)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
@@ -927,6 +927,26 @@ async function installEveryNoteDriver(game, options) {
   }, options);
 }
 
+/** Review runners pick a chart without the (removed) Difficulty select: the forcedDifficultyPackageId test hook. */
+async function journeyForced(J) {
+  const { page, game, sleep, j } = J;
+  await openAndImport(J, false);
+  const pick = await game.evaluate((g) => { const c = g.libraryView.collections.find((x) => x.collectionId === g.libraryView.selectedCollectionId); const ds = c?.difficulties ?? []; const last = ds[ds.length - 1]; return { all: ds.map((d) => d.packageId), forced: last?.packageId ?? null, current: g.graph.content.getSnapshot().packageId }; });
+  must(`${j} 2h the imported song holds several charts (pick the last one, not the current ${pick.current})`, pick.all.length > 1 && pick.forced && pick.forced !== pick.current, JSON.stringify(pick));
+  await game.evaluate((g, id) => { g.forcedDifficultyPackageId = id; }, pick.forced);
+  const playButton = game.locator('[data-role="vr-play-button"]');
+  await playButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  await playButton.click();
+  await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating'; }, null, { timeout: 30000 }).catch(() => {});
+  await sleep(500);
+  const got = await game.evaluate((g) => ({ packageId: g.graph.content.getSnapshot().packageId, sessionPackage: g.graph.gameplay.getSnapshot().session?.packageId ?? null, state: g.graph.gameplay.getSnapshot().session?.state ?? null, adaptive: Boolean(g.adaptiveRun), note: g.adaptiveNote ?? null }));
+  must(`${j} 3 Play uses exactly the forced chart, adaptive off`, got.packageId === pick.forced && got.state === 'calibrating' && !got.adaptive, JSON.stringify({ ...got, forced: pick.forced }));
+  await page.evaluate(() => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(-0.8, 1.4, -0.05); d.controllers.right.position.set(0.8, 1.4, -0.05); });
+  await page.waitForFunction(() => ['countdown', 'playing'].includes((/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state), null, { timeout: 15000 }).catch(() => {});
+  const run = await game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state ?? null, sessionPackage: g.graph.gameplay.getSnapshot().session?.packageId ?? null, contentPackage: g.graph.content.getSnapshot().packageId }));
+  must(`${j} 4 the run (countdown/playing) is on the forced chart`, (run.state === 'countdown' || run.state === 'playing') && run.contentPackage === pick.forced && (run.sessionPackage === null || run.sessionPackage === pick.forced), JSON.stringify({ ...run, forced: pick.forced }));
+}
+
 async function journeyAdaptive(J, struggle) {
   const { page, game, sleep, shot, j } = J;
   if (struggle) {
@@ -1291,7 +1311,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer)).catch(() => {}); await J.context.close(); }
   }
