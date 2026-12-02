@@ -11,6 +11,7 @@ import { createKit } from './kit.js';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
+import { drawMockAvatar } from './screens-account.js';
 
 const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
@@ -82,19 +83,26 @@ const chrome = (() => {
       name: s.name, keep: true, onSelect: s.on }));
     // the account chip: always the same corner
     const guest = state.account === 'guest';
-    parts.push(kit.add({ kind: 'pill', x: 1390, y: 66, w: 320, h: 70, depth: 1.75, name: 'account-chip', keep: true,
+    parts.push(kit.add({ kind: 'pill', x: 1390, y: guest ? 66 : 96, w: 320, h: guest ? 70 : 130, depth: 1.75, name: 'account-chip', keep: true,
       onSelect: guest ? undefined : () => { if (nav.current !== 'signin') nav.go('account'); },
       draw: (g, W, H) => {
         if (guest) {
           kitGlyph(g, 'account', 40, H / 2, 15);
           kitT(g, 'Guest Athlete', 68, H / 2 + 8, { size: 22, max: W - 90 });
         } else {
-          g.beginPath(); g.arc(38, H / 2, 22, 0, 7); g.fillStyle = '#2EC9CF'; g.fill();
-          kitT(g, state.handle[0].toUpperCase(), 38, H / 2 + 8, { size: 22, align: 'center', color: '#fff' });
-          kitT(g, state.handle.split('#')[0], 72, H / 2 - 3, { size: 20, max: W - 150 });
-          kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 72, H / 2 + 19, { size: 14, weight: 400, color: '#4E7A93' });
-          g.beginPath(); g.arc(W - 40, H / 2, 25, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
-          kitT(g, String(state.score), W - 40, H / 2 + 8, { size: 22, align: 'center' });
+          drawMockAvatar(g, 38, 35, 22);
+          kitT(g, state.handle.split('#')[0], 72, 32, { size: 20, max: W - 150 });
+          kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 72, 54, { size: 14, weight: 400, color: '#4E7A93' });
+          g.beginPath(); g.arc(W - 40, 35, 25, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
+          kitT(g, String(state.score), W - 40, 43, { size: 22, align: 'center' });
+          const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+          const worked = [true, true, false, true, true, false, false]; // mock workout-day stamps
+          days.forEach((day, i) => {
+            const x = 28 + i * (W - 56) / 6;
+            kitT(g, day, x, 88, { size: 11, weight: 400, align: 'center', max: 34 });
+            g.beginPath(); g.arc(x, 109, 10, 0, Math.PI * 2); g.fillStyle = worked[i] ? '#2EC9CF' : '#E8F0F4'; g.fill();
+            if (worked[i]) kitGlyph(g, 'check', x, 109, 5);
+          });
         }
       } }));
     return parts;

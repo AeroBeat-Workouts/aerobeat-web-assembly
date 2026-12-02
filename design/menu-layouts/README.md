@@ -6,7 +6,7 @@ Open it at `/review/menu-layouts/` once it is published. It works flat (mouse, t
 
 ## The flow
 
-Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtitles are centered by their visible text bounds. Returning sign-in skips registration; the mock new-account path shows birthday and handle only after hosted signup returns. My Music playlists open a preview before Play. Pause has taller rows, internal Up/Down scrolling and separate audio controls. The round3 birthday editing, cancellation and Premium prompt behavior remains.
+Revision 4 includes Derrick's 2026-12-02 review and 15:23 signup addendum. Home centres the daily playlist, without For You. Returning sign-in skips registration; new signup returns to Handle → Avatar → Birthday. My Music playlists open a preview before Play. Pause has taller rows, internal Up/Down scrolling and separate audio controls. These remain mockup decisions, not a production release or accepted production kit contract.
 
 1. **Welcome and setup.** A progress bar, then **"Welcome To AeroBeat"** (or **"Welcome Back, <handle>"** for a remembered athlete) and "How are you working out today?": **Webcam** or **VR**.
    - Below them: **Sign In** when signed out, **Switch Account** when an athlete is remembered. The top-right guest chip reads **Guest Athlete** and is not a button; signed-in athletes use their chip to open Account. The chip is also inactive during sign-in. Back from sign-in returns to Welcome unless input was chosen and calibration completed.
@@ -14,15 +14,16 @@ Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtit
    - VR: Enter VR, then T-pose.
    - T-pose: hold for 3 s while a band of sunlight fills the ring. It happens once per session; Settings and the pause panel can redo it.
 2. **Home.**
-   - The daily playlist is the glass ring on the left (free; guests can play it).
-   - **For You** (Recommended, Popular, New To You) and **Search** carry a crown when locked. **Library** opens **My Music** (item 13): Premium gets all of it; a signed-in free athlete gets only "Shared with me"; a guest sees the crown.
-   - The account chip sits top right. A guest sees **Guest Athlete**; a signed-in athlete sees handle, tier and athlete score.
-   - Signed-in athletes see their score and seven Monday–Sunday workout-day stamps. Streaks, total hours, graphs and friends live in Account, not Home.
+   - The daily playlist is the centred glass ring (free; guests can play it). **For You is removed.**
+   - **Search** carries a crown when locked. **Library** opens **My Music** (item 13): Premium gets all of it; a signed-in free athlete gets only "Shared with me"; a guest sees the crown.
+   - The account chip sits top right. A guest sees **Guest Athlete**; a signed-in athlete sees the selected placeholder avatar, handle, tier and athlete score, with seven Monday–Sunday workout-day stamps on the chip's second row.
+   - Streaks, total hours, graphs and friends live in Account, not Home.
    - Library and Search are icon-and-label tiles without subtitles; crowns indicate locks. Today's playlist has no Free badge.
    - The **system strip** sits bottom centre on every menu screen: Fullscreen (Exit VR in VR) and Settings. Account is reached through the signed-in chip.
 3. **Playlist detail.**
    - Left: songs with lengths, total time, a one-line theme note, and paging (Up / More) for long playlists.
-   - Centre: the art, **Flow / Boxing**, **Use Theme** (the playlist's theme, with its preview image; crowned for free athletes) and **Options**. These are remembered **per athlete**: the next playlist opens with your last choices. Changing one redraws only that control.
+   - Centre: the art, **Flow / Boxing**, **Use Theme** and **Options**, with a clear gap before the theme preview. The preview shows the actual playlist theme in colour when on, grey when off; the toggle is crowned for free athletes.
+   - Options defaults to **Auto** difficulty based on athlete score. Premium can choose a fixed level **1–5**. Obstacles off, One-handed and Seated remain available. Preferences are remembered per athlete; changing an option redraws only affected controls.
    - Right: **Your progress** (last and best), friends' bests, and the community line.
    - Back and Play stay on the left and right domes, as today.
 4. **Gameplay.** A stand-in highway (see "Mock-only stand-ins" below).
@@ -42,11 +43,13 @@ Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtit
    - Personal theme: a grid of each theme's world with no UI, crowned for free athletes. Choosing one shows the swap: a fade to black in VR, a crossfade flat.
 9. **Account.** Sign in/out, tier, handle, friend code, subscription, privacy (capture opt-out, friends and share switches, teen 18+ locks), notifications (email switches, SMS opt-in with consent and a 6-digit code, time zone).
 10. **Sign-in.** Flat: **Continue to sign in** represents hosted login; no real popup opens in this mock. **Mock · returning / new account** chooses which hosted return to demonstrate.
-    - Returning athletes sign in and return to their origin screen (or setup if not calibrated), without birthday or handle steps.
-    - Only a new account, after hosted signup returns, asks for **birth month and year** (with confirmation; under 13 returns to guest) and a **handle**. The same choice applies to device-code approval.
+    - Returning athletes sign in and return to their origin screen or Home (setup until input is chosen and calibrated), without Handle, Avatar or Birthday.
+    - Only a new account, after hosted signup returns, follows **Handle → Avatar → Birthday → return**. Device-code approval honours the same mock choice. Back from any registration step cancels to guest.
+    - Avatar offers premade **Pets, Icons, Shapes and Nature** choices, explicitly placeholder art, never photos or uploads. The selection appears in Account and the account chip. The eight finished assets still needed are listed below.
+    - Birthday collects **month, day and year**, clamps invalid days after month/year changes (including leap years), and checks the exact 13th birthday. Confirmation reads `<Full month> <day>, <year>: is your birthday?`, appending **"Happy Birthday!"** only when month/day match today. Under 13 returns to guest. Birthday stays editable in Account; editing uses the same confirmation and returns to Account.
     - VR: device code **K7QM**, clearly labeled **Mock QR**, waiting/expired/done states, and **Open in browser** with a Leaving VR step. No QR login works in this mock.
     - Handle entry has fixed suggestions, the world-space keyboard or **Speak** on webcam; Quest keyboard or Speak in VR. See the explicit mock/server distinction below.
-11. **Premium.** Hover or aim at any crowned item: "Part of AeroBeat Premium" and one **Upgrade** button. A tapped tip stays until Upgrade or its close button.
+11. **Premium.** Fully select a crowned item to open "Part of AeroBeat Premium" with one **Upgrade** button and a close button. Hovering or aiming alone never opens it. The foreground prompt dims the screen and keeps the locked item dark.
     - Flat: Stripe Checkout in a popup.
     - VR: **Open in browser** or **Send me a link** (email plus a link and QR code to finish on a phone). The tier updates on return.
 12. **Friends** (from Account): one **Activity** list of your and your friends' workouts (5 reactions on friends' rows; your rows show who reacted), a **You** tab with your activity and daily and weekly streaks, Your code (and Invite with a QR), Add friend (a 6-key keypad over the 31-character code set, plus find by handle for adults), Requests, Friend list (Remove, Block, Report with reasons) and Referrals.
@@ -60,7 +63,7 @@ Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtit
 
 **Navigation.** There is no history: each screen names its own Back target (for example Options → its playlist, Privacy → Account), so Back always goes to the same place however you arrived.
 
-**Text rule (all themes).** Text never floats free: every label sits on a panel, pill or mat. Every label must fit its part; the E2E fails if one is cut or spills (see below).
+**Text rule (all themes).** Text never floats free: every label sits on a panel, pill or mat. Corner controls keep a white background. Back labels and subtitles are centred by their visible text bounds. Every label must fit its part; the E2E fails if one is cut or spills (see below).
 
 ## Mock-only stand-ins (must not reach the real game)
 
@@ -68,6 +71,7 @@ Revision 4 applies Derrick's latest review of 2026-12-02. Back labels and subtit
 - **All data is fake:** playlists, scores, friends, stats, the device code and the payment link.
 - **Grey dashed "Mock · …" pills** stand in for an API or for the athlete (for example "approved on phone", "whole body in view", "stats option").
 - **Only Frutiger Aqua is built.** The theme swap shows the transition and returns.
+- **Avatar art is placeholder canvas geometry**, not finished production art. Needed set: Pets — Aqua cat (`cat`), Lagoon pup (`dog`); Icons — Energy bolt (`bolt`), Sun star (`star`); Shapes — Glass orb (`orb`), Aqua gem (`diamond`); Nature — Fresh leaf (`leaf`), Sun bloom (`flower`). Eight consistent finished avatar assets are still needed. There is no photo/upload path.
 
 ## Suggested handles and crude-name filtering
 
@@ -91,7 +95,7 @@ Live service5b268a1 validates every handle update: 3–16 ASCII letters, digits 
 | `src/kit.js` | The glass parts, the Premium tip, show/hide motion, icons |
 | `src/screens.js` | Setup, T-pose, home, playlist detail, options |
 | `src/gameplay.js` | Stand-in highway and notes, the gameplay panel, pause, confirm, results |
-| `src/screens-account.js` | Settings, account, privacy, notifications, sign-in, age and handle, payment, friends |
+| `src/screens-account.js` | Settings, account, privacy, notifications, sign-in, handle, avatar, birthday, payment, friends |
 | `src/screens-music.js` | My Music (the Library): Songs, Add song (and its form), My playlists, Share, New playlist, Shared with me |
 | `src/data.js` | Fake playlists, friends and the mockup's state |
 | `src/vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
@@ -105,7 +109,7 @@ BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/e2e.mjs [url]
 
 ## Decided (Derrick, 2026-12-02)
 
-- **Generic runtime parts: yes.** They live in `src/menu/kit/`, owned by the menu themes Lead, and are drawn by the theme (menu_theme v3: `theme.parts = { panel, button, bubble, dome, ring, row, keypad, key, countdown }`; a theme may omit a kind and get a neutral default). The runtime owns the world-space keyboard's layout and input, the Speak (dictation) key for webcam athletes, and the hand-off to the Quest system keyboard and mic in VR; themes draw only the key and panel. Kit diffs land after the 0.1.0 theme freeze.
+- **Generic runtime parts: direction agreed, extraction on HOLD.** The earlier 0.1.0 freeze and proposed `src/menu/kit/` / menu_theme v3 parts contract are historical, provisional work, not an accepted production contract. The latest hold requires Derrick's layout approval before extraction. The menu themes Lead owns that future work; runtime owns input/keyboard layout and the Quest hand-off, while themes draw parts.
 - **Paging** with Up / More is fine.
 - **Library is Premium,** except that signed-in free athletes can play playlists friends share with them (My Music: "Shared with me"). Premium gets 12 new songs a day.
 - **Flow/Boxing, modifiers and Use Theme are remembered per athlete**, as preferences for the next playlist.
@@ -121,24 +125,20 @@ BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/e2e.mjs [url]
 
 Still open. The mockup takes the choice in *italics* for now.
 
-1. **Between-songs stats.** Which option: *A Workout* (minutes, punches or swings, calories), *B Streak & score*, or *C Effort* (level, moves, active time)? Try them on the between screen with "Mock · stats option".
-2. **System strip position.** *Bottom centre, below the menu band, on every menu screen; hidden in setup, gameplay and pause.* On wide flat screens, should it move to a corner? (The theme kit Lead asked the same.)
-3. **Account chip.** *Top right, with the handle's initial on a lagoon disc.* Avatar, initials or a generic icon?
-4. **Locked Play.** *Play is crowned on paid playlists (For You) for free athletes; the daily playlist is always free.* Can a free athlete play anything besides the daily?
-5. **Use Theme for free athletes.** *The toggle shows on and is crowned; free athletes always get the playlist's theme.* Correct?
-6. **Options.** *Obstacles off, One-handed and Seated are rows on their own screen.* Does Seated duplicate the Comfort setting?
-7. **Seeking.** *Pause offers seek points at 25/50/75% plus rewind 10 s,* because dragging a thin timeline with wrists is hard. Enough, or a real drag?
-8. **Partial runs.** *Results shows "Partial run" with a note.* Does a partial run still count for the streak and community totals?
-9. **Torso-only.** *Knee strikes are off for the whole session once the athlete continues torso-only.* Or re-check per song?
-10. **Theme swap flat.** *A crossfade on flat screens* (the design names only the VR fade).
-11. **Dev mode.** *Shown only to dev and admin accounts* (the mockup shows it for Premium so it can be reached). How does the game know an account is dev or admin?
-12. **Flat sign-in.** *A popup to the hosted login page; "Use a code instead" also offers the device code on flat screens.* Popup or redirect?
-13. **"Send me a link".** *It emails the signed-in address and also shows the link and QR.* Email, the QR, or both?
-14. **Age picker.** *Month and year with arrow steppers and a −10 y jump, then a confirm step.* A scroll wheel instead?
-15. **Code keypad in VR.** *6 keys at a time, paged through the 31 characters.* A full 31-key grid fits flat but is tight in VR. Is paging OK?
-16. **Gameplay panel in VR.** *The mockup keeps the panel on the design frame (lower left, 1.6 m away), as on a flat screen.* The HUD proposal puts it world-locked at bearing −55°, angled up at the athlete. That placement comes from the athlete-score Lead's real panel.
-17. **Library for free athletes after My Music.** Uploads and personal playlists are Premium, but free athletes can play playlists friends share with them. *Mocked: the Library dome stays unlocked for signed-in free athletes and opens on "Shared with me", with Songs, Add song and My playlists crowned; guests see the crown.* Confirm?
-18. **Frutiger Aero preview.** The theme kit has no preview image for Frutiger Aero yet; the grid uses a no-UI screenshot of its review copy.
+1. **Between-songs stats.** Which option: *A Workout* (minutes, punches or swings, calories), *B Streak & score*, or *C Effort* (level, moves, active time)? Try "Mock · stats option".
+2. **System strip position.** *Bottom centre; hidden in setup, gameplay and pause.* Should wide flat screens move it to a corner?
+3. **Use Theme for free athletes.** *On and crowned; free athletes get the playlist's theme.* Correct?
+4. **Seated option.** Does the playlist option duplicate the Comfort setting?
+5. **Seeking.** *25/50/75% seek points and rewind 10 s.* Enough, or a real drag?
+6. **Partial runs.** Do they count for streaks and community totals?
+7. **Torso-only.** *Knee strikes off for the session.* Or re-check per song?
+8. **Theme swap flat.** *Crossfade* (the design names only the VR fade).
+9. **Dev mode.** How does the game identify dev/admin accounts? *Premium exposes it in the mock for access.*
+10. **Flat sign-in.** Popup or redirect to hosted login? *The mock simulates the return without either; device code is also available.*
+11. **Send me a link.** Email, QR or both? *Both are mocked.*
+12. **Code keypad in VR.** *Six keys per page over the 31-character set.* Is paging OK?
+13. **Gameplay panel in VR.** *Lower left on the design frame, 1.6 m away.* The athlete-score Lead proposes a world-locked panel at bearing −55°, angled up toward the athlete.
+14. **Frutiger Aero preview.** No theme-kit preview exists yet; *a no-UI review screenshot* stands in.
 
 ## Screenshots
 

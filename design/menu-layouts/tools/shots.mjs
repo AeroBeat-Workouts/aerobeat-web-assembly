@@ -24,11 +24,11 @@ export const SHOTS = [
   ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
   ['setup-webcam-torso-only', 'setup-webcam', { step: 'torso' }, {}],
   ['tpose', 'tpose', {}, {}],
-  // Round3: guest has no week/progress panel; signed-in Home has score + Mon–Sun stamps.
+  // Signed-in Home captures include the account chip's score + second-row week stamps.
   ['home-guest', 'home', {}, { account: 'guest' }],
   ['home-free', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
   ['home-premium', 'home', {}, { account: 'premium', score: 54, handle: 'tidal_fox#4821' }],
-  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => { const it = [...window.__ml.kit.items].find(i => i.key === 'foryou-popular' && !i.removing); window.__ml.kit.showTip(it, true); }, 1500)"],
+  ['premium-tip', 'home', {}, { account: 'free' }, "window.__ml.nav.go('home', {}); setTimeout(() => { const it = [...window.__ml.kit.items].find(i => i.key === 'search' && !i.removing); window.__ml.kit.showTip(it, true); }, 1500)"],
   ['playlist', 'playlist', { id: 'daily' }, { account: 'premium' }],
   ['playlist-free-locked', 'playlist', { id: 'popular' }, { account: 'free' }],
   ['options', 'options', { id: 'daily' }, {}],
@@ -50,9 +50,9 @@ export const SHOTS = [
   ['signin-flat', 'signin', {}, { account: 'guest' }],
   ['signin-device-code', 'signin', { vr: true }, { account: 'guest' }],
   ['signin-expired', 'signin', { vr: true, status: 'expired' }, { account: 'guest' }],
-  ['age', 'age', { m: 4, y: 1994 }, { account: 'free' }],
+  ['age', 'age', { m: 4, d: 1, y: 1994 }, { account: 'free' }],
   // Separate non-editing confirmation: birthday sentence, Change, Confirm and Back (cancel creation).
-  ['age-confirm', 'age', { m: 4, y: 1994, confirm: true }, { account: 'free' }],
+  ['age-confirm', 'age', { m: 4, d: 1, y: 1994, confirm: true }, { account: 'free' }],
   ['handle', 'handle', { name: 'tidal_fox' }, { account: 'free', age: 'adult' }],
   ['handle-vr', 'handle', { name: 'tidal_fox', vr: true }, { account: 'free', age: 'adult' }],
   ['upgrade-flat', 'upgrade', {}, { account: 'free' }],
@@ -74,7 +74,7 @@ export const SHOTS = [
   ['music-free', 'library', {}, { account: 'free' }],
   ['music-copyright', 'music-copyright', { page: 0 }, { account: 'premium' }],
   // Keep existing screenshot numbers stable; new round3 anchors are appended.
-  ['birthday-account-confirm', 'age', { m: 4, y: 1994, confirm: true, edit: true }, { account: 'premium' }],
+  ['birthday-account-confirm', 'age', { m: 4, d: 1, y: 1994, confirm: true, edit: true }, { account: 'premium' }],
   ['home-free-week-stamps', 'home', {}, { account: 'free', score: 54, handle: 'tidal_fox#4821' }],
   // Round4 anchors are additive: existing returning-login captures keep their original meaning.
   ['signin-new-account-flat', 'signin', { newAccount: true, from: 'setup' }, { account: 'guest' }],
@@ -85,6 +85,16 @@ export const SHOTS = [
   ['pause-five-songs', 'pause', {}, { account: 'premium' }, "window.__mlStart('mine-3', true)"],
   ['music-own-playlist-preview', 'playlist', { id: 'mine-2', from: 'library', fromParams: { tab: 'playlists', pl: 'mine-2' } }, { account: 'premium' }],
   ['music-shared-playlist-preview', 'playlist', { id: 'shared-1', from: 'library', fromParams: { tab: 'shared' } }, { account: 'free' }],
+  // Additive signup/day fixtures: never reuse a previous capture ID for a different screen.
+  ['avatar-premade', 'avatar', { avatar: 'leaf' }, { account: 'free' }],
+  ['birthday-day-editor', 'age', { m: 4, d: 17, y: 1994 }, { account: 'free' }],
+  ['birthday-today-create', 'age', { confirm: true }, { account: 'free' }, "const t = new Date(); window.__ml.nav.go('age', { m: t.getMonth(), d: t.getDate(), y: 2000, confirm: true });"],
+  ['birthday-today-edit', 'age', { confirm: true, edit: true }, { account: 'premium' }, "const t = new Date(); window.__ml.nav.go('age', { m: t.getMonth(), d: t.getDate(), y: 2000, confirm: true, edit: true });"],
+  ['birthday-other-day-create', 'age', { confirm: true }, { account: 'free' }, "const t = new Date(), n = new Date(2000, t.getMonth() + 1, 0).getDate(); window.__ml.nav.go('age', { m: t.getMonth(), d: t.getDate() % n + 1, y: 2000, confirm: true });"],
+  ['birthday-other-day-edit', 'age', { confirm: true, edit: true }, { account: 'premium' }, "const t = new Date(), n = new Date(2000, t.getMonth() + 1, 0).getDate(); window.__ml.nav.go('age', { m: t.getMonth(), d: t.getDate() % n + 1, y: 2000, confirm: true, edit: true });"],
+  ['playlist-theme-on', 'playlist', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.useTheme = true; window.__ml.nav.go('playlist', { id: 'daily' });"],
+  ['playlist-theme-off', 'playlist', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.useTheme = false; window.__ml.nav.go('playlist', { id: 'daily' });"],
+  ['options-fixed-level', 'options', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.options.difficulty = 3; window.__ml.nav.go('options', { id: 'daily' });"],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
@@ -109,7 +119,13 @@ async function open(xr) {
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
 async function show(page, [, screen, params, patch, js]) {
   await page.evaluate(([screen, params, patch, js]) => {
-    const ml = window.__ml; Object.assign(ml.state, patch); ml.state.chrome.rebuild(); 
+    const ml = window.__ml;
+    // Standalone menu captures must finish the preceding workout fixture through its
+    // real Results screen. Generic nav alone does not retire the mock highway.
+    const runScreens = ['play', 'pause', 'between', 'confirm'];
+    if (runScreens.includes(ml.nav.current) && !runScreens.includes(screen) && screen !== 'results')
+      ml.nav.go('results', { played: 0, quit: true });
+    Object.assign(ml.state, patch); ml.state.chrome.rebuild();
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
   }, [screen, params, patch, js ?? null]);
@@ -156,6 +172,8 @@ for (const s of SHOTS) {
   const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
   await show(vr, s);
   await checkBackBounds(vr, `${s[0]} VR`);
+  const vrOver = await vr.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
+  if (vrOver.length) errors.push(`text overflow on ${s[0]} VR: ${JSON.stringify(vrOver.slice(0, 6))}`);
   const vp = join(out, `${id}-vr.png`);
   for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
   jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);

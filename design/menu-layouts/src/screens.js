@@ -134,38 +134,14 @@ function tpose({ kit, nav, state: st, params }) {
 function home({ kit, nav, state: st }) {
   const d = PLAYLISTS.daily, paid = isPaid();
   const parts = [];
-  // the daily playlist: the hero ring (free, guests can play it)
-  parts.push(kit.add({ kind: 'ring', x: 430, y: 420, w: 500, name: 'daily', onSelect: () => nav.go('playlist', { id: 'daily' }), draw: (g, W) => {
+  // the daily playlist: the hero ring, centred (free, guests can play it). Derrick 2026-12-02: no For You
+  // on Home, and no separate week strip (the Mon-Sun stamps live in the account chip, main.js).
+  parts.push(kit.add({ kind: 'ring', x: 800, y: 430, w: 520, name: 'daily', onSelect: () => nav.go('playlist', { id: 'daily' }), draw: (g, W) => {
     const r = W / 2;
     coverDisc(g, cover(d.cover), r, 108, 74);
     T(g, d.name, r, 228, { size: 40, align: 'center', max: W - 60 });
-    T(g, "Today's playlist", r, 266, { size: 24, weight: 400, align: 'center' });
-    T(g, `${d.songs.length} songs · ${d.total}`, r, 300, { size: 22, weight: 400, align: 'center', color: SOFT });
-  } }));
-  // For You: Recommended, Popular, New To You (crowned when locked)
-  parts.push(kit.add({ kind: 'panel', x: 1190, y: 200, w: 210, h: 54, depth: 1.9, draw: (g, W, H) => {
-    T(g, 'For You', paid ? W / 2 : W / 2 - 16, H / 2 + 10, { size: 28, align: 'center' }); if (!paid) crown(g, W - 34, H / 2, 12); } }));
-  [['recommended', 950], ['popular', 1190], ['newToYou', 1430]].forEach(([id, x]) => {
-    const p = PLAYLISTS[id];
-    parts.push(kit.add({ kind: 'bubble', x, y: 340, w: 210, name: 'foryou-' + id, locked: !paid, onSelect: () => nav.go('playlist', { id }), draw: (g, W) => {
-      const r = W / 2;
-      // inside the white disc: cover, the name on up to two lines, the kind
-      coverDisc(g, cover(p.cover), r, 46, 28);
-      const lines = wrapLines(g, p.name, W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
-      lines.forEach((l, i) => T(g, l, r, 102 + i * 22, { size: 20, align: 'center', max: W * 0.68 }));
-      T(g, p.kind, r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
-    } }));
-  });
-  // Home shows only score and this week's workout stamps; detailed progress lives in Account.
-  if (signedIn()) parts.push(kit.add({ kind: 'panel', x: 1190, y: 600, w: 640, h: 170, name: 'home-week', draw: (g, W) => {
-    T(g, `Athlete score ${st.score}`, 24, 38, { size: 24, max: W - 48 });
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    days.forEach((day, i) => {
-      const x = 24 + i * 85;
-      rr(g, x, 56, 78, 90, 10); g.fillStyle = 'rgba(46,201,207,0.13)'; g.fill();
-      T(g, day, x + 39, 80, { size: 16, align: 'center', max: 68 });
-      if ([0, 1, 3, 4].includes(i)) glyph(g, 'check', x + 39, 112, 14);
-    });
+    T(g, "Today's playlist", r, 266, { size: 24, weight: 400, align: 'center', max: W - 80 });
+    T(g, `${d.songs.length} songs · ${d.total}`, r, 300, { size: 22, weight: 400, align: 'center', color: SOFT, max: W - 80 });
   } }));
   // Library = My Music (screens-music.js): Premium gets it all; a signed-in free athlete gets it for
   // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).
@@ -223,11 +199,14 @@ function playlist({ kit, nav, state: st, params }) {
     coverRect(g, img, 18, 14, 104, 58, 10);
     T(g, 'Use Theme', 136, 38, { size: 20, max: W - 230 });
     T(g, p.themeName, 136, 62, { size: 15, weight: 400, color: SOFT, max: W - 230 });
-    toggle(g, W - 76, H / 2 - 15, paid ? pref.useTheme : true, { locked: !paid });
+    // the real preference, coloured when on and grey when off; Premium is marked by the crown, not by
+    // greying the switch (kit.toggle's locked style greys the track even when it is on)
+    toggle(g, W - 76, H / 2 - 15, pref.useTheme);
   } }));
   parts.push(kit.add({ kind: 'pill', x: 800, y: 680, w: 180, h: 52, label: 'Options', icon: 'options', size: 18, name: 'options', onSelect: () => nav.go('options', { ...params, id: p.id }) }));
   // right: your progress and the community line
-  parts.push(kit.add({ kind: 'panel', x: 1310, y: 390, w: 420, h: 560, depth: 1.8, name: 'your-progress', draw: (g, W, H) => {
+  // clear of the account chip above it (chip bottom about y 107; this panel's glass starts at y 208)
+  parts.push(kit.add({ kind: 'panel', x: 1310, y: 450, w: 420, h: 460, depth: 1.8, name: 'your-progress', draw: (g, W, H) => {
     T(g, 'Your progress', 28, 44, { size: 26 }); hairline(g, 24, 60, W - 48);
     if (!signedIn()) {
       T(g, 'Guests: this run is not kept.', 28, 100, { size: 19, weight: 400 });
@@ -241,12 +220,12 @@ function playlist({ kit, nav, state: st, params }) {
     if (signedIn() && st.friends === 'some') {
       hairline(g, 24, 190, W - 48);
       T(g, 'Friends', 28, 224, { size: 20 });
-      FRIENDS.slice(0, 3).forEach((f, i) => T(g, `${f.handle.split('#')[0]}  ${fmtScore(f.best)} · ${f.when}`, 28, 256 + i * 28, { size: 17, weight: 400, max: W - 56 }));
-      T(g, `+${FRIENDS.length - 3} more`, 28, 256 + 3 * 28, { size: 16, weight: 400, color: SOFT });
+      FRIENDS.slice(0, 3).forEach((f, i) => T(g, `${f.handle.split('#')[0]}  ${fmtScore(f.best)} · ${f.when}`, 28, 254 + i * 26, { size: 17, weight: 400, max: W - 56 }));
+      T(g, `+${FRIENDS.length - 3} more`, 28, 254 + 3 * 26, { size: 16, weight: 400, color: SOFT });
     }
-    hairline(g, 24, H - 110, W - 48);
-    T(g, 'This week', 28, H - 78, { size: 16, weight: 400, color: SOFT });
-    wrapLines(g, p.community, W - 56, { size: 19 }).forEach((l, i) => T(g, l, 28, H - 50 + i * 24, { size: 19, max: W - 56 }));
+    hairline(g, 24, H - 100, W - 48);
+    T(g, 'This week', 28, H - 70, { size: 16, weight: 400, color: SOFT });
+    wrapLines(g, p.community, W - 56, { size: 19 }).slice(0, 2).forEach((l, i) => T(g, l, 28, H - 42 + i * 24, { size: 19, max: W - 56 }));
   } }));
   // Back and Play stay where they are today: Back on the left dome, Play on the right
   parts.push(backDome(kit, nav, params.from === 'library' ? 'My Music' : 'Home'));
@@ -264,12 +243,26 @@ export function previewImg(themeId, onload) {
   return null;
 }
 function options({ kit, nav, state: st }) {
-  const o = st.prefs.options;
-  const parts = [heading(kit, 800, 170, 'Options', 'No difficulty setting: your athlete score sets it.')];
+  const o = st.prefs.options, paid = isPaid();
+  o.difficulty ??= 'auto';          // per athlete: 'auto' (default) or a fixed level 1-5 (Premium)
+  const parts = [heading(kit, 800, 150, 'Options', 'Automatic difficulty follows your athlete score.')];
+  // Difficulty: tap to step Automatic -> Level 1 -> ... -> Level 5 -> Automatic. Free athletes always
+  // play Automatic; the row carries the crown and shows the Premium tip.
+  const level = () => (paid && o.difficulty !== 'auto' ? o.difficulty : null);
+  parts.push(kit.add({ kind: 'pill', x: 800, y: 290, w: 520, h: 84, name: 'opt-difficulty', locked: !paid,
+    onSelect: (it) => { o.difficulty = o.difficulty === 'auto' ? 1 : o.difficulty >= 5 ? 'auto' : o.difficulty + 1; it.redraw(); },
+    draw: (g, W, H) => {
+      T(g, 'Difficulty', 34, H / 2 - 4, { size: 24, max: 180 });
+      T(g, level() ? 'Fixed level' : 'Automatic', 34, H / 2 + 20, { size: 15, weight: 400, color: SOFT, max: 180 });
+      const lv = level();
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(W - 240 + k * 24, H / 2, 9, 0, 7); if (lv && k < lv) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = lv ? 'rgba(11,69,102,0.6)' : 'rgba(11,69,102,0.25)'; g.stroke(); }
+      // left label x 34..214, dots x W-249..W-135, value right-aligned at W-24 within 85 px (starts >= W-109): >= 26 px gaps
+      T(g, lv ? `Level ${lv}` : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });
+    } }));
   [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed'], ['seated', 'Seated']].forEach(([k, label], i) =>
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 330 + i * 110, w: 460, h: 80, name: 'opt-' + k, onSelect: (it) => { o[k] = !o[k]; it.redraw(); },
-      draw: (g, W, H) => { T(g, label, 34, H / 2 + 8, { size: 24 }); toggle(g, W - 90, H / 2 - 15, o[k]); } })));
-  parts.push(kit.add({ kind: 'pill', x: 800, y: 700, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => nav.back() }));
+    parts.push(kit.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + k, onSelect: (it) => { o[k] = !o[k]; it.redraw(); },
+      draw: (g, W, H) => { T(g, label, 34, H / 2 + 8, { size: 24, max: W - 160 }); toggle(g, W - 90, H / 2 - 15, o[k]); } })));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: 720, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => nav.back() }));
   parts.push(backDome(kit, nav));
   return parts;
 }

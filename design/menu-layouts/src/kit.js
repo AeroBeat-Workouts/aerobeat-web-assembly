@@ -219,7 +219,7 @@ export function createKit(menu, pc) {
    * @param {(g: CanvasRenderingContext2D, w: number, h: number, it: object) => void} [o.draw] the content (defaults draw the label)
    * @param {string} [o.label] @param {string} [o.sub] @param {string} [o.icon]
    * @param {() => void} [o.onSelect] makes it a target
-   * @param {boolean} [o.locked] Premium: shows a crown; hover or aim shows "Part of AeroBeat Premium" + Upgrade
+   * @param {boolean} [o.locked] Premium: shows a crown; completed click/hold shows "Part of AeroBeat Premium" + Upgrade
    * @param {boolean} [o.accent] sunlit (the one accent on a screen)
    * @param {number} [o.depth] metres from the eye (default 1.75)
    * @param {string} [o.name] stable target name (probes)
@@ -302,7 +302,7 @@ export function createKit(menu, pc) {
       it.target = menu.addTarget(it.id, root, {
         onSelect: () => {
           if (!it.alive || it.show < 0.9 || it.want < 1 || it.disabled) return;
-          if (it.locked) { showTip(it, true); return; }
+          if (it.locked) { showTip(it); return; }
           it.flash = 1;
           o.onSelect(it);
         },
@@ -318,8 +318,9 @@ export function createKit(menu, pc) {
     const k = it.kind;
     if (k === 'bubble' || k === 'ring') {
       const r = w / 2;
-      // Bubbles carry type/icons directly on glass; only the hero ring keeps its disc.
-      if (k === 'ring') {
+      // Round UI content shares the theme's contrast disc, including custom-drawn
+      // labels/icons. Leave empty decorative bubbles clear; keep their glass shape.
+      if (k === 'ring' || it.label || it.icon || it.draw) {
         g.beginPath(); g.arc(r, r, r - 1.5, 0, Math.PI * 2); g.fillStyle = it.accent ? C.sun : C.cloud; g.fill();
         g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.beginPath(); g.arc(r, r, r - 2, 0, Math.PI * 2); g.stroke();
       }
@@ -339,10 +340,13 @@ export function createKit(menu, pc) {
       return;
     }
     if (k === 'dome') {
+      // White Aqua contrast mat INSIDE the glass dome, on the same content texture
+      // as both icon and type. Follow the dome silhouette, not a separate cue pill.
+      g.beginPath(); g.ellipse(w / 2, h - 4, w / 2 - 4, h - 8, 0, Math.PI, Math.PI * 2); g.closePath();
+      g.fillStyle = C.cloud; g.fill(); g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.stroke();
       if (it.draw) it.draw(g, w, h, it);
       else {
-        // Plain type directly on the dome. Keep the label itself on the centre axis,
-        // with its icon beside it rather than shifting Back/Home/Play off-centre.
+        // Keep the label itself on the centre axis, with its icon beside it.
         const size = Math.round(Math.min(44, h * 0.28));
         g.font = `700 ${size}px ${FONT}`;
         const tw = g.measureText(it.label ?? '').width;
@@ -379,11 +383,11 @@ export function createKit(menu, pc) {
 
   // ---- the Premium tip: "Part of AeroBeat Premium" and one Upgrade button --------------------
   let onUpgrade = () => {};
-  function showTip(it, pinned = false) {
-    if (!it.alive || it.removing || it.want < 1 || (!pinned && it.tipNeedsExit)) return;
-    // a tapped (pinned) tip stays until Upgrade or close; a hovered one fades 1.8 s after the pointer leaves
-    const until = pinned ? Infinity : performance.now() + 1800;
-    if (tip && tip.of === it) { tip.until = Math.max(tip.until, until); return; }
+  function showTip(it) {
+    if (!it.alive || it.removing || it.want < 1) return;
+    // Only the target's completed-select callback opens this modal. Hover never does.
+    // Once selected it stays until Upgrade, Close, or a screen change.
+    if (tip && tip.of === it) return;
     hideTip();
     const right = it.x < 1100;
     const w = 400, h = 184, x = Math.max(w / 2 + 60, Math.min(1600 - w / 2 - 60, right ? it.x + (it.w / 2) + w / 2 + 10 : it.x - it.w / 2 - w / 2 - 10));
@@ -396,7 +400,7 @@ export function createKit(menu, pc) {
         T(g, 'Part of AeroBeat Premium', 70, 59, { size: 21, max: w - 96 });
       } });
     const close = add({ kind: 'bubble', x: x + w / 2 + 6, y: y - h / 2 - 6, w: 56, depth: (it.depth ?? 1.75) - 0.09, order: 430, icon: 'close', name: 'premium-close',
-      onSelect: () => hideTip(true) });
+      onSelect: () => hideTip() });
     const btn = add({ kind: 'pill', x, y: y + 40, w: 200, h: 52, depth: (it.depth ?? 1.75) - 0.08, order: 420, accent: true, label: 'Upgrade', name: 'premium-upgrade',
       onSelect: () => { hideTip(); onUpgrade(it); } });
     // Manual draw order alone cannot beat depth written by foreground glass.
@@ -404,17 +408,14 @@ export function createKit(menu, pc) {
     for (const p of [dim, panel, btn, close]) for (const m of p.mats) {
       m.depthTest = false; m.depthWrite = false; m.update();
     }
-    tip = { of: it, parts: [dim, panel, btn, close], until };
-    // Keep the originating target selectable so a click/hold can pin its hover tip;
-    // all neighbours stay muted, including those under the prompt controls.
+    tip = { of: it, parts: [dim, panel, btn, close] };
+    // Keep the selected source and modal controls active; all neighbours stay muted,
+    // including those under the prompt controls.
     tip.muted = menu.hands.targets.filter((t) => !t.disabled && t.name !== it.id && t.name !== btn.id && t.name !== close.id);
     for (const t of tip.muted) t.disabled = true;
   }
-  function hideTip(dismissed = false) {
+  function hideTip() {
     if (!tip) return;
-    // Closing exposes muted bubbles beneath the close control. Require an exit
-    // after the sinking animation before their hover can reopen another tip.
-    if (dismissed) for (const it of items) if (it.locked) { it.tipNeedsExit = true; it.tipExitAfter = performance.now() + 400; }
     for (const p of tip.parts) remove(p);
     for (const t of tip.muted ?? []) t.disabled = false;
     tip = null;
@@ -434,7 +435,6 @@ export function createKit(menu, pc) {
   const tmp = new pc.Vec3();
   /** Per frame: show/hide motion (rise out of the sea, sink back), hover lift, hold band, flash. */
   function update(dt) {
-    const now = performance.now();
     for (const it of [...items]) {
       it.show = it.want > it.show ? Math.min(it.want, it.show + dt / 0.5) : Math.max(it.want, it.show - dt / 0.32);
       if (it.removing && it.show <= 0) { destroy(it); continue; }
@@ -448,8 +448,6 @@ export function createKit(menu, pc) {
       it.hoverAmt = approach(it.hoverAmt, hover, dt, 10);
       it.armSm = approach(it.armSm, t && !it.disabled ? t.arm : 0, dt, 12);
       it.flash = Math.max(0, it.flash - dt * 2.5);
-      if (it.tipNeedsExit && now > it.tipExitAfter && !hover) it.tipNeedsExit = false;
-      if (it.locked && hover && !it.removing && it.want === 1 && it.show > 0.99) showTip(it);
       const s = it.want >= it.show ? easeOutBack(it.show) : it.show;
       const lift = (s - 1) * 90 + it.hoverAmt * 8 + it.armSm * 14;
       tmp.copy(it.base); it.root.setPosition(tmp.x, tmp.y + lift * it.px, tmp.z);
@@ -461,7 +459,6 @@ export function createKit(menu, pc) {
         m.setParameter('uFlash', it.flash);
       }
     }
-    if (tip && now > tip.until && !tip.parts.some((p) => p.target?.hover)) hideTip();
   }
   menu.app.on('update', (dt) => update(Math.min(0.1, dt)));
 

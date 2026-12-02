@@ -20,9 +20,16 @@ try {
 const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-// Observe text sent to the real canvas renderer, without injecting menu/account state.
+// Observe text and fill colours sent to the real canvas renderer, without injecting state.
 await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
+  window.__mlDrawnFills = new WeakMap();
+  const fill = CanvasRenderingContext2D.prototype.fill;
+  CanvasRenderingContext2D.prototype.fill = function (...args) {
+    const colours = window.__mlDrawnFills.get(this.canvas) ?? [];
+    colours.push(String(this.fillStyle).replace(/\s/g, '').toLowerCase()); window.__mlDrawnFills.set(this.canvas, colours);
+    return fill.apply(this, args);
+  };
   const fillText = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
     const texts = window.__mlDrawnText.get(this.canvas) ?? [];
@@ -52,8 +59,8 @@ async function click(name) {
   }
   // the mouse also drives the runtime's simulated wrists (hover, then a 520 ms hold selects), so
   // it leaves the canvas after each click instead of resting on whatever rises there next
-  await page.mouse.move(r.x, r.y);
-  await page.mouse.down(); await page.mouse.up();
+  // One Playwright call avoids a slow round trip between hover and click completing a wrist hold too.
+  await page.mouse.click(r.x, r.y);
   await page.mouse.move(2, 2); await page.mouse.move(-10, -10);
   return true;
 }
@@ -63,8 +70,9 @@ const seenScreens = new Set();
 async function checkText() {
   const s = await screen();
   const stateKey = await page.evaluate(() => {
-    const p = window.__ml.nav.params;
-    return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab })}`;
+    const p = window.__ml.nav.params, today = new Date();
+    const birthdayGreeting = window.__screen === 'age' && p.confirm ? p.m === today.getMonth() && p.d === today.getDate() : undefined;
+    return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, birthdayGreeting, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab })}`;
   });
   if (seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
@@ -95,8 +103,8 @@ async function step(name, expect) {
 
 const part = (name) => page.evaluate((n) => {
   const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
-  return it ? { kind: it.kind, label: it.label, sub: it.sub, icon: it.icon, disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled),
-    text: window.__mlDrawnText.get(it.canvas) ?? [] } : null;
+  return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled),
+    text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
 async function checkHome(signedIn) {
   ok(await part('strip-account') === null, 'no duplicate Account strip button');
@@ -104,26 +112,51 @@ async function checkHome(signedIn) {
     .flatMap((i) => window.__mlDrawnText.get(i.canvas) ?? []));
   ok(await part('progress') === null && await part('home-progress') === null && !homeText.includes('Your progress'), 'Home has no detailed progress panel');
   ok(!homeText.includes('Daily Free'), 'Home has no Daily Free badge');
-  const week = await part('home-week');
-  ok(signedIn ? Boolean(week && week.text.includes(`Athlete score ${await page.evaluate(() => window.__ml.state.score)}`)
-    && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].every((d) => week.text.includes(d))) : week === null,
-    signedIn ? 'signed-in Home shows athlete score and Mon–Sun stamps' : 'guest Home has no personal week panel');
+  ok(await part('home-week') === null, 'Home has no separate week panel');
+  ok((await Promise.all(['recommended', 'popular', 'newToYou'].map((id) => part('foryou-' + id)))).every((p) => p === null)
+    && !homeText.includes('For You'), 'Home has no For You section');
+  const chip = await part('account-chip');
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  ok(signedIn ? Boolean(chip && chip.h >= 120 && chip.text.includes(String(await page.evaluate(() => window.__ml.state.score))) && days.every((d) => chip.text.includes(d))) : !days.some((d) => chip?.text.includes(d)),
+    signedIn ? 'signed-in account chip includes Mon–Sun week stamps' : 'guest account chip has no personal week stamps');
   for (const [name, icon] of [['library', 'library'], ['search', 'search']]) {
     const p = await part(name);
     ok(p?.kind === 'bubble' && p.icon === icon && !p.sub, `${name} is an icon bubble without a subtitle`);
   }
+}
+async function checkThemeColour() {
+  const on = await page.evaluate(() => window.__ml.state.prefs.useTheme);
+  const fills = (await part('theme-toggle'))?.fills ?? [];
+  ok(on ? fills.includes('#2ec9cf') && !fills.includes('rgba(11,69,102,0.18)')
+    : fills.includes('rgba(11,69,102,0.18)') && !fills.includes('#2ec9cf'), `actual canvas draws Use Theme ${on ? 'On in lagoon' : 'Off in grey'}: ${JSON.stringify([...new Set(fills)])}`);
 }
 async function guestSignin() {
   await step('strip-settings', 'settings');
   await step('settings-account', 'account');
   await step('account-signin', 'signin');
 }
-async function codeApproved() {
+async function handleAndAvatar() {
+  await step('suggest-1', 'handle');
+  await step('key-x', 'handle');
+  await step('handle-save', 'avatar');
+  ok(await page.evaluate(() => window.__ml.nav.params.avatar === 'cat'), 'avatar picker defaults to the premade cat');
+  for (const name of ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond', 'leaf', 'flower']) ok(Boolean(await part('avatar-' + name)), `premade placeholder ${name} is present`);
+  for (const category of ['pets', 'icons', 'shapes', 'nature']) ok(Boolean(await part('avatar-category-' + category)), `avatar includes ${category} category`);
+  ok((await part('heading'))?.text.join(' ').includes('Placeholder art mock')
+    && await page.locator('input[type="file"]').count() === 0, 'avatar picker honestly shows premade placeholder art without photo upload');
+  for (const name of ['cat', 'bolt', 'orb', 'leaf']) await step('avatar-' + name, 'avatar');
+  await step('avatar-continue', 'age');
+  ok(await page.evaluate(() => window.__ml.state.avatar === 'leaf'), 'selected premade avatar persists into birthday');
+}
+async function codeApproved(toBirthday = true) {
   ok((await part('signin-account-path'))?.label === 'Mock · returning', 'sign-in defaults to returning athlete');
   await step('signin-account-path', 'signin');
+  ok((await part('signin-account-path'))?.label === 'Mock · new account'
+    && await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'single account-path click selects new account before switching to code');
   await step('signin-code', 'signin');
   ok((await part('signin-account-path'))?.label === 'Mock · new account', 'new-account selection survives switching to device code');
-  await step('mock-approved-on-phone', 'age');
+  await step('mock-approved-on-phone', 'handle');
+  if (toBirthday) await handleAndAvatar();
 }
 async function returningSignin(method, expect) {
   ok((await part('signin-account-path'))?.label === 'Mock · returning', 'returning login is the default');
@@ -131,7 +164,7 @@ async function returningSignin(method, expect) {
   if (method === 'code') await step('signin-code', 'signin');
   await step(method === 'code' ? 'mock-approved-on-phone' : 'signin-flat', expect);
   ok(await page.evaluate((start) => window.__ml.state.account !== 'guest'
-    && !window.__screenLog.slice(start).some((s) => s === 'age' || s === 'handle'), logStart), `returning ${method} login signs in without birthday/handle`);
+    && !window.__screenLog.slice(start).some((s) => s === 'age' || s === 'handle' || s === 'avatar'), logStart), `returning ${method} login skips Handle, Avatar and Birthday`);
 }
 async function signout() {
   await step('account-chip', 'account');
@@ -151,8 +184,35 @@ async function playlistPreview(selector, id, tab) {
 }
 async function checkBirthdayConfirmation() {
   ok(Boolean(await part('age-change') && await part('age-confirm') && await part('age-confirm-card')), 'birthday confirmation shows Change and Confirm');
-  const editor = ['heading', 'month-prev', 'month', 'month-next', 'year-dec', 'year-prev', 'year', 'year-next', 'year-inc', 'age-continue'];
+  const editor = ['heading', 'month-prev', 'month', 'month-next', 'year-dec', 'year-prev', 'year', 'year-next', 'year-inc', 'day-prev', 'day', 'day-next', 'age-continue'];
   ok((await Promise.all(editor.map(part))).every((p) => p === null), 'birthday confirmation has no editing controls');
+  const expected = await page.evaluate(() => {
+    const p = window.__ml.nav.params, today = new Date();
+    const month = new Date(2000, p.m, 1).toLocaleString('en-US', { month: 'long' });
+    return { date: `${month} ${p.d}, ${p.y}: is your birthday?`, happy: p.m === today.getMonth() && p.d === today.getDate() };
+  });
+  const text = (await part('age-confirm-card'))?.text.join(' ') ?? '';
+  ok(text.includes(expected.date), 'birthday confirmation renders full month, day and year');
+  ok(text.includes('Happy Birthday!') === expected.happy, 'Happy Birthday appears if and only if month/day is today');
+}
+async function birthdayYear(target) {
+  const diff = target - Number((await part('year'))?.text[0]);
+  ok(Number.isFinite(diff), 'year control renders a numeric year');
+  if (!Number.isFinite(diff)) return;
+  for (let i = 0; i < Math.floor(Math.abs(diff) / 10); i++) await step(diff > 0 ? 'year-inc' : 'year-dec', 'age');
+  for (let i = 0; i < Math.abs(diff) % 10; i++) await step(diff > 0 ? 'year-next' : 'year-prev', 'age');
+}
+async function birthdayToday() {
+  const today = await page.evaluate(() => { const d = new Date(); return { m: d.getMonth(), d: d.getDate() }; });
+  if (today.m === 1 && today.d === 29) {
+    for (let i = 0; i < 8 && !await page.evaluate(() => new Date(window.__ml.nav.params.y, 2, 0).getDate() === 29); i++) await step('year-next', 'age');
+  }
+  let current = await page.evaluate(() => ({ ...window.__ml.nav.params }));
+  for (let i = 0, steps = (today.m - current.m + 12) % 12; i < steps; i++) await step('month-next', 'age');
+  current = await page.evaluate(() => ({ ...window.__ml.nav.params }));
+  const days = await page.evaluate(() => { const p = window.__ml.nav.params; return new Date(p.y, p.m + 1, 0).getDate(); });
+  for (let i = 0, steps = (today.d - current.d + days) % days; i < steps; i++) await step('day-next', 'age');
+  ok(Number((await part('day'))?.text[0]) === today.d, 'day selector displays today for birthday greeting test');
 }
 
 console.log('Setup');
@@ -168,15 +228,14 @@ await returningSignin('code', 'setup');
 await step('setup-switch', 'signin');
 await step('signin-account-path', 'signin');
 ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted path offers sign up');
-await step('signin-flat', 'age');
+await step('signin-flat', 'handle');
+await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'handle');
-await step('suggest-0', 'handle');
-await step('handle-save', 'setup');
-ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes birthday/handle but still requires setup');
+await step('age-confirm', 'setup');
+ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes Handle→Avatar→Birthday but still requires setup');
 await step('setup-switch', 'signin');
 await step('signin-account-path', 'signin');
-await step('signin-flat', 'age');
+await step('signin-flat', 'handle');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest setup');
 await step('setup-webcam', 'setup-webcam');
@@ -205,11 +264,30 @@ await guestSignin();
 await returningSignin('hosted', 'account');
 await step('back', 'home');
 await signout();
-await click('foryou-popular'); await settle();
-ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'crowned For You shows "Part of AeroBeat Premium"');
+const lockedSearch = await page.evaluate(() => {
+  const it = [...window.__ml.kit.items].find((i) => i.key === 'search' && i.alive && !i.removing);
+  const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+  return r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+});
+ok(Boolean(lockedSearch), 'locked Search has a real projected target');
+if (lockedSearch) {
+  await page.mouse.move(lockedSearch.x, lockedSearch.y);
+  await page.waitForTimeout(150);
+  ok(await part('premium-tip') === null, 'hover without a click or completed hold does not open Premium');
+  await page.mouse.move(-10, -10);
+}
+await click('search'); await settle();
+ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive)), 'clicking crowned Search shows "Part of AeroBeat Premium"');
 await click('premium-close'); await settle();
 ok(await page.evaluate(() => ![...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'Premium tip closes');
-await click('foryou-popular'); await page.waitForTimeout(6000);
+if (lockedSearch) {
+  await page.mouse.move(lockedSearch.x, lockedSearch.y);
+  await page.waitForTimeout(1000);
+  await page.mouse.move(-10, -10); await settle();
+  ok(Boolean(await part('premium-tip')), 'a completed simulated wrist hold opens Premium');
+  await click('premium-close'); await settle();
+}
+await click('search'); await page.waitForTimeout(6000);
 ok(await page.evaluate(() => [...window.__ml.kit.items].some((i) => i.key === 'premium-tip' && i.alive && !i.removing)), 'a tapped tip stays open');
 await step('premium-upgrade', 'upgrade');
 await step('upgrade-signin', 'signin');
@@ -217,11 +295,16 @@ await returningSignin('code', 'upgrade');
 await step('back', 'home');
 await signout();
 await step('daily', 'playlist');
+await checkThemeColour();
 const plBuilds = await page.evaluate(() => window.__screenLog.length);
 await step('mode-boxing', 'playlist');
 ok(await page.evaluate(() => window.__ml.state.prefs.mode === 'boxing'), 'Boxing remembered per athlete');
 ok(await page.evaluate((n) => window.__screenLog.length === n, plBuilds), 'Flow/Boxing redraws only its panel');
 await step('options', 'options');
+ok((await part('opt-difficulty'))?.locked === true && (await part('opt-difficulty'))?.text.includes('Automatic'), 'guest difficulty defaults to Automatic; fixed levels are Premium-locked');
+await click('opt-difficulty'); await settle();
+ok(Boolean(await part('premium-tip')) && await page.evaluate(() => window.__ml.state.prefs.options.difficulty === 'auto'), 'locked fixed difficulty opens Premium without changing Automatic');
+await click('premium-close'); await settle();
 await step('opt-seated', 'options');
 await step('opt-done', 'playlist');
 await step('back', 'home');
@@ -245,7 +328,12 @@ await step('jump-3', 'confirm');
 await step('confirm-yes', 'pause');
 await step('pause-resume', 'play');
 await page.evaluate(() => { window.__mlFast = 400; });
-await page.waitForFunction(() => window.__screen === 'between', null, { timeout: 15000 }).catch(() => {});
+await page.waitForFunction(() => {
+  // Stop acceleration in the browser as soon as the song ends; it otherwise also consumes
+  // the ten-second interstitial before a slow remote round trip can restore normal time.
+  if (window.__ml.nav.current === 'between') window.__mlFast = 1;
+  return window.__screen === 'between';
+}, null, { timeout: 15000 }).catch(() => {});
 await page.evaluate(() => { window.__mlFast = 1; });
 ok(await screen() === 'between', 'a song ending shows the between-songs screen');
 await settle(); await checkText();
@@ -270,6 +358,21 @@ for (const [name, delta] of [['year-dec', -10], ['year-prev', -11], ['year-next'
 const years = await Promise.all(['year-dec', 'year-prev', 'year', 'year-next', 'year-inc'].map((name) => page.evaluate((n) =>
   [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing)?.x, name)));
 ok(years.every((x, i) => Number.isFinite(x) && (!i || x > years[i - 1])), 'birthday year controls run prev10 / prev / year / next / next10');
+await birthdayYear(2000);
+const birthMonth = await page.evaluate(() => window.__ml.nav.params.m);
+for (let i = 0; i < birthMonth; i++) await step('month-prev', 'age');
+const birthDay = Number((await part('day'))?.text[0]);
+for (let i = 0; i < birthDay; i++) await step('day-prev', 'age');
+ok(Number((await part('day'))?.text[0]) === 31, 'January day selector wraps back to31');
+await step('month-next', 'age');
+ok(Number((await part('day'))?.text[0]) === 29, 'January31 clamps to February29 in leap year2000');
+await birthdayYear(1900);
+ok(Number((await part('day'))?.text[0]) === 28, 'year change clamps February29 to28 in non-leap century1900');
+await birthdayYear(2000);
+await step('day-next', 'age');
+ok(Number((await part('day'))?.text[0]) === 29, 'leap century2000 allows February29');
+await step('year-prev', 'age');
+ok(Number((await part('day'))?.text[0]) === 28, 'year change clamps February29 to28 in1999');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('age-change', 'age');
 ok(Boolean(await part('year') && await part('age-continue')) && await part('age-confirm') === null, 'Change returns to the birthday editor');
@@ -279,23 +382,34 @@ await guestSignin(); await codeApproved();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'birthday confirmation Back cancels account creation and resets guest');
-await guestSignin(); await codeApproved();
-await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'handle');
+await guestSignin(); await codeApproved(false);
 await step('back', 'home');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'handle Back resets account creation to guest');
+await guestSignin(); await codeApproved(false);
+await step('suggest-0', 'handle');
+await step('handle-save', 'avatar');
+await step('back', 'home');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'avatar Back resets account creation to guest');
 await guestSignin(); await codeApproved();
-await step('age-continue', 'age'); await step('age-confirm', 'handle');
-await step('suggest-1', 'handle');
-await step('key-x', 'handle');
-await step('handle-save', 'account');
-ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#')), 'new account saves handle and returns signed-in to its Account origin');
+await birthdayToday();
+await step('day-next', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-change', 'age');
+await step('day-prev', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
+await step('age-confirm', 'account');
+ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.state.birthday?.[k] === birthday[k]), selectedBirthday), 'Confirm saves the full selected month/day/year');
+ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#') && window.__ml.state.avatar === 'leaf'), 'new Handle→Avatar→Birthday signup returns signed-in to its Account origin');
 await step('back', 'home');
 await checkHome(true);
 ok((await part('account-chip'))?.interactive === true, 'signed-in account chip is the Account entry');
 await step('account-chip', 'account');
 ok(Boolean(await part('account-progress')), 'detailed progress lives in Account');
 await step('account-birthday', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-change', 'age');
+await step('day-next', 'age');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('back', 'account');
 ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'canceling an existing athlete birthday edit keeps the signed-in account');
@@ -395,7 +509,20 @@ ok(await page.evaluate(() => !document.getElementById('music-add') && window.__s
 ok(formOpen, 'Choose file / Paste link opened the form');
 await step('music-tab-playlists', 'library');
 await playlistPreview('music-pl-1', 'mine-2', 'playlists');
+const themeBefore = await page.evaluate(() => window.__ml.state.prefs.useTheme);
+await checkThemeColour();
+await step('theme-toggle', 'playlist');
+ok(await page.evaluate(() => window.__ml.state.prefs.useTheme) === !themeBefore, 'Premium Use Theme changes the actual On/Off preference');
+await checkThemeColour();
+await step('theme-toggle', 'playlist');
+ok(await page.evaluate(() => window.__ml.state.prefs.useTheme) === themeBefore, 'Use Theme returns to its prior preference');
+await checkThemeColour();
 await step('options', 'options');
+ok((await part('opt-difficulty'))?.locked === false && (await part('opt-difficulty'))?.text.includes('Automatic'), 'Premium difficulty also starts Automatic');
+await step('opt-difficulty', 'options');
+ok((await part('opt-difficulty'))?.text.includes('Level 1'), 'Premium can select a fixed difficulty level');
+for (let i = 0; i < 5; i++) await step('opt-difficulty', 'options');
+ok((await part('opt-difficulty'))?.text.includes('Automatic'), 'fixed difficulty levels cycle back to Automatic');
 await step('opt-done', 'playlist');
 ok(await page.evaluate(() => window.__ml.nav.params.id === 'mine-2' && window.__ml.nav.params.from === 'library'
   && window.__ml.nav.params.fromParams?.pl === 'mine-2'), 'Options round trip preserves own playlist and My Music return destination');

@@ -165,7 +165,8 @@ function account({ kit, nav }) {
   const paid = isPaid();
   return [heading(kit, 800, 110, 'Account'),
     kit.add({ kind: 'panel', x: 800, y: 250, w: 760, h: 120, depth: 1.8, name: 'account-card', draw: (g, W) => {
-      g.beginPath(); g.arc(70, 60, 38, 0, 7); g.fillStyle = C.lagoon; g.fill(); T(g, state.handle[0].toUpperCase(), 70, 74, { size: 38, align: 'center', color: '#fff', max: 60 });
+      if (state.avatar) avatarArt(g, state.avatar, 70, 60);
+      else { g.beginPath(); g.arc(70, 60, 38, 0, 7); g.fillStyle = C.lagoon; g.fill(); T(g, state.handle[0].toUpperCase(), 70, 74, { size: 38, align: 'center', color: '#fff', max: 60 }); }
       const sw = T(g, `Athlete score ${state.age === 'teen' ? 'from 18' : state.score}`, W - 30, 52, { size: 20, align: 'right', max: 220 });
       T(g, state.handle, 130, 52, { size: 28, max: W - 190 - sw });
       T(g, `${paid ? 'Premium' : 'Free'} · friend code K7QM-2P${state.age === 'teen' ? ' · teen account' : ''}`, 130, 84, { size: 18, weight: 400, max: W - 160 }); } }),
@@ -288,18 +289,21 @@ function signinDone({ nav, params }) {
   state.chrome.rebuild();
   setTimeout(() => {
     if (nav.current !== 'signin-done' || nav.params !== params) return;
-    if (params.newAccount === true) nav.go('age', { from: params.from, fromParams: params.fromParams });
+    if (params.newAccount === true) nav.go('handle', { from: params.from, fromParams: params.fromParams });
     else { const [id, p] = signinReturn(params); nav.go(id, p); }
   }, 30);
   return [];
 }
 const signinReturn = (params) => !state.input || !state.calibrated ? ['setup', {}] : [params.from ?? 'home', params.fromParams ?? {}];
-// Birth month and year remain editable from Account. Steppers redraw only their value panel.
+// Birthday remains editable from Account. Gregorian day limits include century leap-year rules.
+const daysInMonth = (m, y) => m === 1 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [3, 5, 8, 10].includes(m) ? 30 : 31;
+const clampDay = (p) => { p.d = Math.max(1, Math.min(p.d, daysInMonth(p.m, p.y))); };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const signinBack = () => [state.input && state.calibrated ? 'home' : 'setup', {}];
 const creationBack = () => { state.account = 'guest'; state.chrome.rebuild(); return signinBack(); };
 function age({ kit, nav, params }) {
   params.m ??= state.birthday?.m ?? 4; params.y ??= state.birthday?.y ?? 1994;
+  params.d ??= state.birthday?.d ?? 1; clampDay(params);
   if (params.result === 'under13') {
     return [heading(kit, 800, 260, 'AeroBeat accounts are for 13 and over', 'You can keep playing as a guest.'),
       kit.add({ kind: 'pill', x: 800, y: 460, w: 380, h: 70, accent: true, label: 'Keep playing as a guest', name: 'age-guest', onSelect: () => { const [id, p] = creationBack(); nav.go(id, p); } }),
@@ -308,39 +312,51 @@ function age({ kit, nav, params }) {
   const parts = [];
   if (params.confirm) {
     parts.push(kit.add({ kind: 'panel', x: 800, y: 350, w: 760, h: 100, depth: 1.7, name: 'age-confirm-card',
-      draw: (g, W) => T(g, `${MONTHS[params.m]} ${params.y}: is your birthday?`, W / 2, 60, { size: 28, align: 'center', max: W - 40 }) }));
+      draw: (g, W) => {
+        const today = new Date(), birthdayToday = params.m === today.getMonth() && params.d === today.getDate();
+        T(g, `${MONTHS[params.m]} ${params.d}, ${params.y}: is your birthday?${birthdayToday ? ' Happy Birthday!' : ''}`, W / 2, 60, { size: 28, align: 'center', max: W - 40 });
+      } }));
     parts.push(kit.add({ kind: 'pill', x: 680, y: 500, w: 220, h: 62, label: 'Change', name: 'age-change', onSelect: () => nav.go('age', { ...params, confirm: false }) }));
     parts.push(kit.add({ kind: 'pill', x: 920, y: 500, w: 220, h: 62, accent: true, label: 'Confirm', name: 'age-confirm', onSelect: () => {
       const today = new Date();
-      const years = today.getFullYear() - params.y - (params.m > today.getMonth() ? 1 : 0);
+      const beforeBirthday = params.m > today.getMonth() || (params.m === today.getMonth() && params.d > today.getDate());
+      const years = today.getFullYear() - params.y - (beforeBirthday ? 1 : 0);
       if (years < 13) nav.go('age', { result: 'under13' });
-      else { state.birthday = { m: params.m, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild(); nav.go(params.edit ? 'account' : 'handle', params.edit ? {} : { from: params.from, fromParams: params.fromParams }); }
+      else {
+        state.birthday = { m: params.m, d: params.d, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
+        const [id, p] = params.edit ? ['account', {}] : signinReturn(params); nav.go(id, p);
+      }
     } }));
   } else {
     parts.push(heading(kit, 800, 120, 'What is your birthday?'));
     const month = kit.add({ kind: 'panel', x: 800, y: 300, w: 260, h: 90, depth: 1.8, name: 'month', draw: (g, W, H) => T(g, MONTHS[params.m], W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
     const year = kit.add({ kind: 'panel', x: 800, y: 420, w: 160, h: 90, depth: 1.8, name: 'year', draw: (g, W, H) => T(g, String(params.y), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
-    const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); };
-    const setY = (d) => () => { params.y += d; year.redraw(); };
+    const day = kit.add({ kind: 'panel', x: 800, y: 540, w: 160, h: 90, depth: 1.8, name: 'day', draw: (g, W, H) => T(g, String(params.d), W / 2, H / 2 + 12, { size: 34, align: 'center', max: W - 24 }) });
+    const adjustDay = () => { const before = params.d; clampDay(params); if (before !== params.d) day.redraw(); };
+    const setM = (d) => () => { params.m = (params.m + d + 12) % 12; month.redraw(); adjustDay(); };
+    const setY = (d) => () => { params.y += d; year.redraw(); adjustDay(); };
+    const setD = (d) => () => { params.d = (params.d - 1 + d + daysInMonth(params.m, params.y)) % daysInMonth(params.m, params.y) + 1; day.redraw(); };
     parts.push(kit.add({ kind: 'pill', x: 600, y: 300, w: 80, h: 80, icon: 'back', name: 'month-prev', onSelect: setM(-1) }), month,
       kit.add({ kind: 'pill', x: 1000, y: 300, w: 80, h: 80, icon: 'next', name: 'month-next', onSelect: setM(1) }),
       kit.add({ kind: 'pill', x: 480, y: 420, w: 120, h: 60, label: '-10 y', size: 18, name: 'year-dec', onSelect: setY(-10) }),
       kit.add({ kind: 'pill', x: 660, y: 420, w: 80, h: 80, icon: 'back', name: 'year-prev', onSelect: setY(-1) }), year,
       kit.add({ kind: 'pill', x: 940, y: 420, w: 80, h: 80, icon: 'next', name: 'year-next', onSelect: setY(1) }),
       kit.add({ kind: 'pill', x: 1120, y: 420, w: 120, h: 60, label: '+10 y', size: 18, name: 'year-inc', onSelect: setY(10) }),
-      kit.add({ kind: 'pill', x: 800, y: 570, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
+      kit.add({ kind: 'pill', x: 660, y: 540, w: 80, h: 80, icon: 'back', name: 'day-prev', onSelect: setD(-1) }), day,
+      kit.add({ kind: 'pill', x: 940, y: 540, w: 80, h: 80, icon: 'next', name: 'day-next', onSelect: setD(1) }),
+      kit.add({ kind: 'pill', x: 800, y: 690, w: 300, h: 70, accent: true, label: 'Continue', name: 'age-continue', onSelect: () => nav.go('age', { ...params, confirm: true }) }));
   }
   parts.push(backDome(kit, nav, params.edit ? 'Account' : 'Keep playing as a guest'));
   return parts;
 }
-// First sign-in, step 2: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
+// New account, step 1: handle. Suggestions in every mode. Flat/webcam: the world-space keyboard and
 // Speak (dictation). VR: the Quest system keyboard and Speak. Typing redraws only the field.
 // Fixed mock suggestions, not availability checks. The bad/rude substring refusal below is a
 // demonstration only, not production moderation; Speak and Quest typing also use canned values.
 const SUGGEST = ['tidal_fox', 'glass_kite', 'sunny_wave', 'blue_otter_7'];
 const REFUSED = "That handle isn't allowed; please choose another";
 function handle({ kit, nav, params, menu }) {
-  const vr = menu.xr.active || params.vr, teen = state.age === 'teen';
+  const vr = menu.xr.active || params.vr;
   params.name ??= '';
   const valid = () => /^[A-Za-z0-9_]{3,16}$/.test(params.name);
   const parts = [heading(kit, 800, 100, 'Pick a handle', 'Friends see you as name#4821. 3–16 letters, digits or _.')];
@@ -348,14 +364,14 @@ function handle({ kit, nav, params, menu }) {
     const tw = T(g, '#4821', W - 28, H / 2 + 10, { size: 26, weight: 400, align: 'right', color: SOFT, max: 90 });
     T(g, params.name || 'Type, speak or pick one', 28, H / 2 + 10, { size: 30, weight: params.name ? 700 : 400, color: params.name ? C.ink : SOFT, max: W - 70 - tw });
   } });
-  // one status line under the field: a refused name, what dictation heard, or the teen note
-  const statusText = () => params.err ?? (params.heard ? `Heard: “${params.heard}”` : teen ? 'Teen accounts: handle search and athlete score start at 18.' : '');
+  // Birthday is collected later, so do not infer a new athlete's age from the previous account.
+  const statusText = () => params.err ?? (params.heard ? `Heard: “${params.heard}”` : '');
   const status = kit.add({ kind: 'panel', x: 800, y: 282, w: 760, h: 44, depth: 1.75, name: 'handle-status', draw: (g, W, H) =>
     T(g, statusText(), W / 2, H / 2 + 6, { size: 17, weight: params.err ? 700 : 400, align: 'center', color: params.err ? '#B3261E' : C.ink, max: W - 40 }) });
   status.hidden = !statusText();
   const save = kit.add({ kind: 'pill', x: 800, y: 710, w: 300, h: 66, accent: valid(), disabled: !valid(), label: 'Save handle', name: 'handle-save', onSelect: () => {
     if (/bad|rude/i.test(params.name)) setName(params.name, { err: REFUSED });
-    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); const [id, p] = signinReturn(params); nav.go(id, p); }
+    else { state.handle = params.name + '#4821'; state.chrome.rebuild(); nav.go('avatar', { from: params.from, fromParams: params.fromParams }); }
   } });
   function setName(name, { err = null, heard = null } = {}) {
     params.name = name.slice(0, 16); params.err = err; params.heard = heard;
@@ -378,6 +394,58 @@ function handle({ kit, nav, params, menu }) {
   parts.push(save);
   parts.push(mockPill(kit, 1250, 860, 'refused name', () => setName('rude_word', { err: REFUSED })));
   parts.push(backDome(kit, nav, 'Keep playing as a guest'));
+  return parts;
+}
+
+// New account, step 2: premade placeholder art only. No photo, upload, or generated-image path.
+const AVATARS = [
+  ['pets', 'Pets', [['cat', 'Aqua cat'], ['dog', 'Lagoon pup']]],
+  ['icons', 'Icons', [['bolt', 'Energy bolt'], ['star', 'Sun star']]],
+  ['shapes', 'Shapes', [['orb', 'Glass orb'], ['diamond', 'Aqua gem']]],
+  ['nature', 'Nature', [['leaf', 'Fresh leaf'], ['flower', 'Sun bloom']]],
+];
+function avatarArt(g, id, x, y) {
+  g.save(); g.translate(x, y); g.fillStyle = C.lagoon; g.strokeStyle = C.ink; g.lineWidth = 3;
+  const polygon = (points) => { g.beginPath(); points.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); g.stroke(); };
+  if (id === 'cat' || id === 'dog') {
+    g.beginPath(); g.arc(0, 4, 27, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (id === 'cat') { polygon([[-24, -8], [-24, -33], [-5, -21]]); polygon([[24, -8], [24, -33], [5, -21]]); }
+    else { g.beginPath(); g.ellipse(-29, 2, 10, 23, 0.3, 0, 7); g.ellipse(29, 2, 10, 23, -0.3, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = C.ink; for (const dx of [-10, 10]) { g.beginPath(); g.arc(dx, 0, 3, 0, 7); g.fill(); }
+    g.beginPath(); g.arc(0, 13, 4, 0, 7); g.fill();
+  } else if (id === 'bolt') polygon([[5, -34], [-22, 6], [-2, 6], [-8, 34], [24, -9], [3, -9]]);
+  else if (id === 'star') polygon(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 15 : 34; return [Math.cos(a) * r, Math.sin(a) * r]; }));
+  else if (id === 'diamond') polygon([[0, -34], [32, 0], [0, 34], [-32, 0]]);
+  else if (id === 'leaf') { g.beginPath(); g.ellipse(0, 0, 19, 34, 0.6, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-18, 29); g.lineTo(17, -26); g.stroke(); }
+  else if (id === 'flower') {
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.arc(Math.cos(a) * 22, Math.sin(a) * 22, 12, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = C.sun; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); g.stroke();
+  } else { g.beginPath(); g.arc(0, 0, 32, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-10, -11, 9, 0, 7); g.fill(); }
+  g.restore();
+}
+/** Shared placeholder avatar painter. Geometry fits radius r; unknown/unset ids use the orb. */
+export function drawMockAvatar(g, cx, cy, r, avatar = state.avatar) {
+  g.save(); g.translate(cx, cy); g.scale(r / 40, r / 40);
+  avatarArt(g, avatar, 0, 0);
+  g.restore();
+}
+function avatar({ kit, nav, params }) {
+  params.avatar ??= 'cat';
+  const parts = [heading(kit, 800, 110, 'Pick an avatar', 'Placeholder art mock · premade AeroBeat avatars only · no photos or uploads')];
+  const choices = new Map();
+  AVATARS.forEach(([category, label, options], col) => {
+    const x = 380 + col * 280;
+    parts.push(note(kit, x, 230, 230, label, { name: 'avatar-category-' + category, weight: 700 }));
+    options.forEach(([id, label], i) => {
+      const it = kit.add({ kind: 'panel', x, y: 370 + i * 190, w: 230, h: 160, depth: 1.8, name: 'avatar-' + id, accent: params.avatar === id,
+        draw: (g, W) => { avatarArt(g, id, W / 2, 62); T(g, label, W / 2, 133, { size: 20, align: 'center', max: W - 36 }); },
+        onSelect: () => { const previous = params.avatar; params.avatar = id; choices.get(previous)?.set({ accent: false }); it.set({ accent: true }); } });
+      choices.set(id, it); parts.push(it);
+    });
+  });
+  parts.push(kit.add({ kind: 'pill', x: 800, y: 730, w: 300, h: 70, accent: true, label: 'Continue', name: 'avatar-continue', onSelect: () => {
+    state.avatar = params.avatar; state.chrome.rebuild(); nav.go('age', { from: params.from, fromParams: params.fromParams });
+  } }), backDome(kit, nav, 'Keep playing as a guest'));
   return parts;
 }
 
@@ -565,6 +633,7 @@ export const accountScreens = {
   'leave-vr': { build: leaveVr, strip: false, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
   age: { build: age, strip: false, back: (p) => p.edit ? ['account', {}] : creationBack() },
   handle: { build: handle, strip: false, back: creationBack, onXr: ({ nav }) => nav.refresh() },
+  avatar: { build: avatar, strip: false, back: creationBack },
   upgrade: { build: upgrade, back: to('home') },
   'upgrade-done': { build: upgradeDone, back: to('home') },
   manage: { build: manage, back: to('account') },
