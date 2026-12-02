@@ -3,8 +3,7 @@
 // The panel glass and the icon buttons are the theme's own parts (aerobeat-theme-frutiger-aero 0.4.0):
 //   - the glass is the theme's FS_PANEL (src/shaders.js), the same frosted panel as its menu targets;
 //   - the buttons are aeroIconButton from @aerobeat/theme-frutiger-aero/parts (tile, lens, glyph, label).
-// The theme's ICON_KINDS has no glyph yet for pause, calibrate, volume, fullscreen, recenter, exitVr,
-// next or replay: those buttons show the real tile with an empty lens until the theme adds them.
+// Every HUD glyph comes from the theme's ICON_KINDS (the eight HUD glyphs landed in theme 395ac56).
 export { default } from '../../../../aerobeat-theme-frutiger-aero/src/index.js';
 import { aeroIconButton } from '@aerobeat/theme-frutiger-aero/parts';
 import { makeShaders } from '../../../../aerobeat-theme-frutiger-aero/src/shaders.js';
@@ -57,11 +56,11 @@ export function step(g, cx, cy, r, on, fresh) {
   if (on) { const pg = g.createRadialGradient(cx - 2, cy - 3, 1, cx, cy, r); pg.addColorStop(0, '#FFF2B0'); pg.addColorStop(1, '#FFC21A'); g.fillStyle = pg; g.fill(); }
   else { g.fillStyle = 'rgba(0,40,120,0.28)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke(); }
 }
-/** HUD button -> theme icon kind. Resume is the theme's Play glyph; kinds the theme lacks draw no glyph. */
-const KIND = { resume: 'play' };
+/** HUD button -> the theme's icon kind (ICON_KINDS). */
+const KIND = { resume: 'play', restart: 'replay', exitvr: 'exitVr', exitWorkout: 'back' };
 /** The theme's Aero icon button: tile top at y, label below it. */
 export function button(g, kind, cx, y, size, label, labelSize, accent) {
-  aeroIconButton(g, { kind: KIND[kind] ?? kind, x: cx, y, size, label, labelSize, accent });
+  return aeroIconButton(g, { kind: KIND[kind] ?? kind, x: cx, y, size, label, labelSize, accent });
 }
 
 // ---- the theme's frosted panel glass (FS_PANEL) --------------------------------------------------

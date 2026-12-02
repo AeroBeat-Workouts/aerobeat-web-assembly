@@ -57,6 +57,8 @@ async function sky(ctx) {
   return SKY;
 }
 export const ready = (ctx) => sky(ctx);
+/** HUD button -> the mock's aqua glyph (draw.js; frutiger-aqua has no icon set of its own). */
+const GLYPH = { restart: 'replay', exitWorkout: 'back' };
 /** Builds the panel: the white mat in a glass slab, glass bubble buttons with white discs. */
 export function buildPanel({ pc, ctx, root, L, canvas, buttons }) {
   const S = SKY, mats = [];
@@ -71,16 +73,15 @@ export function buildPanel({ pc, ctx, root, L, canvas, buttons }) {
   plate('hud-mat', canvas, L.W, L.H, L.W / 2, L.H / 2, 0, 150);
   const slab = ctx.entity('hud-slab', root);
   ctx.addRender(slab, roundedBox(ctx.mesh, L.W / 2 + 12, L.H / 2 + 12, HZ, 14).mesh, glass(0.05), 151);
-  const R = L.TILE * 0.52;
-  for (const { cx, kind } of buttons) {
-    const y = L.btnY + L.TILE / 2, z = HZ + R * 0.55, D = R * 1.72;
+  for (const { cx, cy: y, tile, kind: k, accent } of buttons) {
+    const R = tile * 0.52, kind = GLYPH[k] ?? k, z = HZ + R * 0.55, D = R * 1.72;
     plate('hud-btn-disc', makeCanvas(D, D, (g) => {
       const r = D / 2; g.beginPath(); g.arc(r, r, r - 1.5, 0, 7); g.fillStyle = CQ.cloud; g.fill();
       g.lineWidth = 1.6; g.strokeStyle = 'rgba(11,69,102,0.55)'; g.beginPath(); g.arc(r, r, r - 2, 0, 7); g.stroke();
       glyph(g, kind, r, r, D * 0.2, CQ.ink);
     }, 3), D, D, cx, y, z + R * 0.1, 152);
     const e = ctx.entity('hud-btn', root);
-    ctx.addRender(e, S.sphere, glass(0.07, { uProg: kind === 'resume' || kind === 'next' ? 1 : 0 }), 153);
+    ctx.addRender(e, S.sphere, glass(0.07, { uProg: accent ? 1 : 0 }), 153);
     e.setLocalScale(R, R, R); e.setLocalPosition(cx - L.W / 2, L.H / 2 - y, z);
   }
   return { setAlpha: (a) => { for (const m of mats) m.setParameter('uAlpha', a); } };

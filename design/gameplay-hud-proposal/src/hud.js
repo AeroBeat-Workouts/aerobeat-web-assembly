@@ -1,19 +1,29 @@
-// Gameplay HUD panel: layout proposal mock, revision 2 (Bead aerobeat-web-assembly-3r8t.4). NOT game code.
-// Applies Derrick's gameplay panel review (.plans/2026-12-01-athlete-score.md, "Gameplay panel review").
+// Gameplay HUD panel: layout proposal mock, revision 3 (Bead aerobeat-web-assembly-3r8t.4). NOT game code.
+// Revision 3 (Derrick, 2026-12-02, via the Coordinator; .plans/2026-12-01-athlete-score.md,
+// "Gameplay panel review, revision 3"):
+//   - flat (2D and webcam): never inside the gameplay area. A small card at the top right, outside the
+//     playfield: song score, combo multiplier, progress, the level (5 dots) and one Pause button;
+//   - phone portrait: the same card across the top; no bottom icon row;
+//   - Pause opens the full panel front and centre with every option (Resume, Restart song, Next song,
+//     Calibrate, Volume, Full screen, Exit workout; in VR Recenter and Exit VR instead of Full screen).
+//     The options work only while paused; small screens get a condensed paused panel, centred;
+//   - VR: the world panel stays at the lower left with one Pause button; paused, the panel comes to
+//     the front and centre.
+// The pause contents follow the menu-layouts mock's pause panel (design/menu-layouts, branch
+// menu-layouts, src/gameplay.js buildPaused). Every button here does something: Pause/Resume, Restart
+// song, Next song and Exit workout change the demo's state; Volume drives a real Web Audio gain (a
+// short tick at the new level); Full screen uses the Fullscreen API; Exit VR ends the WebXR session;
+// Calibrate and Recenter show a "Demo" note (the game's calibration and recentring are not wired here).
 //
 // The shared menu runtime runs the real theme (sky, place, surroundings), hidden as during gameplay
-// (menu.setHidden(true)). On top of it this page draws:
-//   - the playfield: AeroBeat's real gameplay GLBs (track, arrow, any-note, bomb, saber) pinned by
-//     aerobeat-web-renderer (gameplayAssets, release 0.0.13), placed by the renderer's own scene model
-//     (buildGameplaySceneModel) and tinted the way the renderer tints them (only `note_fill` takes the
-//     note colour; the theme sets only the left/right note colours and the playfield colour);
-//   - the gameplay panel, drawn per theme:
-//       frutiger-aero: the theme's frosted panel glass (FS_PANEL) and its Aero icon buttons
-//         (aeroIconButton from @aerobeat/theme-frutiger-aero/parts);
-//       frutiger-aqua: the theme's own clear glass slab around a white mat, glass bubbles as buttons.
+// (menu.setHidden(true)). On top of it this page draws the playfield (AeroBeat's real gameplay GLBs,
+// placed by the renderer's own scene model) and the panel, drawn per theme:
+//   frutiger-aero: the theme's frosted panel glass (FS_PANEL) and its Aero icon buttons
+//     (aeroIconButton from @aerobeat/theme-frutiger-aero/parts);
+//   frutiger-aqua: the theme's own clear glass slab around a white mat, glass bubbles as buttons.
 //
 // Query: ?theme=aero|aqua &mode=2d|vr|closeup &state=playing|paused|stepup|results
-//        &focus=auto|idle|on &layout=auto|full|compact &ui=0 (no demo bar, for screenshots)
+//        &focus=auto|idle|on &layout=auto|full|compact &set=vr (close-up of the VR panel) &ui=0
 import * as pc from 'playcanvas';
 import { createMenu, mountVrButton } from '../../../src/menu/index.js';
 import { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning } from '../../../../aerobeat-web-renderer/src/gameplay-scene-model.js';
@@ -26,6 +36,7 @@ const MODE = ['vr', 'closeup'].includes(q.get('mode')) ? q.get('mode') : '2d';
 let STATE = ['paused', 'stepup', 'results'].includes(q.get('state')) ? q.get('state') : 'playing';
 let FOCUS = ['idle', 'on'].includes(q.get('focus')) ? q.get('focus') : 'auto';
 const LAYOUT_Q = q.get('layout') ?? 'auto';
+const SET_Q = q.get('set') === 'vr' ? 'vr' : null;
 const DEG = Math.PI / 180;
 const BASE = new URL('./', document.baseURI);
 const meta = (n, d) => document.querySelector(`meta[name="${n}"]`)?.content ?? d;
@@ -39,23 +50,31 @@ const { FONT, C } = theme;
 // The athlete score is not shown during play; its change shows on the results card.
 // ---------------------------------------------------------------------------------------------
 const DATA = {
-  playlist: 'Morning Mix', current: 1, progress: 0.45, level: 3, levels: 5,
-  songScore: 12480, combo: 8, maxCombo: 24, levelReached: 4, athlete: { before: 47, after: 49 },
+  playlist: 'Morning Mix', current: 1, progress: 0.45, level: 3, levels: 5, volume: 7,
+  songScore: 12480, combo: 8, maxCombo: 24, levelReached: 4, athlete: { before: 47, after: 49 }, endedEarly: false,
   songs: [
     { title: 'Numb', artist: 'Linkin Park', dur: '3:07', cover: 'map-linkin-park-2.jpg' },
-    { title: 'Reach for the Stars', artist: 'Sonic Colors', dur: '3:38', at: '1:38', cover: 'map-sonic-18.jpg' },
+    { title: 'Reach for the Stars', artist: 'Sonic Colors', dur: '3:38', cover: 'map-sonic-18.jpg' },
     { title: 'Home Town', artist: 'Akari Kaida', dur: '2:51', cover: 'map-Mega Man-3.jpg' },
     { title: 'Castle of Glass', artist: 'Linkin Park', dur: '3:25', cover: 'map-linkin-park-12.jpg' },
   ],
 };
 const fmt = (n) => n.toLocaleString('en-US');
+const secs = (s) => { const [m, x] = s.split(':').map(Number); return m * 60 + x; };
+const clock = (t) => { t = Math.floor(t); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const song = () => DATA.songs[DATA.current];
+const atTime = () => `${clock(DATA.progress * secs(song().dur))} / ${song().dur}`;
+/** A "Demo" note on the paused panel after an action the mock does not really perform. */
+let NOTE = null;
+const LOG = [];
 
 // ---------------------------------------------------------------------------------------------
 // Menu runtime + theme (hidden, as during gameplay)
 // ---------------------------------------------------------------------------------------------
 const coversBase = new URL(meta('aerobeat-covers', 'content/covers/'), BASE);
+const canvasEl = document.getElementById('c');
 const menu = await createMenu({
-  pc, canvas: document.getElementById('c'), theme: theme.default, content: window.AEROBEAT_PROTOTYPE,
+  pc, canvas: canvasEl, theme: theme.default, content: window.AEROBEAT_PROTOTYPE,
   coverUrl: (path) => new URL(path.replace(/^covers\//, ''), coversBase).href,
 });
 mountVrButton(menu);
@@ -67,30 +86,30 @@ await theme.ready?.(ctx);
 const covers = await Promise.all(DATA.songs.map((s) => ctx.loadImage(new URL(s.cover, coversBase).href)));
 
 // ---------------------------------------------------------------------------------------------
-// Layouts (design px). full: 2D desktop and VR (VR is wider: five buttons). compact: phone portrait.
+// Layouts (design px).
+//   card          flat play (desktop, phone landscape: top right; phone portrait: across the top)
+//   full          VR play (lower left, one Pause button) and the results card
+//   pause         the paused panel, front and centre (desktop and VR)
+//   pauseCompact  the condensed paused panel, centred (small screens)
+//   compact       the results card on small screens
 // ---------------------------------------------------------------------------------------------
-const BUTTONS = { '2d': ['pause', 'calibrate', 'volume', 'fullscreen'], vr: ['pause', 'calibrate', 'volume', 'recenter', 'exitvr'], results: ['next', 'replay'] };
-const LABEL = { pause: 'Pause', resume: 'Resume', calibrate: 'Calibrate', volume: 'Volume', fullscreen: 'Full screen', recenter: 'Recenter', exitvr: 'Exit VR', next: 'Next song', replay: 'Replay' };
+const LABEL = { pause: 'Pause', resume: 'Resume', restart: 'Restart song', next: 'Next song', replay: 'Replay', calibrate: 'Calibrate',
+  fullscreen: 'Full screen', recenter: 'Recenter', exitvr: 'Exit VR', exitWorkout: 'Exit workout' };
+const PAUSE_OPTIONS = { '2d': ['resume', 'restart', 'next', 'calibrate', 'fullscreen', 'exitWorkout'], vr: ['resume', 'restart', 'next', 'calibrate', 'recenter', 'exitvr', 'exitWorkout'] };
 function layout(variant, set) {
-  if (variant === 'compact') {
-    const W = 374, P = 16, TILE = 50;
-    return { variant, set, W, P, H: 226, TILE, btnY: 126, labelY: 204, rows: null, active: { y: 8, h: 112 } };
-  }
-  const W = set === 'vr' ? 560 : 452, P = 26, TILE = 62;
-  return { variant, set, W, P, H: 506, TILE, btnY: 382, labelY: 476,
-    rows: [{ y: 78, h: 44 }, { y: 128, h: 138 }, { y: 272, h: 44 }, { y: 322, h: 44 }] };
-}
-/** Button centres: equal cells across the inner width, so every tile keeps the panel padding P. */
-function buttonCells(L, list) {
-  const cw = (L.W - 2 * L.P) / Math.max(list.length, 4);
-  const x0 = L.W / 2 - cw * list.length / 2;
-  return list.map((b, i) => ({ b, cx: x0 + cw * (i + 0.5), cw }));
+  if (variant === 'card') return { variant, set, W: 380, H: 160, P: 18 };
+  if (variant === 'full') return { variant, set, W: set === 'vr' ? 560 : 452, P: 26, H: 506, TILE: 62, btnY: 382 };
+  if (variant === 'pause') return { variant, set, W: 560, P: 26, H: 684, TILE: 56, gridY: 474, rowH: 110, volY: 376, noteY: 446 };
+  if (variant === 'pauseCompact') return { variant, set, W: 374, P: 16, H: 396, TILE: 46, gridY: 220, rowH: 86, volY: 140, noteY: 200 };
+  return { variant: 'compact', set, W: 374, P: 16, H: 226, TILE: 50, btnY: 126 };
 }
 
 // ---------------------------------------------------------------------------------------------
-// Canvas helpers and the icon set
+// Canvas helpers. Every label is measured as it is drawn (REC) for the text-overflow check:
+// a label that had to be cut, that leaves its panel or its button, or that overlaps another fails.
 // ---------------------------------------------------------------------------------------------
-function text(g, s, x, y, { size = 18, weight = 700, color = C.ink, align = 'left', max = 9999, shadow = theme.TEXT_SHADOW } = {}) {
+let REC = null;
+function text(g, s, x, y, { size = 18, weight = 700, color = C.ink, align = 'left', max = 9999, shadow = theme.TEXT_SHADOW, rec = true } = {}) {
   g.save();
   g.font = `${weight} ${size}px ${FONT}`;
   let t = s;
@@ -100,6 +119,17 @@ function text(g, s, x, y, { size = 18, weight = 700, color = C.ink, align = 'lef
   g.fillText(t, x, y);
   const w = g.measureText(t).width;
   g.restore();
+  const x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  if (rec && REC) REC.texts.push({ s, x0, x1: x0 + w, y0: y - size * 0.8, y1: y + size * 0.22, cut: t !== s });
+  return w;
+}
+/** The theme's chip (pill with text); `id` makes it a button. */
+function chip(g, s, x, y, o = {}) {
+  const size = o.size ?? 14, w = theme.chip(g, s, x, y, o), h = Math.round(size * 1.6), left = o.align === 'right' ? x - w : x;
+  if (REC) {
+    REC.texts.push({ s, x0: left, x1: left + w, y0: y, y1: y + h, cut: false });
+    if (o.id) REC.hits.push({ id: o.id, x0: left - 5, x1: left + w + 5, y0: y - 6, y1: y + h + 6, cx: left + w / 2, cy: y + h / 2 });
+  }
   return w;
 }
 function cover(g, img, x, y, s, r) {
@@ -108,33 +138,75 @@ function cover(g, img, x, y, s, r) {
   else { g.fillStyle = '#7FB6E8'; g.fillRect(x, y, s, s); }
   g.restore();
 }
+/** One button: the theme's icon button (aero) or a label under a glass bubble (aqua, buildPanel). */
+function button(g, kind, cx, top, tile, cw, ls, accent = false) {
+  const label = LABEL[kind];
+  let base;
+  if (theme.button) base = theme.button(g, kind, cx, top, tile, label, ls, accent).label.y;
+  else {
+    // aqua: a 3D glass bubble (radius 0.52 tile, drawn by buildPanel, in front of the mat) with the label under it; the bubble
+    // (with its perspective bulge) is recorded too, so a label that runs into it fails the check
+    // visible extent: the sphere, its glass rim and the parallax of a bubble standing in front of the mat
+    const R = tile * 0.7; REC.texts.push({ s: `(${kind} bubble)`, x0: cx - R, x1: cx + R, y0: top + tile / 2 - R, y1: top + tile / 2 + R, cut: false });
+    base = top + tile * 1.34 + ls; text(g, label, cx, base, { size: ls, weight: 700, align: 'center', rec: false });
+  }
+  g.save(); g.font = `700 ${ls}px ${FONT}`; const w = g.measureText(label).width; g.restore();
+  REC.texts.push({ s: label, x0: cx - w / 2, x1: cx + w / 2, y0: base - ls * 0.8, y1: base + ls * 0.22, cut: false, cell: [cx - cw / 2, cx + cw / 2] });
+  REC.hits.push({ id: kind, kind, accent, button: true, cx, cy: top + tile / 2, tile, x0: cx - cw / 2 + 2, x1: cx + cw / 2 - 2, y0: top - 6, y1: base + 6 });
+}
+/** Buttons in rows of up to four equal cells inside the panel padding, each row centred. */
+function grid(g, L, list, ls) {
+  const cols = 4, cw = (L.W - 2 * L.P) / cols;
+  list.forEach((kind, i) => {
+    const row = Math.floor(i / cols), n = Math.min(cols, list.length - row * cols), col = i - row * cols;
+    button(g, kind, L.W / 2 - n * cw / 2 + cw * (col + 0.5), L.gridY + row * L.rowH, L.TILE, cw, ls, kind === 'resume');
+  });
+}
+function buttonRow(g, L, list, ls) {
+  const cw = (L.W - 2 * L.P) / Math.max(list.length, 4), x0 = L.W / 2 - cw * list.length / 2;
+  list.forEach((kind, i) => button(g, kind, x0 + cw * (i + 0.5), L.btnY, L.TILE, cw, ls, kind === 'next'));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Panel content: one painter for both themes. The theme supplies colours, the frost patch (aero:
 // a denser frost behind text) or mat (aqua: the theme's white mat), chips, level steps and buttons.
 // ---------------------------------------------------------------------------------------------
-const kindOf = (b, state) => (b === 'pause' && state === 'paused' ? 'resume' : b);
-function scoreCombo(g, L, right, base, size) {
-  // top right: the song's score and the combo multiplier
-  const cw = theme.chip(g, `x${DATA.combo}`, right, base - size * 0.92, { size: size * 0.6, align: 'right' });
+function scoreCombo(g, right, base, size) {
+  // the song's score and the combo multiplier
+  const cw = chip(g, `x${DATA.combo}`, right, base - size * 0.92, { size: size * 0.6, align: 'right' });
   text(g, fmt(DATA.songScore), right - cw - 10, base, { size, align: 'right' });
+}
+function header(g, L, state, base, size, title = DATA.playlist) {
+  const tw = text(g, title, L.P, base, { size, max: L.W * 0.45 });
+  if (state === 'paused') chip(g, 'Paused', L.P + tw + 10, base - size * 0.72, { size: Math.max(11, size * 0.52), gold: true });
+  scoreCombo(g, L.W - L.P, base, size);
 }
 function levelSteps(g, x0, cy, state, dx = 24, r = 8) {
   for (let k = 0; k < DATA.levels; k++) theme.step(g, x0 + k * dx, cy, r, k < DATA.level, state === 'stepup' && k === DATA.level - 1);
-  if (state === 'stepup') theme.chip(g, 'Level up', x0 + (DATA.levels - 1) * dx + 18, cy - 11, { size: 12, gold: true });
+  if (state === 'stepup') chip(g, 'Level up', x0 + (DATA.levels - 1) * dx + 18, cy - 11, { size: 12, gold: true });
 }
-function timeline(g, x, y, w, state) { theme.timeline(g, x, y, w, 10, DATA.progress, state !== 'paused'); }
+function timeline(g, x, y, w, state) { theme.timeline(g, x, y, w, 10, DATA.progress, state === 'playing' || state === 'stepup'); }
+function volumeRow(g, L, y, size, seg) {
+  const { W, P } = L;
+  theme.patch(g, P - 8, y + 2, W - 2 * P + 16, 44, 14);
+  let x = P + text(g, 'Volume', P, y + 29, { size }) + 16;
+  x += chip(g, '−', x, y + 11, { size: 15, id: 'vol-down' }) + 10;
+  for (let k = 0; k < 10; k++) { rr(g, x + k * (seg + 4), y + 14, seg, 18, 4); g.fillStyle = k < DATA.volume ? C.ink : 'rgba(110,130,150,0.32)'; g.fill(); }
+  x += 10 * (seg + 4) + 6;
+  chip(g, '+', x, y + 11, { size: 15, id: 'vol-up' });
+  text(g, `${DATA.volume * 10}%`, W - P, y + 29, { size, weight: 600, color: C.soft, align: 'right' });
+}
+function note(g, L, y, size) { if (NOTE) text(g, NOTE, L.W / 2, y, { size, weight: 700, color: C.accentInk, align: 'center', max: L.W - 2 * L.P }); }
 
-function paintFull(g, L, state) {
+/** The playlist rows of the full panel: 4 rows from y 78, the current song's row tall (timeline, level). */
+function rowsFull(g, L, state) {
   const { W, P } = L;
   const T = (s, x, y, o) => text(g, s, x, y, o);
-  if (state === 'results') return paintResultsFull(g, L);
-  theme.patch(g, P - 8, 12, W - 2 * P + 16, 54, 16);                         // header
-  const tw = T(DATA.playlist, P, 48, { size: 25 });
-  if (state === 'paused') theme.chip(g, 'Paused', P + tw + 10, 30, { size: 13, gold: true });
-  scoreCombo(g, L, W - P, 48, 25);
-  theme.patch(g, P - 8, L.rows[0].y - 2, W - 2 * P + 16, L.rows[3].y + L.rows[3].h - L.rows[0].y + 4, 16);   // list
-  DATA.songs.forEach((s, i) => {
-    const { y, h } = L.rows[i];
+  theme.patch(g, P - 8, 76, W - 2 * P + 16, 292, 16);
+  const first = Math.max(0, Math.min(DATA.current - 1, DATA.songs.length - 4));
+  let y = 78;
+  for (let i = first; i < first + 4; i++) {
+    const s = DATA.songs[i];
     if (i !== DATA.current) {
       const done = i < DATA.current;
       if (done) theme.tick(g, P + 12, y + 22); else T(String(i + 1), P + 12, y + 28, { size: 15, color: C.soft, align: 'center' });
@@ -142,25 +214,71 @@ function paintFull(g, L, state) {
       T(s.title, P + 74, y + 21, { size: 17, color: done ? C.soft : C.ink, max: W - 2 * P - 130 });
       T(s.artist, P + 74, y + 38, { size: 12.5, weight: 600, color: C.soft, max: W - 2 * P - 130 });
       T(s.dur, W - P - 4, y + 28, { size: 14, weight: 600, color: C.soft, align: 'right' });
-      return;
+      y += 50;
+    } else {
+      theme.activeRow(g, P - 6, y, W - 2 * P + 12, 138);
+      cover(g, covers[i], P + 8, y + 12, 56, 10);
+      T(s.title, P + 76, y + 36, { size: 21, max: W - 2 * P - 90 });
+      T(s.artist, P + 76, y + 58, { size: 14, weight: 600, color: C.soft, max: W - 2 * P - 90 });
+      timeline(g, P + 8, y + 80, W - 2 * P - 16, state);
+      T('Level', P + 8, y + 122, { size: 14, weight: 600, color: C.soft });
+      levelSteps(g, P + 66, y + 117, state);
+      T(atTime(), W - P - 8, y + 122, { size: 14, weight: 600, color: C.soft, align: 'right' });
+      y += 144;
     }
-    theme.activeRow(g, P - 6, y, W - 2 * P + 12, h);
-    cover(g, covers[i], P + 8, y + 12, 56, 10);
-    T(s.title, P + 76, y + 36, { size: 21, max: W - 2 * P - 90 });
-    T(s.artist, P + 76, y + 58, { size: 14, weight: 600, color: C.soft, max: W - 2 * P - 90 });
-    timeline(g, P + 8, y + 80, W - 2 * P - 16, state);
-    T('Level', P + 8, y + 122, { size: 14, weight: 600, color: C.soft });
-    levelSteps(g, P + 66, y + 117, state);
-    T(`${s.at} / ${s.dur}`, W - P - 8, y + 122, { size: 14, weight: 600, color: C.soft, align: 'right' });
-  });
-  buttonLabels(g, L, state);
+  }
+}
+
+/** Flat play: the card. Score, combo, progress, level and the one Pause button. */
+function paintCard(g, L, state) {
+  const { W, P, H } = L;
+  theme.patch(g, 8, 8, W - 16, H - 16, 18);
+  const sw = text(g, fmt(DATA.songScore), P, 52, { size: 32 });
+  chip(g, `x${DATA.combo}`, P + sw + 10, 29, { size: 15 });
+  button(g, 'pause', W - P - 40, 14, 56, 84, 13);
+  timeline(g, P, 106, W - 2 * P, state);
+  text(g, 'Level', P, 148, { size: 14, weight: 600, color: C.soft });
+  levelSteps(g, P + 56, 143, state, 22, 7);
+  text(g, atTime(), W - P, 148, { size: 14, weight: 600, color: C.soft, align: 'right' });
+}
+/** VR play: the playlist panel with one Pause button; also the results card. */
+function paintFull(g, L, state) {
+  if (state === 'results') return paintResultsFull(g, L);
+  theme.patch(g, L.P - 8, 12, L.W - 2 * L.P + 16, 54, 16);
+  header(g, L, state, 48, 25);
+  rowsFull(g, L, state);
+  buttonRow(g, L, ['pause'], 13.5);
+}
+/** Paused, front and centre: the playlist, volume and every option. */
+function paintPause(g, L) {
+  theme.patch(g, L.P - 8, 12, L.W - 2 * L.P + 16, 54, 16);
+  header(g, L, 'paused', 48, 25);
+  rowsFull(g, L, 'paused');
+  volumeRow(g, L, L.volY, 15, 14);
+  note(g, L, L.noteY, 13);
+  grid(g, L, PAUSE_OPTIONS[L.set], 13.5);
+}
+/** Paused on a small screen: the current song, volume and every option, condensed. */
+function paintPauseCompact(g, L) {
+  const { W, P } = L, s = song();
+  theme.patch(g, 8, 8, W - 16, 132, 14);
+  header(g, L, 'paused', 34, 18);
+  cover(g, covers[DATA.current], P, 46, 40, 8);
+  text(g, s.title, P + 50, 64, { size: 16, max: W - 2 * P - 50 });
+  text(g, s.artist, P + 50, 81, { size: 12.5, weight: 600, color: C.soft, max: W - 2 * P - 50 });
+  timeline(g, P, 96, W - 2 * P, 'paused');
+  text(g, 'Level', P, 130, { size: 13, weight: 600, color: C.soft });
+  levelSteps(g, P + 50, 125, 'paused', 21, 7);
+  text(g, atTime(), W - P, 130, { size: 13, weight: 600, color: C.soft, align: 'right' });
+  volumeRow(g, L, L.volY, 14, 11);
+  note(g, L, L.noteY, 12);
+  grid(g, L, PAUSE_OPTIONS[L.set], 12);
 }
 function paintResultsFull(g, L) {
-  const { W, P } = L, s = DATA.songs[DATA.current];
+  const { W, P } = L, s = song();
   const T = (t, x, y, o) => text(g, t, x, y, o);
   theme.patch(g, P - 8, 12, W - 2 * P + 16, 54, 16);
-  T('Song complete', P, 48, { size: 25 });
-  scoreCombo(g, L, W - P, 48, 25);
+  header(g, L, 'results', 48, 25, DATA.endedEarly ? 'Workout ended' : 'Song complete');
   theme.patch(g, P - 8, 78, W - 2 * P + 16, 288, 16);
   cover(g, covers[DATA.current], P + 4, 92, 64, 10);
   T(s.title, P + 82, 118, { size: 21, max: W - 2 * P - 90 });
@@ -173,42 +291,39 @@ function paintResultsFull(g, L) {
   theme.activeRow(g, P - 6, 270, W - 2 * P + 12, 88);
   T('Athlete score', P + 10, 302, { size: 16, weight: 600, color: C.soft });
   T(`${DATA.athlete.before}  →  ${DATA.athlete.after}`, P + 10, 342, { size: 32 });
-  theme.chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P - 12, 300, { size: 22, gold: true, align: 'right' });
-  buttonLabels(g, L, 'results');
+  chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P - 12, 300, { size: 22, gold: true, align: 'right' });
+  buttonRow(g, L, ['next', 'replay'], 13.5);
 }
-function paintCompact(g, L, state) {
-  const { W, P } = L, s = DATA.songs[DATA.current];
-  const T = (t, x, y, o) => text(g, t, x, y, o);
+function paintResultsCompact(g, L) {
+  const { W, P } = L;
   theme.patch(g, P - 8, 8, W - 2 * P + 16, 110, 14);
-  if (state === 'results') {
-    T('Song complete', P, 32, { size: 18 });
-    scoreCombo(g, L, W - P, 32, 18);
-    T('Athlete score', P, 70, { size: 14, weight: 600, color: C.soft });
-    T(`${DATA.athlete.before}  →  ${DATA.athlete.after}`, P, 102, { size: 26 });
-    theme.chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P, 78, { size: 18, gold: true, align: 'right' });
-  } else {
-    cover(g, covers[DATA.current], P, 14, 42, 8);
-    T(s.title, P + 52, 32, { size: 16, max: W - 2 * P - 160 });
-    T(state === 'paused' ? 'Paused' : s.artist, P + 52, 50, { size: 12.5, weight: 600, color: state === 'paused' ? C.accentInk : C.soft, max: 150 });
-    scoreCombo(g, L, W - P, 38, 18);
-    timeline(g, P, 70, W - 2 * P, state);
-    T('Level', P, 106, { size: 13, weight: 600, color: C.soft });
-    levelSteps(g, P + 50, 101, state, 21, 7);
-    T(`${s.at} / ${s.dur}`, W - P, 106, { size: 13, weight: 600, color: C.soft, align: 'right' });
-  }
-  buttonLabels(g, L, state);
+  header(g, L, 'results', 32, 18, DATA.endedEarly ? 'Workout ended' : 'Song complete');
+  text(g, 'Athlete score', P, 70, { size: 14, weight: 600, color: C.soft });
+  text(g, `${DATA.athlete.before}  →  ${DATA.athlete.after}`, P, 102, { size: 26 });
+  chip(g, `+${DATA.athlete.after - DATA.athlete.before}`, W - P, 78, { size: 18, gold: true, align: 'right' });
+  buttonRow(g, L, ['next', 'replay'], 12);
 }
-function buttonLabels(g, L, state) {
-  const list = state === 'results' ? BUTTONS.results : BUTTONS[L.set];
-  for (const { b, cx } of buttonCells(L, list)) {
-    const kind = kindOf(b, state);
-    const size = L.variant === 'compact' ? 12 : 13.5, accent = kind === 'resume' || kind === 'next';
-    if (theme.button) theme.button(g, kind, cx, L.btnY, L.TILE, LABEL[kind], size, accent);   // aero: the theme's icon button, label included
-    else text(g, LABEL[kind], cx, L.labelY, { size, weight: 700, align: 'center' });            // aqua: 3D bubble buttons, label in the mat
-  }
-}
+const PAINT = { card: paintCard, full: paintFull, pause: paintPause, pauseCompact: paintPauseCompact, compact: paintResultsCompact };
 function paint(L, state) {
-  return makeCanvas(L.W, L.H, (g) => { theme.mat?.(g, L); (L.variant === 'compact' ? paintCompact : paintFull)(g, L, state); });
+  const rec = { texts: [], hits: [], W: L.W, H: L.H };
+  REC = rec;
+  const canvas = makeCanvas(L.W, L.H, (g) => { theme.mat?.(g, L); PAINT[L.variant](g, L, state); });
+  REC = null;
+  return { canvas, rec };
+}
+/** The text-overflow check for one painted panel: [] when every label fits. */
+function overflowOf(rec) {
+  const bad = [], r = (v) => Math.round(v);
+  for (const t of rec.texts) {
+    if (t.cut) bad.push(`cut: "${t.s}"`);
+    if (t.x0 < 4 || t.x1 > rec.W - 4 || t.y0 < 2 || t.y1 > rec.H - 2) bad.push(`outside the panel: "${t.s}" (${r(t.x0)}..${r(t.x1)}, ${r(t.y0)}..${r(t.y1)} in ${rec.W}x${rec.H})`);
+    if (t.cell && (t.x0 < t.cell[0] + 2 || t.x1 > t.cell[1] - 2)) bad.push(`wider than its button: "${t.s}" (${r(t.x1 - t.x0)} px in a ${r(t.cell[1] - t.cell[0])} px cell)`);
+  }
+  for (let i = 0; i < rec.texts.length; i++) for (let j = i + 1; j < rec.texts.length; j++) {
+    const a = rec.texts[i], b = rec.texts[j];
+    if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) bad.push(`overlap: "${a.s}" / "${b.s}"`);
+  }
+  return bad;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -293,35 +408,44 @@ async function buildPlayfield() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Panels: one root per (layout, state); switching state only toggles roots
+// The panel: built for the current (variant, set, state); rebuilt when its content changes
 // ---------------------------------------------------------------------------------------------
-const roots = new Map();
 let current = null;
-function panelFor(variant, set, state) {
-  const key = `${variant}/${set}/${state}`;
-  if (!roots.has(key)) {
-    const L = layout(variant, set);
-    const root = ctx.entity('hud-' + key);
-    const handle = theme.buildPanel({ pc, ctx, root, L, canvas: paint(L, state), state, buttons: buttonCells(L, state === 'results' ? BUTTONS.results : BUTTONS[set]).map((c) => ({ ...c, kind: kindOf(c.b, state) })) });
-    for (const r of root.findComponents('render')) r.layers = [ensureLayers().hud.id];
-    roots.set(key, { root, L, handle, key });
-  }
-  return roots.get(key);
+function variantFor(state) {
+  const vrSet = menu.xr.active || SET_Q === 'vr';
+  const small = !vrSet && (LAYOUT_Q === 'compact' || (LAYOUT_Q === 'auto' && Math.min(innerWidth, innerHeight) < 600));
+  if (state === 'paused') return small ? 'pauseCompact' : 'pause';
+  if (state === 'results') return small ? 'compact' : 'full';
+  return vrSet ? 'full' : 'card';
 }
-function variantNow() {
-  if (menu.xr.active) return 'full';
-  if (LAYOUT_Q === 'full' || LAYOUT_Q === 'compact') return LAYOUT_Q;
-  return innerWidth / innerHeight < 0.8 ? 'compact' : 'full';
+function build(variant, set, state) {
+  const L = layout(variant, set);
+  const { canvas, rec } = paint(L, state);
+  const root = ctx.entity(`hud-${variant}-${set}-${state}`);
+  const handle = theme.buildPanel({ pc, ctx, root, L, canvas, state, buttons: rec.hits.filter((h) => h.button) });
+  for (const r of root.findComponents('render')) r.layers = [ensureLayers().hud.id];
+  return { root, L, handle, rec, key: `${variant}/${set}/${state}`, overflow: overflowOf(rec) };
+}
+function show() {
+  const set = menu.xr.active || SET_Q === 'vr' ? 'vr' : '2d';
+  const next = build(variantFor(STATE), set, STATE);
+  if (current) current.root.destroy();
+  current = next;
+  place(next);
+  window.__hudKey = next.key;
+  window.__hudOverflow = next.overflow;
+  if (next.overflow.length) console.warn('HUD text overflow', next.key, next.overflow);
 }
 function place(p) {
   const { root, L } = p;
   const cam = ctx.camera.camera;
   if (menu.xr.active) {
-    // VR: world-locked lower-left of the athlete, turned to face the head
-    const b = -55 * DEG, dist = 1.3, height = 0.95, px = 0.00115;
-    const rigPos = menu.rig.getPosition();
+    const rigPos = menu.rig.getPosition(), eye = new pc.Vec3(rigPos.x, 1.6, rigPos.z), px = 0.00115;
+    // playing: world-locked lower left of the athlete, turned to face the head;
+    // paused and results: front and centre, a little below the eyes
+    const [b, dist, height] = L.variant === 'full' && STATE !== 'results' ? [-55 * DEG, 1.3, 0.95] : [0, 1.05, 1.3];
     const pos = new pc.Vec3(rigPos.x + Math.sin(b) * dist, height, rigPos.z - Math.cos(b) * dist);
-    const eye = new pc.Vec3(rigPos.x, 1.6, rigPos.z), toEye = eye.clone().sub(pos).normalize();
+    const toEye = eye.clone().sub(pos).normalize();
     root.setPosition(pos); root.lookAt(pos.clone().sub(toEye));
     root.setLocalScale(px, px, px);
     return;
@@ -331,8 +455,10 @@ function place(p) {
   const pxW = 2 * d * Math.tan(cam.fov / 2 * DEG) / h;       // metres per CSS px at depth d
   let k, cx, cy;
   if (MODE === 'closeup') { k = Math.min((h - 60) / L.H, (w - 40) / L.W); cx = w / 2; cy = h / 2; }
-  else if (L.variant === 'compact') { k = w / (L.W + 16); cx = w / 2; cy = h - 8 * k - L.H * k / 2; }
-  else { k = h / 1080 * 0.86; cx = 28 * k + L.W * k / 2; cy = h - 24 * k - L.H * k / 2; }
+  else if (L.variant === 'card') {
+    if (w / h < 0.8) { k = w / (L.W + 16); cx = w / 2; cy = 8 * k + L.H * k / 2; }              // portrait: across the top
+    else { k = Math.min(1.2, Math.max(0.6, h / 1080)); const m = h < 600 ? 12 : 16; cx = w - m - L.W * k / 2; cy = m + L.H * k / 2; }   // top right (short screens: smaller, above the playfield)
+  } else { k = Math.min(1.1, (h - 32) / L.H, (w - 16) / L.W); cx = w / 2; cy = h / 2; }               // front and centre
   root.setPosition(cam.screenToWorld(cx, cy, d));
   root.setRotation(ctx.camera.getRotation());
   root.setLocalScale(pxW * k, pxW * k, pxW * k);
@@ -341,68 +467,113 @@ function place(p) {
   const measured = Math.abs(b.x - a.x), want = L.W * k;
   if (measured > 1) { const f = pxW * k * want / measured; root.setLocalScale(f, f, f); }
 }
-function show() {
-  const set = menu.xr.active ? 'vr' : '2d';
-  const next = panelFor(variantNow(), set, STATE);
-  for (const p of roots.values()) p.root.enabled = p === next;
-  current = next;
-  place(next);
-  window.__hudKey = next.key;
-}
 
 // ---------------------------------------------------------------------------------------------
-// Visibility: VR fades to ~15% unless gazed at (cone) or pointed at (controller ray);
-// 2D/webcam stays at ~45% unless the cursor (or a wrist marker) is over it.
+// Input: a click (flat) or a controller ray + trigger (VR) on a button. Rays meet the panel's
+// plane; the hit point in design px is matched against the buttons the painter recorded.
+// ---------------------------------------------------------------------------------------------
+const lp = new pc.Vec3();
+/** Where a ray (origin o, direction d) meets the panel, in design px from its top left, or null. */
+function rayDesign(p, o, d) {
+  const m = p.root.getWorldTransform(), c = p.root.getPosition(), n = p.root.forward;
+  const den = d.dot(n); if (Math.abs(den) < 1e-6) return null;
+  const t = c.clone().sub(o).dot(n) / den; if (t <= 0) return null;
+  const hit = o.clone().add(d.clone().mulScalar(t));
+  m.clone().invert().transformPoint(hit, lp);
+  const u = lp.x + p.L.W / 2, v = p.L.H / 2 - lp.y;
+  return u >= 0 && u <= p.L.W && v >= 0 && v <= p.L.H ? { u, v } : null;
+}
+function screenRay(sx, sy) {
+  const cam = ctx.camera.camera, o = ctx.camera.getPosition().clone();
+  return { o, d: cam.screenToWorld(sx, sy, 10).sub(o).normalize() };
+}
+const hitAt = (p, at) => (at ? p.rec.hits.find((h) => at.u >= h.x0 && at.u <= h.x1 && at.v >= h.y0 && at.v <= h.y1) : null);
+
+// Volume: a real Web Audio gain (created on the first press, a user gesture); a short tick plays at the new level.
+let audio = null;
+function setVolume(v) {
+  DATA.volume = Math.max(0, Math.min(10, v));
+  try {
+    if (!audio) { const ac = new AudioContext(); const gain = ac.createGain(); gain.connect(ac.destination); audio = { ac, gain }; }
+    audio.gain.gain.value = DATA.volume / 10;
+    const o = audio.ac.createOscillator(), env = audio.ac.createGain(), t = audio.ac.currentTime;
+    o.frequency.value = 880; env.gain.setValueAtTime(0.25, t); env.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(env); env.connect(audio.gain); o.start(t); o.stop(t + 0.1);
+  } catch { /* no Web Audio: the level still changes */ }
+  window.__hudVolume = { level: DATA.volume, gain: audio ? audio.gain.gain.value : null };
+}
+let exitArmed = false;
+function act(id) {
+  LOG.push(id);
+  const was = exitArmed; exitArmed = false;
+  const resumeAt = (progress) => { DATA.progress = progress; NOTE = null; setState('playing'); };
+  switch (id) {
+    case 'pause': NOTE = null; return setState('paused');
+    case 'resume': return resumeAt(DATA.progress);
+    case 'restart': case 'replay': return resumeAt(0);
+    case 'next': DATA.current = Math.min(DATA.songs.length - 1, DATA.current + 1); DATA.endedEarly = false; return resumeAt(0);
+    case 'calibrate': NOTE = 'Demo: calibration would open here (not wired)'; return show();
+    case 'recenter': NOTE = 'Demo: the view would recentre here (not wired)'; return show();
+    case 'vol-down': setVolume(DATA.volume - 1); NOTE = null; return show();
+    case 'vol-up': setVolume(DATA.volume + 1); NOTE = null; return show();
+    case 'fullscreen': {
+      const on = !document.fullscreenElement;
+      (on ? document.documentElement.requestFullscreen() : document.exitFullscreen())
+        .then(() => { NOTE = on ? 'Full screen on' : 'Full screen off'; })
+        .catch(() => { NOTE = 'Full screen is not available here'; })
+        .finally(() => show());
+      return;
+    }
+    case 'exitvr': return void menu.xr.exit().catch(() => {});
+    case 'exitWorkout':
+      if (!was) { exitArmed = true; NOTE = 'Press Exit workout again to end the workout'; return show(); }
+      DATA.endedEarly = true; NOTE = null; return setState('results');
+  }
+}
+addEventListener('pointerup', (e) => {
+  if (!current || menu.xr.active || e.target !== canvasEl) return;
+  const { o, d } = screenRay(e.clientX, e.clientY), h = hitAt(current, rayDesign(current, o, d));
+  if (h) act(h.id);
+});
+// VR: the trigger while a controller ray is on a button
+app.xr?.input?.on('select', (src) => {
+  if (!current) return;
+  const h = hitAt(current, rayDesign(current, src.getOrigin(), src.getDirection()));
+  if (h) act(h.id);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Visibility while playing: VR fades to ~15% unless gazed at (cone) or pointed at (controller ray);
+// flat stays at ~45% unless the cursor (or a wrist marker) is over it. Paused and results: full.
 // ---------------------------------------------------------------------------------------------
 const ALPHA_IDLE = { vr: 0.15, flat: 0.45 }, GAZE_CONE_DEG = 20;
 let pointer = null, alpha = 1, focused = false;
 addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerleave', () => { pointer = null; });
-const lp = new pc.Vec3(), wp = new pc.Vec3();
-function overPanel(p, sx, sy) {
-  const m = p.root.getWorldTransform(), { W, H } = p.L;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const [x, y] of [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]]) {
-    m.transformPoint(lp.set(x, y, 0), wp);
-    const s = ctx.camera.camera.worldToScreen(wp);
-    x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
-  }
-  return sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1;
-}
-function rayHits(p, o, d) {
-  const m = p.root.getWorldTransform(), c = p.root.getPosition(), n = p.root.forward;
-  const den = d.dot(n); if (Math.abs(den) < 1e-5) return false;
-  const t = c.clone().sub(o).dot(n) / den; if (t <= 0) return false;
-  const hit = o.clone().add(d.clone().mulScalar(t));
-  const inv = m.clone().invert(); inv.transformPoint(hit, lp);
-  return Math.abs(lp.x) <= p.L.W / 2 && Math.abs(lp.y) <= p.L.H / 2;
-}
 function focusNow(p) {
-  if (FOCUS !== 'auto') return FOCUS === 'on';
+  if (STATE === 'paused' || STATE === 'results' || FOCUS === 'on') return true;
+  if (FOCUS === 'idle') return false;
   if (menu.xr.active) {
     const camE = ctx.camera, f = camE.forward, to = p.root.getPosition().clone().sub(camE.getPosition()).normalize();
     if (Math.acos(Math.max(-1, Math.min(1, f.dot(to)))) / DEG < GAZE_CONE_DEG) return true;     // gaze cone
-    for (const s of app.xr.input.inputSources) if (s.targetRayMode === 'tracked-pointer' && rayHits(p, s.getOrigin(), s.getDirection())) return true;   // controller ray
+    for (const s of app.xr.input.inputSources) if (s.targetRayMode === 'tracked-pointer' && rayDesign(p, s.getOrigin(), s.getDirection())) return true;   // controller ray
     return false;
   }
-  return pointer ? overPanel(p, pointer.x, pointer.y) : false;
+  if (!pointer) return false;
+  const { o, d } = screenRay(pointer.x, pointer.y);
+  return !!rayDesign(p, o, d);
 }
 app.on('update', (dt) => {
   if (!current) return;
   focused = focusNow(current);
   const target = focused ? 1 : (menu.xr.active ? ALPHA_IDLE.vr : ALPHA_IDLE.flat);
-  alpha = FOCUS === 'auto' ? alpha + (target - alpha) * (1 - Math.exp(-dt / 0.12)) : target;
+  alpha = FOCUS === 'auto' && STATE !== 'paused' && STATE !== 'results' ? alpha + (target - alpha) * (1 - Math.exp(-dt / 0.12)) : target;
   current.handle.setAlpha(alpha);
   window.__hudAlpha = alpha; window.__hudFocused = focused;
   if (menu.xr.active) app.renderNextFrame = true;
 });
-// VR: trigger while pointing at the panel steps through the demo states
-const STATES = ['playing', 'paused', 'stepup', 'results'];
-app.xr?.input?.on('select', (src) => {
-  if (current && rayHits(current, src.getOrigin(), src.getDirection())) setState(STATES[(STATES.indexOf(STATE) + 1) % STATES.length]);
-});
 
-function setState(s) { STATE = s; show(); syncBar(); }
+function setState(s) { STATE = s; if (s !== 'paused') NOTE = null; show(); syncBar(); }
 function setFocus(f) { FOCUS = f; syncBar(); }
 
 // ---------------------------------------------------------------------------------------------
@@ -431,7 +602,57 @@ show();
 addEventListener('resize', () => current && show());
 menu.xr.onChange(() => { show(); });
 
+// ---------------------------------------------------------------------------------------------
+// Test hooks (shots.mjs): where a button is, the demo's state, and the text-overflow check of
+// every panel (all variants, both button sets, every state) painted off screen.
+// ---------------------------------------------------------------------------------------------
+function localOf(id) {
+  const h = current.rec.hits.find((x) => x.id === id);
+  if (!h) return null;
+  const u = h.button ? h.cx : (h.x0 + h.x1) / 2, v = h.button ? h.cy : (h.y0 + h.y1) / 2;
+  return current.root.getWorldTransform().transformPoint(new pc.Vec3(u - current.L.W / 2, current.L.H / 2 - v, 0));
+}
 window.__menu = menu;
-window.__hud = { show, setState, setFocus, layout, roots, get current() { return current; } };
+window.__hud = {
+  show, setState, setFocus, layout, act,
+  get current() { return current; },
+  get state() { return { state: STATE, key: current?.key, current: DATA.current, progress: DATA.progress, volume: DATA.volume, note: NOTE, endedEarly: DATA.endedEarly, log: [...LOG], fullscreen: !!document.fullscreenElement }; },
+  /** The buttons that work right now. */
+  buttons: () => current.rec.hits.map((h) => h.id),
+  /** A button's centre on screen (flat), or null. */
+  hitScreen(id) { const w = localOf(id); if (!w) return null; const s = ctx.camera.camera.worldToScreen(w); return { x: s.x, y: s.y }; },
+  /** A button's centre in the world (VR), or null. */
+  hitWorld(id) { const w = localOf(id); return w ? { x: w.x, y: w.y, z: w.z } : null; },
+  /** Screen rectangle of the playfield (track, notes, sabers) and of the panel, flat only. */
+  rects() {
+    const cam = ctx.camera.camera, world = app.root.findByName('gameplay-world');
+    const box = () => ({ x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
+    const add = (b, v) => { const s = cam.worldToScreen(v); if (s.z <= 0) return; b.x0 = Math.min(b.x0, s.x); b.x1 = Math.max(b.x1, s.x); b.y0 = Math.min(b.y0, s.y); b.y1 = Math.max(b.y1, s.y); };
+    const play = box();
+    if (world) for (const r of world.findComponents('render')) for (const mi of r.meshInstances) {
+      const { center: c, halfExtents: h } = mi.aabb;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) add(play, new pc.Vec3(c.x + sx * h.x, c.y + sy * h.y, c.z + sz * h.z));
+    }
+    const panel = box(), m = current.root.getWorldTransform(), { W, H } = current.L;
+    for (const [x, y] of [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]]) add(panel, m.transformPoint(new pc.Vec3(x, y, 0)));
+    const clip = (b) => ({ x0: Math.max(0, Math.round(b.x0)), y0: Math.max(0, Math.round(b.y0)), x1: Math.min(innerWidth, Math.round(b.x1)), y1: Math.min(innerHeight, Math.round(b.y1)) });
+    return { playfield: clip(play), panel: clip(panel) };
+  },
+  /** Text-overflow check of every panel: { key: [problems] } for those that fail ({} = all fit). */
+  checkAll() {
+    const out = {};
+    for (const set of ['2d', 'vr']) for (const [variant, states] of [['card', ['playing', 'stepup']], ['full', ['playing', 'stepup', 'results']], ['pause', ['paused']], ['pauseCompact', ['paused']], ['compact', ['results']]]) {
+      if ((variant === 'card' || variant === 'pauseCompact' || variant === 'compact') && set === 'vr') continue;
+      for (const s of states) for (const note of [null, 'Demo: calibration would open here (not wired)', 'Demo: the view would recentre here (not wired)', 'Press Exit workout again to end the workout']) {
+        if (note && variant !== 'pause' && variant !== 'pauseCompact') continue;
+        const keep = NOTE; NOTE = note;
+        const bad = overflowOf(paint(layout(variant, set), s).rec);
+        NOTE = keep;
+        if (bad.length) out[`${variant}/${set}/${s}${note ? ' +note' : ''}`] = bad;
+      }
+    }
+    return out;
+  },
+};
 await new Promise((ok) => { const t = () => (menu.moving ? requestAnimationFrame(t) : ok()); t(); });
 window.__hudReady = true;

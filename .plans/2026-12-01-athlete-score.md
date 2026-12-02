@@ -466,6 +466,27 @@ can start alongside slice 1.
    current shapes. Themes set only the left/right note colours and the playfield colour
    (no longer per song).
 
+## Gameplay panel review, revision 3 (Derrick, 2026-12-02, via the Coordinator)
+
+Approved. It replaces the placement and buttons of revision 2 (points 1, 4 and 5 above). Points 2, 3, 6 and 7 still apply.
+
+1. **Flat (2D and webcam): the HUD never sits inside the gameplay area.** During play it is a small card at the
+   top right, in space the playfield does not use. The card shows the song score, the combo multiplier, the
+   song's progress and the level (5 dots; this is the chart level, not the athlete score). Its only control is
+   **Pause**.
+2. **Pause opens the full panel, front and centre,** with every option: Resume, Restart song, Next song,
+   Calibrate, Volume, Full screen (Recenter and Exit VR in VR) and Exit workout. The options work only while
+   paused. No option row during play anywhere; one Pause button instead. The pause contents follow the menu
+   layouts mock's pause panel (`design/menu-layouts`, menu layouts Lead).
+3. **Phone portrait:** the stats card across the top, no bottom icon row, one Pause. Paused, a condensed panel,
+   centred. Phone landscape is captured too.
+4. **VR:** the world panel stays at the lower left, with one Pause button instead of the row. Paused, the
+   panel comes front and centre.
+
+Proposal: `design/gameplay-hud-proposal/` (README "Revision 3"). The demo's buttons work (volume through Web
+Audio, the Fullscreen API, Exit VR). Calibrate and Recenter show a demo note: the game's own calibration and
+recentring are not wired into the mock.
+
 ## Risks
 
 - **Grid not shared on some songs** (tempo warp, off-grid hits). Slice 0 finds out first.
