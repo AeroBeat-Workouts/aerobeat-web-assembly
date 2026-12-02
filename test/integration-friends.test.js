@@ -14,6 +14,19 @@ const { validSmsPhone, canStartSms, smsScreen } = vm.runInNewContext(`${smsSourc
   heading: () => ({}), C: { ink: "black" }, T: (g, s) => g.fillText(s), wrapLines: (_g, s) => [s],
 });
 
+// Exercise the actual lifecycle functions at the existing source-only kit boundary.
+const { createFriendsOverlays } = vm.runInNewContext(`${screensSource.slice(screensSource.indexOf("export function createFriendsOverlays")).replace("export function", "function")}\n({createFriendsOverlays})`);
+const adapterSource = readFileSync(new URL("../src/integration/kit/adapter.js", import.meta.url), "utf8");
+function menuFixture() {
+  return { destroyed: false, screen: { id: "home", index: 0 }, hidden: false,
+    app: { root: { addChild() {} } }, setHidden(on) { this.hidden = on; }, goTo(screen) { this.screen = screen; this.hidden = false; } };
+}
+function kitFixture(menu) {
+  const added = [], removed = [];
+  return { added, removed, items: [], clear() {}, reveal() {}, remove(p) { removed.push(p); },
+    add(spec) { menu.app.root.addChild(); added.push(spec); return spec; } };
+}
+
 const NEWS = { lines: [{ kind: "group_week", minutes: 412 }, { kind: "friend_beat_your_best", handle: "sam#4821", title: "Winter Nights", when: "today" }, { kind: "friend_streak", handle: "ana#0042", days: 20, when: "today" }, { kind: "you_beat_friend_best", handle: "jo#1111", title: "X", when: "this week" }] };
 
 test("keypad pages cover the 31-character set in 6-key pages", () => {
@@ -165,4 +178,89 @@ test("controller: code entry, request, react toggles, errors become notes", asyn
   assert.deepEqual(calls.slice(1).map((x) => x[3]), ["fire", null], "second press removes it");
   await c.block("b"); assert.match(c.state.note, /Could not block/);
   assert.equal(c.referral().title, "You have a free month waiting");
+});
+
+test("theme replacement rebinds the shared host retained by cached screen consumers", () => {
+  const kits = [];
+  const { createKitHost } = vm.runInNewContext(`${adapterSource.slice(adapterSource.indexOf("export function createKitHost")).replace("export function", "function")}\n({createKitHost})`, {
+    createKit(menu) { const kit = kitFixture(menu); kits.push(kit); return kit; },
+  });
+  const oldMenu = menuFixture(), nextMenu = menuFixture();
+  const host = createKitHost({ menu: oldMenu, pc: {} });
+  const retainedConsumer = () => host.show(({ kit }) => [kit.add({ name: "music-screen" })]);
+  retainedConsumer();
+  const oldKit = host.kit;
+  oldMenu.destroyed = true; oldMenu.app.root = null;
+  host.setMenu(nextMenu);
+  assert.equal(host.open, false, "old screen is not carried onto the new app");
+  assert.equal(host.kit, null, "new kit remains lazy");
+  retainedConsumer();
+  assert.notEqual(host.kit, oldKit);
+  assert.equal(oldKit.added.length, 1);
+  assert.equal(host.kit.added.length, 1);
+  assert.equal(nextMenu.hidden, true);
+  host.setMenu(nextMenu);
+  assert.equal(kits.length, 2, "rebinding the same menu does not recreate its kit");
+  host.close();
+  assert.equal(nextMenu.screen.id, "home");
+  assert.equal(nextMenu.hidden, false);
+});
+
+test("Friends overlays retire with their menu and render again on the replacement", async () => {
+  const oldMenu = menuFixture(), oldKit = kitFixture(oldMenu);
+  const options = { ctl: { homeCard: () => ({ title: "Friends", lines: [] }) }, content: () => ({}), isMenu: () => true, onOpen() {} };
+  const old = createFriendsOverlays({ ...options, menu: oldMenu, kit: oldKit });
+  await old.sync();
+  assert.equal(oldKit.added.length, 1);
+  oldMenu.destroyed = true; oldMenu.app.root = null;
+  await old.sync();
+  old.destroy(); old.reset();
+  await old.sync();
+  assert.equal(oldKit.added.length, 1, "no addChild call through a destroyed app");
+  assert.equal(old.parts.length, 0);
+  const nextMenu = menuFixture(), nextKit = kitFixture(nextMenu);
+  const next = createFriendsOverlays({ ...options, menu: nextMenu, kit: nextKit });
+  await next.sync();
+  assert.equal(nextKit.added[0].name, "home-friends", "Friends is not disabled by the repair");
+});
+
+test("pending playlist overlays cannot render after destruction or a newer same-playlist sync", async () => {
+  for (const retire of ["destroy-menu", "destroy-overlays", "reset"]) {
+    const menu = menuFixture(), kit = kitFixture(menu), replies = [];
+    menu.screen = { id: "preview", index: 1 };
+    const overlays = createFriendsOverlays({ menu, kit, content: () => ({ recommended: [{ id: "p", source: "aerobeat-api" }] }), isMenu: () => true, onOpen() {}, ctl: {
+      playlist: () => new Promise((resolve) => replies.push(resolve)),
+    } });
+    const pending = overlays.sync();
+    let current;
+    if (retire === "destroy-menu") { menu.destroyed = true; menu.app.root = null; }
+    else if (retire === "destroy-overlays") overlays.destroy();
+    else { overlays.reset(); current = overlays.sync(); }
+    replies[0]({ rows: ["stale"], mine: null });
+    await pending;
+    assert.equal(kit.added.length, 0, retire);
+    if (current) {
+      replies[1]({ rows: ["current"], mine: null });
+      await current;
+      assert.equal(kit.added.length, 1);
+      assert.equal(kit.added[0].name, "preview-friends");
+    }
+  }
+});
+
+test("actual integration menu start retires overlays and rebinds host before new-menu mounts", async () => {
+  const source = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
+  const start = source.slice(source.indexOf("start: async (theme, canvas) => {") + "start: ".length, source.indexOf("\n  }\n});", source.indexOf("start: async")) + 4);
+  const next = menuFixture(), calls = [];
+  const context = {
+    pc: {}, content: {}, onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
+    overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
+    createMenu: async () => next,
+    mountVrButton() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
+    mountCameraButton() {}, mediapipeAssets() {}, mountPlaylistThemeToggle() {}, mountDmca() {}, installPlaces: async () => {},
+    URLSearchParams, location: { search: "" },
+  };
+  const boot = vm.runInNewContext(`(${start})`, context);
+  assert.equal(await boot({}, {}), next);
+  assert.deepEqual(calls, ["retire", "rebind", "mount"]);
 });

@@ -115,10 +115,17 @@ let menu = null;
 let dailyCaption = null;
 /** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
 let camera = null;
+/** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
+/** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
+/** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
     const m = await createMenu({ pc, canvas, theme, content, coverUrl: (p) => p, onPlay, onItem });
+    // The switcher has destroyed the old menu/app. Retire its overlays (including pending
+    // playlist reads) and rebind the shared host before any new-menu update can draw Friends.
+    overlays?.destroy(); overlays = null;
+    kitHost?.setMenu(m);
     menu = m;
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
@@ -589,7 +596,6 @@ async function applyAthlete() {
 // Friends tab (glass kit over the hidden menu; friends-screens.js, controller friends.js)
 // ---------------------------------------------------------------------------
 
-/** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsController> | undefined} */ var friendsCtl;   // var: applyAthlete (hoisted) may run first
 friendsCtl ??= createFriendsController({ api: auth.api });
 const friendsNav = {
@@ -598,7 +604,6 @@ const friendsNav = {
   onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
 };
 function showFriendsTab() { overlays?.reset(); kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
-/** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
 /** Home card and Your progress block: start once the menu is up (signed in only). */
 function syncFriendsOverlays() {
   if (!menu || menu.destroyed) return;
