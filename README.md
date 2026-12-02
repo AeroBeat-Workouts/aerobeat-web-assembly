@@ -40,8 +40,13 @@ page count beside the date. Text keeps its existing size; long notice IDs and UR
 wrap without losing characters. Short messages keep the same card and controls.
 Page turns do not make inbox/read requests. Opening a message starts at page one.
 Focused source check: `node --test test/dmca-ui-pagination.test.js` (also included
-by the existing integration DMCA unit suite). Actual built flat/VR traversal and
-release publication remain separate QA; this change is not deployed.
+by the existing integration DMCA unit suite). Built fixture check:
+`node scripts/e2e-integration-dmca.mjs --notice-reader --no-play` (add `--vr` for
+IWER Quest 3). On Pico, use an allocated remote browser through
+`AEROBEAT_E2E_BROWSER_WS`. Both actual four-page journeys passed; screenshots,
+page text and results are in `evidence/dmca-notice-reader/`. Existing candidate
+images were compared without repinning. This branch is not deployed; publication
+and installed acceptance remain separate. Existing saved message bodies are not rewritten.
 
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 

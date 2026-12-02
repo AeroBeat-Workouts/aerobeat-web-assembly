@@ -1,0 +1,181 @@
+{
+  "source": "We removed 'Fixture Song' from your library after a copyright notice from Fixture Rights Holder. Notice ID: n-reader-0123456789abcdef0123456789abcdef0123456789abcdef. If you believe this was a mistake, you can send a counter-notice: https://www.aerobeat-workouts.com/help/copyright/#counter-notice. This is notice 1 of 3; after 3, uploads are turned off.",
+  "pages": [
+    {
+      "page": 0,
+      "lines": [
+        "We removed 'Fixture Song'",
+        "from your library after a",
+        "copyright notice from Fixture",
+        "Rights Holder. Notice ID:"
+      ],
+      "foot": "Dec 2 · Page 1 of 4"
+    },
+    {
+      "page": 1,
+      "lines": [
+        "n-reader-0123456789abcdef01",
+        "23456789abcdef0123456789a",
+        "bcdef. If you believe this was a",
+        "mistake, you can send a"
+      ],
+      "foot": "Dec 2 · Page 2 of 4"
+    },
+    {
+      "page": 2,
+      "lines": [
+        "counter-notice:",
+        "https://www.aerobeat-workouts",
+        ".com/help/copyright/#counter-",
+        "notice. This is notice 1 of 3;"
+      ],
+      "foot": "Dec 2 · Page 3 of 4"
+    },
+    {
+      "page": 3,
+      "lines": [
+        "after 3, uploads are turned off."
+      ],
+      "foot": "Dec 2 · Page 4 of 4"
+    }
+  ],
+  "short": {
+    "title": "Your song was restored",
+    "body": "Your song is back.",
+    "foot": "Dec 2",
+    "bodyLines": [
+      "Your song is back."
+    ],
+    "page": 0,
+    "pageCount": 1
+  },
+  "build": {
+    "@aerobeat/web-assembly": "7056ab3+",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "8eaa01e",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "api": [
+    {
+      "method": "GET",
+      "path": "/v1/playlists/daily",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/playlists/mine",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inbox",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/playlists",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/playlists/mine",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inbox",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/music",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/music",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/friends/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/friends/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/friends/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/friends/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/music",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/music",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inbox/m2/read",
+      "status": 201
+    }
+  ],
+  "errors": []
+}

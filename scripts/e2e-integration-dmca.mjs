@@ -65,6 +65,8 @@ const REAL = typeof apiFlag === "string";
 const API = REAL && apiFlag !== "real" ? apiFlag.replace(/\/+$/u, "") : PAGE_API;
 const PLAY = flag("no-play") !== true;
 const VR = flag("vr") === true;
+// vbch / 0.1.3: focused full-notice traversal; all existing default journeys stay unchanged.
+const READER = flag("notice-reader") === true;
 const updateCandidates = flag("update-candidates") === true;
 const updateReason = typeof flag("update-reason") === "string" ? String(flag("update-reason")) : null;
 const token = typeof flag("token") === "string" ? String(flag("token")) : process.env.AEROBEAT_API_TOKEN ?? "";
@@ -171,6 +173,13 @@ const FIXTURES = {
   "POST /v1/activity": { id: "intercepted" },
   "GET /v1/rating": { ratings: {} }
 };
+const READER_NOTICE = {
+  id: "m2", at: "2026-12-02T15:00:00.000Z", read: false,
+  title: "A song was removed after a copyright notice",
+  body: "We removed 'Fixture Song' from your library after a copyright notice from Fixture Rights Holder. Notice ID: n-reader-0123456789abcdef0123456789abcdef0123456789abcdef. If you believe this was a mistake, you can send a counter-notice: https://www.aerobeat-workouts.com/help/copyright/#counter-notice. This is notice 1 of 3; after 3, uploads are turned off.",
+  link: "/help/copyright/"
+};
+if (READER) FIXTURES["GET /v1/inbox"] = { unread: 1, items: [READER_NOTICE, { id: "m-short", title: "Your song was restored", body: "Your song is back.", at: READER_NOTICE.at, read: true, link: READER_NOTICE.link }] };
 const cors = { "access-control-allow-origin": pageOrigin, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "content-type": "application/json" };
 
 /** A fresh context and page: API calls recorded; in fixture mode answered from FIXTURES. */
@@ -229,6 +238,94 @@ async function shot(page, state) {
 }
 const dmca = (/** @type {import("playwright").Page} */ page) => page.evaluate(() => { const x = (/** @type {any} */ (window)).__integration; return { cards: x.dmca.cards, inbox: x.dmca.inbox, dailyLine: x.dmca.dailyLine, screen: x.menu.screen.id, mode: x.state.mode, archive: x.state.premium.archive.map((/** @type {any} */ p) => ({ id: p.id, name: p.name, maps: p.maps.length, removed: Boolean(p.removed) })), swapped: Boolean(x.content.playlistOfTheDay.swapped) }; });
 
+/** Genuine IWER controller input; never calls product page/action handlers. @param {import("playwright").Page} page */
+function vrSelect(page) {
+  const ev = (/** @type {any} */ fn, /** @type {unknown} */ arg) => page.evaluate(fn, arg);
+  return async (/** @type {string} */ name, /** @type {string} */ screen) => {
+    await until(page, () => !(/** @type {any} */ (window)).__integration.menu.moving, null);
+    await ev(() => (/** @type {any} */ (window)).__xrDevice.controllers.right.quaternion.set(0.7071, 0, 0, 0.7071));
+    await page.waitForTimeout(400);
+    await ev((/** @type {string} */ n) => {
+      const m = (/** @type {any} */ (window)).__integration.menu, d = (/** @type {any} */ (window)).__xrDevice, c = d.controllers.right, r = m.context.camera.parent.getPosition();
+      c.position.set(d.position.x + 0.18, d.position.y - 0.35, d.position.z - 0.25);
+      const t = m.targets.find((/** @type {any} */ x) => x.name === n).hit.getPosition();
+      let v = { x: t.x - r.x - c.position.x, y: t.y - r.y - c.position.y, z: t.z - r.z - c.position.z };
+      const l = Math.hypot(v.x, v.y, v.z); v = { x: v.x / l, y: v.y / l, z: v.z / l };
+      const q = [v.y, -v.x, 0, 1 - v.z], qn = Math.hypot(...q); c.quaternion.set(...q.map((x) => x / qn));
+    }, name);
+    await page.waitForTimeout(400);
+    await ev(() => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue("trigger", 1));
+    // hands.js requires a520ms hold; runtime.js dispatches the queued item only on release.
+    await page.waitForTimeout(800);
+    await ev(() => (/** @type {any} */ (window)).__xrDevice.controllers.right.updateButtonValue("trigger", 0));
+    await page.waitForTimeout(300);
+    if (!await waitScreen(page, screen)) {
+      await page.screenshot({ path: path.join(outDir, `dmca-reader-vr-missed-${name}.png`) });
+      throw new Error(`VR target ${name} did not reach ${screen}; actual ${(await dmca(page)).screen}`);
+    }
+    return true;
+  };
+}
+
+/** Focused vbch journey on the actual built app with synthetic notices. @param {Awaited<ReturnType<typeof open>>} j */
+async function noticeReader(j) {
+  if (REAL) throw new Error("--notice-reader uses the documented synthetic fixture API only");
+  const page = j.page, mode = VR ? "vr" : "flat";
+  const navigate = VR ? vrSelect(page) : async (/** @type {string} */ name, /** @type {string} */ screen) => { await press(page, name); return waitScreen(page, screen); };
+  await page.evaluate(() => (/** @type {any} */ (window)).__integration.setApiToken("e2e-dmca-fixture-token"));
+  if (!await until(page, () => (/** @type {any} */ (window)).__integration.dmca.inbox?.items.length === 2, null)) throw new Error("notice fixtures did not load");
+  if (VR) {
+    await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.available, null);
+    await page.locator("button.aerobeat-vr-button").click();
+    if (!await until(page, () => (/** @type {any} */ (window)).__integration.menu.xr.active, null)) throw new Error("VR did not present");
+    await page.evaluate(() => { const d = (/** @type {any} */ (window)).__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+    await page.waitForTimeout(1200);
+  }
+  await navigate("library", "library");
+  await navigate(`bubble-${await libraryBubble(page, "action", "inbox")}`, "inbox");
+  await navigate("bubble-1", "message");
+  const first = (await dmca(page)).cards.message;
+  if (!step(`reader ${mode} opens a measured multipage notice`, first?.page === 0 && first.pageCount > 1 && first.pageCount <= 20)) throw new Error("reader page state missing");
+  const pages = [];
+  for (let p = 0; p < first.pageCount; p++) {
+    if (!await until(page, (/** @type {number} */ n) => (/** @type {any} */ (window)).__integration.dmca.cards.message?.page === n, p)) throw new Error(`page ${p + 1} was not reached by input`);
+    await page.waitForTimeout(450);
+    const s = await dmca(page), card = s.cards.message;
+    const paint = await page.evaluate(() => { const m = (/** @type {any} */ (window)).__integration.menu, c = document.createElement("canvas").getContext("2d"); c.font = "400 26px system-ui, sans-serif"; return { shown: Boolean(m.app.root.findByName("dmca-card")?.enabled), targets: m.targets.filter((/** @type {any} */ t) => t.visible && t.name.startsWith("bubble-")).length, widths: (/** @type {any} */ (window)).__integration.dmca.cards.message.bodyLines.map((/** @type {string} */ l) => c.measureText(l).width) }; });
+    step(`reader ${mode} page ${p + 1}/${first.pageCount} is visible, fits and has correct neighbours`, paint.shown && card.bodyLines.length > 0 && card.bodyLines.length <= 4 && paint.widths.every((/** @type {number} */ w) => w <= 410.01) && !card.bodyLines.some((/** @type {string} */ l) => l.includes("…")) && card.foot.includes(`Page ${p + 1} of ${first.pageCount}`) && paint.targets === 2 + Number(p > 0) + Number(p + 1 < first.pageCount));
+    pages.push({ page: p, lines: card.bodyLines, foot: card.foot });
+    await page.screenshot({ path: path.join(outDir, `dmca-reader-${mode}-page-${p + 1}.png`) });
+    if (p + 1 < first.pageCount) await navigate(p === 0 ? "bubble-3" : "bubble-4", "message");
+  }
+  const normal = (/** @type {string} */ s) => s.replace(/\s/gu, "");
+  step(`reader ${mode} every source character is reachable, including claimant, legal ID and final counter instructions`, normal(pages.flatMap((p) => p.lines).join("")) === normal(READER_NOTICE.body));
+  await navigate("bubble-3", "message");
+  step(`reader ${mode} Previous returns to the exact prior page`, await until(page, (/** @type {number} */ n) => (/** @type {any} */ (window)).__integration.dmca.cards.message.page === n, first.pageCount - 2));
+  // In VR the link opens an explanatory note, not a browser in the headset.
+  if (VR) {
+    await navigate("bubble-2", "message");
+    step("reader vr Open link retains its headset guidance", (await page.locator("#note").textContent())?.includes("help/copyright/") === true);
+  } else {
+    const popup = page.waitForEvent("popup");
+    await navigate("bubble-2", "message");
+    const help = await popup;
+    await help.getByRole("heading", { level: 1, name: "Copyright notices and removals", exact: true }).waitFor();
+    step("reader flat Open link opens the actual copyright-help document", help.url().startsWith("https://www.aerobeat-workouts.com/help/copyright/") && await help.locator("#counter-notice").count() === 1);
+    await help.close(); await page.bringToFront();
+  }
+  await navigate("bubble-1", "inbox");
+  await navigate("bubble-2", "message");
+  const short = (await dmca(page)).cards.message;
+  step(`reader ${mode} short message stays one page without paging controls`, short.page === 0 && short.pageCount === 1 && short.bodyLines.join(" ") === "Your song is back." && !short.foot.includes("Page"));
+  await page.screenshot({ path: path.join(outDir, `dmca-reader-${mode}-short.png`) });
+  await navigate("bubble-1", "inbox");
+  await navigate("bubble-1", "message");
+  const reopened = await dmca(page);
+  step(`reader ${mode} reopening resets page, read stays local and POST happens once`, reopened.cards.message.page === 0 && reopened.inbox.unread === 0 && j.api.filter((r) => r.method === "POST" && r.path === "/v1/inbox/m2/read").length === 1);
+  writeFileSync(path.join(outDir, `dmca-reader-${mode}.json`), JSON.stringify({ source: READER_NOTICE.body, pages, short, build: buildInfo, api: j.api, errors: j.errors }, null, 2) + "\n");
+  step(`reader ${mode} no page errors`, j.errors.length === 0, j.errors.join(" | "));
+}
+
 let buildInfo = null;
 try {
   // The built page calls its own API origin; --api names that origin (a different one cannot be reached without a rebuild).
@@ -239,6 +336,12 @@ try {
   const J = await open();
   buildInfo = await J.page.evaluate(() => (/** @type {any} */ (window)).__integration.build);
   step("0 the built page opens; playlists shown", J.ok, J.shown);
+
+  if (READER) {
+    await noticeReader(J);
+    await J.context.close();
+    throw new Error("reader-done");
+  }
 
   if (VR) {
     // VR: one journey to the removed card, driven by the right controller's ray and trigger.
@@ -408,7 +511,7 @@ try {
   }
   await J.context.close();
 } catch (error) {
-  if (!(error instanceof Error && ["no token", "vr-done"].includes(error.message))) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") ?? error.message : String(error));
+  if (!(error instanceof Error && ["no token", "vr-done", "reader-done"].includes(error.message))) step("unexpected error", false, error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" | ") ?? error.message : String(error));
 } finally {
   // Goldens: fixture runs only (the real API's content changes).
   if (!REAL) {
