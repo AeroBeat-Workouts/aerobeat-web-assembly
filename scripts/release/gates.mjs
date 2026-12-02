@@ -162,10 +162,10 @@ export function planGates(ctx) {
   for (const journey of ['adaptive', 'struggle'])
     add({ name: `athlete-${journey}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-vr-visual-test.mjs', args: ['node', 'scripts/e2e-vr-visual-test.mjs', pub ? vrPage : '--local', `--journey=${journey}`], applies: carries });
   for (const g of playlistGroups(fixtures.maps)) {
-    add({ name: `playlist-review-${g.name}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', args: ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${g.maps.join(',')}`, `--modes=${g.modes.join(',')}`, '--sample-seconds=30', `--url=${vrPage}`], applies: carries });
+    add({ name: `playlist-review-${g.name}`, group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', args: ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${g.maps.join(',')}`, `--modes=${g.modes.join(',')}`, '--sample-seconds=30', `--url=${vrPage}`, ...(process.env.AEROBEAT_API_RESULTS ? [`--api-results=${process.env.AEROBEAT_API_RESULTS}`] : [])], applies: carries });
   }
   add({ name: 'playlist-review-daily', group: 'e2e', required: true, cwd: repo, script: 'scripts/e2e-playlist-review.mjs', dryArgs: `--maps=<daily from ${fixtures.daily.url}; on 404 the ${fixtures.daily.fallbackFixture} mapIds>`, applies: carries,
-    prepare: async (c) => { c.daily = await resolveDaily(c); return ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${c.daily.maps.join(',')}`, '--modes=flow,boxing', '--sample-seconds=30', `--url=${vrPage}`]; } });
+    prepare: async (c) => { c.daily = await resolveDaily(c); return ['node', 'scripts/e2e-playlist-review.mjs', `--maps=${c.daily.maps.join(',')}`, '--modes=flow,boxing', '--sample-seconds=30', `--url=${vrPage}`, ...(process.env.AEROBEAT_API_RESULTS ? [`--api-results=${process.env.AEROBEAT_API_RESULTS}`] : [])]; } });
   const themeBase = pub ?? ctx.designBase;
   add({ name: 'theme-review', group: 'e2e', required: true, cwd: repo, script: 'design/theme-demo/review-e2e.mjs',
     // The review pages' MediaPipe runtime + model are git-ignored; put them in place as design/publish-review.sh does.

@@ -82,7 +82,16 @@ async function playlistSongs(id) {
   return { title: pl.title ?? null, theme: pl.theme ?? null, status: pl.status ?? null, songs: (pl.songs ?? []).map((s) => ({ provider: s.provider, mapId: String(s.mapId).toLowerCase(), title: s.title ?? null, seconds: s.seconds ?? null })) };
 }
 
+// --api-results=<file>: API package results computed elsewhere (`--api-only` on a machine with the admin token),
+// so the browser part can run where the token is not available. --api-only writes them and exits.
+const apiResultsFile = typeof flag('api-results') === 'string' ? String(flag('api-results')) : null;
+const apiResults = apiResultsFile && existsSync(apiResultsFile) ? JSON.parse(readFileSync(apiResultsFile, 'utf8')) : null;
 async function apiPackageCheck(mapId, sink) {
+  if (apiResults) {
+    const out = apiResults[mapId] ?? { pass: false, error: `no API result for ${mapId} in ${apiResultsFile}` };
+    step(`${mapId} api package: HTTP 200, generated-converted-charts, flow + boxing chart for every difficulty`, out.pass, `${JSON.stringify(out)} (from ${path.basename(apiResultsFile)})`, sink);
+    return out;
+  }
   const out = { pass: false, status: null, schema: null, difficulties: [], missingCharts: [] };
   try {
     const r = await adminGet(`/v1/maps/beatsaver/${encodeURIComponent(mapId)}/package`);
@@ -423,6 +432,15 @@ try {
   else songList = mapsArg.map((mapId) => ({ provider: 'beatsaver', mapId, title: null, seconds: null }));
 } catch (error) { step('setup playlist', false, error instanceof Error ? error.message : String(error)); }
 
+if (flag('api-only') !== undefined) {
+  // Light, network-only: write the API package check per map for a later --api-results run on another machine.
+  const outFile = typeof flag('api-only') === 'string' ? String(flag('api-only')) : path.join(outDir, 'api-results.json');
+  const results = {};
+  for (const entry of songList) results[entry.mapId] = await apiPackageCheck(entry.mapId, []);
+  writeFileSync(outFile, `${JSON.stringify(results, null, 2)}\n`);
+  console.log(`ORACLE playlist-review-api ${Object.values(results).every((r) => r.pass) ? 'PASS' : 'FAIL'} (${Object.keys(results).length} maps; ${outFile})`);
+  process.exit(Object.values(results).every((r) => r.pass) ? 0 : 1);
+}
 const browser = await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 try {
   for (const [songIndex, entry] of songList.entries()) {
