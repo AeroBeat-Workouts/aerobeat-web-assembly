@@ -1121,9 +1121,9 @@ async function journeyHandoff(J) {
     await page.evaluate(() => /** @type {any} */ (window).__xrDevice.controllers.right.updateButtonValue('b-button', 0));
     await page.waitForFunction(() => Boolean((/** @type {any} */ (window)).__hostedEnd), null, { timeout: 8000 }).catch(() => {});
     await sleep(800);
-    const back = await page.evaluate(() => { const w = /** @type {any} */ (window); return { end: w.__hostedEnd, menuActive: w.__menu.xr.active, hosted: Boolean(w.__game.hostedVr), gamePresenting: w.__game.graph.renderer.describe().xr.presenting, worldInHost: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')), sessionState: w.__game.graph.gameplay.getSnapshot().session.state }; });
+    const back = await page.evaluate(() => { const w = /** @type {any} */ (window); return { end: w.__hostedEnd, menuActive: w.__menu.xr.active, hosted: Boolean(w.__game.hostedVr), gamePresenting: w.__game.graph.renderer.describe().xr.presenting, worldInHost: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')), worldShown: Boolean(w.__menu.rig.findByName?.('aero-gameplay-world')?.enabled), parked: Boolean(w.__game.graph.renderer.describe().hosted?.parked), apps: w.__game.graph.renderer.describe().applicationsCreated, sessionState: w.__game.graph.gameplay.getSnapshot().session.state }; });
     xrs = await sessions();
-    must(`${j} 7e "menu" ends gameplay inside VR: session still running (ends 0), gameplay world removed, hosted-play-end {reason: menu}`, back.end?.reason === 'menu' && back.menuActive && !back.hosted && !back.gamePresenting && !back.worldInHost && xrs.ends === 0 && xrs.requestSession === 1, JSON.stringify({ ...back, xrs }));
+    must(`${j} 7e "menu" ends gameplay inside VR: session still running (ends 0), gameplay world parked (hidden, kept for the next song; no own-canvas app: m5ix.19), hosted-play-end {reason: menu}`, back.end?.reason === 'menu' && back.menuActive && !back.hosted && !back.gamePresenting && back.parked && !back.worldShown && back.apps === 1 && xrs.ends === 0 && xrs.requestSession === 1, JSON.stringify({ ...back, xrs }));
     await page.evaluate(() => /** @type {any} */ (window).__menu.setHidden?.(false)); await sleep(600);
     await page.evaluate(() => /** @type {any} */ (window).__menu.xr.end()); await sleep(1200);
     xrs = await sessions();

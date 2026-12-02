@@ -597,3 +597,30 @@ Capture Data is no longer a developer flag. Every signed-in athlete's finished r
   - `game.captureSettings.optedOut` (boolean) and `await game.captureSettings.setOptedOut(bool)`: persists in `localStorage["aerobeat.captureOptOut"]` and, when signed in, sends `PUT /v1/me/prefs {captureOptOut}`. Opting out drops queued uploads. The integration Lead wires the account-settings toggle and the sign-in call.
 - **Verification.** Unit `test/xr-capture.test.js` (gate, idle queue, retry, opt-out). E2E `--journey=capture` 18/18 with a stand-in account API (Playwright route; the real API is bsgen's): signed-in eligibility, no upload for a paused run, Download Data, offline replay identical (25/25), stop → idle upload (create, PUT 43 KB, complete with the right map/mode/input/bytes), opt-out via `PUT /v1/me/prefs`. `--journey=play` 30/30 (no regression).
 
+
+## Hosted scene: z-fighting, end-of-song spike, flat hosted play, playlist advance (2026-12-01, Beads `m5ix.18`, `m5ix.19`, `m5ix.20`)
+
+Derrick's rule: AeroBeat never changes scenes. Menu, song and results stay in one theme world, in VR and flat. The only allowed transition is a fade to black when the theme changes in VR.
+
+**Z-fighting on the lanes (`m5ix.18`).**
+- Cause: the track's opaque cyan lane edges and its blended glass top are both at the track surface (y = 0 of the GLB). Under the menu camera's clip range (0.05 to 600 m) the depth buffer can't separate them, so the glass flickered over and under the edges. The standalone camera (0.1 to 80 m) hides this.
+- Fix (renderer `4f35e9f`): in hosted mode only, the lane edges stop writing depth, so the glass drawn after them always covers them (as in flat). A polygon offset alone left a few pixels.
+- Proof: `scripts/validate-hosted-depth-browser.js` renders the hosted lane from six jittered head poses and counts pixels where the glass loses the depth test: 17,132 before, 0 after. Flat materials are unchanged.
+
+**End-of-song lag spike (`m5ix.19`).**
+- Cause: ending a hosted song called renderer `detach()`, which destroyed pools, materials, layers and the shadow light, then re-attached the game's own canvas, which created a new PlayCanvas application. All of it ran synchronously in one frame.
+- Fix (renderer `c0a94f3`): `parkHosted()` hides the gameplay world in the host scene and takes its layers off the host camera. Nothing is destroyed or allocated. `attachHosted` on the same application brings it back unchanged. The game parks at the end of a song and attaches its own canvas only when it next plays on its own.
+- Counts (`scripts/validate-hosted-lifecycle-browser.js`, counts rather than ms because the machine is loaded): park and reuse create or destroy 0 entities, 0 materials and 0 applications, and link 0 shaders. The old path created 1 application and destroyed 55 entities and 124 materials.
+
+**Flat hosted play and playlist advance (`m5ix.20`).**
+- `game.playInHosted(host, selection, {purpose})`: gameplay draws in the menu's app and canvas from the menu camera, with the menu's sky in view and no gameplay photosphere. Frames come from the host app's `update`. Play uses the webcam; Visual Test uses the pointer.
+- `game.playInHostedVr(host, selection)` can be called again in the same XR session after `aerobeat-hosted-play-end`. The world is reused and the T-pose is kept; a new T-pose is needed only after Exit VR, a new session or a recalibrate. `game.hostedAdvance` is `true`.
+- The handoff page plays every map of a playlist in turn, in VR and flat. `?maps=` sets short maps for tests.
+
+**Verification.**
+- New `scripts/e2e-hosted-scene.mjs`: 17/17 locally on the rebuilt `design/vr-menu-handoff`.
+  - VR: two short BeatSaver maps, requestSession 1 and ends 0 until exit, song 2 without a T-pose, world built once and reused once, no new application, no long frame at the transition.
+  - Flat: one canvas and one app, the menu sky in view, two songs, the world parked at the end and the menu camera restored.
+- Existing `--journey=handoff`: step 7e now expects the world parked, not removed.
+- Golden candidates (awaiting Derrick): `hosted-advance-song1`, `hosted-advance-song2`, `hosted-flat-playing`; `handoff-*` refreshed with a reason in the manifest history.
+- Not yet run: a real Quest 2.

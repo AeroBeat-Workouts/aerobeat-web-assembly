@@ -4,6 +4,57 @@
   "maxDiffRatio": 0.05,
   "states": [
     {
+      "state": "hosted-advance-song1",
+      "viewport": "1280x720",
+      "build": "hosted scene (renderer c0a94f3)",
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [],
+      "what": "VR playlist advance: song 1 of a two-map playlist counting down inside the menu scene (emulated Quest 3 left eye)",
+      "source": "e2e-hosted-scene",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "change": "New hosted-scene state (m5ix.19/.20)"
+        }
+      ]
+    },
+    {
+      "state": "hosted-advance-song2",
+      "viewport": "1280x720",
+      "build": "hosted scene (renderer c0a94f3)",
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [],
+      "what": "VR playlist advance: song 2 counting down in the same session and scene, no T-pose prompt (calibration kept)",
+      "source": "e2e-hosted-scene",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "change": "New hosted-scene state (m5ix.19/.20)"
+        }
+      ]
+    },
+    {
+      "state": "hosted-flat-playing",
+      "viewport": "1280x720",
+      "build": "hosted scene (renderer c0a94f3)",
+      "date": "2026-12-02",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [],
+      "what": "Flat hosted play (no headset): a Visual Test drawn in the frutiger-aqua menu world from the menu camera, one canvas and one PlayCanvas application",
+      "source": "e2e-hosted-scene",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "change": "New hosted-scene state (m5ix.19/.20)"
+        }
+      ]
+    },
+    {
       "state": "menu-search-results",
       "viewport": "1280x720",
       "build": "9907a5d",
@@ -588,11 +639,39 @@
       "state": "handoff-loading",
       "viewport": "1280x720",
       "build": "a5ec34e",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "releaseProof": null,
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "loose",
       "masks": [
+        {
+          "x": 0,
+          "y": 360,
+          "w": 400,
+          "h": 360,
+          "why": "animated aqua sea left of the lane"
+        },
+        {
+          "x": 880,
+          "y": 360,
+          "w": 400,
+          "h": 360,
+          "why": "animated aqua sea right of the lane"
+        },
+        {
+          "x": 0,
+          "y": 140,
+          "w": 400,
+          "h": 220,
+          "why": "drifting cloud and glass shapes (left)"
+        },
+        {
+          "x": 880,
+          "y": 140,
+          "w": 400,
+          "h": 220,
+          "why": "drifting cloud and glass shapes (right)"
+        },
         {
           "x": 430,
           "y": 520,
@@ -601,7 +680,7 @@
           "why": "near track lane: notes pass close to the headset at song-dependent times"
         }
       ],
-      "what": "VR menu handoff: gameplay presenting after Play in the menu, in-world \"Loading song\" panel with the first map name while it imports from BeatSaver",
+      "what": "VR menu handoff, one scene and one session: menu targets sunk away, the aqua sea and sky kept, gameplay lane under the athlete, in-world \"Loading song\" panel with the first map name while it imports from BeatSaver",
       "source": "local-fixed",
       "history": [
         {
@@ -613,6 +692,11 @@
           "date": "2026-12-01",
           "replacedBuild": "5ef8c72",
           "change": "m5ix.14 one continuous VR scene: Play in the VR menu keeps the menu's single XR session and PlayCanvas app (menu targets sink away; the helvetica-aqua sky, sea and glass shapes stay) and gameplay is built under the menu's athlete rig, so loading, T-pose and playing now show the aqua world instead of the gameplay photosphere of a second session (intentional)"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a5ec34e",
+          "change": "Intentional: hosted mode (m5ix.18) the track lane edges no longer write depth so the glass covers them (no z-fighting on the lanes in the shared aqua scene); game rebuilt with the parked hosted world (m5ix.19/.20)"
         }
       ]
     },
@@ -620,11 +704,39 @@
       "state": "handoff-tpose",
       "viewport": "1280x720",
       "build": "a5ec34e",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "releaseProof": null,
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "loose",
       "masks": [
+        {
+          "x": 0,
+          "y": 360,
+          "w": 400,
+          "h": 360,
+          "why": "animated aqua sea left of the lane"
+        },
+        {
+          "x": 880,
+          "y": 360,
+          "w": 400,
+          "h": 360,
+          "why": "animated aqua sea right of the lane"
+        },
+        {
+          "x": 0,
+          "y": 140,
+          "w": 400,
+          "h": 220,
+          "why": "drifting cloud and glass shapes (left)"
+        },
+        {
+          "x": 880,
+          "y": 140,
+          "w": 400,
+          "h": 220,
+          "why": "drifting cloud and glass shapes (right)"
+        },
         {
           "x": 430,
           "y": 520,
@@ -633,7 +745,7 @@
           "why": "near track lane: notes pass close to the headset at song-dependent times"
         }
       ],
-      "what": "VR menu handoff: first map imported, camera-free Play calibrating, in-world \"Hold a T-pose\" prompt, controllers at the sides",
+      "what": "VR menu handoff, one scene: first map imported, camera-free Play calibrating in the aqua world, in-world \"Hold a T-pose\" prompt, controllers at the sides",
       "source": "local-fixed",
       "history": [
         {
@@ -645,6 +757,11 @@
           "date": "2026-12-01",
           "replacedBuild": "5ef8c72",
           "change": "m5ix.14 one continuous VR scene: Play in the VR menu keeps the menu's single XR session and PlayCanvas app (menu targets sink away; the helvetica-aqua sky, sea and glass shapes stay) and gameplay is built under the menu's athlete rig, so loading, T-pose and playing now show the aqua world instead of the gameplay photosphere of a second session (intentional)"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a5ec34e",
+          "change": "Intentional: hosted mode (m5ix.18) the track lane edges no longer write depth so the glass covers them (no z-fighting on the lanes in the shared aqua scene); game rebuilt with the parked hosted world (m5ix.19/.20)"
         }
       ]
     },
@@ -652,8 +769,8 @@
       "state": "handoff-playing",
       "viewport": "1280x720",
       "build": "a5ec34e",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "releaseProof": null,
+      "date": "2026-12-02",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -718,6 +835,11 @@
           "date": "2026-12-01",
           "replacedBuild": "5ef8c72",
           "change": "m5ix.14 one continuous VR scene: Play in the VR menu keeps the menu's single XR session and PlayCanvas app (menu targets sink away; the helvetica-aqua sky, sea and glass shapes stay) and gameplay is built under the menu's athlete rig, so loading, T-pose and playing now show the aqua world instead of the gameplay photosphere of a second session (intentional)"
+        },
+        {
+          "date": "2026-12-02",
+          "replacedBuild": "a5ec34e",
+          "change": "Intentional: hosted mode (m5ix.18) the track lane edges no longer write depth so the glass covers them (no z-fighting on the lanes in the shared aqua scene); game rebuilt with the parked hosted world (m5ix.19/.20)"
         }
       ]
     }
