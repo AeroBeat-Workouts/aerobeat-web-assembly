@@ -1,80 +1,81 @@
-# New theme repo from frutiger-aero (pipeline step 6)
+# New theme repo (pipeline step 6)
 
-This is the recipe for a new theme repo `aerobeat-theme-<id>`, for example `aerobeat-theme-winter-holidays`.
-There is no separate template repo yet. We copy the structure of `aerobeat-theme-frutiger-aero` and strip its art.
-Source: plan `aerobeat-web-assembly/.plans/2026-12-01-theme-kit.md`, sections 1 and 3.
+This is the recipe for a new theme repo `aerobeat-theme-<id>`. There is no separate template repo. You copy one of the two pilot themes, which already pass every later step, and strip its art. `GUIDE.md` explains the terms and the steps around this one.
 
 Terms used below:
 
-- **Theme module:** `src/index.js`, the code object that implements the menu theme contract (`aerobeat/menu_theme`).
-- **Manifest:** `theme.json`, plain data about the theme (schema `aerobeat/theme_kit` v1). The client reads it before downloading anything.
+- **Theme module:** `src/index.js`, the code object that implements the menu theme contract (`aerobeat/menu_theme` v2).
+- **Manifest:** `theme.json`, plain data about the theme (schema `aerobeat/theme_kit` v1). The client reads it before downloading anything. `npm run check:kit` keeps it in step with the module (`GUIDE.md` section 1).
 - **Probe hooks:** globals the test tools read from the demo page.
-- **Review copy:** a self-contained copy of the demo under `aerobeat-web-assembly/design/theme-demo/`, published to the review site.
+- **Review copy:** a self-contained copy of the demo under `aerobeat-web-assembly/design/theme-demo/`, which `publish-review.sh` puts on the review site.
 
-## 0. Pick the reference
+## 0. Pick the starting repo
 
-The two existing themes are the two menu styles. Start from the one that matches the brief's `menuStyle`.
+Start from the pilot that matches the brief's `menuStyle`. Both have `theme.json` and every npm script the pipeline uses (`test`, `check:kit`, `contrast`, `goldens`), plus `tools/preview.mjs`.
 
-| menuStyle | Reference repo | What it has |
+| menuStyle | Starting repo | What it has |
 |---|---|---|
-| `panels` | `aerobeat-theme-frutiger-aero` | Frosted-glass panels (`FS_PANEL`), ray-cast floor, panorama sky |
-| `bubbles` | `aerobeat-theme-frutiger-aqua` (formerly helvetica-aqua) | Glass spheres, ring and domes; poppable bubbles in `src/surroundings.js` |
+| `panels` | `aerobeat-theme-winter-holidays` | Frosted panels; panorama sky with a ray-cast snow ground; floor disc; `pop` (ornaments) and `draw` (snow); chimney smoke, window twinkle, aurora and snowfall at measured anchors |
+| `bubbles` | `aerobeat-theme-new-years` | Glass ring, spheres and domes on champagne mats; panorama sky with a ray-cast terrace; floor disc; `pop` (balloons) and `launch` (fireworks); quay light twinkle |
 
-Winter Holidays uses `panels` (start from frutiger-aero, as below). New Year's uses `bubbles` (start from frutiger-aqua; the same steps apply, with its file names).
-Clone all repos side by side under `~/.dsh/projects/aerobeat/`: the theme, `aerobeat-web-assembly` and `aerobeat-web-contracts`. The demo and tools load them by relative path.
+New Year's lacks two tools that Winter Holidays has; copy them from Winter Holidays and change the theme names in them: `tools/review-copy.mjs` (step 8) and `tools/floor-shots.mjs` (checklist line 21).
+
+`aerobeat-theme-frutiger-aero` and `aerobeat-theme-frutiger-aqua` are older menu themes. They predate the theme kit and lack `check:kit`, `contrast` and `goldens` scripts, so do not start from them. The code guide in `aerobeat-web-assembly/src/menu/README.md` still says to copy frutiger-aqua; for a kit theme, this file wins.
+
+Clone the theme next to `aerobeat-web-assembly` and `aerobeat-web-contracts` (`GUIDE.md` step 0). The demo and the tools load them by relative path.
 
 ## 1. Copy
 
-From `aerobeat-theme-frutiger-aero`, copy:
+Copy the starting repo's tracked files, without its history:
 
-| Path | Notes |
-|---|---|
-| `src/` | `index.js`, `shaders.js`, `art.js`, `geometry.js`, `palette.js`, `scenery.js` |
-| `demo/` | `index.html`, `demo.js` |
-| `tools/` | All except the card tools (see step 2) |
-| `fonts/` | Selawik and its OFL licence. Replace only if the brief needs another open-licence font. |
-| `LICENSE.md` | Update the licence list for the new art |
-| `package.json` | Rename (step 3) |
-| `.gitignore` | Keep `node_modules/`, `shots/`, `.extract/`, `__pycache__/`, `tests/goldens/diff/` |
+```sh
+cd $AB
+git -C aerobeat-theme-winter-holidays archive --prefix=aerobeat-theme-$ID/ HEAD | tar x    # or aerobeat-theme-new-years
+cd aerobeat-theme-$ID && rm -rf tests/goldens design && git init && npm ci
+```
 
-Do not copy `node_modules/`, `shots/`, `.extract/`, `tests/goldens/` (goldens are made fresh) or `.git/`.
+That brings `src/`, `demo/`, `tools/`, `fonts/`, `assets/`, `theme.json`, `LICENSE.md`, `README.md`, `package.json`, `package-lock.json` and `.gitignore`. Goldens are made fresh (step 8 of `GUIDE.md`); New Year's `design/` is its own panorama record.
 
-## 2. Strip frutiger-specific art
+## 2. Strip the pilot's art and place
 
-- Delete `assets/cards/`, `assets/cards-recommended/`, `tools/make-cards.mjs`, `tools/cutout.py` and the `cards` / `test:cards*` scripts.
-- In `src/scenery.js`, empty `CARD_IDS` (or delete the card loading) and the balloon and meadow painters you do not need.
-- In `tools/check-theme.mjs`, drop the scenery-card block. Keep the font-file check (update the file names if the font changes).
-- Delete `assets/sky/frutiger-aero-360-A.jpg` and rewrite `assets/sky/README.md` for the new panorama.
-- Delete `ASSET-INVENTORY.md`; the manifest's `elements` table replaces it.
-- In `src/index.js`, remove the scene pieces that belong to the lagoon place: the cliff and waterfall (`CLIFF`, `POOL`), the fish, the balloons, the lagoon floor mask. Re-measure `SUN` on the new panorama.
-- Bubbles: frutiger-aero's soap bubbles are ambient decor that use the `pop` verb. Remove them unless the brief keeps `pop`. A `bubbles` theme takes its bubble code from frutiger-aqua instead.
-- Rewrite `README.md` for the new theme (place, menu, motion, licences).
+- Delete the pilot's panorama in `assets/sky/` and its `assets/preview.webp`.
+- In `src/index.js`, remove the scene pieces that belong to the pilot's place, and keep the structure (targets, wrist, floor, probe):
+  - Winter Holidays: the aurora (`AURORA`), snowfall, the panorama overlays (`PANO_EFFECTS`: chimney smoke and window twinkle at the measured anchors), the ornaments (`N_ORN`, the `pop` toy) and the snow drawing (`DRAW`, the `draw` toy), unless the brief keeps them.
+  - New Year's: the quay twinkle (`QUAY_LIGHTS`), the fireworks (`src/kit/fireworks.js`, the `launch` toy) and the balloons (`src/balloons.js`, the `pop` toy), unless the brief keeps them.
+- Keep the floor (`FLOOR`, `buildFloor`) and change its look; the floor is required (`GUIDE.md` section 2).
+- Recolour `src/palette.js`, and the panel or mat drawing in `src/art.js`.
+- Fonts: keep the pilot's open-licence font, or replace it with another (OFL or similar), its licence file, `typography` in `theme.json`, and the font list in `tools/check-theme.mjs`.
+- Rewrite `README.md` (place, menu, motion, panorama round log, licences) and `LICENSE.md` (the new art's licences).
 
 ## 3. Rename
 
 - `package.json`: `name` → `@aerobeat/theme-<id>`, `version` → `0.1.0`, new `description`.
-- `src/index.js`: theme object `id: '<id>'`, `themeVersion: '0.1.0'`, `name`; rename the `frutigerAero` export; fix error strings.
-- `demo/index.html`: the import-map key `"@aerobeat/theme-frutiger-aero"` → `"@aerobeat/theme-<id>"`, and the page title.
+- `src/index.js`: the theme object's `id: '<id>'`, `themeVersion: '0.1.0'` and `name`; rename the exported object (`winterHolidays` / `newYears`).
+- `demo/index.html`: the import-map key `"@aerobeat/theme-<pilot>"` → `"@aerobeat/theme-<id>"`, and the page title.
 - `demo/demo.js`: `import theme from '@aerobeat/theme-<id>';`
-- `tools/review-copy.mjs`: default output dirs `frutiger-aero*` → `<id>` and `<id>-360`; the generated README text and page comment.
-- Search for leftovers: `grep -rn "frutiger" src demo tools README.md package.json` should find nothing.
+- `tools/review-copy.mjs`: default output folder `<pilot>` → `<id>`; the generated README text and page comment.
+- `tools/check-kit.mjs`: the verbs list (Winter Holidays requires `pop` and `draw`; New Year's `pop` and `launch`). Make it list the verbs your module registers.
+- Search for leftovers: `grep -rni "winter\|new.years\|newYears" src demo tools README.md package.json` should find nothing.
 
 ## 4. Add the panorama
 
-- Put the final 4096×2048 equirectangular panorama in `assets/sky/<id>-360.webp` (or `.jpg`). North is the image centre; the horizon is the equator.
+- Put the final 4096×2048 equirectangular WebP from `GUIDE.md` step 5 in `assets/sky/<id>-360-4k.webp`. North is the image centre; the horizon is the equator.
 - Set `PANORAMA` in `src/index.js` to that path.
-- In `assets/sky/README.md`, record how it was made (models, licences, round log location).
+- Record in `README.md` how it was made: models, licences and the round log.
 
-## 5. Add `theme.json`
+## 5. Fill in `theme.json`
 
-The contract is on `aerobeat-web-contracts` main: `src/theme-kit-contracts.js`, rationale in `docs/decisions/theme-kit-contract.md`. The contract wins where it differs from plan section 1.
+Edit the copied `theme.json` and change every value. `GUIDE.md` section 3 explains every field; the contract (`aerobeat-web-contracts` `src/theme-kit-contracts.js`) wins where they differ.
 
-Start from the worked example `aerobeat-web-contracts/test/fixtures/theme-kit/frutiger-aero.json` (bubbles: `frutiger-aqua.json`), or the most complete one, `aerobeat-theme-winter-holidays/theme.json`, and change every value. It shows every required key: `schema`, `version`, `id`, `name`, `themeVersion`, `occasion`, `minClient`, `viewpoint` (`panoramaEyeHeight` in metres, `scale` note), `environment` (`panorama` tiers `quest`/`desktop`, `sun`), `elements`, `palette`, `typography`, `menuStyle`, `worldUi`, `hud`, `gameplay` (`noteColors.left`/`.right` and `playfieldColor` only; any other key is refused), `floor`, `verbs`, `budget.measured`, `assets`, `preview`, `provenance`.
+- `id`, `name`, `themeVersion`: equal to the module's.
+- `elements`: one row per scene element; `placement` is `skybox`, `geometry` or `impostor`. If it moves, it is not in the skybox.
+- `environment.panorama`: the `quest` entry's `url` equals `PANORAMA`.
+- `assets`: every shipped file, asset tier `core` (needed to show the menu) or `lazy` (loaded after).
+- `preview`: run `node tools/preview.mjs` to capture `assets/preview.webp` with the menu hidden.
+- `budget.measured`: copied from `budget.mjs` and `quest2-frame.mjs` (`GUIDE.md` step 7; the frame time goes in `frameMsQuest2`), not guessed.
+- `provenance.models`: the image models and their licences.
 
-- `elements`: one row per scene element, `placement` is `skybox`, `geometry` or `impostor`. If it moves, it is not in the skybox.
-- `assets`: every shipped file, tier `core` (needed to show the menu) or `lazy` (loaded after).
-- `budget.measured` is copied from `budget.mjs` and `quest2-frame.mjs` output (`measured`, `frameMs`), not guessed.
-- Run the contract's validator on `theme.json`: copy `tools/check-kit.mjs` and the `check:kit` script from `aerobeat-theme-winter-holidays` (`npm run check:kit`; `-- --fix` refreshes asset bytes and hashes).
+Then `npm run check:kit -- --fix` (fills in bytes, hashes and download totals) and `npm run check:kit` until it reports no problems.
 
 ## 6. Keep the probe hooks
 
@@ -83,50 +84,34 @@ The tools drive the demo through these globals. Keep them working:
 | Hook | Set by | Used by |
 |---|---|---|
 | `window.__menu`, `window.__hands`, `window.__screen`, `window.__compReady` | `demo/demo.js` | every tool |
-| `?probe=1` → `probeOn()` | `src/art.js` (draws each panel again without text into `canvas.__bg`) | `contrast.mjs`, `goldens.mjs`, `env-shots.mjs` |
-| `window.__faProbe` (`pin`, `freeze`, `lock`, `bubble`, `pop`, `step`, `skyYaw`, `background`, `texts`) | `installProbe()` in `src/index.js` | `states.mjs` (and so `contrast.mjs`, `goldens.mjs`), `env-shots.mjs` |
+| `?probe=1` | `probeOn()` in `src/art.js`, which turns on `installProbe()` in `src/index.js` | `contrast.mjs`, `goldens.mjs`, `states.mjs`, `preview.mjs`, the pipeline's `textcheck.mjs` |
+| `window.__themeProbe` (`pin`, `freeze`, `lock`, `skyYaw`, `background`, `texts`, `edges`, plus the pilot's toy hooks such as `pop`, `step`, `stroke`, `fireworks`) | `installProbe()` in `src/index.js` | `states.mjs` (and so `contrast.mjs`, `goldens.mjs`), `env-shots.mjs`, `textcheck.mjs` (`texts`, and `edges` for a panel theme) |
 | `window.__xrDevice`, `window.__probeWrists`, `window.__beat` | the tools themselves | `xr.mjs`, `align.mjs`, `shots.mjs` |
 
-Keep the name `__faProbe` so the tools run unchanged. If you remove bubbles, keep `bubble`/`pop`/`step` as no-ops or drop the bubble-pop shots from `env-shots.mjs`.
+If you remove a toy, remove its probe hook and the steps in `tools/states.mjs` and `tools/env-shots.mjs` that use it.
 
 ## 7. Scripts
 
-Keep in `package.json`:
+The copied `package.json` already has them:
 
 ```json
 "check": "node tools/check-theme.mjs",
-"test": "npm run check && npm run test:align && npm run test:flow && npm run test:xr",
+"check:kit": "node tools/check-kit.mjs",
+"test": "npm run check && npm run check:kit && npm run test:align && npm run test:flow && npm run test:xr",
 "test:align": "node tools/align.mjs",
 "test:flow": "node tools/shots.mjs final",
 "test:xr": "node tools/xr.mjs",
-"capture": "node tools/capture.mjs",
+"goldens": "node tools/goldens.mjs",
+"contrast": "node tools/contrast.mjs",
 "serve": "node tools/serve.mjs"
 ```
 
-Also run (not npm scripts yet): `node tools/contrast.mjs`, `node tools/goldens.mjs`, `node tools/env-shots.mjs`.
-
-Pipeline checks, run from the theme repo:
-
-```sh
-P=../aerobeat-web-assembly/design/theme-pipeline
-node $P/quest2-frame.mjs .                                   # emulated Quest 2 frame time (needs the real GPU)
-node $P/budget.mjs theme.json . --map <element>=<entity>+... # download, texture, triangle, draw-call budget
-node $P/checklist.mjs --theme . --manifest theme.json --brief brief.md --prompts <prompt files>   # checklist.md + .json
-```
-
-## 8. Publish a review copy
-
-```sh
-node tools/review-copy.mjs --camera ../aerobeat-web-assembly/design/theme-demo/<id>-360
-cd ../aerobeat-web-assembly && design/publish-review.sh
-```
-
-The review server is rooted at `aerobeat-web-assembly/design/`, so the copy may only load files inside `design/`. `publish-review.sh` syncs `design/theme-demo/` to the public review site.
+Also: `node tools/preview.mjs` (the picker image), `node tools/budget.mjs` (the theme's own quick budget print) and `node tools/review-copy.mjs` (step 8). The pipeline checks (`budget.mjs`, `quest2-frame.mjs`, `checklist.mjs`) run from the pipeline folder; their commands are in `GUIDE.md` steps 7 and 9.
 
 ## Done when
 
 - `npm test` is green (contract and manifest check, alignment, flow script, WebXR probe).
-- `contrast.mjs` passes every menu state; goldens are captured at 5% tolerance.
-- `checklist.mjs` reports no fail, no-verdict or not-run line; the manual lines carry crop sheets for the reviewer.
+- `npm run contrast` passes every menu state; `npm run goldens` passes at 5% tolerance.
+- `checklist.mjs` reports no fail, no-verdict or not-run line (line 14 is advisory on a GPU without a cross-check, `GUIDE.md` step 7); the manual lines carry crop sheets for the adversarial reviewer.
 - The adversarial reviewer (`reviewer-prompt.md`) reports zero `likely` faults.
-- The review copy is published and opens on the review site.
+- The review copy passes the E2E locally, is published, and opens on the review site (`GUIDE.md` steps 8 and 12).

@@ -11,7 +11,11 @@
 //     --map id=a+b,...   passed to budget.mjs (scene entity names per manifest element)
 //     --quest2-result F  use a quest2-frame.mjs JSON made on a GPU assigned by the Coordinator, for line 14
 //   Exit 0 when no line is fail/not-run/no-verdict (manual lines are expected: the adversarial reviewer
-//   judges them from the attached crops), 1 otherwise.
+//   judges them from the attached crops), 1 otherwise, 2 when it cannot run (missing or broken input, a crash).
+//
+//   node design/theme-pipeline/checklist.mjs --scan --brief brief.md [--prompts F1,F2]
+//     Step 1 scan, before any theme repo or theme.json exists: rows 7 (blocked names) and 15 (living
+//     things, prompts missing "no people"/"no animals") over the given text only. Exit 0 clean, 1 hits, 2 bad input.
 //
 // Statuses: pass, fail (automatic check failed or its tool is missing), manual (needs the reviewer's
 // eyes; crop sheets attached), no-verdict (the check ran but could not measure, e.g. no real GPU),
@@ -207,10 +211,48 @@ if (process.argv.includes('--selftest')) {
   process.exit(failed ? 1 : 0);
 }
 
+// A crash is exit 2 (harness error), never 0 and never confused with 1 (checklist not ready).
+process.on('uncaughtException', (e) => { console.error(`checklist.mjs crashed: ${e?.stack ?? e}`); process.exit(2); });
+/** Reads an input file, or stops with exit 2 and a plain message naming it. */
+function readInput(path, what) {
+  try { return readFileSync(path, 'utf8'); } catch (e) { console.error(`checklist.mjs: cannot read ${what} ${path} (${e.code ?? e.message})`); process.exit(2); }
+}
+
+// --- contract (blocklist and validator), when it can be imported ---
+let contract = null;
+// The contract is on aerobeat-web-contracts main; the old theme-kit worktree is a fallback.
+for (const p of ['../../../aerobeat-web-contracts/src/theme-kit-contracts.js', '../../../aerobeat-web-contracts-theme-kit/src/theme-kit-contracts.js']) {
+  try { contract = await import(p); if (contract.themeKitProblems) break; contract = null; } catch { /* next */ }
+}
+const LOCAL_BLOCK = ['trademark', '™', '®'];   // extra words beyond the contract seed list
+
+// --- scan mode (pipeline step 1): brief and prompts only, before any theme repo or theme.json exists ---
+//   node checklist.mjs --scan --brief brief.md [--prompts a.json,b.txt]
+// Prints blocked names (row 7) and living-thing words (row 15) found in the text; with --prompts, also
+// each prompt missing "no people" or "no animals". Exit 0 clean, 1 with hits, 2 on a bad input.
+if (process.argv.includes('--scan')) {
+  const files = [arg('--brief'), ...(arg('--prompts', '') || '').split(',')].filter(Boolean);
+  if (!files.length) { console.error('usage: node checklist.mjs --scan --brief brief.md [--prompts F,F]'); process.exit(2); }
+  const hits = [];
+  for (const f of files) {
+    const s = readInput(f, 'file');
+    const words = contract?.themeKitBlockedNames ? contract.themeKitBlockedNames(s) : [];
+    for (const w of blockedHits(s, [...words, ...LOCAL_BLOCK])) hits.push(`row 7  ${f}: blocked name "${w}"`);
+    for (const w of livingHits(s)) hits.push(`row 15 ${f}: living thing "${w}"`);
+    if (f !== arg('--brief')) for (const p of effectivePrompts(s)) {
+      const miss = [!/no (people|person|humans)|without (people|humans)/i.test(p) && '"no people"', !/no (animals|creatures)|without (animals|creatures)/i.test(p) && '"no animals"'].filter(Boolean);
+      if (miss.length) hits.push(`row 15 ${f}: prompt lacks ${miss.join(' and ')}: "${p.slice(0, 70)}…"`);
+    }
+  }
+  console.log(hits.length ? hits.join('\n') : `clean: ${files.join(', ')} (${contract ? 'contract blocklist' : 'NO contract blocklist found: clone aerobeat-web-contracts next to this repo'} + ${LOCAL_BLOCK.length} local words; negated mentions such as "no people" are ignored)`);
+  process.exit(hits.length ? 1 : 0);
+}
+
 const themeDir = arg('--theme') && resolve(arg('--theme'));
 const manifestPath = arg('--manifest') && resolve(arg('--manifest'));
-if (!themeDir || !manifestPath) { console.error('usage: node checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts F,F] [--out D] [--skip a,b]'); process.exit(2); }
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+if (!themeDir || !manifestPath) { console.error('usage: node checklist.mjs --theme <theme-repo-dir> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts F,F] [--out D] [--skip a,b]\n       node checklist.mjs --scan --brief brief.md [--prompts F,F]   (step 1, before theme.json exists)'); process.exit(2); }
+let manifest;
+try { manifest = JSON.parse(readInput(manifestPath, 'manifest')); } catch (e) { console.error(`checklist.mjs: manifest ${manifestPath} is not valid JSON (${e.message})`); process.exit(2); }
 const outDir = resolve(arg('--out', join(here, 'out', manifest.id ?? basename(themeDir))));
 mkdirSync(outDir, { recursive: true });
 const skip = new Set((arg('--skip', '') || '').split(',').filter(Boolean));
@@ -229,12 +271,7 @@ function run(cmd, args, { cwd = here, browser = false, timeout = 1800000 } = {})
 }
 const tail = (s, n = 6) => s.trim().split('\n').slice(-n).join('\n');
 
-// --- contract validator (when the contract can be imported) ---
-let contract = null;
-// The contract is on aerobeat-web-contracts main; the old theme-kit worktree is a fallback.
-for (const p of ['../../../aerobeat-web-contracts/src/theme-kit-contracts.js', '../../../aerobeat-web-contracts-theme-kit/src/theme-kit-contracts.js']) {
-  try { contract = await import(p); if (contract.themeKitProblems) break; contract = null; } catch { /* next */ }
-}
+// --- contract validator ---
 const validator = contract ? contract.themeKitProblems(manifest) : null;
 // Lines 17, 20, 21, 22 come straight from the validator: its problems about one top-level manifest field.
 const fieldProblems = (field) => (validator ?? []).filter((p) => new RegExp(`^(missing key |unknown key )?${field}\\b`).test(p));
@@ -270,16 +307,15 @@ const sheetLinks = (...k) => k.map((x) => sheets[x]).filter(Boolean);
 
 // --- 7, 9: text scans of brief, prompts, manifest ---
 const texts = [['manifest', JSON.stringify(manifest)]];
-if (arg('--brief')) texts.push([arg('--brief'), readFileSync(arg('--brief'), 'utf8')]);
+if (arg('--brief')) texts.push([arg('--brief'), readInput(arg('--brief'), 'brief')]);
 const promptFiles = (arg('--prompts', '') || '').split(',').filter(Boolean);
 const prompts = [];
 for (const f of promptFiles) {
-  const s = readFileSync(f, 'utf8');
+  const s = readInput(f, 'prompt file');
   texts.push([f, s]);
   // every prompt in the file as sent (JSON: each *prompt plus its style), or the whole file as one prompt
   prompts.push(...effectivePrompts(s).map((p) => ({ file: f, p })));
 }
-const LOCAL_BLOCK = ['trademark', '™', '®'];   // extra words beyond the contract seed list
 const blocked = [];
 for (const [where, s] of texts) {
   const words = contract?.themeKitBlockedNames ? contract.themeKitBlockedNames(s) : [];
@@ -316,7 +352,7 @@ if (!skip.has('budget')) {
   results.budget = { status: r.status === 0 ? 'pass' : r.status === 1 ? 'fail' : 'fail', note: tail(r.stderr, 1), evidence: [out] };
 }
 if (arg('--quest2-result')) {             // a gate result from the GPU machine the Coordinator assigned, when this host has no GPU
-  const f = resolve(arg('--quest2-result')), q = JSON.parse(readFileSync(f, 'utf8'));
+  const f = resolve(arg('--quest2-result')), q = JSON.parse(readInput(f, '--quest2-result'));
   results.quest2 = { status: q.pass === true ? 'pass' : q.pass === false ? 'fail' : 'no-verdict',
     note: `${q.host ?? '?'} ${q.renderer ?? ''}: frame p95 ${q.frameMs} ms (cpu ${q.cpuMs}, gpu scaled ${q.gpuMsScaled}) vs ${q.budgetMs} ms`, evidence: [f] };
 } else if (!skip.has('quest2')) {

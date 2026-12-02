@@ -1,43 +1,48 @@
 # Theme pipeline
 
 These scripts take one AeroBeat theme from brief to publish, the same way every time, so we can ship about four themes a week.
-Plan: `.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the checklist). Bead `aerobeat-web-assembly-4pgr`.
-New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme". This README is the tool reference.
+Plan: `aerobeat-web-assembly/.plans/2026-12-01-theme-kit.md` (section 3 is the pipeline, section 4 the checklist). Bead `aerobeat-web-assembly-4pgr`.
+New to themes? Start with [GUIDE.md](GUIDE.md), "How to make an AeroBeat theme": it gives every step in order, with setup. This README is the tool reference.
+
+**Where the tools are.** This folder lives on branch `theme-kit-pipeline` of `aerobeat-web-assembly` until it is merged into `main`; `main` does not have it yet. Get it with `git worktree add ../aerobeat-web-assembly-theme-kit-pipeline theme-kit-pipeline` from your `aerobeat-web-assembly` checkout (`GUIDE.md` step 0). The tools find `aerobeat-web-contracts` and the theme repos as siblings of that worktree.
 
 | File | What it does |
 |---|---|
-| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). |
+| `quest2-frame.mjs` | **Emulated Quest 2 frame-time gate** (checklist line 14). Exit 0 under budget, 1 over, 3 if there is no real GPU (no verdict). Advisory on a GPU without a cross-check against the reference GPU: today that includes the GB10 (see its results below; its calibration is under review). |
 | `gpu-free-run.sh` | Runs a command only while the NVIDIA GPU has no python (panorama) job, under the GPU lock named by `GPU_LOCK`, and discards the result if one starts mid-run. |
-| `budget.mjs` | **Budget meter** (line 10): download bytes by tier, theme triangles, draw calls, texture memory, and each hero prop. Exit 1 when anything is over. |
-| `checklist.mjs` | **Checklist runner**: all 25 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. |
+| `budget.mjs` | **Budget meter** (line 10): download bytes by asset tier, triangles and draw calls of the whole visible scene, texture memory, and each hero asset (non-skybox prop). Exit 1 when anything is over. |
+| `checklist.mjs` | **Checklist runner**: all 25 lines of plan section 4, written to `checklist.md` and `checklist.json` with evidence links. `--scan` is the step 1 text scan (brief and prompts only). |
 | `textcheck.mjs` | **Text checks** (lines 23–25): text on a background, text overflow (demo and long content, every menu state), preview with no UI. |
 | `seamcheck.py` | The wrap-seam sheet (heading S, 30° FOV, pitch +15/0/−15) and the colour step across the joint per row band. Copied unchanged from `theme-concepts/frutiger-aero-360-v4/scripts/seamcheck.py`. |
 | `crops.py` | Crop sheets of the panorama (10 directions, the floor, the seam, horizon to zenith) plus seam and pole numbers. Ported from `theme-concepts/frutiger-aero-360-v2/scripts/crops.py`. |
+| `panorama/` | **The panorama scripts** (steps 2–5): generation (`klein360.py`), seam re-outpainting (`seamredo.py`), roll, upscale, encode and measuring tools, with the round-config and seam-job field reference in `panorama/README.md`. Every GPU script reads the model folder from `$MODELS`. |
 | `reviewer-prompt.md` | Instructions for the **adversarial reviewer**: a fresh agent that hunts for faults and returns JSON. |
-| `TEMPLATE.md` | How to make a new theme repo from frutiger-aero (frosted panels) or helvetica-aqua (bubbles). |
-| `lib.mjs` | Shared helpers: Playwright, real-GPU Chromium, local static server, IWER Quest 2. |
+| `TEMPLATE.md` | How to make a new theme repo from `aerobeat-theme-winter-holidays` (panels) or `aerobeat-theme-new-years` (bubbles). |
+| `lib.mjs` | Shared helpers: Playwright, real-GPU Chromium, local static server, IWER (the Immersive Web Emulation Runtime) as a Quest 2. |
 | `calibration/jetstream2.mjs` | One-off CPU calibration for the gate (see below). |
 
-Outputs go to `out/` (git-ignored). Wrap any browser run in the shared lock: `flock ~/.dsh/projects/aerobeat/.browser.lock …`. The checklist runner takes the lock itself.
-Python needs `opencv-python-headless` and `numpy`. The runner uses `~/.dsh/projects/aerobeat/.theme-pipeline-venv` when it exists; set `THEME_PIPELINE_PYTHON` to use another interpreter.
+**Names in the results below.** The **Coordinator** hands out shared machines (GPU machines and their lock files); the **menu themes Lead** owned the frutiger themes; **Derrick** is the project owner and the project reviewer. cookie, pico and spark-c (a DGX Spark, NVIDIA GB10) are the machines the numbers were measured on.
+
+Outputs go to `out/<id>/` (git-ignored). Wrap any browser run in the shared lock: `flock ~/.dsh/projects/aerobeat/.browser.lock …`. The checklist runner takes the lock itself.
+Python needs `opencv-python-headless` and `numpy` (`GUIDE.md` step 0). The runner uses `~/.dsh/projects/aerobeat/.theme-pipeline-venv` when it exists; set `THEME_PIPELINE_PYTHON` to use another interpreter. The GPU scripts in `panorama/` need their own environment (torch, diffusers 0.43; versions in `GUIDE.md`, steps 2–5).
 
 ## The 13 steps
 
-Every step names its tool. `P=aerobeat-web-assembly/design/theme-pipeline`, `T=aerobeat-theme-<id>`.
+`GUIDE.md` section 5 has the full commands. In short, with `P` this folder, `T` the theme repo and `OUT=$P/out/<id>`:
 
-1. **Brief.** One page: occasion, place, what is at N/E/S/W, what moves, menu style, verbs, palette. Scan it for blocked names before any image is made: `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --skip crops,contrast,xr,budget,quest2` (line 7).
-2. **Reference views.** FLUX.2 klein base 4B on a GPU assigned by the Coordinator, one view per heading, horizon band only, wide gaps, "no people, no animals" in every prompt (`theme-concepts/frutiger-aero-360-v2/scripts/klein360.py`).
-3. **Panorama.** One-pass outpaint with the nomadoor 360 ERP LoRA on a GPU assigned by the Coordinator, 4–8 seeds a round. Log every round as defect → change → result.
-4. **Crops and numbers.** `python $P/crops.py pano.png out/pano`. Fix passes as needed (`polish.py` for the upper sky, `detrain.py`-style clone-outs for painted things that must move).
-5. **Upscale and measure.** Equirect-aware upscale to 4096×2048. Measure the sun and key bearings. Make the water, snow or floor masks.
-6. **Build the theme.** New repo per `TEMPLATE.md`. Fill in `theme.json` (schema `aerobeat/theme_kit` v1).
-7. **Automatic checks.** `npm test` in the theme (manifest validator, `align.mjs`, flow, `xr.mjs`), `node tools/contrast.mjs`, `node $P/budget.mjs $T/theme.json $T --map …`, and on a GPU assigned by the Coordinator `GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T`.
-8. **Goldens and end-to-end.** `node tools/goldens.mjs` (5% tolerance). The E2E test runs on the published review URL and uses each verb with mouse, touch, emulated VR and a fake webcam.
-9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <prompt files> --map … --quest2-result <quest2-frame JSON from the assigned GPU>`. This runs steps 4 and 7 again and writes `out/<id>/checklist.md`.
-10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `out/<id>/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
-11. **Lead confidence gate.** No checklist line is fail, no-verdict or not-run; the reviewer reports zero `likely` faults; goldens and E2E pass.
-12. **Derrick review.** He gets one link, `checklist.md` and the crop sheets. Each fault he catches becomes a new checklist line.
-13. **Publish.** `node tools/review-copy.mjs --camera ../aerobeat-web-assembly/design/theme-demo/<id>-360`, then `design/publish-review.sh`. Upload the assets, publish the manifest, attach the theme to its playlist.
+1. **Brief.** One page: occasion, place, what is at N/E/S/W, what moves, menu style, verbs, palette. Scan it before any image is made: `node $P/checklist.mjs --scan --brief brief.md` (rows 7 and 15; no theme repo needed).
+2. **Reference views.** FLUX.2 klein base 4B on a GPU, one view per heading, horizon band only, wide gaps, "no people, no animals" in every prompt. Round config from `panorama/example-round.json`; scan it with `--scan --prompts`.
+3. **Panorama.** `MODELS=… flock "$GPU_LOCK" python $P/panorama/klein360.py <round>.json` paints the views and outpaints the sphere with the nomadoor 360 ERP LoRA, 4–8 seeds a round. Log every round as defect → change → result.
+4. **Crops and the seam.** `python $P/crops.py pano.png $OUT/pano` and `seamcheck.py`. Fix faults only by re-outpainting with the 360 LoRA: a better prompt, `canvas_file` + `green_boxes`, or `panorama/seamredo.py` for the wrap seam. Never clone or patch (checklist line 18).
+5. **Roll, upscale, encode, measure.** `panorama/rollto.py`, `upscale.py` (4096×2048), `pano-encode.py` (WebP); measure the sun and anchors with `zoomgrid.py` and `lights.py`.
+6. **Build the theme.** New repo per `TEMPLATE.md`. Fill in `theme.json` (schema `aerobeat/theme_kit` v1); `npm run check:kit`.
+7. **Automatic checks.** `npm test`, `npm run contrast`, `node $P/budget.mjs $T/theme.json $T --assets $T --map … --out $OUT/budget.json`, and on the GPU machine `GPU_LOCK=<lock file> $P/gpu-free-run.sh node $P/quest2-frame.mjs $T --out $OUT/quest2-frame.json`. Copy `measured` into `budget.measured` (the frame time is `frameMsQuest2`).
+8. **Goldens and end-to-end, locally.** `npm run goldens` (5% tolerance). Make the review copy (`node tools/review-copy.mjs --camera $A/design/theme-demo/<id>-360`), serve `aerobeat-web-assembly/design/` locally and run `node design/theme-demo/review-e2e.mjs http://127.0.0.1:<port>/` with the theme's journey added.
+9. **Checklist.** `node $P/checklist.mjs --theme $T --manifest $T/theme.json --brief brief.md --prompts <round configs> --map … --quest2-result $OUT/quest2-frame.json`. This runs steps 4 and 7 again and writes `$OUT/checklist.md`. Exit 0 ready, 1 not ready, 2 could not run.
+10. **Adversarial reviewer.** Start a fresh agent with `reviewer-prompt.md`, the brief, `$OUT/pano_*.jpg`, the VR and menu shots, and the checklist. Its faults go back to step 3, 4 or 6.
+11. **Confidence gate.** No checklist line is fail, no-verdict or not-run (line 14 is advisory on a GPU without a cross-check); the reviewer reports zero `likely` faults; goldens and the local E2E pass.
+12. **Publish the review copy; project review.** `design/publish-review.sh` in `aerobeat-web-assembly` (needs the `aerobeat` AWS profile) syncs `design/theme-demo/` to `https://www.aerobeat-workouts.com/review/`; rerun the E2E there. The project reviewer (Derrick) gets the link, `checklist.md` and the crop sheets. Each fault they catch becomes a new checklist line.
+13. **Release.** On branch `menu-integration` of `aerobeat-web-assembly`: bundle the theme package (`package.json`, `scripts/release-fingerprint.js`, `src/integration/app.js`), add it to `src/integration/theme-catalog.json` with a preview in `src/integration/theme-previews/`, and set the playlist's `themeId` in `aerobeat-bsgen-service` (`PUT /v1/admin/playlists/<id>/theme-notes` or `POST /v1/admin/playlists`).
 
 ## Quest 2 frame gate (`quest2-frame.mjs`)
 
@@ -178,7 +183,8 @@ frutiger-aero used `--map waterfall=fall+mist,lagoon-and-pool=ground+ripple,ambi
 ## Checklist runner (`checklist.mjs`)
 
 ```sh
-node design/theme-pipeline/checklist.mjs --theme <theme repo> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts a.json,b.txt] [--map …] [--skip crops,contrast,xr,budget,quest2,text]
+node design/theme-pipeline/checklist.mjs --theme <theme repo> --manifest <theme.json> [--pano F] [--url U] [--brief F] [--prompts a.json,b.txt] [--map …] [--skip crops,contrast,xr,budget,quest2,text] [--quest2-result F]
+node design/theme-pipeline/checklist.mjs --scan --brief brief.md [--prompts a.json,b.txt]      # step 1, before theme.json exists
 ```
 
 One row per plan section-4 line (25 lines), each with a status and evidence links:
@@ -192,7 +198,8 @@ One row per plan section-4 line (25 lines), each with a status and evidence link
   - **24 overflow.** The same rules as the menu layouts mockup (`aerobeat-web-assembly` branch `menu-layouts`, `design/menu-layouts/src/kit.js` `T()`, whose E2E fails on `window.__mlOverflow`), so both tools agree on clipping: a label **cut** (ellipsised, or squeezed by `fillText` `maxWidth`), a label **spilling past its part** (the text's advance width from size × 0.8 above to size × 0.25 below the baseline must stay inside its canvas, 0.5 design px tolerance), or a label **out of a bubble's disc** (on a round canvas, every corner from size × 0.72 above to size × 0.2 below the baseline within half the width minus 3 px of the centre; a canvas is round when it is square with clear corners and a filled centre). Every state runs twice: with the demo content any cut fails, as in kit.js; with the long-content fixtures (very long playlist titles, owners and song names, set before `data.js` runs) a cut with an ellipsis is expected and listed, and a truncation that drops characters without an ellipsis fails (a drawn line that is a strict prefix of a measured string, with no word-wrap continuation). Each clipped string is listed with its state.
   - **25 preview with no UI.** Captures the theme at the preview's size with the menu, then with `menu.setHidden(true)` (no targets, content, wrist markers or Exit VR). Where the two captures differ (the menu's area), the preview is compared with each. It fails when the preview is closer to the capture with the menu, passes when it matches the no-UI capture (mean difference ≤ 16 of 255 in the menu's area, ≤ 20 elsewhere), and is manual otherwise, with both images attached.
   - Run alone: `flock ~/.dsh/projects/aerobeat/.browser.lock node design/theme-pipeline/textcheck.mjs --theme $T --manifest $T/theme.json` writes `out/<id>/textcheck.json` and `out/<id>/text/`.
-- **Exit code:** 0 when no line is fail, no-verdict or not-run.
+- **Exit code:** 0 when no line is fail, no-verdict or not-run; 1 otherwise; 2 when it cannot run (a missing or unreadable manifest, brief, prompt file or `--quest2-result`, invalid manifest JSON, or a crash). A crash never exits 0.
+- **Step 1 scan:** `node design/theme-pipeline/checklist.mjs --scan --brief brief.md [--prompts a.json,b.txt]` needs no theme repo or manifest. It prints row 7 hits (blocked names), row 15 hits (living-thing words) and, with `--prompts`, each prompt missing "no people" or "no animals". Exit 0 clean, 1 hits, 2 bad input.
 - **Self-test:** `node design/theme-pipeline/checklist.mjs --selftest` checks the negation rule on negated and real mentions ("no people, animals, birds" is clean; "a person walking", "a deer" and "Rudolph" are hits), and the text-check math: overflow by the kit.js rules (maxWidth squeeze, each part edge with its 0.5 px tolerance, alignment, transform, a bubble's disc), cut labels, truncation without an ellipsis versus word wrap, the background classification and the panel-outline test.
 
 Result on frutiger-aero, 2026-12-01 (llvmpipe), first run with the 14 seed lines: 4 pass, 2 fail, 7 manual, 1 no-verdict.
