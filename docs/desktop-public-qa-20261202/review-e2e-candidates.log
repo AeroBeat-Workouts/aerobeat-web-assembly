@@ -1,0 +1,69 @@
+OK   index https://www.aerobeat-workouts.com/review/ loads: HTTP 200
+OK   index link "Frutiger Aqua 360" opens theme-demo/aqua-360/index.html and the menu starts: 6 targets on screen
+OK   index link "Aero 360" opens theme-demo/aero-360/index.html and the menu starts: 6 targets on screen
+OK   index link "Theme picker" opens theme-demo/index.html and the menu starts: 7 targets on screen
+OK   index journey: no page errors
+OK   aqua flat: menu ready
+OK   golden aqua-flat-home: 0.12% pixels differ (<= 5%), diff goldens/diff/aqua-flat-home.png
+OK   aqua flat: poppable bubbles registered and one is clear of the menu: 12 poppables
+OK   aqua flat: a real click pops the bubble without selecting a target: {"at":[870,820],"enabled":false,"screen":"home"}
+OK   aqua flat: mouse on rec-1 hovers and the hold arms it: arm 0.32
+OK   aqua flat: hold on rec-1 opens its playlist preview: {"id":"preview","index":1}
+OK   golden aqua-flat-preview: 0.13% pixels differ (<= 5%), diff goldens/diff/aqua-flat-preview.png
+OK   aqua flat: hold on Back returns home
+OK   aqua flat: no page errors
+OK   aqua VR: menu ready (IWER Quest 3 injected)
+OK   aqua VR: Enter VR button shown: Enter VR
+OK   aqua VR: VR session active
+OK   aqua VR: button reads Exit VR
+OK   aqua VR: every visible target meets the sea (view.f === 0): hero f=0, rec-1 f=0, rec-2 f=0, rec-3 f=0, library f=0, more f=0
+OK   aqua VR: every visible target is enlarged (k > 1): hero k=8.65 at 15.6 m, rec-1 k=8.40 at 14.8 m, rec-2 k=8.40 at 15.3 m, rec-3 k=8.40 at 16.3 m, library k=3.19 at 5.3 m, more k=3.19 at 5.4 m
+OK   aqua VR: every visible target keeps its flat-view angular size (within 1%): hero 20.4/20.4 deg, rec-1 8.3/8.3 deg, rec-2 8.1/8.1 deg, rec-3 7.7/7.7 deg, library 15.2/15.2 deg, more 13.4/13.4 deg
+OK   golden aqua-vr-north: 0.06% pixels differ (<= 5%), diff goldens/diff/aqua-vr-north.png
+OK   golden aqua-vr-hero-water: 0.03% pixels differ (<= 5%), diff goldens/diff/aqua-vr-hero-water.png
+OK   aqua VR: controller ray hovers rec-1 (no trigger, still home): {"hover":true,"arm":0,"screen":{"id":"home"},"plays":0}
+OK   aqua VR: trigger held: rec-1 arms: arm 0.35
+OK   aqua VR: rec-1 selected: its playlist preview opens: {"id":"preview","index":1}
+OK   aqua VR: controller ray hovers Play
+OK   aqua VR: trigger held 1.6 s on Play fires exactly once: 1 time(s)
+OK   aqua VR: Exit VR ends the session (button reads Enter VR)
+OK   aqua VR: camera back at the design view: offset 2.4e-8 m
+OK   aqua VR: no page errors
+OK   aero: menu ready (IWER Quest 3 injected)
+OK   aero: frosted glass panel theme (0.2.0+): 0.4.1
+OK   golden aero-flat-home: 0.15% pixels differ (<= 5%), diff goldens/diff/aero-flat-home.png
+OK   aero flat: poppable bubbles registered and one is clear of the menu: 34 poppables
+OK   aero flat: a real click pops the bubble without selecting a target: {"at":[58,755],"enabled":false,"screen":"home"}
+OK   aero VR: Enter VR button shown: Enter VR
+OK   aero VR: VR session active
+OK   aero VR: button reads Exit VR
+OK   golden aero-vr-north: 3.55% pixels differ (<= 5%), diff goldens/diff/aero-vr-north.png
+OK   aero VR: look north: the camera turns and the scene renders: forward 0.00,0.00,-1.00, frame 1303 KB
+OK   aero VR: look east: the camera turns and the scene renders: forward 1.00,0.00,-0.00, frame 1249 KB
+OK   aero VR: look south: the camera turns and the scene renders: forward -0.00,0.00,1.00, frame 1456 KB
+OK   aero VR: look west: the camera turns and the scene renders: forward -1.00,0.00,-0.00, frame 1520 KB
+OK   aero VR: controller ray hovers rec-1 (no trigger, still home): {"hover":true,"arm":0,"screen":{"id":"home"},"plays":0}
+OK   aero VR: trigger held: rec-1 arms: arm 0.40
+OK   aero VR: rec-1 selected: its playlist preview opens: {"id":"preview","index":1}
+OK   aero VR: in-VR Exit VR control shown
+OK   aero VR: controller ray hovers Exit VR
+OK   aero VR: holding the trigger on Exit VR leaves VR; flat view back: {"off":2.3841857821338408e-8,"label":"Enter VR"}
+OK   aero VR: no page errors
+OK   picker: page ready
+OK   picker: starts with frutiger-aqua: frutiger-aqua
+OK   golden picker-frutiger-aqua: 0.51% pixels differ (<= 5%), diff goldens/diff/picker-frutiger-aqua.png
+OK   picker: a click on the in-scene picker loads frutiger-aero: frutiger-aero
+OK   picker: Enter VR button still present after switching to frutiger-aero
+OK   golden picker-frutiger-aero: 0.28% pixels differ (<= 5%), diff goldens/diff/picker-frutiger-aero.png
+OK   picker: a click on the in-scene picker loads frutiger-aqua: frutiger-aqua
+OK   picker: Enter VR button still present after switching to frutiger-aqua
+OK   picker: no page errors
+OK   camera: aqua-360 ready with a Use camera button
+OK   camera: poses arrive from the real CV service: after 4.3 s
+OK   camera: both wrists detected and shown: both wrists in 10/17 samples
+OK   camera: wrist markers sit on the detected wrists: 0.00 px
+OK   camera: no page errors
+golden diffs: aqua-flat-home 0.12%, aqua-flat-preview 0.13%, aqua-vr-north 0.06%, aqua-vr-hero-water 0.03%, aero-flat-home 0.15%, aero-vr-north 3.55%, picker-frutiger-aqua 0.51%, picker-frutiger-aero 0.28%
+PASSED
+
+RUN_EXIT=0

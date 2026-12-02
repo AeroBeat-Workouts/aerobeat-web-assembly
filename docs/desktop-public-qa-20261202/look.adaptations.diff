@@ -1,0 +1,39 @@
+--- d899532/tools/look.mjs
++++ temporary/look.mjs
+@@ -6,9 +6,9 @@
+ //   - a drag that turned the view does not click (no select or pop where it ended);
+ //   - double-click on open sky and the "Reset view" button go back to the design view.
+ //   node tools/look.mjs     (exit 1 on any failure)
+-import { serve, pw } from './serve.mjs';
+-const { server, url } = await serve();
+-const browser = await pw.chromium.launch();
++import pw from '/home/derrick/theme-kit-pano/gate/pw/node_modules/playwright/index.js';
++const url = 'https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html';
++const browser = await pw.chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, hasTouch: true });
+ const errors = [];
+ page.on('pageerror', (e) => errors.push(e.message));
+@@ -38,6 +38,7 @@
+ let [sx, sy] = await sky();
+ await drag(sx, sy, 300, 0);
+ let L = await look();
++await page.screenshot({ path: 'look-mouse-drag.png' });
+ ok(Math.abs(L.yaw) > 5 && L.screen === 'home', 'drag on open sky turns the camera (yaw)', `yaw ${L.yaw.toFixed(1)} deg, screen ${L.screen}`);
+ await drag(sx, sy, 0, 2000);
+ L = await look();
+@@ -103,6 +104,7 @@
+ for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx + i * 20, y: sy + i * 3 }] });
+ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+ L = await look();
++await page.screenshot({ path: 'look-touch-drag.png' });
+ ok(Math.abs(L.yaw) > 3, 'touch drag on scenery turns the view', `yaw ${L.yaw}`);
+ await page.evaluate(() => window.__look.reset());
+ r = await rects();
+@@ -138,5 +140,6 @@
+ await page.evaluate(() => { const f = window.__lookFixture; f.handle.remove(); f.entity.destroy(); delete window.__lookFixture; });
+ 
+ ok(errors.length === 0, 'no page errors', errors.join(' | '));
+-await browser.close(); server.close();
++await page.screenshot({ path: 'look-final.png' });
++await browser.close();
+ process.exit(failed ? 1 : 0);

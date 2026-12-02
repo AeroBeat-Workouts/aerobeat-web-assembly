@@ -5,11 +5,15 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/aero-360/index.html",
       "build": {
-        "aerobeat-web-assembly": "3d60996",
-        "aerobeat-theme-frutiger-aqua": "1293147"
+        "aerobeat-web-assembly": "d408499",
+        "aerobeat-theme-frutiger-aero": "805f54e",
+        "themeRecoveryTree": "d89953217f5130a4fc8d295930f72db4b254972e",
+        "themeSource": "40d2079"
       },
-      "date": "2026-12-01T00:08:12.086Z",
-      "status": "candidate"
+      "date": "2026-12-02T18:50:25Z",
+      "status": "candidate",
+      "renderer": "Chromium SwiftShader software; --disable-gpu --use-angle=swiftshader --enable-unsafe-swiftshader",
+      "review": "Parent inspected actuals and authorized candidate refresh on 2026-12-02 at 13:52 ET; not Derrick/human-approved."
     },
     {
       "state": "aero-vr-north",
@@ -27,11 +31,15 @@
       "viewport": "1600x1000",
       "url": "https://www.aerobeat-workouts.com/review/theme-demo/index.html",
       "build": {
-        "aerobeat-web-assembly": "3d60996",
-        "aerobeat-theme-frutiger-aqua": "1293147"
+        "aerobeat-web-assembly": "d408499",
+        "aerobeat-theme-frutiger-aero": "805f54e",
+        "themeRecoveryTree": "d89953217f5130a4fc8d295930f72db4b254972e",
+        "themeSource": "40d2079"
       },
-      "date": "2026-12-01T00:08:31.570Z",
-      "status": "candidate"
+      "date": "2026-12-02T18:50:25Z",
+      "status": "candidate",
+      "renderer": "Chromium SwiftShader software; --disable-gpu --use-angle=swiftshader --enable-unsafe-swiftshader",
+      "review": "Parent inspected actuals and authorized candidate refresh on 2026-12-02 at 13:52 ET; not Derrick/human-approved."
     },
     {
       "state": "aqua-flat-home",

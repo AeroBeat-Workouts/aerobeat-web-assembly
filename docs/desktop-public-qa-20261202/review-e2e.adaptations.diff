@@ -1,0 +1,40 @@
+--- origin/main/review-e2e.mjs
++++ temporary/review-e2e.mjs
+@@ -23,7 +23,7 @@
+ // Rendering: Chromium with --use-angle=vulkan (on a machine without a GPU this is Mesa llvmpipe).
+ // The fake webcam file is built on first use with ffmpeg into design/theme-demo/.e2e-cache/
+ // (git-ignored). IWER comes from the frutiger-aqua theme repo's node_modules.
+-import pw from '/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js';
++import pw from '/home/derrick/theme-kit-pano/gate/pw/node_modules/playwright/index.js';
+ import { fileURLToPath } from 'node:url';
+ import { dirname, join } from 'node:path';
+ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+@@ -32,8 +32,8 @@
+ const here = dirname(fileURLToPath(import.meta.url));
+ const projects = join(here, '../../..');
+ const BASE = process.argv[2] ?? 'https://www.aerobeat-workouts.com/review/';
+-const IWER = join(projects, 'aerobeat-theme-frutiger-aqua/node_modules/iwer/build/iwer.min.js');
+-const FIXTURE = join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
++const IWER = join(here, 'iwer.min.js');
++const FIXTURE = join(here, 'fixture.mp4');
+ const CACHE = join(here, '.e2e-cache');
+ const Y4M = join(CACHE, 'person-shifted.y4m');
+ const GOLDENS = join(here, 'goldens');
+@@ -56,7 +56,7 @@
+ }
+ 
+ const browser = await pw.chromium.launch({
+-  args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist',
++  args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+     '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${Y4M}`],
+ });
+ const iwer = readFileSync(IWER, 'utf8');
+@@ -93,7 +93,7 @@
+ 
+ // ---- goldens ----
+ const shortSha = (repo) => { try { return execFileSync('git', ['-C', join(projects, repo), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'unknown'; } };
+-const BUILD = { 'aerobeat-web-assembly': shortSha('aerobeat-web-assembly'), 'aerobeat-theme-frutiger-aqua': shortSha('aerobeat-theme-frutiger-aqua') };
++const BUILD = { runnerReference: '25a91c2fc2be342e8f163a2fb78b139eff8a1794', publishedBuild: process.env.PUBLISHED_BUILD ?? 'parent-confirmed-public-review', rendering: 'CPU SwiftShader, not GPU/frame acceptance' };
+ const manifest = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : { goldens: [] };
+ const results = [];
+ let differ = null;   // a blank page that decodes and compares PNGs with a canvas
