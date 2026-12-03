@@ -968,8 +968,10 @@ async function journeyBoxing(J, captureMenu) {
   const heldAim = await aimAt(heldPick.eventId, true);
   const heldPos = await game.evaluate(async (g) => { await new Promise((r) => setTimeout(r, 300)); const p = g.currentEquipmentPoses.map((x) => ({ role: x.role, x: +x.anchor.x.toFixed(2), y: +x.anchor.y.toFixed(2), z: +(x.anchor.z ?? 0).toFixed(2) })); return p; });
   let heldJudgement = null;
-  const heldDeadline = Date.now() + 8000;
-  while (!heldJudgement && Date.now() < heldDeadline) { await sleep(250); heldJudgement = await judgementOf(heldPick.eventId); }
+  // Wait on song time, not wall time: Play's late window ends >= 1 s past the beat, and a loaded machine plays slower.
+  const songNow = () => game.evaluate((g) => g.graph.audio.getClockSnapshot().positionSeconds * 1000);
+  const heldDeadline = Date.now() + 45000;
+  while (!heldJudgement && Date.now() < heldDeadline) { await sleep(250); heldJudgement = await judgementOf(heldPick.eventId); if (!heldJudgement && await songNow() > heldPick.centerTimestampMs + 2500) break; }
   console.log(`  held: ${heldPick.hand} ${heldPick.type} ${heldPick.eventId} at ${(heldPick.centerTimestampMs / 1000).toFixed(2)} s, cell ${heldPick.cell}; controller parked at ${JSON.stringify(heldAim.toM)} m (judge ${JSON.stringify(heldAim.plan.to)}); glove anchors ${JSON.stringify(heldPos)} -> ${JSON.stringify(heldJudgement)}`);
   must(`${j} 5a a glove held still in the target through its window is a miss (VR Play needs a real punch)`, heldJudgement?.result === 'miss', `${heldPick.hand} ${heldPick.type} -> ${JSON.stringify(heldJudgement)}`);
   await game.evaluate(() => { const w = /** @type {any} */ (window); w.__swing.plan = null; w.__swing.rest(); });
