@@ -81,6 +81,8 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // Round5: --journey=round5-first-vertical --round5-mode=flat|vr
 // Recording: --journey=workout-recording --round5-mode=flat|vr (local built client flow,
 // synthetic authenticated API only; native camera, CV, playlist and MediaRecorder remain real).
+// Flat core ends via the persistent native REC control during genuine calibration;
+// --workout-wait-playing additionally exercises calibration completion + Pause/Menu.
 // --round5-play-mode=flow|boxing; --round5-input=mouse|touch (flat only).
 // Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
 // PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
@@ -163,12 +165,15 @@ async function startServer() {
 // (design/theme-demo/aqua-360-camera-probe.mjs, review-e2e.mjs)
 const FIXTURE = path.join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
 // Explicit existing recorded input for mouse/calibration journeys; default motion oracle unchanged.
-const Y4M = process.env.AEROBEAT_E2E_CAMERA_Y4M ?? path.join(repo, '.tmp/integration-e2e/cache/person-shifted.y4m');
+const workoutCamera = journeys.includes('workout-recording');
+// The ordinary motion oracle intentionally moves wrists onto controls. Recording QA
+// uses the same real footage without that crop/pad, so it does not dwell on Settings.
+const Y4M = process.env.AEROBEAT_E2E_CAMERA_Y4M ?? path.join(repo, '.tmp/integration-e2e/cache', workoutCamera ? 'recording-unshifted.y4m' : 'person-shifted.y4m');
 function fakeCamera() {
   if (existsSync(Y4M)) return Y4M;
   if (process.env.AEROBEAT_E2E_CAMERA_Y4M || !existsSync(FIXTURE)) return null;
   mkdirSync(path.dirname(Y4M), { recursive: true });
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', FIXTURE, '-vf', 'scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black', '-pix_fmt', 'yuv420p', Y4M]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', FIXTURE, '-vf', workoutCamera ? 'scale=640:360,fps=15' : 'scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black', '-pix_fmt', 'yuv420p', Y4M]);
   return Y4M;
 }
 
@@ -1758,6 +1763,22 @@ async function round5FirstVertical(J) {
       }, null, 30000));
       const armed = await readRecording();
       must(`${J.j} actual armed recorder contains one video and zero microphone tracks`, armed.media[0].videoTracks === 1 && armed.media[0].audioTracks === 0);
+      const surface = await ev(() => {
+        const menu = window.__integration.menu, root = menu.app.root.findByName('workout-private-video');
+        const instance = root?.render?.meshInstances?.[0];
+        const video = instance?.material?.emissiveMap?.getSource?.();
+        const position = root?.getPosition();
+        return { ms: Math.round(performance.now()), route: window.__integration.round5.route,
+          enabled: root?.enabled, drawOrder: instance?.drawOrder, blendType: instance?.material?.blendType,
+          blendNormal: menu.context.pc.BLEND_NORMAL, blendNone: menu.context.pc.BLEND_NONE,
+          menuHidden: menu.hidden, menuMoving: menu.moving,
+          position: position ? { x: position.x, y: position.y, z: position.z } : null,
+          video: video ? { readyState: video.readyState, currentTime: video.currentTime, paused: video.paused,
+            videoWidth: video.videoWidth, videoHeight: video.videoHeight,
+            tracks: video.srcObject?.getTracks().map((track) => ({ kind: track.kind, readyState: track.readyState, enabled: track.enabled })) } : null };
+      });
+      probes.push({ label: 'camera-ready-video-surface', surface });
+      writeFileSync(path.join(outDir, `${prefix}-preview.json`), JSON.stringify(surface, null, 2));
       await snapshot('camera-ready');
       await select('recording-play');
       must(`${J.j} native Play starts actual MediaRecorder on scheduled whole playlist`, await until(page, () =>
@@ -1765,7 +1786,7 @@ async function round5FirstVertical(J) {
       await snapshot('recording-start');
       must(`${J.j} real hosted full playlist imports without source startRun injection`, await until(page, () => {
         const x = window.__integration, s = x.game.graph.gameplay.getSnapshot().session;
-        return x.state.mode === 'run' && x.state.run?.purpose === 'play' && x.state.run.fullPlaylist === true
+        return x.state.mode === 'game' && x.state.run?.purpose === 'play' && x.state.run.fullPlaylist === true
           && x.state.run.queue.length > 0 && ['calibrating','countdown','playing'].includes(s?.state);
       }, null, 150000));
       if (vrMode) {
@@ -1777,8 +1798,9 @@ async function round5FirstVertical(J) {
       } else {
         must(`${J.j} real gameplay CV runs after borrowed-stream handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
       }
-      must(`${J.j} genuine calibration reaches playing, never forced ready`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
-      await snapshot('recording-playing');
+      const waitPlaying = flag('workout-wait-playing') === true || vrMode;
+      if (waitPlaying) must(`${J.j} genuine calibration reaches playing, never forced ready`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+      await snapshot(waitPlaying ? 'recording-playing' : 'recording-calibrating-early-end');
       must(`${J.j} continuous playlist recording has not stopped on song setup`, (await readRecording()).media[0].stops === 0
         && recordingFixture.events.filter((event) => event.type === 'start').length === 1);
       recordingFixture.holdUploads();
@@ -1786,10 +1808,26 @@ async function round5FirstVertical(J) {
         await button('b-button');
         must(`${J.j} native VR B pauses actual player`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
         await button('b-button');
-      } else {
+      } else if (waitPlaying) {
         await select('hud-pause');
         must(`${J.j} native player Pause opens real pause menu`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
         await select('pause-quit');
+      } else {
+        const end = await ev(() => {
+          const menu = window.__integration.menu;
+          const target = menu.hands.targets.find((target) => target.name.startsWith('workout-recording-status#') && !target.disabled && target.entity.enabled);
+          if (!target) return null;
+          const canvas = menu.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
+          const point = menu.context.camera.camera.worldToScreen(target.entity.getPosition());
+          const hit = menu.hands.targetsOnScreen()[target.name];
+          return { id: target.name, x: bounds.left + point.x * bounds.width / canvas.width,
+            y: bounds.top + point.y * bounds.height / canvas.height,
+            inside: Boolean(hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom) };
+        });
+        must(`${J.j} persistent native REC End workout is genuinely visible and hittable`, Boolean(end?.inside), JSON.stringify(end));
+        if (round5Input === 'touch') await page.touchscreen.tap(end.x, end.y);
+        else await page.mouse.click(end.x, end.y, { delay: 80 });
+        inputs.push({ type: round5Input, key: 'workout-recording-status', ...end });
       }
       must(`${J.j} real player early end goes straight to Feedback while upload drains`, await route('workout-feedback')
         && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 15000));
