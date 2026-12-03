@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const runner = readFileSync(new URL('../scripts/e2e-hosted-scene.mjs', import.meta.url), 'utf8');
-const probe = runner.slice(runner.indexOf('function installPlayableMeasurement()'), runner.indexOf('/** Test-only recorder:'));
-function fixture() {
+const probe = runner.slice(runner.indexOf('function installPlayableMeasurement('), runner.indexOf('/** Test-only recorder:'));
+function fixture(measurementOptions) {
   let now = 0, draws = 0;
   const clock = { contextTimeSeconds: 19.9, positionSeconds: 9.9, durationSeconds: 12, playing: true };
   const status = { sourceId: 'n0:audio', generation: 1, state: 'playing', contextState: 'running' };
@@ -18,8 +18,8 @@ function fixture() {
   const game = { graph, sessionGeneration: 2, frameTimer: 1, hostedVr: { app: { xr: { session: {} } } }, xrPresentation: { body: {}, playCalibrationId: 'kept-tpose', recentred: true }, renderGameplay(...args) { draws++; assert.deepEqual(args, ['unchanged']); return 17; }, runDisplayFrame(...args) { assert.equal(this.renderGameplay(...args), 17); return 23; } };
   const rec = { calls: 1, ends: 0, xrFrames: [] }, run = { index: 0 };
   const window = { __game: game, __rec: rec, __run: run, __ends: [{ t: 999999 }] };
-  const context = vm.createContext({ window, performance: { now: () => (now += 0.01) } });
-  vm.runInContext(`${probe}\ninstallPlayableMeasurement();`, context);
+  const context = vm.createContext({ window, measurementOptions, performance: { now: () => (now += 0.01) } });
+  vm.runInContext(`${probe}\ninstallPlayableMeasurement(measurementOptions);`, context);
   const frame = (at, beforeComplete = () => {}) => { now = at; assert.equal(game.runDisplayFrame('unchanged'), 23); beforeComplete(); rec.finishPlayableFrame(at, at - 0.5); };
   const endMusic = () => { frame(1000); clock.contextTimeSeconds = 20.1; clock.positionSeconds = 10.1; frame(1100); };
   const next = () => { run.index = 1; game.sessionGeneration = 4; session.packageId = content.packageId = 'n1'; session.state = 'countdown'; session.timelinePositionMs = 0; source.id = status.sourceId = 'n1:audio'; source.durationSeconds = 20; status.generation = 2; status.state = 'paused'; clock.playing = false; clock.positionSeconds = 0; clock.contextTimeSeconds = 25; description.hosted.worldReuses = 1; rec.nextActivationReady = { packageId: 'n1', sessionGeneration: 4 }; frame(3000); };
@@ -110,10 +110,51 @@ test('cold natural diagnostic preserves measurements but cannot assert athlete t
   for (const name of ['6 the transition', '7b EVERY native', '7d COMPLETE natural']) assert.ok(runner.includes('if (!playableDiagnosticOnly) step(`${j} ' + name), name);
 });
 
+test('both visual points use each own production AudioClock+1s and completed advancing PLAYING callback, not scene time', () => {
+  const f = fixture({ capturePositions: [1, 1] });
+  f.clock.positionSeconds = 0.9; f.clock.contextTimeSeconds = 10.9; f.session.timelinePositionMs = 900; f.frame(900);
+  assert.equal(f.rec.athleteTransition.ownStartCaptures[0], undefined);
+  f.clock.positionSeconds = 1.02; f.clock.contextTimeSeconds = 11.02; f.session.timelinePositionMs = 1020;
+  f.frame(1020, () => assert.equal(f.rec.athleteTransition.ownStartCaptures[0], undefined));
+  const first = f.rec.athleteTransition.ownStartCaptures[0];
+  assert.equal(first.targetSeconds, 1); assert.equal(first.packageId, 'n0'); assert.equal(first.clock.positionSeconds, 1.02);
+  assert.ok(Math.abs(first.lateByMs - 20) < 0.001); assert.ok(first.submittedAt >= 1020);
+  f.endMusic(); f.next(); f.playing(0.8); f.frame(3800);
+  assert.ok(f.rec.athleteTransition.firstPlayableNextFrame); assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined);
+  f.playing(1.03); f.frame(4030, () => assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined));
+  const second = f.rec.athleteTransition.ownStartCaptures[1];
+  assert.equal(second.targetSeconds, 1); assert.equal(second.packageId, 'n1'); assert.equal(second.clock.positionSeconds, 1.03);
+  assert.equal(second.state, 'playing'); assert.equal(second.sessionGeneration, 4); assert.ok(second.previousAudio.clock.positionSeconds < 1);
+  assert.equal(f.clock.positionSeconds, 1.03, 'capture observes real clock, never assigns/freezes it');
+});
+
+test('own-start capture rejects wrong N0 content and wrong N1 world, without a clock/barrier workaround', () => {
+  const f = fixture({ capturePositions: [1, 1] });
+  f.clock.positionSeconds = 0.9; f.clock.contextTimeSeconds = 10.9; f.frame(900);
+  f.content.packageId = 'wrong'; f.clock.positionSeconds = 1.02; f.clock.contextTimeSeconds = 11.02; f.frame(1020);
+  assert.equal(f.rec.athleteTransition.ownStartCaptures[0], undefined);
+  f.content.packageId = 'n0'; f.endMusic(); f.next(); f.playing(0.8); f.frame(3800);
+  f.description.hosted.worldBuilds++; f.playing(1.03); f.frame(4030);
+  assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined);
+  assert.match(runner, /captureSongSeconds.length && song >= 0.*page.waitForFunction/);
+  assert.match(runner, /no absolute-scene barrier or athlete performance-only stop/);
+});
+
+test('old cold absolute-scene/countdown reference is ineligible; no automatic candidate-to-expected write in relative mode', () => {
+  const matches = (clock) => vm.runInNewContext(`${probe}\nownStartReferenceMatches(clock, 1, 1, '155,849a')`, { clock });
+  assert.equal(matches({ before: { sceneSeconds: 190, songMs: 0 }, after: { sceneSeconds: 191, songMs: 0 } }), false);
+  const sample = { actualMapIds: ['155', '849a'], playlistSource: 'aerobeat-api', ownStartCapture: { song: 1, targetSeconds: 1, state: 'playing', clock: { playing: true, positionSeconds: 1.02 }, packageId: 'n1', sourceId: 'n1:audio' }, state: 'playing', audioClock: { playing: true, positionSeconds: 1.1 }, packageId: 'n1', sourceId: 'n1:audio' };
+  const good = { before: structuredClone(sample), after: structuredClone(sample) };
+  assert.equal(matches(good), true, 'protocol eligible ONLY; Coordinator still designates genuine-good baseline');
+  for (const mutate of [(s) => { s.actualMapIds[0] = '1d436'; }, (s) => { s.ownStartCapture.targetSeconds = 2; }, (s) => { s.state = 'countdown'; }, (s) => { s.sourceId = 'wrong'; }]) { const wrong = structuredClone(good); mutate(wrong.before); assert.equal(matches(wrong), false); }
+  assert.match(runner, /if \(!eligible\).*REFERENCE GAP.*continue;/);
+  assert.match(runner, /if \(!captureSongSeconds.length\) writeFileSync\(manifestPath/);
+});
+
 test('new mode is optional, natural/no-shot/no-barrier; old countdown stop and visual identity seam remain separate', () => {
   assert.match(runner, /if \(stopAfterNextPlayable && \(!performanceOnly \|\| flag\('stop-after-next-start'\)\)\)/);
   assert.match(runner, /performanceOnly && \(!profile \|\| flag\('capture-scene-starts'\)\)/);
-  assert.match(runner, /if \(stopAfterNextPlayable\) await page\.evaluate\(installPlayableMeasurement\)/);
+  assert.match(runner, /if \(stopAfterNextPlayable \|\| captureSongSeconds\.length\) await page\.evaluate\(installPlayableMeasurement, \{ capturePositions: captureSongSeconds \}\)/);
   assert.match(runner, /rec\.finishPlayableFrame\?\.\(now, time\)/);
   assert.match(runner, /if \(flag\('stop-after-next-start'\)\).*next-song countdown/);
   assert.match(runner, /ensureEquipmentConfigIdentity/);

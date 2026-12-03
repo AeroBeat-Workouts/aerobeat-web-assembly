@@ -1,6 +1,79 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Current08:35 pair answer — REALdaily timing gate, cold natural diagnostic
+## Current08:44 visual scope and08:48 composition assignment
+
+Coordinator43415 VISUALSCOPEANSWER08:09 via parent08:44: SAMEtwo golden keys stay
+REQUIRED5%, now REALdaily155→849a, each song's own production AudioClock+1.000s,
+first matching completed native PLAYING/advancing-audio render at/after target. Record
+actual target-crossing callback, lateness and screenshot before/after audio clocks,
+package/generation/timer and unchanged fixed IWER head/hand poses. No assigned/reset
+clock, animation freeze, masks, absolute-scene wait, or candidate→expected copy.
+Cold90/190 references/results become DIAGNOSTIC ONLY under explicit scope/reference
+change; old normal1PASS3.08 and normal2FAIL8.15 are historical, INVALID for new daily
+protocol, not relabeled. This is NOT a rebaseline or visual requirement removal.
+
+Bounded local reference inventory(helper70):28 clock sidecars/14pairs plus duplicate
+620 copies; no genuine known-good REALdaily pair+own+1s found. Thirteen pairs songMs0
+both captures; old45/140 pair only85.33ms AFTERfirst capture and N1still0. 620 is cold
+4.004441s N0, absolute SCENE90/190, songMs0, not reusable. Golden manifest hosted
+states are countdown/candidate, not natural-playing accepted references. No random
+PNG was guessed or promoted. Unknown files outside bounded local inventory remain
+unknown. Parent must designate genuine-good baseline; historical visual-control
+candidate to REQUEST is frozen dist-kpb9-prefetch-before, assembly64d92da9c8111e2047ec2e1390ae051394ba95a5,
+authoringd500752/content273bd9537f6669c9585ae075c833d3e3bf180167/vendor4c5d08d71d261e1eff6d8e26dd8bd1785da603ae,
+renderer445e1d1/integration-BZ5uppCg.js. It also FAILED native timing; no full-product
+known-good certification is established. Need minimal parent-owned paired designated
+baseline/candidate captures, actualdaily155→849a, each+1s own-audio under same poses/
+1280x720/normal animation, actual clock and exact build sidecars. No hardware here.
+
+Minimal source adds --capture-song-seconds=1,1 to EXISTING runner/observer/shot path,
+separate from performance-only timing case, incompatible with absolute-scene barrier.
+Original cold controls unchanged when explicitly requested diagnostic. No fallback to
+old default countdown golden; missing compatible expected reference stays unavailable,
+never auto-written from the candidate. SAME5rows continue; new visuals INVALID/PENDING.
+
+Parent08:48 authorizes NEXT actual immutable Vite composition once runner/contract
+stable: SDK EXECUTABLE2bd82a3c2883f1866135f27a1631d96b30fa0468/tree82d9c226435707f62eb1a1e5d1f70d423470ae71,
+all other17 stamps unchanged from frozen dde (incl content8401/vendor86), new assembly
+runner commit, unused dist-kpb9-pcm-preview-after. NO canonical node_modules patch,
+SDK source/version edits, installs/publication/browser/remote/native until freshgrant.
+Check all19 built stamps and actual API+worker PCM/preview cooperative bodies, generic
+false-mode/after-tx validation and BOTH copies. Source143 independently reviewed; no
+extra SDK research/audit/patch needed. SDK docs-only newer tip must not replace2bd pin.
+
+### Source checks and immutable-output preflight09:11
+
+Job851:12/12 focused source tests, node--check, FOUR static gates and diff--check PASS.
+It then exited1 at unused-output assertion BEFORE Vite: prescribed
+`dist-kpb9-pcm-preview-after` already exists08:48:44, NOT created/touched by this slice.
+Read-only entry identity is assembly43eafafd/authoring14dab3e (other17 frozen stamps
+unchanged by inspection); SDK HEAD14dab3e/tree95fff290 is docs-only after EXEC2bd,
+with src/package diffEMPTY and tracked clean. Do NOT relabel existing14dab artifact
+as2bd or overwrite it. Parent received real collision/reference questionca8cb7ab.
+Compatible next build output is NEW UNUSED `dist-kpb9-pcm-preview-relative-after`,
+explicit EXEC2bd pin/archive and new clean assembly source commit, sameapprovedVite
+scope/allother17 sources. Existing pcm-preview-after stays immutable. No browser/
+remote/native work. Tracker246948: SAME5keys, goldens INVALID/PENDING genuine refs;
+old cold3.08/8.15 diagnostics retained with explicit08:09 reason; old warmPASS only
+oldDDE until actual newcurrentBuild config stales it. NO new visual or athletePASS.
+
+### Diagnostic record: first relative-capture source test run
+- Exact failure: job84610/11PASS, ERR_ASSERTION at hosted-playable-measurement.test.js146.
+- Expected: both optional natural and own-start visual modes install existing observer.
+- Path: Node loads runner text; legacy exact wiring regex expects only stopAfterNextPlayable
+  and no argument; source intentionally adds capture-mode condition and positions argument.
+- Root cause: stale static wiring assertion, not runtime proof. Ten actual source fixture
+  tests pass, including BOTH new relative-capture tests. Product/browser unknown.
+- Alternatives: playback observer regression contradicted by fixture passes; runtime
+  behavior remains untested until fresh parent grant. No prior failed fix attempts.
+- Reproduction: node--test hosted-playable-measurement; inspected actual source condition.
+- Verification/fix: assert BOTH optional branches plus capture-position argument; rerun
+  focused tests and static gates, do not remove assertion or weaken athlete guards.
+Problem: stale exact source wiring regex. Observed:846line146. Evidence:10otherPASS.
+Failed approaches:none. Corrective action:update assertion to approved two-mode wiring.
+Verification:focused source run. Remaining uncertainty:actual natural/visual runtime.
+
+## Prior08:35 pair answer — REALdaily timing gate, cold natural diagnostic
 
 Parent relayed Coordinator43415 PAIRANSWER08:07 at08:35: REAL API DAILY155→849a is
 actual music-audio-end→completed first PLAYING/advancing-audio <=5500 AND worst native

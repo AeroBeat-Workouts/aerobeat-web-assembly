@@ -772,9 +772,30 @@ cold4s1d436→849a fallback must also be measured naturally, but add
 are omitted, `gateApplied:false` is recorded and no athlete `passes` is emitted. Slow
 cold fallback needs its own Bead, not a failed daily timing gate. This diagnostic flag
 requires the natural playable-stop mode; do not use it for daily acceptance.
-The runner takes no screenshots and rejects capture-clock barriers or the old
-`--stop-after-next-start` countdown stop. The original visual90/190 seams, references
-and5% gates remain unchanged; this cold timing distinction does NOT remove golden2FAIL.
+The athlete performance-only mode takes no screenshots and rejects capture-clock
+barriers or the old `--stop-after-next-start` countdown stop.
+
+Coordinator43415's08:09 visual scope keeps BOTH golden rows REQUIRED at5%/zero masks,
+but now on REALdaily155→849a at each song's OWN production AudioClock+1.000s. Use a
+SEPARATE normal-motion run with `--profile --capture-song-seconds=1,1`, actual daily
+maps/expected-maps and fixed IWER poses; no performance-only or absolute-scene barrier.
+The existing `--stop-after-next-start` may bound this visual case after song2's shot.
+The first completed matching native PLAYING render at/after each own-clock point is
+recorded, including actual lateness, package/generation and screenshot before/after
+audio/build/pose snapshots. Audio and animation keep advancing; no clock reset/freeze.
+
+No already-local genuinely good daily155/849a own+1s expected pair was found. A genuine
+Coordinator-designated matching reference directory must be supplied via `--compare-dir`;
+its clock sidecars must prove the same actual pair/own-start positions. Without it,
+actual captures stay ONLY in output and the comparison reports REFERENCE GAP, never
+copies a candidate to expected, reuses default countdown PNGs or edits their manifest.
+This is protocol eligibility, not automatic approval of a purported good baseline.
+Old cold90/190 absolute-SCENE references and3.08PASS/8.15FAIL remain HISTORICAL
+DIAGNOSTIC ONLY under the explicit08:09 scope/reference change; old passes INVALID
+for new required daily visual scope, not relabeled or silently rebaselined. Explicit
+cold absolute-scene diagnostic controls remain unchanged. Parent must arrange minimal
+paired designated-good baseline/candidate daily+1s captures; no new reference or visual
+acceptance is claimed by source tests.
 
 `phase-profile.json` records `athleteTransition`. Music end is an interval between
 matching production AudioClock reads before and at decoded-music EOF (end of file),

@@ -78,6 +78,8 @@ const profile = Boolean(flag('profile'));
 const performanceOnly = Boolean(flag('performance-only'));
 const stopAfterNextPlayable = Boolean(flag('stop-after-next-playable'));
 const playableDiagnosticOnly = Boolean(flag('playable-diagnostic-only'));
+const captureSongSeconds = flag('capture-song-seconds') ? String(flag('capture-song-seconds')).split(',').map(Number) : [];
+if (captureSongSeconds.length && (captureSongSeconds.length !== 2 || captureSongSeconds.some((s) => !Number.isFinite(s) || s <= 0) || !profile || performanceOnly || stopAfterNextPlayable || flag('capture-scene-starts'))) throw new Error('--capture-song-seconds requires two positive own-AudioClock positions, --profile, screenshots and no absolute-scene barrier or athlete performance-only stop');
 if (playableDiagnosticOnly && !stopAfterNextPlayable) throw new Error('--playable-diagnostic-only requires the natural --stop-after-next-playable measurement');
 if (performanceOnly && (!profile || flag('capture-scene-starts'))) throw new Error('Plain live-preparation performance requires --profile and no visual clock barrier');
 if (stopAfterNextPlayable && (!performanceOnly || flag('stop-after-next-start'))) throw new Error('--stop-after-next-playable requires --performance-only --profile, no capture barrier and no countdown stop');
@@ -151,24 +153,27 @@ function installPhaseProfile() {
  * No exact onended timestamp is exposed by the audio service: preserve that uncertainty, and gate
  * the worst-case latency. This is an AudioClock/IWER scene observation, not acoustic output proof.
  */
-function installPlayableMeasurement() {
+function installPlayableMeasurement({ capturePositions = [] } = {}) {
   const w = window, g = w.__game, r = w.__rec;
-  const m = r.athleteTransition = { definition: 'music AudioClock EOF → completed N1 PLAYING scene with advancing matching audio', audioEnd: null, firstPlayableNextFrame: null };
-  let baseline = null, beforeEnd = null, previousNext = null, rendered = null, inDisplay = false;
+  const m = r.athleteTransition = { definition: 'music AudioClock EOF → completed N1 PLAYING scene with advancing matching audio', audioEnd: null, firstPlayableNextFrame: null, capturePositions, ownStartCaptures: [] };
+  let baseline = null, beforeEnd = null, previousNext = null, rendered = null, inDisplay = false, captureRendered = null;
+  const previousCapture = [];
   const sample = () => {
     const beforeMs = performance.now(), graph = g.graph;
     const clock = graph.audio.getClockSnapshot(), status = graph.audio.getStatus(), source = graph.audio.getSource();
     const session = graph.gameplay.getSnapshot().session, content = graph.content.getSnapshot();
     return { beforeMs, afterMs: performance.now(), clock, status, sourceId: source?.id, musicDurationSeconds: source?.durationSeconds, packageId: session?.packageId, contentPackageId: content?.packageId, sessionGeneration: g.sessionGeneration, state: session?.state, timelinePositionMs: session?.timelinePositionMs, frameTimer: g.frameTimer };
   };
-  const sameWorld = () => {
+  const sameWorld = (song = 1) => {
     const d = g.graph.renderer.describe();
-    return baseline && g.graph === baseline.graph && g.hostedVr?.app === baseline.app && g.hostedVr?.app?.xr?.session === baseline.xrSession && g.xrPresentation?.body === baseline.body && g.xrPresentation?.playCalibrationId != null && g.xrPresentation?.recentred === true && r.calls === 1 && r.ends === 0 && d.applicationsCreated === 1 && d.hosted?.worldBuilds === 1 && d.hosted?.worldReuses === 1;
+    return baseline && g.graph === baseline.graph && g.hostedVr?.app === baseline.app && g.hostedVr?.app?.xr?.session === baseline.xrSession && g.xrPresentation?.body === baseline.body && g.xrPresentation?.playCalibrationId != null && g.xrPresentation?.recentred === true && r.calls === 1 && r.ends === 0 && d.applicationsCreated === 1 && d.hosted?.worldBuilds === 1 && d.hosted?.worldReuses === song;
   };
   const matchesNext = (s) => {
     const expected = r.nextActivationReady;
     return w.__run?.index === 1 && expected && sameWorld() && s.packageId === expected.packageId && s.contentPackageId === expected.packageId && s.sessionGeneration === expected.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${expected.packageId}:audio` && s.status.sourceId === s.sourceId;
   };
+  const matchesCapture = (s, song) => song === 1 ? matchesNext(s) : w.__run?.index === 0 && sameWorld(0) && s.packageId === baseline.packageId && s.contentPackageId === baseline.packageId && s.sessionGeneration === baseline.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${baseline.packageId}:audio` && s.status.sourceId === s.sourceId && s.status.generation === baseline.audioGeneration;
+  const advancing = (s, rendered, prior) => prior && s.state === 'playing' && rendered.state === 'playing' && s.clock.playing && rendered.clock.playing && s.status.state === 'playing' && rendered.status.state === 'playing' && s.status.contextState === 'running' && rendered.status.contextState === 'running' && s.timelinePositionMs > 0 && prior.status.generation === s.status.generation && rendered.status.generation === s.status.generation && s.clock.contextTimeSeconds > prior.clock.contextTimeSeconds && rendered.clock.positionSeconds > prior.clock.positionSeconds && s.clock.positionSeconds >= rendered.clock.positionSeconds;
   const observeEnd = () => {
     if (w.__run?.index !== 0 || m.audioEnd) return;
     const s = sample();
@@ -188,15 +193,20 @@ function installPlayableMeasurement() {
   const render = g.renderGameplay;
   g.renderGameplay = function (...args) {
     const result = render.apply(this, args);
-    if (inDisplay && !m.firstPlayableNextFrame) observe(() => { const s = sample(); if (matchesNext(s)) rendered = s; });
+    if (inDisplay && (!m.firstPlayableNextFrame || capturePositions.length)) observe(() => { const s = sample(); if (matchesNext(s)) rendered = s; if (capturePositions.length) captureRendered = s; });
     return result;
   };
   // Called by the existing native XR recorder only AFTER the original callback returns.
   r.finishPlayableFrame = (callbackStartedAt, xrTime) => observe(() => {
+    const song = w.__run?.index, target = capturePositions[song];
+    if (Number.isFinite(target) && !m.ownStartCaptures[song] && captureRendered?.beforeMs >= callbackStartedAt) {
+      const s = sample(), prior = previousCapture[song]; previousCapture[song] = s;
+      if (matchesCapture(s, song) && matchesCapture(captureRendered, song) && prior && matchesCapture(prior, song) && advancing(s, captureRendered, prior) && captureRendered.clock.positionSeconds >= target) m.ownStartCaptures[song] = { basis: 'own production AudioClock playback position; first matching completed native PLAYING render at or after target', song, targetSeconds: target, lateByMs: (captureRendered.clock.positionSeconds - target) * 1000, ...captureRendered, submittedAt: performance.now(), xrTime, previousAudio: prior, completedAudio: s };
+    }
     if (m.firstPlayableNextFrame || !rendered || rendered.beforeMs < callbackStartedAt) return;
     const s = sample(), prior = previousNext; previousNext = s;
     if (!matchesNext(s) || !matchesNext(rendered)) { previousNext = null; return; }
-    if (prior && matchesNext(prior) && s.state === 'playing' && rendered.state === 'playing' && s.clock.playing && rendered.clock.playing && s.status.state === 'playing' && rendered.status.state === 'playing' && s.status.contextState === 'running' && rendered.status.contextState === 'running' && s.timelinePositionMs > 0 && prior.status.generation === s.status.generation && rendered.status.generation === s.status.generation && s.clock.contextTimeSeconds > prior.clock.contextTimeSeconds && rendered.clock.positionSeconds > prior.clock.positionSeconds && s.clock.positionSeconds >= rendered.clock.positionSeconds) {
+    if (prior && matchesNext(prior) && advancing(s, rendered, prior)) {
       m.firstPlayableNextFrame = { ...rendered, submittedAt: performance.now(), xrTime, previousAudio: prior, completedAudio: s, guards: { sameGraphWorldXrCalibration: true, correctPackageGenerationTimer: true, matchingAdvancingAudio: true } };
     }
   });
@@ -215,6 +225,12 @@ function summarizePlayableMeasurement({ diagnosticOnly = false } = {}) {
     m.passes = diagnosticOnly ? undefined : intervals.length > 0 && m.boundary.longest <= 250 && m.latencyMs.lower >= 0 && m.latencyMs.upper <= 5500;
   }
   return m;
+}
+
+// Protocol eligibility only: the Coordinator must separately designate a genuinely good baseline.
+function ownStartReferenceMatches(clock, song, target, expectedMaps) {
+  const eligible = (s) => s?.actualMapIds?.join(',') === expectedMaps && s?.playlistSource === 'aerobeat-api' && s?.ownStartCapture?.song === song && s.ownStartCapture.targetSeconds === target && s.ownStartCapture.state === 'playing' && s.ownStartCapture.clock?.playing === true && s.ownStartCapture.clock.positionSeconds >= target && s.state === 'playing' && s.audioClock?.playing === true && s.audioClock.positionSeconds >= s.ownStartCapture.clock.positionSeconds && s.sourceId === s.ownStartCapture.sourceId && s.packageId === s.ownStartCapture.packageId;
+  return eligible(clock?.before) && eligible(clock?.after) && clock.after.audioClock.positionSeconds >= clock.before.audioClock.positionSeconds;
 }
 
 /** Test-only recorder: every navigator.xr.requestSession, XRSession "end", and each rAF frame time. */
@@ -272,7 +288,7 @@ async function open(journey, query, xr) {
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
   if (profile) await page.evaluate(installPhaseProfile);
-  if (stopAfterNextPlayable) await page.evaluate(installPlayableMeasurement);
+  if (stopAfterNextPlayable || captureSongSeconds.length) await page.evaluate(installPlayableMeasurement, { capturePositions: captureSongSeconds });
   // Visual-only: the awaited identity seam is AFTER adaptive preparation and BEFORE requestStart.
   // Its post-await barrier aligns the actual advancing scene clock even when adaptive cache cost differs.
   // Never assign a clock, freeze animation, synthesize a render, or use this mode for latency acceptance.
@@ -290,8 +306,18 @@ async function open(journey, query, xr) {
       return result;
     };
   }, String(flag('capture-scene-starts')).split(',').map(Number));
-  const actualClock = () => page.evaluate(() => ({ sceneSeconds: window.__menu.context.time, wallMs: performance.now(), songMs: window.__game.graph.gameplay.getSnapshot().session?.timelinePositionMs, hud: window.__game.graph.renderer.describe().xr.hud?.lines, barriers: window.__captureBarriers ?? [] }));
-  const shot = async (state) => { if (performanceOnly) return; const before = await actualClock(); const buf = await page.screenshot(); const after = await actualClock(); writeFileSync(path.join(outDir, `${state}-clock.json`), JSON.stringify({ before, after }, null, 2)); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
+  const actualClock = () => page.evaluate(() => {
+    const w = window, g = w.__game, session = g.graph.gameplay.getSnapshot().session, m = w.__rec?.athleteTransition;
+    const pose = (o) => o ? { position: { x: o.position.x, y: o.position.y, z: o.position.z }, quaternion: { x: o.quaternion.x, y: o.quaternion.y, z: o.quaternion.z, w: o.quaternion.w } } : null;
+    return { sceneSeconds: w.__menu.context.time, wallMs: performance.now(), songMs: session?.timelinePositionMs, hud: g.graph.renderer.describe().xr.hud?.lines, barriers: w.__captureBarriers ?? [], ...(m?.capturePositions?.length ? { ownStartCapture: m.ownStartCaptures[w.__run.index], actualMapIds: w.__rec.actualMapIds, playlistSource: w.__rec.playlistSource, build: w.__integration?.build, audioClock: g.graph.audio.getClockSnapshot(), audioStatus: g.graph.audio.getStatus(), sourceId: g.graph.audio.getSource()?.id, packageId: session?.packageId, state: session?.state, sessionGeneration: g.sessionGeneration, frameTimer: g.frameTimer, poses: { head: pose(w.__xrDevice), left: pose(w.__xrDevice.controllers.left), right: pose(w.__xrDevice.controllers.right) } } : {}) };
+  });
+  const shot = async (state) => {
+    if (performanceOnly) return;
+    const song = ['hosted-advance-song1', 'hosted-advance-song2'].indexOf(state);
+    if (captureSongSeconds.length && song >= 0) await page.waitForFunction((song) => Boolean(window.__rec?.athleteTransition?.ownStartCaptures[song]), song, { timeout: SONG1_TIMEOUT });
+    const before = await actualClock(), buf = await page.screenshot(), after = await actualClock();
+    writeFileSync(path.join(outDir, `${state}-clock.json`), JSON.stringify({ before, after }, null, 2)); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf });
+  };
   const close = async () => {
     if (profile) {
       const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, firstSongReady: window.__rec?.firstSongReady, nextActivationReady: window.__rec?.nextActivationReady, firstValidNextFrame: window.__rec?.firstValidNextFrame, livePreparation: window.__rec?.livePreparation, athleteTransition: window.__rec?.athleteTransition, ends: window.__ends }));
@@ -325,7 +351,7 @@ async function journeyAdvance() {
     // Play the playlist of the day (its maps replaced by the two short ones) exactly as onPlay does in VR.
     await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
     const apps0 = (await gameState(page)).apps;
-    await page.evaluate(() => { const w = /** @type {any} */ (window); w.__ends = []; w.__game.addEventListener('aerobeat-hosted-play-end', (e) => w.__ends.push({ ...e.detail, t: performance.now() })); w.__playHere(w.__withTestMaps(w.AEROBEAT_PROTOTYPE.playlistOfTheDay), true); });
+    await page.evaluate(() => { const w = /** @type {any} */ (window); w.__ends = []; w.__game.addEventListener('aerobeat-hosted-play-end', (e) => w.__ends.push({ ...e.detail, t: performance.now() })); const selected = w.__withTestMaps(w.AEROBEAT_PROTOTYPE.playlistOfTheDay); w.__rec.actualMapIds = selected.maps.slice(0, 2).map((m) => String(m.id)); w.__rec.playlistSource = selected.source; w.__playHere(selected, true); });
     // Song 1: imports in VR, then the T-pose prompt.
     await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.join(' ').includes('T-pose'); }, null, { timeout: flag('capture-scene-starts') ? 300000 : 120000 }).catch(() => {});
     let s = await gameState(page);
@@ -375,7 +401,7 @@ async function journeyAdvance() {
     }
     await shot('hosted-advance-song2');
     if (stopAfterNextPlayable) { console.log('PROFILE bounded natural run: stopped after PLAYING endpoint observation (or recorded missing observation); hosted-end/countdown timing is diagnostic ONLY, not athlete acceptance; final-song/exit assertions not run'); return; }
-    if (flag('stop-after-next-start')) { console.log('PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
+    if (flag('stop-after-next-start')) { console.log(captureSongSeconds.length ? 'PROFILE bounded VISUAL run: stopped after completed own-audio-point song2 capture; NOT athlete timing acceptance; final-song/exit assertions not run' : 'PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
     const rec2 = await page.evaluate(() => { const r = /** @type {any} */ (window).__rec; return { calls: r.calls, ends: r.ends }; });
     must(`${j} 8 still one session (requestSession 1, ends 0) and one PlayCanvas application for the whole playlist`, rec2.calls === 1 && rec2.ends === 0 && s.apps === apps0, JSON.stringify({ rec2, apps: [apps0, s.apps] }));
     // Song 2 ends; the run is over, the menu comes back inside VR; then the user leaves VR: exactly one end.
@@ -481,6 +507,11 @@ try {
   const page = await browser.newPage();
   for (const { state, buf } of captures) {
     const golden = flag('compare-dir') ? path.resolve(repo, String(flag('compare-dir')), `${state}.png`) : path.join(goldensDir, 'candidates', `${state}.png`);
+    if (captureSongSeconds.length) {
+      const song = ['hosted-advance-song1', 'hosted-advance-song2'].indexOf(state), clockPath = golden.replace(/\.png$/u, '-clock.json');
+      const eligible = flag('compare-dir') && !flag('update-candidates') && existsSync(golden) && existsSync(clockPath) && ownStartReferenceMatches(JSON.parse(readFileSync(clockPath, 'utf8')), song, captureSongSeconds[song], String(flag('expected-maps')));
+      if (!eligible) { step(`golden ${state} genuine matching own-start expected reference available`, false, 'REFERENCE GAP: actual capture saved ONLY in output; no default countdown reference reuse, candidate copy, rebaseline or timing/visual acceptance'); continue; }
+    }
     if (flag('compare-dir') && !existsSync(golden)) throw new Error(`Actual comparison capture missing: ${golden}`);
     if (flag('update-candidates') || !existsSync(golden)) {
       writeFileSync(golden, buf);
@@ -493,7 +524,7 @@ try {
     const ratio = await page.evaluate(async ({ a, g }) => { const load = async (b) => createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob()); const [ia, ig] = await Promise.all([load(a), load(g)]); const w = Math.ceil(ia.width / 8), h = Math.ceil(ia.height / 8); const px = (img) => { const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; }; const pa = px(ia), pg = px(ig); let d = 0; for (let i = 0; i < pa.length; i += 4) if (Math.max(Math.abs(pa[i] - pg[i]), Math.abs(pa[i + 1] - pg[i + 1]), Math.abs(pa[i + 2] - pg[i + 2])) > 25) d++; return d / (w * h); }, { a: buf.toString('base64'), g: readFileSync(golden).toString('base64') });
     step(`golden ${state} within 5%`, ratio <= 0.05, `${(ratio * 100).toFixed(2)}% differ`);
   }
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  if (!captureSongSeconds.length) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 } finally { await browser.close(); server.close(); }
 if (pageErrors.length) console.log(`page errors:\n  ${pageErrors.slice(0, 10).join('\n  ')}`);
 const failed = results.filter((r) => !r.pass);
