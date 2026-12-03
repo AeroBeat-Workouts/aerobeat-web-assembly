@@ -289,6 +289,141 @@ test("server rejects no-ready-camera start without opening a headset camera", as
   f.controller.dispose();
 });
 
+test("only a successful local player start publishes true and false manual pause", async () => {
+  const f = fixture();
+  assert.equal(await f.controller.setPaused(true), false);
+  assert.equal(f.calls.length, 0);
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  await f.controller.poll();
+  assert.equal(f.calls.at(-1)[3].paused, false);
+  assert.equal(await f.controller.setPaused(true), true);
+  assert.equal(f.calls.at(-1)[3].paused, true);
+  assert.equal(await f.controller.setPaused(false), true);
+  assert.equal(f.calls.at(-1)[3].paused, false);
+  assert.equal(await f.controller.setPaused("true"), false);
+  assert.equal(f.permissions, 0);
+  f.controller.dispose();
+});
+
+test("remote camera-only participant never broadcasts manual pause", async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true, role: "side" });
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return f.response({ state: "paused", version: 10, startAtMs: f.clock + 10000 });
+  };
+  await f.controller.poll(); f.flushTimers();
+  assert.equal(f.controller.snapshot.state, "paused");
+  assert.equal(await f.controller.setPaused(true), false);
+  assert.equal(await f.controller.setPaused(false), false);
+  await f.controller.poll();
+  for (const call of f.calls.filter((call) => call[0] === "heartbeat")) assert.equal(Object.hasOwn(call[3], "paused"), false);
+  f.controller.dispose();
+});
+
+test("failed local start cannot acquire pause publishing authority", async () => {
+  const f = fixture();
+  f.api.start = async () => { throw new Error("not_controller"); };
+  assert.equal(await f.controller.startPlaylist(playlist), false);
+  const count = f.calls.length;
+  assert.equal(await f.controller.setPaused(true), false);
+  assert.equal(f.calls.length, count);
+  f.controller.dispose();
+});
+
+test("changed pause while a poll is inflight is sent after that poll", async () => {
+  const f = fixture(); await f.controller.startPlaylist(playlist);
+  const gate = deferred(); let count = 0;
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return ++count === 1 ? gate.promise : f.response({ state: "paused", version: 4 });
+  };
+  const polling = f.controller.poll();
+  const changed = f.controller.setPaused(true);
+  assert.equal(count, 1);
+  gate.resolve(f.response({ state: "recording", version: 3 }));
+  await polling; assert.equal(await changed, true);
+  assert.deepEqual(f.calls.filter((call) => call[0] === "heartbeat").map((call) => call[3].paused), [false, true]);
+  f.controller.dispose();
+});
+
+test("changed resume during a pending pause sends latest false intent afterward", async () => {
+  const f = fixture(); await f.controller.startPlaylist(playlist);
+  const gate = deferred(); let count = 0;
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return ++count === 1 ? gate.promise : f.response({ state: "recording", version: 4 });
+  };
+  const pause = f.controller.setPaused(true);
+  const resume = f.controller.setPaused(false);
+  gate.resolve(f.response({ state: "paused", version: 3 }));
+  await Promise.all([pause, resume]);
+  assert.deepEqual(f.calls.filter((call) => call[0] === "heartbeat").map((call) => call[3].paused), [true, false]);
+  f.controller.dispose();
+});
+
+test("terminal, disposed and changed accounts cannot publish or flush queued pause", async () => {
+  for (const end of ["terminal", "dispose", "account"]) {
+    const f = fixture(); await f.controller.startPlaylist(playlist);
+    const gate = deferred(); let heartbeats = 0;
+    f.api.heartbeat = async () => { heartbeats++; return gate.promise; };
+    const polling = f.controller.poll();
+    const changed = f.controller.setPaused(true);
+    if (end === "terminal") await f.controller.endPlaylist();
+    else if (end === "dispose") f.controller.dispose();
+    else f.account({ id: "other", signedIn: true, pro: true });
+    const count = f.calls.length;
+    const states = f.states.length;
+    assert.equal(await f.controller.setPaused(false), false);
+    assert.equal(f.calls.length, count);
+    assert.equal(f.states.length, states);
+    gate.resolve(f.response({ state: "recording", version: 9 }));
+    await polling; assert.equal(await changed, false);
+    assert.equal(heartbeats, 1);
+    f.controller.dispose();
+  }
+});
+
+test("manual intent waits for authoritative replies and preserves recorder pause manifest", async () => {
+  const f = fixture(); await recording(f);
+  let commandVersion = f.controller.snapshot.version;
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return f.response({ state: "recording", version: ++commandVersion });
+  };
+  await f.controller.setPaused(true);
+  assert.equal(f.media.state, "recording"); // No optimistic local pause.
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return f.response({ state: args[2].paused ? "paused" : "recording", version: ++commandVersion });
+  };
+  await f.controller.poll();
+  assert.equal(f.media.state, "paused");
+  const startMs = f.clock + 10000;
+  f.advance(250);
+  await f.controller.setPaused(false);
+  assert.equal(f.media.state, "recording");
+  await f.controller.endPlaylist();
+  const final = f.calls.find((call) => call[0] === "finalize")[3];
+  assert.deepEqual(final.pauses, [{ startMs, endMs: startMs + 250 }]);
+  f.controller.dispose();
+});
+
+test("scheduled start remains server-authoritative when manual pause is requested", async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  await f.controller.startPlaylist(playlist);
+  const startAtMs = f.controller.snapshot.scheduledStartMs;
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    return f.response({ state: "scheduled", version: 3, startAtMs });
+  };
+  await f.controller.setPaused(true);
+  assert.equal(f.controller.snapshot.state, "scheduled");
+  assert.equal(f.media.state, "inactive");
+  f.advance(200);
+  assert.equal(f.media.state, "recording");
+  f.controller.dispose();
+});
+
 test("single response boundary rejects malformed commands and more than two cameras", () => {
   const f = fixture();
   assert.throws(() => normalizeWorkoutRecordingResponse(f.response({ version: -1 })), /invalid_command/);

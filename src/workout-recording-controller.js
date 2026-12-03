@@ -71,6 +71,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let startTimer, durationTimer, pollPromise, enablePromise, startPromise, endPromise, stopPromise;
   const manifest = [], pauses = [];
   let pauseStartMs = null;
+  let localInitiator = false, desiredPaused = false;
 
   const snapshot = () => ({ state, error, sessionId, deviceId, version,
     cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
@@ -216,6 +217,26 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     state = "disposed"; emit();
   };
 
+  const poll = () => {
+    if (pollPromise) return pollPromise;
+    if (!alive || terminal || !sessionId || !deviceId || !requireAccount()) return Promise.resolve(snapshot());
+    pollPromise = (async () => {
+      try {
+        let sentPaused;
+        do {
+          sentPaused = desiredPaused;
+          const command = await timed(() => api.heartbeat(sessionId, deviceId,
+            { ready: !terminal, version, localTimeMs: now(), recordingState: recorder?.state ?? "none",
+              ...(localInitiator ? { paused: sentPaused } : {}) }, options()));
+          apply(command);
+          // A manual change during a coalesced poll must follow its response.
+        } while (alive && !terminal && localInitiator && desiredPaused !== sentPaused && requireAccount());
+      } catch { if (alive && !terminal) fail("heartbeat_failed"); }
+      return snapshot();
+    })().finally(() => { pollPromise = null; });
+    return pollPromise;
+  };
+
   return {
     get snapshot() { return snapshot(); },
     /** Explicit consent precedes both camera permission and server registration. */
@@ -264,7 +285,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           const command = await timed(() => api.start(sessionId,
             { requestId: requestId(), playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue }, options()));
           if (terminal) return false;
-          apply(command); return !terminal;
+          apply(command);
+          localInitiator = !terminal;
+          return localInitiator;
         } catch { if (alive && !terminal) fail("playlist_start_failed"); return false; }
       })();
       return startPromise;
@@ -285,19 +308,14 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
       })();
       return endPromise;
     },
-    poll() {
-      if (pollPromise) return pollPromise;
-      if (!alive || terminal || !sessionId || !deviceId || !requireAccount()) return Promise.resolve(snapshot());
-      pollPromise = (async () => {
-        try {
-          const command = await timed(() => api.heartbeat(sessionId, deviceId,
-            { ready: !terminal, version, localTimeMs: now(), recordingState: recorder?.state ?? "none" }, options()));
-          apply(command);
-        } catch { if (alive && !terminal) fail("heartbeat_failed"); }
-        return snapshot();
-      })().finally(() => { pollPromise = null; });
-      return pollPromise;
+    /** Publish manual player intent only; server replies still drive camera pause intervals. */
+    setPaused(paused) {
+      if (typeof paused !== "boolean" || !alive || terminal || !localInitiator || !allowed()) return Promise.resolve(false);
+      if (desiredPaused === paused) return Promise.resolve(true);
+      desiredPaused = paused;
+      return poll().then(() => alive && !terminal && accountMatches());
     },
+    poll,
     signOut: dispose,
     dispose
   };
