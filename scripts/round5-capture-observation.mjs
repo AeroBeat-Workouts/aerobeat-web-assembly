@@ -117,7 +117,7 @@ export async function observeRound5Capture({ label = null, phase = 'before' } = 
         drawing, fontAvailability: fonts.map(font => ({ font, check: document.fonts?.check(font) ?? null })),
         materials: materials(p) };
     }),
-    gaps: ['No CSS/world/video/gameplay freeze applied; parent may retain its existing supported cosmetic screenshot options.',
+    gaps: ['This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.',
       'Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.',
       'Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.',
       'Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.',

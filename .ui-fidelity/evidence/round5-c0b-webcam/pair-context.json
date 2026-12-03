@@ -1,0 +1,174 @@
+{
+  "state": "04-setup-webcam-framing",
+  "mode": "flat",
+  "tier": "structural",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.png",
+      "bytes": 895790,
+      "sha256": "ca8b59eafc23798dc4a35555b82b4f22359d171a9da2292a857c8a3a9e25d572"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261203-212330/round5-account-free-flat-webcam-framing.png",
+      "bytes": 1027284,
+      "sha256": "0851aa433396bd94e280f48a033f253572668a662c802982eb0640f44e0c9d36"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.json",
+      "bytes": 27386,
+      "sha256": "9f3c896c89f43c3ac426a925120b8177df54dafe2ecf287cacf3db23037ac827"
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261203-212330/round5-account-free-flat-webcam-framing.observation.json",
+      "bytes": 65722,
+      "sha256": "beabe4653dd8e480cdae18d6cdb5d635ccab411302fcf411b8940e042385bd46"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261203-212330/metrics.json",
+      "bytes": 4053,
+      "sha256": "41fe165c94367d2b1082cbd3c635467b32a0770fb1803a1fe4618836b7f2b0a1"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261203-212330/round5-account-free-flat-native.json",
+      "bytes": 17617,
+      "sha256": "f6e9d1f99b097b1ad78070bff03ac8d660190b709bb9d67b46ed0dcf5fdcf140"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "c0b66884",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualProductCommitParentReported": "c0b6688480f1d62f0331cbec69c8db8335e73e02",
+  "actualBundleParentReported": "integration-X_Yyermn.js",
+  "actualFingerprintParentReported": "565117f6c2b5d7ce4e72f961cde2122324bae37288ee0ede2554b951c4b8ded0",
+  "actualCaptureHostParentReported": "dgx-spark-a",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "actualBeforeViewport": {
+    "width": 1600,
+    "height": 1000,
+    "dpr": 1
+  },
+  "actualAfterViewport": {
+    "width": 1600,
+    "height": 1000,
+    "dpr": 1
+  },
+  "actualSampleSpanMilliseconds": 4892.5,
+  "beforeAfterPartsEqual": true,
+  "referenceProtocol": {
+    "fontSetStatus": "loaded",
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "actualProtocol": {
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "No CSS/world/video/gameplay freeze applied; parent may retain its existing supported cosmetic screenshot options.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualNativeFraming": {
+    "label": "webcam-framing",
+    "route": "setup-webcam",
+    "mode": "menu",
+    "guest": true,
+    "xr": false,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": true,
+      "readyState": 4,
+      "poses": 11,
+      "busy": false,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "controllerButtons": 1
+    },
+    "xrSessions": null,
+    "parts": [
+      {
+        "key": "heading",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 140,
+        "w": 423,
+        "h": 104
+      },
+      {
+        "key": "camera-preview",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 440,
+        "w": 560,
+        "h": 340
+      },
+      {
+        "key": "camera-continue",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 690,
+        "w": 320,
+        "h": 66
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      }
+    ]
+  },
+  "functionalRun": {
+    "passes": 17,
+    "failures": 1,
+    "pageErrors": []
+  },
+  "pairingValidity": "VALID for registered flat framing comparison, not free Home. Actual is guest pre-auth framing, not a free-account capture. Exact PNG hash plus same-load route/kit/menu/parts bracket observations; not atomic GPU/video-frame proof.",
+  "bindingLimitation": "Reference observation is same-load author capture; actual Canvas history is since observer installation, not isolated screenshot-frame paint. Span includes live video/world evolution. Host/bundle/fingerprint parent attestations are distinguished from measured fields."
+}
