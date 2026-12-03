@@ -11,6 +11,10 @@
 // AEROBEAT_POSE_MODE=landmarks: explicit opt-in, real fakecam+CV; synthetic CV OUTPUT only.
 // AEROBEAT_POSE_MODE=camera (default): untouched CV, parent recording must calibrate;
 // controlled missing-hand tests are reported as gaps, never simulated passes.
+// AEROBEAT_CAMERA_MOTION=1: opt-in 20s untouched-CV authored-hit observation using
+// held5-then-real-opposite-swings6.y4m (11s loop). No pose/clock injection.
+// MediaStream video.currentTime is NOT known file phase: report raw hits with
+// cut uncertainty unless an actual 11s file-backed preview exposes its phase.
 // AEROBEAT_IWER points at the project's iwer.min.js; screenshots/results in AEROBEAT_OUT.
 // Adapted from e2e-vr-visual-test.mjs (IWER setup, genuine map import, webcam CV seam).
 // Requires native pitch-preserving graph audio. A separate stopped-session 440Hz
@@ -78,7 +82,7 @@ async function pitchProbe(game) {
       finally { clearTimeout(timer); }
     };
     try {
-      if (before.session !== 'stopped') throw new Error('Pitch probe requires an actually stopped gameplay session');
+      if (!['stopped', 'completed'].includes(before.session)) throw new Error('Pitch probe requires a genuinely terminal gameplay session');
       const content = g.graph.content.getSnapshot();
       if (before.source?.kind !== 'array-buffer' || !content.song?.audio?.filePath) throw new Error('Imported source cannot be restored through public content asset/audio APIs');
       const asset = g.graph.content.readAsset(content.song.audio.filePath);
@@ -308,6 +312,65 @@ async function hitSelectedVrTarget(page, game, hand) {
   return { hand, hit, attempts, before, after: await scoreState(), elapsedMs: 20000 - Math.max(0, deadline - Date.now()), connections: await page.evaluate(() => Object.fromEntries(['left', 'right'].map(h => [h, window.__xrDevice.controllers[h].connected]))) };
 }
 
+// Observation only: MediaStream elapsed time is not certified fake-file phase.
+async function observeCameraMotion(page, game, hand) {
+  const sample = () => game.evaluate(g => {
+    const state = g.graph.gameplay.getSnapshot(), input = g.graph.input.getSnapshot();
+    let video = null, getter = null, surfaceError = null;
+    try {
+      const surface = g.getCameraPreviewSurface?.();
+      video = surface instanceof HTMLVideoElement ? surface : surface?.videoElement ?? surface?.video ?? null;
+      if (video) getter = 'getCameraPreviewSurface';
+      if (!(video instanceof HTMLVideoElement) && typeof g.videoElement === 'function') { video = g.videoElement(); getter = 'videoElement'; }
+    } catch (error) { surfaceError = String(error); }
+    const hasTime = video instanceof HTMLVideoElement && Number.isFinite(video.currentTime);
+    const filePhaseKnown = Boolean(hasTime && !video.srcObject && video.currentSrc && Number.isFinite(video.duration) && Math.abs(video.duration - 11) < .1);
+    return { observedAtMs: performance.now(), session: state.session, clock: g.graph.audio.getClockSnapshot(), rate: g.graph.audio.getPlaybackRate(),
+      score: state.scorePartitions.filter(p => !String(p.partitionId).endsWith('|input:xr')).reduce((n, p) => n + Number(p.score ?? 0), 0),
+      judgements: g.graph.gameplay.getJudgements().filter(j => !j.shadow),
+      events: g.graph.content.getSnapshot().resolvedEvents.map(e => ({ eventId: e.eventId, authoredBeat: e.authoredBeat })),
+      media: { getter, surfaceError, currentTime: hasTime ? video.currentTime : null, duration: Number.isFinite(video?.duration) ? video.duration : null,
+        sourceKind: video?.srcObject ? 'MediaStream (file-loop offset unknown)' : video?.currentSrc ? 'file-backed' : 'unavailable',
+        phaseModulo11: hasTime ? ((video.currentTime % 11) + 11) % 11 : null, filePhaseKnown },
+      cv: { status: g.graph.cv.getStatus(), frame: g.graph.cv.getLatestPoseFrame() },
+      input: { calibration: input.calibration, tracking: input.tracking, latestEvidence: input.latestEvidence },
+      equipment: g.currentEquipmentPoses ?? null };
+  });
+  const before = await sample(), seen = new Set(before.judgements.map(j => `${j.eventId}:${j.result}`));
+  const result = { hand, beforeScore: before.score, afterScore: before.score, observations: [], freshHit: null, continuousMotionHit: null,
+    phaseLimitation: before.media.filePhaseKnown ? null : 'MediaStream/file offset unknown: modulo elapsed time is not certified fixture phase. No continuous-motion hit pass.', last: null };
+  const started = Date.now(), deadline = started + 20000;
+  let previousPollAtMs = before.observedAtMs;
+  while (Date.now() < deadline && !result.continuousMotionHit) {
+    await page.waitForTimeout(75);
+    const current = await sample(), gapMs = current.observedAtMs - previousPollAtMs;
+    previousPollAtMs = current.observedAtMs;
+    result.afterScore = current.score;
+    result.last = current;
+    for (const judgement of current.judgements) {
+      const key = `${judgement.eventId}:${judgement.result}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const evidenceAgeMs = Number.isFinite(judgement.evidenceTimestampMs) ? current.session.timestampMs - judgement.evidenceTimestampMs : null;
+      const committedAgeMs = Number.isFinite(judgement.committedTimelinePositionMs) && current.rate > 0 ? (current.session.timelinePositionMs - judgement.committedTimelinePositionMs) / current.rate : null;
+      const beat = current.events.find(e => e.eventId === judgement.eventId)?.authoredBeat;
+      const selectedTarget = beat?.hand === hand || (typeof beat?.type === 'string' && beat.type.endsWith(`_${hand}`));
+      const fresh = gapMs <= 500 && evidenceAgeMs !== null && evidenceAgeMs >= 0 && evidenceAgeMs <= 500 && committedAgeMs !== null && committedAgeMs >= 0 && committedAgeMs <= 500;
+      const safePhase = current.media.filePhaseKnown && current.media.phaseModulo11 >= 6 && current.media.phaseModulo11 <= 10.5;
+      const observation = { judgement, firstSeenAtMs: current.observedAtMs, pollGapMs: gapMs, evidenceAgeMs, committedAgeMs, selectedTarget, fresh, media: current.media, score: current.score };
+      result.observations.push(observation);
+      if (judgement.result === 'hit' && selectedTarget && fresh && current.input.latestEvidence?.provenance === 'measured' && current.session.state === 'playing' && current.score > 0 && current.score > before.score) {
+        const captured = { ...observation, cv: current.cv, input: current.input, equipment: current.equipment, session: current.session, clock: current.clock };
+        result.freshHit ??= captured;
+        if (safePhase) result.continuousMotionHit = captured;
+      }
+    }
+    if (current.session.state !== 'playing') break;
+  }
+  result.elapsedMs = Date.now() - started;
+  return result;
+}
+
 async function runCase(input, mode, hand, iwer) {
   const row = { id: `${input}-${mode}-${hand}`, input, mode, hand, evidence: input === 'vr' ? 'actual built game, IWER controller input' : poseMode === 'landmarks' ? 'actual built game + real fakecam/CV; synthetic landmark-output seam (not camera-tracking proof)' : 'actual built game + remote browser camera fixture, untouched CV', checks: [], errors: [], screenshots: [], failure: null };
   report.cases.push(row);
@@ -392,6 +455,12 @@ async function runCase(input, mode, hand, iwer) {
     const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: false };
     const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
     check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
+    row.seatedKnee = await game.evaluate(g => {
+      const control = g.shadowRoot?.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
+      return { enabled: g.desiredGameSetup?.kneeStrikesEnabled, control: control ? { disabled: control.disabled, checked: control.checked, title: control.title, label: control.closest('label')?.textContent ?? null } : null };
+    });
+    check(row, 'Seated turns off real knee setting', row.seatedKnee.enabled === false, row.seatedKnee);
+    if (row.seatedKnee.control) check(row, 'existing Seated knee control is disabled with explanation', row.seatedKnee.control.disabled && !row.seatedKnee.control.checked && /seated/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`) && /unavailable|disabled/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`), row.seatedKnee.control);
     chartChecks(row, await snapshot(game), base, settings);
     const controlled = input === 'vr' || poseMode === 'landmarks';
     const inactive = hand === 'left' ? 'right' : 'left';
@@ -452,6 +521,15 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'selected controller hits a genuine authored target with inactive hand disconnected', row.scoredHit.hit?.result === 'hit' && row.scoredHit.hit.hand === hand && row.scoredHit.connections[hand] === true && row.scoredHit.connections[inactive] === false, row.scoredHit);
       check(row, 'real XR score becomes positive and rises after selected-hand hit', xrScore(row.scoredHit.after) > 0 && xrScore(row.scoredHit.after) > xrScore(row.scoredHit.before), { before: row.scoredHit.before, after: row.scoredHit.after });
       await shot('selected-hand-hit');
+    } else if (poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
+      row.cameraMotion = await observeCameraMotion(page, game, hand);
+      // Preserve raw results before a genuine failure throws. Unknown fake-file
+      // phase is a gap, never a full continuous-motion pass even with raw hits.
+      if (row.cameraMotion.phaseLimitation) report.gaps.push(`${row.id}: ${row.cameraMotion.phaseLimitation}`);
+      writeReport();
+      await shot('camera-motion-observed');
+      check(row, 'untouched camera records a new <=500ms selected-hand authored hit with rising positive score', Boolean(row.cameraMotion.freshHit), row.cameraMotion);
+      check(row, 'authored hit is certified in continuous real-motion fixture phase 6–10.5s, excluding recording cut', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
     } else report.gaps.push(`${row.id}: no webcam hit driver; untouched recording is not assumed to hit authored targets`);
     await game.evaluate(g => g.pause());
     const paused = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
@@ -471,9 +549,11 @@ async function runCase(input, mode, hand, iwer) {
     const resetState = await snapshot(game);
     check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
     await shot('reset');
+    // Reset reconfigures content into calibration; establish the probe's real stopped state.
+    await game.evaluate(g => g.stop());
     row.pitchProbe = await pitchProbe(game);
     const probe = row.pitchProbe;
-    check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && probe.before.session === 'stopped' && probe.after.session === 'stopped' && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
+    check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && ['stopped', 'completed'].includes(probe.before.session) && probe.after.session === probe.before.session && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
     check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
     await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
