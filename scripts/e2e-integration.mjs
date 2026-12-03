@@ -77,7 +77,15 @@ const projects = path.resolve(repo, '..');
 const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
-const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent'];
+// Round5: --journey=round5-first-vertical --round5-mode=flat|vr
+// --round5-play-mode=flow|boxing; --round5-input=mouse|touch (flat only).
+// Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
+// PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
+const ALL = ['home', 'flat-play', 'flat-test', 'touch', 'settings-theme', 'library', 'vr', 'webcam', 'advance', 'controls', 'auth', 'vr-signin', 'vr-advance', 'friends-setup', 'friends', 'friends-privacy', 'sms-consent', 'round5-first-vertical'];
+const round5Mode = String(flag('round5-mode') ?? 'flat');
+const round5PlayMode = String(flag('round5-play-mode') ?? 'flow');
+const round5Input = String(flag('round5-input') ?? 'mouse');
+if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
@@ -255,8 +263,8 @@ const I = '(/** @type {any} */ (window)).__integration';
 const expectedApiAnswer = (m) => /^Failed to load resource: the server responded with a status of (403|404|410|422)/u.test(m.text()) && /^https:\/\/api\.aerobeat-workouts\.com\/v1\/(playlists\/daily|playlists|playlists\/mine|maps\/[^/]+\/[^/]+\/package)$/u.test(m.location().url)
   || (/^Failed to load resource: the server responded with a status of (400|429)/u.test(m.text()) && m.location().url === 'https://api.aerobeat-workouts.com/v1/auth/device/token');   // device-code poll: authorization_pending / slow_down
 /** One fresh browser context per journey. */
-async function openJourney(journey, { touch = false, xr = false, camera = false } = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
+async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
+  const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
   if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
   if (xr) {
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
@@ -358,8 +366,9 @@ const libraryHas = (J, mapId) => J.ev(async (id) => {
   return { sources, selected: g.libraryView.selectedCollectionId, has: sources.some((x) => String(x.sourceId).toLowerCase() === id.toLowerCase()) };
 }, mapId);
 /** The flat Menu button: the run stops and the menu comes back on results. */
-async function menuButtonToResults(J, label, expectMap, expectPurpose) {
-  await J.page.locator('#back-to-menu').click();
+async function menuButtonToResults(J, label, expectMap, expectPurpose, how = 'mouse') {
+  if (how === 'touch') await J.page.locator('#back-to-menu').tap();
+  else await J.page.locator('#back-to-menu').click();
   const back = await waitScreen(J, 'results', null, 20000);
   await settle(J);
   const r = await J.ev(() => { const x = (/** @type {any} */ (window)).__integration, g = /** @type {any} */ (document.querySelector('aero-game')); return { screen: x.menu.screen.id, hidden: x.menu.hidden, body: document.body.classList.contains('hosted'), mode: x.state.mode, lastResult: x.state.lastResult && { purpose: x.state.lastResult.purpose, map: x.state.lastResult.map.id, end: x.state.lastResult.end, hits: x.state.lastResult.hits, misses: x.state.lastResult.misses }, session: g.graph.gameplay.getSnapshot().session?.state }; });
@@ -1347,9 +1356,270 @@ async function friendsPrivacy(J) {
   noErrors(J, 'final');
 }
 
+// Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
+// resolved by stable semantic key and filtered for the current live part generation.
+async function round5FirstVertical(J) {
+  const { page, ev, sleep } = J, vrMode = round5Mode === 'vr';
+  const prefix = `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const inputs = [], probes = [], popupChecks = [];
+  let world = null;
+  const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
+  const probe = async (label) => {
+    const state = await ev(() => {
+      const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session;
+      return { route: x.round5.route, mode: x.state.mode, guest: !x.auth.athlete,
+        xr: Boolean(x.menu.xr.active), session: session?.state ?? null, purpose: session?.purpose ?? null,
+        difficulty: x.round5.difficulty, obstaclesEnabled: g.desiredGameSetup?.obstaclesEnabled,
+        camera: { session: Boolean(x.camera?.session), readyState: x.camera?.video?.readyState ?? null,
+          poses: x.camera?.session?.cv.getStatus().poseFrameCount ?? 0, busy: Boolean(x.camera?.busy) },
+        xrSessions: window.__xrRec ? { requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } : null,
+        parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
+          .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
+    });
+    probes.push({ label, ...state }); return state;
+  };
+  // Derive actual CSS viewport coordinates from the current native part's root.
+  // Enabled targets additionally have to contain that point in hands' hit rectangle.
+  const target = async (key, allowDisabled = false) => {
+    const ready = await until(page, ([key, allowDisabled]) => {
+      const x = window.__integration, p = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
+      return p && p.show >= 0.99 && p.want === 1 && (allowDisabled || !p.disabled);
+    }, [key, allowDisabled]);
+    must(`${J.j} native part ${key} is ready`, ready);
+    return ev(([key, allowDisabled]) => {
+      const x = window.__integration, m = x.menu, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
+      const canvas = m.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
+      const point = m.context.camera.camera.worldToScreen(p.root.getPosition());
+      const hit = m.hands.targetsOnScreen()[p.id];
+      return { key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked),
+        x: bounds.left + point.x * bounds.width / canvas.width, y: bounds.top + point.y * bounds.height / canvas.height,
+        inNativeHit: Boolean(allowDisabled || m.xr.active || (hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom)),
+        width: innerWidth, height: innerHeight };
+    }, [key, allowDisabled]);
+  };
+  const trigger = (value) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), value);
+  const grips = (left, right) => ev(([left, right]) => {
+    const d = window.__xrDevice;
+    d.controllers.left.position.set(...left); d.controllers.right.position.set(...right);
+    d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1);
+  }, [left, right]);
+  const button = async (key) => {
+    await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 1), key); await sleep(250);
+    await ev((key) => window.__xrDevice.controllers.right.updateButtonValue(key, 0), key); await sleep(300);
+    inputs.push({ type: 'iwer-button', key });
+  };
+  const select = async (key, allowDisabled = false) => {
+    const p = await target(key, allowDisabled);
+    const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
+    if (inVr) {
+      // Same controller origin/quaternion and hold/release protocol as vr().
+      await trigger(0);
+      // Actually leave a resting ray before re-entering a new part; never clear the guard.
+      await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
+      await sleep(200);
+      await ev((id) => {
+        const m = window.__integration.menu, d = window.__xrDevice, c = d.controllers.right;
+        const part = [...window.__integration.round5.kit.items].find((p) => p.id === id);
+        const R = m.context.camera.parent.getPosition(), h = d.position;
+        c.position.set(h.x + 0.18, h.y - 0.35, h.z - 0.25);
+        const t = part.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+        const dx = t.x - o.x, dy = t.y - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz);
+        let q = [dy / L, -dx / L, 0, 1 - dz / L]; const norm = Math.hypot(...q); q = q.map((v) => v / norm);
+        c.quaternion.set(...q);
+      }, p.id);
+      await sleep(400);
+      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await ev((id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id));
+      if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
+      await trigger(1);
+      try {
+        if (allowDisabled) await sleep(900);
+        else must(`${J.j} completed trigger hold ${key}`, await until(page, (id) => {
+          const kit = window.__integration.round5.kit, p = [...kit.items].find((p) => p.id === id);
+          return !p || p.removing || p.flash > 0 || (p.locked && [...kit.items].some((p) => p.key === 'premium-tip' && !p.removing));
+        }, p.id, 6000));
+        await sleep(150);
+      } finally { await trigger(0); }
+      inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
+    } else {
+      must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
+      if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
+      else { await page.mouse.click(p.x, p.y); await rest(J); }
+      inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
+    }
+    await sleep(350);
+  };
+  const snapshot = async (label) => { await probe(label); await J.shot(`${prefix}-${label}`); };
+  const sameWorld = async (label, hosted = false) => {
+    const state = await page.evaluate(({ baseline, hosted }) => {
+      const x = window.__integration, m = x.menu;
+      return { sameApp: m.app === baseline.app, sameCamera: m.context.camera === baseline.camera,
+        sameRig: m.rig === baseline.rig, sameRoot: m.app.root === baseline.root,
+        sameTheme: m.theme === baseline.theme, sameGame: x.game === baseline.game,
+        hostedApp: !hosted || x.game.graph.renderer.app === baseline.app };
+    }, { baseline: world, hosted });
+    must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
+  };
+  try {
+    const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
+    must(`${J.j} actual built page initializes at Setup`, response?.ok() === true && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000) && await route('setup'));
+    const initial = await probe('initial');
+    must(`${J.j} fresh actual guest, no pre-Home calibration or fabricated readiness`, initial.guest && initial.mode === 'menu' && !initial.camera.session && initial.session !== 'calibrating');
+    buildInfo ??= await ev(() => window.__integration.build);
+    world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+    await snapshot('setup');
+    if (vrMode) {
+      await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
+      must(`${J.j} XR available`, await until(page, () => window.__integration.menu.xr.available));
+      await select('enter-vr');
+      must(`${J.j} actual IWER session entered`, await until(page, () => window.__integration.menu.xr.active));
+      await ev(() => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); });
+      await sleep(1200); await snapshot('setup-vr');
+      await select('enter-vr');
+    } else {
+      must(`${J.j} recorded camera fixture exists (no replacement pose/readiness)`, Boolean(y4m));
+      await select('setup-webcam'); must(`${J.j} native Webcam presentation`, await route('setup-webcam'));
+      await snapshot('webcam-permission'); await select('allow-camera');
+      const ready = await until(page, () => { const c = window.__integration.camera; return Boolean(c?.session && c.video?.readyState >= 2 && c.session.cv.getStatus().poseFrameCount > 3); }, null, 120000);
+      must(`${J.j} actual production video frame and CV poses, not a timer`, ready, JSON.stringify((await probe('camera-ready')).camera));
+      must(`${J.j} camera framing has not started gameplay calibration`, (await probe('before-continue')).session !== 'calibrating');
+      await snapshot('webcam-framing'); await select('camera-continue');
+    }
+    must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
+    await sameWorld('Setup to Home'); await snapshot('home');
+    await select('foryou-recommended'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    await select('mode-' + round5PlayMode);
+    must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, (mode) => { const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'mode-' + mode && !p.removing); return p?.accent === true && !p.disabled && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'); }, round5PlayMode));
+    await snapshot('preview');
+    const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
+    const issuePart = (await probe('issue-affordance')).parts.find((p) => p.key === 'playlist-issue');
+    must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1310 && issuePart?.y === 160);
+    // Build the independent website expectation from only the actually selected catalog identifiers.
+    const issueContext = await ev(() => {
+      const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId);
+      if (!p) return null;
+      const source = p.source === 'aerobeat-api' ? 'aerobeat' : p.source === 'beatsaver' ? 'beatsaver' : null;
+      const songKeys = [...new Set(p.maps.flatMap((m) => { const provider = m.provider ?? (['beatsaver', 'aerobeat-authored'].includes(p.source) ? 'beatsaver' : null), id = m.mapId ?? m.id; return typeof id === 'string' && id && ['beatsaver', 'upload', 'youtube'].includes(provider) ? [`${provider}:${provider === 'beatsaver' ? id.toLowerCase() : id}`] : []; }))];
+      return { ...(source ? { playlistId: p.id, playlistSource: source } : {}), songKeys };
+    });
+    must(`${J.j} Issue has genuine canonical selected identifiers`, Boolean(issueContext?.songKeys.length || issueContext?.playlistId));
+    await select('playlist-issue'); await target('issue-back'); await snapshot('issue');
+    await select('issue-back'); must(`${J.j} Issue Back returns to the same playlist`, await route('preview') && await ev((id) => window.__integration.round5.playlistId === id, selectedPlaylistId));
+    for (const category of ['offensive', 'broken', 'copyright', 'other']) {
+      await select('playlist-issue'); await target('issue-' + category);
+      const beforeUrl = page.url();
+      // Attach rejection handling before the native action, including when the action fails.
+      const popupPromise = J.context.waitForEvent('page', { timeout: 15000 }).then((popup) => ({ popup, error: null }), (error) => ({ popup: null, error }));
+      await select('issue-' + category);
+      const opened = await popupPromise;
+      if (opened.error) throw opened.error;
+      const popup = opened.popup;
+      try {
+        await popup.waitForURL((u) => u.protocol === 'https:' && u.hostname === 'www.aerobeat-workouts.com', { timeout: 20000 });
+        await popup.waitForLoadState('domcontentloaded', { timeout: 30000 });
+        const expected = new URL(category === 'copyright' ? '/help/copyright/' : '/help/report/', 'https://www.aerobeat-workouts.com');
+        expected.searchParams.set('category', category);
+        if (issueContext.playlistId) { expected.searchParams.set('playlistId', issueContext.playlistId); expected.searchParams.set('playlistSource', issueContext.playlistSource); }
+        for (const key of issueContext.songKeys) expected.searchParams.append('songKey', key);
+        const actual = new URL(popup.url());
+        const noOpener = await popup.evaluate(() => window.opener === null);
+        const allowed = ['category', 'playlistId', 'playlistSource', 'songKey'];
+        const safe = [...actual.searchParams.keys()].every((key) => allowed.includes(key)) && !actual.hash && !actual.username && !actual.password;
+        const check = { category, correctCanonicalUrl: actual.href === expected.href, noOpener, safeAllowlist: safe, gameStayed: page.url() === beforeUrl };
+        popupChecks.push(check);
+        must(`${J.j} ${category} opens actual canonical website in isolated tab; no token/form submission`, Object.values(check).slice(1).every(Boolean), JSON.stringify(check));
+      } finally { await popup.close(); }
+      // A website handoff may leave the chooser open or return to preview. Only native Back is used.
+      if (!(await route('preview', 300))) { await select('issue-back'); must(`${J.j} Issue closes back to preview`, await route('preview')); }
+    }
+    await select('options'); must(`${J.j} Options opens natively`, await route('options')); await snapshot('options');
+    const obstaclesBefore = (await probe('options-before')).obstaclesEnabled;
+    must(`${J.j} actual game Obstacles setting is observable`, typeof obstaclesBefore === 'boolean');
+    await select('opt-obstaclesOff');
+    must(`${J.j} native Obstacles changes the real controller`, await until(page, (before) => window.__integration.game.desiredGameSetup.obstaclesEnabled === !before, obstaclesBefore));
+    await snapshot('options-obstacles-toggled');
+    await select('opt-obstaclesOff');
+    must(`${J.j} Obstacles native toggle restores actual setting`, await until(page, (before) => window.__integration.game.desiredGameSetup.obstaclesEnabled === before, obstaclesBefore));
+    // Hover/aim cannot open Premium. Only completed click/tap or controller hold may do so.
+    const difficulty = await target('opt-difficulty');
+    must(`${J.j} guest difficulty really is locked`, difficulty.locked);
+    if (!vrMode && round5Input === 'mouse') { await page.mouse.move(difficulty.x, difficulty.y); await sleep(250); }
+    must(`${J.j} Premium absent before actual selection`, !(await probe('before-premium')).parts.some((p) => p.key === 'premium-tip'));
+    await select('opt-difficulty'); await target('premium-close'); await snapshot('premium');
+    must(`${J.j} Premium selection never grants guest fixed difficulty`, (await probe('premium-open')).difficulty === 'auto');
+    await select('premium-close');
+    for (const key of ['opt-oneHanded', 'opt-seated']) {
+      const before = await probe('before-' + key); must(`${J.j} ${key} remains explicitly disabled`, before.parts.find((p) => p.key === key)?.disabled === true);
+      await select(key, true);
+      const after = await probe('after-' + key);
+      must(`${J.j} ${key} cannot mutate real options`, after.route === 'options' && after.obstaclesEnabled === before.obstaclesEnabled && after.difficulty === before.difficulty && !after.parts.some((p) => p.key === 'premium-tip'));
+    }
+    await select('opt-done'); must(`${J.j} Done returns to preview, still no implicit Play`, await route('preview') && (await probe('done')).mode === 'menu');
+    await sameWorld('preview/options/Issue return');
+    const map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
+    await select('play');
+    if (vrMode) {
+      await grips([-0.2, 1, -0.2], [0.2, 1, -0.2]);
+      must(`${J.j} genuine VR Play waits for T-pose`, await until(page, () => { const g = window.__integration.game, s = g.graph.gameplay.getSnapshot().session, xr = g.graph.renderer.describe().xr; return Boolean(g.hostedVr && xr.presenting && s?.state === 'calibrating' && xr.hud.lines.join(' ').includes('T-pose')); }, null, 150000));
+      await snapshot('calibration'); await sameWorld('VR hosted calibration', true);
+      await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+      must(`${J.j} IWER T-pose reaches real countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown', null, 10000));
+      await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
+    } else {
+      await waitForRun(J, 'play', 'explicit Play imports actual map and starts hosted Play');
+      must(`${J.j} real Play-time calibration is visible`, await until(page, () => {
+        const g = window.__integration.game; return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && [...g.shadowRoot.querySelectorAll('.play-calibration-checklist, .transient-cue')].some((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.hidden && r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility === 'visible'; });
+      }, null, 30000));
+      await snapshot('calibration');
+      must(`${J.j} actual game camera CV runs after camera handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
+    }
+    must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+    await sameWorld('hosted gameplay', true); await snapshot('playing');
+    if (vrMode) {
+      await button('b-button');
+      must(`${J.j} B genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await snapshot('paused'); await button('b-button');
+      must(`${J.j} B menu returns genuine results`, await waitScreen(J, 'results', null, 20000));
+      const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id, end: x.state.lastResult?.end, mode: x.state.mode, active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends }; });
+      must(`${J.j} results preserve actual run and single XR session`, result.map === map && result.end === 'stopped' && result.mode === 'menu' && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
+    } else {
+      // A native flat Pause must actually exist; never call game.pause or click a hidden control.
+      const pause = page.getByRole('button', { name: /^Pause$/u });
+      if (await pause.count() === 1 && await pause.isVisible()) {
+        if (round5Input === 'touch') await pause.tap(); else await pause.click();
+        inputs.push({ type: round5Input, key: 'visible-flat-pause' });
+        must(`${J.j} native flat Pause pauses real session`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+        await snapshot('paused');
+      } else step(`${J.j} native flat Pause affordance exists`, false, 'No visible native Pause in this build; no API pause injection. Results/return still exercised.');
+      await menuButtonToResults(J, 'Menu returns actual stopped results', map, 'play', round5Input);
+      inputs.push({ type: round5Input, key: 'back-to-menu' });
+    }
+    await snapshot('results'); await sameWorld('results return');
+    if (vrMode) {
+      // Results still use the stock runtime target. Feed its actual position to the same IWER protocol.
+      await ev(() => {
+        const m = window.__integration.menu, d = window.__xrDevice, c = d.controllers.right, t = m.targets.find((p) => p.name === 'back').hit.getPosition(), R = m.context.camera.parent.getPosition();
+        c.position.set(0.18, 1.25, -0.25);
+        const dx = t.x - R.x - c.position.x, dy = t.y - R.y - c.position.y, dz = t.z - R.z - c.position.z, L = Math.hypot(dx, dy, dz);
+        const q = [dy / L, -dx / L, 0, 1 - dz / L], norm = Math.hypot(...q); c.quaternion.set(...q.map((v) => v / norm));
+      });
+      await sleep(400); await trigger(1);
+      try { must(`${J.j} native results Back returns Home in VR`, await route('home', 6000)); } finally { await trigger(0); }
+      inputs.push({ type: 'iwer-ray-trigger', key: 'stock-results-back' });
+    } else { await press(J, 'back', round5Input); must(`${J.j} native results Back returns Home`, await route('home')); }
+    await sameWorld('final Home'); await snapshot('home-return');
+    noErrors(J, 'final');
+  } finally {
+    await probe('final-or-failure').catch(() => {});
+    if (vrMode) await trigger(0).catch(() => {});
+    await world?.dispose();
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ mode: round5Mode, playMode: round5PlayMode, input: round5Input, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+  }
+}
+
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent };
-const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true } };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical };
+const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
+  'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 const journeyTimes = {};
 
 try {
