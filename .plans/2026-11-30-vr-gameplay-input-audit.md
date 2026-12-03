@@ -790,3 +790,43 @@ Maps whose half-beat is 200–249 ms gain the most (32ca9, 28052). Faster maps (
 - E2E webcam/flat `node scripts/validate-theme-note-colors-browser.js`: 24/24 PASS on the committed tree.
 - Goldens: new candidates `vr-play-track-floor` and `handoff-track-floor`. Thirteen existing `e2e-vr-visual-test` candidates (flat Test, VR Test, VR Play, hands, Boxing playing, handoff loading/T-pose) differed by 5.6–10%, and the three hosted-scene candidates by 16–23% (aqua colours and the pale aqua playfield on the handoff page), because note/saber/glove colours and the near track changed. They were rewritten with a manifest history reason. All await Derrick.
 - Not run: a real Quest 2.
+
+## VR Boxing targets too high: upper-chest anchor (2026-12-03, Bead `m5ix.26`)
+
+**Symptom.** In Derrick's Quest 2 playtest on Dec 2 (Infinite), VR Boxing targets felt too high. The fix was explicitly approved.
+
+**Source diagnosis (origin/main `7effc55`).**
+- In VR, judge Y = 1 is the calibrated shoulder joint: eye height × 0.818/0.936 (m5ix.16).
+- `<aero-game>.boxingHeightTuning()` returned `shoulderWorldY: 1` in VR. Game Setup offsets are 0 by default.
+- The gameplay judge (`setBoxingHeightTuning` → `boxingTargetCenter`) and the renderer (`heightWorldY`) both read that one value. Every punch row (converter rows 0–2, including the m5ix.25 VR chart) therefore sat at the shoulder joint.
+- Drawn and judged heights already agreed at the beat. The renderer's approach bounce is visual only: +15/+11/+6.5 cm at −1.2/−0.6/−0.3 beats, 0 from the beat on.
+- Absolute reference: there is none. The boxing research (`c1824a1`) gives angles below the eye (straight 38°, hook 35°, uppercut 15°) but treats its metres as ±20% assumed. Ours were about 26°. We claim no parity with ShadowBoxr.
+
+**Change (VR only).**
+- `xrBoxingTargetWorldY(calibration)` (`src/xr-equipment-source.js`) puts the target anchor at the upper chest: 0.769 H, midway between the shoulder joint (0.818 H) and the chest line (0.720 H) in Drillis & Contini proportions. That is 0.940 × the calibrated shoulder height.
+- `boxingHeightTuning()` returns it whenever the game is presenting XR (Play or Test in VR, not recorded replay), so judge and renderer move together.
+- Per-family offsets still apply on top.
+- Webcam (no XR presentation) and Flow (no height tuning) are unchanged.
+
+**Heights (m, local-floor), before → after:**
+
+| Eye height | Shoulder joint (before) | Upper chest (after) | Change |
+|---|---|---|---|
+| 1.50 | 1.311 | 1.232 | −7.9 cm |
+| 1.60 | 1.398 | 1.314 | −8.4 cm |
+| 1.64 | 1.433 | 1.347 | −8.6 cm |
+| 1.70 | 1.486 | 1.397 | −8.9 cm |
+| 1.78 | 1.556 | 1.463 | −9.3 cm |
+
+The same height applies to every row. Angle below the eye at the hit plane goes from about 26° to about 36–37°.
+
+**Verification.**
+- `test/xr-equipment-source.test.js`, "VR Boxing target height":
+  - It checks every punch family in rows 0–2, drawn by the real scene model under the real VR rig.
+  - It measures the judged height by bisecting where level jabs stop hitting in the real coordinator. At eye 1.50 the hit band is 0.919–1.545 m with centre 1.2320 m. At eye 1.78 the band is 1.090–1.834 m with centre 1.4622 m. Both equal the drawn height.
+  - With the old anchor the test fails.
+- Harness, sloppy T-pose, 1.6/1.75/1.9 m athletes, 2/4/7 m/s, ±120 ms:
+  - Old anchor: straights, tight hooks and both uppercut styles 90/90; long hooks 84/90.
+  - New anchor: straights, tight hooks and both uppercut styles 90/90; long hooks 84/90 (direction misses at ±120 ms).
+- IWER `--journey=boxing` (`.browser.lock`): 30/30 PASS. Step 4h: drawn 1.315 m = judged 1.315 m at the beat (shoulders 1.398 m). All 30 punches hit, and the held glove misses. Goldens are within 5%.
+- Not yet felt on a real Quest. Derrick's retest is the acceptance check.

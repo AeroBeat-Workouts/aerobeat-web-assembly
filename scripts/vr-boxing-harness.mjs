@@ -9,7 +9,7 @@ import { createAeroGameplaySessionCoordinator } from "@aerobeat/web-gameplay";
 import { pushPoseHistory, resolvePoseAt, resolvePoseAnchorAt, resolvedGloveObbContactsBoxingTarget } from "@aerobeat/web-gameplay/equipment-pose-collision.js";
 import { resolveGloveColliderParts } from "@aerobeat/web-contracts";
 // --calibration=old compares against a saved copy of the previous calibration (.tmp/xr-equipment-source.orig.js, from git).
-const { xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrTposeCalibration } = await import(process.argv.includes("--calibration=old") ? "../.tmp/xr-equipment-source.orig.js" : "../src/xr-equipment-source.js");
+const { xrBoxingTargetWorldY, xrEquipmentFrame, xrIdentityEquipmentProjector, xrModeCalibration, xrTposeCalibration } = await import(process.argv.includes("--calibration=old") ? "../.tmp/xr-equipment-source.orig.js" : "../src/xr-equipment-source.js");
 import { gameplayBoxingColliderSettings } from "../src/gameplay-visual-runtime.js";
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { athlete, bodyToGrip, guardPoint, headPose, punchMotion, tposeGrips } from "./vr-boxing-kinematics.js";
@@ -40,11 +40,13 @@ export function runPunch({ heightM, family, hand, row, speed, errorMs, held = fa
   if (!body) throw new Error("T-pose rejected");
   const cal = xrModeCalibration(body, "boxing");
   const column = COLUMN[family][hand], cell = row * 4 + column;
+  // The product's VR target anchor (<aero-game>.boxingHeightTuning: xrBoxingTargetWorldY), unless a test overrides it.
+  const anchorY = tuning?.y ?? (typeof xrBoxingTargetWorldY === "function" ? xrBoxingTargetWorldY(cal) : 1);
   // Where the judge's target really is, in the athlete's body frame (the calibration may be off).
   const fwd = { x: -Math.sin(cal.facingYawRad), z: -Math.cos(cal.facingYawRad) }, rgt = { x: Math.cos(cal.facingYawRad), z: -Math.sin(cal.facingYawRad) };
   const lateral = (column - 1.5) * cal.cellMetres;
   const targetWorld = { x: cal.bodyCentreM.x + rgt.x * lateral + fwd.x * cal.hitPlaneDistanceM, z: cal.bodyCentreM.z + rgt.z * lateral + fwd.z * cal.hitPlaneDistanceM };
-  const targetBody = { right: targetWorld.x, up: cal.shoulderHeightM + ((tuning?.y ?? 1) - 1) * cal.cellMetres, forward: -targetWorld.z };
+  const targetBody = { right: targetWorld.x, up: cal.shoulderHeightM + (anchorY - 1) * cal.cellMetres, forward: -targetWorld.z };
   const motion = punchMotion(a, family, hand, targetBody, targetBody.forward, speed, style);
   const other = hand === "left" ? "right" : "left";
   const grips = (songMs) => {
@@ -57,7 +59,7 @@ export function runPunch({ heightM, family, hand, row, speed, errorMs, held = fa
   g.configureContent({ packageId: "h", selectedVariant: variant(), resolvedEvents: [event], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "p", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: SETTINGS });
   g.setLeaseSnapshot(LEASE);
   g.requestStart(1, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
-  if (typeof g.setBoxingHeightTuning === "function") g.setBoxingHeightTuning({ shoulderWorldY: 1, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0, ...(tuning?.offsets ?? {}) } });
+  if (typeof g.setBoxingHeightTuning === "function") g.setBoxingHeightTuning({ shoulderWorldY: anchorY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0, ...(tuning?.offsets ?? {}) } });
   let wall = 10, seq = 0; /** @type {Record<string, ReadonlyArray<any>>} */ const hist = { left: Object.freeze([]), right: Object.freeze([]) };
   const step = (songMs, playing) => {
     wall += FRAME_MS;
@@ -72,7 +74,7 @@ export function runPunch({ heightM, family, hand, row, speed, errorMs, held = fa
   for (let songMs = 1000; songMs <= BEAT_MS + 1300; songMs += FRAME_MS) step(songMs, true);
   const j = g.getJudgements()[0];
   g.destroy();
-  const target = { centerTimestampMs: BEAT_MS, x: column, y: tuning?.y ?? 1, halfSize: 0.65 };
+  const target = { centerTimestampMs: BEAT_MS, x: column, y: anchorY, halfSize: 0.65, halfDepth: 0.35 };
   return { a, cal, cell, column, motion, verdict: j?.result ?? "none", offsetMs: j?.timingOffsetMs ?? null, history: hist[hand], target, targetBody };
 }
 
@@ -110,7 +112,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const rows = [];
   for (const heightM of HEIGHTS) {
     const a = athlete(heightM), sloppy = { forwardDeg: FORWARD_DEG, raiseM: RAISE_M }, body = xrTposeCalibration(tposeGrips(a, sloppy), headPose(a)), cal = xrModeCalibration(body, "boxing"), aimForwardM = -cal.bodyCentreM.z + cal.hitPlaneDistanceM;
-    console.log(`\n== athlete ${heightM} m: eyes ${a.eyesM.toFixed(2)}, chin ${a.chinM.toFixed(2)}, shoulders ${a.shoulderM.toFixed(2)}, chest ${a.chestM.toFixed(2)}; T-pose (arms ${FORWARD_DEG} deg forward, raised ${RAISE_M} m) grip span ${body.armSpanM.toFixed(2)}, centre ${(-cal.bodyCentreM.z).toFixed(2)} m ahead of the shoulders -> calibrated shoulder ${cal.shoulderHeightM.toFixed(2)} m, cell ${cal.cellMetres.toFixed(3)} m, hit plane ${aimForwardM.toFixed(3)} m ahead of the shoulder line (reach ${a.reachM.toFixed(2)} m); targets at ${cal.shoulderHeightM.toFixed(2)} m (= shoulders, ${(cal.shoulderHeightM - a.chinM).toFixed(2)} m vs chin), lanes x = +/-${(0.5 * cal.cellMetres).toFixed(2)} m`);
+    console.log(`\n== athlete ${heightM} m: eyes ${a.eyesM.toFixed(2)}, chin ${a.chinM.toFixed(2)}, shoulders ${a.shoulderM.toFixed(2)}, chest ${a.chestM.toFixed(2)}; T-pose (arms ${FORWARD_DEG} deg forward, raised ${RAISE_M} m) grip span ${body.armSpanM.toFixed(2)}, centre ${(-cal.bodyCentreM.z).toFixed(2)} m ahead of the shoulders -> calibrated shoulder ${cal.shoulderHeightM.toFixed(2)} m, cell ${cal.cellMetres.toFixed(3)} m, hit plane ${aimForwardM.toFixed(3)} m ahead of the shoulder line (reach ${a.reachM.toFixed(2)} m); targets at ${(cal.shoulderHeightM + (xrBoxingTargetWorldY(cal) - 1) * cal.cellMetres).toFixed(3)} m (shoulders ${cal.shoulderHeightM.toFixed(3)}, chin ${a.chinM.toFixed(3)}, chest ${a.chestM.toFixed(3)}), lanes x = +/-${(0.5 * cal.cellMetres).toFixed(2)} m`);
     for (const family of /** @type {const} */ (["straight", "hook", "uppercut"])) for (const hand of /** @type {const} */ (["left", "right"])) for (const row of ROWS[family].slice(0, 1)) for (const speed of SPEEDS) for (const errorMs of ERRORS) for (const [si, style] of STYLES.entries()) {
       if (family === "straight" && si > 0) continue;
       const run = runPunch({ heightM, family, hand, row, speed, errorMs, sloppy, style });

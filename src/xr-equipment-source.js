@@ -315,6 +315,23 @@ export const xrBoxingReachFraction = 0.875;
 /** Half the shoulder width (m): arm reach from the shoulder = span / 2 minus this. */
 export const xrHalfShoulderWidthM = 0.18;
 /**
+ * VR Boxing target height (m5ix.26, Derrick's Quest 2 playtest: targets too high). Punch targets sit at the
+ * upper chest, midway between the shoulder joint (0.818 H) and the chest line (0.720 H) in Drillis & Contini
+ * proportions: 0.769 H, i.e. 0.940 of the calibrated shoulder height (about 8.6 cm lower at a 1.43 m
+ * shoulder). It was the shoulder joint (judge Y = 1). Rows and per-family Game Setup offsets stay relative to it.
+ */
+export const xrBoxingTargetHeightOfShoulder = 0.769 / 0.818;
+/**
+ * Judge Y of the VR Boxing target anchor for a Boxing calibration. The judge and the renderer both read it
+ * (`<aero-game>.boxingHeightTuning()` → gameplay `setBoxingHeightTuning` and the render `heightWorldY`), so
+ * the drawn and judged heights are one number.
+ * @param {Readonly<XrCalibration>} calibration
+ */
+export function xrBoxingTargetWorldY(calibration) {
+  return 1 + (xrBoxingTargetHeightOfShoulder - 1) * calibration.shoulderHeightM / calibration.cellMetres;
+}
+
+/**
  * @param {Readonly<XrCalibration>} calibration Body measurements (T-pose or head defaults).
  * @param {"flow"|"boxing"|null} mode
  * @returns {Readonly<XrCalibration>}
