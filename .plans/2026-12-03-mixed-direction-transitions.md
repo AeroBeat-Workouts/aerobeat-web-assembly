@@ -2,13 +2,13 @@
 
 **Date:** 2026-12-03
 **Revision:** 2 — Derrick's 16:32 decisions, relayed by Coordinator43415
-**Status:** Revised design; audio-analysis contract first; no consumer implementation yet
+**Status:** Actual audio-analysis export exercised; pure variant baking in progress; no runtime/UI implementation yet
 **Owner:** Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07
 **Coordinator:** pico / session-43415b9f-d800-4133-977e-393b093a76a8
-**Bead:** aerobeat-web-assembly-vzbl (claimed)
-**Current decision:** Build proper audio-based section, energy and drop detection in the backend generator first. Bake deterministic annotations/variants once; Mixed, VR lanes and VR knees share the analysis.
-**Next acceptance check:** Agree the generator source boundary/export contract with bsgen6364dc40 and knee requirements with VRc19cd218, then exercise the analyzer on real audio before implementing Mixed.
-**Dependencies:** bsgen Lead6364dc40 owns generator integration/export; VR Leadc19cd218 owns Boxing conversion/runtime and knees; Integration Lead4672642e owns menu selection; Coordinator owns review/hardware allocation.
+**Beads:** aerobeat-web-assembly-vzbl (feature),87nja (analyzer),dtsy4 (variant planner); claimed
+**Current decision:** Proper backend audio analysis feeds deterministic baked plans shared by Mixed, VR lanes and VR knees. No per-athlete runtime detection.
+**Next acceptance check:** Validate safe variant planning against exported analysis and canonical authored timing, then integrate through the owning authoring/backend pipeline. Preserve explicit musical-review and product acceptance gaps.
+**Dependencies:** Backend Lead2e5a42381 owns source audio-analysis API/export (f89d2bc); bsgen6364dc40 retains authoring/backend hook/deploy ownership; VR Leadc19cd218 owns Boxing/runtime and knees; Integration Lead4672642e owns menu selection; Coordinator owns review/hardware allocation.
 
 ## Approved direction and input policy
 
@@ -60,9 +60,9 @@ Baked content is identical for every athlete for the same variant. Runtime reads
 ## Execution and ownership
 
 1. **Plan revision (complete), vzbl — this Lead.** Recorded16:32 decisions, revised native acceptance and sent Coordinator a short summary. Previous virtual-webcam and phrase-only designs are retired.
-2. **Pure analyzer implementation (source-ready); generator hookup (next).** Coordinator16:45 approved immediate pure analyzer/tests in isolated gambit-bsgen. Implementation Bead aerobeat-web-assembly-87nja uses the assembly ledger because generator has no BeadsDB. Source261aef3ba8d1fe95ded771258b006e6e90090dcf pushed `review/shared-musical-analysis`; actual Spark tests11/11 passed and real MP3 diagnostic succeeded. bsgen6364 retains pipeline hookup/export and strict package integration. VR supplied knee requirements. No live generator, converter, SDK or consumer edits.
-3. **Detector validation (partial).** Actual original audio→analyzer is exercised; actual generator audio→analysis→baked output remains pending bsgen hookup, as does musical-placement/listening acceptance. Keep no-drop/false-transient controls. Report observed accuracy/limits rather than inventing a confidence guarantee.
-4. **Mixed and VR-direction consumers (pending).** Only after step3, prepare narrow content/gameplay/projection changes in agreed isolated bases, coordinate shared files with VR and leave menu wiring to467. Assign useful independent consumer work to ordinary workers.
+2. **Pure analyzer and service export (source-ready).** Analyzer261aef3 pushed, Spark11/11 tests and real MP3 diagnostic passed. Backend2f89d2bc exports `audioManifest.musicalAnalysis`; source/API pins handed to6364. Actual CPU original304ea analysis→real intake/converter/store/cache passed using matching historical generated-chart replay. Not new inference or live API acceptance.
+3. **Detector/variant validation (partial).** Independently checked284timing points, each chart=source+0.3 once,12sections/4drops and5difficulties in genuine exported artifacts. Beat fields remain null until canonical authored timing is applied. Source controls cover silence/steady/transient negatives. Musical listening review and consumer-specific baking/shared-use acceptance remain pending; native shared-detector row has partial local-built evidence but no pass.
+4. **Variant baking (in progress), runtime consumers (pending).** Bead dtsy4, isolated authoring based500752 at `/home/derrick/.dsh/projects/aerobeat/.mixed-variant-planner`; subplan `.plans/2026-12-03-musical-variant-planner.md`. Ordinary coder12e7e71d-b876-482e-b4c4-79c8e52e29dd owns additive pure planner/tests, verified running. Canonical tempo/stop timing, complete caller-supplied occupied intervals, explicit preparation/recovery policy and unsafe omission; no guessed knee constants or strict package mutation. Parent owns docs/public API/checks,6364 owns generation hookup. Then narrow content/gameplay/projection changes in agreed isolated bases; coordinate VR and leave menu wiring to467. Visible cue/morph design remains unimplemented until agreed.
 5. **Product acceptance (pending).** Actual webcam Mixed + IWER Mixed/directions, public review journeys, candidate goldens and Quest2-emulated performance. Test directional controls ABSENT on webcam, not disabled. VR knees keep their own owning acceptance lane.
 6. **Documentation/handoff (pending).** Update affected generator/SDK/assembly READMEs, plan/Beads, exact pins/results/limits; commit and push owned changes. No release closure before required live acceptance.
 
