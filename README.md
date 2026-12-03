@@ -2,6 +2,14 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Runtime workout modifiers (source integration)
+
+`getWorkoutModifiersSnapshot()` returns `{seated, oneHanded, speed, mirror, locked}`. `setWorkoutModifiers({seated:false, oneHanded:null, speed:1, mirror:false})` replaces the next-run choices and returns a promise for that snapshot. Omitted fields reset to defaults. Accepted hands are `null`, `left`, `right`; speeds are0.75,1,1.25. The menu uses its existing tier authority: Seated/chosen-hand Free, speed/chart mirror Pro. The setter is not an entitlement store. Changing choices rejects during calibration/play/pause or a pending Start. Reset by sending default choices between runs. Choices are instance-local, not persisted.
+
+Seated removes knees/avoidance demands and limits targets to inner shoulder-row reach. Chosen-hand removes two-hand demands, merges simultaneous targets and leaves at least400 song-ms recovery after retained intervals. Mirror acts on charts before chosen-hand remapping, never on camera or controller identity. Speed changes real WebAudio rate (including pitch) and authoritative song-clock progression together. Every modified variant is unranked/local-only. Missing inactive webcam limbs/controllers are never invented; selected-hand tracking loss still pauses. XR chosen-hand calibration needs the real selected arm extended level; seated calibration captures the actual arm height instead of the standing eye-height ratio. Existing runs already continue after misses, so there is no paid no-fail choice or new fail-out mechanic.
+
+Source regressions: `node --test test/workout-modifiers.test.js test/xr-equipment-source.test.js`. These are not public/built acceptance; actual webcam/IWER and menu/tier journeys remain pending the owning plan.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.

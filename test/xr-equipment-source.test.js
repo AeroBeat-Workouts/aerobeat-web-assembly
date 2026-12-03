@@ -31,16 +31,16 @@ function variant(mode) {
  * Run one Visual Test session where `grips(songMs)` returns both controller
  * grip poses. Every XR frame is one advance at 90 Hz.
  */
-function play(mode, event, grips) {
+function play(mode, event, grips, activeHand = null) {
   const coordinator = createAeroGameplaySessionCoordinator({ sessionId: `xr-${mode}-${event.eventId}`, instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
-  const selectedVariant = variant(mode);
+  const selectedVariant = { ...variant(mode), ...(activeHand ? { modifierIds: [`one_handed_${activeHand}`] } : {}) };
   coordinator.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: [`source-${event.eventId}`], ...event }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, ...(mode === "flow" ? { flowColliderSettings: defaultFlowColliderSettings } : { boxingColliderSettings: defaultBoxingColliderSettings }) }, { purpose: "visual_test" });
   assert.equal(coordinator.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "visual_test" }).accepted, true);
   const interaction = Object.freeze({ schema: "aerobeat/visual_test_interaction", version: 1, mode: "production_judgement", epoch: 1, activationTimelineMs: 500 });
   let frameSequence = 0;
   for (let songMs = 500; songMs <= 2100; songMs += FRAME_MS) {
     const frameTimeMs = WALL_OFFSET_MS + songMs;
-    const frame = xrEquipmentFrame({ mode, grips: grips(songMs), calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++frameSequence, timestampMs: frameTimeMs, sourceIdentity: "xr-controllers:1", calibrationId: "xr-calibration:1" } });
+    const frame = xrEquipmentFrame({ mode, activeHand, grips: grips(songMs), calibration, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++frameSequence, timestampMs: frameTimeMs, sourceIdentity: "xr-controllers:1", calibrationId: "xr-calibration:1" } });
     assert.ok(frame, "both grips present");
     coordinator.advance({ timestampMs: frameTimeMs, clock: { contextTimeSeconds: frameTimeMs / 1000, positionSeconds: songMs / 1000, playing: true }, input: frame.input, equipmentPoses: frame.equipmentPoses, interaction, lease: AUDIO_ONLY_LEASE });
   }
@@ -61,6 +61,26 @@ const boxingPunch = (jx) => (songMs) => {
 };
 const FLOW_NOTE = Object.freeze({ eventId: "flow-down", centerTimestampMs: 1000, type: "note", hand: "left", placement: 5, direction: "down" });
 const PUNCH = Object.freeze({ eventId: "straight-left", centerTimestampMs: 1000, type: "straight_left", spatialTarget: Object.freeze({ targetCell: 5, acceptedSubcells: Object.freeze([]), sourceCell: -1 }) });
+
+for (const hand of ["left", "right"]) {
+  test(`chosen ${hand} controller alone calibrates and scores Flow and Boxing`, () => {
+    const side = hand === "left" ? -1 : 1;
+    const grip = { position: { x: side * 0.7, y: 0.95, z: 0 }, orientation: IDENTITY };
+    const grips = { left: hand === "left" ? grip : null, right: hand === "right" ? grip : null };
+    const body = xrTposeCalibration(grips, { position: { x: 0, y: 1.2, z: 0 } }, { activeHand: hand, seated: true });
+    assert.ok(body);
+    assert.equal(body.shoulderHeightM, 0.95, "seated shoulder uses measured extended arm, not standing-height ratio");
+    assert.equal(xrTposeCalibration(grips, { position: { x: 0, y: 1.2, z: 0 } }), null, "unchanged default requires both controllers");
+    const frame = xrEquipmentFrame({ mode: "flow", activeHand: hand, grips, calibration: body, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 1, timestampMs: 1, sourceIdentity: "one", calibrationId: "one" } });
+    assert.deepEqual(frame.equipmentPoses.map((p) => p.role), [`${hand}_wrist`]);
+    assert.equal(frame.input.latestEvidence.anchors.some((a) => a.anchor === `${hand === "left" ? "right" : "left"}_wrist`), false);
+    assert.equal(xrEquipmentFrame({ mode: "flow", activeHand: hand, grips: { left: null, right: null }, calibration: body, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: 2, timestampMs: 2, sourceIdentity: "one", calibrationId: "one" } }), null);
+    const jx = hand === "left" ? 1 : 2;
+    const only = (source) => (ms) => ({ left: hand === "left" ? source(ms).left : null, right: hand === "right" ? source(ms).left : null });
+    assert.equal(play("flow", { ...FLOW_NOTE, hand, placement: hand === "left" ? 5 : 6 }, only(flowSwing(jx)), hand)[0].result, "hit");
+    assert.equal(play("boxing", { ...PUNCH, type: `straight_${hand}`, spatialTarget: { ...PUNCH.spatialTarget, targetCell: hand === "left" ? 5 : 6 } }, only(boxingPunch(jx)), hand)[0].result, "hit");
+  });
+}
 
 test("calibration maps local-floor metres into judge WU", () => {
   assert.equal(cell, defaultXrCalibration.armSpanM / 4);

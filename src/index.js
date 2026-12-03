@@ -82,6 +82,8 @@ export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
 export { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 
+import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
+
 const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
 const INTERNAL_CONTENT_RENDER_PROJECTION = Symbol.for("aerobeat.web-content.internal-render-projection");
@@ -537,6 +539,40 @@ export class AeroGame extends HTMLElement {
     return this.getSnapshot();
   }
 
+  /** Full next-run snapshot. Menu integration applies its existing Free/Pro authority. */
+  getWorkoutModifiersSnapshot() {
+    const state = this.graph?.gameplay.getSnapshot().session.state;
+    return Object.freeze({ ...(this.workoutModifiers ?? defaultWorkoutModifiers), locked: this.menuStarting || this.sessionStartRequested && !["idle", "stopped", "completed"].includes(state) });
+  }
+
+  /** Replace choices between runs; no preference store or mid-run evidence rewrite. */
+  async setWorkoutModifiers(value) {
+    this.assertConnected();
+    if (this.getWorkoutModifiersSnapshot().locked) throw new Error("Workout modifiers are locked until the run ends");
+    const next = normalizeWorkoutModifiers(value);
+    this.invalidatePendingSessionStart();
+    return this.enqueueLifecycleIntent("workout-modifiers", async (owner) => {
+      if (!this.isLifecycleIntentOwner(owner)) return this.getWorkoutModifiersSnapshot();
+      if (this.getWorkoutModifiersSnapshot().locked) throw new Error("Workout modifiers are locked until the run ends");
+      if (next.oneHanded !== null && typeof owner.graph.input.setActiveHand !== "function") throw new Error("Chosen-hand input support is unavailable");
+      if (next.speed !== 1 && typeof owner.graph.audio.setPlaybackRate !== "function") throw new Error("Playback speed support is unavailable");
+      const before = this.workoutModifiers ?? defaultWorkoutModifiers;
+      const content = owner.graph.content.getSnapshot(), selected = content.selectedVariant;
+      if (selected) {
+        this.syncContentPlayback();
+        await owner.graph.content.selectVariant(selected.provenance?.baseVariantId ?? selected.variantId, { modifierIds: [...(selected.provenance?.requestedModifierIds ?? []).filter((id) => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(next)].sort() });
+        if (!this.isLifecycleIntentOwner(owner)) return this.getWorkoutModifiersSnapshot();
+      }
+      this.workoutModifiers = next;
+      if (typeof owner.graph.input.setActiveHand === "function") owner.graph.input.setActiveHand(next.oneHanded);
+      if ((before.oneHanded !== next.oneHanded || before.seated !== next.seated) && this.xrPresentation) { this.xrPresentation.playCalibrationId = null; this.xrPresentation.keptCalibration = false; this.xrPresentation.tposeSinceMs = null; }
+      if (typeof owner.graph.audio.setPlaybackRate === "function") owner.graph.audio.setPlaybackRate(next.speed);
+      this.syncKneeCalibrationRequirement(owner.graph);
+      if (selected) this.configureGameplayFromContent(false);
+      return this.getWorkoutModifiersSnapshot();
+    });
+  }
+
   async start() { return this.startSession("play", { requireDownloaded: false }); }
 
   /** Serialize every content/selection/action intent in physical user order. The active token—not merely connection liveness—owns every continuation commit. */
@@ -669,10 +705,11 @@ export class AeroGame extends HTMLElement {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
             const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput || this.workoutModifiers?.seated || this.workoutModifiers?.oneHanded ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
               : selected;
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
-            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
+            const requested = this.recordedTestPrepared ? selected.provenance?.requestedModifierIds ?? [] : [...(selected.provenance?.requestedModifierIds ?? []).filter((id) => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(this.workoutModifiers ?? defaultWorkoutModifiers)].sort();
+            await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:requested});
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
           }
         }
@@ -692,6 +729,11 @@ export class AeroGame extends HTMLElement {
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
         this.invalidateVisualTestInteraction();
+        if (!this.recordedTestPrepared) {
+          const choices = this.workoutModifiers ?? defaultWorkoutModifiers;
+          if (typeof graph.audio.setPlaybackRate === "function") graph.audio.setPlaybackRate(choices.speed);
+          if (typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(choices.oneHanded);
+        }
         if (contentPlayable) this.configureGameplayFromContent(false, purpose,true);
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         const resources = purpose === "visual_test" || xrInput ? Object.freeze(["audio"]) : Object.freeze(["camera", "audio"]);
@@ -1208,6 +1250,7 @@ export class AeroGame extends HTMLElement {
   }
 
   async performSelectVariant(variantId, modifierIds, owner) {
+    if (!this.recordedTestPrepared) modifierIds = [...modifierIds.filter((id) => !workoutRuntimeModifierIds.includes(id)), ...workoutModifierIds(this.workoutModifiers ?? defaultWorkoutModifiers)].sort();
     const graph = owner.graph;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
     this.syncContentPlayback();
@@ -3003,7 +3046,7 @@ export class AeroGame extends HTMLElement {
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
     const sourceIdentity = `xr-controller-source:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
     const calibrationId = `xr-calibration:${this.sessionGeneration}:${this.visualTestInteractionEpoch}`;
-    const frameOptions = { mode, grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
+    const frameOptions = { mode, activeHand: activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []), grips: this.xrInputPoses(graph), head: graph.renderer.getXrViewerPose(), calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (!frame) { this.xrEquipment = null; return null; }
@@ -3105,6 +3148,8 @@ export class AeroGame extends HTMLElement {
     const presentation = this.xrPresentation, mode = this.equipmentModeForSession(session);
     if (!presentation || mode === null || this.equipmentConfigIdentity === null || this.menuOpen) { this.xrEquipment = null; return null; }
     const grips = this.xrInputPoses(graph), head = graph.renderer.getXrViewerPose();
+    const modifiers = graph.content.getSnapshot().selectedVariant?.modifierIds ?? [];
+    const activeHand = activeWorkoutHand(modifiers), seated = modifiers.includes("seated");
     const sourceIdentity = `xr-play-source:${this.sessionGeneration}`;
     const empty = Object.freeze([]);
     if (presentation.recalibrate) { presentation.recalibrate = false; if (presentation.playCalibrationId !== null) { const lost = presentation.playCalibrationId; presentation.playCalibrationId = null; presentation.tposeSinceMs = null; this.xrEquipment = null; return { input: Object.freeze({ sourceIdentity, calibration: Object.freeze({ calibrationId: lost, readiness: "paused_tracking" }), tracking: Object.freeze({ gameplayPaused: true, freshCalibrationRequired: true }), countdownFrozen: false, latestEvidence: null, straightQualifications: empty }) }; } }
@@ -3116,7 +3161,7 @@ export class AeroGame extends HTMLElement {
       graph.renderer.setXrRig(xrRendererRig(presentation.calibration));
     }
     if (presentation.playCalibrationId === null) {
-      const tposeBody = xrTposeCalibration(grips, head), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
+      const tposeBody = xrTposeCalibration(grips, head, { activeHand, seated }), tpose = tposeBody && xrModeCalibration(tposeBody, mode);
       if (!tpose) presentation.tposeSinceMs = null;
       else if (presentation.tposeSinceMs === null) presentation.tposeSinceMs = frameNow;
       else if (frameNow - presentation.tposeSinceMs >= XR_TPOSE_HOLD_MS) {
@@ -3127,7 +3172,7 @@ export class AeroGame extends HTMLElement {
       }
     }
     const timestampMs = Math.max(Number(frameNow), Number(session.timestampMs ?? 0), this.visualTestEvidenceTimestampMs + 0.001);
-    const frameOptions = { mode, grips, head, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
+    const frameOptions = { mode, grips, head, activeHand, depth: true, calibration: presentation.calibration, identity: { frameSequence: this.visualTestEvidenceFrameSequence + 1, timestampMs, sourceIdentity, calibrationId: presentation.playCalibrationId ?? "xr-play-uncalibrated" }, configIdentity: this.equipmentConfigIdentity };
     const frame = xrEquipmentFrame(frameOptions);
     this.xrCapture?.recordXrFrame(frameOptions, frame, this.xrRawInput, audioClock, presentation.body);
     if (presentation.playCalibrationId === null) {
@@ -3247,7 +3292,10 @@ export class AeroGame extends HTMLElement {
     const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
     const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
     const boxing = isBoxingColliderRulesetId(ruleset);
-    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
+    const modifiers = graph.content.getSnapshot().selectedVariant?.modifierIds ?? [];
+    const activeHand = activeWorkoutHand(modifiers);
+    if (typeof graph.input.setActiveHand === "function") graph.input.setActiveHand(activeHand);
+    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr" && !modifiers.includes("seated") && activeHand === null);
   }
 
   applyGameSetup(graph=this.graph,setup=this.desiredGameSetup) {
@@ -3521,7 +3569,9 @@ export class AeroGame extends HTMLElement {
     this.splineProjectionVisualTest = visualTest;
     const boxingStateOrientations = equipmentMode === "boxing" ? this.computeBoxingStateRotations(graph, frame) : null;
     const flowQuaternionTargets = equipmentMode === "flow" ? this.computeFlowQuaternionTargets(graph, poseInput, visualTest) : null;
-    return gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
+    const records = gameplayEquipmentRecords(this.menuOpen, session, poseInput, equipmentMode, boxingStateOrientations, flowQuaternionTargets, this.equipmentConfig, this.equipmentConfigIdentity);
+    const activeHand = activeWorkoutHand(graph.content.getSnapshot().selectedVariant?.modifierIds ?? []);
+    return activeHand === null ? records : Object.freeze(records.filter((pose) => pose.role === `${activeHand}_wrist`));
   }
 
   /** Test-only input cadence; zero leaves the native update rate unchanged. */
