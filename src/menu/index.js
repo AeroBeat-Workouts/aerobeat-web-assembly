@@ -1,6 +1,7 @@
 // @ts-check
 // Shared AeroBeat menu runtime. See src/menu/README.md.
 export { createMenu } from "./runtime.js";
+export { createKit } from "./kit/index.js";
 export { prepareMenuContent, topSongs } from "./content.js";
 export { createHands, HOLD_MS, WRIST_DIAMETER, WRIST_SPREAD } from "./hands.js";
 export { createXr, mountVrButton } from "./xr.js";
