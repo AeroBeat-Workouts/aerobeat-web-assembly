@@ -423,6 +423,32 @@ test("Friends overlays retire with their menu and render again on the replacemen
   assert.equal(nextKit.added[0].name, "home-friends", "Friends is not disabled by the repair");
 });
 
+test("birthday greeting refreshes only the current Home overlay and preserves preview rendering", async () => {
+  const { createFriendsOverlays: create } = vm.runInNewContext(`${screensSource.slice(screensSource.indexOf("export function createFriendsOverlays")).replace("export function", "function")}\n({createFriendsOverlays})`, {
+    T: (g, text) => g.fillText(text), SOFT: "gray",
+  });
+  const menu = menuFixture(), kit = kitFixture(menu);
+  let greeting = "Happy Birthday!";
+  const overlays = create({ menu, kit, birthdayGreeting: () => greeting,
+    content: () => ({ recommended: [{ id: "p", source: "aerobeat-api" }] }), isMenu: () => true, onOpen() {},
+    ctl: { homeCard: () => ({ title: "Friends", lines: ["Your week"] }), playlist: async () => ({ rows: ["Friend progress"], mine: null }) },
+  });
+  const text = [];
+  const draw = () => { text.length = 0; overlays.parts[0].draw({ fillText: (s) => text.push(s) }, 520); };
+  await overlays.sync(); draw();
+  assert.ok(text.includes("Happy Birthday!"));
+  await overlays.sync();
+  assert.equal(kit.added.length, 1, "unchanged greeting does not duplicate the Home card");
+  greeting = "";
+  await overlays.sync(); draw();
+  assert.equal(text.includes("Happy Birthday!"), false);
+  assert.equal(kit.removed.length, 1, "previous greeting is retired before replacement");
+  menu.screen = { id: "preview", index: 1 };
+  await overlays.sync(); draw();
+  assert.equal(overlays.parts[0].name, "preview-friends");
+  assert.ok(text.includes("Friend progress"), "birthday-aware key still admits current preview result");
+});
+
 test("pending playlist overlays cannot render after destruction or a newer same-playlist sync", async () => {
   for (const retire of ["destroy-menu", "destroy-overlays", "reset"]) {
     const menu = menuFixture(), kit = kitFixture(menu), replies = [];

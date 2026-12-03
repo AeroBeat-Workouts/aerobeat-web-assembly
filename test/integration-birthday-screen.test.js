@@ -1,3 +1,4 @@
+// @ts-check
 // Source-only execution of the real screen/draw functions, not built-UI acceptance.
 // Match integration-friends.test.js: Node cannot load the Vite-pinned shader exports.
 import test from "node:test";
