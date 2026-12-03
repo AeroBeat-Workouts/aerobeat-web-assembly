@@ -79,6 +79,8 @@ const args = process.argv.slice(2);
 const flag = (name) => { const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? undefined : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : true; };
 const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--')) ?? process.env.AEROBEAT_E2E_URL ?? '';
 // Round5: --journey=round5-first-vertical --round5-mode=flat|vr
+// Recording: --journey=workout-recording --round5-mode=flat|vr (local built client flow,
+// synthetic authenticated API only; native camera, CV, playlist and MediaRecorder remain real).
 // --round5-play-mode=flow|boxing; --round5-input=mouse|touch (flat only).
 // Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
 // PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
@@ -89,8 +91,9 @@ const round5Input = String(flag('round5-input') ?? 'mouse');
 if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
+if (journeys.includes('workout-recording') && urlArg) throw new Error('workout-recording fixture journey is local-built only; omit --url');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'workout-recording')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 // Explicit fixture clearance is an operator acknowledgement, not an authorization grant.
 // This config never inspects token inputs for existing/default journeys; missing inputs fail before launch.
 function accountCaptureConfig(names, readFlag, env) {
@@ -1392,10 +1395,116 @@ async function friendsPrivacy(J) {
 
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
+/** Observes native MediaRecorder without replacing camera, frames, or encoder behavior. */
+function observeWorkoutMedia() {
+  const observation = window.__workoutMedia = { recorders: [] };
+  const Native = window.MediaRecorder;
+  window.MediaRecorder = new Proxy(Native, { construct(Target, args) {
+    const recorder = Reflect.construct(Target, args);
+    const record = { audioTracks: recorder.stream.getAudioTracks().length,
+      videoTracks: recorder.stream.getVideoTracks().length, mimeType: recorder.mimeType,
+      starts: 0, stops: 0, chunks: 0, bytes: 0 };
+    observation.recorders.push(record);
+    recorder.addEventListener('start', () => { record.starts++; });
+    recorder.addEventListener('stop', () => { record.stops++; });
+    recorder.addEventListener('dataavailable', (event) => { record.chunks++; record.bytes += event.data.size; });
+    return recorder;
+  } });
+}
+
+/** Test-owned HTTP boundary only. Never sends the synthetic token off this fixture. */
+async function workoutRecordingFixture(J) {
+  const origin = 'https://api.aerobeat-workouts.com';
+  const events = [], chunks = new Map(), declarations = new Map(), violations = [];
+  let version = 1, state = 'ready', startAtMs, ended = false, finalized = null;
+  let hold = false, releasePut;
+  const gate = new Promise((resolve) => { releasePut = resolve; });
+  const command = () => ({ sessionId: 'qa-workout', deviceId: 'qa-front', state, version,
+    serverTimeMs: Date.now(), ...(startAtMs ? { startAtMs } : {}), reason: ended ? 'early_end' : 'complete',
+    cameras: [{ deviceId: 'qa-front', role: 'front', ready: true }] });
+  await J.page.addInitScript(observeWorkoutMedia);
+  await J.page.route(`${origin}/__e2e-workout-put/*`, async (route) => {
+    const req = route.request(), index = Number(new URL(req.url()).pathname.split('/').at(-1));
+    const bytes = req.postDataBuffer();
+    const headers = await req.allHeaders();
+    if (req.method() !== 'PUT' || headers.authorization || headers.cookie || !bytes?.length
+      || !declarations.has(index) || bytes.length !== declarations.get(index).byteSize) violations.push(`invalid_put_${index}`);
+    if (hold) await gate;
+    if ([...chunks.values()].reduce((sum, part) => sum + part.length, 0) + (bytes?.length ?? 0) > 128 * 1024 * 1024) {
+      violations.push('fixture_byte_limit'); await route.fulfill({ status: 413 }); return;
+    }
+    chunks.set(index, bytes ?? Buffer.alloc(0));
+    events.push({ type: 'put', index, bytes: bytes?.length ?? 0, noAuthorization: !headers.authorization, noCookie: !headers.cookie });
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '' });
+  });
+  await J.page.route(`${origin}/v1/**`, async (route) => {
+    const req = route.request(), pathname = new URL(req.url()).pathname, method = req.method();
+    const headers = await req.allHeaders();
+    if (method === 'OPTIONS') { await route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' } }); return; }
+    if (!headers.authorization?.includes('workout-recording-local-fixture')) { await route.fallback(); return; }
+    const reply = (body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+    const data = req.postData() ? req.postDataJSON() : null;
+    if (pathname.startsWith('/v1/workout-recordings')) {
+      if (!pathname.endsWith('/heartbeat')) events.push({ type: 'api', path: pathname, method });
+      if (/\/sessions$/u.test(pathname) && method === 'POST') return reply(command());
+      if (/\/devices$/u.test(pathname) && method === 'POST') return reply(command());
+      if (pathname.endsWith('/heartbeat')) return reply(command());
+      if (pathname.endsWith('/start')) {
+        if (!data.fullPlaylist || !Array.isArray(data.queue) || !data.queue.length) violations.push('not_full_playlist');
+        events.push({ type: 'start', fullPlaylist: data.fullPlaylist, queueLength: data.queue?.length });
+        state = 'scheduled'; version++; startAtMs = Date.now() + 1500; return reply(command());
+      }
+      if (pathname.endsWith('/end')) {
+        events.push({ type: 'end', partial: data.partial, reason: data.reason });
+        ended = true; state = 'ended'; version++; return reply(command());
+      }
+      if (pathname.endsWith('/chunks')) {
+        declarations.set(data.index, data);
+        events.push({ type: 'declare', index: data.index, bytes: data.byteSize });
+        return reply({ uploadUrl: `${origin}/__e2e-workout-put/${data.index}`, objectRef: `qa-part-${data.index}` });
+      }
+      if (pathname.endsWith('/finalize')) {
+        finalized = data;
+        events.push({ type: 'finalize', chunks: data.chunks?.length, partial: data.partial, reason: data.reason });
+        if (!data.chunks?.length || data.chunks.some((part, index) => part.index !== index || !chunks.has(index))) violations.push('finalize_before_put_drain');
+        return reply({ status: 'processing' });
+      }
+      if (pathname === '/v1/workout-recordings' || pathname === '/v1/workout-recordings/') return reply({ slots: [] });
+      if (pathname === '/v1/workout-recordings/qa-workout') return reply({ id: 'qa-workout', status: finalized ? 'processing' : 'uploading', observations: [], views: [] });
+      violations.push(`unexpected_recording_route:${method}:${pathname}`);
+      return reply({});
+    }
+    // All account-side synthetic traffic remains local, including normal host refreshes.
+    if (pathname === '/v1/me') return reply({ athleteId: 'qa-recording-athlete', tier: 'paid', roles: [], capture: false, ageRequired: false });
+    if (pathname === '/v1/friends/me') return reply({ handle: 'recording_qa#0001', enabled: false, ageBand: 'adult', share: {} });
+    if (pathname === '/v1/music') return reply({ rightsAcceptedAt: '2026-12-01T00:00:00Z', songs: [], playlists: [], shared: [] });
+    if (pathname === '/v1/rating' || pathname === '/v1/rating/claim') return reply({ ratings: {}, score: 0 });
+    if (pathname.includes('/playlists')) return reply({ playlists: [], archive: [], forYou: [] });
+    if (pathname === '/v1/activity') return reply({ id: 'qa-local-activity' });
+    return reply({ items: [], alerts: [], inbox: [], songs: [], playlists: [] });
+  });
+  return { events, violations,
+    holdUploads() { hold = true; }, releaseUploads() { hold = false; releasePut(); },
+    get finalized() { return finalized; },
+    persist(prefix) {
+      const file = path.join(outDir, `${prefix}-actual-silent.webm`);
+      const ordered = [...chunks].sort(([a], [b]) => a - b);
+      writeFileSync(file, Buffer.concat(ordered.map(([, bytes]) => bytes)));
+      const decoded = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', file], { timeout: 60000 }).toString());
+      // Decode every frame, not just the header; fragmented WebM requires ordered concatenation.
+      execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { timeout: 60000 });
+      writeFileSync(path.join(outDir, `${prefix}-media.json`), JSON.stringify({ file, streams: decoded.streams, manifest: finalized, events, violations }, null, 2));
+      return decoded.streams;
+    },
+    summary() { return { events, violations, manifest: finalized, storedChunks: chunks.size }; }
+  };
+}
+
 async function round5FirstVertical(J) {
-  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture';
+  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', recordingOnly = J.j === 'workout-recording';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const recordingFixture = recordingOnly ? await workoutRecordingFixture(J) : null;
+  const prefix = recordingOnly ? `workout-recording-${round5Mode}-${round5Input}` : cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null;
   const inputs = [], probes = [], popupChecks = [];
   let world = null;
@@ -1411,7 +1520,8 @@ async function round5FirstVertical(J) {
           status: x.camera?.status ?? null, controllerButtons: document.querySelectorAll('.aerobeat-camera-button').length },
         xrSessions: window.__xrRec ? { requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } : null,
         parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
-          .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
+          .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), show: p.show, want: p.want,
+            live: p.target?.live, blocked: p.target?.blocked, x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
     });
     probes.push({ label, ...state }); return state;
   };
@@ -1423,10 +1533,15 @@ async function round5FirstVertical(J) {
       // Visual reveal can finish before runtime's transition guard releases input.
       // The observed Allow miss had show=1 but live=false/menu.moving=true.
       return p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
-        && (typeof p.onSelect !== 'function' || p.target?.live === true)
+        && (allowDisabled || typeof p.onSelect !== 'function' || p.target?.live === true)
         && (allowDisabled || !p.disabled);
     }, [key, allowDisabled]);
-    must(`${J.j} native part ${key} is ready`, ready);
+    const readiness = !ready ? await ev((key) => {
+      const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing);
+      return { route: x.round5.route, moving: x.menu.moving, part: p ? { show: p.show, want: p.want,
+        disabled: p.disabled, live: p.target?.live, blocked: p.target?.blocked } : null };
+    }, key) : null;
+    must(`${J.j} native part ${key} is ready`, ready, readiness ? JSON.stringify(readiness) : undefined);
     return ev(([key, allowDisabled]) => {
       const x = window.__integration, m = x.menu, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
       const canvas = m.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
@@ -1605,6 +1720,100 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (recordingOnly) {
+      const readRecording = () => ev(() => ({ ...window.__integration.workoutRecording,
+        media: window.__workoutMedia.recorders.map((record) => ({ ...record })) }));
+      await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
+      await select('settings-more'); must(`${J.j} native More opens`, await route('more'));
+      await select('more-workout-recording'); must(`${J.j} native Form Tips + Record opens`, await route('workout-recording'));
+      const guest = await readRecording(), guestEnable = await target('recording-enable', true);
+      must(`${J.j} guest sees Pro-locked enable, no implicit encoder or recording API`, !guest.pro && guestEnable.disabled
+        && guest.media.length === 0 && recordingFixture.events.length === 0, JSON.stringify({ pro: guest.pro, disabled: guestEnable.disabled, encoders: guest.media.length, requests: recordingFixture.events.length }));
+      await snapshot('guest-pro-locked');
+      const tier = await ev(() => window.__integration.setApiToken('workout-recording-local-fixture'));
+      must(`${J.j} /v1/me authenticated fixture projects actual host Pro`, tier === 'paid' && await until(page, () => window.__integration.workoutRecording.pro));
+      must(`${J.j} fixture account needs no fabricated birthday/handle/rights interaction`, await ev(() => {
+        const x = window.__integration; return !x.kitHost?.open && !x.setup.ageOpen && !x.setup.handleOpen && !x.setup.rightsOpen;
+      }));
+      must(`${J.j} sign-in is not recording consent`, (await readRecording()).media.length === 0
+        && !recordingFixture.events.some((event) => event.path?.includes('/sessions')));
+      await snapshot('pro-before-consent');
+      await ev(() => {
+        const history = window.__workoutTargetHistory = [];
+        let signature = '';
+        const timer = setInterval(() => {
+          const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'recording-play' && p.alive && !p.removing);
+          const value = { ms: Math.round(performance.now()), route: x.round5.route, moving: x.menu.moving,
+            play: p ? { show: +p.show.toFixed(2), want: p.want, disabled: p.disabled, live: p.target?.live, blocked: p.target?.blocked } : null,
+            hovering: x.menu.hands.targets.filter((target) => target.hovered || target.arm > 0).map((target) => ({ name: target.name, arm: target.arm })) };
+          const next = JSON.stringify({ ...value, ms: 0 });
+          if (next !== signature) { history.push(value); signature = next; }
+          if (history.length >= 300) clearInterval(timer);
+        }, 100);
+      });
+      await select('recording-enable');
+      must(`${J.j} explicit native Enable arms real camera but does not record`, await until(page, () => {
+        const s = window.__integration.workoutRecording, records = window.__workoutMedia.recorders;
+        return s.cameraArmed && s.cameras.some((camera) => camera.status === 'ready') && records.length === 1 && records[0].starts === 0;
+      }, null, 30000));
+      const armed = await readRecording();
+      must(`${J.j} actual armed recorder contains one video and zero microphone tracks`, armed.media[0].videoTracks === 1 && armed.media[0].audioTracks === 0);
+      await snapshot('camera-ready');
+      await select('recording-play');
+      must(`${J.j} native Play starts actual MediaRecorder on scheduled whole playlist`, await until(page, () =>
+        window.__workoutMedia.recorders[0]?.starts === 1 && window.__integration.workoutRecording.state === 'recording', null, 30000));
+      await snapshot('recording-start');
+      must(`${J.j} real hosted full playlist imports without source startRun injection`, await until(page, () => {
+        const x = window.__integration, s = x.game.graph.gameplay.getSnapshot().session;
+        return x.state.mode === 'run' && x.state.run?.purpose === 'play' && x.state.run.fullPlaylist === true
+          && x.state.run.queue.length > 0 && ['calibrating','countdown','playing'].includes(s?.state);
+      }, null, 150000));
+      if (vrMode) {
+        await grips([-0.2, 1, -0.2], [0.2, 1, -0.2]);
+        must(`${J.j} real VR Play enters T-pose calibration`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'calibrating', null, 30000));
+        await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+        must(`${J.j} real IWER T-pose starts countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown', null, 10000));
+        await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
+      } else {
+        must(`${J.j} real gameplay CV runs after borrowed-stream handoff`, await until(page, () => window.__integration.game.graph.cv.getStatus().poseFrameCount > 3, null, 120000));
+      }
+      must(`${J.j} genuine calibration reaches playing, never forced ready`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+      await snapshot('recording-playing');
+      must(`${J.j} continuous playlist recording has not stopped on song setup`, (await readRecording()).media[0].stops === 0
+        && recordingFixture.events.filter((event) => event.type === 'start').length === 1);
+      recordingFixture.holdUploads();
+      if (vrMode) {
+        await button('b-button');
+        must(`${J.j} native VR B pauses actual player`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+        await button('b-button');
+      } else {
+        await select('hud-pause');
+        must(`${J.j} native player Pause opens real pause menu`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+        await select('pause-quit');
+      }
+      must(`${J.j} real player early end goes straight to Feedback while upload drains`, await route('workout-feedback')
+        && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 15000));
+      await snapshot('feedback-uploading');
+      must(`${J.j} no fake form analysis while bytes drain`, !(await readRecording()).observations.length && !recordingFixture.finalized);
+      recordingFixture.releaseUploads();
+      must(`${J.j} final actual fragment drains before manifest finalize`, await until(page, () => window.__workoutMedia.recorders[0]?.stops === 1, null, 15000));
+      const deadline = Date.now() + 30000;
+      while (!recordingFixture.finalized && Date.now() < deadline) await sleep(100);
+      must(`${J.j} manifest exists only after all real bytes PUT`, Boolean(recordingFixture.finalized) && recordingFixture.violations.length === 0, recordingFixture.violations.join(','));
+      must(`${J.j} exactly one partial early end, one encoder start/stop`, recordingFixture.events.filter((event) => event.type === 'end').length === 1
+        && recordingFixture.finalized.partial === true && recordingFixture.finalized.reason === 'early_end'
+        && (await readRecording()).media[0].starts === 1 && (await readRecording()).media[0].stops === 1);
+      await select('recording-refresh');
+      must(`${J.j} feedback truthfully remains processing without invented tips`, await until(page, () => {
+        const s = window.__integration.workoutRecording; return s.state === 'processing' && s.observations.length === 0;
+      }));
+      await snapshot('feedback-processing');
+      const streams = recordingFixture.persist(prefix);
+      must(`${J.j} ordered actual native video decodes, with no audio stream`, streams.some((stream) => stream.codec_type === 'video' && Number(stream.nb_read_frames) > 0)
+        && !streams.some((stream) => stream.codec_type === 'audio'), JSON.stringify(streams.map(({ codec_type, codec_name, nb_read_frames, width, height }) => ({ codec_type, codec_name, nb_read_frames, width, height }))));
+      await sameWorld('recording feedback'); noErrors(J, 'workout recording final');
+      return;
+    }
     if (accountOnly) {
       // Genuine server /v1/me is loaded by the existing sanctioned hook. Never
       // write athlete/tier/setup state or complete birthday/handle/rights here.
@@ -1823,6 +2032,12 @@ async function round5FirstVertical(J) {
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
   } finally {
+    if (recordingFixture) {
+      recordingFixture.releaseUploads();
+      const observed = await ev(() => ({ ...window.__workoutMedia, targetHistory: window.__workoutTargetHistory })).catch(() => null);
+      writeFileSync(path.join(outDir, `${prefix}-fixture.json`), JSON.stringify({ ...recordingFixture.summary(), observed,
+        evidenceLevel: 'local-built client flow with synthetic authenticated HTTP API; NOT deployed analysis proof' }, null, 2));
+    }
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
@@ -1833,11 +2048,12 @@ async function round5FirstVertical(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical, 'workout-recording': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
+OPTIONS['workout-recording'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
 
 try {
