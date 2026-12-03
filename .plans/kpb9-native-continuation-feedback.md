@@ -1,6 +1,6 @@
 # kpb9 native continuation feedback
 
-Status: source slice complete and ready for parent integration; detached commit prepared below. Parent Bead aerobeat-web-assembly-kpb9 remains OPEN/C19; no claim, reassignment or closure here.
+Status10:53: integrated into consumer alongside official-identity reuse. Reviewed child commits5d4f3134/6fd5f223/7bf79e0b become9f8d0ab5/23af51e2/f36ad7f8 on consumer branch. Combined native/freshness/real-audio/API/import/adaptive source tests PASS89/89 zero skips (bash-114 collected), parsers and4 source gates PASS. New native test registered in the existing package test list; source-only, no built acceptance. Child detached-source results below are historical. Parent Bead aerobeat-web-assembly-kpb9 remains OPEN/C19; no claim, reassignment or closure here.
 
 ## Decision and scope
 Skip the completed-song 1500 ms dwell only for the existing fully prepared next family after one deferred persistence-freshness check. Preserve terminal dwell, native countdown duration, scoring, final rating and deferred hosted-end ordering. Carry “Song complete” and the outgoing score into the next native XR countdown, beside its existing value. No new presenter, public API, clock or design.
