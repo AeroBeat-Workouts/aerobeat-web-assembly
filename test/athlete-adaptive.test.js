@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 const live = (plan) => { assert.equal(plan.disabled, false); return /** @type {LivePlan} */ (plan); };
 /** @param {ReturnType<typeof recordAdaptiveSong>} r @returns {CountedResult} */
 const counted = (r) => { assert.equal(r.counted, true); return /** @type {CountedResult} */ (r); };
-import { songPlayEvent, athleteRatingKeyFor, beginAthleteSong, createAdaptiveSongRun, createGuestAthleteRatingStore, emptyAthleteRatingState, guestAthleteRatingStorageKey, nearestDifficulty, planAdaptiveSong, recordAdaptiveSong } from "../src/athlete-adaptive.js";
+import { effectiveAthleteDifficulty, songPlayEvent, athleteRatingKeyFor, beginAthleteSong, createAdaptiveSongRun, createGuestAthleteRatingStore, emptyAthleteRatingState, guestAthleteRatingStorageKey, nearestDifficulty, planAdaptiveSong, recordAdaptiveSong } from "../src/athlete-adaptive.js";
 /** @typedef {Exclude<ReturnType<typeof planAdaptiveSong>, {disabled: true}>} LivePlan */
 /** @typedef {Extract<ReturnType<typeof recordAdaptiveSong>, {counted: true}>} CountedResult */
 /** @param {ReturnType<typeof planAdaptiveSong>} plan @returns {LivePlan} */
@@ -186,6 +186,83 @@ test("song_play event: accuracy as a percent, sections 0-1, punches for Boxing o
   assert.equal("song" in flow, false);
   assert.equal(flow.input, "webcam");
   assert.equal(songPlayEvent({ result: /** @type {ReturnType<typeof recordAdaptiveSong>} */ (/** @type {unknown} */ ({ counted: false })), sections: [], song: null, completed: false, mode: "flow", input: "camera", score: { points: 0, combo: 0 }, judgements: [], eventTypes: new Map() }), null);
+});
+
+test("fixed requires strict current paid entitlement; absent, guest, free, malformed and downgraded options are Automatic", () => {
+  const fixed = 5;
+  for (const paid of [undefined, false, "true", 1, null]) assert.deepEqual(effectiveAthleteDifficulty(fixed, { paid }), { mode: "automatic" });
+  for (const option of [undefined, null, "auto", "5", 0, 6, NaN, Infinity, 2.5, {}, { mode: "fixed", level: "ExpertPlus" }]) assert.deepEqual(effectiveAthleteDifficulty(option, { paid: true }), { mode: "automatic" });
+  const premium = effectiveAthleteDifficulty(fixed, { paid: true });
+  assert.deepEqual(premium, { mode: "fixed", level: "ExpertPlus" });
+  assert.deepEqual(effectiveAthleteDifficulty(fixed, { paid: false }), { mode: "automatic" });
+  const s = song(() => true);
+  const plan = live(planAdaptiveSong({ store: createGuestAthleteRatingStore(memoryStorage()), nowMs: 0, mode: "flow", input: "xr", collection: s.collection, difficulty: effectiveAthleteDifficulty(fixed, { paid: false }) }));
+  assert.equal(plan.start.difficultyId, "Easy");
+  assert.ok(plan.controller, "downgrade uses the normal Automatic controller");
+});
+
+for (const [level] of DIFFS) for (const hits of [true, false]) test(`premium fixed ${level}, ${hits ? "strong" : "weak"} play: exact chart, no adaptive mutation, normal activity`, async () => {
+  const base = { ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 4.3, sigma: 0.4, sections: 50 }, "boxing-webcam": { R: 5.1, sigma: 0.7, sections: 20 } }, playSeconds: { "flow-vr": 420, "boxing-webcam": 180 }, mostRecentKey: "flow-vr", sessionStartedAtMs: 1000, lastPlayedAtMs: 60000, songsThisSession: 3 };
+  let writes = 0;
+  const store = { load: () => structuredClone(base), save: () => { writes++; } };
+  const s = song(() => hits);
+  const difficulty = effectiveAthleteDifficulty(DIFFS.findIndex(([name]) => name === level) + 1, { paid: true });
+  const plan = live(planAdaptiveSong({ store, nowMs: 120000, mode: "flow", input: "xr", collection: s.collection, difficulty }));
+  assert.equal(plan.start.packageId, `pkg-${level}`);
+  assert.equal(plan.controller, null, "no adaptive controller exists for a fixed run");
+  assert.equal(writes, 0, "preparation must not write even session/rating metadata");
+  const runner = run(s, plan);
+  await s.playTo(runner, 120000);
+  assert.equal(writes, 0);
+  assert.deepEqual(runner.snapshot().rating, base.ratings["flow-vr"]);
+  assert.deepEqual(runner.snapshot().sections, []);
+  assert.deepEqual(runner.snapshot().controllerDecisions, []);
+  assert.equal(runner.snapshot().nextCheck, null);
+  assert.equal(runner.servedDifficulty, level);
+  assert.deepEqual(s.swaps, []);
+  const finished = runner.finish("completed");
+  const result = counted(recordAdaptiveSong(store, plan, finished, 250000, "completed"));
+  assert.equal(writes, 0, "finish never saves rating, sigma, sections, blend weights or session state");
+  assert.deepEqual(store.load(), base);
+  assert.equal(result.rating.after, result.rating.before);
+  assert.equal(result.athleteScore.after, result.athleteScore.before);
+  assert.equal(result.accuracy, hits ? 100 : 0);
+  const event = songPlayEvent({ result, sections: finished.sections ?? [], song: "beatsaver:test", completed: true, mode: "boxing", input: "camera", score: { points: 1234, combo: 10 }, judgements: [{ eventId: "p", result: "hit" }, { eventId: "g", result: "hit" }], eventTypes: new Map([["p", "straight_left"], ["g", "guard"]]) });
+  assert.ok(event);
+  assert.deepEqual(event.difficulty, difficulty);
+  assert.equal(event.kind, "song_play"); assert.equal(event.durationSec, 120); assert.equal(event.completed, true);
+  assert.equal(event.score.points, 1234); assert.equal(event.punches, 1);
+  assert.deepEqual(event.sections, []);
+});
+
+for (const reason of ["stopped", "restart", "disconnected", "completed"]) test(`fixed ${reason}: storage remains untouched and ordinary early-stop counting applies`, async () => {
+  let saves = 0;
+  const store = { load: emptyAthleteRatingState, save: () => { saves++; } };
+  const s = song(() => true);
+  const plan = live(planAdaptiveSong({ store, nowMs: 0, mode: "flow", input: "xr", collection: s.collection, difficulty: { mode: "fixed", level: "Hard" } }));
+  const runner = run(s, plan);
+  await s.playTo(runner, 20000);
+  const result = recordAdaptiveSong(store, plan, runner.finish(reason), 20000, reason);
+  assert.equal(result.counted, reason === "completed");
+  assert.equal(saves, 0);
+});
+
+test("fixed accuracy keeps normal judgement weights and Boxing hazard contacts without rating sections", () => {
+  const s = song(() => true), store = { load: emptyAthleteRatingState, save: () => assert.fail("no fixed save") };
+  const plan = live(planAdaptiveSong({ store, nowMs: 0, mode: "boxing", input: "camera", collection: s.collection, difficulty: { mode: "fixed", level: "Hard" } }));
+  const runner = run(s, plan);
+  s.gameplay.getSnapshot = () => ({ generation: 1, session: { state: "playing", timelinePositionMs: 70000 }, judgements: ["great", "good", "almost", "miss", "ignored"].map((tier, i) => ({ eventId: `j${i}`, beatCenterTimestampMs: i * 1000, tier, shadow: false })).concat([{ eventId: "shadow", beatCenterTimestampMs: 0, tier: "great", shadow: true }]), hazardOutcomes: [{ kind: "bomb", result: "contact", committedTimelinePositionMs: 5000 }], obstacleOutcomes: [{ result: "contact", intervalStartTimestampMs: 6000 }] });
+  const finished = runner.finish("stopped");
+  assert.equal(finished.summary.accuracy, 2.5 / 6 * 100);
+  assert.deepEqual(finished.sections, []);
+});
+
+test("fixed accepts a single requested chart, but never silently substitutes a missing chart", () => {
+  const store = { load: emptyAthleteRatingState, save: () => { assert.fail("fixed must not write"); } };
+  const collection = { collectionId: "single", difficulties: [{ difficultyId: "Hard", packageId: "p-hard", packageKey: "k-hard" }] };
+  const options = { store, nowMs: 0, mode: "flow", input: "camera", collection };
+  assert.equal(live(planAdaptiveSong({ ...options, difficulty: { mode: "fixed", level: "Hard" } })).start.packageId, "p-hard");
+  assert.throws(() => planAdaptiveSong({ ...options, difficulty: { mode: "fixed", level: "Expert" } }), /fixed_difficulty_unavailable:Expert/u);
 });
 
 // 0.1.1 (m5ix.25): a VR Boxing run plays the VR chart (boxing_collider_vr_v1, 200 ms floor), so its

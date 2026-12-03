@@ -2,7 +2,7 @@
 // Adaptive difficulty in the live game (athlete-score plan slice 3a, Bead aerobeat-web-assembly-3r8t.4).
 // Plan: .plans/2026-12-01-athlete-score.md, sections 2, 3 and 5.
 //
-// The athlete never picks a difficulty. A song is one library entry; its difficulty packages are
+// Automatic picks the difficulty; premium hosts can request a fixed chart. A song's packages are
 // siblings. At song start the controller (aerobeat-web-gameplay athlete-rating.js) picks the starting
 // chart from the athlete's rating; during play it is fed every judgement and asked at each 4-bar
 // boundary whether to change level; a change is applied at a chart seam (chart-seam.js) at least one
@@ -18,6 +18,17 @@ import { athleteRatingKeys, athleteScore, blendScore, chartSeamRules, createDiff
 
 /** Chart stars of each BeatSaver difficulty (bsgen: Easy 2 .. ExpertPlus 6). */
 export const difficultyLevels = Object.freeze({ Easy: 2, Normal: 3, Hard: 4, Expert: 5, ExpertPlus: 6 });
+/** @typedef {{mode: 'automatic'} | {mode: 'fixed', level: keyof typeof difficultyLevels}} AthleteDifficulty */
+/** Hosts supply the current paid entitlement, never a truthy tier label. Invalid/absent options are Automatic.
+ * @param {unknown} difficulty @param {{paid?: unknown}} [options] @returns {Readonly<AthleteDifficulty>}
+ */
+export function effectiveAthleteDifficulty(difficulty, options = {}) {
+  if (options.paid === true && typeof difficulty === "number" && Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5) {
+    const level = /** @type {keyof typeof difficultyLevels} */ (Object.keys(difficultyLevels)[difficulty - 1]);
+    return Object.freeze({ mode: "fixed", level });
+  }
+  return Object.freeze({ mode: "automatic" });
+}
 /** Bars between controller checks (multiples of 8 close a section). */
 export const adaptiveBarsPerCheck = 4;
 /** Extra time past the visible note lead before a switch point, covering a frame and the async content swap. */
@@ -131,20 +142,26 @@ export function blendedAthleteScore(state) {
 /**
  * Plan one Play song: the rating key, the controller and the starting chart.
  * @param {{
- *   store: AthleteRatingStore, nowMs: number, mode: "flow" | "boxing", input: "xr" | "camera",
+ *   store: AthleteRatingStore, nowMs: number, mode: "flow" | "boxing", input: "xr" | "camera", difficulty?: AthleteDifficulty,
  *   collection: {collectionId: string, difficulties: readonly {difficultyId: string, packageId: string, packageKey: string}[]} | null
  * }} options
  */
-export function planAdaptiveSong({ store, nowMs, mode, input, collection }) {
+export function planAdaptiveSong({ store, nowMs, mode, input, collection, difficulty = { mode: "automatic" } }) {
   const ratingKey = athleteRatingKeyFor(mode, input);
   const known = (collection?.difficulties ?? []).filter((entry) => Object.hasOwn(difficultyLevels, entry.difficultyId));
+  if (difficulty.mode === "fixed") {
+    const start = known.find((entry) => entry.difficultyId === difficulty.level);
+    if (!start || !collection) throw new Error(`fixed_difficulty_unavailable:${difficulty.level}`);
+    const state = store.load(), begun = beginAthleteSong(state, nowMs);
+    return Object.freeze({ disabled: false, difficulty, ratingKey, mode, input, collection, controller: null, ratingBefore: state.ratings[ratingKey] ?? newRating(), scoreBefore: blendedAthleteScore(state), sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession, start });
+  }
   if (!collection || known.length < 2) return Object.freeze({ disabled: true, ratingKey, reason: collection ? "song has one chart" : "song is not in the library" });
   const begun = beginAthleteSong(store.load(), nowMs);
   store.save(begun.state);
   const before = begun.state.ratings[ratingKey] ?? newRating();
   const controller = createDifficultyController({ rating: before, sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession });
   const start = /** @type {NonNullable<ReturnType<typeof nearestDifficulty>>} */ (nearestDifficulty(known, controller.getLevel()));
-  return Object.freeze({ disabled: false, ratingKey, mode, input, collection: Object.freeze({ collectionId: collection.collectionId, difficulties: Object.freeze(known) }), controller, ratingBefore: before, scoreBefore: blendedAthleteScore(begun.state), sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession, start });
+  return Object.freeze({ disabled: false, difficulty, ratingKey, mode, input, collection: Object.freeze({ collectionId: collection.collectionId, difficulties: Object.freeze(known) }), controller, ratingBefore: before, scoreBefore: blendedAthleteScore(begun.state), sessionMinutesAtStart: begun.sessionMinutesAtStart, firstSongOfSession: begun.firstSongOfSession, start });
 }
 
 /**
@@ -204,7 +221,7 @@ export function createAdaptiveSongRun(plan, deps) {
   function feed(beforeMs) {
     const due = pending.filter((entry) => entry.timeMs < beforeMs).sort((a, b) => a.timeMs - b.timeMs);
     pending = pending.filter((entry) => entry.timeMs >= beforeMs);
-    for (const entry of due) controller.recordJudgement(/** @type {import("@aerobeat/web-gameplay").AthleteJudgementTier} */ (entry.tier));
+    for (const entry of due) controller?.recordJudgement(/** @type {import("@aerobeat/web-gameplay").AthleteJudgementTier} */ (entry.tier));
   }
 
   /** Called every display frame while Play is running. */
@@ -213,6 +230,8 @@ export function createAdaptiveSongRun(plan, deps) {
     const snapshot = deps.gameplay.getSnapshot();
     const variant = deps.content.getSnapshot().selectedVariant;
     if (variant && variant.mode !== modeAtStart) { disable(`mode changed to ${variant.mode}; adaptive difficulty off for this song`); return; }
+    // Fixed runs read judgements only at finish; no live controller, section or rating mutation.
+    if (!controller) return;
     collect(snapshot);
     if (snapshot.session?.state !== "playing") return;
     const nowMs = Number(snapshot.session.timelinePositionMs);
@@ -230,7 +249,7 @@ export function createAdaptiveSongRun(plan, deps) {
 
   /** @param {{beat: number, bar: number}} boundary @param {number} nowMs */
   async function trySwap(boundary, nowMs) {
-    const wanted = nearestDifficulty(plan.collection.difficulties, controller.getLevel());
+    const wanted = controller && nearestDifficulty(plan.collection.difficulties, controller.getLevel());
     if (!wanted || wanted.difficultyId === served) return;
     const sibling = deps.siblings.get(wanted.difficultyId);
     if (!sibling) { log.push(`bar ${boundary.bar}: ${wanted.difficultyId} not loaded`); return; }
@@ -277,6 +296,11 @@ export function createAdaptiveSongRun(plan, deps) {
     const songSeconds = Math.max(0, Number(snapshot.session?.timelinePositionMs ?? 0) / 1000);
     if (disabledReason) return { counted: false, why: disabledReason, songSeconds };
     if (reason !== "completed" && songSeconds < adaptiveMinimumCountedSeconds) { log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: not counted`); return { counted: false, why: `${reason} before ${adaptiveMinimumCountedSeconds} s`, songSeconds }; }
+    if (!controller) {
+      const notes = pending.filter((entry) => entry.tier !== "ignored");
+      const weighted = notes.reduce((sum, entry) => sum + (entry.tier === "great" ? 1 : entry.tier === "good" || entry.tier === "almost" ? 0.75 : 0), 0);
+      return { counted: true, songSeconds, summary: { accuracy: notes.length ? weighted / notes.length * 100 : 0, avgStars: notes.length ? difficultyLevels[served] : 0, rating: plan.ratingBefore }, sections: [] };
+    }
     feed(Infinity);
     const summary = controller.finishSong(songSeconds);
     log.push(`song ${reason} at ${songSeconds.toFixed(1)} s: accuracy ${summary.accuracy.toFixed(1)}%, avg stars ${summary.avgStars.toFixed(2)}, rating ${plan.ratingBefore.R.toFixed(2)} -> ${summary.rating.R.toFixed(2)}`);
@@ -287,13 +311,13 @@ export function createAdaptiveSongRun(plan, deps) {
     plan, frame, finish, disable, sessionGeneration: deps.sessionGeneration,
     get servedDifficulty() { return served; },
     snapshot() {
-      const c = controller.getSnapshot();
+      const c = controller?.getSnapshot() ?? { level: difficultyLevels[served], rating: plan.ratingBefore, sections: [], decisions: [] };
       return Object.freeze({
         ratingKey: plan.ratingKey, mode: plan.mode, input: plan.input,
         servedDifficulty: served, servedLevel: difficultyLevels[/** @type {keyof typeof difficultyLevels} */ (served)],
         controllerLevel: c.level, rating: c.rating, ratingBefore: plan.ratingBefore,
         sessionMinutesAtStart: plan.sessionMinutesAtStart, firstSongOfSession: plan.firstSongOfSession, siblingLoadMs: /** @type {{siblingLoadMs?: number}} */ (plan).siblingLoadMs ?? null,
-        siblings: Object.freeze([...deps.siblings.keys()]), nextSwitch, nextCheck: Object.freeze({ bar: boundaryIndex * adaptiveBarsPerCheck, atMs: deps.timing.offsetMs + boundaryIndex * msPerBoundary }), swaps: Object.freeze([...swaps]),
+        difficulty: plan.difficulty, siblings: Object.freeze([...deps.siblings.keys()]), nextSwitch, nextCheck: controller ? Object.freeze({ bar: boundaryIndex * adaptiveBarsPerCheck, atMs: deps.timing.offsetMs + boundaryIndex * msPerBoundary }) : null, swaps: Object.freeze([...swaps]),
         sections: c.sections, controllerDecisions: c.decisions, log: Object.freeze([...log]), disabled: disabledReason
       });
     }
@@ -306,14 +330,21 @@ export function createAdaptiveSongRun(plan, deps) {
  * @param {ReturnType<ReturnType<typeof createAdaptiveSongRun>["finish"]>} finished @param {number} nowMs @param {string} reason
  */
 export function recordAdaptiveSong(store, plan, finished, nowMs, reason) {
-  if (!finished.counted || !("summary" in finished) || !finished.summary) return Object.freeze({ counted: false, reason, why: finished.why, ratingKey: plan.ratingKey, songSeconds: finished.songSeconds });
+  if (!finished.counted || !("summary" in finished) || !finished.summary) return Object.freeze({ counted: false, reason, difficulty: plan.difficulty, why: finished.why, ratingKey: plan.ratingKey, songSeconds: finished.songSeconds });
+  if (plan.difficulty.mode === "fixed") return Object.freeze({
+    counted: true, reason, difficulty: plan.difficulty, ratingKey: plan.ratingKey, songSeconds: finished.songSeconds,
+    accuracy: finished.summary.accuracy, avgStars: finished.summary.avgStars,
+    rating: Object.freeze({ before: plan.ratingBefore.R, after: plan.ratingBefore.R, sigmaAfter: plan.ratingBefore.sigma }),
+    ratingKeyScore: Object.freeze({ before: athleteScore(plan.ratingBefore.R), after: athleteScore(plan.ratingBefore.R) }),
+    athleteScore: Object.freeze({ before: plan.scoreBefore.score0to100, after: plan.scoreBefore.score0to100, blendedR: plan.scoreBefore.blendedR })
+  });
   const state = store.load();
   const key = plan.ratingKey;
   const next = { ...state, ratings: { ...state.ratings, [key]: { R: finished.summary.rating.R, sigma: finished.summary.rating.sigma, sections: finished.summary.rating.sections } }, playSeconds: { ...state.playSeconds, [key]: (state.playSeconds[key] ?? 0) + finished.songSeconds }, mostRecentKey: key, lastPlayedAtMs: nowMs, songsThisSession: state.songsThisSession + 1 };
   store.save(next);
   const after = blendedAthleteScore(next);
   return Object.freeze({
-    counted: true, reason, ratingKey: key, songSeconds: finished.songSeconds,
+    counted: true, reason, difficulty: plan.difficulty, ratingKey: key, songSeconds: finished.songSeconds,
     accuracy: finished.summary.accuracy, avgStars: finished.summary.avgStars,
     rating: Object.freeze({ before: plan.ratingBefore.R, after: finished.summary.rating.R, sigmaAfter: finished.summary.rating.sigma }),
     ratingKeyScore: Object.freeze({ before: athleteScore(plan.ratingBefore.R), after: athleteScore(finished.summary.rating.R) }),
@@ -341,7 +372,7 @@ export function songPlayEvent(o) {
   const r = o.result;
   const punches = o.mode === "boxing" ? o.judgements.filter((j) => !j.shadow && j.result === "hit" && PUNCH_TYPE.test(o.eventTypes.get(String(j.eventId)) ?? "")).length : undefined;
   return Object.freeze({
-    kind: "song_play", ...(o.song ? { song: o.song } : {}), durationSec: Math.round(r.songSeconds), completed: o.completed,
+    kind: "song_play", difficulty: r.difficulty ?? { mode: "automatic" }, ...(o.song ? { song: o.song } : {}), durationSec: Math.round(r.songSeconds), completed: o.completed,
     mode: o.mode, input: o.input === "xr" ? "vr" : "webcam",
     score: { points: o.score.points, accuracy: Math.round(r.accuracy * 10) / 10, combo: o.score.combo },
     ratingKey: r.ratingKey, sections: o.sections.slice(0, 64).map((x) => ({ stars: x.stars, notes: x.notes, s: Math.round(x.s * 1000) / 1000 })),

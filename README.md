@@ -66,6 +66,43 @@ Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. 
 
 Checks: `node --test test/athlete-adaptive.test.js` (in `npm test`), and the E2E journeys `node scripts/e2e-vr-visual-test.mjs --dev --journey=adaptive` (new guest hits every note in VR Play: Easy → Normal mid-song, nothing lost, score keeps rising, rating rises and is stored) `--journey=struggle` (a 5.4-star guest misses most notes: Expert → Hard → Normal → Easy, rating drops) and `--journey=adaptive-webcam` (the same step-up in flat webcam Play: Chromium's fake camera and the real CV service run; the body is fed at the CV service's landmark output; rating stored under `flow-webcam`). All three are release gates (`athlete-*`). `--journey=dev-overlay` plays with dev mode off (no overlay element, no VR panel) and on (the VR panel and, after Exit VR, the 2D panel show the four keys, the level and a logged decision; the rating is unchanged; goldens `vr-dev-overlay`, `flat-dev-overlay`).
 
+### Premium fixed difficulty (0.1.3 source; not released)
+
+The signed-in host supplies the effective playlist option before each Play:
+
+```js
+const effective = game.setAthleteDifficulty(4, { paid: state.athleteTier === 'paid' });
+// Returns 4 for a paid athlete, otherwise 'auto'.
+// Automatic, guest, sign-out or downgrade:
+game.setAthleteDifficulty('auto', { paid: false });
+```
+
+The synchronous hook accepts `'auto'` or integer `1`–`5` and returns the effective
+value. Only `paid === true` enables Fixed. The host derives this flag from the
+signed-in `/me` account's `tier === 'paid'` (integration state `athleteTier`).
+Values `1`–`5` map to `Easy`, `Normal`, `Hard`, `Expert` and `ExpertPlus`.
+Missing or invalid values and non-paid entitlements resolve to `'auto'`. The host refreshes this call when the playlist
+option/account tier changes; `setAthleteApi(null)` also clears it on sign-out.
+The game adds no selector and does not fetch account entitlements itself.
+
+Fixed selects that exact existing library chart at the next Play and never
+switches during the song. A missing requested chart fails start with
+`fixed_difficulty_unavailable:<level>` rather than silently playing another chart.
+An already-started song keeps its setting until it ends, even if the next-play
+option changes. Visual Test and recorded Test are unaffected. The separate
+`forcedDifficultyPackageId` developer test hook is unchanged and is not a paid
+feature.
+
+Fixed runs keep ordinary score, accuracy, duration, completion and Boxing punch
+activity. Results and the one ordinary `song_play` event include the effective
+`difficulty` object. No adaptive controller is created, and no rating-store save
+occurs at preparation, play or finish: rating, sigma, rated sections and blended
+playtime weights stay unchanged. Fixed events have no rated sections. The server
+must independently enforce the paid tier and the same rating-neutral rule.
+
+Focused checks: `node --test test/athlete-adaptive.test.js`. Remote real-build
+journeys and server/integration acceptance remain required before release.
+
 ## Public 0.0.158 — circular bomb-core collision
 
 Bomb contact now targets the circular0.22WU central body of the canonical bomb,

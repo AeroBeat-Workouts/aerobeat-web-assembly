@@ -72,7 +72,9 @@
 // Usage:
 //   node scripts/e2e-vr-visual-test.mjs                       all journeys on the published page (primary target)
 //   node scripts/e2e-vr-visual-test.mjs --journey=play        one journey, or a comma list (forced | test | play | hands | boxing |
-//                                                             handoff | capture | adaptive | struggle | adaptive-webcam | all)
+//                                                             handoff | capture | adaptive | struggle | adaptive-webcam | fixed | fixed-struggle | all)
+//   --journey=fixed,fixed-struggle    opt-in premium Expert Play checks (not in all until integrated;
+//                                    host entitlement/API stand-ins, no real account or server-rating proof)
 //                                                             (all includes handoff when <base>/vr-menu-handoff/index.html is reachable)
 //   node scripts/e2e-vr-visual-test.mjs <url>                 any other deployment (or AEROBEAT_E2E_URL=<url>)
 //   node scripts/e2e-vr-visual-test.mjs --local               local static server for design/, fixed public CSP (BeatSaver allowed)
@@ -107,7 +109,10 @@ const updateReason = typeof flag('update-reason') === 'string' ? String(flag('up
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
 const JOURNEYS = { forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
-let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : journeyFlag.split(',');
+JOURNEYS.fixed = 'Premium fixed Expert: strong VR Play keeps the chart and adaptive state unchanged';
+JOURNEYS['fixed-struggle'] = 'Premium fixed Expert: weak VR Play keeps the chart and adaptive state unchanged';
+// Fixed mode is an opt-in client check, not a change to the published/release journey set.
+let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS).filter((j) => !j.startsWith('fixed')) : journeyFlag.split(',');
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${Object.keys(JOURNEYS).join(' | ')} | all, or a comma list)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
@@ -1117,7 +1122,7 @@ const chartStream = (game, swaps) => game.evaluate((g, sws) => {
   return { unique: new Set(ids).size === ids.length, judgedTwice: judged.length - judgedIds.size, unjudged: late.filter((e) => e.authoredBeat.type === 'note' ? !judgedIds.has(String(e.eventId)) : !outcomes.has(String(e.eventId))).map((e) => e.eventId).slice(0, 5), switches: sws.length, wrongChart: wrong, judgedAfter: judged.filter((x) => x.beatCenterTimestampMs >= sw.switchAtMs).length, hitsAfter: judged.filter((x) => x.beatCenterTimestampMs >= sw.switchAtMs && x.result === 'hit').length };
 }, swaps);
 
-async function journeyAdaptive(J, struggle) {
+async function journeyAdaptive(J, struggle, fixed = false) {
   const { page, game, sleep, shot, j } = J;
   if (struggle) {
     // A guest who has already played this session at 5.4 stars (Flow, VR): the controller starts on Expert.
@@ -1135,27 +1140,60 @@ async function journeyAdaptive(J, struggle) {
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   // A signed-in host attaches its web-api client (stand-in recording postPlay) and browserRegion's value.
   await game.evaluate((g) => { /** @type {any} */ (window).__posted = []; g.setAthleteApi({ postPlay: async (event) => { /** @type {any} */ (window).__posted.push(JSON.parse(JSON.stringify(event))); return { ok: true }; } }, { region: () => 'US' }); });
+  const before = fixed ? ratingState((await debug()).d) : null;
+  const requested = fixed ? await game.evaluate((g) => {
+    const c = g.libraryView.collections.find((x) => x.collectionId === g.libraryView.selectedCollectionId);
+    const expert = c?.difficulties.find((x) => x.difficultyId === 'Expert');
+    if (!expert) throw new Error('fixed fixture requires an existing Expert chart');
+    const effective = g.setAthleteDifficulty(4, { paid: true });
+    return { packageId: expert.packageId, effective };
+  }) : null;
+  if (fixed) must(`${j} 2h real next-Play hook accepts paid fixed Expert (not the forced-chart test hook)`, requested.effective === 4, JSON.stringify(requested));
   const playButton = game.locator('[data-role="vr-play-button"]');
   await playButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
   await playButton.click();
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.athleteScoreDebug.active; }, null, { timeout: 30000 }).catch(() => {});
   let d = await debug();
-  const startExpect = struggle ? 'Expert' : 'Easy';
-  must(`${j} 3a Play in VR: the game holds all ${d.siblings?.length ?? 0} charts and starts on ${startExpect} (${struggle ? 'session rating 5.4' : 'new guest, warm-up'})`, d.state === 'calibrating' && d.d.active && d.siblings?.length === 5 && d.d.song?.servedDifficulty === startExpect && d.d.song?.ratingKey === 'flow-vr', JSON.stringify({ state: d.state, siblings: d.siblings, song: d.d.song && { served: d.d.song.servedDifficulty, key: d.d.song.ratingKey, rating: d.d.song.ratingBefore, siblingLoadMs: d.d.song.siblingLoadMs, log: d.d.song.log }, note: d.d.note }));
+  const startExpect = fixed || struggle ? 'Expert' : 'Easy';
+  if (fixed) {
+    const packageId = await game.evaluate((g) => g.graph.content.getSnapshot().packageId);
+    must(`${j} 3a next Play starts on the requested existing Expert package`, d.state === 'calibrating' && d.d.active && d.d.song?.servedDifficulty === 'Expert' && d.d.song?.difficulty?.mode === 'fixed' && packageId === requested.packageId && ratingState(d.d) === before, JSON.stringify({ packageId, requested, song: d.d.song }));
+  } else must(`${j} 3a Play in VR: the game holds all ${d.siblings?.length ?? 0} charts and starts on ${startExpect} (${struggle ? 'session rating 5.4' : 'new guest, warm-up'})`, d.state === 'calibrating' && d.d.active && d.siblings?.length === 5 && d.d.song?.servedDifficulty === startExpect && d.d.song?.ratingKey === 'flow-vr', JSON.stringify({ state: d.state, siblings: d.siblings, song: d.d.song && { served: d.d.song.servedDifficulty, key: d.d.song.ratingKey, rating: d.d.song.ratingBefore, siblingLoadMs: d.d.song.siblingLoadMs, log: d.d.song.log }, note: d.d.note }));
   await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
   await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
   d = await debug();
   must(`${j} 4 T-pose -> playing`, d.state === 'playing', JSON.stringify({ state: d.state }));
   await installEveryNoteDriver(game, struggle ? { missFrom: 12000, missRatio: 0.7 } : { missFrom: null, missRatio: 0 });
-  d = await playThroughSwitch(J, { struggle, startExpect });
-  await shot(`diagnostic-${j}-after-switch`);
+  d = fixed ? await playThroughFixed(J, { before, packageId: requested.packageId, struggle }) : await playThroughSwitch(J, { struggle, startExpect });
+  await shot(`diagnostic-${j}-${fixed ? 'fixed' : 'after-switch'}`);
   // 6. Leave: B pauses, B leaves VR, Stop ends the song; the result is published.
   await page.evaluate(() => clearInterval(/** @type {any} */ (window).__swingTimer));
-  await checkSongResult(J, { struggle, ratingKey: 'flow-vr', input: 'vr' }, async () => {
+  await checkSongResult(J, { struggle, ratingKey: 'flow-vr', input: 'vr', fixed, before }, async () => {
     await press('right', 'b-button'); await sleep(400); await press('right', 'b-button');
     await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
     await game.evaluate((g) => g.stop());
   });
+}
+
+/** Includes R, sigma and rated-section counts for every key, plus all blend weights. */
+const ratingState = (d) => JSON.stringify({ ratings: d.ratings, playSeconds: d.playSeconds, blended: d.blended });
+
+/** Reuse real Play/driver; sample across multiple boundaries and the counted-song threshold. */
+async function playThroughFixed({ game, sleep, j }, { before, packageId, struggle }) {
+  const deadline = Date.now() + 150000;
+  let d = await adaptiveDebug(game), drift = null, samples = 0;
+  while (Date.now() < deadline) {
+    await sleep(1000);
+    d = await adaptiveDebug(game);
+    const actualPackage = await game.evaluate((g) => g.graph.content.getSnapshot().packageId);
+    const song = d.d.song;
+    samples += 1;
+    if (actualPackage !== packageId || song?.servedDifficulty !== 'Expert' || song?.difficulty?.mode !== 'fixed' || song?.difficulty?.level !== 'Expert' || d.swaps.length || song?.swaps?.length || song?.controllerDecisions?.length || song?.sections?.length || ratingState(d.d) !== before) drift ??= { t: d.t, actualPackage, song, state: ratingState(d.d) };
+    if (d.t > 65000 || d.state !== 'playing') break;
+  }
+  must(`${j} 5a fixed Expert holds through multiple boundaries, with no controller/section/rating/blend mutation`, samples > 1 && d.t > 65000 && d.state === 'playing' && drift === null, JSON.stringify({ samples, t: d.t, drift }));
+  must(`${j} 5b normal gameplay judges ${struggle ? 'mostly misses' : 'hits'} without disabling score`, d.judged > 20 && d.score > 0 && (struggle ? d.hits / d.judged < 0.6 : d.hits / d.judged > 0.8), JSON.stringify({ judged: d.judged, hits: d.hits, score: d.score }));
+  return d;
 }
 
 /** Steps 5a-5d: play until the chart switches live (and a few seconds past it, past the first minute); returns the last debug read. */
@@ -1186,7 +1224,7 @@ async function playThroughSwitch({ game, sleep, j }, { struggle, startExpect }) 
 }
 
 /** Steps 6a-6c: leave the song (`leave` ends it the way the input allows), then the published result and the stored rating. */
-async function checkSongResult({ page, game, sleep, j }, { struggle, ratingKey, input }, leave) {
+async function checkSongResult({ page, game, sleep, j }, { struggle, ratingKey, input, fixed = false, before = null }, leave) {
   const events = [];
   await page.exposeFunction(`__athleteEvent_${j.replace(/\W/gu, '_')}`, (e) => events.push(e)).catch(() => {});
   await page.evaluate((name) => document.querySelector('aero-game').addEventListener('aero-game-event', (e) => { if (e.detail?.type === 'athlete_score_changed') /** @type {any} */ (window)[name](e.detail.payload); }), `__athleteEvent_${j.replace(/\W/gu, '_')}`);
@@ -1198,6 +1236,12 @@ async function checkSongResult({ page, game, sleep, j }, { struggle, ratingKey, 
   must(`${j} 6a stopping after a minute publishes the song result: accuracy, average stars, rating before/after, athlete score 0-100`, result?.counted === true && Number.isFinite(result.accuracy) && result.avgStars > 0 && Number.isFinite(result.rating.before) && Number.isFinite(result.rating.after) && result.athleteScore.after >= 0 && result.athleteScore.after <= 100 && events.length >= 1, JSON.stringify({ result, events: events.length }));
   const posted = await page.evaluate(() => /** @type {any} */ (window).__posted);
   const p = posted[0];
+  if (fixed) {
+    const after = (await adaptiveDebug(game)).d;
+    must(`${j} 6b fixed result preserves every rating, doubt, rated-section count and playSeconds/blend weight`, result?.ratingKey === ratingKey && result.difficulty?.mode === 'fixed' && result.difficulty?.level === 'Expert' && result.rating.before === result.rating.after && result.athleteScore.before === result.athleteScore.after && ratingState(after) === before && after.song?.sections?.length === 0, JSON.stringify({ result, before, after: ratingState(after), stored }));
+    must(`${j} 6c one normal song_play annotated fixed Expert, with duration, score, accuracy and no rated sections`, posted.length === 1 && p.kind === 'song_play' && p.difficulty?.mode === 'fixed' && p.difficulty?.level === 'Expert' && p.durationSec >= 60 && p.completed === false && p.score?.points > 0 && p.ratingKey === ratingKey && p.input === input && p.mode === 'flow' && Math.abs(p.accuracy - result.accuracy) < 0.06 && p.sections?.length === 0 && p.region === 'US' && !('punches' in p) && /^beatsaver:/u.test(p.song ?? '') && p.rating?.before === result.rating.before && p.rating?.after === result.rating.after, JSON.stringify(p));
+    return;
+  }
   must(`${j} 6c the signed-in host's postPlay receives one song_play: accuracy as a percent, sections s 0-1, region, no punches in Flow`, posted.length === 1 && p.kind === 'song_play' && p.ratingKey === ratingKey && p.input === input && p.mode === 'flow' && Math.abs(p.accuracy - result.accuracy) < 0.06 && p.accuracy > 1 && p.sections.length > 0 && p.sections.every((x) => x.s >= 0 && x.s <= 1) && p.region === 'US' && !('punches' in p) && /^beatsaver:/u.test(p.song ?? '') && Math.abs(p.rating.after - result.rating.after) < 1e-9, JSON.stringify(p && { ...p, sections: `${p.sections.length} sections` }));
   must(`${j} 6b the rating ${struggle ? 'drops' : 'rises'} and the guest rating is kept in sessionStorage (${ratingKey})`, result?.ratingKey === ratingKey && (struggle ? result.rating.after < result.rating.before : result.rating.after > result.rating.before) && Math.abs((stored?.ratings?.[ratingKey]?.R ?? NaN) - result.rating.after) < 1e-9, JSON.stringify({ key: result?.ratingKey, before: result?.rating?.before, after: result?.rating?.after, stored: stored?.ratings }));
 }
@@ -1674,7 +1718,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'fixed' || journey === 'fixed-struggle') await journeyAdaptive(J, journey === 'fixed-struggle', true); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); }).catch(() => {}); await J.context.close(); }
   }
