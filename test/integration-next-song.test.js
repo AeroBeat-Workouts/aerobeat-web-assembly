@@ -333,6 +333,45 @@ test("actual family wiring stages the final encoded audio without loading N, the
   assert.deepEqual(calls.map((call) => call[0]), ["prepare", "consume", "load"], "consumer cannot replay the opaque token");
 });
 
+test("actual consumer methods use the real audio producer contract, including ready adaptive sibling reselection", async () => {
+  // Default exercises the installed dependency/fallback; the producer source override lets its
+  // isolated approved revision run the exact same consumer test before parent composition.
+  const { createAeroWebAudioService } = await import(process.env.AEROBEAT_AUDIO_TEST_MODULE ?? "@aerobeat/web-audio");
+  let decodes = 0;
+  const nodes = [], context = {
+    currentTime: 0, state: "running", destination: {},
+    async resume() { context.state = "running"; }, async suspend() { context.state = "suspended"; },
+    async decodeAudioData() { decodes++; return { duration: 234 }; },
+    createBuffer() { return { duration: 1 / 44100 }; },
+    createBufferSource() {
+      const node = { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
+      nodes.push(node); return node;
+    }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context, hashBytes: async () => "a".repeat(64) });
+  const hasPreparation = Boolean(audio[Symbol.for("aerobeat.web-audio.internal-next-source")]);
+  await audio.load({ id: "N:audio", label: "N", kind: "array-buffer", arrayBuffer: new Uint8Array([9, 9]).buffer });
+  await audio.play();
+  assert.equal(audio.getStatus().state, "playing", "fixture must actually start N through the real service");
+  const status = audio.getStatus(), source = audio.getSource(), clock = audio.getClockSnapshot(), node = nodes[0];
+  const f = familyConsumer(audio), current = f.graph.content.getSnapshot(), rating = f.game.athleteRatingStore.load();
+  await f.warm();
+  assert.deepEqual(audio.getStatus(), status); assert.deepEqual(audio.getSource(), source);
+  assert.deepEqual(audio.getClockSnapshot(), clock); assert.equal(nodes.length, 1); assert.equal(nodes[0], node);
+  assert.equal(f.graph.content.getSnapshot(), current); assert.deepEqual(f.game.athleteRatingStore.load(), rating);
+  assert.equal(decodes, hasPreparation ? 2 : 1);
+  await audio.stop(); // Normal outgoing transport finalization, not part of preparation.
+  await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+  assert.equal(decodes, 2); assert.equal(audio.getStatus().durationSeconds, 240);
+  const now = Date.now();
+  f.game.athleteRatingStore.save({ ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 5.8, sigma: 0.1, sections: 50 } }, mostRecentKey: "flow-vr", sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
+  const plan = await f.game.prepareAdaptiveSong(f.owner, "xr");
+  assert.notEqual(plan.start.packageId, f.entries[0].packageId);
+  assert.equal(audio.getSource().id, `${plan.start.packageId}:audio`);
+  assert.equal(decodes, hasPreparation ? 2 : 3, "real private buffer survives ready sibling relabel without replaying its token");
+  await audio.destroy();
+});
+
 test("actual audio wiring falls back normally for failed warm or rejected producer token", async () => {
   for (const failWarm of [true, false]) {
     const calls = [], seam = {
