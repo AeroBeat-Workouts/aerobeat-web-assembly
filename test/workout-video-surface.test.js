@@ -7,20 +7,21 @@ function rig() {
     currentTime=0; duration=20; videoWidth=640; videoHeight=480; srcObject=null; pauses=0; plays=0;
     pause(){this.pauses++;} async play(){this.plays++;} load(){} removeAttribute(){this.src='';}
   }
-  const video = new Video(), updates = new Set(), errors = [], textures = [];
+  const video = new Video(), updates = new Set(), errors = [], textures = [], materials = [];
   const root = {enabled:false,setPosition(){},setRotation(){},setLocalScale(...scale){this.scale=scale;},destroy(){this.destroyed=true;}};
   class Texture { constructor(){textures.push(this);} setSource(source){this.source=source;} upload(){this.uploads=(this.uploads??0)+1;} destroy(){this.destroyed=true;} }
-  class Material {update(){} destroy(){this.destroyed=true;} }
+  class Material {constructor(){materials.push(this);} update(){} destroy(){this.destroyed=true;} }
   const menu = {hidden:false,moving:false,app:{graphicsDevice:{},on:(_n,f)=>updates.add(f),off:(_n,f)=>updates.delete(f)},context:{entity:()=>root,addRender(){},quad:{},pxAt:()=>1,worldAt:()=>({}),cameraRotation:{}},onDestroy:()=>()=>{}};
-  const pc = {Texture,StandardMaterial:Material,Color:class{},PIXELFORMAT_RGB8:1,FILTER_LINEAR:1,ADDRESS_CLAMP_TO_EDGE:1,CULLFACE_NONE:1};
+  const pc = {Texture,StandardMaterial:Material,Color:class{},PIXELFORMAT_RGB8:1,FILTER_LINEAR:1,ADDRESS_CLAMP_TO_EDGE:1,CULLFACE_NONE:1,BLEND_NORMAL:2};
   const surface = createWorkoutVideoSurface({menu,pc,createVideo:()=>video,onError:(code)=>errors.push(code)});
-  return {surface,video,menu,root,textures,updates,errors,frame:()=>{for(const f of updates)f();}};
+  return {surface,video,menu,root,textures,materials,updates,errors,frame:()=>{for(const f of updates)f();}};
 }
 test('preview is silent and reuses stream without owning camera; surface stays in same world',async()=>{
   const r=rig(); let stopped=0; const stream={getTracks:()=>[{stop:()=>stopped++}]};
   assert.equal(await r.surface.preview(stream),true); r.frame();
   assert.equal(r.video.muted,true); assert.equal(r.video.playsInline,true); assert.equal(r.video.srcObject,stream);
   assert.equal(r.root.enabled,true); assert.equal(r.textures[0].source,r.video);
+  assert.equal(r.materials[0].blendType,2, 'video must sort with transparent native panels, not behind them');
   assert.equal(r.root.scale[0]/-r.root.scale[1],4/3);
   r.surface.dispose(); assert.equal(stopped,0); assert.equal(r.updates.size,0); assert.equal(r.root.destroyed,true);
 });

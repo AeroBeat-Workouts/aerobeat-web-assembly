@@ -19,7 +19,8 @@ export function createWorkoutVideoSurface({ menu, pc, onError = () => {}, create
   const material = new pc.StandardMaterial();
   material.useLighting = false; material.useSkybox = false; material.useFog = false; material.useTonemap = false;
   material.emissive = new pc.Color(1, 1, 1); material.diffuse = new pc.Color(0, 0, 0);
-  material.emissiveMap = texture; material.depthWrite = false; material.depthTest = false; material.cull = pc.CULLFACE_NONE;
+  material.emissiveMap = texture; material.blendType = pc.BLEND_NORMAL;
+  material.depthWrite = false; material.depthTest = false; material.cull = pc.CULLFACE_NONE;
   material.update();
   ctx.addRender(root, ctx.quad, material, 196);
   root.enabled = false;
