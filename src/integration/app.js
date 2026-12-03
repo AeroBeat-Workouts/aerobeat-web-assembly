@@ -30,7 +30,9 @@ import { createMyMusic } from "./my-music.js";
 import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
-import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
+import { runDeviceSignIn } from "./device-sign-in.js";
+import { renderPlaying, renderPaused } from "./round5-gameplay.js";
+import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
@@ -41,6 +43,7 @@ import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSe
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from "./round5-account.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
+import { getAudioMixSnapshot, setAudioMixSnapshot } from "../audio-mix-coordinator.js";
 import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
@@ -130,6 +133,8 @@ let camera = null;
 let round5Host = null;
 const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null };
 const covers = new Map();
+// Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
+const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
@@ -191,7 +196,12 @@ function bindRound5(m) {
   const tick = () => {
     if (menu !== m || m.destroyed) return;
     const id = m.screen?.id;
-    if (state.mode === "game" || kitHost?.open) { host.suspend(); camera?.setVisible(state.mode === "menu"); nativeScreen = id; return; }
+    if (state.mode === "game") {
+      camera?.setVisible(false);
+      if (state.run?.xr || m.xr.active || !flatUi.phase) host.suspend();
+      nativeScreen = id; return;
+    }
+    if (kitHost?.open) { host.suspend(); camera?.setVisible(true); nativeScreen = id; return; }
     camera?.setVisible(!host.active);
     // Native Back from an unported domain screen returns to this Home, not a second menu.
     if (!host.active && id !== nativeScreen && ["home", "settings", "more", "account", "preview"].includes(id)) {
@@ -206,11 +216,90 @@ function bindRound5(m) {
     }
   };
   m.app.on("update", tick);
-  const offXr = m.xr.onChange(() => { if (host.active) showRound5(vertical.route); });
+  const offXr = m.xr.onChange(() => {
+    if (state.mode === "game") { if (m.xr.active) host.suspend(); return; }
+    if (host.active) showRound5(vertical.route);
+  });
   m.onDestroy(() => { m.app.off("update", tick); offXr(); });
   showRound5(vertical.route);
 }
 
+function flatGameActive(run = state.run, map = run?.map) {
+  return state.mode === "game" && run && state.run === run && run.map === map && !run.xr && !menu?.xr?.active;
+}
+function flatGameView(snapshot) {
+  const run = state.run, gameplay = snapshot?.services?.gameplay ?? flatUi.session;
+  const session = gameplay?.session, mix = getAudioMixSnapshot();
+  return { xr: false, playlist: { name: run.playlist.name, songs: run.queue.map((map) => ({ title: map.songName, artist: map.artist, coverImage: imageFor(map.cover) })) },
+    currentIndex: run.position, completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [i] : []),
+    score: gameplay?.scorePartitions?.[0]?.score,
+    positionSec: Number.isFinite(session?.timelinePositionMs) ? session.timelinePositionMs / 1000 : undefined,
+    durationSec: snapshot?.services?.audio?.durationSeconds ?? flatUi.view?.durationSec,
+    volume: { music: mix.musicVolume * 10, sfx: mix.sfxVolume * 10 },
+    busy: !["playing", "countdown", "paused_manual"].includes(session?.state) };
+}
+function showFlatGameplay(phase, view = flatUi.view) {
+  if (!flatGameActive()) return;
+  flatUi.phase = phase; flatUi.view = view;
+  // Hidden disables ALL native extras. Keep it false while these parts own input;
+  // createRound5Host suppresses only stock roots/handles on every update.
+  if (menu.hidden) menu.setHidden(false);
+  backButton.hidden = true;
+  if (round5Host.active && round5Host.route === phase) { round5Host.update(view); return; }
+  round5Host.show(phase, (kit) => phase === "paused"
+    ? renderPaused(kit, view, {
+      resume: () => { void flatGameCommand("resume"); },
+      calibrate: state.run?.purpose === "play" && typeof game.forceCalibrate === "function" ? () => { void flatGameCommand("calibrate"); } : undefined,
+      end: () => { if (!flatUi.busy && flatGameActive()) backButton.click(); },
+      fullscreen: document.documentElement?.requestFullscreen ? () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) => say(message(error))); } : undefined,
+      scroll: (scroll) => { flatUi.view = { ...flatUi.view, scroll }; round5Host.update(flatUi.view); },
+      volume: (key, value) => {
+        if (!flatGameActive() || flatUi.busy) return;
+        const mix = getAudioMixSnapshot();
+        setAudioMixSnapshot({ ...mix, [key === "music" ? "musicVolume" : "sfxVolume"]: value / 10 });
+        flatUi.view = { ...flatUi.view, volume: { music: getAudioMixSnapshot().musicVolume * 10, sfx: getAudioMixSnapshot().sfxVolume * 10 } };
+        round5Host.update(flatUi.view);
+      },
+    }) : renderPlaying(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
+}
+function mountFlatGameplay(run) {
+  if (!flatGameActive(run)) return;
+  kitHost?.close();
+  flatUi.run = run; flatUi.map = run.map;
+  showFlatGameplay("playing", flatGameView());
+}
+async function flatGameCommand(command) {
+  const run = state.run, map = run?.map;
+  if (!flatGameActive(run, map) || flatUi.busy) return;
+  flatUi.busy = true; round5Host.update({ ...flatUi.view, busy: true });
+  try {
+    // Public methods already return their one authoritative full snapshot. Do not
+    // call getSnapshot again, and never build full snapshots in the frame tick.
+    const snapshot = await (command === "pause" ? game.pause("round5_pause") : command === "calibrate" ? game.forceCalibrate() : game.resume());
+    if (!flatGameActive(run, map)) return;
+    flatUi.session = snapshot?.services?.gameplay ?? flatUi.session;
+    const paused = flatUi.session?.session?.state === "paused_manual";
+    showFlatGameplay(paused ? "paused" : "playing", flatGameView(snapshot));
+  } catch (error) { if (flatGameActive(run, map)) { say(`Could not ${command}: ${message(error)}`); round5Host.update(flatUi.view); } }
+  finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
+}
+function syncFlatGameplay(gameplay) {
+  flatUi.session = gameplay;
+  if (!flatGameActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || flatUi.busy) return;
+  const session = gameplay?.session;
+  if (["completed", "stopped"].includes(session?.state)) {
+    // Preserve the game's real Song complete dwell; no invented between-song clock.
+    flatUi.phase = null; leaveRound5(); menu.setHidden(true); return;
+  }
+  if (session?.state === "paused_manual" && flatUi.phase !== "paused") {
+    showFlatGameplay("paused", flatGameView(game.getSnapshot()));
+  } else if (flatUi.phase === "paused" && session?.state !== "paused_manual") {
+    showFlatGameplay("playing", flatGameView());
+  } else if (flatUi.phase === "playing") {
+    const busy = !["playing", "countdown"].includes(session?.state);
+    if (flatUi.view.busy !== busy) showFlatGameplay("playing", { ...flatUi.view, busy });
+  }
+}
 function leaveRound5() { round5Host?.suspend(); overlays?.reset(); }
 function legacyPlace(id) {
   leaveRound5();
@@ -368,6 +457,10 @@ function showRound5(route, supplied = null, actions = null) {
       else showRound5(id === "input" ? "setup" : "more");
     } });
     else if (route === "account") screen = renderAccount(kit, supplied ?? { signedIn: false }, { back: () => showRound5("home"), signIn: signIn, select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
+    else if (route === "sign-in") screen = renderDeviceSignIn(kit, supplied ?? vertical.device ?? { status: "starting", busy: true }, {
+      cancel: () => { cancelDeviceSignIn(); showRound5("settings"); },
+      retry: () => { void startDeviceSignIn(); }, openBrowser: () => { void openBrowserSignIn(); },
+    });
     else if (route === "birthday") screen = renderSetupBirthday(kit, supplied, actions);
     else if (route === "handle") screen = renderSetupHandle(kit, supplied, actions);
     else if (route === "rights") screen = renderSetupRights(kit, supplied, actions);
@@ -506,6 +599,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
  */
 async function playSong(run) {
   syncDifficulty();
+  Object.assign(flatUi, { phase: null, run: null, map: null, session: null, view: null, busy: false });
   leaveRound5();
   const { purpose, map, xr } = run;
   run.startedAt = Date.now();
@@ -536,7 +630,7 @@ async function playSong(run) {
   say(`Loading ${map.songName}…`, 0);
   try {
     await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }, { purpose });
-    if (state.run === run && run.map === map) say("");
+    if (state.run === run && run.map === map) { say(""); mountFlatGameplay(run); }
   } catch (error) { if (state.run === run && run.map === map) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } }
 }
 
@@ -550,6 +644,7 @@ async function playLibrarySong(run, selection) {
     if (run.xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection); return; }
     showHosted(true);
     await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection, { purpose: run.purpose });
+    if (state.run === run) mountFlatGameplay(run);
   } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }
 
@@ -557,6 +652,7 @@ async function playLibrarySong(run, selection) {
 async function playDownloaded(data, xr, purpose = "play") {
   if (state.mode !== "menu") return;
   syncDifficulty(); leaveRound5();
+  Object.assign(flatUi, { phase: null, run: null, map: null, session: null, view: null, busy: false });
   state.lastResult = null;
   // A downloaded song plays from the game's library: the run keeps its collection, so Play again
   // and Test on its results replay it from the library.
@@ -568,7 +664,9 @@ async function playDownloaded(data, xr, purpose = "play") {
   try {
     if (xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }); return; }
     showHosted(true);
+    const run = state.run;
     await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { collectionId: data.collectionId, packageId: data.packageId }, { purpose });
+    if (state.run === run) mountFlatGameplay(run);
   } catch (error) { say(`Could not start ${data.title}: ${message(error)}`); backToMenu(); }
 }
 
@@ -582,6 +680,7 @@ function onGameEvent(event) {
   // The game updates libraryView after its last import_changed without a library_changed event, so
   // content_changed (the imported song selected) refreshes too, and so does every return to the menu.
   if (detail?.type === "library_changed" || detail?.type === "import_changed" || detail?.type === "content_changed") refreshLibraryPlace();
+  if (detail?.type === "session_changed" && state.mode === "game") syncFlatGameplay(detail.payload?.snapshot);
   // The game's drawer is hidden, so its errors are shown in the page note.
   if (detail?.type === "error" && state.mode === "game") say(String(detail.payload?.message ?? "The game reported an error"), 8000);
   // Flat and VR both finish only on aerobeat-hosted-play-end. session_changed completes before
@@ -643,6 +742,8 @@ backButton.addEventListener("click", () => {
 function backToMenu() {
   const run = state.run;
   state.mode = "menu"; state.run = null;
+  flatUi.phase = null; flatUi.run = null; flatUi.map = null; flatUi.busy = false;
+  leaveRound5();
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
@@ -1160,27 +1261,50 @@ async function startDeviceSignIn() {
   cancelDeviceSignIn();
   const signal = { cancelled: false };
   Object.assign(deviceFlow, { signal, start: null, polls: [], result: null });
-  await menu.setPlace("sign-in", { title: "Sign in", lines: ["Getting a code…"], items: [{ title: "Open in browser", sub: "Leaves VR", action: "open-browser" }, { title: "Cancel", sub: "Settings", action: "cancel" }] });
-  await menu.goTo({ id: "sign-in" });
+  kitHost?.close();
+  vertical.device = { status: "starting", busy: true };
+  showRound5("sign-in", vertical.device);
+  let expiresAt = null;
   const result = await runDeviceSignIn({
     session: auth.device, signal,
     onStart: (start) => {
+      if (signal.cancelled || deviceFlow.signal !== signal) return;
       deviceFlow.start = start;
-      const link = start.verificationUri.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
-      void menu.setPlace("sign-in", {
-        // The hero's art slot is small: the code is the title, the short link the first line.
-        title: start.userCode, lines: [link.replace(/^www\./u, ""), "Scan or type the code"], art: qrCanvas(start.verificationUriComplete),
-        items: [{ title: "Open in browser", sub: "Leaves VR", action: "open-browser" }, { title: "Cancel", sub: "Settings", action: "cancel" }]
-      });
+      expiresAt = Date.now() + start.expiresIn * 1000;
+      // Copy display fields explicitly. The controller alone retains deviceCode/session data.
+      vertical.device = { userCode: start.userCode, verificationUri: start.verificationUri,
+        verificationUriComplete: start.verificationUriComplete, status: "waiting", busy: false, remainingSeconds: start.expiresIn };
+      if (round5Host?.route === "sign-in") round5Host.update(vertical.device);
     },
-    onPoll: (code) => { deviceFlow.polls.push(code); }
+    onPoll: (code) => {
+      if (signal.cancelled || deviceFlow.signal !== signal) return;
+      deviceFlow.polls.push(code);
+      vertical.device = { ...vertical.device, pollStatus: code, remainingSeconds: expiresAt === null ? null : Math.max(0, (expiresAt - Date.now()) / 1000) };
+      if (round5Host?.route === "sign-in") round5Host.update(vertical.device);
+    }
   }).catch(() => /** @type {const} */ ("error"));
-  deviceFlow.result = result;
   if (signal.cancelled || deviceFlow.signal !== signal) return;
+  deviceFlow.result = result;
+  if (result === "approved") {
+    vertical.device = { status: "approved", busy: true };
+    if (round5Host?.route === "sign-in") round5Host.update(vertical.device);
+    try { await auth.deviceSignedIn(); await applyAthlete(); }
+    catch {
+      if (signal.cancelled || deviceFlow.signal !== signal) return;
+      deviceFlow.signal = null;
+      vertical.device = { status: "error", busy: false, error: "Could not finish sign-in. Try again." };
+      if (round5Host?.route === "sign-in") round5Host.update(vertical.device);
+      return;
+    }
+    if (signal.cancelled || deviceFlow.signal !== signal) return;
+    deviceFlow.signal = null;
+    say(`Signed in · ${tierLabel(state.athleteTier)}`);
+    if (round5Host?.route === "sign-in") showRound5("settings");
+    return;
+  }
   deviceFlow.signal = null;
-  if (result === "approved") { await auth.deviceSignedIn(); await applyAthlete(); say(`Signed in · ${tierLabel(state.athleteTier)}`); if (menu.screen?.id === "sign-in") void menu.goTo({ id: "settings" }); return; }
-  say(result === "expired" ? "The sign-in code expired. Try again." : "Sign-in did not work. Try again.");
-  if (menu.screen?.id === "sign-in") void menu.goTo({ id: "settings" });
+  vertical.device = { ...vertical.device, status: result === "expired" ? "expired" : result === "cancelled" ? "cancelled" : "error", busy: false };
+  if (round5Host?.route === "sign-in") round5Host.update(vertical.device);
 }
 
 function cancelDeviceSignIn() {
@@ -1194,6 +1318,7 @@ function cancelDeviceSignIn() {
  */
 async function openBrowserSignIn() {
   cancelDeviceSignIn();
+  if (round5Host?.route === "sign-in") showRound5("settings");
   const url = new URL(location.href);
   url.search = ""; url.searchParams.set("signin", "1");
   if (menu.xr?.active) await menu.xr.exit().catch(() => {});

@@ -8,6 +8,8 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
+import { renderPlaying, renderPaused } from '../src/integration/round5-gameplay.js';
+import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
@@ -42,8 +44,12 @@ function fixture() {
   const menu = menuFixture(), kit = kitFixture(), calls = [];
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
+  const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
   const context = {
     menu, pc: {}, round5Host: null, vertical: { route: 'setup', difficulty: 'auto', error: '', busy: false, page: 0 },
+    flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
+    backButton: { hidden: false, click() { calls.push(['menu']); } },
+    getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
     state: { mode: 'menu', athleteTier: 'paid', premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, covers: new Map(),
     camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
@@ -55,7 +61,7 @@ function fixture() {
     game: { lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
-    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam,
+    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderDeviceSignIn,
     renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
@@ -64,7 +70,7 @@ function fixture() {
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   vm.createContext(context);
-  vm.runInContext(`${block}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5};`, context);
+  vm.runInContext(`${block}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
@@ -162,4 +168,91 @@ test('same-route birthday uses presenter updates and keeps live native identity'
   c.probe.showRound5('birthday', v, a); const id = part('age-month').id;
   c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month').id, id);
   c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month').id, id);
+});
+
+function runFixture(f) {
+  const c = f.context, run = { xr: false, map: f.daily.maps[0], playlist: f.daily, queue: f.daily.maps, position: 0, songs: [] };
+  c.probe.leaveRound5(); c.state.mode = 'game'; c.state.run = run; f.menu.setHidden(true);
+  c.flatUi.session = { session: { state: 'playing', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] };
+  c.probe.mountFlatGameplay(run);
+  return run;
+}
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('flat native Pause/Resume/Menu use public lifecycle once and preserve exact hud geometry/native input', async () => {
+  const f = fixture(), { context: c, menu, calls, part, kit } = f;
+  c.game.pause = async (reason) => { calls.push(['pause', reason]); return { services: { gameplay: { session: { state: 'paused_manual', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] }, audio: { durationSeconds: 90 } } }; };
+  c.game.resume = async () => { calls.push(['resume']); return { services: { gameplay: { session: { state: 'countdown', timelinePositionMs: 12340 } } } }; };
+  c.game.getSnapshot = () => { throw new Error('must reuse pause return, not take another snapshot'); };
+  runFixture(f); const pause = part('hud-pause');
+  assert.deepEqual([pause.x, pause.y, pause.w, pause.h, pause.depth], [260, 892, 440, 74, 1.55]);
+  assert.equal(menu.hidden, false); assert.equal(c.backButton.hidden, true);
+  pause.onSelect(); await flush();
+  assert.equal(c.round5Host.route, 'paused'); assert.equal(c.flatUi.view.score, 4321);
+  assert.equal(c.flatUi.view.positionSec, 12.34); assert.equal(c.flatUi.view.durationSec, 90);
+  assert.equal(c.flatUi.view.playlist.songs[0].title, 'Real song');
+  assert.equal(part('pause-restart').disabled, true); assert.equal(part('rewind').disabled, true);
+  part('vol-music').onSelect(); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  for (let i = 0; i < 20; i++) menu.tick();
+  assert.equal(menu.stock.root.enabled, false); assert.equal(menu.stock.handle.disabled, true); assert.equal(menu.extra.disabled, false);
+  part('pause-resume').onSelect(); await flush(); assert.equal(c.round5Host.route, 'playing');
+  part('hud-pause').onSelect(); await flush(); part('pause-quit').onSelect();
+  assert.equal(calls.filter(([k]) => k === 'menu').length, 1);
+  assert.equal(calls.filter(([k]) => k === 'pause').length, 2); assert.equal(calls.filter(([k]) => k === 'resume').length, 1);
+  assert.equal(c.round5Host.kit, kit); assert.deepEqual(menu.hiddenCalls, [true, false]);
+});
+
+test('flat pause stale completion cannot replace a newer menu; XR keeps its sole existing owner', async () => {
+  const f = fixture(), { context: c, menu, part } = f;
+  let finish; c.game.pause = () => new Promise((resolve) => { finish = resolve; });
+  runFixture(f); part('hud-pause').onSelect();
+  c.state.mode = 'menu'; c.state.run = null; c.probe.showRound5('home');
+  finish({ services: { gameplay: { session: { state: 'paused_manual' } } } }); await flush();
+  assert.equal(c.round5Host.route, 'home');
+  const run = runFixture(f); run.xr = true; menu.xr.active = true; menu.tick();
+  assert.equal(c.round5Host.active, false); assert.equal(part('hud-pause'), undefined);
+});
+
+test('external flat pause snapshots once on transition; completed preserves genuine dwell without a fabricated clock', () => {
+  const f = fixture(), { context: c, menu } = f; runFixture(f);
+  let reads = 0;
+  c.game.getSnapshot = () => { reads++; return { services: { gameplay: { session: { state: 'paused_manual', timelinePositionMs: 2000 } } } }; };
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 2000 } });
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 2000 } });
+  for (let i = 0; i < 20; i++) menu.tick();
+  assert.equal(reads, 1); assert.equal(c.round5Host.route, 'paused');
+  c.probe.syncFlatGameplay({ session: { state: 'completed' } });
+  assert.equal(c.round5Host.active, false); assert.equal(menu.hidden, true);
+  assert.equal(c.state.mode, 'game', 'authoritative hosted-end still owns advancement');
+});
+
+function installDevice(f) {
+  const c = f.context, pending = [];
+  c.deviceFlow = { signal: null, start: null, polls: [], result: null };
+  c.auth.device = {}; c.auth.deviceSignedIn = async () => { f.calls.push(['device-approved']); };
+  c.applyAthlete = async () => {}; c.tierLabel = () => 'Free';
+  c.runDeviceSignIn = (options) => new Promise((resolve) => pending.push({ options, resolve }));
+  const start = source.indexOf('async function startDeviceSignIn()');
+  const end = source.indexOf('\n/**', source.indexOf('function cancelDeviceSignIn()', start));
+  vm.runInContext(`${source.slice(start, end)}\nthis.deviceProbe = {startDeviceSignIn, cancelDeviceSignIn};`, c);
+  return pending;
+}
+
+test('device presenter uses display-only actual controller values; pending/cancel/stale/retry remain signal owned', async () => {
+  const f = fixture(), { context: c, part } = f, pending = installDevice(f);
+  const first = c.deviceProbe.startDeviceSignIn();
+  assert.equal(c.round5Host.route, 'sign-in'); assert.equal(c.vertical.device.status, 'starting');
+  const start = { deviceCode: 'PRIVATE-CONTROLLER-ONLY', userCode: 'REAL8', verificationUri: 'https://example.test/link/', verificationUriComplete: 'https://example.test/link/?userCode=REAL8', expiresIn: 600 };
+  pending[0].options.onStart(start); const id = part('device-code').id;
+  assert.equal(c.vertical.device.userCode, 'REAL8'); assert.equal(c.vertical.device.deviceCode, undefined);
+  assert.equal(JSON.stringify(c.vertical.device).includes(start.deviceCode), false);
+  pending[0].options.onPoll('authorization_pending'); assert.equal(part('device-code').id, id);
+  part('back').onSelect(); assert.equal(pending[0].options.signal.cancelled, true); assert.equal(c.round5Host.route, 'settings');
+  const second = c.deviceProbe.startDeviceSignIn();
+  pending[0].options.onStart(start); pending[0].resolve('approved'); await first;
+  assert.equal(c.vertical.device.status, 'starting'); assert.equal(f.calls.some(([k]) => k === 'device-approved'), false);
+  pending[1].options.onStart(start); pending[1].resolve('expired'); await second;
+  assert.equal(c.vertical.device.status, 'expired'); assert.equal(part('signin-new-code').disabled, false);
+  const third = c.deviceProbe.startDeviceSignIn(); pending[2].resolve('approved'); await third;
+  assert.equal(c.round5Host.route, 'settings'); assert.equal(f.calls.filter(([k]) => k === 'device-approved').length, 1);
 });
