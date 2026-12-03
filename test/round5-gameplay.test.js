@@ -183,6 +183,20 @@ test('C4 cancelled countdown resumes via host despite null remaining, without fr
   assert.equal(part(noCapability, 'between-pause').disabled, true);
 });
 
+test('C4 host completion feedback replaces the existing Between footer without inventing completion', (t) => {
+  const f = fixture(t), s = renderBetween(f.kit, {}, {});
+  assert.equal(f.text.some((t) => t.value === 'Song complete'), false);
+  assert.ok(f.text.some((t) => t.value === 'Workout numbers only: no hits or misses here.' && t.x === 32 && t.y === 436));
+  const id = part(s, 'between-panel').id, count = s.parts.length;
+  f.clear(); s.update({ completionText: 'Song complete' });
+  assert.ok(f.text.some((t) => t.value === 'Song complete' && t.x === 32 && t.y === 436));
+  assert.equal(f.text.some((t) => t.value === 'Workout numbers only: no hits or misses here.'), false);
+  assert.equal(part(s, 'between-panel').id, id); assert.equal(s.parts.length, count);
+  f.clear(); s.update({ completionText: null });
+  assert.equal(f.text.some((t) => t.value === 'Song complete'), false);
+  assert.ok(f.text.some((t) => t.value === 'Workout numbers only: no hits or misses here.'));
+});
+
 test('per-instance drawing tokens and scoped teardown preserve native lifetime', (t) => {
   const f = fixture(t, { typeface: 'Other Font', soft: '#123456', palette: { ink: '#112233', lagoon: '#445566', sun: '#778899' } });
   const calls = [], s = renderPaused(f.kit, view, capture(['resume'], calls)); f.tick();

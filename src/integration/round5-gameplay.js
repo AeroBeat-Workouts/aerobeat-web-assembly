@@ -145,13 +145,15 @@ export function renderPaused(kit, view, actions) {
 /**
  * Workout stats A only. Adds {nextSong?,lastSong?,mode:'flow'|'boxing',
  * minutesSoFar?,movesLastSong?,caloriesEstimate?,remainingSec?,countdownDurationSec?,
- * countdownPaused?:boolean,nextReady?:boolean}. No default countdown or formulas.
+ * countdownPaused?:boolean,nextReady?:boolean,completionText?:string}. No default countdown or formulas.
  * actions:{next?(),countdownPause(nextPaused:boolean),end()}.
  * Approved C4 residual: 0.1.3 shows the actual incoming initial 3-second
  * countdown, not a new rest timer. Start now is hidden without a real next
  * capability; unknown workout stats stay blank. Pause cancels the countdown
  * (remainingSec:null); Resume requests a NEW full countdown from the host,
  * never a frozen old remaining value. No countdown state is retained here.
+ * C4 actual-feedback residual against810b438: host completionText replaces the
+ * existing footer copy at the same coordinates; completion is never inferred.
  */
 export function renderBetween(kit, view, actions) {
   const s = screen(kit, view, actions), { T, coverDisc, hairline } = kit.draw;
@@ -191,7 +193,7 @@ export function renderBetween(kit, view, actions) {
       T(g, label, x, 352, { size: 15, weight: 400, color: SOFT, max: (W - 64) / 3 - 16 });
       T(g, display(value), x, 398, { size: 34, max: (W - 64) / 3 - 16 });
     });
-    T(g, 'Workout numbers only: no hits or misses here.', 32, H - 24, { size: 14, weight: 400, color: SOFT, max: W - 64 });
+    T(g, v.completionText ?? 'Workout numbers only: no hits or misses here.', 32, H - 24, { size: 14, weight: 400, color: SOFT, max: W - 64 });
   } });
   s.action({ kind: 'pill', x: 550, y: 720, w: 220, h: 70, size: 22, name: 'between-pause' },
     'countdownPause', (v) => [!v.countdownPaused], (v) => v.countdownPaused === true || (v.countdownPaused === false && known(v.remainingSec)),
