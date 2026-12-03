@@ -8,7 +8,7 @@
 //   Songs     A library song is an API song: provider "upload", mapId = the file's SHA-256. It plays
 //             like any API playlist song (api-content.js prepare: package, then GET …/audio).
 //   Add song  Flat only (VR says "Add songs from a browser"): a small DOM overlay. A file is hashed
-//             in the browser (crypto.subtle), POST /v1/music/uploads gives a size-locked presigned
+//             in the browser by @aerobeat/web-hash, POST /v1/music/uploads gives a size-locked presigned
 //             PUT, the bytes go straight to S3, then POST …/complete queues the maps. A YouTube link
 //             is POST /v1/music/youtube. Both need the "I have the rights to upload this" box. The
 //             overlay polls GET /v1/music until the song is ready.
@@ -16,7 +16,10 @@
 //             /v1/friends, saved with PUT /v1/music/playlists/:id/shares).
 //
 // API calls go through the page's signed-in client (auth.api.request); this module holds no token.
+import { sha256Hex } from "@aerobeat/web-hash";
 import { toMenuPlaylist } from "./api-content.js";
+
+export { sha256Hex };
 
 /**
  * @typedef {import("./catalog.js").CatalogPlaylist} CatalogPlaylist
@@ -95,12 +98,6 @@ export function libraryItem(tier, view) {
 // ---------------------------------------------------------------------------
 // Adding songs
 // ---------------------------------------------------------------------------
-
-/** Hex SHA-256 of some bytes (crypto.subtle). @param {Uint8Array} bytes @param {Crypto} [cryptoImpl] */
-export async function sha256Hex(bytes, cryptoImpl = globalThis.crypto) {
-  const digest = new Uint8Array(await cryptoImpl.subtle.digest("SHA-256", /** @type {BufferSource} */ (bytes)));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /**
  * Uploads one file to the athlete's library: hash, POST /v1/music/uploads (presigned PUT), PUT the

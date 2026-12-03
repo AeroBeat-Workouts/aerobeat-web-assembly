@@ -64,8 +64,18 @@ test("sha256Hex matches node:crypto", async () => {
   assert.equal(await sha256Hex(bytes), createHash("sha256").update(bytes).digest("hex"));
 });
 
-test("uploadSong: presign with the hash and size, PUT the bytes to S3 without a token, complete", async () => {
-  const bytes = new Uint8Array([0x49, 0x44, 0x33, 1, 2, 3]);
+test("sha256Hex: empty and abc known vectors, including a padded Uint8Array subview", async () => {
+  const abcSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  assert.equal(await sha256Hex(new Uint8Array()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert.equal(await sha256Hex(new TextEncoder().encode("abc")), abcSha);
+  const padded = new Uint8Array([0xff, 0x61, 0x62, 0x63, 0xfe]);
+  assert.equal(await sha256Hex(padded.subarray(1, 4)), abcSha);
+  assert.deepEqual(padded, new Uint8Array([0xff, 0x61, 0x62, 0x63, 0xfe]));
+});
+
+test("uploadSong: presign with the subview hash and size, PUT the exact view without a token, complete", async () => {
+  const padded = new Uint8Array([0xff, 0x49, 0x44, 0x33, 1, 2, 3, 0xfe]);
+  const bytes = padded.subarray(1, 7);
   const sha = createHash("sha256").update(bytes).digest("hex");
   /** @type {{path: string, method?: string, body?: unknown}[]} */
   const calls = [];
@@ -82,12 +92,17 @@ test("uploadSong: presign with the hash and size, PUT the bytes to S3 without a 
   const r = await uploadSong({ request, fetch: fetchImpl, file: { name: "Beat.mp3", type: "audio/mpeg", bytes }, title: "Beat", artist: "Me", attest: true, onProgress: (t) => progress.push(t) });
   assert.deepEqual(r, { sha, state: "generating" });
   assert.deepEqual(calls[0], { path: "/v1/music/uploads", method: "POST", body: { sha256: sha, bytes: 6, ext: "mp3", title: "Beat", artist: "Me", attest: true } });
-  assert.equal(calls[1].path, `/v1/music/uploads/${sha}/complete`);
+  assert.deepEqual(calls[1], { path: `/v1/music/uploads/${sha}/complete`, method: "POST", body: {} });
+  assert.equal(calls.length, 2);
   assert.equal(puts.length, 1);
   assert.equal(puts[0].url, "https://s3.example/put?sig=1");
   assert.equal(puts[0].init.method, "PUT");
   assert.deepEqual(puts[0].init.headers, { "content-type": "application/octet-stream" });
   assert.equal(puts[0].init.credentials, "omit");
+  assert.equal(puts[0].init.referrerPolicy, "no-referrer");
+  assert.strictEqual(puts[0].init.body, bytes, "PUT retains the original offset/length view");
+  assert.deepEqual(bytes, new Uint8Array([0x49, 0x44, 0x33, 1, 2, 3]));
+  assert.deepEqual(padded, new Uint8Array([0xff, 0x49, 0x44, 0x33, 1, 2, 3, 0xfe]));
   assert.deepEqual(progress, ["Reading the file…", "Uploading…", "Making your maps…"]);
 });
 
