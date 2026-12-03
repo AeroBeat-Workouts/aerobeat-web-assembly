@@ -89,7 +89,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5P
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
@@ -1362,9 +1362,9 @@ async function friendsPrivacy(J) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
-  const cameraOnly = J.j === 'round5-camera';
+  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraOnly ? 'round5-camera' : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null;
   const inputs = [], probes = [], popupChecks = [];
   let world = null;
@@ -1486,7 +1486,8 @@ async function round5FirstVertical(J) {
       addEventListener('click', (e) => {
         const x = window.__integration, canvas = x?.menu.app.graphicsDevice.canvas;
         const part = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === window.__round5DiagnosticKey && p.alive && !p.removing);
-        const pack = () => part ? { id: part.id, show: part.show, want: part.want, hidden: part.hidden, disabled: part.disabled, removing: part.removing, flash: part.flash } : null;
+        const pack = () => part ? { id: part.id, show: part.show, want: part.want, hidden: part.hidden, disabled: part.disabled, removing: part.removing, flash: part.flash, live: part.target?.live, blocked: part.target?.blocked,
+          menuMoving: Boolean(x?.menu.moving) } : null;
         const event = { kind: 'actual-click', ms: Math.round(performance.now()), trusted: e.isTrusted, x: e.clientX, y: e.clientY,
           targetTags: e.composedPath().filter((n) => n.tagName).slice(0, 5).map((n) => n.tagName),
           nativeCanvas: e.composedPath().includes(canvas), rects: window.__round5DiagnosticRects ?? [], before: pack() };
@@ -1543,6 +1544,22 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); await snapshot('home');
+    if (settingsOnly) {
+      await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
+      await target('settings-version', true);
+      const footer = await ev(() => {
+        const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'settings-version' && p.alive && !p.removing && !p.hidden);
+        return { readonly: typeof p?.onSelect !== 'function' && !p?.target && !x.menu.hands.targets.some((t) => t.name === p?.id),
+          rendered: Boolean(p?.canvas?.width && p?.canvas?.height && p?.tex), build: x.build, x: p?.x, y: p?.y, w: p?.w, h: p?.h };
+      });
+      must(`${J.j} version footer is genuinely rendered and noninteractive`, footer.readonly && footer.rendered, footer);
+      await snapshot('settings-version'); await sameWorld('Settings version footer');
+      await select('back'); must(`${J.j} Settings Back returns Home`, await route('home'));
+      must(`${J.j} footer retires on Home`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'settings-version' && p.alive && !p.removing && !p.hidden)));
+      await select('strip-settings'); must(`${J.j} Settings remounts normally`, await route('settings'));
+      await target('settings-version', true); await snapshot('settings-version-remount');
+      await sameWorld('Settings remount'); noErrors(J, 'settings-version'); return;
+    }
     // For You is genuinely Premium; a fresh guest uses the available real Daily.
     await select('daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
     await select('mode-' + round5PlayMode);
@@ -1689,14 +1706,15 @@ async function round5FirstVertical(J) {
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : 'first-vertical', cameraLaunch, cameraEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : 'first-vertical', cameraLaunch, cameraEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
   }
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
+OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
 
 try {
