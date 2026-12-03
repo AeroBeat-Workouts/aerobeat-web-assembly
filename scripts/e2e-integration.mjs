@@ -1445,7 +1445,11 @@ async function round5FirstVertical(J) {
     } else {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
       if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
-      else { await page.mouse.click(p.x, p.y); await rest(J); }
+      else {
+        await page.mouse.move(p.x, p.y);
+        if (!allowDisabled) must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+        await page.mouse.click(p.x, p.y, { delay: 80 }); await rest(J);
+      }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
     }
     await sleep(350);
@@ -1558,7 +1562,7 @@ async function round5FirstVertical(J) {
     }
     await select('opt-done'); must(`${J.j} Done returns to preview, still no implicit Play`, await route('preview') && (await probe('done')).mode === 'menu');
     await sameWorld('preview/options/Issue return');
-    const map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
+    let map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
     await select('play');
     if (vrMode) {
       await grips([-0.2, 1, -0.2], [0.2, 1, -0.2]);
@@ -1577,6 +1581,22 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
     await sameWorld('hosted gameplay', true); await snapshot('playing');
+    if (process.argv.includes('--round5-between')) {
+      must(`${J.j} natural Between check is flat, with a genuine queued next song`, !vrMode && await ev(() => window.__integration.state.run.queue.length > 1));
+      const outgoingMap = map;
+      must(`${J.j} natural completed song reaches actual incoming Between`, await until(page, () => window.__integration.round5.route === 'between', null, 360000));
+      await select('between-pause');
+      must(`${J.j} native Between Pause truthfully cancels countdown`, await until(page, () => window.__integration.round5.route === 'between' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      must(`${J.j} unsupported Start now is hidden, never a fake disabled button`, await ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.key === 'between-next'); return !p || !p.root.enabled; }));
+      await snapshot('between-paused');
+      await select('between-pause');
+      must(`${J.j} Between Resume starts genuine new countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown'));
+      must(`${J.j} actual next song plays after natural completion`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
+      const next = await ev(() => { const r = window.__integration.state.run; return { position: r.position, map: r.map.id, outgoing: r.songs[0]?.map?.id }; });
+      must(`${J.j} queued song advances once and preserves outgoing identity`, next.position === 1 && next.map !== outgoingMap && next.outgoing === outgoingMap, JSON.stringify(next));
+      map = next.map;
+      await sameWorld('natural next song', true);
+    }
     if (vrMode) {
       await button('b-button');
       must(`${J.j} B genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
