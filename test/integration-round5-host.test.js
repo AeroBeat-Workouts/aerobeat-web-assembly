@@ -8,7 +8,7 @@ import { createRound5Host } from '../src/integration/round5-host.js';
 import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
-import { renderPlaying, renderPaused } from '../src/integration/round5-gameplay.js';
+import { renderPlaying, renderPaused, renderBetween } from '../src/integration/round5-gameplay.js';
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -61,7 +61,7 @@ function fixture() {
     game: { lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
-    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderDeviceSignIn,
+    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
     renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
@@ -168,6 +168,31 @@ test('same-route birthday uses presenter updates and keeps live native identity'
   c.probe.showRound5('birthday', v, a); const id = part('age-month').id;
   c.probe.showRound5('birthday', { ...v, month: 2 }, a); assert.equal(part('age-month').id, id);
   c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month').id, id);
+});
+
+test('actual incoming subscription updates only coarse changes, keeps outgoing result, cancels/resumes new three, and unsubscribes', async () => {
+  const f = fixture(), c = f.context; const run = runFixture(f);
+  const next = { id: 'next-real', songName: 'Incoming', artist: 'Incoming artist' };
+  run.queue.push(next); run.songs.push({ map: run.map, end: 'completed', score: 987, hits: 7, misses: 1, maxCombo: 5 }); run.position = 1; run.map = next;
+  let listener, subscriptions = 0, disposals = 0;
+  const snapshot = (state, value, timestampMs = 0) => ({ session: { state }, countdown: { state: value === 3 ? 'three' : value === 1 ? 'one' : 'cancelled', value, timestampMs } });
+  c.game.graph = { gameplay: { subscribe(fn) { subscriptions++; listener = fn; fn(snapshot('countdown', 3)); return () => { disposals++; }; } } };
+  f.menu.tick(); c.probe.mountFlatGameplay(run);
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.score, 987);
+  assert.equal(c.flatUi.view.lastSong.title, 'Real song'); assert.equal(c.flatUi.view.nextSong.title, 'Incoming');
+  assert.equal(c.flatUi.view.minutesSoFar, undefined); assert.equal(c.flatUi.view.movesLastSong, undefined); assert.equal(c.flatUi.view.caloriesEstimate, undefined);
+  const view = c.flatUi.view, id = f.part('between-panel').id;
+  for (let i = 0; i < 20; i++) { listener(snapshot('countdown', 3, i)); f.menu.tick(); }
+  assert.equal(subscriptions, 1); assert.equal(c.flatUi.view, view); assert.equal(f.part('between-panel').id, id);
+  listener(snapshot('countdown', 1)); assert.equal(c.flatUi.view.remainingSec, 1);
+  c.game.pause = async () => ({ services: { gameplay: snapshot('paused_manual', null) } });
+  c.game.resume = async () => ({ services: { gameplay: snapshot('countdown', 3) } });
+  await c.probe.flatGameCommand('pause'); assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.countdownPaused, true); assert.equal(c.flatUi.view.remainingSec, undefined);
+  await c.probe.flatGameCommand('resume'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.countdownPaused, false);
+  listener(snapshot('playing', null)); assert.equal(c.round5Host.route, 'playing');
+  listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, 'playing', 'later manual resume is not another between-song transition');
+  c.round5Host.dispose(); assert.equal(disposals, 1);
+  f.menu.destroy(); assert.equal(disposals, 1); listener(snapshot('countdown', 1)); assert.equal(c.round5Host.active, false);
 });
 
 function runFixture(f) {

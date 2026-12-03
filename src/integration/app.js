@@ -31,7 +31,7 @@ import { createMusicKit } from "./my-music-kit.js";
 import { HELP_COPYRIGHT_PATH } from "./dmca-ui.js";
 import { browserRegion } from "@aerobeat/web-api";
 import { runDeviceSignIn } from "./device-sign-in.js";
-import { renderPlaying, renderPaused } from "./round5-gameplay.js";
+import { renderPlaying, renderPaused, renderBetween } from "./round5-gameplay.js";
 import { renderDeviceSignIn } from "./round5-account-extra.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
@@ -192,9 +192,21 @@ function hideGameControls() {
 function bindRound5(m) {
   round5Host = createRound5Host({ menu: m, pc });
   const host = round5Host;
-  let nativeScreen = m.screen?.id, cameraFrameAt = 0;
+  let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
+  const disposeHost = host.dispose.bind(host);
+  host.dispose = () => { tornDown = true; offGameplay?.(); offGameplay = null; disposeHost(); };
+  const observeGameplay = () => {
+    if (tornDown) return;
+    const next = game.graph?.gameplay;
+    if (next === gameplayService) return;
+    offGameplay?.(); offGameplay = null; gameplayService = next;
+    if (typeof next?.subscribe === "function") offGameplay = next.subscribe((snapshot) => {
+      if (!tornDown && menu === m && !m.destroyed) syncFlatGameplay(snapshot);
+    });
+  };
   const tick = () => {
     if (menu !== m || m.destroyed) return;
+    observeGameplay();
     const id = m.screen?.id;
     if (state.mode === "game") {
       camera?.setVisible(false);
@@ -220,7 +232,8 @@ function bindRound5(m) {
     if (state.mode === "game") { if (m.xr.active) host.suspend(); return; }
     if (host.active) showRound5(vertical.route);
   });
-  m.onDestroy(() => { m.app.off("update", tick); offXr(); });
+  m.onDestroy(() => { tornDown = true; offGameplay?.(); offGameplay = null; m.app.off("update", tick); offXr(); });
+  observeGameplay();
   showRound5(vertical.route);
 }
 
@@ -246,7 +259,10 @@ function showFlatGameplay(phase, view = flatUi.view) {
   if (menu.hidden) menu.setHidden(false);
   backButton.hidden = true;
   if (round5Host.active && round5Host.route === phase) { round5Host.update(view); return; }
-  round5Host.show(phase, (kit) => phase === "paused"
+  round5Host.show(phase, (kit) => phase === "between" ? renderBetween(kit, view, {
+    countdownPause: (paused) => { void flatGameCommand(paused ? "pause" : "resume"); },
+    end: () => { if (!flatUi.busy && flatGameActive()) backButton.click(); },
+  }) : phase === "paused"
     ? renderPaused(kit, view, {
       resume: () => { void flatGameCommand("resume"); },
       calibrate: state.run?.purpose === "play" && typeof game.forceCalibrate === "function" ? () => { void flatGameCommand("calibrate"); } : undefined,
@@ -265,8 +281,9 @@ function showFlatGameplay(phase, view = flatUi.view) {
 function mountFlatGameplay(run) {
   if (!flatGameActive(run)) return;
   kitHost?.close();
+  flatUi.betweenDone = false; flatUi.betweenKey = null;
   flatUi.run = run; flatUi.map = run.map;
-  showFlatGameplay("playing", flatGameView());
+  if (!syncBetween(flatUi.session)) showFlatGameplay("playing", flatGameView());
 }
 async function flatGameCommand(command) {
   const run = state.run, map = run?.map;
@@ -279,9 +296,35 @@ async function flatGameCommand(command) {
     if (!flatGameActive(run, map)) return;
     flatUi.session = snapshot?.services?.gameplay ?? flatUi.session;
     const paused = flatUi.session?.session?.state === "paused_manual";
-    showFlatGameplay(paused ? "paused" : "playing", flatGameView(snapshot));
+    flatUi.betweenKey = null;
+    if (!syncBetween(flatUi.session)) showFlatGameplay(paused ? "paused" : "playing", flatGameView(snapshot));
   } catch (error) { if (flatGameActive(run, map)) { say(`Could not ${command}: ${message(error)}`); round5Host.update(flatUi.view); } }
   finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
+}
+function syncBetween(gameplay) {
+  const run = state.run, outgoing = run?.songs?.[run.position - 1];
+  if (!flatGameActive() || flatUi.run !== run || flatUi.map !== run.map || run.position <= 0 || outgoing?.end !== "completed" || outgoing.map?.id !== run.queue[run.position - 1]?.id || flatUi.betweenDone) return false;
+  const session = gameplay?.session, countdown = gameplay?.countdown;
+  if (session?.state === "playing") {
+    flatUi.betweenDone = true;
+    if (flatUi.phase === "between") { showFlatGameplay("playing", flatGameView()); return true; }
+    return false;
+  }
+  const counting = session?.state === "countdown" && [3, 2, 1].includes(countdown?.value);
+  const paused = flatUi.phase === "between" && session?.state === "paused_manual";
+  const preparing = session?.state === "calibrating";
+  if (!counting && !paused && !preparing) return false;
+  const key = JSON.stringify([session.state, countdown?.state, counting ? countdown.value : null]);
+  if (flatUi.phase === "between" && flatUi.betweenKey === key) return true;
+  flatUi.betweenKey = key;
+  const view = flatGameView();
+  // Only the outgoing recorded result owns these summary fields. Workout stats
+  // have no current source: leave them absent, never infer moves/calories/time.
+  showFlatGameplay("between", { ...view, busy: false, score: outgoing.score, outgoingSummary: outgoing, completionText: "Song complete",
+    lastSong: view.playlist.songs[run.position - 1], nextSong: view.playlist.songs[run.position],
+    mode: gameplayMode(), countdownPaused: paused, remainingSec: counting ? countdown.value : undefined,
+    status: paused ? "Paused · Resume starts a new countdown" : counting ? "Starts in" : "Preparing next song" });
+  return true;
 }
 function syncFlatGameplay(gameplay) {
   flatUi.session = gameplay;
@@ -289,8 +332,11 @@ function syncFlatGameplay(gameplay) {
   const session = gameplay?.session;
   if (["completed", "stopped"].includes(session?.state)) {
     // Preserve the game's real Song complete dwell; no invented between-song clock.
-    flatUi.phase = null; leaveRound5(); menu.setHidden(true); return;
+    if (flatUi.phase !== null) { flatUi.phase = null; leaveRound5(); }
+    if (!menu.hidden) menu.setHidden(true);
+    return;
   }
+  if (syncBetween(gameplay)) return;
   if (session?.state === "paused_manual" && flatUi.phase !== "paused") {
     showFlatGameplay("paused", flatGameView(game.getSnapshot()));
   } else if (flatUi.phase === "paused" && session?.state !== "paused_manual") {
