@@ -21,6 +21,10 @@ async function connect() {
       if (performance.now() > deadline) throw new Error("Game did not connect");
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    // Review only: pin the shared judge/render tuning, not the user's saved setup or production controls.
+    const heightTuning = game.boxingHeightTuning.bind(game);
+    const offsets = Object.freeze({ straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 });
+    game.boxingHeightTuning = (graph) => ({ ...heightTuning(graph), offsets });
     prepare.disabled = false;
     status.textContent = "Ready to prepare the exact song version. Nothing starts automatically.";
   } catch (error) { failed(error); }

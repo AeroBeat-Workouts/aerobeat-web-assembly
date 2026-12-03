@@ -1086,6 +1086,12 @@ async function journeyPinnedBoxing(J) {
   const prepare = page.getByRole('button', { name: 'Prepare Infinite · Expert', exact: true });
   await prepare.waitFor({ state: 'visible', timeout: 30000 });
   await page.waitForFunction(() => !document.querySelector('#prepare')?.hasAttribute('disabled'), null, { timeout: 60000 });
+  // Owned test setup: simulate a saved non-zero webcam setting through the real control handler, then reload.
+  await game.evaluate((g) => { const input = g.shadowRoot.querySelector('[data-game-setup-field="boxingHeightOffset:straight"]'); if (!input) throw new Error('Boxing height control missing'); input.value = '1'; g.applyGameSetupControl(input); });
+  await page.waitForFunction(() => document.querySelector('aero-game')?.desiredGameSetup.boxingHeightOffsets.straight === 1);
+  const savedSetup = await page.evaluate(() => Object.entries(localStorage).find(([, raw]) => { try { return JSON.parse(raw)?.boxingHeightOffsets?.straight === 1; } catch { return false; } }));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => !document.querySelector('#prepare')?.hasAttribute('disabled'), null, { timeout: 60000 });
   await prepare.click();
   await page.waitForFunction(() => !document.querySelector('#play')?.hasAttribute('disabled') || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 180000 });
   const prepared = await game.evaluate((g) => { const c = g.graph.content.getSnapshot(); return { packageId: c.packageId, lineage: c.lineage, forced: g.forcedDifficultyPackageId }; });
@@ -1121,6 +1127,8 @@ async function journeyPinnedBoxing(J) {
     return null;
   });
   must(`${j} 6 built pinned chart renders and judges at the lowered contact height`, Boolean(height) && Math.abs(height.judgedM - height.expectedM) < 0.005 && Math.abs(height.drawnM - height.judgedM) < 0.01 && height.judgedM < height.shoulderM - 0.07, JSON.stringify(height));
+  const offsetPin = await game.evaluate((g, saved) => ({ savedUnchanged: Boolean(saved) && localStorage.getItem(saved[0]) === saved[1], savedStraight: g.desiredGameSetup.boxingHeightOffsets.straight, effective: g.boxingHeightTuning(g.graph).offsets }), savedSetup);
+  must(`${j} 7 review ignores saved height offsets without changing stored settings`, offsetPin.savedUnchanged && offsetPin.savedStraight === 1 && Object.values(offsetPin.effective).every((value) => value === 0) && await page.locator('#height-offset-note').isVisible(), JSON.stringify(offsetPin));
   await game.evaluate((g) => g.exitVr());
 }
 
