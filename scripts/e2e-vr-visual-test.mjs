@@ -928,15 +928,18 @@ async function journeyBoxing(J, captureMenu) {
   // drawn centre back to reference metres (presentation -> worldRoot world -> inverse rig world) and compare with the
   // height the judge uses (boxingHeightTuning: the value the gameplay coordinator gets each frame).
   const heights = await game.evaluate(async (g) => {
-    const r = g.graph.renderer, pc = r.playcanvas, c = g.xrPresentation.calibration, deadline = performance.now() + 25000;
+    const r = g.graph.renderer, pc = r.playcanvas, c = g.xrPresentation.calibration, deadline = performance.now() + 25000; let early = null;
     const toRef = () => r.xr.rig.getWorldTransform().clone().invert(), root = () => r.worldRoot.getWorldTransform();
     const ref = (y) => toRef().transformPoint(root().transformPoint(new pc.Vec3(0, y, 0), new pc.Vec3()), new pc.Vec3()).y;
     while (performance.now() < deadline) {
       const model = r.lastModel, now = model?.nowMs ?? 0, events = g.graph.content.getSnapshot().resolvedEvents;
       for (const icon of (model?.objects ?? []).filter((o) => o.kind === 'icon' && o.targetId)) {
-        const e = events.find((x) => x.eventId === icon.targetId); if (!e || now < e.centerTimestampMs || now - e.centerTimestampMs > 60) continue;
+        const e = events.find((x) => x.eventId === icon.targetId); if (!e) continue;
+        // About 150-400 ms before its beat the flat-screen bounce would lift a target 6-13 cm; VR Boxing has none.
+        if (!early && e.centerTimestampMs - now >= 150 && e.centerTimestampMs - now <= 400) { const family = e.authoredBeat?.type?.split('_')[0] ?? 'straight', tuning = g.boxingHeightTuning(g.graph), judgedY = tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0); early = { iconId: icon.targetId, msBeforeBeat: +(e.centerTimestampMs - now).toFixed(1), judgedM: +ref(judgedY).toFixed(3), drawnM: +ref(icon.position.y).toFixed(3), bounceHeightWorldUnits: r.testPresentationConfig.bounceHeightWorldUnits }; }
+        if (now < e.centerTimestampMs || now - e.centerTimestampMs > 60) continue;
         const family = e.authoredBeat?.type?.split('_')[0] ?? 'straight', tuning = g.boxingHeightTuning(g.graph), judgedY = tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0);
-        return { iconId: icon.targetId, family, cell: e.spatialTarget?.targetCell ?? null, atMsFromBeat: +(now - e.centerTimestampMs).toFixed(1), shoulderM: +c.shoulderHeightM.toFixed(3), judgedWorldY: +judgedY.toFixed(4), judgedM: +ref(judgedY).toFixed(3), drawnM: +ref(icon.position.y).toFixed(3) };
+        return { early, iconId: icon.targetId, family, cell: e.spatialTarget?.targetCell ?? null, atMsFromBeat: +(now - e.centerTimestampMs).toFixed(1), shoulderM: +c.shoulderHeightM.toFixed(3), judgedWorldY: +judgedY.toFixed(4), judgedM: +ref(judgedY).toFixed(3), drawnM: +ref(icon.position.y).toFixed(3) };
       }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
@@ -945,6 +948,7 @@ async function journeyBoxing(J, captureMenu) {
   console.log(`  target heights at the beat: ${JSON.stringify(heights)}`);
   const expectTargetM = expectShoulder * 0.769 / 0.818;
   must(`${j} 4h Boxing targets at the upper chest (${expectTargetM.toFixed(3)} m = shoulders ${expectShoulder.toFixed(3)} m x 0.769/0.818); drawn height at the beat = judged height`, heights !== null && Math.abs(heights.judgedM - expectTargetM) < 0.005 && Math.abs(heights.drawnM - heights.judgedM) < 0.01, JSON.stringify(heights));
+  must(`${j} 4i VR Boxing has no approach bounce: a target 150-400 ms before its beat is drawn at its judged height (flat screens bounce up to 0.4 WU)`, heights?.early !== null && heights?.early !== undefined && heights.early.bounceHeightWorldUnits === 0 && Math.abs(heights.early.drawnM - heights.early.judgedM) < 0.01, JSON.stringify(heights?.early ?? null));
   must(`${j} 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing)`, calLine !== null && /boxing: cell 0\.3[5-9]\d m, hit plane 0\.4\d m/u.test(calLine), calLine ?? `console had ${consoleLines.length} lines`);
 
   // Upcoming Boxing punch targets with room for one clean motion (same-hand neighbours >= 0.45 s away).

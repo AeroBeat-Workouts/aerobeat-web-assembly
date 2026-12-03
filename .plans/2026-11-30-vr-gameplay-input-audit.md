@@ -830,3 +830,15 @@ The same height applies to every row. Angle below the eye at the hit plane goes 
   - New anchor: straights, tight hooks and both uppercut styles 90/90; long hooks 84/90 (direction misses at ±120 ms).
 - IWER `--journey=boxing` (`.browser.lock`): 30/30 PASS. Step 4h: drawn 1.315 m = judged 1.315 m at the beat (shoulders 1.398 m). All 30 punches hit, and the held glove misses. Goldens are within 5%.
 - Not yet felt on a real Quest. Derrick's retest is the acceptance check.
+
+**Follow-up, same Bead (2026-12-03 00:40).**
+- **Hypothesis rejected: converter rows.** The idea was that straights forced to row 0 sit at judge Y 2 (about 0.4 m above the shoulder, above the eyes). In VR Play (main, 44f69ea, release/0.1.2) `boxingHeightTuning` replaces the row height in the judge, the renderer and the aftermath. Every row sits at `shoulderWorldY + offsets[family]`. The unit test bisects the judged hit band for rows 0, 1 and 2 and gets identical results.
+  - Row 0 on the webcam path is `1 + topRowReachWU` (1.25 by default), not 2.
+  - Two reachable ways targets end up above the eyes in VR:
+    - a non-zero Game Setup `boxingHeightOffsets` value (±4 WU, saved in localStorage, about 0.37 m per +1 WU);
+    - VR Visual Test on main, which had no tuning, so row 0 was drawn at Y 2 while the judge used 1.25.
+  - The branch covers every XR presentation. Family offsets stay live (a product decision).
+- **Status of the 8–9 cm.** It is a proposed comfort correction, not proven ShadowBoxr parity in metres. Research `c1824a1` gives only relative below-eye distances in target sizes S (straight 1.5 S, hook 1.3–1.4 S, uppercut 0.5 S, guard 1.1–1.5 S). Measured with the drawn ring (S = 0.70 WU), ours moved from 0.78 S to 1.10 S below the eye.
+- **Approach bounce removed for VR Boxing.** The existing renderer seam `setTestPresentationConfig` takes a zero-bounce copy of the authored config while presenting VR Boxing (`syncXrBoxingPresentationConfig`, assembly only). The authored config returns for Flow, webcam, flat Test and the authoring panel. Before this, targets were drawn 6–15 cm above their judged height while the athlete aimed.
+  - E2E step 4i: 383 ms before the beat, drawn 1.315 m = judged 1.315 m.
+  - The unit test checks the zero-bounce config against the authored bounce.

@@ -3156,6 +3156,24 @@ export class AeroGame extends HTMLElement {
     this.renderPresenters();
   }
 
+  /**
+   * VR Boxing (m5ix.26): no approach bounce. The flat-screen bounce lifts each target up to 0.4 WU (6-15 cm in VR)
+   * above the height it is judged at while the athlete aims; in VR targets fly straight in at their judged height.
+   * Uses the renderer's existing presentation-config seam with a zero-bounce copy of the authored config; the
+   * authored config (Flow, webcam, flat Test and the presentation authoring panel) is restored when not presenting
+   * VR Boxing. Only the renderer's visual offset changes; target timing and judging are untouched.
+   * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
+   */
+  syncXrBoxingPresentationConfig(graph) {
+    if (typeof graph?.renderer?.setTestPresentationConfig !== "function") return;
+    const vrBoxing = Boolean(this.xrPresentation) && !this.recordedTestPlayback && rendererPresentationForVariant(graph.content.getSnapshot().selectedVariant) === "boxing_collider";
+    const authored = this.testPresentationConfig;
+    if (vrBoxing && this.xrBoxingPresentationSource !== authored) { const c = authored; this.xrBoxingPresentationSource = c; this.xrBoxingPresentationConfig = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, c.normalSpawnDistanceWorldUnits, c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits); }
+    const wanted = vrBoxing ? this.xrBoxingPresentationConfig : authored;
+    // Compare with the renderer's own config: other paths (connect, the authoring panel) also set it.
+    if (graph.renderer.testPresentationConfig !== wanted) graph.renderer.setTestPresentationConfig(wanted);
+  }
+
   /** The captured T-pose shoulder is stable until the next calibration; offsets are live Game Setup truth. */
   boxingHeightTuning(graph=this.graph) {
     // VR (Play and Test in VR): the headset calibration puts judge Y = 1 at the athlete's shoulders; Boxing
@@ -3501,6 +3519,7 @@ export class AeroGame extends HTMLElement {
     const session = snapshot.session;
     graph.renderer.setGameplayCameraPose("flow", this.cameraPoses.flow);
     graph.renderer.setGameplayCameraPose("boxing", this.cameraPoses.boxing);
+    this.syncXrBoxingPresentationConfig(graph);
     const frame = this.rendererFrame();
     // Both Play and Test use the same scored-hit aftermath frame and the same
     // independently persisted per-mode fade controls.
