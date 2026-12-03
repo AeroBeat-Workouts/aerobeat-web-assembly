@@ -285,7 +285,7 @@ async function open(journey, query, xr) {
   const cdp = await context.newCDPSession(page);
   if (flag('cpu-rate')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('cpu-rate')) });
   // Opt-in native task detail for the measured 292 ms renderer gap; normal traces and all timing gates stay unchanged.
-  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler' + (flag('native-task-profile') ? ',toplevel,renderer.scheduler,blink,cc,gpu' : ''), transferMode: 'ReturnAsStream' });
+  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler' + (flag('native-task-profile') ? ',toplevel,renderer.scheduler' : ''), transferMode: 'ReturnAsStream' });
   const response = await page.goto(pageUrl(query), { waitUntil: 'load', timeout: 90000 });
   if (flag('integration')) {
     await page.waitForFunction(() => window.__integration?.menu, null, { timeout: 90000 });
@@ -338,8 +338,9 @@ async function open(journey, query, xr) {
       const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, firstSongReady: window.__rec?.firstSongReady, nextActivationReady: window.__rec?.nextActivationReady, firstValidNextFrame: window.__rec?.firstValidNextFrame, livePreparation: window.__rec?.livePreparation, athleteTransition: window.__rec?.athleteTransition, ends: window.__ends }));
       profileRows.push(data); writeFileSync(path.join(outDir, 'phase-profile.json'), JSON.stringify(profileRows, null, 2));
       const completed = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve)); await cdp.send('Tracing.end');
-      const { stream } = await completed; let trace = ''; for (;;) { const chunk = await cdp.send('IO.read', { handle: stream }); trace += chunk.data; if (chunk.eof) break; } await cdp.send('IO.close', { handle: stream });
-      writeFileSync(path.join(outDir, `${journey}-trace.json`), trace);
+      // Native-task traces can exceed V8's string limit. Persist the existing CDP stream after the measured endpoint, without retaining one giant string.
+      const { stream } = await completed, tracePath = path.join(outDir, `${journey}-trace.json`); writeFileSync(tracePath, '');
+      for (;;) { const chunk = await cdp.send('IO.read', { handle: stream }); writeFileSync(tracePath, chunk.base64Encoded ? Buffer.from(chunk.data, 'base64') : chunk.data, { flag: 'a' }); if (chunk.eof) break; } await cdp.send('IO.close', { handle: stream });
       console.log(`PROFILE ${journey}: ${JSON.stringify(data.rows?.filter((r) => r.song === 1 && r.phase !== 'longtask'))}`);
     }
     await context.close();

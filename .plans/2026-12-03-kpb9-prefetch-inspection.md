@@ -1,6 +1,14 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## RESUME 12:53 ET — actual latency and visuals pass; one native interval fails
+## RESUME13:23 ET — native diagnostic failed export; existing writer repaired
+
+Natural diagnostic against the unchanged022 build reached the correct advancing PLAYING endpoint: latency5090.4–5173.2ms PASS5500, boundary128.2ms PASS250, whole2418intervals/max280.7ms FAIL250. The phase profile is valid. Expanded native trace export then failed with Invalid string length: existing close concatenated beyond V8's string limit. Complete trace missing, cause still unknown. Original logs/profile/manifest retained at `design/vr-visual-test-goldens/runs/kpb9-native-task-diagnostic-20261203/`; older292.1ms failure and earlier full trace remain unchanged. No passing retag or installed/integration clearance.
+
+Small observed-failure repair only: existing CDP chunks write to existing trace file incrementally after measured endpoint, including base64; opt-in extras narrowed to toplevel/renderer.scheduler. Default categories, timing/visual predicates and gates unchanged. Actual close-function stream ordering/chunk/base64/close regression added; parsers and22/22 focused tests PASS. Commit/push these completed owned changes before next staging. No product rebuild needed.
+
+Previousaca claim released13:16:23 after independent13:16:04 known3PID/groups+2actualports absent; Center complete5366d95f13:16:46 before13:20, reminder61 deleted. Fresh13:25–13:45CenterGO/core4–7/up8GiB/noGPU/one sequentialsoftwarebrowser, NEWclaimdb97baf07322460abfad7542c2aa6e8c reported839b70bb. No staging/workloadbefore13:25+ready; ownerstop13:44, independentcleanup/exactrelease/completeBY13:45, reminder62 at13:43. Next one real daily155→849a repaired native-stream capture on immutable022. Source-only22tests are NOT runtime cause proof. Maintracker3443442of3/transitionFAIL, separate artifact tuple. Boxingdistance34WU is HOLD pendinghumantradeoff; tiers±.4approved, no Boxing implementation beforekpb9.
+
+### Historical12:53 actual-results checkpoint
 
 The new immutable02219025/8f345677/0038445 build was genuinely exercised. Natural daily155→849a, without visual barriers: music EOF→completed matching advancing PLAYING5053.0–5131.3ms PASS5500; inclusive boundary128.5ms PASS250. Whole-run2443intervals contains one292.1ms FAIL250. No overall kpb9 clearance. Separate candidate visuals10/10 PASS2.06%/1.69%, with independent genuine0.1.2 control1.87%/1.72%. Parent inspected all six new images. Actual countdown renderer HUD contains3/Song complete/Score300 and clears inPLAYING. Score/final rating/world/XR/calibration stay unchanged. Full results and original files: `design/vr-visual-test-goldens/runs/kpb9-private-reuse-phase-20261203/README.md`. The newly authorized genuine references are in `candidates/accepted-0.1.2-phase-100-400-own-start`; historical references and failures remain unchanged.
 

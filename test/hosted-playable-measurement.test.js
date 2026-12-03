@@ -6,6 +6,35 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const runner = readFileSync(new URL('../scripts/e2e-hosted-scene.mjs', import.meta.url), 'utf8');
+
+test('actual close persists each CDP trace chunk without one giant string and preserves base64 bytes', async () => {
+  const begin = runner.indexOf('const close = async () => {');
+  const end = runner.indexOf('  return { context: { close }, page', begin);
+  assert.ok(begin >= 0 && end > begin);
+  const writes = [], calls = [];
+  const chunks = [{ data: '{"traceEvents":[' }, { data: Buffer.from('{"name":"native-ß"}').toString('base64'), base64Encoded: true }, { data: ']}', eof: true }];
+  let complete, closed = 0;
+  const cdp = { once(event, callback) { assert.equal(event, 'Tracing.tracingComplete'); complete = callback; }, async send(method, params) {
+    calls.push(method);
+    if (method === 'Tracing.end') complete({ stream: 'actual-stream' });
+    else if (method === 'IO.read') { assert.equal(params.handle, 'actual-stream'); assert.ok(chunks.length); return chunks.shift(); }
+    else assert.equal(method, 'IO.close');
+  } };
+  await vm.runInNewContext(`(async () => { ${runner.slice(begin, end)} await close(); })()`, {
+    profile: true, page: { evaluate: async () => ({ rows: [] }) }, profileRows: [],
+    writeFileSync(file, data, options) { writes.push({ file, data: Buffer.isBuffer(data) ? data.toString('utf8') : data, options }); },
+    path: { join: (...parts) => parts.join('/') }, outDir: 'out', journey: 'advance', cdp, Buffer,
+    context: { close: async () => { closed++; } }, console: { log() {} },
+  });
+  assert.equal(writes[0].file, 'out/phase-profile.json', 'save measured endpoint before draining trace');
+  const trace = writes.filter((w) => w.file === 'out/advance-trace.json');
+  assert.equal(trace.length, 4, 'truncate once, then write every chunk separately instead of concatenating');
+  assert.equal(trace[0].data, '');
+  assert.ok(trace.slice(1).every((w) => w.options?.flag === 'a'));
+  assert.deepEqual(JSON.parse(trace.map((w) => w.data).join('')), { traceEvents: [{ name: 'native-ß' }] });
+  assert.deepEqual(calls, ['Tracing.end', 'IO.read', 'IO.read', 'IO.read', 'IO.close']);
+  assert.equal(closed, 1);
+});
 const probe = runner.slice(runner.indexOf('function installPlayableMeasurement('), runner.indexOf('/** Test-only recorder:'));
 function fixture(measurementOptions) {
   let now = 0, draws = 0;
