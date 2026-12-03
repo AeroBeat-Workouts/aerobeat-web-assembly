@@ -11,7 +11,8 @@ Freezes happen at fixed times: **06:00, 14:00 and 22:00 America/New_York** (prop
 - Product version is semantic: `MAJOR.MINOR.PATCH`. Patch for each scheduled release of fixes; minor bumps are decided by the Coordinator; major (1.0) is Derrick's call.
 - Bump with `node scripts/release/version.js bump minor|patch` on the candidate branch.
 - Each sibling package keeps its own version; its owning Lead bumps it when its bytes change. The tuple records them all.
-- The build writes `version.json` at its root. The game shows the version in its drawer.
+- Before building, bump the assembly's `package.json` to the product release version. The integrated Settings footer compiles that existing version and the actual short assembly commit, so rebuild after the bump. Changing only the staged `version.json` would leave the in-game label stale.
+- The release artifact still writes `version.json` at its root. Integrated flat and VR Settings show the same read-only `Version <version> (build <short hash>)` line. Raw integration builds use the compiled identity directly; they do not request an optional manifest or invent missing metadata.
 
 ## Steps
 

@@ -1389,7 +1389,11 @@ async function round5FirstVertical(J) {
   const target = async (key, allowDisabled = false) => {
     const ready = await until(page, ([key, allowDisabled]) => {
       const x = window.__integration, p = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
-      return p && p.show >= 0.99 && p.want === 1 && (allowDisabled || !p.disabled);
+      // Visual reveal can finish before runtime's transition guard releases input.
+      // The observed Allow miss had show=1 but live=false/menu.moving=true.
+      return p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
+        && (typeof p.onSelect !== 'function' || p.target?.live === true)
+        && (allowDisabled || !p.disabled);
     }, [key, allowDisabled]);
     must(`${J.j} native part ${key} is ready`, ready);
     return ev(([key, allowDisabled]) => {
