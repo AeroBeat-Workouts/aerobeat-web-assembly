@@ -173,6 +173,16 @@ function equipmentConfigCandidate(config, path, value) {
   return validateEquipmentConfig(candidate);
 }
 
+// One private, run-local next family. No prepared packages leak into the public game snapshot.
+const preparedNextFamilies = new WeakMap();
+const nextContentFamily = Symbol.for("aerobeat.web-content.internal-next-package-family");
+
+function matchingNextFamily(game, handle) {
+  const prepared = preparedNextFamilies.get(game);
+  if (!prepared || prepared.graph !== game.graph || prepared.settings !== JSON.stringify(game.boxingReprocessSettings()) || prepared.signal.aborted) return null;
+  return prepared.entries.some((entry) => entry.handle.namespace === handle.namespace && entry.handle.key === handle.key && entry.handle.packageId === handle.packageId && entry.handle.packageHash.value === handle.packageHash.value) ? prepared : null;
+}
+
 /** Full-container, reconnectable AeroBeat game root. */
 export class AeroGame extends HTMLElement {
   constructor() {
@@ -1154,11 +1164,30 @@ export class AeroGame extends HTMLElement {
     }
   }
 
-  async performSelectContent(normalized, owner) {
+  async performSelectContent(normalized, owner, persisted = null) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
     try {
-      if (kind === "persistence") { const loaded = await graph.authoring.loadPackage(normalized.handle); if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); profilePackage = loaded.package; await graph.content.loadPersistenceHandle(normalized.handle, this.contentLoadOptions()); }
+      if (kind === "persistence") {
+        // Still check the persisted handle before using a staged package (deleted/replaced songs fail normally).
+        const loaded = persisted ?? await graph.authoring.loadPackage(normalized.handle);
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        profilePackage = loaded.package;
+        const prepared = matchingNextFamily(this, loaded.handle);
+        let activated = false;
+        if (prepared?.token) {
+          try {
+            await graph.content[nextContentFamily].activate(prepared.token, loaded.handle.packageId, this.contentLoadOptions());
+            prepared.activatedPackageId = loaded.handle.packageId;
+            activated = true;
+          } catch (error) {
+            if (error?.code !== "operation_aborted") throw error;
+            if (preparedNextFamilies.get(this) === prepared) preparedNextFamilies.delete(this);
+          }
+        }
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        if (!activated) await graph.content.loadPersistenceHandle(normalized.handle, this.contentLoadOptions());
+      }
       else if (kind === "external") await graph.content.loadExternalPackage(normalized.url, this.contentLoadOptions());
       else if (kind === "direct") await graph.content.loadPackage(normalized.package, this.contentLoadOptions());
       else throw new TypeError("Unsupported content source kind");
@@ -2678,6 +2707,51 @@ export class AeroGame extends HTMLElement {
     finally { this.syncVrButton(); }
   }
 
+  /** Warm verified packages and shared assets without selecting content or planning adaptation. */
+  async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal, checkpoint }) {
+    const graph = this.graph, generation = this.connectedGeneration;
+    const family = graph?.content[nextContentFamily];
+    if (!selection || !family) return;
+    const prepared = { graph, signal, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), entries: [], token: null, activatedPackageId: null };
+    preparedNextFamilies.set(this, prepared);
+    family.clear();
+    // An abandoned run must not clear a newer run's preparation.
+    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); } };
+    signal.addEventListener("abort", clear, { once: true });
+    const check = () => {
+      signal.throwIfAborted();
+      if (!this.isCurrent(generation, graph) || preparedNextFamilies.get(this) !== prepared || prepared.settings !== JSON.stringify(this.boxingReprocessSettings())) throw new DOMException("Song preparation stale", "AbortError");
+    };
+    try {
+      check(); await checkpoint(); check();
+      const collections = await graph.authoring.listCollections(); check();
+      const collection = collections.find((entry) => entry.collectionId === selection.collectionId);
+      if (!collection?.packages.some((entry) => entry.packageId === selection.packageId)) throw new Error("Prepared song is no longer in the library");
+      const inputs = [];
+      for (const entry of collection.packages) {
+        await checkpoint(); check();
+        const handle = { key: entry.packageKey, packageId: entry.packageId };
+        const loaded = await graph.authoring.loadPackage(handle); check();
+        let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
+        if (typeof graph.authoring.reprocessBoxing === "function") {
+          await checkpoint(); check();
+          try { wrapper = await graph.authoring.reprocessBoxing(handle, JSON.parse(prepared.settings)); }
+          catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
+          check();
+        }
+        const assets = [];
+        if (inputs.length === 0) for (const path of loaded.assetPaths) {
+          await checkpoint(); check();
+          const bytes = await graph.authoring.readAsset(loaded.handle, path); check();
+          assets.push({ path, bytes });
+        }
+        prepared.entries.push({ handle: loaded.handle });
+        inputs.push({ ...wrapper, handle: loaded.handle, ...(inputs.length === 0 ? { assets } : {}) });
+      }
+      prepared.token = await family.prepare(inputs, { signal, checkpoint }); check();
+    } catch (error) { clear(); throw error; }
+  }
+
   /** Lane settings a selected song's Boxing chart is regenerated with (library selection and its siblings). */
   boxingReprocessSettings() {
     const setup = this.desiredGameSetup;
@@ -2722,6 +2796,20 @@ export class AeroGame extends HTMLElement {
       this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections, songs: publicLibrarySongs(collections) });
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       if (!this.isLifecycleIntentOwner(owner) || graph.content.getSnapshot().packageId !== plan.start.packageId) return null;
+    }
+    // Planning stays here, after the previous result updates the athlete rating. Only package work
+    // was warmed; the controller can still choose any sibling using the then-current rating.
+    const prepared = preparedNextFamilies.get(this);
+    const startEntry = prepared?.entries.find((entry) => entry.handle.packageId === plan.start.packageId);
+    if (startEntry && matchingNextFamily(this, startEntry.handle) === prepared && prepared.activatedPackageId === plan.start.packageId && prepared.collectionId === plan.collection.collectionId && plan.collection.difficulties.length === prepared.entries.length && plan.collection.difficulties.every((entry) => prepared.entries.some((cached) => cached.handle.key === entry.packageKey && cached.handle.packageId === entry.packageId))) {
+      try {
+        graph.content[nextContentFamily].activateSiblings(prepared.token);
+        this.adaptivePrepared = Object.freeze({ ...plan, siblingLoadMs: performance.now() - startedAtMs });
+        return this.adaptivePrepared;
+      } catch (error) {
+        if (error?.code !== "operation_aborted") throw error;
+        if (preparedNextFamilies.get(this) === prepared) preparedNextFamilies.delete(this);
+      }
     }
     const loadedHash = graph.content.getSnapshot().packageHash?.value ?? null;
     const stored = [];
@@ -4211,14 +4299,15 @@ export class AeroGame extends HTMLElement {
       throw error;
     }
     if (!ownsSelection()) return null;
-    try { await this.performSelectContent(contentSource({ kind: "persistence", handle: loaded.handle }), owner); }
+    try { await this.performSelectContent(contentSource({ kind: "persistence", handle: loaded.handle }), owner, loaded); }
     catch (error) {
       if (!ownsSelection()) return null;
       if (reimportReason(error)) return this.clearStaleLibrarySelection(selectionGeneration, error, owner);
       throw error;
     }
     if (!ownsSelection()) return null;
-    if (typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
+    const prepared = matchingNextFamily(this, loaded.handle);
+    if (prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
         const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings());
         if (!ownsSelection()) return null;

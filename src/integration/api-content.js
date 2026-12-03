@@ -411,10 +411,21 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",
     /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
      * @param {{signal: AbortSignal, checkpoint: () => Promise<void>}} [background] */
-    prepare: (map, via, background) => prepareApiSong(api, map, background ? { ...ports, signal: background.signal, checkpoint: background.checkpoint,
-      // The ordinary worker import/persistence path does not select or alter the current package.
-      importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: true })
-    } : ports, background ? () => {} : say, via),
+    prepare: async (map, via, background) => {
+      const selection = await prepareApiSong(api, map, background ? { ...ports, signal: background.signal, checkpoint: background.checkpoint,
+        // The ordinary worker import/persistence path does not select or alter the current package.
+        importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: true })
+      } : ports, background ? () => {} : say, via);
+      if (selection && background) {
+        try { await game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")]?.(selection, background); }
+        catch (error) {
+          background.signal.throwIfAborted();
+          // Acquisition/import succeeded. A stale or unavailable warm family must not post/import twice.
+          // Normal library selection will perform the unchanged foreground validation instead.
+        }
+      }
+      return selection;
+    },
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
     /** @param {CatalogPlaylist} playlist @param {{partial: boolean, points: number, durationSec: number | null}} finished */
