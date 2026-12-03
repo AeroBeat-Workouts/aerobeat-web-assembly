@@ -82,7 +82,7 @@ test('rollback force-copies kept objects despite successful older same-size sync
   assert.deepEqual(f.live(), kept);
   const copies = f.calls().filter(a => a.includes('cp'));
   assert.equal(copies.length, 1);
-  assert.deepEqual(copies[0], ['--profile', 'aerobeat', 's3', 'cp', `${bucket}/releases/0.1.1/`, `${bucket}/`, '--recursive', '--only-show-errors']);
+  assert.deepEqual(copies[0], ['--profile', 'aerobeat', 's3', 'cp', `${bucket}/releases/0.1.1/`, `${bucket}/`, '--recursive', '--exclude', 'assets/*', '--only-show-errors']);
   assert.ok(f.calls().some(a => a[0] === 'curl'));
   assert.match(r.stdout, /Verified promoted root: 0\.1\.1/);
 });

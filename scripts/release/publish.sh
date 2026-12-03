@@ -93,9 +93,10 @@ case "$CMD" in
     TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
     run "$AWS" "${P[@]}" s3 sync "$BUCKET/releases/$V/" "$TMP" --only-show-errors
     run env AWS_PROFILE=aerobeat AWS="$AWS" "$WEBSITE/ops/deploy.sh" "$TMP"
-    # Downloaded kept files retain old times. Website sync can skip older files of
-    # the same size, so force every kept object to root (never the kept prefix).
-    run "$AWS" "${P[@]}" s3 cp "$BUCKET/releases/$V/" "$BUCKET/" --recursive --only-show-errors
+    # Downloaded kept files retain old times. Force non-assets even when sync
+    # skips older same-size files. Website deployment already handles immutable
+    # hashed assets; do not replace their long-cache headers with kept no-cache.
+    run "$AWS" "${P[@]}" s3 cp "$BUCKET/releases/$V/" "$BUCKET/" --recursive --exclude "assets/*" --only-show-errors
     invalidate "/*"
     run curl -fsS -o "$TMP/live-version.json" "$SITE/version.json?ts=$(date +%s)"
     run node --input-type=module -e '
