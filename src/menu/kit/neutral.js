@@ -7,19 +7,18 @@ export const NEUTRAL_TOKENS = Object.freeze({
   lockedOverlay: 'rgba(0,0,0,0.28)',
 });
 
+// Inherit PlayCanvas's common stage precision; fragment-only overrides break varying linkage.
 const VS = `attribute vec3 aPosition;
 attribute vec2 aUv0;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
 varying vec2 vUv0;
 void main(void) { vUv0=aUv0; gl_Position=matrix_viewProjection*matrix_model*vec4(aPosition,1.0); }`;
-const FS = `precision mediump float;
-varying vec2 vUv0;
+const FS = `varying vec2 vUv0;
 uniform sampler2D uTex;
 uniform float uAlpha;
 void main(void) { vec4 c=texture2D(uTex,vUv0); float a=c.a*uAlpha; gl_FragColor=vec4(c.rgb*a,a); }`;
-const BAR_FS = `precision mediump float;
-uniform float uAlpha;
+const BAR_FS = `uniform float uAlpha;
 void main(void) { gl_FragColor=vec4(vec3(0.12,0.16,0.22)*uAlpha,uAlpha); }`;
 
 /** A flat, readable fallback for all five kit kinds, without theme dependencies. */

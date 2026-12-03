@@ -7,7 +7,9 @@ Owner: menu themes Lead `f68f86c2`. Bead: `aerobeat-web-assembly-j1w4`.
 
 Final baseline evidence: actual full public363 passed756/0 at19:32:55; all72 current flat/IWER356 checks passed; affected public370 captured5states/10images, with framing/chip bounds passing. Owner verified all QA processes/ports stopped19:35:54. Documentation handoff is `c93d58d392d962d91b1bd2dea00449cd64822d77`; approved source remains810b438. Current affected images are in project `.review/menu-layouts-CCDN-public-20261202`. Older144images/16diffs are explicitly7Qq illustrations, not repinned production goldens.
 
-Next acceptance check: actual `createMenu` + production kit + Aqua/neutral, native input/lifecycle, then pinned-reference captures. Core/drawing and source regressions are ready from worker d1a41398; parent added neutral rendering, public export, real target removal and destroy-unsubscribe. Contracts5b6e536 and Aquaad53b0e are pushed. Source tests are not visual acceptance. Worker37ae57bc prepares the focused browser journey; Theme-kit/QA53 has Coordinator approval to assist and is negotiating20:10–20:30 software capacity. No browser is started or held by this Lead.
+Actual QA of source55eaaf5 is delivered in5651352 (`.ui-fidelity/evidence/menu-kit-j1w4-odi6/`). Aqua's canonical desktop comparison passes separately:83 token rows,24 root coordinates and native journeys; advisory max-channel>40 diff0. Parent inspected the actual image. **Neutral rendering fails**: raw37/37 passed a world-only guard while the controls were invisible. P1q0uc is claimed and blocks j1w4; raw results are preserved.
+
+Next executable check is the corrected neutral-only actual browser run. Parent removed fragment-only precision overrides; source gates and66 tests pass, but the renderer correction is not visually verified. Worker37ae57bc's focused pixel regression rejects the saved bad neutral0/7 while Aqua passes7/7; syntax/preflight pass. Coordinator approved a fresh short software slot at20:43, requested through Spark Center. QA53's old slot was returned; no allocation is held yet. Aero source supplier returned engine/source checks green from e65dbcf3; no Aero browser check until neutral is visibly green. IWER1280×800 and installed Integration remain unrun. All direct workers are settled; collected parent jobs377/379/391. Goal stays active; resume at coherent corrected pin/bundle, then authorized neutral capture. Contracts5b6e536 and Aquaad53b0e are already pushed. Existing API handoff to Integration remains source-only, without port clearance.
 
 Source-gate debugging report (20:05):
 - **Exact observed failure:** `check:jsdoc` reports missing `// @ts-check` in kit/index.js, drawing.js, neutral.js and test/menu-kit-core.test.js.
@@ -22,6 +24,21 @@ Source-gate debugging report (20:05):
 - **Recommended fix:** prepend standard headers; do not weaken the validator or add escape types.
 
 Debugging record: Problem=source gate; symptom=four missing markers; cause=omitted headers; evidence=validator/first-line reads; failed approaches=none; correction=standard headers; verification=existing gate+source tests; related=three kit modules/core test; uncertainty=actual browser acceptance remains pending.
+
+## Observed neutral rendering defect —20:26
+
+- **Exact observed failure:** QA53 raw37/37 exited0, but neutral.png contains only the water/sky background; none of the seven content-bearing parts or labels is visible. Parent read the PNG and confirms. Aqua visibly renders all eight descriptors,83 token rows match and advisory diff is0.
+- **Expected behavior:** the optional-supplier absence renders readable neutral content for all five kinds; background colors alone never satisfy that check.
+- **Execution path:** createKit selects neutralParts.create, builds ShaderMaterials from neutral.js VS/FS, binds actual content textures and alpha, and registers real native targets. Native journeys pass even while pixels are absent. The capture guard checks full-frame distinct colors, so the world falsely satisfies it.
+- **Most likely root cause:** neutral fragment code overrides float precision to mediump while the vertex shader retains PlayCanvas's device precision. PlayCanvas prepends precision to both stages (shader-definition-utils.js106/110/182), and its varying processor preserves the unqualified vec2 (shader-processor-glsl.js228–243). The vUv0 interface therefore has mismatched stage precision on a highp device, preventing linking. This is a supported source hypothesis, not an observed compiler-log confirmation yet.
+- **Alternative hypotheses:** transforms and native bounds are live (actual callbacks and24 root coordinates were checked); textures are populated (canvas pixel samples exist). A depth issue alone cannot explain missing corner plates with depthTest=false. Shader failure is strongest; exact GL link diagnostics were not captured.
+- **Why previous checks failed:** source/NullGraphicsDevice tests cannot link a real GPU program; the browser's global-color guard measures the world, not the parts. No fix has been tried yet.
+- **Unknowns:** exact GL link message and corrected visible pixels. Resolve in the next authorized real browser run, not another simulated menu.
+- **Minimal reproduction:** original55eaaf5 runner's neutral mode; saved neutral.png and report in project .review/menu-kit-j1w4-odi6/results-55eaaf5.
+- **Proposed verification:** use the engine's common precision for both stages; rerun neutral with screenshot-region content assertions. The saved bad PNG must fail that assertion, and corrected content must be visible while native/lifecycle checks remain green.
+- **Recommended fix:** remove the two neutral fragment-only precision overrides. Worker37ae57bc corrects the observed visual false-pass in the runner; parent owns renderer fix. Worker e65dbcf3 (verified running) owns Aero supplier/j1w4.5 after actual Aqua success. No new browser or capacity is held; QA53 returned the old slot early.
+
+Debugging record: Problem=neutral rendering; symptom=live invisible parts; likely cause=GLSL varying precision mismatch; evidence=actual PNG/native results plus engine/source precision path; failed approaches=source and world-only guard; correction=common engine precision plus part-region regression; verification=next actual browser capture; related=neutral.js/menu-kit-e2e.mjs; uncertainty=compiler log and corrected visible render remain unverified. Neutral acceptance is FAIL; raw37/37 is retained, not relabelled.
 
 ## Scope and ownership
 
