@@ -79,7 +79,8 @@ const performanceOnly = Boolean(flag('performance-only'));
 const stopAfterNextPlayable = Boolean(flag('stop-after-next-playable'));
 const playableDiagnosticOnly = Boolean(flag('playable-diagnostic-only'));
 const captureSongSeconds = flag('capture-song-seconds') ? String(flag('capture-song-seconds')).split(',').map(Number) : [];
-if (captureSongSeconds.length && (captureSongSeconds.length !== 2 || captureSongSeconds.some((s) => !Number.isFinite(s) || s <= 0) || !profile || performanceOnly || stopAfterNextPlayable || flag('capture-scene-starts'))) throw new Error('--capture-song-seconds requires two positive own-AudioClock positions, --profile, screenshots and no absolute-scene barrier or athlete performance-only stop');
+// Visual own-start capture may align the existing PRESTART scene seam; never gate performance with it.
+if (captureSongSeconds.length && (captureSongSeconds.length !== 2 || captureSongSeconds.some((s) => !Number.isFinite(s) || s <= 0) || !profile || performanceOnly || stopAfterNextPlayable)) throw new Error('--capture-song-seconds requires two positive own-AudioClock positions, --profile, screenshots and no athlete performance-only stop; optional --capture-scene-starts aligns PRESTART only');
 if (playableDiagnosticOnly && !stopAfterNextPlayable) throw new Error('--playable-diagnostic-only requires the natural --stop-after-next-playable measurement');
 if (performanceOnly && (!profile || flag('capture-scene-starts'))) throw new Error('Plain live-preparation performance requires --profile and no visual clock barrier');
 if (stopAfterNextPlayable && (!performanceOnly || flag('stop-after-next-start'))) throw new Error('--stop-after-next-playable requires --performance-only --profile, no capture barrier and no countdown stop');
@@ -211,7 +212,7 @@ function installPlayableMeasurement({ capturePositions = [] } = {}) {
     const song = w.__run?.index, target = capturePositions[song];
     if (Number.isFinite(target) && !m.ownStartCaptures[song] && captureRendered?.beforeMs >= callbackStartedAt) {
       const s = sample(), prior = previousCapture[song]; previousCapture[song] = s;
-      if (matchesCapture(s, song) && matchesCapture(captureRendered, song) && prior && matchesCapture(prior, song) && advancing(s, captureRendered, prior) && captureRendered.clock.positionSeconds >= target) m.ownStartCaptures[song] = { basis: 'own production AudioClock playback position; first matching completed native PLAYING render at or after target', song, targetSeconds: target, lateByMs: (captureRendered.clock.positionSeconds - target) * 1000, ...captureRendered, submittedAt: performance.now(), xrTime, previousAudio: prior, completedAudio: s };
+      if (matchesCapture(s, song) && matchesCapture(captureRendered, song) && prior && matchesCapture(prior, song) && advancing(s, captureRendered, prior) && captureRendered.clock.positionSeconds >= target) m.ownStartCaptures[song] = { basis: 'own production AudioClock playback position; first matching completed native PLAYING render at or after target', song, targetSeconds: target, lateByMs: (captureRendered.clock.positionSeconds - target) * 1000, ...captureRendered, sceneSeconds: Number.isFinite(w.__menu?.context?.time) ? w.__menu.context.time : null, submittedAt: performance.now(), xrTime, previousAudio: prior, completedAudio: s };
     }
     if (m.firstPlayableNextFrame || !rendered || rendered.beforeMs < callbackStartedAt) return;
     const s = sample(), prior = previousNext; previousNext = s;
@@ -308,10 +309,13 @@ async function open(journey, query, xr) {
     game.ensureEquipmentConfigIdentity = async function (...args) {
       const result = await original.apply(this, args), song = w.__run.index, target = targets[song];
       if (Number.isFinite(target)) {
-        const row = { song, target, seam: 'ensureEquipmentConfigIdentity', ready: w.__menu.context.time, released: null };
+        const ready = w.__menu?.context?.time;
+        const row = { song, target, seam: 'ensureEquipmentConfigIdentity', ready: Number.isFinite(ready) ? ready : null, released: null, alignment: 'unavailable' };
         w.__captureBarriers.push(row);
-        while (w.__menu.context.time < target) await new Promise((resolve) => requestAnimationFrame(resolve));
-        row.released = w.__menu.context.time;
+        while (Number.isFinite(w.__menu?.context?.time) && w.__menu.context.time < target) await new Promise((resolve) => requestAnimationFrame(resolve));
+        const released = w.__menu?.context?.time;
+        row.released = Number.isFinite(released) ? released : null;
+        if (row.ready !== null && row.released !== null) row.alignment = row.ready > target ? 'missed' : 'reached';
       }
       return result;
     };

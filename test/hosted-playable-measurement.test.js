@@ -17,14 +17,15 @@ function fixture(measurementOptions) {
   const graph = { audio: { getClockSnapshot: () => ({ ...clock }), getStatus: () => ({ ...status }), getSource: () => ({ ...source }) }, gameplay: { getSnapshot: () => ({ session: { ...session } }) }, content: { getSnapshot: () => ({ ...content }) }, renderer: { describe: () => description } };
   const game = { graph, sessionGeneration: 2, frameTimer: 1, hostedVr: { app: { xr: { session: {} } } }, xrPresentation: { body: {}, playCalibrationId: 'kept-tpose', recentred: true }, endHostedPlay(reason) { assert.equal(reason, 'completed'); run.index = 1; return 29; }, renderGameplay(...args) { draws++; assert.deepEqual(args, ['unchanged']); return 17; }, runDisplayFrame(...args) { assert.equal(this.renderGameplay(...args), 17); return 23; } };
   const rec = { calls: 1, ends: 0, xrFrames: [] }, run = { index: 0 };
-  const window = { __game: game, __rec: rec, __run: run, __ends: [{ t: 999999 }] };
+  const menu = { context: { time: 90 } };
+  const window = { __game: game, __rec: rec, __run: run, __menu: menu, __ends: [{ t: 999999 }] };
   const context = vm.createContext({ window, measurementOptions, performance: { now: () => (now += 0.01) } });
   vm.runInContext(`${probe}\ninstallPlayableMeasurement(measurementOptions);`, context);
   const frame = (at, beforeComplete = () => {}) => { now = at; assert.equal(game.runDisplayFrame('unchanged'), 23); beforeComplete(); rec.finishPlayableFrame(at, at - 0.5); };
   const endMusic = () => { frame(1000); clock.contextTimeSeconds = 20.1; clock.positionSeconds = 10.1; frame(1100); };
   const next = () => { run.index = 1; game.sessionGeneration = 4; session.state = 'countdown'; session.timelinePositionMs = 0; source.durationSeconds = 20; status.generation = 2; status.state = 'paused'; clock.playing = false; clock.positionSeconds = 0; clock.contextTimeSeconds = 25; description.hosted.worldReuses = 1; rec.nextActivationReady = 2990; rec.firstValidNextFrame = { t: 2995, submittedAt: 2999, xrTime: 2990, packageId: 'ab-songpkg-sandstorm-7dfda3d3aaf3-easy', sessionGeneration: 4, frameTimer: 1 }; session.packageId = content.packageId = rec.firstValidNextFrame.packageId; source.id = status.sourceId = `${session.packageId}:audio`; frame(3000); };
   const playing = (position = 0.2) => { session.state = status.state = 'playing'; session.timelinePositionMs = position * 1000; clock.playing = true; clock.positionSeconds = position; clock.contextTimeSeconds = 25 + position; };
-  return { game, graph, clock, status, source, session, content, description, rec, run, frame, endMusic, next, playing, summarize: (options) => { context.options = options; return vm.runInContext('summarizePlayableMeasurement(options)', context); }, draws: () => draws };
+  return { game, graph, clock, status, source, session, content, description, rec, run, menu, frame, endMusic, next, playing, summarize: (options) => { context.options = options; return vm.runInContext('summarizePlayableMeasurement(options)', context); }, draws: () => draws };
 }
 
 test('music EOF uses authoritative AudioClock crossing with uncertainty, not scoring tail or hosted end', () => {
@@ -214,7 +215,52 @@ test('own-start capture rejects wrong N0 content and wrong N1 world, without a c
   f.description.hosted.worldBuilds++; f.playing(1.03); f.frame(4030);
   assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined);
   assert.match(runner, /captureSongSeconds.length && song >= 0.*page.waitForFunction/);
-  assert.match(runner, /no absolute-scene barrier or athlete performance-only stop/);
+  assert.match(runner, /optional --capture-scene-starts aligns PRESTART only/);
+});
+
+test('own-start scene phase is observed AFTER native callback, not at wrapped gameplay render or from XR/audio time', () => {
+  const f = fixture({ capturePositions: [1, 1] });
+  f.clock.positionSeconds = 0.9; f.clock.contextTimeSeconds = 10.9; f.frame(900);
+  f.clock.positionSeconds = 1.02; f.clock.contextTimeSeconds = 11.02; f.session.timelinePositionMs = 1020;
+  f.menu.context.time = 101;
+  f.frame(1020, () => { f.menu.context.time = 101.04; }); // native theme update/render/frameend after gameplay display
+  const point = f.rec.athleteTransition.ownStartCaptures[0];
+  assert.equal(point.sceneSeconds, 101.04); assert.notEqual(point.sceneSeconds, point.xrTime / 1000);
+  assert.equal(point.clock.positionSeconds, 1.02); assert.equal(point.targetSeconds, 1);
+  assert.equal(f.menu.context.time, 101.04, 'observation does not assign/freeze scene time');
+  const missing = fixture({ capturePositions: [1, 1] });
+  missing.clock.positionSeconds = 0.9; missing.clock.contextTimeSeconds = 10.9; missing.frame(900);
+  missing.clock.positionSeconds = 1.02; missing.clock.contextTimeSeconds = 11.02; missing.session.timelinePositionMs = 1020;
+  missing.menu.context.time = NaN; missing.frame(1020);
+  assert.equal(missing.rec.athleteTransition.ownStartCaptures[0].sceneSeconds, null, 'unavailable phase is not borrowed from another clock');
+});
+
+test('actual CLI guards allow profiled own-start + PRESTART scene alignment only outside performance modes', () => {
+  const guards = runner.slice(runner.indexOf('const profile = Boolean'), runner.indexOf('const profileRows ='));
+  const check = (flags) => vm.runInNewContext(guards, { flag: (name) => flags[name] });
+  const visual = { profile: true, 'capture-song-seconds': '1,1', 'capture-scene-starts': '100,400', 'stop-after-next-start': true };
+  assert.doesNotThrow(() => check(visual));
+  for (const flags of [{ ...visual, profile: false }, { ...visual, 'performance-only': true }, { ...visual, 'stop-after-next-playable': true }]) assert.throws(() => check(flags), /capture-song-seconds requires/);
+  assert.throws(() => check({ profile: true, 'performance-only': true, 'capture-scene-starts': '100,400' }), /no visual clock barrier/);
+  assert.doesNotThrow(() => check({ profile: true, 'performance-only': true, 'stop-after-next-playable': true }), 'natural performance without visual flags unchanged');
+});
+
+test('existing PRESTART seam waits only before start, preserving return/args and reporting missed/unavailable alignment', async () => {
+  const start = runner.indexOf("if (flag('capture-scene-starts')) await page.evaluate(") + "if (flag('capture-scene-starts')) await page.evaluate(".length;
+  const installer = runner.slice(start, runner.indexOf("}, String(flag('capture-scene-starts'))", start) + 1);
+  for (const [ready, expected] of [[99.9, 'reached'], [101, 'missed'], [NaN, 'unavailable']]) {
+    let rafCalls = 0, originalCalls = 0;
+    const menu = { context: { time: ready } };
+    const game = { async ensureEquipmentConfigIdentity(...args) { originalCalls++; assert.deepEqual(args, ['untouched']); return 17; } };
+    const window = { __game: game, __run: { index: 0 }, __menu: menu };
+    vm.runInNewContext(`(${installer})([100,400])`, { window, requestAnimationFrame: (callback) => { rafCalls++; menu.context.time = 100.02; callback(); } });
+    assert.equal(await game.ensureEquipmentConfigIdentity('untouched'), 17);
+    assert.equal(originalCalls, 1); assert.equal(rafCalls, expected === 'reached' ? 1 : 0);
+    const row = window.__captureBarriers[0];
+    assert.equal(row.alignment, expected); assert.equal(row.target, 100);
+    assert.equal(row.released, expected === 'unavailable' ? null : menu.context.time);
+    assert.ok(!runner.slice(start, runner.indexOf('const actualClock', start)).includes('ownStartCaptures'), 'no post+1 phase search');
+  }
 });
 
 test('old cold absolute-scene/countdown reference is ineligible; no automatic candidate-to-expected write in relative mode', () => {

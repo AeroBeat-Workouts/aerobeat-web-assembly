@@ -1,5 +1,63 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
+## Visual-only phase correction — SOURCE READY 11:39 ET
+
+Local detached source only; parent cherry-picks and pushes. Focused21/21 PASS;
+`node --check` PASS for hosted runner, Spark owner and focused test; diff-check PASS.
+Only runner/test/this note changed. No install, build, browser, claim or remote run.
+
+CLI: `--profile --capture-song-seconds=1,1 --capture-scene-starts=100,400
+--stop-after-next-start --expected-maps=155,849a` is now permitted for VISUAL capture.
+100/400 are PRESTART scene-accumulator targets at the existing awaited identity seam,
+NOT screenshot targets. Actual audio+1s predicate/targets stay unchanged; no wait after
+qualification for favorable phase. Performance-only/natural-playable combinations
+with visual barriers still reject. Without visual flags performance path is unchanged.
+Qualified ownStartCapture now records real `sceneSeconds` AFTER original native callback
+returns (null if unavailable), distinct from earlier gameplay/audio sample/XRtime.
+Existing screenshot before/after live scene/audio brackets remain unchanged.
+Barrier rows retain ready/released and explicitly report reached/missed/unavailable;
+late ready never rewinds or retries a favorable phase. Finite release overshoot remains
+visible in those raw fields. No exact PNG phase promise: screenshot spans ~0.7s and
+world history still advances. New paired genuine0.1.2 controls/runtime validation belong
+to parent; old refs/failures remain diagnostic, unchanged5%/5500ms/250ms.
+
+### 11:36 ET diagnosis before edits
+
+C19 retains kpb9 OPEN and all runtime ownership. This detached worker owns only runner,
+focused tests and this note; no product/build/browser/remote work or push.
+
+Observed: parent actual accepted0.1.2 control A3.33/5.16%, B9.64/9.57% against its
+own refs is nondeterministic at unchanged5%. Source records own-start audio at
+wrapped renderGameplay, but omits scene phase at completed native callback. The
+recorder invokes original callback (XR update→theme update→render→frameend), THEN
+finishPlayableFrame. Aqua phase uses capped-delta menu.context.time, not XR/audio time.
+The existing pre-start ensureEquipmentConfigIdentity scene barrier is available but
+own-start flag validation incorrectly forbids combining it with audio+1s capture.
+
+Expected/path/root cause: retain first valid completed PLAYING/advancing audio+1s
+predicate; observe real scene time AFTER callback and align only BEFORE session start.
+Earlier audio-only fixtures did not model theme time changing after wrapped gameplay
+render. No evidence supports changing threshold, masking, resetting clocks or delaying
+a qualified +1s capture until a favorable phase. Old refs stay diagnostic per11:26.
+Unknown: exact old PNG phase (only ~0.7s brackets), new paired runtime repeatability.
+Minimal reproduction/verification: advance VM scene after display but before native
+finish; assert recorded phase equals post-callback value. Execute actual CLI guards
+for allowed profiled visual pair and rejected performance/missing-profile combinations.
+Recommended correction: remove only incompatible visual-combination rejection; add
+post-callback sceneSeconds observation and honest missed/unavailable pre-start records.
+No performance mode behavior or capture target changes.
+
+```text
+Problem: own-audio screenshots lack aligned/observed completed native scene phase.
+Observed symptom: accepted0.1.2 own-reference controls drift beyond5%.
+Root cause: audio+1 capture forbids existing pre-start alignment; completed phase omitted.
+Evidence: parent11:24 plan; runner flag guard, pre-start seam and callback ordering.
+Failed approaches: audio-only timing did not stabilize animated world phase.
+Corrective action: visual-only combination and post-callback real scene observation.
+Verification test: existing VM fixture + actual CLI guards, focused suite and both parsers.
+Remaining uncertainty: new paired genuine0.1.2 runtime controls; parent owns Center window.
+```
+
 ## Parent actual checkpoint — 10:40 ET
 
 C19 owns live acceptance: `transition-kpb9` in its native tracker. All required gates remain unchanged; this is not acceptance.
