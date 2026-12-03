@@ -238,7 +238,12 @@ export function createHands(pc, app, cameraEntity, { project } = {}) {
   const onClick = (e) => {
     const p = pointerFromEvent(e);
     const hit = best(overlapped(p, state.rects ?? []));
-    hit?.onSelect?.();
+    if (!hit?.onSelect) return;
+    // Direct selection also consumes the resting hold on this target. Otherwise
+    // the same pointer's emulated wrists can select it again after HOLD_MS.
+    state.consumed = hit;
+    cancelArming();
+    hit.onSelect();
   };
   canvas.addEventListener('pointermove', onMove, { passive: true });
   canvas.addEventListener('pointerleave', onLeave);
