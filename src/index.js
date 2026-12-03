@@ -26,6 +26,7 @@ import { createPlayMovementRecorder } from "./play-movement-recording.js";
 import { parsePlayMovementFile } from "./play-movement-replay.js";
 import { createGhostSession } from "./ghost-session.js";
 import { ghostBestKey } from "./ghost-playback.js";
+import { createGhostSharing, ghostCompatibleIdentity } from "./ghost-sharing.js";
 import { assertRecordedContentMatches, prepareRecordedTest, createRecordedTestPlayback, recordedTestContentOptions } from "./recorded-test-source.js";
 import {
   defaultEnvironmentAssetId,
@@ -310,7 +311,10 @@ export class AeroGame extends HTMLElement {
     /** @type {ReturnType<typeof createPlayMovementRecorder> | null} */
     this.playMovementRecorder = null;
     this.playMovementRecordingSessionGeneration = -1;
-    this.ghost = createGhostSession({ onStatus: () => this.renderGhostControls() });
+    this.ghostAccountApi = null; this.ghostAccountUnsubscribe = null; this.ghostAccountEpoch = 0;
+    this.ghostSharing = null; this.ghostFriends = []; this.ghostSelectedFriend = null; this.ghostOwned = [];
+    this.ghostCompletedRun = null; this.ghostShareMessage = ""; this.ghostShareBusy = false; this.ghostShareCopyTail = Promise.resolve();
+    this.ghost = createGhostSession({ onStatus: () => this.renderGhostControls(), loadFriend: (key, inputKind) => this.loadFriendGhost(key, inputKind) });
     this.ghostRunKey = null;
     this.ghostRunEligible = false;
     /** Capture Data (m5ix.17): the VR run being recorded, and where finished captures go. @type {ReturnType<typeof createXrCaptureRecorder> | null} */
@@ -797,6 +801,7 @@ export class AeroGame extends HTMLElement {
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
         this.sessionInputKind = xrInput ? "xr" : "camera";
+        this.ghostCompletedRun = null; this.ghostShareMessage = "";
         this.ghostRunKey = purpose === "play" ? ghostBestKey(graph.content.getSnapshot(), this.sessionInputKind, this.activeSessionSetup ?? this.desiredGameSetup) : null;
         this.ghostRunEligible = purpose === "play";
         void this.ghost.prepare(this.ghostRunKey, this.sessionInputKind);
@@ -2357,7 +2362,7 @@ export class AeroGame extends HTMLElement {
     const recorder = this.playMovementRecorder;
     recorder?.finish(state);
     this.playMovementUnsubscribe?.(); this.playMovementUnsubscribe = null;
-    if (dispose && recorder) { this.playMovementRecorder = null; void this.ghost.saveTail.then(() => recorder.dispose()).catch(() => {}); }
+    if (dispose && recorder) { this.playMovementRecorder = null; void this.ghost.saveTail.then(() => this.ghostShareCopyTail).then(() => recorder.dispose()).catch(() => {}); }
     if (!this.playMovementRecorder) this.playMovementRecordingSessionGeneration = -1;
   }
 
@@ -3219,13 +3224,101 @@ export class AeroGame extends HTMLElement {
     if (!Number.isFinite(score) || score < 0) return;
     try {
       const capture = inputKind === "camera" ? buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: snapshot, content, colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() }) : null;
+      const exportBlob = async () => inputKind === "xr" ? recorder.toBlob() : (await recorder.exportFile(capture)).file;
+      this.ghostCompletedRun = { requestId: session.sessionId, sessionGeneration: this.sessionGeneration, inputKind, score,
+        compatibleIdentity: ghostCompatibleIdentity(content, inputKind, this.activeSessionSetup ?? this.desiredGameSetup), exportBlob };
+      this.renderGhostControls();
       this.ghost.retain({ key: this.ghostRunKey, score, inputKind,
-        metadata: { mode: content.selectedVariant?.mode, packageId: content.packageId, chartId: content.selectedVariant?.chartId },
-        exportBlob: async () => inputKind === "xr" ? recorder.toBlob() : (await recorder.exportFile(capture)).file });
+        metadata: { mode: content.selectedVariant?.mode, packageId: content.packageId, chartId: content.selectedVariant?.chartId }, exportBlob });
     } catch { /* Optional local ghost storage must never interrupt Results. */ }
   }
 
-  /** Free local personal-best control in the existing configuration drawer. Remote sources require the account/API integration. */
+  /** Existing account API only; local personal best never needs an account. */
+  setGhostAccount(api) {
+    this.ghostAccountUnsubscribe?.(); this.ghostAccountUnsubscribe = null;
+    this.ghostAccountApi = api; this.ghostSharing = api ? createGhostSharing({ api }) : null;
+    const changed = () => {
+      this.ghostAccountEpoch += 1; this.ghostFriends = []; this.ghostSelectedFriend = null; this.ghostOwned = []; this.ghostShareMessage = "";
+      if (this.ghost.mode === "friend") { this.ghost.setMode("off"); this.graph?.renderer.setGhostFrame?.(null); }
+      this.renderGhostControls();
+    };
+    if (api) this.ghostAccountUnsubscribe = api.onChange(changed);
+    changed();
+  }
+
+  loadFriendGhost(key, inputKind) {
+    const selected = this.ghostSelectedFriend;
+    if (!this.ghostSharing || selected?.expectedKey !== key || selected.expectedIdentity.inputKind !== inputKind) return null;
+    return this.ghostSharing.download(selected.ghostId, selected.expectedIdentity);
+  }
+
+  async refreshGhostFriends() {
+    const sharing = this.ghostSharing, own = this.ghostAccountEpoch, tier = this.ghostAccountApi?.athlete?.tier;
+    if (!sharing || !["paid", "admin"].includes(tier) || !this.graph) return;
+    const content = this.graph.content.getSnapshot(), setup = this.activeSessionSetup ?? this.desiredGameSetup;
+    this.ghostShareMessage = "Finding matching friends’ ghosts…"; this.renderGhostControls();
+    try {
+      const groups = await Promise.all(["camera", "xr"].map(async inputKind => {
+        const identity = ghostCompatibleIdentity(content, inputKind, setup);
+        if (!identity) return [];
+        const records = await sharing.find(identity), expectedKey = ghostBestKey(content, inputKind, setup);
+        return records.map(record => ({ ...record, expectedIdentity: identity, expectedKey }));
+      }));
+      if (own !== this.ghostAccountEpoch) return;
+      this.ghostFriends = groups.flat();
+      this.ghostSelectedFriend = this.ghostFriends.find(record => record.ghostId === this.ghostSelectedFriend?.ghostId) ?? null;
+      this.ghostShareMessage = this.ghostFriends.length ? "Choose a friend and Camera or VR below." : "No matching shared ghosts for this chart and setup.";
+    } catch { if (own === this.ghostAccountEpoch) this.ghostShareMessage = "Friends’ ghosts unavailable. Sign in with Pro and enable Friends."; }
+    this.renderGhostControls();
+  }
+
+  async refreshGhostOwned() {
+    const sharing = this.ghostSharing, own = this.ghostAccountEpoch;
+    if (!sharing || !this.ghostAccountApi?.athlete) return;
+    try {
+      const records = await sharing.listOwned();
+      if (own === this.ghostAccountEpoch) this.ghostOwned = records;
+    } catch { if (own === this.ghostAccountEpoch) this.ghostShareMessage = "Shared runs unavailable. Try again when signed in."; }
+    this.renderGhostControls();
+  }
+
+  /** Explicit click applies to this completed run only, never a previous higher best. */
+  async shareCompletedGhost() {
+    const run = this.ghostCompletedRun, sharing = this.ghostSharing, own = this.ghostAccountEpoch;
+    if (!run || !sharing || this.ghostShareBusy || run.sharedGhostId || run.withdrawn || run.sessionGeneration !== this.sessionGeneration) return;
+    this.ghostShareBusy = true; this.ghostShareMessage = "Sharing this completed numeric run…"; this.renderGhostControls();
+    try {
+      // Protect only the copy from recorder cleanup. Network upload must not hold Play.
+      const copying = (async () => { const file = await run.exportBlob(); return new Blob([await file.arrayBuffer()], { type: "application/octet-stream" }); })();
+      this.ghostShareCopyTail = copying.then(() => {}, () => {});
+      const blob = await copying;
+      if (own !== this.ghostAccountEpoch) return;
+      const result = await sharing.shareRun({ requestId: run.requestId, shareWithFriends: true, completed: true,
+        format: run.inputKind === "xr" ? "aerobeat-xr-capture" : "aerobeat/play_movement_recording", schemaVersion: run.inputKind === "xr" ? 1 : 2,
+        compatibleIdentity: run.compatibleIdentity, score: run.score, blob });
+      if (own === this.ghostAccountEpoch) {
+        run.sharedGhostId = result.ghostId;
+        if (run === this.ghostCompletedRun) this.ghostShareMessage = "This run is shared with current friends.";
+        await this.refreshGhostOwned();
+      }
+    } catch { if (own === this.ghostAccountEpoch) this.ghostShareMessage = "Run not shared. Check sign-in, Friends and the 10 MiB upload limit, then retry."; }
+    finally { this.ghostShareBusy = false; this.renderGhostControls(); }
+  }
+
+  async withdrawGhost(ghostId) {
+    const sharing = this.ghostSharing, own = this.ghostAccountEpoch;
+    if (!sharing || !ghostId) return;
+    try {
+      await sharing.withdraw(ghostId);
+      if (own !== this.ghostAccountEpoch) return;
+      if (this.ghostCompletedRun?.sharedGhostId === ghostId) this.ghostCompletedRun.withdrawn = true;
+      this.ghostShareMessage = "Sharing withdrawn. Existing links expire within one hour; downloaded recordings cannot be recalled.";
+      await this.refreshGhostOwned();
+    } catch { if (own === this.ghostAccountEpoch) this.ghostShareMessage = "Could not withdraw this run. Check sign-in and retry."; }
+    this.renderGhostControls();
+  }
+
+  /** Ghost choices and per-run sharing stay inside the existing configuration drawer. */
   renderGhostControls() {
     const drawer = this.drawerElement();
     if (!drawer || !this.ghost) return;
@@ -3235,21 +3328,50 @@ export class AeroGame extends HTMLElement {
       const legend = document.createElement("legend"); legend.textContent = "Ghost";
       const label = document.createElement("label"); label.textContent = "Show ghost ";
       const select = document.createElement("select"); select.setAttribute("aria-label", "Show ghost"); select.dataset.role = "ghost-mode";
-      for (const [value, text] of [["off", "Off"], ["personal_best", "Personal best · Free"]]) { const option = document.createElement("option"); option.value = value; option.textContent = text; select.append(option); }
+      for (const [value, text] of [["off", "Off"], ["personal_best", "Personal best · Free"], ["friend", "Friend · Pro"]]) { const option = document.createElement("option"); option.value = value; option.textContent = text; select.append(option); }
       select.addEventListener("change", () => {
-        this.ghost.setMode(select.value);
-        this.graph?.renderer.setGhostFrame?.(null);
+        this.ghost.setMode(select.value); this.graph?.renderer.setGhostFrame?.(null);
+        if (select.value === "friend") void this.refreshGhostFriends();
         if (this.graph && this.ghostRunKey) void this.ghost.prepare(this.ghostRunKey, this.sessionInputKind);
       });
       label.append(select);
-      const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "Clear saved ghosts";
+      const friends = document.createElement("select"); friends.dataset.role = "ghost-friend"; friends.setAttribute("aria-label", "Friend ghost and input");
+      friends.addEventListener("change", () => {
+        this.ghostSelectedFriend = this.ghostFriends.find(record => record.ghostId === friends.value) ?? null;
+        this.graph?.renderer.setGhostFrame?.(null);
+        if (this.ghostRunKey) void this.ghost.prepare(this.ghostRunKey, this.sessionInputKind);
+      });
+      const refresh = document.createElement("button"); refresh.type = "button"; refresh.dataset.role = "ghost-refresh-friends"; refresh.textContent = "Refresh matching friends’ ghosts";
+      refresh.addEventListener("click", () => void this.refreshGhostFriends());
+      const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "Clear saved personal bests";
       clear.addEventListener("click", () => { this.graph?.renderer.setGhostFrame?.(null); void this.ghost.clear().catch(() => {}); });
+      const share = document.createElement("button"); share.type = "button"; share.dataset.role = "ghost-share"; share.textContent = "Share this completed run with friends";
+      share.addEventListener("click", () => void this.shareCompletedGhost());
+      const manage = document.createElement("button"); manage.type = "button"; manage.dataset.role = "ghost-manage"; manage.textContent = "Manage my shared runs";
+      manage.addEventListener("click", () => void this.refreshGhostOwned());
+      const owned = document.createElement("select"); owned.dataset.role = "ghost-owned"; owned.setAttribute("aria-label", "My shared run to withdraw");
+      const withdraw = document.createElement("button"); withdraw.type = "button"; withdraw.dataset.role = "ghost-withdraw"; withdraw.textContent = "Withdraw selected run";
+      withdraw.addEventListener("click", () => void this.withdrawGhost(owned.value));
       const output = document.createElement("output"); output.dataset.role = "ghost-status"; output.setAttribute("role", "status");
-      const note = document.createElement("p"); note.textContent = "Numeric movement stays on this device. Up to 8 bests (32 MiB total); old bests may be evicted. No camera video or audio is saved.";
-      group.append(legend, label, clear, output, note); (drawer.querySelector(".drawer-content") ?? drawer).append(group);
+      const sharingStatus = document.createElement("output"); sharingStatus.dataset.role = "ghost-sharing-status"; sharingStatus.setAttribute("role", "status");
+      const note = document.createElement("p"); note.textContent = "Personal bests stay on this device: up to 8 (32 MiB total), with old bests evicted as needed. Sharing is off unless you explicitly share one completed run. Only numeric movement is shared, never camera video or audio. Current friends with Pro can play it. Withdrawal stops new access, not existing downloads or links for up to one hour.";
+      group.append(legend, label, friends, refresh, clear, share, manage, owned, withdraw, output, sharingStatus, note);
+      (drawer.querySelector(".drawer-content") ?? drawer).append(group);
     }
-    const select = group.querySelector("select"); if (select) select.value = this.ghost.mode;
-    const output = group.querySelector("output"); if (output) output.textContent = this.ghost.status;
+    const signedIn = Boolean(this.ghostAccountApi?.athlete), premium = ["paid", "admin"].includes(this.ghostAccountApi?.athlete?.tier);
+    const select = group.querySelector("[data-role='ghost-mode']"); select.value = this.ghost.mode; select.querySelector("option[value='friend']").disabled = !premium;
+    const friends = group.querySelector("[data-role='ghost-friend']"); friends.replaceChildren(new Option("Choose a matching friend ghost", ""));
+    for (const record of this.ghostFriends) friends.append(new Option(`${record.name} · ${record.expectedIdentity.inputKind === "xr" ? "VR" : "Camera"} · ${record.score}`, record.ghostId));
+    friends.value = this.ghostSelectedFriend?.ghostId ?? ""; friends.hidden = this.ghost.mode !== "friend";
+    const refresh = group.querySelector("[data-role='ghost-refresh-friends']"); refresh.hidden = this.ghost.mode !== "friend"; refresh.disabled = !premium;
+    const share = group.querySelector("[data-role='ghost-share']"); share.disabled = !signedIn || !this.ghostCompletedRun || this.ghostShareBusy || Boolean(this.ghostCompletedRun.sharedGhostId) || Boolean(this.ghostCompletedRun.withdrawn);
+    share.textContent = this.ghostCompletedRun?.withdrawn ? "Sharing withdrawn" : this.ghostCompletedRun?.sharedGhostId ? "This run is shared" : "Share this completed run with friends";
+    group.querySelector("[data-role='ghost-manage']").disabled = !signedIn;
+    const owned = group.querySelector("[data-role='ghost-owned']"), previous = owned.value; owned.replaceChildren(new Option("Choose my shared run", ""));
+    for (const record of this.ghostOwned) owned.append(new Option(`${record.compatibleIdentity.mode} · ${record.compatibleIdentity.inputKind === "xr" ? "VR" : "Camera"} · ${record.score} · ${record.ghostId.slice(-8)}`, record.ghostId));
+    owned.value = previous; group.querySelector("[data-role='ghost-withdraw']").disabled = !signedIn || this.ghostOwned.length === 0;
+    group.querySelector("[data-role='ghost-status']").textContent = this.ghost.status;
+    group.querySelector("[data-role='ghost-sharing-status']").textContent = this.ghostShareMessage || (!signedIn ? "Sign in to share; Pro is required to play friends’ ghosts." : !premium ? "Sharing your own run is available. Pro is required to play friends’ ghosts." : "");
   }
 
   /** True while a run is in motion: capture uploads and serialization wait. */
@@ -5262,8 +5384,8 @@ export class AeroGame extends HTMLElement {
 
   teardown(finalState) {
     this.hostedCompletion = null; this.hostedContinuationFeedback = null;
-    this.ghost.reset(); this.ghostRunKey = null; this.ghostRunEligible = false;
-    if (finalState === "destroyed") this.ghost.dispose();
+    this.ghost.reset(); this.ghostRunKey = null; this.ghostRunEligible = false; this.ghostCompletedRun = null;
+    if (finalState === "destroyed") { this.ghost.dispose(); this.ghostAccountUnsubscribe?.(); this.ghostAccountUnsubscribe = null; this.ghostSharing = null; }
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();

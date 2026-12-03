@@ -74,6 +74,8 @@ let sayTimer = 0;
 let content = placeholderContent();
 // Sign-in: finishes a hosted-page redirect, then loads the athlete (tier). Never blocks the menu.
 const auth = createAuth();
+// Reuse the signed-in account and actual tier; no second auth or diagnostic consent.
+game.setGhostAccount(auth.api);
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
