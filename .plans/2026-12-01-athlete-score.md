@@ -2,7 +2,15 @@
 
 Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
 
-## Latest checkpoint — 2026-12-02 21:58 ET
+## Current execution — 2026-12-03 06:58 ET
+
+Coordinator cleared isolated **0.1.3 client implementation now**. Do not change frozen 0.1.2, deploy the API or publish until 0.1.2 ships. Use branch `athlete-fixed-difficulty`, worktree `/home/derrick/.dsh/projects/aerobeat/.athlete-fixed`, Bead `aerobeat-web-assembly-3r8t.8`. Coder child `8b3ad667-6bbd-4ffa-9813-be48e5a3e344` verified running at 06:59 owns `src/athlete-adaptive.js`, `src/index.js`, focused tests and hook documentation. Parent owns this execution note and contract/hardware handoffs. Push only the feature branch; hand tested client commit to Integration Lead.
+
+Backend Lead confirms difficulty object below. **Actual `/me` entitlement is `tier === 'paid'`, not `paid === true`.** Server fixed-mode support remains planned, not deployed. Host must supply entitlement from signed-in account; server separately enforces authoritative tier. Final host-hook shape is being aligned with Integration Lead; no new playlist UI in this game slice.
+
+Milestones: implement additive host option and fixed chart routing; prove fixed runs never mutate adaptive state while still posting normal activity; retain Automatic behavior; run existing focused tests and actual affected local-built game on approved remote Spark; document hook/results and hand branch to Integration. Published acceptance waits for release/integration, not part of this isolated handoff. No Pico browser, no unassigned fleet claim. HUD design approval remains an independent open condition.
+
+## Earlier checkpoint — 2026-12-02 21:58 ET
 
 Published release-candidate panel QA is finished; no further browser runs are authorized from this lane. Exact staged target is `/review/release/0.1.2/`, full root `78466004896aa5b2e85f691d6e5749bd26d7a7a6`, runtime marker `78466004`, bundle `integration-BPSfkvfe.js`. Final bounded runner passed 16/17 assertions: real browser account response paid=true and devMode strictly true enables the game; guests/menu have no panel; actual flat Play with the approved five-chart Bad Hatter source shows four rating rows, blend, served chart and next decision; reading is rating-neutral; signout clears the panel. Native screenshot and exact result: `/home/derrick/.dsh/projects/aerobeat/.athlete-public-devmode/run-2026-12-03T02-38-43-345Z/flat-dev-panel.png`, `result.json`, `RESULT.md` in the same directory.
 
