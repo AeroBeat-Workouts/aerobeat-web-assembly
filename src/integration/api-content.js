@@ -30,6 +30,7 @@ import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-cont
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { libraryImporter } from "./library-import.js";
 import { importConvertedSong } from "./package-import-client.js";
+import { backgroundSongTask } from "./next-song.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
@@ -60,15 +61,15 @@ export function createApiClient({ fetch: fetchImpl = globalThis.fetch.bind(globa
   const isSignedIn = signedIn ?? (() => { const t = getToken(); return typeof t === "string" && t.length > 0; });
   return {
     get signedIn() { return isSignedIn(); },
-    /** @param {string} path @param {{auth?: boolean}} [o] @returns {Promise<ApiResponse>} */
-    async getJson(path, { auth = true } = {}) {
-      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer" });
+    /** @param {string} path @param {{auth?: boolean, signal?: AbortSignal}} [o] @returns {Promise<ApiResponse>} */
+    async getJson(path, { auth = true, signal } = {}) {
+      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer", signal });
       let body = null; try { body = obj(await response.json()); } catch { body = null; }
       return { status: response.status, body };
     },
-    /** @param {string} path @param {{auth?: boolean}} [o] @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
-    async getBytes(path, { auth = true } = {}) {
-      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer" });
+    /** @param {string} path @param {{auth?: boolean, signal?: AbortSignal}} [o] @returns {Promise<{status: number, bytes: Uint8Array | null}>} */
+    async getBytes(path, { auth = true, signal } = {}) {
+      const response = await fetchImpl(new URL(path, base), { headers: await headers(auth), credentials: "omit", referrerPolicy: "no-referrer", signal });
       return { status: response.status, bytes: response.ok ? new Uint8Array(await response.arrayBuffer()) : null };
     },
     /** @param {string} path @param {Record<string, unknown>} body @returns {Promise<number>} */
@@ -197,7 +198,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist") => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
+ * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null, signal?: AbortSignal) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick, signal?: AbortSignal, checkpoint?: () => Promise<void>}} SongPorts
  */
 
 /**
@@ -216,11 +217,13 @@ export async function buildSongPackages(api, song, ports) {
  * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports
  */
 async function renderSongAssets(api, song, ports) {
+  await ports.checkpoint?.();
   const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
-  const pkg = await api.getJson(`${base}/package`);
+  const pkg = await api.getJson(`${base}/package`, { signal: ports.signal });
   if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: String(pkg.body?.code ?? `HTTP ${pkg.status}`) };
   const bundle = /** @type {Parameters<typeof exportConvertedPackages>[0]["bundle"]} */ (/** @type {unknown} */ (pkg.body));
   const source = obj(obj(bundle.audioManifest).source);
+  await ports.checkpoint?.();
   /** @type {Uint8Array} */
   let audio;
   if (source.serverDelivered === true) {
@@ -228,17 +231,22 @@ async function renderSongAssets(api, song, ports) {
     // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
     let audioPath = `${base}/audio`;
     if (song.provider === "upload") {
-      const signed = await api.getJson(`${audioPath}?as=url`);
+      const signed = await api.getJson(`${audioPath}?as=url`, { signal: ports.signal });
       if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
       audioPath = signed.body.url;
     }
-    const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload" });
+    await ports.checkpoint?.();
+    const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload", signal: ports.signal });
     if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
     audio = delivered.bytes;
   } else if (song.provider === "beatsaver") {
-    audio = await ports.acquireBeatSaverAudio(song.mapId, typeof source.entry === "string" ? source.entry : null);
+    audio = await ports.acquireBeatSaverAudio(song.mapId, typeof source.entry === "string" ? source.entry : null, ports.signal);
   } else return { ok: false, status: 422, reason: "audio_unavailable" };
-  const { song: rendered } = await renderGeneratedSong({ bundle, audio, decode: ports.decode, encodeVorbis: ports.encodeVorbis });
+  await ports.checkpoint?.();
+  const { song: rendered } = await renderGeneratedSong({ bundle, audio,
+    decode: ports.decode && (async (bytes) => { await ports.checkpoint?.(); return ports.decode(bytes); }),
+    encodeVorbis: ports.encodeVorbis && (async (pcm, options) => { await ports.checkpoint?.(); return ports.encodeVorbis(pcm, options); }) });
+  await ports.checkpoint?.();
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: rendered, songName: String(first.songName ?? obj(first.song).songName ?? "") };
 }
@@ -255,6 +263,7 @@ async function renderSongAssets(api, song, ports) {
  * @returns {Promise<{collectionId: string, packageId: string} | null>}
  */
 export async function prepareApiSong(api, map, ports, say, via = "playlist") {
+  await ports.checkpoint?.();
   const beatsaver = map.provider === "beatsaver";
   // My Music songs (provider "upload") need no pick: the owner's upload already picked it, and a
   // friend plays it through the share (a pick would only spend the friend's daily cap).
@@ -264,7 +273,8 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   if (!ports.importPackages && !ports.importConverted && beatsaver) return fallback("this game cannot import API charts yet");
   let built;
   try { built = ports.importConverted ? await renderSongAssets(api, map, ports) : await buildSongPackages(api, map, ports); }
-  catch (error) { return fallback(`API charts failed (${error instanceof Error ? error.message : String(error)})`); }
+  catch (error) { await ports.checkpoint?.(); return fallback(`API charts failed (${error instanceof Error ? error.message : String(error)})`); }
+  await ports.checkpoint?.();
   if (!built.ok) return PACKAGE_UNAVAILABLE.includes(built.status) || beatsaver ? fallback(`API charts unavailable (${built.reason})`) : fallback(built.reason);
   const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
   if (ports.importConverted && "bundle" in built) {
@@ -367,9 +377,11 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
   const ports = {
     // The game's vendor layer downloads and checks the BeatSaver archive; the song file is the
     // manifest's original entry.
-    async acquireBeatSaverAudio(mapId, entry) {
+    async acquireBeatSaverAudio(mapId, entry, signal) {
       const vendor = game.graph?.vendor; if (!vendor) throw new Error("game is not connected");
-      const acquired = await vendor.acquireVersion(await vendor.getMapById(mapId), undefined);
+      const map = await vendor.getMapById(mapId, { signal });
+      if (signal) await backgroundSongTask(signal);
+      const acquired = await vendor.acquireVersion(map, undefined, { signal });
       const source = acquired.source;
       const wanted = (entry ?? source.manifest.audioPath).toLowerCase();
       const path = source.listEntryPaths().find((/** @type {string} */ p) => p.toLowerCase() === wanted || p.toLowerCase().endsWith(`/${wanted}`)) ?? source.manifest.audioPath;
@@ -397,8 +409,12 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     },
     /** @param {CatalogMap} map @returns {map is ApiMap} */
     isApiSong: (map) => typeof /** @type {Partial<ApiMap>} */ (map).provider === "string",
-    /** @param {ApiMap} map @param {"daily" | "playlist"} [via] */
-    prepare: (map, via) => prepareApiSong(api, map, ports, say, via),
+    /** @param {ApiMap} map @param {"daily" | "playlist"} [via]
+     * @param {{signal: AbortSignal, checkpoint: () => Promise<void>}} [background] */
+    prepare: (map, via, background) => prepareApiSong(api, map, background ? { ...ports, signal: background.signal, checkpoint: background.checkpoint,
+      // The ordinary worker import/persistence path does not select or alter the current package.
+      importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source, { ...background, deferRefresh: true })
+    } : ports, background ? () => {} : say, via),
     /** @param {CatalogPlaylist} playlist */
     playlistStarted: (playlist) => recordActivity(api, { kind: "playlist_play", playlist }),
     /** @param {CatalogPlaylist} playlist @param {{partial: boolean, points: number, durationSec: number | null}} finished */

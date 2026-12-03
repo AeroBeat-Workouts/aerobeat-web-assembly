@@ -251,9 +251,11 @@ test("pending playlist overlays cannot render after destruction or a newer same-
 test("actual integration menu start retires overlays and rebinds host before new-menu mounts", async () => {
   const source = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
   const start = source.slice(source.indexOf("start: async (theme, canvas) => {") + "start: ".length, source.indexOf("\n  }\n});", source.indexOf("start: async")) + 4);
-  const next = menuFixture(), calls = [];
+  const next = menuFixture(), calls = [], observers = [];
+  const prepareNextSong = () => {};
+  next.app.on = (event, callback) => observers.push([event, callback]);
   const context = {
-    pc: {}, content: {}, onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
+    pc: {}, content: {}, onPlay() {}, onItem() {}, prepareNextSong, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
     createMenu: async () => next,
     mountVrButton() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
@@ -263,4 +265,5 @@ test("actual integration menu start retires overlays and rebinds host before new
   const boot = vm.runInNewContext(`(${start})`, context);
   assert.equal(await boot({}, {}), next);
   assert.deepEqual(calls, ["retire", "rebind", "mount"]);
+  assert.deepEqual(observers, [["update", prepareNextSong]]);
 });
