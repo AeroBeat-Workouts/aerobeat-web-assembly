@@ -139,7 +139,7 @@ function tpose({ kit, nav, state: st, params }) {
 // ---------------------------------------------------------------------------------------------
 // 2. Home
 // ---------------------------------------------------------------------------------------------
-function home({ kit, nav, state: st }) {
+function home({ kit, nav, menu, state: st }) {
   const d = PLAYLISTS.daily, paid = isPaid();
   const parts = [];
   // The original daily hero and three playlist cards remain. Only the For You heading
@@ -154,14 +154,18 @@ function home({ kit, nav, state: st }) {
   // Restore the original three cards, without the separate For You header control.
   [['recommended', 950], ['popular', 1190], ['newToYou', 1430]].forEach(([id, x]) => {
     const p = PLAYLISTS[id];
-    parts.push(kit.add({ kind: 'bubble', x, y: 340, w: 210, name: 'foryou-' + id, locked: !paid,
+    const card = kit.add({ kind: 'bubble', x, y: 340, w: 210, name: 'foryou-' + id, locked: !paid,
       onSelect: () => nav.go('playlist', { id }), draw: (g, W) => {
         const r = W / 2;
         coverDisc(g, cover(p.cover), r, 46, 28);
         const lines = wrapLines(g, p.name, W * 0.66, { size: 20, weight: 700 }).slice(0, 2);
         lines.forEach((l, i) => T(g, l, r, 102 + i * 22, { size: 20, align: 'center', max: W * 0.68 }));
         T(g, p.kind, r, 104 + lines.length * 22, { size: 14, weight: 400, align: 'center', color: SOFT, max: W * 0.56 });
-      } }));
+      } });
+    // The sphere's projected 3D box extends beyond its visible disc off-axis.
+    // Use the existing hands inset, not a second hit controller or a visual-layout change.
+    menu.hands.targets.find((t) => t.name === card.id).inset = 32;
+    parts.push(card);
   });
   // Library = My Music (screens-music.js): Premium gets it all; a signed-in free athlete gets it for
   // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).

@@ -153,6 +153,7 @@ async function checkHome(signedIn) {
       return it ? rects[it.id] ?? null : null;
     });
   });
+  console.log('Home projected target rectangles', JSON.stringify(homeRects));
   ok(homeRects.every((r) => r && [r.left, r.right, r.top, r.bottom].every(Number.isFinite))
     && homeRects.every((a, i) => homeRects.slice(i + 1).every((b) => a && b
       && (a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top))),
