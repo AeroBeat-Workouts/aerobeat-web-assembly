@@ -1,3 +1,4 @@
+// @ts-check
 // Round 5 primary screens. Geometry/text: approved design 810b438 (CCDNW_zl).
 // Presentational only: all data, entitlement and effective options come from the host.
 // Images are decoded CanvasImageSource values supplied by the host, never URLs fetched here.

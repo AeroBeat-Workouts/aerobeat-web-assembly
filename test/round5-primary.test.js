@@ -1,3 +1,4 @@
+// @ts-check
 // Source-only renderer/real-kit contract tests. No GPU, native browser input,
 // real account, actual-build or mockup-fidelity acceptance is claimed.
 import test from 'node:test';
@@ -5,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createKit } from '../src/menu/kit/index.js';
 import { renderHome, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
+import { renderIssueChooser } from '../src/integration/round5-issue.js';
 
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -207,4 +209,19 @@ test('setup only requests the chosen real input or account action, never auto-ad
   assert.equal(part(signed, 'setup-switch').w, 320);
   assert.ok(f.labels.some((l) => l.text === 'Welcome Back, ActualAthlete'));
   f.select(part(signed, 'setup-switch')); assert.equal(calls.at(-1), 'switchAccount');
+});
+
+test('Issue chooser registers four native choices and Back without submitting or changing worlds', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = setup(t), calls = [];
+  const s = renderIssueChooser(f.kit, { choose: (id) => calls.push(id), back: () => calls.push('back') });
+  s.reveal(); f.tick();
+  f.select(part(s, 'issue-offensive')); assert.deepEqual(calls, []);
+  t.mock.timers.tick(500); f.tick();
+  assert.equal(s.parts.length, 6);
+  for (const id of ['offensive', 'broken', 'copyright', 'other']) f.select(part(s, 'issue-' + id));
+  f.select(part(s, 'issue-back'));
+  assert.deepEqual(calls, ['offensive', 'broken', 'copyright', 'other', 'back']);
+  s.remove(); s.remove(); f.tick();
+  for (const it of s.parts) assert.equal(it.alive, false);
 });
