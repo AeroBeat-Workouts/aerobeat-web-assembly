@@ -91,26 +91,63 @@ test("scheduler dispatch is background priority and abortable; fallback yields t
   await pending;
 });
 
-test("actual host update starts preparation only during play, not calibration, countdown, pause or Test", () => {
+// Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
+// Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
+function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = "play", single = false } = {}) {
   const app = readFileSync(new URL("../src/integration/app.js", import.meta.url), "utf8");
-  const source = app.slice(app.indexOf("function prepareNextSong()"), app.indexOf("\n/**\n * Plays the run's current song"));
-  const current = { packageId: "song1", calibration: "same", audio: "same", rating: 1 }, map = { id: "next" };
-  const run = { position: 0, autoAdvance: true, queue: [{ id: "current" }, map, { id: "not-next" }], playlist: {} }, calls = [];
-  const state = { mode: "game", run };
-  const snapshot = { session: { state: "calibrating", purpose: "play" } };
-  const update = vm.runInNewContext(`(${source})`, { state, game: { graph: { gameplay: { getSnapshot: () => snapshot } } },
-    apiContent: { isApiSong: () => true }, content: {}, nextSong: { start: (...args) => calls.push(args) } });
-  for (const phase of ["calibrating", "countdown", "paused_manual", "completed"]) { snapshot.session.state = phase; update(); }
-  assert.equal(calls.length, 0);
-  snapshot.session.state = "playing";
-  run.autoAdvance = false; update();
-  assert.equal(calls.length, 0, "Test does not advance and must not prepare the playlist");
-  run.autoAdvance = true;
-  update(); assert.equal(calls.length, 0, "old run's playing state cannot preload a newly preparing run");
-  run.hostedStarted = true;
-  update(); update();
-  assert.deepEqual(calls, [[run, map, "playlist"]]);
-  assert.deepEqual(current, { packageId: "song1", calibration: "same", audio: "same", rating: 1 });
+  const source = app.slice(app.indexOf("async function startRun("), app.indexOf("async function playDownloaded("));
+  const maps = [{ id: "current", songName: "Current" }, { id: "next", songName: "Next" }, { id: "not-next", songName: "Later" }];
+  const playlist = { maps }, state = { mode: "menu", run: null }, calls = [];
+  const snapshot = { session: { state: "playing", purpose } }, startingHost = deferred(), entered = deferred();
+  let clears = 0;
+  const host = async () => { entered.resolve(); await startingHost.promise; };
+  const game = { hostedAdvance, graph: { gameplay: { getSnapshot: () => snapshot } }, playInHosted: host, playInHostedVr: host };
+  const api = vm.runInNewContext(`let starting = false; ${source}; ({startRun, update: prepareNextSong});`, {
+    state, game, Date, content: { playlistOfTheDay: playlist, sources: { playlistOfTheDay: "api-daily" } },
+    menu: { xr: { active }, app: {}, context: { camera: {} }, rig: {}, setHidden() {} },
+    applyPlaylistTheme: async () => {}, stopMenuCamera() {}, showHosted() {}, say() {}, backToMenu() { throw new Error("unexpected start failure"); },
+    apiContent: { isApiSong: () => true, playlistStarted() {} },
+    nextSong: { clear() { clears++; }, take: async () => ({ collectionId: "current", packageId: "current" }), start: (...args) => calls.push(args) }
+  });
+  const started = single ? api.startRun(purpose, playlist, maps[0], xr) : api.startRun(purpose, playlist, maps[0], xr, maps);
+  return { ...api, state, snapshot, calls, maps, started, startingHost, entered, clears: () => clears };
+}
+
+test("actual produced playlist run reaches playing update and prepares exactly next once", async () => {
+  for (const xr of [false, true]) {
+    const f = producedHostRun({ xr });
+    await f.entered.promise;
+    const run = f.state.run;
+    f.update();
+    assert.equal(f.calls.length, 0, "old playing session cannot warm a run before hosted start completes");
+    f.startingHost.resolve(); await f.started;
+    assert.equal(run.hostedStarted, true, "actual hosted-start method supplies this state");
+    for (const phase of ["calibrating", "countdown", "paused_manual", "completed"]) { f.snapshot.session.state = phase; f.update(); }
+    assert.equal(f.calls.length, 0);
+    f.snapshot.session.state = "playing";
+    f.update(); f.update();
+    assert.deepEqual(f.calls, [[run, f.maps[1], "daily"]], "real-produced run must reach nextSong.start, once only");
+    assert.equal(f.clears(), 1, "actual producer clears old preparation before assigning the new run");
+    f.state.mode = "menu"; f.update();
+    f.state.run = null; f.state.mode = "game"; f.update();
+    assert.equal(f.calls.length, 1, "retired run cannot trigger more preparation");
+  }
+});
+
+test("produced runs use real flat/XR advance eligibility, excluding Test and single song", async () => {
+  for (const [options, expected] of [
+    [{ hostedAdvance: false, active: false }, 1],
+    [{ xr: true, hostedAdvance: false, active: true }, 0],
+    [{ xr: true, hostedAdvance: true, active: false }, 0],
+    [{ xr: true, hostedAdvance: true, active: true }, 1],
+    [{ purpose: "visual_test" }, 0],
+    [{ single: true }, 0]
+  ]) {
+    const f = producedHostRun(options);
+    f.startingHost.resolve(); await f.started;
+    f.update(); f.update();
+    assert.equal(f.calls.length, expected, JSON.stringify(options));
+  }
 });
 
 test("library consume happens only on advance and late refresh cannot return a stale selection", async () => {

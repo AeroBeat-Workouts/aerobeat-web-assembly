@@ -261,7 +261,10 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
  */
 function prepareNextSong() {
   const run = state.run;
-  if (state.mode !== "game" || !run?.autoAdvance || !run.hostedStarted || run.prefetchPosition === run.position) return;
+  if (state.mode !== "game" || run?.purpose !== "play" || !run.hostedStarted || run.prefetchPosition === run.position) return;
+  // Match songEnded: flat advances, VR requires the reusable host and its live session.
+  const canAdvance = !run.xr || (game.hostedAdvance === true && Boolean(menu?.xr?.active));
+  if (!canAdvance) return;
   const next = run.queue[run.position + 1];
   if (!next || !apiContent.isApiSong(next) || game.graph?.gameplay.getSnapshot().session.state !== "playing") return;
   run.prefetchPosition = run.position;
