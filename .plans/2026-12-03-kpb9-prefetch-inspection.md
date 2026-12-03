@@ -1,44 +1,68 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Ready QA: exact gate-fixed candidate staged, awaiting NEW grant
+## Dec3 04:40 grant: visual checks pass; native acceptance NOT achieved
 
-Picked ONLY parent-approved8451f868381349ec55e48387a5cfac392d59dd50 (parentec1,
-source tree4563afcf…) asffae975 atop combined84076/content8401/vendor86. No SDK/vendor
-changes. Own Vite build `dist-kpb9-api-cache-gatefix-after` exited0; actual compiled
-metadata is assemblyffae975+/content8401eca/vendor86f9883, entryintegration-DZMPyOZD.js.
-The phantom autoAdvance guard is absent in that actual compiled entry. This is our
-rebuilt vendor86 artifact, NOT143's vendor4c local bundle relabeled. Temporary vendor
-file alias restored. Own affected real-producer regression13/13 PASS, exit0; parent's
-named244Node/static/Vite PASS is separate source-owner evidence, not repeated here.
+The exact immutable `dist-kpb9-api-cache-gatefix-after` was exercised, not relabeled:
+assemblyffae975+ (ONLY approved8451f86 atop84076), content8401eca, vendor86f9883,
+entryintegration-DZMPyOZD.js. Own Vite exit0 and affected producer13/13 exit0 were
+already complete. No SDK/vendor/product edits or source-suite reruns in this grant.
 
-NO ACTIVE GRANT.629 staged the exact new build and real Spark setup check exited0,
-NO browser launched/Spark5173+19801 absent.627build/628producer13/629stage jobs all
-collected. Ready for ONE parent ready-QA milestone to book20–25min. Bootstrap below
-is unchanged, already staged and reviewed. New BUILD=dist-kpb9-api-cache-gatefix-after,
-Native OUT=.tmp/gatefix-native-after; later normal OUT=.tmp/gatefix-normal90-after.
-Do not launch without new explicit START/STOP. Native AFTER FIRST: actualAPI155→849a,
-natural233.7359375s, full warm during N/unchanged foreground/final rating activation,
-strict whole-live250ms/end→actual valid frame; no override/screenshots/clock barrier.
-Then normal AFTER only: sameAPI1d436→849a90/190, zero masks/5% vs BOTH valid620
-screens/clocks. Do NOT repeat BEFORE. Reuse native control1709.7ms/39.1177s. If native
-fails, capture the actual hotspot without expanding proof scope.
+Center granted Spark-c04:40–05:05ET, CPU4–7/8GiB/ONE software browser/noGPU,
+read-only runtime/owned scratch; absolute owner STOP05:03:30, cleanup05:04.
+Parent launched the ONE native owner3695305 at04:40:11. This worker monitored that
+actual case and did NOT launch another native browser. All runtime stayed on Spark;
+no local tunnel/CDP controller and no healthy cancellation or restarted measurement.
 
-Previous pre-fix618 was a completed controlled FAIL:908.6ms/51.2617s, warm[] because
-the consumer gate never ran. Those are HISTORICAL pre-fix results, not new845 acceptance.
-The gate source analysis is settled. New candidate has not yet run natively or visually.
+Native finished04:47:31, actual driverexit1. CorrectAPI155→849a, natural233.7359375s,
+final counted rating2→-0.135795215. N1 NEVER started: completed/parked, index1,
+worldreuses0. Warm/family/API rows were absent, so warmstart/end, foreground identity,
+and final-rated cached activation are NOT verified; their cause is not established.
+No valid next native render exists: end→valid and complete boundary are unavailable.
+CLI123.3ms measures only end→timeout, NOT a250ms pass. The observed live XR subset
+already FAILS250:281.7ms at86729.6, matching longtask86445.5/281ms. Do not describe
+that subset as the maximum of a completed whole-live-through-valid-next window.
 
-All owned runtime resources were independently absent03:53:43, before hardcleanup54.
-Fresh matched90/190 normal BEFORE screenshots were captured successfully. Candidate
-normal AFTER was not run. No partial, self-comparison or source-only pass is acceptance.
-Bead `aerobeat-web-assembly-kpb9` stays parent-owned OPEN.
+Actual CPU trace attribution:238.9/281ms is unattributed `(program)` (613/766 samples).
+Hottest named JS is syncXrHud4.379ms through setXrHud/runXrFrame/IWER, with smaller
+HUD texture uploads. This does NOT establish HUD, vendor or cache as dominant cause.
+No captured trace exception establishes why N1 failed. A separate post-journey runner
+ENOENT loaded the missing golden manifest at runner397 after profile/trace saving.
+The existing manifest was copied unchanged before normal; no runner logic was edited.
+That omission is NOT a demonstrated cause of N1 absence.
 
-Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b has0/5 verified required rows:
+After exact native3695305/3695317/3695379 and5173/19801 absence was verified04:49:39,
+ONE sequential normal AFTER ran under the same grant/STOP. It finished04:54:14,
+actual driverexit1 (9/10: visual-case nativegap2069.2ms failed; not performance proof).
+CorrectAPI1d436→849a, same app/world/session/calibration PASS, builds1/reuses1.
+BOTH valid620 BEFORE images were reused, never rerun or overwritten. Actual golden
+comparison passes5% with zero masks: song1=3.14%, song2=3.72%. Original awaited
+identity seams released90.0462/190.0216, ready16.6908/153.4753; actual image scene
+clocks91.5977→92.2863 and190.4039→191.0964, songMs0. No synthetic clock/rendering.
+
+Cleanup verified04:56:21: latest normal3734895(owner)/3734907(browser)/3734966(driver)
+ABSENT and5173/19801 ABSENT; native handles had already closed before normal.
+No live Spark/browser/controller/tunnel or managed jobs remain. Jobs631–635 collected.
+Readonly local trace helper70 finished. Passive owned Spark artifacts are intentionally
+retained; native profile/trace/logs and normal screenshots/clocks/profile/logs are local
+under `.tmp/gatefix-native-after` and `.tmp/gatefix-normal90-after`. Normal raw trace
+remains in the corresponding Spark OUT. No slot extension, expired restart or backfill.
+Parent owns independent verified return before05:05; do not claim it on their behalf.
+
+Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev137936, reports2/5 verified
+(40% local-built; no installed/public acceptance). All five required keys remain:
 `kpb9-normal-song1`, `kpb9-normal-song2`, `kpb9-native-xr-250ms`,
 `kpb9-whole-live-native-xr-250ms`, `kpb9-next-family-ready-during-current-song`.
-All original5%/zero-mask and strict250ms criteria remain required; no installed/public
-acceptance. The tracker owns current row results; this plan owns the execution record.
+The tracker owns current results, not a duplicate plan matrix. Whole-live is FAIL;
+boundary/family are INVALID for missing required evidence, not a hidden pass.
+Bead `aerobeat-web-assembly-kpb9` remains parent-owned OPEN. Actual results, hotspot
+limits and latest cleanup handles were reported before05:02; no further QA authorized.
+Historical618/84076 results below remain historical, never relabeled as845 evidence.
 
-## Next-run bootstrap — approved offline preparation
+## Historical bootstrap — no fresh launch authority
+
+The execution result above supersedes the following pre-grant readiness notes. Retain
+the command for recovery only; another run needs a fresh explicit grant and parent task.
+Do not use this finished slot for a retry or backfill.
 
 Coordinator43415 found no DSH restart/idle-unload near03:38; ordinary worker/job
 lifecycle is likely, not a confirmed host reload. The NEXT long check must keep its
