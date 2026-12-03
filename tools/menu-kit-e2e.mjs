@@ -187,6 +187,9 @@ async function modules(dir, prefix) {
 await modules(join(assembly, 'src/menu'), base + 'lib/menu/');
 await modules(join(contracts, 'src'), base + 'lib/contracts/');
 await modules(join(themeRoot, 'src'), base + 'theme/src/');
+// The pinned renderer always depends on Aqua, never provider-selected Aero exports.
+const aquaReferenceBase = base + '__menu-kit-aqua/';
+if (xrMode) await modules(join(aqua,'src'), aquaReferenceBase);
 // webcam.js imports three actual assembly siblings. Keep all other vendor/engine/assets on HTTPS.
 for (const name of ['production-cv-service.js', 'production-cv-profile.js', 'phone-cv-marker-window.js']) {
   const file = join(assembly, 'src', name); routes.set(base + 'lib/' + name, { file, body: await readFile(file, 'utf8') });
@@ -195,7 +198,7 @@ const refBytes = await readFile(reference);
 const refBlob = createHash('sha1').update(`blob ${refBytes.length}\0`).update(refBytes).digest('hex');
 if (refBlob !== PIN) throw Error(`Reference worktree is not approved810b438: blob ${refBlob}, expected ${PIN}`);
 const refPath = base + '__menu-kit-reference.js';
-routes.set(refPath, { file: reference, body: refBytes.toString().replaceAll('@aerobeat/theme-aqua/', new URL('theme/src/', url).href) });
+routes.set(refPath, { file: reference, body: refBytes.toString().replaceAll('@aerobeat/theme-aqua/', new URL(xrMode ? aquaReferenceBase : 'theme/src/', url).href) });
 for (const path of ['lib/menu/index.js', 'lib/menu/kit/index.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', provider === 'aero' ? 'theme/src/kit-parts.js' : 'theme/src/parts.js']) {
   if (!routes.has(base + path)) throw Error(`Missing required candidate module ${path}`);
 }
@@ -216,7 +219,7 @@ if (xrMode) {
     try { iwerCode=await readFile(path,'utf8'); iwerFile=path; break; } catch(error) { if (specified) throw error; }
   }
   if (!iwerCode) throw Error('IWER unavailable: --iwer /actual/installed/iwer/build/iwer.min.js required; no emulator is installed automatically');
-  report.iwer={ file:iwerFile,sha256:sha(iwerCode), device:'metaQuest3', mirror:'actual XR eye viewport(s),1280x800 screenshot' };
+  report.iwer={ file:iwerFile,sha256:sha(iwerCode), device:'metaQuest3', mirror:'canonical1280x800 CSS/DPR1 screenshot, raw orientation retained', native_observation:'Requested genuine2560x1600 XR framebuffer after layer entry; strict size/readback checks, synchronous postrender RGBA, unchanged orientation thresholds; no upscaling/fallback', reference:'Pinned810 renderer terminal in SAME actual session after candidate disposal checks; isolated genuine Aqua dependencies' };
 }
 if (argv.includes('--preflight')) {
   console.log(`PREFLIGHT OK: ${routes.size} candidate routes, approved reference blob ${refBlob}; Playwright loaded. NO browser launched.`);
@@ -246,7 +249,7 @@ async function boot(mode) {
     if (u.origin !== url.origin) return route.continue();
     const source = routes.get(u.pathname);
     if (source) { used.set(u.pathname, (used.get(u.pathname) ?? 0) + 1); return route.fulfill({ status: 200, contentType: 'text/javascript', body: source.body }); }
-    if ((u.pathname.startsWith(base + 'lib/menu/') || u.pathname.startsWith(base + 'lib/contracts/') || u.pathname.startsWith(base + 'theme/src/')) && u.pathname.endsWith('.js')) {
+    if ((u.pathname.startsWith(base + 'lib/menu/') || u.pathname.startsWith(base + 'lib/contracts/') || u.pathname.startsWith(base + 'theme/src/') || u.pathname.startsWith(aquaReferenceBase)) && u.pathname.endsWith('.js')) {
       routeErrors.push(`Unmapped candidate module ${u.pathname}`); return route.abort('failed');
     }
     return route.continue();
@@ -258,7 +261,10 @@ async function boot(mode) {
     await p.waitForFunction(()=>window.__menu.xr.available,null,{timeout:15000});
     await p.locator('button.aerobeat-vr-button').click();
     await p.waitForFunction(()=>window.__menu.xr.active&&window.__menu.app.xr.views.list.some(v=>v.viewport.z>0),null,{timeout:20000});
-    await p.evaluate(()=>{ const p=-6*Math.PI/360; window.__xrDevice.quaternion.set(Math.sin(p),0,0,Math.cos(p)); });
+    await p.evaluate(()=>{ const p=-6*Math.PI/360; window.__xrDevice.quaternion.set(Math.sin(p),0,0,Math.cos(p));
+      window.__kitParkControllers=()=>{const d=window.__xrDevice,h=d.position;for(const [side,sign] of [['left',-1],['right',1]]){const c=d.controllers[side];c.updateButtonValue('trigger',0);c.position.set(h.x+sign*.18,h.y-.35,h.z-.25);c.quaternion.set(0,1,0,0);}};
+      window.__kitParkControllers();
+    });
     await p.waitForTimeout(600);
     check(await p.evaluate(()=>window.__menu.xr.active),'real IWER session entered (not a CSS resize)');
   }
@@ -267,7 +273,7 @@ async function boot(mode) {
     await document.fonts.ready;
     const menu = window.__menu, pc = menu.context.pc;
     const xrView = () => menu.app.xr.views.list.filter(v=>v.viewport.z>0&&v.viewport.w>0).sort((a,b)=>b.viewport.z-a.viewport.z)[0];
-    const projectWorld = point => {
+    const projectWorld = (point, framebuffer = false) => {
       if (!menu.xr.active) return menu.context.camera.camera.worldToScreen(point);
       // Use the actual rendered XR eye's world-offset view/projection and actual
       // framebuffer viewport. Design-space hands rectangles are NOT mirror pixels.
@@ -277,7 +283,8 @@ async function boot(mode) {
       const x=point.x,y=point.y,z=point.z,m=matrix, cw=m[3]*x+m[7]*y+m[11]*z+m[15];
       if (!(cw>0)) throw Error('Kit content is behind actual XR eye');
       const nx=(m[0]*x+m[4]*y+m[8]*z+m[12])/cw, ny=(m[1]*x+m[5]*y+m[9]*z+m[13])/cw;
-      return new pc.Vec3(rect.left+(vp.x+(nx+1)*vp.z/2)*rect.width/canvas.width,rect.top+(canvas.height-vp.y-(ny+1)*vp.w/2)*rect.height/canvas.height,cw);
+      const fx=vp.x+(nx+1)*vp.z/2, fy=canvas.height-vp.y-(ny+1)*vp.w/2;
+      return framebuffer ? new pc.Vec3(fx,fy,cw) : new pc.Vec3(rect.left+fx*rect.width/canvas.width,rect.top+fy*rect.height/canvas.height,cw);
     };
     // Existing approved mockup uses these actual stock handles too. Never setHidden(true).
     const stock = () => {
@@ -287,7 +294,32 @@ async function boot(mode) {
     };
     menu.app.on('update', stock); stock();
     if (mode === 'neutral') delete menu.theme.parts; // optional supplier absence on the genuine descriptor
-    const mod = await import(mode === 'reference' ? refPath : new URL('./lib/menu/index.js', location.href).href);
+    let referenceAssets = null;
+    if (menu.xr.active && mode === 'aero') {
+      // Genuine Aqua dependencies for the pinned renderer; do not replace Aero's
+      // uPano/uBlur/world/shader. Load before BOTH candidate/reference captures.
+      const assets = new URL('../aqua-360/theme/',location.href);
+      const palette = await import(new URL('__menu-kit-aqua/palette.js',location.href).href);
+      const fonts = ['aqua-sans-regular.otf','aqua-sans-bold.otf'];
+      for (const [i,file] of fonts.entries()) {
+        const response = await fetch(new URL('fonts/'+file,assets));
+        if (!response.ok) throw Error('Approved Aqua font unavailable: '+response.url);
+        const face = new FontFace(palette.FONT,await response.arrayBuffer(),{weight:i?'700':'400'});
+        await face.load(); document.fonts.add(face);
+      }
+      const skyURL = new URL('assets/sky-kloofendal48-upper.jpg',assets).href;
+      const image = await menu.context.loadImage(skyURL);
+      if (!image) throw Error('Approved Aqua sky asset unavailable: '+skyURL);
+      const low = document.createElement('canvas'); low.width=512; low.height=128;
+      low.getContext('2d').drawImage(image,0,0,512,128);
+      const sky = menu.app.root.findByName('sky')?.render?.meshInstances[0]?.material;
+      if (!sky) throw Error('Actual Aero sky material unavailable for approved reference dependencies');
+      sky.setParameter('uSky',menu.context.texture(image,{repeat:true,mips:false}));
+      sky.setParameter('uSkyLo',menu.context.texture(low,{repeat:true,mips:false}));
+      referenceAssets = { fonts:fonts.map(f=>new URL('fonts/'+f,assets).href), sky:skyURL,
+        note:'Real Aqua dependencies added as unused Aero sky parameters; active Aero shader/world unchanged. Aqua Sans/glass/reflection versus Selawik/frost/soap are intentional deltas, NOT Aqua appearance parity.' };
+    }
+    if (menu.xr.active) menu.app.graphicsDevice.setResolution(2560,1600);
     const updateCount = () => {
       const callbacks = menu.app._callbacks;
       const list = callbacks?.get?.('update');
@@ -306,6 +338,10 @@ async function boot(mode) {
     };
     window.clearTimeout = id => { lifecycle.pending.delete(id); return clear(id); };
     const baseline = { targets: menu.hands.targets.length, updates: updateCount(), destroyListeners: lifecycle.destroyListeners };
+    // Rebind observations to the current kit without reinstalling runtime wrappers.
+    // Historical reference is terminal; candidate lifecycle assertions run first.
+    const mount = async mode => {
+    const mod = await import(mode === 'reference' ? refPath : new URL('./lib/menu/index.js', location.href).href);
     const kit = mod.createKit(menu, pc);
 
     const calls = [];
@@ -340,7 +376,8 @@ async function boot(mode) {
             const s = projectWorld(matrix.transformPoint(new pc.Vec3(x,y,0))); return [s.x,s.y,menu.xr.active?s.z:1];
           });
           const palette = kit.tokens?.palette ?? mod.C;
-          return { name: it.key, quad, decorative: it.kind === 'bubble' && !it.label && !it.icon && !it.draw,
+          const framebufferQuad = menu.xr.active ? [[-0.5,0.5],[0.5,0.5],[-0.5,-0.5],[0.5,-0.5]].map(([x,y]) => { const s=projectWorld(matrix.transformPoint(new pc.Vec3(x,y,0)),true); return [s.x,s.y,s.z]; }) : undefined;
+          return { name: it.key, quad, framebufferQuad, decorative: it.kind === 'bubble' && !it.label && !it.icon && !it.draw,
             round: ['bubble','ring'].includes(it.kind), label: Boolean(it.label || it.icon), cloud: palette.cloud, ink: palette.ink };
         })(),
         plateScale: (() => { const v = it.inner.findByName('plate')?.getLocalScale(); return v && [v.x, v.y, v.z]; })(),
@@ -351,19 +388,82 @@ async function boot(mode) {
             vertex: s.failed ? s.definition.vshader : undefined, fragment: s.failed ? s.definition.fshader : undefined }))),
           bounds: r.meshInstances.map(mi => { const a = mi.mesh.aabb; return { center: [a.center.x, a.center.y, a.center.z], halfExtents: [a.halfExtents.x, a.halfExtents.y, a.halfExtents.z] }; }) })),
         enabled: it.root.enabled, shown: it.show, alive: it.alive })),
-      textBounds: kit.textBounds(), overflow: kit.diagnostics?.overflow ?? window.__mlOverflow ?? [],
+      textBounds: menu.xr.active ? kit.textBounds().map(({projected,...r})=>({...r,projection_note:'Actual local text bounds; historical flat-camera projection deliberately omitted in XR. Real-eye content quads reported separately.'})) : kit.textBounds(), overflow: kit.diagnostics?.overflow ?? window.__mlOverflow ?? [],
       targets: menu.hands.targets.map(t => ({ name: t.name, disabled: !!t.disabled, inset: t.inset ?? 0 })),
       updates: updateCount(), destroyListeners: lifecycle.destroyListeners, pendingTimers: lifecycle.pending.size,
     });
-    window.__kitQA = { menu, pc, mod, kit, parts, calls, lifecycle, baseline, updateCount, facts };
+    window.__kitQA = { menu, pc, mod, kit, parts, calls, lifecycle, baseline, updateCount, facts, mount, referenceAssets };
+    };
+    await mount(mode);
   }, { mode, refPath, descriptors:DESCRIPTORS });
   await p.mouse.move(20, 20);
   await p.waitForFunction(() => window.__kitQA.parts.every(it => it.show === 1 && it.root.enabled), null, { timeout: 20000 });
   await p.waitForTimeout(350);
   return { p, context, errors, warnings, used, routeErrors, mode };
 }
+// Executed in the page: read the REAL XR framebuffer at postrender, before
+// frameEnd/discard. No screenshot resize, offscreen replacement scene or fallback.
+function readNativeFrame() {
+  return new Promise((resolve,reject) => {
+    const q=window.__kitQA, app=q.menu.app, gd=app.graphicsDevice;
+    let timer;
+    const read = () => {
+      app.off('postrender',read); clearTimeout(timer);
+      const gl=gd.gl, layer=app.xr.session?.renderState?.baseLayer;
+      const diagnostics={ expected:[2560,1600], canvas:[gd.canvas.width,gd.canvas.height],
+        drawingBuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
+        layer:layer?[layer.framebufferWidth,layer.framebufferHeight]:null,
+        css:[gd.canvas.getBoundingClientRect().width,gd.canvas.getBoundingClientRect().height] };
+      try {
+        if (!q.menu.xr.active || !layer || ![diagnostics.canvas,diagnostics.drawingBuffer,diagnostics.layer].every(d=>d[0]===2560&&d[1]===1600) || diagnostics.css[0]!==1280 || diagnostics.css[1]!==800)
+          throw Error('Backing/GL/XR layer size did not persist, or canonical CSS mirror changed');
+        const facts=q.facts(), vp=facts.xr.viewport;
+        diagnostics.eye={name:facts.xr.eye,viewport:vp,matrix:facts.xr.matrix};
+        if (vp[0]!==0||vp[1]!==0||vp[2]!==2560||vp[3]!==1600) throw Error('Expected actual full-frame IWER eye viewport unavailable');
+        const target=gl.READ_FRAMEBUFFER??gl.FRAMEBUFFER;
+        const binding=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING??gl.FRAMEBUFFER_BINDING);
+        const raw=new Uint8Array(2560*1600*4);
+        try {
+          const before=gl.getError(); if (before!==gl.NO_ERROR) throw Error('Pre-read GL error '+before);
+          gl.bindFramebuffer(target,layer.framebuffer);
+          if (gl.checkFramebufferStatus(target)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Actual XR read framebuffer incomplete');
+          gd.readPixels(0,0,2560,1600,raw);
+          const error=gl.getError(); if (error!==gl.NO_ERROR) throw Error('Actual XR RGBA readPixels GL error '+error);
+        } finally { gl.bindFramebuffer(target,binding); }
+        // Normalize GL bottom-left once. Classifier/projection use top-left pixels.
+        const pixels=new Uint8ClampedArray(raw.length), stride=2560*4;
+        for(let y=0;y<1600;y++) pixels.set(raw.subarray((1599-y)*stride,(1600-y)*stride),y*stride);
+        const labels=facts.parts.filter(p=>p.contentRegion?.label).map(p=>{
+          const region=p.contentRegion, c=q.parts.find(it=>it.key===p.name).canvas;
+          if (!region.framebufferQuad) throw Error('Missing real framebuffer quad for '+p.name);
+          return {...region,quad:region.framebufferQuad,source:{width:c.width,height:c.height,pixels:c.getContext('2d').getImageData(0,0,c.width,c.height).data}};
+        });
+        const canvas=new OffscreenCanvas(2560,1600);
+        canvas.getContext('2d').putImageData(new ImageData(pixels,2560,1600),0,0);
+        canvas.convertToBlob({type:'image/png'}).then(blob=>new Promise((done,fail)=>{
+          const reader=new FileReader();reader.onload=()=>done(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(blob);
+        })).then(png=>resolve({width:2560,height:1600,pixels,labels,png,diagnostics,facts}),reject);
+      } catch (error) { reject(Error('Native XR framebuffer qualification failed: '+error.message+'; '+JSON.stringify(diagnostics))); }
+    };
+    app.on('postrender',read);
+    timer=setTimeout(()=>{app.off('postrender',read);reject(Error('Native XR postrender readback timed out; no fallback'));},15000);
+  });
+}
 async function capture(run) {
   const { p, mode } = run;
+  let nativeObservation;
+  if (xrMode) {
+    const handle=await p.evaluateHandle(readNativeFrame);
+    try {
+      const orientation=await p.evaluate(labelOrientation,handle);
+      const meta=await p.evaluate(({width,height,png,diagnostics,facts})=>({width,height,png,diagnostics,quads:facts.parts.filter(p=>p.contentRegion&&!p.contentRegion.decorative).map(p=>({name:p.name,quad:p.contentRegion.framebufferQuad}))}),handle);
+      const artifact=join(out,`${mode}-native-framebuffer.png`);
+      await writeFile(artifact,Buffer.from(meta.png,'base64'));
+      nativeObservation={input_artifact:artifact,width:meta.width,height:meta.height,origin:'GL bottom-left normalized once to top-left',event:'synchronous actual app.postrender XR framebuffer readPixels',
+        diagnostics:meta.diagnostics,content_quads:meta.quads,label_orientation:orientation,pass:orientation.length===5&&orientation.every(r=>r.pass)};
+      check(nativeObservation.pass,`${mode}: five labels upright in genuinely rendered2560x1600 XR framebuffer (unchanged thresholds)`,nativeObservation);
+    } finally { await handle.dispose(); }
+  }
   const facts = await p.evaluate(() => window.__kitQA.facts());
   const screenshot = join(out, `${mode}.png`);
   const bytes = await p.screenshot({ path: screenshot });
@@ -414,11 +514,13 @@ async function capture(run) {
     const path = join(out, `${mode}-source-${source.name}.png`);
     await writeFile(path, Buffer.from(source.png,'base64')); sourceArtifacts.push({ name:source.name, path });
   }
-  check(orientation.length === 5 && orientation.every(row => row.pass), `${mode}: five labels upright versus actual caller canvas`, orientation);
+  if (!xrMode) check(orientation.length === 5 && orientation.every(row => row.pass), `${mode}: five labels upright versus actual caller canvas`, orientation);
+  else console.log(`${mode}: raw canonical1280 orientation ${orientation.filter(r=>r.pass).length}/5; required qualification uses separate REAL native framebuffer, not a relabel of canonical pixels`);
   check(regions.every(Boolean) && visibility.length === 7 && visibility.every(row => row.pass), `${mode}: seven content-bearing parts visibly rendered in PNG`, visibility.length ? visibility : { missingProjectedRegions: facts.parts.filter(p => !p.contentRegion).map(p => p.name) });
   const entry = { state: `${mode}-kit-primitives${xrMode?'-IWER1280x800':''}`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, background_screenshot: backgroundPath,
     facts, blank_guard: guard, visible_content: visibility, visible_content_pass: visibility.length === 7 && visibility.every(row => row.pass),
     label_orientation: orientation, label_orientation_pass: orientation.length === 5 && orientation.every(row => row.pass), source_canvas_artifacts: sourceArtifacts,
+    ...(xrMode?{native_framebuffer_observation:nativeObservation,canonical_orientation_observation:{input_artifact:screenshot,width:VIEW.width,height:VIEW.height,pass:orientation.length===5&&orientation.every(r=>r.pass),required:false,note:'Raw canonical measurement retained; qualification requires separate actual native framebuffer using unchanged thresholds.'},reference_assets:await p.evaluate(()=>window.__kitQA.referenceAssets)}:{}),
     errors: run.errors, warnings: run.warnings, renderer_warnings: run.warnings.filter(w => w.renderer), route_errors: run.routeErrors, routes_used: [...run.used.keys()] };
   report.states.push(entry); return entry;
 }
@@ -514,15 +616,19 @@ async function xrBehavior(run) {
   await p.waitForFunction(()=>window.__kitQA.calls.includes('xr-repeat'),null,{timeout:15000});
   await trigger(0);
   check(await p.evaluate(()=>window.__kitQA.calls.filter(x=>x==='xr-repeat').length===1),`${tag}: repeat kit receives genuine XR selection`);
-  await p.evaluate(()=>{const q=window.__kitQA;q.kit.dispose();q.menu.xr.end();});
-  await p.waitForFunction(()=>!window.__kitQA.menu.xr.active,null,{timeout:10000});
-  check(await p.evaluate(()=>{const q=window.__kitQA;return q.menu.hands.targets.length===q.baseline.targets&&q.updateCount()===q.baseline.updates&&q.lifecycle.pending.size===0;}),`${tag}: repeat disposal and actual session exit restore baseline`);
-  await p.evaluate(()=>window.__kitQA.menu.destroy());
-  check(await p.evaluate(()=>window.__kitQA.menu.hands.targets.length===0),`${tag}: actual menu destruction clears native targets`);
+  await p.evaluate(()=>{window.__kitQA.kit.dispose();window.__kitParkControllers();});
+  check(await p.evaluate(()=>{const q=window.__kitQA;return q.menu.xr.active&&q.menu.hands.targets.length===q.baseline.targets&&q.updateCount()===q.baseline.updates&&q.lifecycle.destroyListeners===q.baseline.destroyListeners&&q.lifecycle.pending.size===0;}),`${tag}: repeat disposal restores baseline before terminal reference (session remains active)`);
 }
-async function compare(p, ref, real) {
+async function finishXr(run) {
+  await run.p.evaluate(()=>window.__kitQA.menu.xr.end());
+  await run.p.waitForFunction(()=>!window.__kitQA.menu.xr.active,null,{timeout:10000});
+  check(true,`${run.mode} IWER: actual session exited after terminal reference`);
+  await run.p.evaluate(()=>window.__kitQA.menu.destroy());
+  check(await run.p.evaluate(()=>window.__kitQA.menu.hands.targets.length===0),`${run.mode} IWER: actual menu destruction clears native targets`);
+}
+async function compare(p, ref, real, prefix='aqua', contentRegions=[]) {
   const images = await Promise.all([ref, real].map(x => readFile(x)));
-  const r = await p.evaluate(async ([a, b]) => {
+  const r = await p.evaluate(async ([a, b, contentRegions]) => {
     const load = async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); return i; };
     const [A, B] = await Promise.all([load(a), load(b)]), w = A.width, h = A.height;
     if (B.width !== w || B.height !== h) throw Error('Capture size mismatch');
@@ -530,8 +636,11 @@ async function compare(p, ref, real) {
     ca.getContext('2d').drawImage(A, 0, 0); cb.getContext('2d').drawImage(B, 0, 0);
     const da = ca.getContext('2d').getImageData(0, 0, w, h).data, db = cb.getContext('2d').getImageData(0, 0, w, h).data;
     const g = cd.getContext('2d'), im = g.createImageData(w, h); let count = 0, left = w, top = h, right = 0, bottom = 0;
+    const measured=contentRegions.map(r=>({name:r.name,bounds:{left:Math.max(0,Math.floor(Math.min(...r.quad.map(q=>q[0])))),right:Math.min(w,Math.ceil(Math.max(...r.quad.map(q=>q[0])))),top:Math.max(0,Math.floor(Math.min(...r.quad.map(q=>q[1])))),bottom:Math.min(h,Math.ceil(Math.max(...r.quad.map(q=>q[1]))))},pixels:0,differing:0}));
     for (let i = 0; i < da.length; i += 4) {
       const delta = Math.max(...[0, 1, 2].map(k => Math.abs(da[i + k] - db[i + k])));
+      const px=(i/4)%w, py=Math.floor(i/4/w);
+      for (const r of measured) if(px>=r.bounds.left&&px<r.bounds.right&&py>=r.bounds.top&&py<r.bounds.bottom){r.pixels++;if(delta>40)r.differing++;}
       if (delta > 40) { count++; const x = (i / 4) % w, y = Math.floor(i / 4 / w); left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y); im.data[i] = 255; }
       else { const gray = 170 + (da[i] + da[i + 1] + da[i + 2]) / 9; im.data[i] = im.data[i + 1] = im.data[i + 2] = gray; }
       im.data[i + 3] = 255;
@@ -539,13 +648,13 @@ async function compare(p, ref, real) {
     g.putImageData(im, 0, 0);
     const composite = new OffscreenCanvas(w * 3, h), cg = composite.getContext('2d'); cg.drawImage(A, 0, 0); cg.drawImage(B, w, 0); cg.drawImage(cd, w * 2, 0);
     const png = async c => { const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
-    return { percent: count * 100 / (w * h), differing: count, regions: count ? [{ x: left, y: top, w: right - left + 1, h: bottom - top + 1, structural: false }] : [], diff: await png(cd), composite: await png(composite) };
-  }, images.map(b => b.toString('base64')));
-  await writeFile(join(out, 'aqua-diff.png'), Buffer.from(r.diff, 'base64'));
-  await writeFile(join(out, 'aqua-side-by-side.png'), Buffer.from(r.composite, 'base64'));
+    return { percent: count * 100 / (w * h), differing: count, regions: count ? [{ x: left, y: top, w: right - left + 1, h: bottom - top + 1, structural: false }] : [], projected_content_regions:measured.map(r=>({...r,percent:r.pixels?r.differing*100/r.pixels:null})), region_method:'Clipped union bounding rectangle of actual/reference real-eye content quads; channel40; advisory, includes corner background', diff: await png(cd), composite: await png(composite) };
+  }, [...images.map(b => b.toString('base64')),contentRegions]);
+  await writeFile(join(out, `${prefix}-diff.png`), Buffer.from(r.diff, 'base64'));
+  await writeFile(join(out, `${prefix}-side-by-side.png`), Buffer.from(r.composite, 'base64'));
   delete r.diff; delete r.composite; return r;
 }
-function parity(ref, real) {
+function parity(ref, real, xrGeometryOnly=false) {
   const rows = [], add = (selector, property, mockup, actual, tolerance = 'exact') => {
     const pass = tolerance === 'length±1px' ? Math.abs(mockup - actual) <= 1 : JSON.stringify(mockup) === JSON.stringify(actual);
     rows.push({ selector, property, mockup, real: actual, tolerance, pass });
@@ -556,7 +665,9 @@ function parity(ref, real) {
     const actual = real.facts.parts.find(p => p.name === original.name);
     for (const field of ['plateSize', 'canvasSize', 'plateScale']) for (let i = 0; i < (original[field]?.length ?? 0); i++) add(original.name, `${field}[${i}]`, original[field][i], actual?.[field]?.[i], 'length±1px');
     add(original.name, 'contentSampleRGBA', original.contentSample, actual?.contentSample);
-    add(original.name, 'meshGeometry', original.geometry, actual?.geometry);
+    const mesh = rows => xrGeometryOnly ? rows?.map(({shaders,...geometry})=>geometry) : rows;
+    add(original.name, 'meshGeometry', mesh(original.geometry), mesh(actual?.geometry));
+    if (xrGeometryOnly) for (let i=0;i<2;i++) add(original.name,`realEyeRootCenter[${i}]`,original.projectedCenter[i],actual?.projectedCenter?.[i],'length±1px');
   }
   return rows;
 }
@@ -577,7 +688,30 @@ try {
       for (const key of ['typeface','soft','hairline','lockedOverlay']) state.tokens.push({part:'Aero own tokens',property:key,expected:expected[key],actual:state.facts.tokens[key],pass:expected[key]===state.facts.tokens[key]});
       check(state.facts.themeId==='frutiger-aero'&&run.used.has(base+'theme/src/kit-parts.js')&&state.tokens.every(r=>r.pass),'IWER Aero: own actual descriptor/supplier and own tokens');
     }
-    try { await xrBehavior(run); } catch(error) { check(false,'IWER: genuine native selection/disposal journey completed',error.message); state.behavior_error=error.stack; }
+    try { await xrBehavior(run); } catch(error) { state.behavior_error=error.stack; throw error; }
+    // The historical renderer has no dispose/onDestroy contract. Mount it only
+    // AFTER all modern candidate baseline assertions, in this SAME live session.
+    await run.p.evaluate(async()=>{const q=window.__kitQA,s=q.menu.app.xr.session;window.__kitParkControllers();await q.mount('reference');if(!s||window.__kitQA.menu.app.xr.session!==s)throw Error('Approved reference lost actual candidate XR session');});
+    await run.p.waitForFunction(()=>window.__kitQA.parts.every(it=>it.show===1&&it.root.enabled&&it.hoverAmt<.001&&it.armSm<.001&&it.flash<.001),null,{timeout:20000});
+    await run.p.waitForTimeout(350);
+    const referenceCheck=report.checks.length;
+    ref=await capture({...run,mode:'reference'});
+    ref.reference={...report.reference,terminal:true,same_actual_session:true};
+    check(run.used.has(refPath),'IWER: exact approved renderer route actually used');
+    check(state.facts.fontCheck&&ref.facts.fontCheck&&JSON.stringify(state.facts.fonts)===JSON.stringify(ref.facts.fonts),'IWER: actual candidate/reference fonts ready in same font environment',{candidate:state.facts.fonts,reference:ref.facts.fonts});
+    state.reference_parity=parity(ref,state,true);
+    const structure=state.reference_parity.filter(r=>r.property.startsWith('plateSize[')||r.property.startsWith('canvasSize[')||r.property.startsWith('realEyeRootCenter['));
+    const required=selection==='aqua'?state.reference_parity:structure;
+    check(required.every(r=>r.pass),'IWER: matched approved token/geometry contract (Aqua exact; Aero/neutral sizes and real-eye root centers)',required.filter(r=>!r.pass));
+    const contentRegions=state.facts.parts.filter(p=>p.contentRegion&&!p.contentRegion.decorative).map(p=>({name:p.name,quad:[...p.contentRegion.quad,...ref.facts.parts.find(r=>r.name===p.name).contentRegion.quad]}));
+    const prefix=selection+'-xr';
+    state.pixel_diff=await compare(run.p,ref.screenshot,state.screenshot,prefix,contentRegions);
+    state.artifacts={reference:ref.screenshot,real:state.screenshot,diff:join(out,prefix+'-diff.png'),side_by_side:join(out,prefix+'-side-by-side.png'),native_actual:state.native_framebuffer_observation.input_artifact,native_reference:ref.native_framebuffer_observation.input_artifact};
+    check(state.pixel_diff.projected_content_regions.length===7&&state.pixel_diff.projected_content_regions.every(r=>r.pixels>0&&Number.isFinite(r.percent)),'IWER: seven matched projected raster-region percentages produced',state.pixel_diff.projected_content_regions);
+    state.residual_deltas.push({class:selection==='aqua'?'capture-issue':'intentional-theme-delta',description:selection==='aqua'?'Same-context water/ambient time can vary. Full-frame and projected-region channel40 percentages are advisory; no pixel appearance PASS inferred.':'Reference is the approved Aqua renderer in the unchanged active world. Own Selawik/palette/frost/soap/reflections (or neutral unthemed mats) intentionally differ. Only actual sizes/root centers are structural reference gates; no Aqua appearance PASS inferred.'});
+    for(const row of state.reference_parity.filter(r=>!r.pass)) state.residual_deltas.push({class:selection==='aqua'?'structural':'intentional-theme-delta',description:`${row.selector}.${row.property} differs; see reference_parity table (shader diagnostic identities excluded from mesh geometry).`});
+    ref.verdict=report.checks.slice(referenceCheck).every(r=>r.pass)?'PASS':'FAIL';
+    await finishXr(run);
     check(!run.errors.length&&!run.routeErrors.length,'IWER: no page/module errors',run.errors);
     state.verdict=report.checks.slice(firstCheck).every(r=>r.pass)?'PASS':'FAIL';
     await run.context.close();
