@@ -2,6 +2,22 @@
 
 Date: 2026-11-30. Research only: no code was changed. Repo root: `~/.dsh/projects/aerobeat/`. Integration owner: `aerobeat-web-assembly` (v0.0.158).
 
+## RESUME — 2026-12-02 23:39 ET
+
+Owner: Task Lead `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`; Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`.
+
+Current priority (approved directly by Derrick through Coordinator):
+1. Fix known too-high VR Boxing targets. Deliver a clearly labelled review test for Dec 3 morning, pinned to chart/source hash/difficulty. Parent owns calibration and destination; Integration owns only the visible link (`9be4`). No correction or usable destination has landed yet. Worktree `.vr-height-dec3` starts at current main `7effc55`; shared canonical checkout is dirty/diverged and must not be reset.
+2. Profile actual between-song Quest 2 freeze (`aerobeat-web-assembly-kpb9`), especially Aqua daily playlist Flow. Child `15c61965-db0f-4194-88f5-7ad09ef4475b` is verified running, owns isolated profiling/fix; parent retains Bead assignment. Measure load/conversion/decode/scene work before naming cause. Preserve one continuous world.
+3. Diagnose map `4687d` stuck Queued 0% on public review `44f69ea`. Child `13274d9f-592b-4da0-8341-c42e12f2b131` is verified running, owns isolated importer diagnosis/fix. Do not assume V4 is unsupported.
+4. Approved stance-switch (`aqp2`, research plan `b1bad41`) waits behind these defects. bsgen schedules, converter applies, gameplay foot cue and 3 s pause, VR/webcam, per-stance punch balance and real E2E/goldens.
+
+Completed prior slice: m5ix.22 content `471902d`, renderer `cf2d67b`, assembly through `c33b716`; worker reported local VR 188/188, hosted 21/21, webcam theme 24/24. Eighteen golden candidates await Derrick, not headset acceptance. Integration fixed fixture JSDoc in `b058771`; check whether already on main before cherry-picking. Release owns deterministic golden capture fix (do not duplicate); original two failures were phase/pose drift, not proven floor regression. m5ix.25 VR 200 ms chart landed `c6aa5ea`, webcam remains 250 ms and same hand 400 ms. Public review was republished at `44f69ea`; real public imports 117f9 and abbf passed. Reviewer has additional map4687d question above.
+
+Contacts: Integration `session-4672642e-3b18-4eaa-b364-1df9269fb221`; Release `session-4c3a4f76-3b21-4ed8-8d63-f2aa8b810958`; boxing research `session-10760dfa-bedb-466f-ad9c-9f4232e5d9a7` (data `c1824a1`, does not prove absolute heights); bsgen/publisher `session-6364dc40-67fe-4170-9abf-f676429d7b6c`; Reviewer `session-c1650448-f3df-4165-a84b-c87bb469e301`.
+
+Next: inspect current calibration and target coordinates, pin Infinite source/difficulty with research/Integration, implement smallest height correction consistently in judged and rendered coordinates. Use existing real IWER journey and Quest playtest as final feel check. Browser runs serialize with project `.browser.lock`. Publishing belongs to Coordinator/publisher; no broad sync from dirty main. Send grounded readiness ETA after initial reproduction. No new correction/profile/import results claimed yet.
+
 ## Verdict
 
 **Not ready to play in VR today, but most of the gameplay core can be reused.** I estimate about 2–3 weeks of focused work to reach a first playable VR Play mode.
