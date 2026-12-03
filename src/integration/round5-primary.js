@@ -193,3 +193,84 @@ export function renderOptions(kit, view, actions) {
   back(s, actions.back);
   return s;
 }
+
+// Same measured heading rule as the approved prototype, using this kit's font.
+function setupHeading(s, kit, y, title, subtitle) {
+  let width;
+  kit.draw.makeCanvas(1, 1, (g) => {
+    g.font = `700 38px ${kit.tokens.typeface}`; const tw = g.measureText(title).width;
+    g.font = `400 21px ${kit.tokens.typeface}`;
+    width = Math.min(1100, Math.max(tw, g.measureText(subtitle).width) + 72);
+  });
+  return s.add({ kind: 'panel', x: 800, y, w: width, h: 104, depth: 1.9, name: 'heading', draw: (g, W) => {
+    kit.draw.T(g, title, W / 2, 50, { size: 38, align: 'center', max: W - 40 });
+    kit.draw.T(g, subtitle, W / 2, 84, { size: 21, weight: 400, align: 'center', max: W - 40 });
+  } });
+}
+
+/**
+ * Real camera presentation. view: {step:'permission'|'blocked'|'framing',
+ * videoImage:CanvasImageSource|null,status?,error?,busy?,continueEnabled?}.
+ * actions: {allowCamera(),retry(),back(),continue()}. No media, CV or timers here.
+ * Host calls update with new frames/status; Continue only requests a host return.
+ */
+export function renderSetupWebcam(kit, view, actions) {
+  const s = screen(kit, view), { T, glyph, rr, sunPill } = kit.draw;
+  setupHeading(s, kit, 140, 'Webcam setup', 'Camera, then framing, then a T-pose');
+  s.add({ kind: 'panel', x: 800, y: 440, w: 560, h: 340, depth: 1.8, name: 'camera-preview', draw: (g, W, H) => {
+    const v = s.view;
+    if (v.step !== 'framing') {
+      glyph(g, 'webcam', W / 2, 100, 44);
+      T(g, v.step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera', W / 2, 200,
+        { size: 24, align: 'center', max: W - 40 });
+      T(g, v.error || v.status || (v.step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Video stays on this device. Nothing is recorded.'),
+        W / 2, 236, { size: 18, weight: 400, align: 'center', color: kit.tokens.soft, max: W - 40 });
+      return;
+    }
+    const image = v.videoImage, x = 20, y = 20, w = W - 40, h = H - 96;
+    rr(g, x, y, w, h, 18); g.fillStyle = '#3C5A6B'; g.fill();
+    // Cover-fit the real decoded frame, mirror the athlete view, and clip to the
+    // exact reference image rectangle. No silhouette or inferred body readiness.
+    const iw = image?.videoWidth || image?.naturalWidth || image?.width;
+    const ih = image?.videoHeight || image?.naturalHeight || image?.height;
+    if (iw > 0 && ih > 0) {
+      const scale = Math.max(w / iw, h / ih);
+      g.save(); rr(g, x, y, w, h, 18); g.clip();
+      g.translate(x + w, y); g.scale(-1, 1);
+      g.drawImage(image, (w - iw * scale) / 2, (h - ih * scale) / 2, iw * scale, ih * scale);
+      g.restore();
+    }
+    g.setLineDash([10, 8]); g.lineWidth = 3; g.strokeStyle = kit.tokens.palette.sun;
+    rr(g, W / 2 - 130, 34, 260, H - 124, 14); g.stroke(); g.setLineDash([]);
+    const message = v.error || v.status;
+    if (message) sunPill(g, message, W / 2, H - 62, 17, { align: 'center' });
+  } });
+  // Distinct shapes keep the permission/retry geometry from the reference.
+  // State changes toggle native hidden/disabled registrations, never a DOM layer.
+  s.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Allow camera', icon: 'webcam',
+    name: 'allow-camera', onSelect: () => actions.allowCamera() }, (v) => ({ hidden: v.step !== 'permission', disabled: Boolean(v.busy) }));
+  s.add({ kind: 'pill', x: 800, y: 690, w: 260, h: 60, label: 'Try again', name: 'camera-retry',
+    onSelect: () => actions.retry() }, (v) => ({ hidden: v.step !== 'blocked', disabled: Boolean(v.busy) }));
+  s.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Continue', name: 'camera-continue',
+    onSelect: () => actions.continue() }, (v) => ({ hidden: v.step !== 'framing', disabled: Boolean(v.busy || v.continueEnabled !== true) }));
+  back(s, actions.back);
+  return s;
+}
+
+/**
+ * Explicit input choice only. view: {signedIn,handle?,busy?}; actions:
+ * {selectInput('webcam'|'vr'),signIn(),switchAccount()}. Remount on account/handle
+ * changes because those change heading/pill geometry; update handles busy state.
+ */
+export function renderSetup(kit, view, actions) {
+  const s = screen(kit, view), known = view.signedIn === true;
+  setupHeading(s, kit, 190, known ? `Welcome Back, ${(view.handle ?? '').split('#')[0]}` : 'Welcome To AeroBeat', 'How are you working out today?');
+  for (const [input, x, icon, label] of [['webcam', 610, 'webcam', 'Webcam'], ['vr', 990, 'headset', 'VR']]) {
+    s.add({ kind: 'bubble', x, y: 480, w: 260, icon, label, name: 'setup-' + input,
+      onSelect: () => actions.selectInput(input) }, (v) => ({ disabled: Boolean(v.busy) }));
+  }
+  s.add({ kind: 'pill', x: 800, y: 730, w: known ? 320 : 260, h: 60, icon: 'account',
+    label: known ? 'Switch Account' : 'Sign In', size: 20, name: known ? 'setup-switch' : 'setup-signin',
+    onSelect: () => known ? actions.switchAccount() : actions.signIn() }, (v) => ({ disabled: Boolean(v.busy) }));
+  return s;
+}

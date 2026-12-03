@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createKit } from '../src/menu/kit/index.js';
-import { renderHome, renderPlaylistPreview, renderOptions } from '../src/integration/round5-primary.js';
+import { renderHome, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
 
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -14,13 +14,17 @@ class Entity {
   addChild() {} setPosition() {} setRotation() {} setLocalScale() {} destroy() {}
 }
 function setup(t, tokens = {}) {
-  const previous = globalThis.document, labels = [], fills = [];
+  const previous = globalThis.document, labels = [], fills = [], drawing = [];
   globalThis.document = { createElement() {
     const g = new Proxy({
       measureText(text) { return { width: String(text).length * 8, actualBoundingBoxLeft: 0,
         actualBoundingBoxRight: String(text).length * 8, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }; },
       fillText(text) { labels.push({ text, font: this.font, color: this.fillStyle }); },
       fill() { fills.push(this.fillStyle); },
+      drawImage(...args) { drawing.push(['drawImage', ...args]); },
+      translate(...args) { drawing.push(['translate', ...args]); },
+      scale(...args) { drawing.push(['scale', ...args]); },
+      roundRect(...args) { drawing.push(['roundRect', ...args]); },
     }, { get: (o, k) => k in o ? o[k] : () => {} });
     return { getContext: () => g };
   } };
@@ -42,7 +46,7 @@ function setup(t, tokens = {}) {
   const kit = createKit(menu, { Entity, Vec3 });
   t.after(() => kit.dispose());
   const tick = () => { for (let i = 0; i < 7; i++) app.emit('update', 0.1); };
-  return { kit, targets, labels, fills, tick,
+  return { kit, targets, labels, fills, drawing, tick,
     select(part) { const target = targets.get(part.id); if (target && !target.disabled) target.onSelect(); },
   };
 }
@@ -140,4 +144,67 @@ test('screen retirement is scoped/idempotent; remount keeps keys with fresh nati
   assert.deepEqual(first.parts.map((p) => p.key), second.parts.map((p) => p.key));
   assert.ok(second.parts.every((p, i) => p.id !== first.parts[i].id));
   f.kit.dispose(); assert.equal(f.targets.size, 0);
+});
+
+test('webcam uses reference geometry and real mirrored frames, without fake readiness', (t) => {
+  const f = setup(t), requests = [], videoImage = Object.freeze({ videoWidth: 1280, videoHeight: 720 });
+  const view = Object.freeze({ step: 'framing', videoImage, status: 'Actual camera status', busy: false, continueEnabled: false });
+  const actions = Object.fromEntries(['allowCamera', 'retry', 'back', 'continue'].map((k) => [k, () => requests.push(k)]));
+  const s = renderSetupWebcam(f.kit, view, actions); f.tick();
+  assert.deepEqual(['heading', 'camera-preview', 'back'].map((key) => {
+    const p = part(s, key); return [p.x, p.y, p.h, p.depth ?? 1.75];
+  }), [[800, 140, 104, 1.9], [800, 440, 340, 1.8], [300, 830, 120, 1.75]]);
+  assert.equal(part(s, 'camera-preview').w, 560);
+  assert.equal(part(s, 'camera-preview').target, undefined);
+  assert.ok(f.drawing.some((d) => JSON.stringify(d) === JSON.stringify(['roundRect', 20, 20, 520, 244, 18])));
+  assert.ok(f.drawing.some((d) => JSON.stringify(d) === JSON.stringify(['roundRect', 150, 34, 260, 216, 14])));
+  assert.ok(f.drawing.some((d) => JSON.stringify(d) === JSON.stringify(['translate', 540, 20])));
+  assert.ok(f.drawing.some((d) => JSON.stringify(d) === JSON.stringify(['scale', -1, 1])));
+  const frame = f.drawing.find((d) => d[0] === 'drawImage');
+  assert.deepEqual(frame, ['drawImage', videoImage, 0, -24.25, 520, 292.5]);
+  assert.ok(f.labels.some((l) => l.text === 'Actual camera status'));
+  assert.equal(f.labels.some((l) => /Calibrated|Body in view|torso-only|Mock/.test(l.text)), false);
+  f.select(part(s, 'camera-continue')); assert.deepEqual(requests, []);
+  s.update({ ...view, continueEnabled: true, busy: true });
+  f.select(part(s, 'camera-continue')); assert.deepEqual(requests, []);
+  s.update({ ...view, continueEnabled: true });
+  f.select(part(s, 'camera-continue')); assert.deepEqual(requests, ['continue']);
+  assert.equal(view.continueEnabled, false); assert.equal('calibrated' in s.view, false);
+  const ids = s.parts.map((p) => p.id), oldFrames = f.drawing.filter((d) => d[0] === 'drawImage').length;
+  s.update({ ...view, videoImage: null, status: 'Waiting for live camera' });
+  assert.deepEqual(s.parts.map((p) => p.id), ids);
+  assert.equal(f.drawing.filter((d) => d[0] === 'drawImage').length, oldFrames);
+  s.remove(); f.tick(); assert.ok(s.parts.every((p) => !f.targets.has(p.id)));
+});
+
+test('webcam permission/retry/Back use native parts and reflect host busy/error state', (t) => {
+  const f = setup(t), calls = [], actions = Object.fromEntries(['allowCamera', 'retry', 'back', 'continue'].map((k) => [k, () => calls.push(k)]));
+  const s = renderSetupWebcam(f.kit, { step: 'permission', videoImage: null, busy: true }, actions); f.tick();
+  assert.equal(part(s, 'allow-camera').hidden, false);
+  assert.equal(part(s, 'camera-retry').hidden, true);
+  f.select(part(s, 'allow-camera')); assert.deepEqual(calls, []);
+  s.update({ step: 'permission', videoImage: null });
+  f.select(part(s, 'allow-camera')); assert.deepEqual(calls, ['allowCamera']);
+  assert.equal(s.view.step, 'permission');
+  s.update({ step: 'blocked', videoImage: null, error: 'Actual permission error' });
+  assert.equal(part(s, 'allow-camera').hidden, true); assert.equal(part(s, 'camera-retry').hidden, false);
+  assert.ok(f.labels.some((l) => l.text === 'Actual permission error'));
+  f.select(part(s, 'allow-camera')); f.select(part(s, 'camera-retry')); f.select(part(s, 'back'));
+  assert.deepEqual(calls, ['allowCamera', 'retry', 'back']);
+  assert.deepEqual([part(s, 'camera-retry').w, part(s, 'camera-retry').h], [260, 60]);
+});
+
+test('setup only requests the chosen real input or account action, never auto-advances', (t) => {
+  const f = setup(t), calls = [], actions = { selectInput: (input) => calls.push(input), signIn: () => calls.push('signIn'), switchAccount: () => calls.push('switchAccount') };
+  const s = renderSetup(f.kit, { signedIn: false, busy: true }, actions); f.tick();
+  assert.deepEqual(s.parts.slice(1, 3).map((p) => [p.x, p.y, p.w]), [[610, 480, 260], [990, 480, 260]]);
+  assert.deepEqual(calls, []); f.select(part(s, 'setup-webcam')); assert.deepEqual(calls, []);
+  s.update({ signedIn: false });
+  f.select(part(s, 'setup-webcam')); f.select(part(s, 'setup-vr')); f.select(part(s, 'setup-signin'));
+  assert.deepEqual(calls, ['webcam', 'vr', 'signIn']);
+  assert.equal(part(s, 'setup-signin').w, 260); s.remove(); f.tick();
+  const signed = renderSetup(f.kit, { signedIn: true, handle: 'ActualAthlete#1234' }, actions); f.tick();
+  assert.equal(part(signed, 'setup-switch').w, 320);
+  assert.ok(f.labels.some((l) => l.text === 'Welcome Back, ActualAthlete'));
+  f.select(part(signed, 'setup-switch')); assert.equal(calls.at(-1), 'switchAccount');
 });
