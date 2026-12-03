@@ -117,7 +117,7 @@ const dirty = (() => { try { return execFileSync('git', ['status', '--porcelain'
 // Source the pages were built from: design/vr-visual-test and design/vr-menu-handoff/game are friend-game
 // builds (base ./) of 832ecf6 (m5ix.22 theme colours + VR track ramp, athlete score dev mode; renderer 445e1d1, content 471902d);
 // --dev serves the working tree itself.
-const BUILD = dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '832ecf6';
+const BUILD = typeof flag('build-id') === 'string' ? String(flag('build-id')) : dev ? `${head}${dirty ? '+working-tree' : ''} (vite dev)` : '832ecf6';
 const HANDOFF_BUILD = '832ecf6';
 
 // The public /review/ header before the BeatSaver fix (2026-11-30, reproduces "Failed to fetch"), and the
