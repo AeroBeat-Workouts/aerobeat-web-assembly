@@ -1486,7 +1486,8 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); await snapshot('home');
-    await select('foryou-recommended'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
+    // For You is genuinely Premium; a fresh guest uses the available real Daily.
+    await select('daily'); must(`${J.j} native card opens preview, never starts a run`, await route('preview') && (await probe('preview-open')).mode === 'menu');
     await select('mode-' + round5PlayMode);
     must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, (mode) => { const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'mode-' + mode && !p.removing); return p?.accent === true && !p.disabled && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'); }, round5PlayMode));
     await snapshot('preview');
