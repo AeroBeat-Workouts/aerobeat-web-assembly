@@ -1,0 +1,5 @@
+--- accounts ---
+FAIL journey failed :: Error: AWS cognito-idp admin-set-user-password failed (secret-bearing details suppressed) |     at aws (file:///home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/e2e-my-music-user-auth.mjs:57:17) |     at makeAccount (file:///home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/e2e-my-music-user-auth.mjs:75:3) |     at file:///home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/e2e-my-music-user-auth.mjs:354:16
+cleanup: pico-test+mmgamepaid1796261553458@aerobeat-workouts.com deleted
+PASS cleanup: the paid athlete's library files are deleted :: 0 left
+ORACLE my-music FAIL (1/2; failed: journey failed)
