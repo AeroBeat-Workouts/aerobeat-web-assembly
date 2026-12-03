@@ -119,7 +119,7 @@ test("song preparation: unavailable packages fall back to the BeatSaver import f
   await assert.rejects(prepareApiSong(createApiClient({ fetch: fakeFetch({}).impl }), yt, { acquireBeatSaverAudio: noAudio, importPackages: async () => ({ collectionId: "c", packageId: "p" }) }, say), /abc|provider_not_found/u);
 });
 
-test("upload audio authorizes a URL then fetches S3 directly without the API bearer (no cross-origin redirect)", async () => {
+for (const provider of ["upload", "beatsaver", "youtube"]) test(`${provider} audio authorizes a URL then fetches S3 directly without the API bearer`, async () => {
   const url = "https://aerobeat-charts.example/library-audio/owner/song.mp3?signature=test";
   const { impl, calls } = fakeFetch({
     "/package": { status: 200, body: { audioManifest: { source: { serverDelivered: true } } } },
@@ -127,11 +127,11 @@ test("upload audio authorizes a URL then fetches S3 directly without the API bea
     "aerobeat-charts.example": { status: 404 }
   });
   const api = createApiClient({ fetch: impl, getToken: () => "private-api-token" });
-  const result = await buildSongPackages(api, { provider: "upload", mapId: "sha" }, { acquireBeatSaverAudio: async () => { throw new Error("not BeatSaver"); }, importPackages: null });
+  const result = await buildSongPackages(api, { provider, mapId: "sha" }, { acquireBeatSaverAudio: async () => { throw new Error("not BeatSaver"); }, importPackages: null });
   assert.deepEqual(result, { ok: false, status: 404, reason: "audio_unavailable" });
   assert.deepEqual(calls.map((c) => [c.url, c.auth]), [
-    ["https://api.aerobeat-workouts.com/v1/maps/upload/sha/package", "Bearer private-api-token"],
-    ["https://api.aerobeat-workouts.com/v1/maps/upload/sha/audio?as=url", "Bearer private-api-token"],
+    [`https://api.aerobeat-workouts.com/v1/maps/${provider}/sha/package`, "Bearer private-api-token"],
+    [`https://api.aerobeat-workouts.com/v1/maps/${provider}/sha/audio?as=url`, "Bearer private-api-token"],
     [url, null]
   ]);
 });
