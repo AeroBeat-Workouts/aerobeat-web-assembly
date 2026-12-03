@@ -216,6 +216,12 @@ function familyConsumer(audio = null) {
   for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId, song }, assetPaths: ["song.ogg"] });
   let snapshot = { song, packageId: "current", packageHash: { value: "current" }, selectedVariant: { variantId: "flow", mode: "flow", rulesetId: flow }, variants: [{ variantId: "flow", rulesetId: flow }] };
   let token = null, stale = false, renders = 0, authoringSnapshot = Object.freeze({ state: "idle" });
+  let persistenceIdentity = Object.freeze({});
+  const persistenceTokens = new WeakMap(), freshnessEvents = [];
+  const freshness = {
+    async capture() { freshnessEvents.push("capture"); const value = Object.freeze({}); persistenceTokens.set(value, persistenceIdentity); return value; },
+    async isCurrent(value) { freshnessEvents.push("current"); return persistenceTokens.get(value) === persistenceIdentity; }
+  };
   const reads = { packages: 0, collections: 0, storage: 0, sources: [] };
   const selection = Object.freeze({ collectionId: "next", packageId: entries[0].packageId });
   const family = {
@@ -239,6 +245,7 @@ function familyConsumer(audio = null) {
       async loadSiblingPackages() { events.push("normal-siblings"); }
     },
     authoring: {
+      [Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")]: freshness,
       getSnapshot: () => authoringSnapshot,
       async listPackages() { reads.packages += 1; return Object.freeze([...stored.values()].map((value) => Object.freeze({ key: value.handle.key, packageId: value.handle.packageId }))); },
       async listCollections() { reads.collections += 1; return Object.freeze([Object.freeze({ collectionId: "current", packages: Object.freeze([]) }), Object.freeze({ collectionId: "next", packages: Object.freeze(entries) })]); },
@@ -271,7 +278,7 @@ function familyConsumer(audio = null) {
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
   });
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
-  return { game, graph, events, stored, entries, selection, reads, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
+  return { game, graph, events, stored, entries, selection, reads, freshness, freshnessEvents, invalidatePersistence: () => { persistenceIdentity = Object.freeze({}); }, renders: () => renders, mutateAuthoring: () => { authoringSnapshot = Object.freeze({ state: "completed" }); }, owner: { graph }, warm, stale: () => { stale = true; } };
 }
 
 test("actual assembly warms without changing current content; late rating chooses a cached sibling through normal selection", async () => {
@@ -287,20 +294,20 @@ test("actual assembly warms without changing current content; late rating choose
   assert.ok(!f.events.includes("audio") && !f.events.includes("configure"));
   f.events.length = 0;
   await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
-  assert.deepEqual(f.events.map((e) => Array.isArray(e) ? e[0] : e), ["load", "activate", "audio", "provenance", "configure"]);
+  assert.deepEqual(f.events.map((e) => Array.isArray(e) ? e[0] : e), ["activate", "audio", "provenance", "configure"]);
   // The previous result can change the rating after warming. Use the real existing planner now.
   const now = Date.now();
   f.game.athleteRatingStore.save({ ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 5.8, sigma: 0.1, sections: 50 } }, mostRecentKey: "flow-vr", sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
   f.events.length = 0;
   const plan = await f.game.prepareAdaptiveSong(f.owner, "xr");
   assert.ok(plan.start.packageId !== f.entries[0].packageId, "final rating selects a different sibling");
-  assert.deepEqual(f.events.filter((e) => Array.isArray(e) && e[0] === "load").map((e) => e[1]), [plan.start.packageId], "chosen persisted handle still checked, no sibling load loop");
+  assert.deepEqual(f.events.filter((e) => Array.isArray(e) && e[0] === "load").map((e) => e[1]), [], "official identity permits already verified selection without re-materializing any sibling");
   assert.ok(f.events.includes("siblings"));
   assert.ok(!f.events.includes("normal-siblings"));
   assert.equal(f.events.filter((e) => Array.isArray(e) && e[0] === "reprocess").length, 0);
 });
 
-test("actual family wiring stages the final encoded audio without loading N, then consumes once after persisted selection", async () => {
+test("actual family wiring stages final encoded audio without loading N, then consumes once after official identity check", async () => {
   const calls = [], token = Object.freeze({});
   let available = false;
   const seam = {
@@ -324,9 +331,11 @@ test("actual family wiring stages the final encoded audio without loading N, the
   assert.deepEqual(calls.map((call) => call[0]), ["prepare"], "warm must never call active audio.load");
   assert.equal(f.graph.content.getSnapshot(), current); assert.deepEqual(f.game.athleteRatingStore.load(), rating);
   assert.ok(!f.events.includes("configure"));
+  f.events.length = 0;
   await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
   assert.deepEqual(calls.map((call) => call[0]), ["prepare", "consume"]);
-  assert.ok(f.events.some((event) => event[0] === "load"), "persisted deleted/replaced check remains before reuse");
+  assert.ok(!f.events.some((event) => event[0] === "load"), "unchanged official identity reuses the already verified persisted result");
+  assert.ok(f.freshnessEvents.filter((event) => event === "current").length >= 2, "official identity checked postwarm and at selection consume");
   assert.equal(calls[1][1].id, `${f.entries[0].packageId}:audio`);
   assert.equal(calls[1][2].minimumDurationSeconds, 240, "clock minimum is chosen at activation, not warming");
   await f.game.loadSelectedAudio();
@@ -392,10 +401,10 @@ test("deleted persisted selection and cancelled family never consume a staged au
     const calls = [], seam = { clear() { calls.push("clear"); }, async prepare() { return Object.freeze({}); }, async consume() { calls.push("consume"); return Object.freeze({}); } };
     const f = familyConsumer({ [Symbol.for("aerobeat.web-audio.internal-next-source")]: seam, async load() { calls.push("load"); } });
     const abort = new AbortController(); await f.warm(abort); calls.length = 0;
-    if (cancel) abort.abort(); else f.stored.delete(f.entries[0].packageId);
+    if (cancel) abort.abort(); else { f.invalidatePersistence(); f.stored.delete(f.entries[0].packageId); }
     const selection = f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
     if (cancel) { await selection; assert.deepEqual(calls, ["clear", "load"]); }
-    else { await assert.rejects(selection, /deleted/); assert.deepEqual(calls, []); }
+    else { await assert.rejects(selection, /deleted/); assert.deepEqual(calls, ["clear"]); }
   }
 });
 
@@ -493,7 +502,7 @@ test("actual selection falls back for changed settings/stale tokens and still re
     assert.ok(f.events.some((e) => e[0] === "reprocess"));
     assert.ok(f.events.includes("audio") && f.events.includes("configure"));
   }
-  const f = familyConsumer(); await f.warm(); f.stored.delete(f.entries[0].packageId); f.events.length = 0;
+  const f = familyConsumer(); await f.warm(); f.invalidatePersistence(); f.stored.delete(f.entries[0].packageId); f.events.length = 0;
   await assert.rejects(f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner), /deleted/);
   assert.ok(!f.events.some((e) => e[0] === "activate"));
 });
@@ -517,6 +526,51 @@ test("aborting an old preparation cannot clear the newer family", async () => {
   assert.deepEqual(f.events, [], "old catch/abort cannot clear replacement");
   await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
   assert.ok(f.events.some((e) => e[0] === "activate"));
+});
+
+test("official persistence identity is captured before warm reads and a write during warming prevents reuse", async () => {
+  const f = familyConsumer(), load = f.graph.authoring.loadPackage;
+  f.graph.authoring.loadPackage = async (handle) => {
+    assert.equal(f.freshnessEvents[0], "capture"); return load(handle);
+  };
+  const source = f.graph.authoring.getCollectionReimportSource;
+  f.graph.authoring.getCollectionReimportSource = async (id) => { const value = await source(id); f.invalidatePersistence(); return value; };
+  await assert.rejects(f.warm(), { name: "AbortError" });
+  f.events.length = 0;
+  await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+  assert.ok(f.events.some((event) => event[0] === "load"));
+  assert.ok(!f.events.some((event) => event[0] === "activate"));
+});
+
+test("unsupported, changed and failing official identity use strict selection with existing deletion validation", async () => {
+  for (const invalidate of [
+    (f) => { f.invalidatePersistence(); },
+    (f) => { f.freshness.isCurrent = async () => { throw new Error("metadata unavailable"); }; },
+    (f) => { delete f.graph.authoring[Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")]; }
+  ]) {
+    const f = familyConsumer(); await f.warm(); invalidate(f); f.events.length = 0;
+    await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+    assert.ok(f.events.some((event) => event[0] === "load"));
+    assert.ok(f.events.some((event) => event[0] === "normal-load"));
+  }
+  for (const unsupported of [undefined, { async capture() { return null; } }]) {
+    const f = familyConsumer();
+    f.graph.authoring[Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")] = unsupported;
+    await f.warm();
+    assert.equal(f.reads.collections, 0, "unsupported freshness never publishes a prepared snapshot");
+    f.stored.delete(f.entries[0].packageId);
+    await assert.rejects(f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner), /deleted/);
+  }
+});
+
+test("official write between cached selection check and activation revalidates strictly", async () => {
+  const f = familyConsumer(); await f.warm(); f.events.length = 0;
+  const isCurrent = f.freshness.isCurrent; let checks = 0;
+  f.freshness.isCurrent = async (token) => { if (++checks === 2) f.invalidatePersistence(); return isCurrent(token); };
+  await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+  assert.equal(f.events.filter((event) => event[0] === "load").length, 1);
+  assert.ok(f.events.some((event) => event[0] === "normal-load"));
+  assert.ok(!f.events.some((event) => event[0] === "activate"));
 });
 
 test("actual API prepare retains the imported selection when warming is unavailable (no duplicate pick/import)", async () => {
