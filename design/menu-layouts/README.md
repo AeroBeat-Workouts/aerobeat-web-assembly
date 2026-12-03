@@ -12,7 +12,7 @@ The last correction tightens only the three Home hit regions through the existin
 
 ## Community and Official candidate (December 2, tvgg)
 
-This approved follow-up is still **design only**, not a production release or an accepted replacement for the Round5 pin. Its separate [public candidate](https://www.aerobeat-workouts.com/review/menu-playlists/) leaves the approved public baseline above untouched. Current runtime is `dbc5013` / `index-CU8jSf5q.js`; generic Community playlist/options/play aliases use the same Premium and first-warning gate before rendering. Actual verification results belong to [the owning plan](../../.plans/2026-12-02-community-official-mockups.md); a successful build alone is not a functional pass.
+This approved follow-up is still **design only**, not a production release or an accepted replacement for the Round5 pin. Its separate [public candidate](https://www.aerobeat-workouts.com/review/menu-playlists/) leaves the approved public baseline above untouched. Current runtime is `dbc5013` / `index-CU8jSf5q.js`; generic Community playlist/options/play aliases use the same Premium and first-warning gate before rendering. Actual verification results belong to [the owning plan](../../.plans/archive/2026-12-02-community-official-mockups.md); a successful build alone is not a functional pass.
 
 - **Home → Official:** year above a twelve-month grid, side year arrows, filters and artist/song search below, plus Favourites and Replay.
 - **Home → Community:** Premium-only browsing and creation, first-use unmoderated-content warning, Trending (default), New, Saved and creator pages. A named playlist with at least two ready songs publishes immediately into the fake catalogue.
