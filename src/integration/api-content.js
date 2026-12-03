@@ -195,7 +195,7 @@ export function waitForToken(tokenReady, ms) {
  * @typedef {(pcm: {sampleRate: number, channels: Float32Array[]}, o: {quality: number}) => Promise<Uint8Array>} EncodeVorbis
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist") => Promise<unknown>} Pick
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
+ * @typedef {{sharedSongAudio?: boolean, acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
  */
 
 /**
@@ -211,12 +211,17 @@ export async function buildSongPackages(api, song, ports) {
   const source = obj(obj(bundle.audioManifest).source);
   /** @type {Uint8Array} */
   let audio;
-  if (source.serverDelivered === true) {
+  const sharedSongAudio = ports.sharedSongAudio ?? (import.meta.env?.VITE_SHARED_SONG_AUDIO === "true");
+  if (source.serverDelivered === true && (song.provider !== "beatsaver" || sharedSongAudio)) {
     // Do not follow API → S3 redirects: browsers send a tainted Origin on that hop.
     // The API authorizes the owner/share, then S3 gets a fresh request without our bearer token.
-    const signed = await api.getJson(`${base}/audio?as=url`);
-    if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
-    const delivered = await api.getBytes(signed.body.url, { auth: false });
+    let audioPath = `${base}/audio`;
+    if (song.provider === "upload" || sharedSongAudio) {
+      const signed = await api.getJson(`${base}/audio?as=url`);
+      if (signed.status !== 200 || typeof signed.body?.url !== "string") return { ok: false, status: signed.status, reason: "audio_unavailable" };
+      audioPath = signed.body.url;
+    }
+    const delivered = await api.getBytes(audioPath, { auth: song.provider !== "upload" && !sharedSongAudio });
     if (!delivered.bytes) return { ok: false, status: delivered.status, reason: "audio_unavailable" };
     audio = delivered.bytes;
   } else if (song.provider === "beatsaver") {

@@ -119,6 +119,14 @@ test("song preparation: unavailable packages fall back to the BeatSaver import f
   await assert.rejects(prepareApiSong(createApiClient({ fetch: fakeFetch({}).impl }), yt, { acquireBeatSaverAudio: noAudio, importPackages: async () => ({ collectionId: "c", packageId: "p" }) }, say), /abc|provider_not_found/u);
 });
 
+test("default OFF uses BeatSaver upstream even if a manifest requests server delivery", async () => {
+  const { impl, calls } = fakeFetch({ "/package": { status: 200, body: { audioManifest: { source: { serverDelivered: true } } } } });
+  await assert.rejects(buildSongPackages(createApiClient({ fetch: impl }), { provider: "beatsaver", mapId: "legacy" }, {
+    importPackages: null, acquireBeatSaverAudio: async () => { throw new Error("used existing BeatSaver path"); }
+  }), /used existing BeatSaver path/);
+  assert.equal(calls.length, 1, "no shared audio authorization or S3 download while OFF");
+});
+
 for (const provider of ["upload", "beatsaver", "youtube"]) test(`${provider} audio authorizes a URL then fetches S3 directly without the API bearer`, async () => {
   const url = "https://aerobeat-charts.example/library-audio/owner/song.mp3?signature=test";
   const { impl, calls } = fakeFetch({
@@ -127,7 +135,7 @@ for (const provider of ["upload", "beatsaver", "youtube"]) test(`${provider} aud
     "aerobeat-charts.example": { status: 404 }
   });
   const api = createApiClient({ fetch: impl, getToken: () => "private-api-token" });
-  const result = await buildSongPackages(api, { provider, mapId: "sha" }, { acquireBeatSaverAudio: async () => { throw new Error("not BeatSaver"); }, importPackages: null });
+  const result = await buildSongPackages(api, { provider, mapId: "sha" }, { sharedSongAudio: true, acquireBeatSaverAudio: async () => { throw new Error("not BeatSaver"); }, importPackages: null });
   assert.deepEqual(result, { ok: false, status: 404, reason: "audio_unavailable" });
   assert.deepEqual(calls.map((c) => [c.url, c.auth]), [
     [`https://api.aerobeat-workouts.com/v1/maps/${provider}/sha/package`, "Bearer private-api-token"],
