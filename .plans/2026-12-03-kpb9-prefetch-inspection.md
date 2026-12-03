@@ -1,5 +1,68 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
+## Coordinator rejects5dd: preserve250ms AND require end→valid<=5500ms
+
+Coordinator43415 explicit06:37:59 (relayed parent) rejects20.7s readiness as worse than
+5.5s baseline. SAMEfive tracker rows remain; boundary/end row now requires BOTH250ms
+completeXR and5500ms end→completedactualnextframe. This is required scopeTIGHTENING,
+not removal/relaxation. Actual5dd254.6ms AND20663.4ms FAIL; whole450.6ms alsoFAIL.
+Expected-change invalidatedoldrow correctly; actualsameNativecase was then re-evaluated
+and recordedFAIL undernewcriterion, NOrepeat. Trackerrev180537,1/5 untilnormaldata.
+
+### Read-only attribution refinement and minimal next consumer split (NOT implemented)
+
+Existinghelper70 resolvedservedAPIxn2:60805 to `validateAuthoredPackage`, source
+validator.js26–35; E=canonicalJson, Se=canonicalJsonSteps. Static SDKservice.js184–189
+`reprocessBoxing` does awaitrequireRecord then awaitvalidateAuthoredPackage(existing).
+This uniquelymatchesSDKservice read→validator sequence; actualCPUcapturesvalidator
+continuation, but asyncparent is NOTretained—staticmatch isNOTcapturedruntimeparent.
+Directgenerated-audiofinalization also callsvalidator withoutIDBread, so barexn does
+NOTcertifycaller. loadPackage323/readAsset325 callrequireRecord withoutthisvalidator;
+exportPackage331 usesgetForExport. Individualget persistence162 firstcopyRecord on
+requestsuccess, THENresolveRecordAssets349 copies AGAINoncomplete; actual450/394CPU
+stack provesSECONDcopy executes. Bulklistcooperative path remainsdifferent.
+
+Boundary254.6 exact178mstask remains89.986ms(program); recordednativeevents only
+MinorGC5.166/scavenge5.122 andFunctionCalls<=1.9ms. No longlayout/paint/nativeevent
+accountsforrest. Its namedUI/config path is real, but exactdominantnativecause CANNOT
+be recovered fromexistingtrace; doNOTclaimIDB/shader/canonicalroot oraddnewprobe.
+
+Consumer attribution/source map:
+-advance `integration/next-song.js46–55` awaitsconsume AFTERrun-finalization.
+-`integration/app.js70–72` consume callsrefreshLibrary(autoSelect:false).
+-`index.js4385–4396` doesfullvalidatedlistPackages+listCollections+estimateStorage,
+ thenpercollectiongetCollectionReimportSource. This entireexistingread lies INSIDE
+ actual18711.7ms refreshwallspan; it is not an18711.7ms singlecallback measurement.
+-`index.js4397–4407` derivespublicview, assigns libraryView/render andoptionalselection.
+ autoSelect:false explicitlychoosesnullselected IDs: movingWHOLErefresh duringN WOULD
+ clearcurrentvisible selection. It cannotbemovedas-is.
+-Warmprivatehook `index.js2711–2752` already hasexactgraph/generation/signal/settings
+ checks andholdsprivatepreparedfamily; it currentlycallslistCollections2727, then
+ loadPackage2734/reprocessBoxing2738/readAsset2745 whileN continues. Theseexisting
+ readcallers explain whereindividualget+validatorwork is staticallyrequested.
+
+Smallest PROPOSAL forparent approval, notcode/API/cachehashshortcut:
+1.Separate existingrefresh's READ(4385–4397) from APPLY(4398–4407) as privateconsumer
+ internals, keepingpublicrefresh behaviorunchanged. Preserve EVERYexistingSDKvalidation,
+ error/schema/hash/ownedbyte check andsource-reimport eligibility check.
+2.AfterOWNworkerimportcommit duringN, performtheFULLvalidatedread ONCE withexisting
+ checkpoint/abort/currentgraph/settings/run-map guards; retainonlyits ownedsummary/
+ storage/reimport-eligibility payload in EXISTINGpreparedslot. Reuse its collectionlist
+ forfamilywarm instead of re-listing. READ mustnotassignlibraryView,desiredselection,
+ content/chart/audio/session, renderselection orplanadaptation.
+3.OnlyafterNfinalrating, existingconsume applies THATpayload pluscurrentselection
+ policy, thennormalexplicitnextselection/adaptivecacheactivation. No whole-library
+ list/copy atadvance; no APInewendpoint, hash-validation bypass ortrustedrawIDBshortcut.
+ The privateprepare/consume handoff wiring stillneedsownerdesign/approval; don'treuse
+ snapshotforunrelatedpublicrefresh/delete paths merelybecauseapreparedslot exists.
+4.Staleness MUSTinvalidate onexistingimport/delete/reprocess/settings/run/disconnect
+ changes; rebuildvalidatedread duringN wherepossible andretainexistingerror/fallback
+ semantics ifnotready. DoNOTsilentlyapplyoldlibrary aftermutation orskiptarget'snormal
+ actualload/existencechecks. LatefinalMMRselection remainsafterrating. No guarantee this
+ split alonefixes450/255: SDKindividualreadsyncdrain andunattributedboundary remain.
+5.Nextgenuinebuild mustdemonstrate whole+boundary250 ANDend<=5500 andunchangednormal
+ refs/5%zeroMasks underFRESHgrant. No implementation/newcheck/rerun in this assignment.
+
 ## Actual5dd native: whole450.6 / completeboundary254.6 FAIL250; parent owns normal
 
 The new build still fails both250ms performance gates. Package warming and world reuse
