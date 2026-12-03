@@ -261,6 +261,80 @@ test("upload failure and account switch release capture without gameplay rejecti
   assert.equal(switched.stream.tracks[0].stops, 1); switched.controller.dispose();
 });
 
+test("winning player still ends paired capture exactly once after local recorder, upload or heartbeat failure", async () => {
+  for (const failure of ["encoder", "upload", "heartbeat"]) {
+    const f = fixture(); await recording(f);
+    if (failure === "encoder") f.media.dispatchEvent(new Event("error"));
+    else if (failure === "upload") {
+      f.api.uploadChunk = async () => { throw new Error("network"); };
+      f.media.chunk("failed-upload");
+    } else {
+      f.api.heartbeat = async () => { throw new Error("network"); };
+      await f.controller.poll();
+    }
+    await tick();
+    assert.equal(f.controller.snapshot.state, "failed");
+    const failed = f.controller.snapshot;
+    const starts = f.media.starts;
+    const first = f.controller.endPlaylist({ partial: true });
+    assert.equal(f.controller.endPlaylist(), first);
+    assert.equal(await first, true);
+    const ends = f.calls.filter((call) => call[0] === "end");
+    assert.equal(ends.length, 1);
+    assert.deepEqual(ends[0][2], { requestId: "synthetic-request", deviceId: "camera-a", reason: "camera_failure" });
+    assert.equal(ends[0][1], "session-a");
+    assert.equal(ends[0][3].signal instanceof AbortSignal, true);
+    assert.deepEqual(f.controller.snapshot, failed);
+    assert.equal(await f.controller.startPlaylist(playlist), false);
+    await f.controller.poll(); f.advance(1000);
+    assert.equal(f.media.starts, starts);
+    assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+    f.controller.dispose();
+  }
+});
+
+test("failed capture cannot end as a camera-only, switched account, signed-out or disposed participant", async () => {
+  for (const guard of ["camera-only", "account", "signout", "dispose"]) {
+    const f = fixture();
+    if (guard === "camera-only") await f.controller.enableCamera({ userGesture: true });
+    else await recording(f);
+    f.media.dispatchEvent(new Event("error")); await tick();
+    assert.equal(f.controller.snapshot.state, "failed");
+    if (guard === "account") f.account({ id: "other", signedIn: true, pro: true });
+    if (guard === "signout") f.controller.signOut();
+    if (guard === "dispose") f.controller.dispose();
+    const count = f.calls.length;
+    assert.equal(await f.controller.endPlaylist({ partial: true }), false);
+    assert.equal(f.calls.length, count);
+    assert.equal(f.calls.some((call) => call[0] === "end" || call[0] === "finalize"), false);
+    f.controller.dispose();
+  }
+});
+
+test("failed player end retains original failure on rejected or stale response without retry", async () => {
+  for (const result of ["reject", "account", "dispose"]) {
+    const f = fixture(); await recording(f);
+    f.media.dispatchEvent(new Event("error")); await tick();
+    const error = f.controller.snapshot.error;
+    const gate = deferred();
+    f.api.end = async (...args) => { f.calls.push(["end", ...args]);
+      if (result === "reject") throw new Error("network");
+      return gate.promise;
+    };
+    const ending = f.controller.endPlaylist({ partial: true });
+    if (result === "account") f.account({ id: "other", signedIn: true, pro: true });
+    if (result === "dispose") f.controller.dispose();
+    gate.resolve(f.response({ state: "ended", version: 99 }));
+    assert.equal(await ending, false);
+    assert.equal(await f.controller.endPlaylist({ partial: true }), false);
+    assert.equal(f.calls.filter((call) => call[0] === "end").length, 1);
+    assert.equal(f.controller.snapshot.error, error);
+    assert.equal(f.controller.snapshot.state, result === "dispose" ? "disposed" : "failed");
+    assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+    f.controller.dispose();
+  }
+});
+
 test("player-only headset starts via server claim without opening any camera", async () => {
   const f = fixture();
   assert.equal(await f.controller.startPlaylist(playlist), true);

@@ -299,7 +299,21 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     /** Local terminal latch is immediate: delayed starts cannot resurrect capture. */
     endPlaylist({ partial: isPartial = false, reason = isPartial ? "early_end" : "complete" } = {}) {
       if (endPromise) return endPromise;
-      if (!alive || terminal) return Promise.resolve(false);
+      if (!alive) return Promise.resolve(false);
+      if (terminal) {
+        // Capture failure cannot remove the winning player's duty to end paired cameras.
+        // Keep failed capture terminal: no stop/finalize, command application or state reset.
+        if (state !== "failed" || !localInitiator || !sessionId || !deviceId
+          || abort.signal.aborted || !allowed()) return Promise.resolve(false);
+        endPromise = (async () => {
+          try {
+            await timed(() => api.end(sessionId,
+              { requestId: requestId(), deviceId, reason: "camera_failure" }, options()));
+            return allowed() && !abort.signal.aborted;
+          } catch { return false; } // Preserve the original local failure; do not retry.
+        })();
+        return endPromise;
+      }
       const drained = endLocally(reason, Boolean(isPartial));
       endPromise = (async () => {
         try {
