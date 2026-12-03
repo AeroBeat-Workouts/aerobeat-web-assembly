@@ -309,9 +309,9 @@
     {
       "state": "flat-after-exit",
       "viewport": "1280x720",
-      "build": "9907a5d",
-      "releaseProof": "0.0.153",
-      "date": "2026-12-01",
+      "build": "832ecf6",
+      "releaseProof": null,
+      "date": "2026-12-03",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -347,6 +347,11 @@
           "date": "2026-12-01",
           "replacedBuild": "d7b2e97+working-tree (vite dev)",
           "change": "VR geometry per mode (Beat Saber lanes/hit plane; Boxing reach); test exit now via pause panel"
+        },
+        {
+          "date": "2026-12-03",
+          "replacedBuild": "9907a5d",
+          "change": "approved m5ix.22 theme colours"
         }
       ]
     },
@@ -962,9 +967,9 @@
     {
       "state": "handoff-track-floor",
       "viewport": "1280x720",
-      "build": "3682fe3",
+      "build": "832ecf6",
       "releaseProof": null,
-      "date": "2026-12-02",
+      "date": "2026-12-03",
       "status": "candidate",
       "compare": "loose",
       "masks": [
@@ -991,7 +996,14 @@
         }
       ],
       "what": "VR menu handoff, playing, headset pitched down: the track ramps onto the frutiger-aqua floor north edge under the athlete; aqua note colours",
-      "source": "local-fixed"
+      "source": "local-fixed",
+      "history": [
+        {
+          "date": "2026-12-03",
+          "replacedBuild": "3682fe3",
+          "change": "fixed song phase; unchanged geometry/theme"
+        }
+      ]
     },
     {
       "state": "handoff-playing",
