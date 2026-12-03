@@ -268,6 +268,7 @@ export class AeroGame extends HTMLElement {
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
     this.hostedPlayEnding = false; /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     /** Flat hosted run (playInHosted without XR): the host scene and the purpose. @type {{app:any,camera:any,parent?:any,purpose:"play"|"visual_test"}|null} */
     this.hostedFlat = null;
     /** The last hosted VR calibration (T-pose body, mode) kept for the next song in the same host XR session (m5ix.20). @type {{session:unknown,body:any,mode:any,seq:number}|null} */
@@ -1076,6 +1077,7 @@ export class AeroGame extends HTMLElement {
 
   async stop() {
     this.assertConnected();
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.finishAdaptiveSong("stopped");
     const generation = this.connectedGeneration; const graph = this.graph; const participant = this.leaseParticipant; const previousTransportTail = this.transportIntentTail;
     this.sessionStartRequested = false; this.activeSessionAction = ""; this.pendingSessionAction = ""; this.pendingSessionActionOrdinal = 0; this.visualTestTransportArmedOrdinal = -1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.audioSyncPending = false;
@@ -2670,8 +2672,64 @@ export class AeroGame extends HTMLElement {
   runHostedFlatFrame(graph, generation) {
     if (!this.hostedFlat || this.hostedPlayEnding || !this.isCurrent(generation, graph) || document.hidden) return;
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph); }
-    if (this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } }
-    else this.hostedCompletedAtMs = null;
+    this.updateHostedCompletion(graph);
+  }
+
+  /** One completion owner for flat/XR frames; all freshness work and ending stay off the frame stack. */
+  updateHostedCompletion(graph) {
+    const session = graph.gameplay.getSnapshot().session, host = this.hostedVr ?? this.hostedFlat;
+    if (!host || this.hostedPlayEnding || this.sessionGeneration === this.hostedAttachSessionGeneration || session.state !== "completed") {
+      this.hostedCompletion = null; this.hostedCompletedAtMs = null;
+      return;
+    }
+    const generation = this.connectedGeneration, sessionGeneration = this.sessionGeneration;
+    let owner = this.hostedCompletion;
+    if (!owner || owner.graph !== graph || owner.sessionGeneration !== sessionGeneration || owner.host !== host) {
+      owner = { graph, sessionGeneration, host, ending: false };
+      this.hostedCompletion = owner; this.hostedCompletedAtMs = performance.now();
+      const prepared = preparedNextFamilies.get(this);
+      const current = () => this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed";
+      const ready = () => current() && session.purpose === "play" && prepared && preparedNextFamilies.get(this) === prepared
+        && prepared.graph === graph && prepared.generation === generation && !prepared.signal.aborted
+        && prepared.settings === JSON.stringify(this.boxingReprocessSettings()) && prepared.authoringSnapshot === graph.authoring.getSnapshot?.()
+        && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
+        && prepared.token && prepared.librarySnapshot && prepared.persistenceToken
+        && prepared.entries.some((entry) => entry.handle.packageId === prepared.selection.packageId) && prepared.collectionId === prepared.selection.collectionId;
+      // One bounded check, never a database read or async chain per animation frame.
+      setTimeout(async () => {
+        try {
+          if (!ready()) return;
+          const freshness = graph.authoring[Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")];
+          if (typeof freshness?.isCurrent !== "function" || !await freshness.isCurrent(prepared.persistenceToken)) return;
+          if (!ready() || owner.ending) return;
+          owner.ending = true;
+          this.hostedContinuationFeedback = { graph, generation, sessionGeneration, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };
+          void this.endHostedPlay("completed");
+        } catch {} // Missing/failed freshness retains the normal terminal dwell.
+      }, 0);
+    }
+    if (!owner.ending && performance.now() - this.hostedCompletedAtMs > 1500) {
+      owner.ending = true;
+      setTimeout(() => {
+        if (this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed") void this.endHostedPlay("completed");
+      }, 0);
+    }
+  }
+
+  /** Keep the outgoing result only for the immediately following, matching hosted Play countdown. */
+  hostedCountdownFeedback(graph, session) {
+    const feedback = this.hostedContinuationFeedback, host = this.hostedVr ?? this.hostedFlat;
+    if (!feedback) return null;
+    const prepared = feedback.prepared;
+    if (!this.isCurrent(feedback.generation, graph) || feedback.graph !== graph || !host || host.app !== feedback.host.app || host.camera !== feedback.host.camera
+      || prepared.signal.aborted || session.purpose !== "play" || this.sessionGeneration > feedback.sessionGeneration + 1
+      || session.state === "playing" || session.state === "stopped") {
+      this.hostedContinuationFeedback = null;
+      return null;
+    }
+    return this.sessionGeneration === feedback.sessionGeneration + 1 && session.state === "countdown"
+      && this.libraryView.selectedCollectionId === prepared.collectionId
+      && prepared.entries.some((entry) => entry.handle.packageId === this.libraryView.selectedPackageId) ? feedback : null;
   }
 
   /**
@@ -2679,13 +2737,15 @@ export class AeroGame extends HTMLElement {
    * (unless it completed) and parks the gameplay world: hidden in the host scene, kept for the next
    * song (no teardown, no new application: m5ix.19). Fires aerobeat-xr-change { presenting: false,
    * hosted: true } (VR) and aerobeat-hosted-play-end { reason, summary }. Also called automatically
-   * ~1.5 s after a hosted song completes (reason "completed") and from the pause panel's "Menu"
+   * after the completed dwell (or immediately when a validated next family is ready), reason "completed",
+   * and from the pause panel's "Menu"
    * (reason "menu"). The element's own canvas is re-attached only when it plays on its own again.
    * @param {"completed"|"menu"|"host"|"stopped"} [reason]
    */
   async endHostedPlay(reason = "host") {
     if ((!this.hostedVr && !this.hostedFlat) || this.hostedPlayEnding) return;
     this.hostedPlayEnding = true;
+    if (reason !== "completed") this.hostedContinuationFeedback = null;
     try {
       const graph = this.graph;
       this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
@@ -2715,7 +2775,7 @@ export class AeroGame extends HTMLElement {
    */
   releaseHostedVr() {
     if (!this.hostedVr && !this.hostedFlat) return;
-    this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null;
+    this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
   }
 
@@ -3188,7 +3248,7 @@ export class AeroGame extends HTMLElement {
     const frameMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
     if (frameMode !== presentation.mode) { presentation.mode = frameMode; presentation.calibration = xrModeCalibration(presentation.body, frameMode); graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     this.pollXrButtons(graph, presentation);
-    if (this.hostedVr && !this.hostedPlayEnding && this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } } else this.hostedCompletedAtMs = null;
+    this.updateHostedCompletion(graph);
     // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
     if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
       const now = performance.now(); if (presentation.fadeInFromMs < 0) presentation.fadeInFromMs = now;
@@ -3236,10 +3296,11 @@ export class AeroGame extends HTMLElement {
     const score = `Score ${partition?.score ?? 0}`, combo = Number(partition?.combo ?? 0);
     /** @type {{lines:string[],emphasis?:"normal"|"countdown"}|null} */
     let hud = null;
-    if (this.xrLoadingLabel) hud = { lines: ["Loading song", this.xrLoadingLabel] };
+    const continuation = this.hostedCountdownFeedback(graph, session);
+    if (this.xrLoadingLabel && !continuation) hud = { lines: ["Loading song", this.xrLoadingLabel] };
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
-      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
+      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? ""), ...(continuation ? ["Song complete", `Score ${continuation.score}`] : [])], emphasis: "countdown" };
       else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", this.hostedVr ? "B / Y: menu" : "B / Y: exit VR"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
@@ -5119,6 +5180,7 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();
