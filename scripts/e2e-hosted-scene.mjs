@@ -88,6 +88,7 @@ function installPhaseProfile() {
       rows.push(row);
       const end = () => {
         row.end = performance.now(); row.ms = row.end - row.start;
+        if (label === 'game.ensureEquipmentConfigIdentity' && row.song === 1) w.__rec.nextExpected = { packageId: g.graph.content.getSnapshot().packageId, sessionGeneration: g.sessionGeneration };
         if (label === 'game.startSession' && row.song === 0) w.__rec.firstSessionStarted = row.end;
         if (label === 'game.playInHostedVr' && row.song === 1 && g.hostedVr && !g.xrLoadingLabel && ['countdown', 'playing'].includes(g.graph.gameplay.getSnapshot().session?.state)) w.__rec.nextActivationReady = row.end;
       };
@@ -95,7 +96,18 @@ function installPhaseProfile() {
       catch (e) { end(); row.error = String(e); throw e; }
     };
   };
-  for (const key of ['endHostedPlay', 'playInHostedVr', 'importBeatSaverById', 'requestLibrarySelection', 'selectLibraryPackage', 'prepareAdaptiveSong', 'loadSelectedAudio', 'startSession', 'performSelectContent', 'performSelectVariant', 'configureGameplayFromContent', 'refreshLibrary']) wrap(g, key, `game.${key}`);
+  const render = g.renderGameplay, display = g.runDisplayFrame;
+  let inDisplay = false;
+  g.runDisplayFrame = function (...args) { inDisplay = true; try { return display.apply(this, args); } finally { inDisplay = false; } };
+  g.renderGameplay = function (...args) {
+    const value = render.apply(this, args), r = w.__rec, expected = r.nextExpected;
+    if (inDisplay && !r.firstValidNextFrame && expected && this.frameTimer === 1 && this.sessionGeneration === expected.sessionGeneration) {
+      const session = this.graph.gameplay.getSnapshot().session;
+      if (session?.packageId === expected.packageId && ['countdown', 'playing'].includes(session.state)) r.nextRendered = { t: performance.now(), packageId: session.packageId, sessionGeneration: this.sessionGeneration, frameTimer: this.frameTimer };
+    }
+    return value;
+  };
+  for (const key of ['ensureEquipmentConfigIdentity', 'endHostedPlay', 'playInHostedVr', 'importBeatSaverById', 'requestLibrarySelection', 'selectLibraryPackage', 'prepareAdaptiveSong', 'loadSelectedAudio', 'startSession', 'performSelectContent', 'performSelectVariant', 'configureGameplayFromContent', 'refreshLibrary']) wrap(g, key, `game.${key}`);
   for (const [name, methods] of Object.entries({ authoring: ['loadPackage', 'reprocessBoxing', 'importBeatSaver'], content: ['loadPackage', 'loadSiblingPackages'], audio: ['load'], renderer: ['attachHosted', 'parkHosted', 'startXrPresentation'] })) for (const key of methods) wrap(g.graph[name], key, `${name}.${key}`);
   wrap(AudioContext.prototype, 'decodeAudioData', 'audio.decodeAudioData');
   wrap(OfflineAudioContext.prototype, 'decodeAudioData', 'audio.offlineDecodeAudioData');
@@ -138,7 +150,7 @@ function recorder() {
         }
         // First completed native render callback whose activation was already ready.
         // No snapshot work on every frame, synthetic frame, or assigned song clock.
-        if (!rec.firstValidNextFrame && rec.nextActivationReady != null && now >= rec.nextActivationReady) rec.firstValidNextFrame = { t: now, submittedAt: performance.now(), xrTime: time };
+        if (!rec.firstValidNextFrame && rec.nextRendered?.t >= now) rec.firstValidNextFrame = { t: now, submittedAt: performance.now(), xrTime: time, ...rec.nextRendered };
       });
       return session;
     };

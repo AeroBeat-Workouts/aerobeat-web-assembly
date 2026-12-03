@@ -66,11 +66,23 @@ Old SDK86 local tests are source proof, never remote/installed acceptance.
 
 ## Exact resume point
 
-SDK86f is frozen/pushed/tested. QA native first/next presentation markers and
-whole-live strict gate are source-ready; syntax PASS, actual runtime still pending,
-no product instrumentation framework. Baseline build587 PASS, alias restored.
-Runner+plan checkpoint is coherent for baseline; candidate activation adapter still
-awaits143's exact source commit through parent. Finish barrier/invariants, integrate prefetch and
-exact vendor repin, build/test candidate. Report frozen build to parent. Then await
-NEW grant; measure natural before/after +fresh normal shots and clean all owned
-resources before the newly specified deadline. No current browser/tunnel exists.
+02:32 checkpoint:793e010 integrated as2f59832; exact vendor86f/treebadb repin
+b0d5809 pushed onqa/kpb9-prefetch-inspection. Both baseline/candidate VitePASS;
+own affected Node32/32PASS0fail. Temporary content/vendor aliases RESTORED.
+New grant02:20–50 delivered02:21:48. ONE CPU4–7/noGPU browser launcher3133277,
+browser3133289, WS19771 UUID1c25fd7427ec1730f5b24a4c7d952337; localstatic19773,
+reversestatic5174. Launcher591/tunnel592 RUNNING; natural serial benchmark593
+RUNNING since02:29:17. Auto-close02:48:30, HARDcleanup49; parent report50.
+Actual next-first-frame marker now requires renderGameplay within runDisplayFrame,
+expected next packageId and sessionGeneration captured after adaptive via awaitable
+ensureEquipmentConfigIdentity, frameTimer1, then actual completed native callback.
+No readiness-only claim; sync methods remain synchronous. Existing adaptive barrier
+is still safe because793 does NOT background adaptive planning before final rating.
+End→valid may retain~11s adaptive and~0.8s audio; report honestly.
+Next: collect actual native before/after593 (do not duplicate), analyze full-live
+max and end→valid, then normal pair within deadline. Parent asked whether short
+1d436→849a45/140 normal-only pair is allowed: remaining window cannot comfortably
+fit two natural233s perf plus two45/360 natural visual runs. Natural acceptance
+remains155→849a/no forced finish; normal tolerance5%/unmasked unchanged. Await that
+engineering answer on next turn. Always clean591/592/ownscript/PIDs/ports by49,
+report Center complete through parent, no inferred extension.
