@@ -1,6 +1,110 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## New paired composition READY for a fresh parent-owned runtime grant
+## Actual paired QA COMPLETE — candidate REJECTED; resources CLOSED
+
+The new dde7d45/authoring0f/content8401/vendor86 candidate improves Native readiness to
+4169.8ms, but fails whole366.6ms and complete-boundary275.7ms against250ms. Normal first
+golden passes3.08%; second fails8.15% at unchanged5%, zero masks. The second capture is
+provably late on the SCENE clock, not an established static-art/theme regression.
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b rev208686 has SAME five required keys,
+references, criteria and evidence levels:2/5 current-build verified. ALL five rows now
+use the actual NEW build; no old5dd pass is reused. No installed/public acceptance.
+
+Parent normal ONCE07:38:51.235→07:42:45.472, driver1 (8/10), not a timeout. ALL9 actual
+artifacts LOCAL `.tmp/library-normal90-after` after explicit CLOSED notice, copy742
+collected0. Both actual PNGs and BOTH actual clock JSONs read alongside valid620 refs.
+All19 normal/Native identities match frozen build; current remote/local reference hashes
+match original df7389d3...133eac /9337d64c...cc014. References NEVER rerun/overwritten.
+Existing comparisons are runner.log15–16; no separate comparison image was emitted.
+
+Actual clock evidence and8.15% classification:
+- N0 original identity seam ready15.261/released90.0689 SCENEseconds, capture91.6273→
+  92.2986/songMs0/HUD3. Reference capture92.1457→93.4245; actual3.08% PASS5%.
+- N1 original target190, but ready AND released204.2545 SCENEseconds,14.2545s late;
+  actual capture204.6440→205.3407/songMs0/HUD3→2. Reference was ready155.9711, released
+  190.0179 and captured190.8152→191.8152. Original seam was unchanged; once readiness
+  missed190 it released immediately. This is a proven late-seam/animated-state mismatch.
+- Actual229387.3ms play-ready is PERFORMANCE/WALL time, NOT scene190. Normal N0 is the
+  4.004441s Samsung notification1d436, NOT Native233.736s MidnightCity. Foreground N1
+  import77349.7ms, total play119927.5ms, nested library refresh18806.4ms; spans are NOT
+  additive. Do NOT apply Native5500 to this visual case with its original barriers.
+  Its3371ms visual gap is NOT Native performance evidence.
+- Both actual/ref1280x720 images preserve Aqua water/sky/path/swords/countdown. Rotating
+  gems, water animation and HUD phase differ. No demonstrated static geometry/theme
+  regression, but no claim every8.15% differing pixel is explained by one region.
+  The unchanged5% golden remains FAIL; no nearest-pass, masks, new guard, ref edit or retry.
+- Normal phaseerrorrows0; existing4ReadPixelsGPUstall/Canvas2D warnings retained, not
+  a global exception-free claim. Same app/world/XRsession/calibration1build1reuse.
+
+Parent independently07:44:00 confirmed ALL6 fresh PIDs261113/261133/261194/291779/291799/
+291860 ABSENT, ALL4PGIDsEMPTY,5173/19801ABSENT. Fresh07:30–07:55 Center grant was EARLY
+RETURNED e3c54019 at07:44:23 BEFORE deadline; reminder50 DELETED. NO live grant/browser/
+controller. Worker did passive artifact copies and local read-only analysis ONLY.
+No source/canonical/pin/build edit, new probe, auditor, design chain or BEFORE rerun.
+Bead remains OPEN/in_progress/assigned parentc19; main2384182 and its rejected state
+unchanged. ONE coherent final QA handoff follows own-plan/Bead push; no further run.
+
+## Actual Native detail — readiness improved, both gap requirements still FAIL
+
+Parent-owned actual07:30:43.572→07:36:25.573, owner261113/browser261133/driver261194,
+actual driver1 (8/10), NOT timeout. Parent independently07:37:21 confirmed all3PIDs
+ABSENT,2PGIDsEMPTY,5173/19801ABSENT. Fresh grant07:30–07:55ET, cores4–7/up8GiB,
+ONE software/noGPU/Spark-local. Parent launched ONE normal07:38:51/owner291779,
+subsequently CLOSED as recorded above. Worker retrieved it only after explicit CLOSED
+notice. No worker launch, source/pin/build change, probe, extra auditor or BEFORE rerun.
+
+ALL5 CLOSED Native artifacts are LOCAL `.tmp/library-native-after`: phase-profile,
+fulladvance-trace, runner/owner logs and spark-owner. Copy741 collected0. All19 actual
+emitted identities equal the frozen dde7d45/0f4dbf9/content8401/vendor86 build below.
+
+- Whole inclusive88938.3→actual completed valid N1callback331976.1:2304intervals,
+  max366.6ms FAIL250; next326.3/323.1/315.7/282.1/280.4/275.7/264.4/260.2.
+- COMPLETE inclusive boundary uses actual N0end327806.3 minus1500=326306.3 through
+  completed callback331976.1:56intervals,275.7ms FAIL250. CLI57/readiness is broader,
+  not this complete-boundary proof. Exact275.7 gap331669→331944.7.
+- End→completed valid N1 is4169.8ms PASS5500, versus prior5dd20663.4. Sandstorm
+  package/gen4/frameTimer1 renders331959.1, callback completes331976.1, countdown.
+  This real improvement does NOT pass the boundary row's conjunction with250ms.
+- Refresh16.2ms versus18711.7; selection4056.5/audio850.8/decode800.9/adaptive4.2.
+- Warm138074.6→257814.7=119740.1ms includes the new pure library read; N0 playing
+  before/after with all six foreground identities unchanged. It completes before final
+  N0 finishAdaptive326035→326037.7 and natural233.7359375s counted rating2→-.135795215.
+  Same app/world/XRsession/calibration1build1reuse. Warm/currentN/final-rating PASS.
+  Recorded phaseerrorrows0; runner has4ReadPixelsGPUstall + Canvas2D readback warnings,
+  not a global no-exception claim or proof those warnings caused these Native gaps.
+
+Existing helper70 completed ONE bounded actual CPU attribution; no serial research.
+Actual integration navigation4365450815120us/pid-tid261231, Profile0x1. Sample self-time
+estimates below are clipped to XR gaps and combine recursive self samples only once.
+
+1.366.6ms gap132397.8→132764.4 contains240ms task132521.6→132761.6 plus preceding124ms
+XRtask. Actual API human2:82472→Pn2:82373→In2:83177 maps SDK generated-assembly.js96–108
+applyGeneratedAudioEdits←renderGeneratedSong182ff. Lead allocation and per-sample gain/
+clamp/copy loop self144.263ms; whole-gap program170.314/GC18.230 remain separate.
+NOT one366ms callback and NOT persistence attribution.
+2.326.3ms gap132764.4→133090.7 contains225ms task132862.4→133087.4, v8callback224.431.
+Actual vorbis-encoder-Cs_lOC7l.js human1:195 self221.157ms is ffmpeg-wasm-encoder.js35–41:
+Float32Array allocation and synchronous planar→interleaved PCM loop BEFORE ff.writeFile/
+ffmpeg worker encode. Whole-gap program76.803/GC9.185. Not WASM codec CPU.
+3.323.1ms gap213324.7→213647.8 contains231ms task213414.2→213645.2, callback231.687.
+NEW retained Se→E→Cn(validateAuthoredPackage API2:61318)→reprocessBoxing(main18913:236299)
+matches validator.js26–35/service.js184ff. Frame alone does not choose service188 versus
+242 validation call. Canonicalself133.488/clonewe25.634/Cn18.746/GC24.502/program75.711.
+Clone stack we→Gt→on→Ot→jt proves NEW post-tx COOPERATIVE decoder, NOT old5dd syncdrain.
+4.DIFFERENT boundary275.7 gap has183ms task331759.7→331942.7; whole-gap program176.961
+remains UNATTRIBUTED. Small named normalization/renderMarkup8.484/equipmentControls3.953
+under configureGameplayFromContent(main18913:482222)←performSelectContent18913:447528
+cannot explain the dominant native/program time. Do not label it IDB/audio/validator.
+
+Smallest NEXT owner source check: the two captured pure PCM loops and their existing
+renderGeneratedSong/encoder call boundaries. No patch/design/SDK-scope expansion here.
+Validator reprocessBoxing is independently captured; boundary dominant cause stays UNKNOWN.
+Native functional rows were updated FIRST at the Native-only checkpoint: then1/5
+current-build verified, whole+boundary FAIL/warm PASS. After the CLOSED normal review,
+all five rows now use actual new-build evidence and2/5 pass, as recorded at the top.
+No extra run or research followed this single bounded attribution.
+
+## Historical07:27 paired composition READY checkpoint
 
 Parent approved composition at07:14ET. This build contains the two Source143 fixes:
 cooperative individual package reads and a fully validated library read during N,
