@@ -150,4 +150,26 @@ no adaptive/clock mutation, native isolation, two visual-only timeouts, source c
 order). These are offline checks, not runtime/golden acceptance. Product builds and
 36 affected-test result stay unchanged. Fresh90/190 runtime proof needs the new slot.
 Acceptance tracker now explicitly marks both fresh references PENDING and all5 rows
-unverified. All owned jobs settled/collected; no browser has been started since cleanup.
+unverified. Old-slot jobs settled/collected; no browser started without a new grant.
+
+## Active NEW grant03:20–45, received by child03:31:24
+
+Both immutable builds and pushed0bb4754 runner ready before launch. Fresh remote5173
+and19791 verified free; new own directory `kpb9-prefetch-c19-20261203b`, launcher3413597,
+browser3413609, WS19791 UUIDc3d0b8043324cfc4c339aaf38845af35, localstatic19793,
+reverseSUPPORTEDorigin5173. Jobs611launcher/612tunnel/613NATIVE are owned/running.
+Auto-close03:43:30, hardcleanup03:44, parentverify/report03:45. SameCPU4–7/8GiB,
+ONEsoftwareChromium/noGPU/retainedruntimeREADONLY. No oldbrowser or oldgrant reuse.
+
+613 started03:32:54, fullcache NATURAL155→849a ONLY, no override/visualbarrier/screenshots,
+`--expect-family-warm`, output `.tmp/kpb9-api-cache-native-grant0320`. Reuse valid
+proper native control, no beforePERF repeat. Do not interrupt healthy native or mutate
+its build/runner. Collect actual first valid next render, inclusive whole-live max,
+warm/foreground/finalrating evidence. No outcome assumed while running.
+
+Grant arrived with only~12min left. Parent asked early for extension through03:55
+because native6–7min plus fresh90/190normalPAIR7–9min cannot fit remaining time.
+No extension authority yet. If denied/late, prioritize complete native and mark
+normal incomplete, retain43:30 auto-close/44cleanup. If granted, change ONLYowned
+deadline safely AFTERhealthy native by gracefulclose/relaunch, ONEbrowser atonce.
+Fresh90/190normal BEFORE+AFTER only afternative and budget review; no old45/140 reuse.
