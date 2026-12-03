@@ -8,9 +8,10 @@ import { SECTIONS, REPORT_REASONS } from "./friends.js";
 
 const X = 960, W = 900;
 
-/** Birth month/year editor and its separate confirmation screen.
+/** Birthday editor with an optional day and a separate read-only confirmation.
+ * A null day is unknown; date stepping and validation belong to the controller.
  * @param {{kit: any}} a
- * @param {{month: number, year: number, confirming: boolean, saving: boolean, error: string, editing: boolean}} state
+ * @param {{month: number, day: number | null, year: number, invalidDate: boolean, confirming: boolean, saving: boolean, error: string, editing: boolean}} state
  * @param {{action: (id: string) => void, cancel: () => void}} actions
  */
 export function birthdayScreen({ kit }, state, actions) {
@@ -19,17 +20,17 @@ export function birthdayScreen({ kit }, state, actions) {
   if (state.confirming) {
     parts.push(kit.add({ kind: "panel", x: 800, y: 380, w: 1040, h: 150,
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
-        T(g, `${month} ${state.year}: is your birthday?`, w / 2, 88, { size: 34, align: "center" });
+        T(g, `${month}${state.day == null ? "" : ` ${state.day}`} ${state.year}: is your birthday?`, w / 2, 88, { size: 34, align: "center" });
       } }));
     parts.push(kit.add({ kind: "pill", x: 620, y: 580, w: 300, h: 72, name: "age-change", disabled: state.saving, onSelect: () => actions.action("edit"),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Change", w / 2, 47, { size: 30, align: "center" }) }));
-    parts.push(kit.add({ kind: "pill", x: 980, y: 580, w: 300, h: 72, name: "age-confirm", accent: true, disabled: state.saving, onSelect: () => actions.action("confirm"),
+    parts.push(kit.add({ kind: "pill", x: 980, y: 580, w: 300, h: 72, name: "age-confirm", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("confirm"),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.saving ? "Saving…" : "Confirm", w / 2, 47, { size: 30, align: "center" }) }));
   } else {
     if (state.editing) parts.push(kit.add({ kind: "plate", x: 800, y: 255, w: 1000, h: 70,
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
-        T(g, "Enter your birthday again.", w / 2, 26, { size: 24, weight: 400, align: "center" });
-        T(g, "We keep only your age band, not the date.", w / 2, 58, { size: 24, weight: 400, align: "center" });
+        T(g, "Enter your birth year; check the month and optional day.", w / 2, 26, { size: 24, weight: 400, align: "center" });
+        T(g, "We keep your age band and supplied month/day, never your birth year.", w / 2, 58, { size: 24, weight: 400, align: "center" });
       } }));
     parts.push(kit.add({ kind: "pill", x: 540, y: 340, w: 100, h: 76, name: "age-month-prev", disabled: state.saving, onSelect: () => actions.action("month-down"),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "<", w / 2, 52, { size: 38, align: "center" }) }));
@@ -37,19 +38,25 @@ export function birthdayScreen({ kit }, state, actions) {
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, month, w / 2, 52, { size: 38, align: "center" }) }));
     parts.push(kit.add({ kind: "pill", x: 1060, y: 340, w: 100, h: 76, name: "age-month-next", disabled: state.saving, onSelect: () => actions.action("month"),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, ">", w / 2, 52, { size: 38, align: "center" }) }));
-    parts.push(kit.add({ kind: "plate", x: 800, y: 460, w: 220, h: 76,
+    parts.push(kit.add({ kind: "pill", x: 540, y: 440, w: 100, h: 76, name: "age-day-prev", disabled: state.saving, onSelect: () => actions.action("day-down"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "<", w / 2, 52, { size: 38, align: "center" }) }));
+    parts.push(kit.add({ kind: "plate", x: 800, y: 440, w: 360, h: 76,
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.day == null ? "Day (optional)" : `Day ${state.day}`, w / 2, 52, { size: 32, align: "center" }) }));
+    parts.push(kit.add({ kind: "pill", x: 1060, y: 440, w: 100, h: 76, name: "age-day-next", disabled: state.saving, onSelect: () => actions.action("day-up"),
+      draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, ">", w / 2, 52, { size: 38, align: "center" }) }));
+    parts.push(kit.add({ kind: "plate", x: 800, y: 540, w: 220, h: 76,
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, String(state.year), w / 2, 52, { size: 38, align: "center" }) }));
     [
       { x: 420, w: 160, label: "-10 y", name: "age-year-down-10", id: "year-down-10" },
       { x: 610, w: 100, label: "<", name: "age-year-down", id: "year-down" },
       { x: 990, w: 100, label: ">", name: "age-year-up", id: "year-up" },
       { x: 1180, w: 160, label: "+10 y", name: "age-year-up-10", id: "year-up-10" },
-    ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: 460, w: b.w, h: 76, name: b.name, disabled: state.saving, onSelect: () => actions.action(b.id),
+    ].forEach((b) => parts.push(kit.add({ kind: "pill", x: b.x, y: 540, w: b.w, h: 76, name: b.name, disabled: state.saving, onSelect: () => actions.action(b.id),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, b.label, w / 2, 49, { size: 32, align: "center" }) })));
-    parts.push(kit.add({ kind: "pill", x: 800, y: 600, w: 320, h: 72, name: "age-continue", accent: true, disabled: state.saving, onSelect: () => actions.action("continue"),
+    parts.push(kit.add({ kind: "pill", x: 800, y: 640, w: 320, h: 72, name: "age-continue", accent: true, disabled: state.saving || state.invalidDate, onSelect: () => actions.action("continue"),
       draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Continue", w / 2, 47, { size: 30, align: "center" }) }));
   }
-  if (state.error) parts.push(kit.add({ kind: "plate", x: 800, y: 700, w: 1120, h: 60,
+  if (state.error) parts.push(kit.add({ kind: "plate", x: 800, y: 730, w: 1120, h: 60,
     draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, state.error, w / 2, 38, { size: 22, weight: 400, align: "center", max: w - 40 }) }));
   parts.push(kit.add({ kind: "pill", x: 800, y: 800, w: 240, h: 64, name: "setup-cancel", disabled: state.saving, onSelect: actions.cancel,
     draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => T(g, "Cancel", w / 2, 42, { size: 28, align: "center" }) }));
@@ -292,9 +299,9 @@ export function reportScreen({ kit }, who, onPick, onBack) {
  * Playlist detail "Friends" block in Your progress. Placed in free space measured on the live
  * frutiger-aqua layout (design px), between the recommendations and More, and right of the song
  * bubbles on a preview. Shown only on those screens, never during play.
- * @param {{kit: Record<string, any>, ctl: ReturnType<typeof import("./friends.js").createFriendsController>, menu: Record<string, any>, content: () => Record<string, any> | null, isMenu: () => boolean, onOpen: () => void}} o
+ * @param {{kit: Record<string, any>, ctl: ReturnType<typeof import("./friends.js").createFriendsController>, menu: Record<string, any>, content: () => Record<string, any> | null, isMenu: () => boolean, onOpen: () => void, birthdayGreeting?: () => string}} o
  */
-export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen }) {
+export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen, birthdayGreeting = () => "" }) {
   /** @type {Record<string, any>[]} */ let parts = []; let key = "";
   let destroyed = false, revision = 0;
   const clear = () => { for (const p of parts) kit.remove(p); parts = []; };
@@ -304,21 +311,23 @@ export function createFriendsOverlays({ kit, ctl, menu, content, isMenu, onOpen 
     const c = content();
     const pl = id === "preview" ? (s.index === 0 ? c?.playlistOfTheDay : c?.recommended?.[s.index - 1]) : null;
     const want = !isMenu() || menu.hidden ? "" : id === "home" ? "home" : id === "preview" && pl?.source === "aerobeat-api" ? `preview:${pl.id}` : "";
-    if (want === key) return;
+    const greeting = want === "home" ? birthdayGreeting() : "";
+    const nextKey = want ? `${want}:${greeting}` : "";
+    if (nextKey === key) return;
     const run = ++revision;
-    key = want; clear();
+    key = nextKey; clear();
     if (!want) return;
     if (want === "home") {
       const v = ctl.homeCard();
       parts = [kit.add({ kind: "panel", x: 1190, y: 585, w: 520, h: 150, depth: 1.85, name: "home-friends", onSelect: onOpen, draw: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ w) => {
         T(g, v.title, 24, 36, { size: 22 }); if (v.seeAll) T(g, `${v.seeAll} ›`, w - 24, 36, { size: 16, weight: 400, align: "right", color: SOFT });
-        v.lines.slice(0, 3).forEach((l, i) => T(g, l, 24, 70 + i * 28, { size: i ? 16 : 17, weight: i ? 400 : 700, max: w - 48 }));
+        (greeting ? [greeting, ...v.lines] : v.lines).slice(0, 3).forEach((l, i) => T(g, l, 24, 70 + i * 28, { size: i ? 16 : 17, weight: i ? 400 : 700, max: w - 48 }));
       } })];
     } else {
       const v = await ctl.playlist(pl.id);
       // A theme swap destroys this menu/app; reset may also start a newer read for the
       // same playlist. Neither completion owns a drawing slot on the retired screen.
-      if (destroyed || menu.destroyed || revision !== run || key !== want || !isMenu() || menu.hidden || menu.screen?.id !== id || menu.screen?.index !== s.index || !v || (!v.rows.length && !v.mine)) return;
+      if (destroyed || menu.destroyed || revision !== run || key !== nextKey || !isMenu() || menu.hidden || menu.screen?.id !== id || menu.screen?.index !== s.index || !v || (!v.rows.length && !v.mine)) return;
       parts = [kit.add({ kind: "panel", x: 860, y: 800, w: 380, h: 40 + 30 * (v.rows.length + (v.mine ? 1 : 0) + (v.more ? 1 : 0)) + 20, depth: 1.85, name: "preview-friends", draw: (/** @type {CanvasRenderingContext2D} */ g) => {
         let y = 34; T(g, "Your progress", 22, y, { size: 19 }); y += 30;
         if (v.mine) { T(g, v.mine, 22, y, { size: 16, weight: 400 }); y += 30; }

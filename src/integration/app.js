@@ -34,6 +34,7 @@ import { qrCanvas, runDeviceSignIn } from "./device-sign-in.js";
 import { DEFAULT_THEME_ID, readAthleteThemeId, readPlaylistThemeToggle, resolveTheme, saveAthleteThemeId, savePlaylistThemeToggle, settingsPlaceSpec } from "./theme-picker.js";
 import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
+import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen, smsScreen, canStartSms } from "./friends-screens.js";
 
@@ -107,7 +108,8 @@ const state = { mode: /** @type {"menu" | "game"} */ ("menu"), run: /** @type {n
   /** The signed-in athlete's inbox, or null (guest, no inbox, failed). */
   inbox: /** @type {import("./dmca-ui.js").Inbox | null} */ (null),
   /** The hero card per DMCA place (removed playlist, removed song, an opened message). */
-  cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}) };
+  cards: /** @type {Record<string, import("./dmca-ui.js").CardSpec>} */ ({}),
+  birthday: /** @type {{month: number, day: number} | null} */ (null) };
 
 /** @type {Record<string, any> | null} */
 let menu = null;
@@ -577,10 +579,11 @@ async function applyAthlete() {
   }
   await myMusic.refresh();
   await applyHomeTheme();
+  await refreshOwnBirthday().catch(() => {});
   friendsCtl ??= createFriendsController({ api: auth.api });
   void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
   if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
-  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; kitHost?.close(); }
+  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
@@ -609,7 +612,7 @@ function syncFriendsOverlays() {
   if (!menu || menu.destroyed) return;
   if (!auth.athlete || auth.athlete.ageRequired) { if (overlays) { overlays.reset(); void overlays.sync(); } }
   kitHost ??= createKitHost({ menu, pc });
-  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends() });
+  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends(), birthdayGreeting: () => isLocalBirthday(state.birthday) ? "Happy Birthday!" : "" });
   void overlays.sync();
 }
 /** Settings opens choices; Home opens the normal tab unless Friends is off.
@@ -627,12 +630,12 @@ async function openFriends(section = "code") {
 // Account setup: birthday → handle → rights, with birthday re-entry from Account settings.
 // ---------------------------------------------------------------------------
 
-const setup = { month: 1, year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
+const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
 async function showAccountPlace() {
   const profile = await auth.api.friends.me().catch(() => null);
   const adult = profile?.ageBand === "adult";
-  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band only", action: "birthday" }, ...(adult ? [{ title: "SMS text alerts", sub: "Optional friend alerts", action: "sms" }] : []), { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
+  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band and optional month/day", action: "birthday" }, ...(adult ? [{ title: "SMS text alerts", sub: "Optional friend alerts", action: "sms" }] : []), { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
   if (kitHost?.open) kitHost.close({ id: "account" });
   else await menu.goTo({ id: "account" });
 }
@@ -708,16 +711,32 @@ async function stopSms() {
   catch { sms.error = "Could not turn off texts. Please retry."; }
   finally { sms.saving = false; if (sms.open) showSms(); }
 }
+/** Load only the authenticated athlete's own month/day; never from Friends views. */
+async function refreshOwnBirthday() {
+  const id = auth.athlete?.athleteId;
+  state.birthday = null;
+  if (!id) return;
+  const { body } = await auth.api.request("/v1/me");
+  if (auth.athlete?.athleteId === id) state.birthday = ownBirthday(body);
+}
+function resetBirthdayDraft() {
+  setup.month = 1; setup.day = null; setup.year = new Date().getUTCFullYear() - 25;
+}
 async function editBirthday() {
+  const id = auth.athlete?.athleteId;
+  try { await refreshOwnBirthday(); }
+  catch { say("Could not load your birthday. Please retry."); return; }
+  if (!id || auth.athlete?.athleteId !== id) return;
   setup.editing = true; setup.confirming = false; setup.ageError = "";
-  // Only the age band is retained, so this is a new entry, not a saved-date prefill.
-  setup.month = 1; setup.year = new Date().getUTCFullYear() - 25;
+  resetBirthdayDraft();
+  if (state.birthday) { setup.month = state.birthday.month; setup.day = state.birthday.day; }
   await showAgePlace();
 }
 async function cancelSetup() {
   if (setup.ageSaving || setup.rightsSaving) return;
   const editing = setup.editing;
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.confirming = false; setup.editing = false;
+  resetBirthdayDraft();
   overlays?.reset();
   if (editing) { await showAccountPlace(); return; }
   await auth.signOut();
@@ -762,7 +781,8 @@ async function saveRightsSetup() {
 async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
   overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
-  kitHost.show((a) => birthdayScreen(a, { ...setup, saving: setup.ageSaving, error: setup.ageError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } }));
+  const dateError = birthdayDateError(setup);
+  kitHost.show((a) => birthdayScreen(a, { ...setup, invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } }));
 }
 /** @param {string} action */
 async function ageAction(action) {
@@ -775,15 +795,24 @@ async function ageAction(action) {
   if (action === "year-up") setup.year += 1;
   if (action === "year-up-10") setup.year += 10;
   setup.year = ageView(setup).year;
+  if (action === "day-down" || action === "day-up") setup.day = stepBirthdayDay(setup.day, action === "day-down" ? -1 : 1, setup.year, setup.month);
+  if ((action === "continue" || action === "confirm") && birthdayDateError(setup)) { await showAgePlace(); return; }
   if (action === "continue") setup.confirming = true;
   if (action === "edit") setup.confirming = false;
   if (action !== "confirm") { await showAgePlace(); return; }
   setup.ageSaving = true; await showAgePlace();
   try {
-    const r = await auth.api.friends.setAge(setup.month, setup.year);
+    // The pinned legacy setAge helper accepts only month/year. Use its existing
+    // authenticated request path for the additive day contract, then refresh as it does.
+    const { body: r, status } = await auth.api.request("/v1/me/age", { method: "PUT", body: birthdayPayload(setup) });
+    if (status !== 200 || !["adult", "teen", "under13"].includes(r?.band)) throw new Error("Missing saved age confirmation");
+    if (r.band === "under13") { setup.confirming = false; setup.ageOpen = false; setup.editing = false; resetBirthdayDraft(); await auth.signOut().catch(() => {}); await applyAthlete(); kitHost?.close(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); return; }
+    await auth.api.refresh();
+    await refreshOwnBirthday();
     setup.confirming = false; setup.ageOpen = false;
-    if (r.band === "under13") { setup.editing = false; await auth.signOut().catch(() => {}); await applyAthlete(); kitHost?.close(); say("AeroBeat accounts are for 13 and over. You can keep playing as a guest.", 10000); return; }
-    if (setup.editing) { setup.editing = false; say("Birthday updated. We keep only your age band."); await showAccountPlace(); }
+    resetBirthdayDraft();
+    overlays?.reset();
+    if (setup.editing) { setup.editing = false; say("Birthday updated. Birth year is not saved."); await showAccountPlace(); }
     else await showHandlePlace();
   } catch (error) { setup.ageError = `Could not save your age (${message(error)}).`; }
   finally { setup.ageSaving = false; if (setup.ageOpen) await showAgePlace(); }
