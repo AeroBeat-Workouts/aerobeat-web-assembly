@@ -6,8 +6,10 @@
  */
 export function backgroundSongTask(signal) {
   signal.throwIfAborted();
-  const scheduler = /** @type {{postTask?: (callback: () => void, options: {priority: string, signal: AbortSignal}) => Promise<void>} | undefined} */ (globalThis.scheduler);
-  if (scheduler?.postTask) return scheduler.postTask(() => signal.throwIfAborted(), { priority: "background", signal });
+  const scheduler = /** @type {{postTask?: (callback: () => void, options: {priority?: string, signal: AbortSignal}) => Promise<void>} | undefined} */ (globalThis.scheduler);
+  // A TaskSignal owns mutable priority. An explicit priority would pin the task and defeat promotion.
+  const taskPriority = /** @type {AbortSignal & {priority?: string}} */ (signal).priority;
+  if (scheduler?.postTask) return scheduler.postTask(() => signal.throwIfAborted(), { ...(taskPriority ? {} : { priority: "background" }), signal });
   // Browsers without Scheduler still yield to their host queue between bounded pipeline stages.
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -26,7 +28,7 @@ export function backgroundSongTask(signal) {
  * @param {(selection: Selection) => Promise<unknown>} [consume] Refresh the library only after current-song finalization.
  */
 export function createNextSongPreparation(prepare, consume) {
-  /** @type {{run: Run, map: Map, controller: AbortController, promise: Promise<{value: Selection} | {error: unknown}>} | null} */
+  /** @type {{run: Run, map: Map, controller: AbortController & {setPriority?: (priority: string) => void}, promise: Promise<{value: Selection} | {error: unknown}>} | null} */
   let slot = null;
   const clear = () => { slot?.controller.abort(); slot = null; };
   return {
@@ -35,7 +37,9 @@ export function createNextSongPreparation(prepare, consume) {
     start(run, map, via) {
       if (slot?.run === run && slot.map === map) return;
       clear();
-      const controller = new AbortController(), signal = controller.signal;
+      const TaskController = /** @type {{TaskController?: new(options: {priority: string}) => AbortController & {setPriority: (priority: string) => void}}} */ (globalThis).TaskController;
+      const controller = TaskController ? new TaskController({ priority: "background" }) : new AbortController();
+      const signal = controller.signal;
       const checkpoint = () => backgroundSongTask(signal);
       const promise = checkpoint().then(() => prepare(map, via, { signal, checkpoint })).then(
         (value) => ({ value }), (error) => ({ error })
@@ -48,6 +52,8 @@ export function createNextSongPreparation(prepare, consume) {
     async take(run, map, via) {
       const current = slot;
       if (current?.run !== run || current.map !== map) return prepare(map, via);
+      // Advance needs this same work now; it must not wait indefinitely for background idle time.
+      current.controller.setPriority?.("user-visible");
       const result = await current.promise;
       if (slot !== current || current.controller.signal.aborted) throw new DOMException("Song preparation cancelled", "AbortError");
       if ("error" in result) { slot = null; return prepare(map, via); }

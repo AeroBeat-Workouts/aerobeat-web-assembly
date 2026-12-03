@@ -91,6 +91,44 @@ test("scheduler dispatch is background priority and abortable; fallback yields t
   await pending;
 });
 
+test("advance promotes the same pending background work rather than waiting for idle forever", async () => {
+  const previousScheduler = Object.getOwnPropertyDescriptor(globalThis, "scheduler");
+  const previousController = Object.getOwnPropertyDescriptor(globalThis, "TaskController");
+  const queued = [], priorities = [], entered = deferred();
+  const drain = () => {
+    for (const task of queued.splice(0)) {
+      if ((task.options.priority ?? task.options.signal.priority) === "background") queued.push(task);
+      else Promise.resolve().then(task.callback).then(task.resolve, task.reject);
+    }
+  };
+  class PriorityController extends AbortController {
+    constructor({ priority }) { super(); this.priority = priority; Object.defineProperty(this.signal, "priority", { get: () => this.priority }); }
+    setPriority(priority) { this.priority = priority; priorities.push(priority); drain(); }
+  }
+  Object.defineProperty(globalThis, "TaskController", { configurable: true, value: PriorityController });
+  Object.defineProperty(globalThis, "scheduler", { configurable: true, value: { postTask(callback, options) {
+    return new Promise((resolve, reject) => { queued.push({ callback, options, resolve, reject }); drain(); });
+  } } });
+  try {
+    let calls = 0;
+    const run = {}, map = {};
+    const next = createNextSongPreparation(async (_map, _via, options) => {
+      calls++; await options.checkpoint(); entered.resolve(); return "ready";
+    });
+    next.start(run, map, "daily");
+    await tick(); assert.equal(calls, 0, "during N preparation remains genuinely background priority");
+    const advance = next.take(run, map, "daily");
+    await tick();
+    assert.equal(calls, 1, "mandatory advance must release the same queued preparation even without idle time");
+    await entered.promise; assert.equal(await advance, "ready");
+    assert.deepEqual(priorities, ["user-visible"]);
+    assert.equal(calls, 1, "no foreground re-import is launched");
+  } finally {
+    if (previousScheduler) Object.defineProperty(globalThis, "scheduler", previousScheduler); else delete globalThis.scheduler;
+    if (previousController) Object.defineProperty(globalThis, "TaskController", previousController); else delete globalThis.TaskController;
+  }
+});
+
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
 // Do not fabricate fields on run: doing so hid the nonexistent advance flag regression.
 function producedHostRun({ xr = false, hostedAdvance = true, active = true, purpose = "play", single = false } = {}) {
