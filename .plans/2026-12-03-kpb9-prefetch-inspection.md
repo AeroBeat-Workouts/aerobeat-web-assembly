@@ -1,6 +1,115 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## READY for fresh runtime QA: authoring5dd built and staged; NO active grant
+## Actual5dd native: whole450.6 / completeboundary254.6 FAIL250; parent owns normal
+
+The new build still fails both250ms performance gates. Package warming and world reuse
+pass. Normal screenshots are pending the parent's closure notice; this worker must not
+launch or repeat a runtime case. Source remains unchanged during diagnosis.
+
+Parent owns ALL launches/cleanup/return in fresh Dec3 06:25–06:50ET Center grant,
+STOP06:47:30/reminder45 at06:46. Existing NEWnative completed actualdriver1(8/10),
+NOTtimeout; no repeat. Parent independently verified native4175190/4175214/4175275,
+their2groups and5173/19801 ABSENT06:35:04. THEN parent launched ONE normal at06:35:04,
+actualowner9223 (kernel PIDwrap, not typo), OUT`.tmp/idbread-normal90-after`, original
+90/190+SAME620refs/zeroMasks5%. This worker launches NO runtime/remoteCPU/server/
+tunnel/browser, performs ONLY passive artifact copy and readonly LOCAL Pico analysis.
+Normal artifacts are retrieved only after parent confirms closed. No source/pin change.
+
+Native677 artifactcopy collected0: actualphase/fulltrace/runner/owner/metadata LOCAL
+`.tmp/idbread-native-after`. Exactc9e69e7+/authoring5dd/content8401/vendor86. Correct
+155→849a natural233.7359375s, countedrating2→-0.135795215. Warm103487→148445=44958ms,
+N0playing before/after and package/chart/sessionPackageId/gen2/audioSourceId/frameTimer1
+unchanged. FinishAdaptive295511.2→295513.4 beforeN0end297223. ActualSandstorm/gen4/
+frameTimer1native render317870.9, completedcallbacksubmitted317886.4; sameapp/world/
+XRsession/calibration retained1build1reuse. No screenshot/clockbarrier/override in native.
+
+INDEPENDENT complete inclusive overlap formula remains f.t>=start AND f.t-f.dt<=end:
+whole58524.3→317886.4,2702intervals,max450.5999994ms at141879.5 FAIL250;
+completeboundary[end-1500=295723,valid317886.4],275intervals,max254.6000004 FAIL250
+(another253.1). CLI276 is a broader readiness slice, NOT substituted for completeboundary.
+End→ACTUALvalid20663.4ms versus BEFORE5460.5. Otherwhole394.9/386.8/359.9/337.6/
+336.2/331.1/305/302.9/292.2 also>250. Oldd500965.2/952callback evidence retained,
+NOT rerun or relabeled. No tolerance/gapfilter/valid-end relaxation.
+
+Refresh18711.7ms vsBEFORE3683.5 is an enclosing WALLspan, not callback attribution.
+Selection1848.5/audio804.5/decode759.9/adaptive3.8. Recordedphaseerrorrows0 and no
+exception/pageerror lines observed in runner; NOT global absence proof. Existinghelper70
+finished bounded LOCAL readonly CPU attribution06:39:18, no files/source/runtime changes.
+Correct integration navigationStart4361664103708us,pid/tid4175312; Profile0x1starts
+4361664122847us. Exclusive samples clipped to actualgap windows, recursive leaves once:
+
+-450.6ms XR141428.9→141879.5: LongTask141515.6/362, v8.callFunction361.769ms;
+explicitIDBcallback182.128 PLUSfollowing same-taskcontinuation. Canonicalsteps248.637ms
+(115.254 underresolveRecordAssets;132.992 underseparatexn continuation),clone29.762,
+copyRecordSteps19.405,GC8.728,program74.292 overWHOLEgap—notallthe362ms callback.
+-394.9ms XR138600.4→138995.3: LongTask138691.5/302,v8call302.009;IDBbody149.073.
+Canonical210.015 (94.145 underrn +114.802 underxn),clone24.345,copy15.120,GC11.742,
+program73.577. Thus NOTpredominantlyGC/nativelargeclone, nor theoldbulk-list callback.
+
+PROVEN servedAPI`api-content-BmI63feN.js` HUMANline:column chain: guarded2:59876→anon
+2:34217→rn2:55733(resolveRecordAssets)→B2:44783(copyRecord)→Wt2:44887(copyRecordSteps)
+→Se2:11288(canonicalJsonSteps) ORwe2:13003(cloneData). Source5dd persistence.js162
+individual-get tx.oncomplete callsresolveRecordAssets;349 immediatelycopyRecord;
+282–286 SYNCHRONOUSLY drain generator, nohostyields. Canonicalrecursivegenerator is
+canonical.js25–72. Theseactual individual-get completion/drains differ from newbulk
+cooperative driver166–206 afterreadonly completion. Separatexn human2:60805 is real,
+but exactsource-method/asyncparent NOTindependentlyresolved: doNOTlabelacquisition/
+adaptive/publiccanonicalguess. This points bounded next-source inspection at existing
+individual-get asset-resolution/copy drain; thisQAworker makes NOpatch/pinchange.
+
+Completeboundary254.6 XR317603.7→317858.3 contains178ms task317677.6. Wholegap
+program159.546ms;taskprogram89.986. NamedremainderUI/config integrationentryi2:76738
+←Li2:76584←Bi2:78895←configureGameplayFromContent18913:480535←performSelectContent
+18913:445841. renderMarkup6.875ms/equipmentcontrols5.962ms,GC5.189. Dominantnative/
+program remainsUNATTRIBUTED: no honestIDB/canonical/shaderblame for THISboundarymax.
+Boundary253.1 XR316755.6→317008.7 has177ms task316829;IDBbody103.699,sameguard/rn/B/Wt
+chain;canonical51.527,clone23.989,GC23.304(MajorGC19.8),program68.057;additionalbe→xe
+20.887/audio7.136. MIXED decoder/continuation/GC, NOTa253ms singledecoder. Sampling
+selftimeestimates are NOTseparateprecisewalltimers. Oldd500902.921/857.600msbulkcallback
+attribution remains BEFORE, no repeat. Helperfinished/no furtherwork.
+
+### Bounded debugging record (no code change authorized)
+
+-Observed failure: runner FAIL6/7b; completeboundary254.6 andwhole450.6 exceed250.
+-Expected: EVERYinclusive nativeinterval<=250 through completed validN1callback.
+-Execution: individual IDB completion→resolveRecordAssets→copyRecord→syncgenerator
+ drain→canonical traversal/clone; following separatexncontinuation also consumesCPU.
+-Leading cause for two largestwhole gaps: this PROVEN synchronousget decoder remains
+ outside bulkcooperative path. This does NOT explain the254.6 boundarynative/program.
+-Alternatives: GC andclone contribute but sampledminority in450/394; bulkdriver exists
+ and runsafterreadonly, while hotstack demonstrablyusesindividualget. Boundarynative
+ attribution remainsunknown, andxn's exactsource/asyncparent remainsunknown.
+-Previousfix:5dd successfully changed BULKlist/listCollections scheduling, not every
+ individualget/asset-resolution path; therefore strict250 remainedunresolved. Prior
+ fe6 fixed different host-task admission/noN1 problem; doNOTrevert orrerun oldcase.
+-Minimal reproduction is the ALREADYcaptured exact5dd/c9/content8401/vendor86
+ natural155→849a/CPU4/Quest2/ONEsoftwarebrowser case. No furtherreproduction authorized.
+-Proposed verification for a future explicitlyapproved SDKslice: preserve exact errors,
+ ownership, validation and transaction semantics; demonstrate affectedindividualget
+ copy checks yield only AFTERreadonly completion, then actualfresh nativewhole+complete
+ boundary250 andmatchednormal under a NEWgrant. Existing regchecks only when impacted.
+-Recommended NEXT inspection: SDKowner143 examines individualget completion/asset
+ resolution syncdrain and actualxncolumn, then proposes smallest private-read-only
+ cooperative copy change. NOTblanketpubliccanonical/write/API bypass; NOTapromise this
+ alonefixesnative/program boundary254.6 or20.66s latency. ThisQAworker changesnosource.
+
+Problem: residual nativeXRstalls after bulk-read cooperation.
+Observed symptom: whole450.6/completeboundary254.6FAIL250;20.6634s end→valid.
+Root cause: PROVENindividualget synchronousdrain for largestwholegaps; boundaryunknown.
+Evidence: exactservedcolumns/source162/349/282–286 and clippedactualCPU samples above.
+Failed approaches: bulk-onlycooperation improves965.2→450.6 but leavesget decoder.
+Corrective action: parent-approved smallestindividual-read inspection/change, notyetdone.
+Verification test: genuineNEWbuild nativefullwindows andnormal5% unchanged; no rerun now.
+Related components: authoringpersistence/canonical, consumerselect/config boundary.
+Remaining uncertainty: xnsourceparent; native/programboundary; freshnormal pendingclosure.
+
+Trackerowner15c61965-db0f-4194-88f5-7ad09ef4475b rev177799 now records newbuild
+nativeboundaryFAIL,wholeFAIL,warmPASS;1/5verified while normal oldevidence remainsstale.
+All SAMEfivegates/references/levels/250/5% unchanged; feature/BeadOPEN. Parentwillnotify
+normalclosure; then thisworker retrieves actual visual evidence, updatesmatrix and sends
+ONE completeQA milestone with local CPU results and parent's actualcleanup facts.
+
+## Prior ready checkpoint: authoring5dd built and staged before fresh grant
 
 Approved pin commit: c9e69e7d89809d107f3536bec0afe0940da1b5db. ONLY authoring
 release commit/tree changed; `src`, integration config, runner and bootstrap are byte-
