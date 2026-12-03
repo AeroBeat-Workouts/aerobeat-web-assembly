@@ -1,0 +1,29 @@
+{
+  "event": "driver settled; artifacts retained",
+  "at": "2026-12-03T17:19:47.822Z",
+  "ownerPID": 1532654,
+  "browserPID": 1532673,
+  "driverPID": 1532739,
+  "origin": "http://localhost:5173",
+  "ws": "ws://127.0.0.1:36517/23fb30ff7c3b02da98dfd299be21da61",
+  "startISO": "2026-12-03T11:50:00-05:00",
+  "stopISO": "2026-12-03T12:34:00-05:00",
+  "root": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached",
+  "out": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/.tmp/private-reuse-native-after-control",
+  "runnerArgs": [
+    "--integration",
+    "--integration-build=dist-kpb9-private-reuse-phase-after",
+    "--journey=advance",
+    "--maps=daily",
+    "--expected-maps=155,849a",
+    "--quest2",
+    "--cpu-rate=4",
+    "--performance-only",
+    "--profile",
+    "--expect-family-warm",
+    "--stop-after-next-playable",
+    "--song-timeout-ms=600000",
+    "--local-port=5173",
+    "--out-dir=.tmp/private-reuse-native-after-control"
+  ]
+}

@@ -1,0 +1,422 @@
+{
+  "before": {
+    "sceneSeconds": 105.57370000267012,
+    "wallMs": 113920.4000005722,
+    "songMs": 1024.000000000001,
+    "hud": [
+      "Score 0",
+      "Combo 0 x1"
+    ],
+    "barriers": [
+      {
+        "song": 0,
+        "target": 100,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 79.11110000324238,
+        "released": 100.00040000343311,
+        "alignment": "reached"
+      }
+    ],
+    "ownStartCapture": {
+      "basis": "own production AudioClock playback position; first matching completed native PLAYING render at or after target",
+      "song": 0,
+      "targetSeconds": 1,
+      "lateByMs": 34.6666666666664,
+      "beforeMs": 113714.80000019073,
+      "afterMs": 113714.80000019073,
+      "clock": {
+        "contextTimeSeconds": 87.56266666666667,
+        "positionSeconds": 1.0346666666666664,
+        "durationSeconds": 233.7359375,
+        "progress": 0.004426647770699217,
+        "playing": true
+      },
+      "status": {
+        "state": "playing",
+        "supported": true,
+        "generation": 1,
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "positionSeconds": 1.0346666666666664,
+        "durationSeconds": 233.7359375,
+        "contextState": "running",
+        "autoplayState": "allowed",
+        "visibilityState": "visible",
+        "leaseState": "active"
+      },
+      "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+      "musicDurationSeconds": 233.7359375,
+      "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+      "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+      "sessionGeneration": 2,
+      "state": "playing",
+      "timelinePositionMs": 1024.000000000001,
+      "frameTimer": 1,
+      "sceneSeconds": 105.57370000267012,
+      "submittedAt": 113720.10000038147,
+      "xrTime": 113707.19999980927,
+      "previousAudio": {
+        "beforeMs": 113633.30000019073,
+        "afterMs": 113633.4000005722,
+        "clock": {
+          "contextTimeSeconds": 87.47733333333333,
+          "positionSeconds": 0.9493333333333283,
+          "durationSeconds": 233.7359375,
+          "progress": 0.00406156341847658,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 1,
+          "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+          "positionSeconds": 0.9493333333333283,
+          "durationSeconds": 233.7359375,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "musicDurationSeconds": 233.7359375,
+        "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "sessionGeneration": 2,
+        "state": "playing",
+        "timelinePositionMs": 949.3333333333283,
+        "frameTimer": 1
+      },
+      "completedAudio": {
+        "beforeMs": 113720.10000038147,
+        "afterMs": 113720.10000038147,
+        "clock": {
+          "contextTimeSeconds": 87.56266666666667,
+          "positionSeconds": 1.0346666666666664,
+          "durationSeconds": 233.7359375,
+          "progress": 0.004426647770699217,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 1,
+          "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+          "positionSeconds": 1.0346666666666664,
+          "durationSeconds": 233.7359375,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "musicDurationSeconds": 233.7359375,
+        "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "sessionGeneration": 2,
+        "state": "playing",
+        "timelinePositionMs": 1024.000000000001,
+        "frameTimer": 1
+      }
+    },
+    "actualMapIds": [
+      "155",
+      "849a"
+    ],
+    "playlistSource": "aerobeat-api",
+    "build": {
+      "@aerobeat/web-assembly": "02219025",
+      "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+      "@aerobeat/theme-frutiger-aqua": "39234ac",
+      "@aerobeat/web-api": "3789129",
+      "@aerobeat/web-audio": "0038445",
+      "@aerobeat/web-content": "8401eca",
+      "@aerobeat/web-content-authoring": "8f34567",
+      "@aerobeat/web-contracts": "5b6e536",
+      "@aerobeat/web-cv": "c76057d",
+      "@aerobeat/web-gameplay": "10b294c",
+      "@aerobeat/web-hash": "60de87b",
+      "@aerobeat/web-input": "77f52d3",
+      "@aerobeat/web-renderer": "445e1d1",
+      "@aerobeat/web-style": "c6f11dc",
+      "@aerobeat/web-ui": "efa45a6",
+      "@aerobeat/web-vendor-beatsaver": "86f9883",
+      "@aerobeat/web-vendor-cognito": "5730d85",
+      "@aerobeat/web-vendor-mediapipe": "8514747",
+      "@aerobeat/web-video": "eb48431"
+    },
+    "audioClock": {
+      "contextTimeSeconds": 87.76533333333333,
+      "positionSeconds": 1.237333333333325,
+      "durationSeconds": 233.7359375,
+      "progress": 0.005293723107227894,
+      "playing": true
+    },
+    "audioStatus": {
+      "state": "playing",
+      "supported": true,
+      "generation": 1,
+      "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+      "positionSeconds": 1.237333333333325,
+      "durationSeconds": 233.7359375,
+      "contextState": "running",
+      "autoplayState": "allowed",
+      "visibilityState": "visible",
+      "leaseState": "active"
+    },
+    "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+    "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+    "state": "playing",
+    "sessionGeneration": 2,
+    "frameTimer": 1,
+    "poses": {
+      "head": {
+        "position": {
+          "x": 0,
+          "y": 1.600000023841858,
+          "z": 0
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "left": {
+        "position": {
+          "x": -0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "right": {
+        "position": {
+          "x": 0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      }
+    }
+  },
+  "after": {
+    "sceneSeconds": 106.29370000267012,
+    "wallMs": 114632.10000038147,
+    "songMs": 1866.6666666666601,
+    "hud": [
+      "Score 0",
+      "Combo 0 x1"
+    ],
+    "barriers": [
+      {
+        "song": 0,
+        "target": 100,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 79.11110000324238,
+        "released": 100.00040000343311,
+        "alignment": "reached"
+      }
+    ],
+    "ownStartCapture": {
+      "basis": "own production AudioClock playback position; first matching completed native PLAYING render at or after target",
+      "song": 0,
+      "targetSeconds": 1,
+      "lateByMs": 34.6666666666664,
+      "beforeMs": 113714.80000019073,
+      "afterMs": 113714.80000019073,
+      "clock": {
+        "contextTimeSeconds": 87.56266666666667,
+        "positionSeconds": 1.0346666666666664,
+        "durationSeconds": 233.7359375,
+        "progress": 0.004426647770699217,
+        "playing": true
+      },
+      "status": {
+        "state": "playing",
+        "supported": true,
+        "generation": 1,
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "positionSeconds": 1.0346666666666664,
+        "durationSeconds": 233.7359375,
+        "contextState": "running",
+        "autoplayState": "allowed",
+        "visibilityState": "visible",
+        "leaseState": "active"
+      },
+      "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+      "musicDurationSeconds": 233.7359375,
+      "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+      "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+      "sessionGeneration": 2,
+      "state": "playing",
+      "timelinePositionMs": 1024.000000000001,
+      "frameTimer": 1,
+      "sceneSeconds": 105.57370000267012,
+      "submittedAt": 113720.10000038147,
+      "xrTime": 113707.19999980927,
+      "previousAudio": {
+        "beforeMs": 113633.30000019073,
+        "afterMs": 113633.4000005722,
+        "clock": {
+          "contextTimeSeconds": 87.47733333333333,
+          "positionSeconds": 0.9493333333333283,
+          "durationSeconds": 233.7359375,
+          "progress": 0.00406156341847658,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 1,
+          "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+          "positionSeconds": 0.9493333333333283,
+          "durationSeconds": 233.7359375,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "musicDurationSeconds": 233.7359375,
+        "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "sessionGeneration": 2,
+        "state": "playing",
+        "timelinePositionMs": 949.3333333333283,
+        "frameTimer": 1
+      },
+      "completedAudio": {
+        "beforeMs": 113720.10000038147,
+        "afterMs": 113720.10000038147,
+        "clock": {
+          "contextTimeSeconds": 87.56266666666667,
+          "positionSeconds": 1.0346666666666664,
+          "durationSeconds": 233.7359375,
+          "progress": 0.004426647770699217,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 1,
+          "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+          "positionSeconds": 1.0346666666666664,
+          "durationSeconds": 233.7359375,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+        "musicDurationSeconds": 233.7359375,
+        "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "contentPackageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+        "sessionGeneration": 2,
+        "state": "playing",
+        "timelinePositionMs": 1024.000000000001,
+        "frameTimer": 1
+      }
+    },
+    "actualMapIds": [
+      "155",
+      "849a"
+    ],
+    "playlistSource": "aerobeat-api",
+    "build": {
+      "@aerobeat/web-assembly": "02219025",
+      "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+      "@aerobeat/theme-frutiger-aqua": "39234ac",
+      "@aerobeat/web-api": "3789129",
+      "@aerobeat/web-audio": "0038445",
+      "@aerobeat/web-content": "8401eca",
+      "@aerobeat/web-content-authoring": "8f34567",
+      "@aerobeat/web-contracts": "5b6e536",
+      "@aerobeat/web-cv": "c76057d",
+      "@aerobeat/web-gameplay": "10b294c",
+      "@aerobeat/web-hash": "60de87b",
+      "@aerobeat/web-input": "77f52d3",
+      "@aerobeat/web-renderer": "445e1d1",
+      "@aerobeat/web-style": "c6f11dc",
+      "@aerobeat/web-ui": "efa45a6",
+      "@aerobeat/web-vendor-beatsaver": "86f9883",
+      "@aerobeat/web-vendor-cognito": "5730d85",
+      "@aerobeat/web-vendor-mediapipe": "8514747",
+      "@aerobeat/web-video": "eb48431"
+    },
+    "audioClock": {
+      "contextTimeSeconds": 88.48,
+      "positionSeconds": 1.9519999999999982,
+      "durationSeconds": 233.7359375,
+      "progress": 0.008351304557092331,
+      "playing": true
+    },
+    "audioStatus": {
+      "state": "playing",
+      "supported": true,
+      "generation": 1,
+      "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+      "positionSeconds": 1.9519999999999982,
+      "durationSeconds": 233.7359375,
+      "contextState": "running",
+      "autoplayState": "allowed",
+      "visibilityState": "visible",
+      "leaseState": "active"
+    },
+    "sourceId": "ab-songpkg-midnight-city-74899089cc7a-easy:audio",
+    "packageId": "ab-songpkg-midnight-city-74899089cc7a-easy",
+    "state": "playing",
+    "sessionGeneration": 2,
+    "frameTimer": 1,
+    "poses": {
+      "head": {
+        "position": {
+          "x": 0,
+          "y": 1.600000023841858,
+          "z": 0
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "left": {
+        "position": {
+          "x": -0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "right": {
+        "position": {
+          "x": 0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      }
+    }
+  }
+}

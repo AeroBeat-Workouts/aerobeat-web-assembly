@@ -1,0 +1,31 @@
+{
+  "event": "driver settled; artifacts retained",
+  "at": "2026-12-03T17:02:54.525Z",
+  "ownerPID": 1469915,
+  "browserPID": 1469927,
+  "driverPID": 1469986,
+  "origin": "http://localhost:5173",
+  "ws": "ws://127.0.0.1:37109/de1d4de0fc3c939f3f50ba6bde7b20da",
+  "startISO": "2026-12-03T11:50:00-05:00",
+  "stopISO": "2026-12-03T12:34:00-05:00",
+  "root": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached",
+  "out": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/.tmp/accepted012-phase-reference-1150",
+  "runnerArgs": [
+    "--integration",
+    "--integration-build=dist-kpb9-private-reuse-phase-after",
+    "--url=https://www.aerobeat-workouts.com/releases/0.1.2/",
+    "--journey=advance",
+    "--maps=daily",
+    "--expected-maps=155,849a",
+    "--quest2",
+    "--cpu-rate=4",
+    "--profile",
+    "--capture-song-seconds=1,1",
+    "--capture-scene-starts=100,400",
+    "--stop-after-next-start",
+    "--song-timeout-ms=600000",
+    "--local-port=5173",
+    "--compare-dir=design/vr-visual-test-goldens/candidates/accepted-0.1.2-daily-own-start",
+    "--out-dir=.tmp/accepted012-phase-reference-1150"
+  ]
+}

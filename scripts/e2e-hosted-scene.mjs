@@ -284,7 +284,8 @@ async function open(journey, query, xr) {
   await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.${flag('quest2') ? 'metaQuest2' : 'metaQuest3'}); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
   const cdp = await context.newCDPSession(page);
   if (flag('cpu-rate')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('cpu-rate')) });
-  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler', transferMode: 'ReturnAsStream' });
+  // Opt-in native task detail for the measured 292 ms renderer gap; normal traces and all timing gates stay unchanged.
+  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler' + (flag('native-task-profile') ? ',toplevel,renderer.scheduler,blink,cc,gpu' : ''), transferMode: 'ReturnAsStream' });
   const response = await page.goto(pageUrl(query), { waitUntil: 'load', timeout: 90000 });
   if (flag('integration')) {
     await page.waitForFunction(() => window.__integration?.menu, null, { timeout: 90000 });

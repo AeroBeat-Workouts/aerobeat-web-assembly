@@ -1,0 +1,438 @@
+{
+  "before": {
+    "sceneSeconds": 404.38259999465964,
+    "wallMs": 431476.80000019073,
+    "songMs": 1056.00000000004,
+    "hud": [
+      "Score 0",
+      "Combo 0 x1"
+    ],
+    "barriers": [
+      {
+        "song": 0,
+        "target": 100,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 41.06409999465948,
+        "released": 100.03229999446873,
+        "alignment": "reached"
+      },
+      {
+        "song": 1,
+        "target": 400,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 361.1985999956132,
+        "released": 400.06349999618544,
+        "alignment": "reached"
+      }
+    ],
+    "ownStartCapture": {
+      "basis": "own production AudioClock playback position; first matching completed native PLAYING render at or after target",
+      "song": 1,
+      "targetSeconds": 1,
+      "lateByMs": 66.66666666666288,
+      "beforeMs": 431398.10000038147,
+      "afterMs": 431398.10000038147,
+      "clock": {
+        "contextTimeSeconds": 289.70666666666665,
+        "positionSeconds": 1.0666666666666629,
+        "durationSeconds": 225.1,
+        "progress": 0.004738634680882554,
+        "playing": true
+      },
+      "status": {
+        "state": "playing",
+        "supported": true,
+        "generation": 2,
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "positionSeconds": 1.0666666666666629,
+        "durationSeconds": 225.1,
+        "contextState": "running",
+        "autoplayState": "allowed",
+        "visibilityState": "visible",
+        "leaseState": "active"
+      },
+      "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+      "musicDurationSeconds": 225.1,
+      "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+      "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+      "sessionGeneration": 4,
+      "state": "playing",
+      "timelinePositionMs": 1056.00000000004,
+      "frameTimer": 1,
+      "sceneSeconds": 404.38259999465964,
+      "submittedAt": 431402.89999961853,
+      "xrTime": 431390.89999961853,
+      "previousAudio": {
+        "beforeMs": 431315.30000019073,
+        "afterMs": 431315.30000019073,
+        "clock": {
+          "contextTimeSeconds": 289.6213333333333,
+          "positionSeconds": 0.9813333333333389,
+          "durationSeconds": 225.1,
+          "progress": 0.00435954390641199,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 2,
+          "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+          "positionSeconds": 0.9813333333333389,
+          "durationSeconds": 225.1,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "musicDurationSeconds": 225.1,
+        "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "sessionGeneration": 4,
+        "state": "playing",
+        "timelinePositionMs": 970.6666666666592,
+        "frameTimer": 1
+      },
+      "completedAudio": {
+        "beforeMs": 431402.80000019073,
+        "afterMs": 431402.80000019073,
+        "clock": {
+          "contextTimeSeconds": 289.71733333333333,
+          "positionSeconds": 1.0773333333333426,
+          "durationSeconds": 225.1,
+          "progress": 0.004786021027691437,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 2,
+          "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+          "positionSeconds": 1.0773333333333426,
+          "durationSeconds": 225.1,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "musicDurationSeconds": 225.1,
+        "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "sessionGeneration": 4,
+        "state": "playing",
+        "timelinePositionMs": 1056.00000000004,
+        "frameTimer": 1
+      }
+    },
+    "actualMapIds": [
+      "155",
+      "849a"
+    ],
+    "playlistSource": "aerobeat-api",
+    "build": {
+      "@aerobeat/web-assembly": "78466004",
+      "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+      "@aerobeat/theme-frutiger-aqua": "39234ac",
+      "@aerobeat/web-api": "3789129",
+      "@aerobeat/web-audio": "c74fcb0",
+      "@aerobeat/web-content": "471902d",
+      "@aerobeat/web-content-authoring": "d500752",
+      "@aerobeat/web-contracts": "93da740",
+      "@aerobeat/web-cv": "c76057d",
+      "@aerobeat/web-gameplay": "10b294c",
+      "@aerobeat/web-hash": "60de87b",
+      "@aerobeat/web-input": "77f52d3",
+      "@aerobeat/web-renderer": "445e1d1",
+      "@aerobeat/web-style": "c6f11dc",
+      "@aerobeat/web-ui": "efa45a6",
+      "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+      "@aerobeat/web-vendor-cognito": "5730d85",
+      "@aerobeat/web-vendor-mediapipe": "8514747",
+      "@aerobeat/web-video": "eb48431"
+    },
+    "audioClock": {
+      "contextTimeSeconds": 289.792,
+      "positionSeconds": 1.1519999999999868,
+      "durationSeconds": 225.1,
+      "progress": 0.005117725455353118,
+      "playing": true
+    },
+    "audioStatus": {
+      "state": "playing",
+      "supported": true,
+      "generation": 2,
+      "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+      "positionSeconds": 1.1519999999999868,
+      "durationSeconds": 225.1,
+      "contextState": "running",
+      "autoplayState": "allowed",
+      "visibilityState": "visible",
+      "leaseState": "active"
+    },
+    "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+    "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+    "state": "playing",
+    "sessionGeneration": 4,
+    "frameTimer": 1,
+    "poses": {
+      "head": {
+        "position": {
+          "x": 0,
+          "y": 1.600000023841858,
+          "z": 0
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "left": {
+        "position": {
+          "x": -0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "right": {
+        "position": {
+          "x": 0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      }
+    }
+  },
+  "after": {
+    "sceneSeconds": 405.0752999944689,
+    "wallMs": 432167.5,
+    "songMs": 1759.999999999991,
+    "hud": [
+      "Score 0",
+      "Combo 0 x1"
+    ],
+    "barriers": [
+      {
+        "song": 0,
+        "target": 100,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 41.06409999465948,
+        "released": 100.03229999446873,
+        "alignment": "reached"
+      },
+      {
+        "song": 1,
+        "target": 400,
+        "seam": "ensureEquipmentConfigIdentity",
+        "ready": 361.1985999956132,
+        "released": 400.06349999618544,
+        "alignment": "reached"
+      }
+    ],
+    "ownStartCapture": {
+      "basis": "own production AudioClock playback position; first matching completed native PLAYING render at or after target",
+      "song": 1,
+      "targetSeconds": 1,
+      "lateByMs": 66.66666666666288,
+      "beforeMs": 431398.10000038147,
+      "afterMs": 431398.10000038147,
+      "clock": {
+        "contextTimeSeconds": 289.70666666666665,
+        "positionSeconds": 1.0666666666666629,
+        "durationSeconds": 225.1,
+        "progress": 0.004738634680882554,
+        "playing": true
+      },
+      "status": {
+        "state": "playing",
+        "supported": true,
+        "generation": 2,
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "positionSeconds": 1.0666666666666629,
+        "durationSeconds": 225.1,
+        "contextState": "running",
+        "autoplayState": "allowed",
+        "visibilityState": "visible",
+        "leaseState": "active"
+      },
+      "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+      "musicDurationSeconds": 225.1,
+      "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+      "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+      "sessionGeneration": 4,
+      "state": "playing",
+      "timelinePositionMs": 1056.00000000004,
+      "frameTimer": 1,
+      "sceneSeconds": 404.38259999465964,
+      "submittedAt": 431402.89999961853,
+      "xrTime": 431390.89999961853,
+      "previousAudio": {
+        "beforeMs": 431315.30000019073,
+        "afterMs": 431315.30000019073,
+        "clock": {
+          "contextTimeSeconds": 289.6213333333333,
+          "positionSeconds": 0.9813333333333389,
+          "durationSeconds": 225.1,
+          "progress": 0.00435954390641199,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 2,
+          "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+          "positionSeconds": 0.9813333333333389,
+          "durationSeconds": 225.1,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "musicDurationSeconds": 225.1,
+        "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "sessionGeneration": 4,
+        "state": "playing",
+        "timelinePositionMs": 970.6666666666592,
+        "frameTimer": 1
+      },
+      "completedAudio": {
+        "beforeMs": 431402.80000019073,
+        "afterMs": 431402.80000019073,
+        "clock": {
+          "contextTimeSeconds": 289.71733333333333,
+          "positionSeconds": 1.0773333333333426,
+          "durationSeconds": 225.1,
+          "progress": 0.004786021027691437,
+          "playing": true
+        },
+        "status": {
+          "state": "playing",
+          "supported": true,
+          "generation": 2,
+          "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+          "positionSeconds": 1.0773333333333426,
+          "durationSeconds": 225.1,
+          "contextState": "running",
+          "autoplayState": "allowed",
+          "visibilityState": "visible",
+          "leaseState": "active"
+        },
+        "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+        "musicDurationSeconds": 225.1,
+        "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "contentPackageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+        "sessionGeneration": 4,
+        "state": "playing",
+        "timelinePositionMs": 1056.00000000004,
+        "frameTimer": 1
+      }
+    },
+    "actualMapIds": [
+      "155",
+      "849a"
+    ],
+    "playlistSource": "aerobeat-api",
+    "build": {
+      "@aerobeat/web-assembly": "78466004",
+      "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+      "@aerobeat/theme-frutiger-aqua": "39234ac",
+      "@aerobeat/web-api": "3789129",
+      "@aerobeat/web-audio": "c74fcb0",
+      "@aerobeat/web-content": "471902d",
+      "@aerobeat/web-content-authoring": "d500752",
+      "@aerobeat/web-contracts": "93da740",
+      "@aerobeat/web-cv": "c76057d",
+      "@aerobeat/web-gameplay": "10b294c",
+      "@aerobeat/web-hash": "60de87b",
+      "@aerobeat/web-input": "77f52d3",
+      "@aerobeat/web-renderer": "445e1d1",
+      "@aerobeat/web-style": "c6f11dc",
+      "@aerobeat/web-ui": "efa45a6",
+      "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+      "@aerobeat/web-vendor-cognito": "5730d85",
+      "@aerobeat/web-vendor-mediapipe": "8514747",
+      "@aerobeat/web-video": "eb48431"
+    },
+    "audioClock": {
+      "contextTimeSeconds": 290.4746666666667,
+      "positionSeconds": 1.834666666666692,
+      "durationSeconds": 225.1,
+      "progress": 0.008150451651118135,
+      "playing": true
+    },
+    "audioStatus": {
+      "state": "playing",
+      "supported": true,
+      "generation": 2,
+      "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+      "positionSeconds": 1.834666666666692,
+      "durationSeconds": 225.1,
+      "contextState": "running",
+      "autoplayState": "allowed",
+      "visibilityState": "visible",
+      "leaseState": "active"
+    },
+    "sourceId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy:audio",
+    "packageId": "ab-songpkg-sandstorm-7dfda3d3aaf3-easy",
+    "state": "playing",
+    "sessionGeneration": 4,
+    "frameTimer": 1,
+    "poses": {
+      "head": {
+        "position": {
+          "x": 0,
+          "y": 1.600000023841858,
+          "z": 0
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "left": {
+        "position": {
+          "x": -0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      },
+      "right": {
+        "position": {
+          "x": 0.25,
+          "y": 1.2000000476837158,
+          "z": -0.3499999940395355
+        },
+        "quaternion": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "event": "driver settled; artifacts retained",
+  "at": "2026-12-03T17:27:00.045Z",
+  "ownerPID": 1552267,
+  "browserPID": 1552293,
+  "driverPID": 1552351,
+  "origin": "http://localhost:5173",
+  "ws": "ws://127.0.0.1:44313/06091a010d3ccd37fa9b2eb28ab436d6",
+  "startISO": "2026-12-03T11:50:00-05:00",
+  "stopISO": "2026-12-03T12:34:00-05:00",
+  "root": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached",
+  "out": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/.tmp/private-reuse-phase-visual-after-native",
+  "runnerArgs": [
+    "--integration",
+    "--integration-build=dist-kpb9-private-reuse-phase-after",
+    "--journey=advance",
+    "--maps=daily",
+    "--expected-maps=155,849a",
+    "--quest2",
+    "--cpu-rate=4",
+    "--profile",
+    "--capture-song-seconds=1,1",
+    "--capture-scene-starts=100,400",
+    "--stop-after-next-start",
+    "--song-timeout-ms=600000",
+    "--local-port=5173",
+    "--compare-dir=design/vr-visual-test-goldens/candidates/accepted-0.1.2-phase-100-400-own-start",
+    "--out-dir=.tmp/private-reuse-phase-visual-after-native"
+  ]
+}
