@@ -76,7 +76,7 @@ import { createCaptureSink } from "./capture-upload.js";
 import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
-import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
+import { createXrCalibration, xrBoxingTargetWorldY, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
 
 export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
@@ -3158,8 +3158,9 @@ export class AeroGame extends HTMLElement {
 
   /** The captured T-pose shoulder is stable until the next calibration; offsets are live Game Setup truth. */
   boxingHeightTuning(graph=this.graph) {
-    // VR: the controller T-pose defines judge Y = 1 at the athlete's shoulders.
-    if(this.xrPresentation&&this.sessionInputKind==="xr")return {shoulderWorldY:1,offsets:this.desiredGameSetup.boxingHeightOffsets};
+    // VR (Play and Test in VR): the headset calibration puts judge Y = 1 at the athlete's shoulders; Boxing
+    // targets sit at the upper chest below it (m5ix.26). Judge and renderer both read this value.
+    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets};
     const captured=this.recordedTestPlayback ? this.recordedTestFrame?.input?.calibratedShoulderWorldY ?? this.recordedTestFrame?.calibrationModel?.calibratedShoulderWorldY : graph?.input.getSnapshot().calibratedShoulderWorldY;
     return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
   }
