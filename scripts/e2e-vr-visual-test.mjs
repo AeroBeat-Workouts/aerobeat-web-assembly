@@ -683,17 +683,25 @@ async function journeyTest(J) {
   step(`${j} 4c score partition score > 0`, after.partitions.some((p) => p.score > 0), JSON.stringify(after.partitions.map(partitionLabel)));
   step(`${j} 4d haptic pulse requested on the hitting hand`, after.pulses.some((p) => p.hand === hit?.hand && p.intensity > 0), JSON.stringify(after.pulses.slice(0, 6)));
 
-  // 5. Exit VR. hitRealNote already cleared the swing plan. Setting IWER's poses is not
-  // a consumed XR input frame: B is polled before input, so wait for rest before pausing.
+  // 5. Exit VR. Equipment anchors include the production wrist/grip offset: the real
+  // held sample was y=0.81 for a requested y=1. Translate that consumed sample by
+  // the hold-to-rest deltas, rather than comparing anchors to raw controller cells.
+  const restTargets = [
+    { role: 'left_wrist', x: Number(L?.x) - 1.6, y: Number(L?.y) - 1.7 },
+    { role: 'right_wrist', x: Number(R?.x) + 1.6, y: Number(R?.y) - 1.7 }
+  ];
   await game.evaluate(() => /** @type {any} */ (window).__swing.rest());
-  await page.waitForFunction(() => {
+  await page.waitForFunction((targets) => {
     const g = /** @type {any} */ (document.querySelector('aero-game'));
     const poses = g.currentEquipmentPoses ?? [];
-    return [['left_wrist', -0.6], ['right_wrist', 3.6]].every(([role, x]) => {
-      const p = poses.find((pose) => pose.role === role);
-      return p && Math.abs(p.anchor.x - Number(x)) < 0.1 && Math.abs(p.anchor.y + 0.7) < 0.1;
+    return targets.every((target) => {
+      const p = poses.find((pose) => pose.role === target.role);
+      return p && Math.abs(p.anchor.x - target.x) < 0.1 && Math.abs(p.anchor.y - target.y) < 0.1;
     });
-  }, null, { timeout: 10000 });
+  }, restTargets, { timeout: 10000, polling: 50 }).catch(async (error) => {
+    console.log(`  rest wait failure: ${JSON.stringify({ targets: restTargets, observed: await game.evaluate((g) => g.currentEquipmentPoses.map((p) => ({ role: p.role, x: p.anchor.x, y: p.anchor.y }))) })}`);
+    throw error;
+  });
   const rested = await game.evaluate((g) => g.currentEquipmentPoses.map((p) => ({ role: p.role, x: p.anchor.x, y: p.anchor.y })));
   console.log(`  rest poses consumed before pause: ${JSON.stringify(rested)}`);
   await exitVrRestoresFlat(J, flat, vrButton, '5 (B on the in-VR pause panel)', true);
