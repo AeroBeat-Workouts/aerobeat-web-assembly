@@ -1,0 +1,1 @@
+var e=`/review/boxing-comparison/game/assets/ffmpeg-core-CgUfceKH.wasm`;export{e as default};

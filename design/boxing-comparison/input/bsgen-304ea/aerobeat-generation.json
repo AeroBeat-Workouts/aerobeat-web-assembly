@@ -1,0 +1,26 @@
+{
+  "schema": "aerobeat/generated-audio-manifest",
+  "version": 1,
+  "source": {
+    "provider": "beatsaver",
+    "mapId": "304ea",
+    "archiveSha256": "36a2183ab3b978dc7e10054f9b655f893f881eceb8efbea57f52bf685be47a7a",
+    "entry": "song.egg",
+    "serverDelivered": false
+  },
+  "verify": {
+    "kind": "sha256",
+    "sha256": "edfef7d578fa78cb8e2f66504f2086c1d4dda09df2b1e49e48c3f9985a4fa76c"
+  },
+  "edits": {
+    "leadSeconds": 0.3,
+    "gainDb": 0
+  },
+  "encode": {
+    "codec": "vorbis",
+    "quality": 6,
+    "container": "ogg"
+  },
+  "songFilename": "song.egg",
+  "sourceDurationSeconds": 261.304989
+}

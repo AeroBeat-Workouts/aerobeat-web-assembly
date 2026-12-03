@@ -1822,6 +1822,7 @@ export class AeroGame extends HTMLElement {
       sourceVersionHash: acquired.sourceHash,
       ...(replaceCollectionId ? { replaceCollectionId } : {}),
       modifiers: stringList(dataValue(raw, "modifiers") ?? [], 5), includeAudio: true,
+      ...(dataValue(raw, "reviewBoxingDirectionFamilies") === true ? { reviewBoxingDirectionFamilies: true } : {}),
       converterProfile: converter.profile,
       // Cache source difficulties locally so lane controls can reprocess without a download.
       cacheSourceEntries: true,

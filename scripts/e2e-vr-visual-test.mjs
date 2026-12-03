@@ -106,9 +106,12 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { 'pinned-boxing': 'visible pinned Infinite Expert review entry (run with the Boxing review URL)', forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
+// Explicit comparison journeys share one page/game when requested together; never part of --journey=all.
+// --journey=boxing-comparison-shadow,boxing-comparison-current,boxing-comparison-proposed <built comparison URL>
+const COMPARISON_PREFIX = 'boxing-comparison-';
+const JOURNEYS = { 'boxing-comparison-shadow': 'one-player Infinite Expert reconstructed ShadowBoxr choice', 'boxing-comparison-current': 'one-player Infinite Expert current bsgen choice', 'boxing-comparison-proposed': 'one-player Infinite Expert proposed bsgen choice', 'pinned-boxing': 'visible pinned Infinite Expert review entry (run with the Boxing review URL)', forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
 // The pinned review entry is a different URL; exercise it explicitly, not on the generic page.
-let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS).filter((key) => key !== 'pinned-boxing') : journeyFlag.split(',');
+let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS).filter((key) => key !== 'pinned-boxing' && !key.startsWith(COMPARISON_PREFIX)) : journeyFlag.split(',');
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${Object.keys(JOURNEYS).join(' | ')} | all, or a comma list)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
@@ -253,6 +256,7 @@ if (!url && !dev && journeys.includes('adaptive-webcam')) {
 }
 if (!url) { const started = dev ? await startDevServer() : await startServer(cspMode === 'current' ? CURRENT_CSP : FIXED_CSP, mediapipeDir); server = started.server; url = started.url; }
 if (server && !dev && journeys.length === 1 && journeys[0] === 'pinned-boxing') url = new URL('../boxing-height-test/index.html', url).href;
+if (server && !dev && journeys.every((j) => j.startsWith(COMPARISON_PREFIX))) url = new URL('../boxing-comparison/index.html', url).href;
 // The handoff page sits next to the VR review page under the same /review/ base (not served by --dev).
 const handoffUrl = dev ? null : new URL('../vr-menu-handoff/index.html', url).href;
 if (journeyFlag === 'all') {
@@ -447,8 +451,8 @@ const playableState = (game) => game.evaluate((g) => {
  * glove still at the target on the hit plane (must not score in VR Play).
  * A 4 ms timer follows the audio clock, so the swing needs no Node round trip.
  */
-async function installSwingDriver(game, input = 'controllers') {
-  await game.evaluate((g, inputKind) => {
+async function installSwingDriver(game, input = 'controllers', comparisonTiers = false) {
+  await game.evaluate((g, [inputKind, tiered]) => {
     const w = /** @type {any} */ (window);
     w.__pulses = []; const r = g.graph.renderer, original = r.pulseXrHaptics.bind(r);
     r.pulseXrHaptics = (hand, intensity, ms) => { w.__pulses.push({ hand, intensity, ms }); return original(hand, intensity, ms); };
@@ -517,7 +521,7 @@ async function installSwingDriver(game, input = 'controllers') {
       punchTarget(target) {
         const e = target.event, b = e.authoredBeat, cell = e.spatialTarget?.targetCell ?? b.spatialTarget.targetCell, row = Math.floor(cell / 4), family = b.type.slice(0, b.type.indexOf('_'));
         const tuning = typeof g.boxingHeightTuning === 'function' ? g.boxingHeightTuning(g.graph) : null, setup = g.activeSessionSetup ?? g.desiredGameSetup ?? {};
-        const jy = tuning ? tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0) : row === 0 ? 1 + (setup.topRowReachWU ?? 0.25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? 0.25) : 1;
+        const jy = tuning ? tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0) + (tiered ? (1 - row) * (tuning.tierSpacingWorldUnits ?? 0) : 0) : row === 0 ? 1 + (setup.topRowReachWU ?? 0.25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? 0.25) : 1;
         return { jx: cell % 4, jy, family };
       },
       aim(target, held = false) {
@@ -556,7 +560,7 @@ async function installSwingDriver(game, input = 'controllers') {
     };
     clearInterval(w.__swingTimer);
     w.__swingTimer = setInterval(() => w.__swing.tick(), 4);
-  }, input);
+  }, [input, comparisonTiers]);
 }
 
 /** Swing (Flow) or punch (Boxing) at successive clear upcoming notes of the imported song until one is a hit (12 tries / 90 s). */
@@ -1083,6 +1087,95 @@ async function installEveryNoteDriver(game, options) {
     clearInterval(w.__swingTimer);
     w.__swingTimer = setInterval(tick, 4);
   }, options);
+}
+
+/** Three visible choices, normal real imports/cache and VR Play; no storage writes, fallback or clock override. */
+async function journeyBoxingComparison(J) {
+  const { page, game, shot, j } = J, choice = j.slice(COMPARISON_PREFIX.length);
+  if (!J.comparisonOpened) {
+    const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+    must(`${j} 1 comparison page opens`, response?.ok() === true, `HTTP ${response?.status()}`);
+    await page.locator('#prepare-shadow').waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForFunction(() => !document.querySelector('#prepare-shadow')?.disabled, null, { timeout: 60000 });
+    await game.evaluate((g) => {
+      window.__comparisonRun = { game: g, graph: g.graph, renderer: g.graph.renderer, world: null, calibration: null,
+        setup: JSON.stringify(g.desiredGameSetup), savedSetup: JSON.stringify(Object.entries(localStorage).filter(([key]) => /^aerobeat\.game-setup\./u.test(key)).sort()),
+        charts: {}, pulse: g.graph.renderer.pulseXrHaptics };
+    });
+    J.comparisonOpened = true;
+  }
+  await page.locator(`#prepare-${choice}`).click();
+  await page.waitForFunction(() => !document.querySelector('#play')?.disabled || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 240000 });
+  const ready = await page.locator('#status').textContent();
+  must(`${j} 2 visible choice prepared without fallback`, await page.locator('#play').isEnabled() && await page.locator(`[data-choice="${choice}"]`).getAttribute('data-selected') === 'true', ready);
+  const prepared = await game.evaluate((g) => { const c = g.graph.content.getSnapshot(); return { packageId: c.packageId, lineage: c.lineage, forced: g.forcedDifficultyPackageId }; });
+  must(`${j} 3 exact source and forced Expert`, prepared.lineage?.difficulty === 'Expert' && prepared.forced === prepared.packageId && (choice === 'shadow'
+    ? prepared.lineage.sourceId?.toLowerCase() === '304ea' && prepared.lineage.sourceVersionHash === 'cdc4954fd328c760e246da7d43e26a6a22157978'
+    : prepared.lineage.sourceId === 'bsgen-cache-304ea'), JSON.stringify(prepared));
+  await page.locator('#play').click();
+  await page.waitForFunction(() => / in VR\./u.test(document.querySelector('#status')?.textContent ?? '') || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 30000 });
+  const boxer = boxingAthlete(1.6 / 0.936), grips = boxingTposeGrips(boxer);
+  await page.evaluate(([left, right]) => { const d = window.__xrDevice; d.controllers.left.position.set(left.position.x, left.position.y, left.position.z + 0.08); d.controllers.right.position.set(right.position.x, right.position.y, right.position.z + 0.08); }, [grips.left, grips.right]);
+  await page.waitForFunction(() => document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
+  const binding = await game.evaluate((g, id) => {
+    const p = window.__comparisonRun, r = g.graph.renderer, c = g.graph.content.getSnapshot(), t = g.boxingHeightTuning(g.graph), config = r.testPresentationConfig;
+    const cal = g.xrPresentation.calibration, calibration = JSON.stringify([cal.shoulderHeightM, cal.cellMetres, cal.hitPlaneDistanceM, cal.facingYawRad, cal.bodyCentreM]);
+    const current = { packageId: c.packageId, chartId: c.selectedVariant?.chartId, sourceHash: c.lineage?.sourceVersionHash };
+    const others = Object.entries(p.charts).filter(([key]) => key !== id);
+    const distinct = others.every(([, previous]) => previous.chartId !== current.chartId && previous.packageId !== current.packageId);
+    const sharedBsgen = id === 'shadow' || others.filter(([key]) => key !== 'shadow').every(([, previous]) => previous.sourceHash === current.sourceHash);
+    p.charts[id] = current;
+    const state = { ...current, choice: id, ruleset: c.selectedVariant?.rulesetId, xr: r.describe().xr.presenting, input: g.sessionInputKind,
+      samePlayer: document.querySelectorAll('aero-game').length === 1 && p.game === g && p.graph === g.graph && p.renderer === r && (!p.world || p.world === r.worldRoot),
+      sameCalibration: p.calibration === null || p.calibration === calibration, sharedSetup: p.setup === JSON.stringify(g.desiredGameSetup), distinct, sharedBsgen,
+      savedSetupUnchanged: p.savedSetup === JSON.stringify(Object.entries(localStorage).filter(([key]) => /^aerobeat\.game-setup\./u.test(key)).sort()),
+      forced: g.forcedDifficultyPackageId === c.packageId, walls: g.activeGameplayConfiguration?.obstaclesEnabled, adaptive: Boolean(g.adaptiveRun),
+      distance: config.normalSpawnDistanceWorldUnits, speed: r.tuning.worldUnitsPerMs, spacing: t.tierSpacingWorldUnits, offsets: t.offsets, hop: config.bounceHeightWorldUnits, sky: config.skyMode };
+    p.world ??= r.worldRoot; p.calibration ??= calibration;
+    return state;
+  }, choice);
+  must(`${j} 4 same one-player Expert VR world, shared settings, distinct charts`, binding.xr && binding.input === 'xr' && binding.ruleset === 'boxing_collider_vr_v1' && binding.packageId === prepared.packageId && binding.forced && binding.samePlayer && binding.sameCalibration && binding.sharedSetup && binding.savedSetupUnchanged && binding.distinct && binding.sharedBsgen && binding.walls === false && !binding.adaptive, JSON.stringify(binding));
+  must(`${j} 5 common 34WU/1100ms/.40 tiers, zero offsets/hop/sky`, binding.distance === 34 && Math.abs(binding.speed - 34 / 1100) < 1e-12 && binding.spacing === .4 && Object.values(binding.offsets).every((v) => v === 0) && binding.hop === 0 && binding.sky === 'off', JSON.stringify(binding));
+  // Observe consecutive real renderer model clocks. A first appearance must bracket its actual
+  // 1100ms gate; no seek, synthetic frame, hand-input injection or changed world position.
+  for (const row of [0, 1, 2]) {
+    const sample = await game.evaluate(async (g, wantedRow) => {
+      const r = g.graph.renderer, tuning = g.boxingHeightTuning(g.graph), now = r.lastModel.nowMs, c = g.xrPresentation.calibration, pc = r.playcanvas;
+      const ref = (y) => r.xr.rig.getWorldTransform().clone().invert().transformPoint(r.worldRoot.getWorldTransform().transformPoint(new pc.Vec3(0, y, 0), new pc.Vec3()), new pc.Vec3()).y;
+      const events = g.graph.content.getSnapshot().resolvedEvents;
+      const event = events.find((e) => { const cell = e.authoredBeat?.spatialTarget?.targetCell; return /^(straight|hook|uppercut)_(left|right)$/u.test(e.authoredBeat?.type ?? '') && Math.floor(cell / 4) === wantedRow && e.centerTimestampMs > now + 1300; });
+      if (!event) return { error: `No future punch in row ${wantedRow}` };
+      const family = event.authoredBeat.type.replace(/_(left|right)$/u, ''), expectedY = tuning.shoulderWorldY + tuning.offsets[family] + (1 - wantedRow) * tuning.tierSpacingWorldUnits;
+      const deadline = performance.now() + 45000; let previousMs = null, modelSeen = null, onset = null;
+      while (performance.now() < deadline) {
+        const model = r.lastModel;
+        if (model !== modelSeen) {
+          modelSeen = model;
+          if (model.objects?.some((o) => o.kind === 'obstacle')) return { error: 'A wall rendered in walls-off comparison', row: wantedRow };
+          const icon = model.objects?.find((o) => o.kind === 'icon' && o.targetId === event.eventId);
+          if (icon) {
+            const beforeMs = event.centerTimestampMs - model.nowMs, expectedZ = -beforeMs * r.tuning.worldUnitsPerMs;
+            const aligned = Math.abs(icon.position.y - expectedY) < 1e-6 && Math.abs(icon.position.z - expectedZ) < 1e-6;
+            if (!aligned) return { error: 'Real rendered punch disagrees with shared judge tuning / real render clock', eventId: event.eventId, row: wantedRow, expectedY, expectedZ, position: icon.position };
+            onset ??= { previousMs, nowMs: model.nowMs, beforeMs, z: icon.position.z };
+            if (beforeMs >= 250 && beforeMs <= 400) return { eventId: event.eventId, row: wantedRow, family, expectedY, y: icon.position.y, z: icon.position.z, drawnM: ref(icon.position.y), judgedM: ref(expectedY), expectedM: c.shoulderHeightM * .769 / .818 + (1 - wantedRow) * .4 * c.cellMetres, beforeMs, onset, gateMs: event.centerTimestampMs - 1100 };
+          }
+          previousMs = model.nowMs;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      return { error: 'No real rendered 250..400ms punch sample within 45s', row: wantedRow, eventId: event.eventId, onset };
+    }, row);
+    must(`${j} 6 row ${row} actual approach and shared judge-height tuning`, !sample.error && Math.abs(sample.drawnM - sample.judgedM) < .01 && Math.abs(sample.judgedM - sample.expectedM) < .01 && sample.onset.previousMs !== null && sample.onset.previousMs < sample.gateMs + .1 && sample.onset.nowMs >= sample.gateMs - .1 && sample.onset.beforeMs > 0 && sample.onset.beforeMs <= 1100.1, JSON.stringify(sample));
+    await shot(`diagnostic-${j}-tier-${row}`);
+  }
+  await installSwingDriver(game, 'controllers', true);
+  const contact = await hitRealNote(J);
+  must(`${j} 7 real controller punch scores in this VR chart`, Boolean(contact.hit) && contact.after.partitions.some((p) => p.score > 0), JSON.stringify(contact));
+  await shot(`diagnostic-${j}-scored`);
+  await game.evaluate((g) => g.exitVr());
+  const saved = await game.evaluate(() => window.__comparisonRun.savedSetup === JSON.stringify(Object.entries(localStorage).filter(([key]) => /^aerobeat\.game-setup\./u.test(key)).sort()));
+  must(`${j} 8 saved Game Setup remains untouched`, saved, 'read-only snapshot; runner never writes Game Setup');
 }
 
 /** The athlete-visible pinned review binding, using real import and the existing VR Play path. */
@@ -1741,15 +1834,19 @@ async function journeyHandoff(J) {
   await shot('diagnostic-handoff-flat-after-exit');
 }
 
+let comparisonJourney = null;
 try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
-    const J = await openJourney(journey);
-    try { if (journey === 'pinned-boxing') await journeyPinnedBoxing(J); else if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    const comparison = journey.startsWith(COMPARISON_PREFIX);
+    const J = comparison ? (comparisonJourney ??= await openJourney('boxing-comparison')) : await openJourney(journey);
+    if (comparison) J.j = journey;
+    try { if (comparison) await journeyBoxingComparison(J); else if (journey === 'pinned-boxing') await journeyPinnedBoxing(J); else if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
-    finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); }).catch(() => {}); await J.context.close(); }
+    finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); const p = window.__comparisonRun; if (p) { if (window.__swing) window.__swing.plan = null; p.renderer.pulseXrHaptics = p.pulse; } }).catch(() => {}); if (!comparison) await J.context.close(); }
   }
 } finally {
+  await comparisonJourney?.context.close();
   // Goldens: compare every capture with the accepted golden if present, else the candidate; write a
   // candidate where none exists (or when --update-candidates names the state).
   console.log('--- goldens ---');

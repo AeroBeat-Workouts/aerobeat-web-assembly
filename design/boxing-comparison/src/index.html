@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infinite · Expert — Boxing comparison</title>
+<style>
+body{margin:0;background:#e8f6ff;color:#12334b;font:16px system-ui}header{padding:14px 18px}h1{font-size:22px;margin:0 0 8px}p{margin:6px 0}.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.choice{padding:14px;border:1px solid #8db4c8;border-radius:10px;background:#fff9}.choice h2{font-size:18px;margin:0 0 8px}.choice p{min-height:3em}.choice[data-selected=true]{border:2px solid #176b89;padding:13px}button{padding:12px 16px;font:inherit;cursor:pointer}button:disabled{cursor:default}button:focus-visible{outline:3px solid #176b89;outline-offset:3px}.limitations{padding:10px 12px;border-left:4px solid #b87923;background:#fff3d8}output{display:block;margin:10px 0;overflow-wrap:anywhere}main{height:75vh}aero-game{display:block;height:100%}small{display:block;overflow-wrap:anywhere}@media(max-width:650px){.choices{grid-template-columns:1fr}.choice p{min-height:0}}
+</style>
+</head>
+<body>
+<header>
+<h1>Infinite · Expert — compare Boxing conversions</h1>
+<p>Choose one version, prepare it, then play in VR. The same player is reused; only one version runs at a time.</p>
+<p><strong>Common settings:</strong> 34 WU appearance · about 1.1 s approach · high/middle/low ±0.40 WU · walls off · adaptive difficulty off · no target hops.</p>
+<div class="choices" aria-label="Conversion choices">
+<section class="choice" data-choice="shadow"><h2>Reconstructed ShadowBoxr</h2><p>Original BeatSaver notes, converted with direction-based punch families.</p><button id="prepare-shadow" data-prepare="shadow" disabled>Prepare reference control</button></section>
+<section class="choice" data-choice="current"><h2>AeroBeat — current</h2><p>bsgen notes with the current row-based punch families. The shipping classifier is unchanged.</p><button id="prepare-current" data-prepare="current" disabled>Prepare current conversion</button></section>
+<section class="choice" data-choice="proposed"><h2>AeroBeat — proposed</h2><p>The same bsgen input with direction-based punch families. Review only, not a shipping change.</p><button id="prepare-proposed" data-prepare="proposed" disabled>Prepare proposed conversion</button></section>
+</div>
+<p class="limitations"><strong>Reference limitation:</strong> this is a reconstruction, not an exact ShadowBoxr clone. Its uppercut, row and sequence exceptions are not fully recovered. Compare it with the real game on Quest; direction mapping and any retained AeroBeat timing limits are shown when prepared.</p>
+<button id="play" disabled>Play selected version in VR</button>
+<output id="status" role="status">Loading player…</output>
+<small id="details">BeatSaver 304ea · original version cdc4954fd328c760e246da7d43e26a6a22157978 · Standard Expert. bsgen choices require the cached Expert chart; a missing cache will not silently fall back to original notes.</small>
+</header>
+<main><aero-game></aero-game></main>
+<script type="module" src="./review.js"></script>
+</body>
+</html>
