@@ -1,0 +1,38 @@
+OK   reference: nonblank real capture: {"distinctColors":252,"litSamples":40000,"width":1600,"height":1000}
+OK   reference: no content overflow: []
+OK   reference: no console/module errors: []
+OK   reference: approved renderer route actually used
+OK   aqua: nonblank real capture: {"distinctColors":252,"litSamples":40000,"width":1600,"height":1000}
+OK   aqua: no content overflow: []
+OK   aqua: candidate route used lib/menu/runtime.js
+OK   aqua: candidate route used lib/menu/kit/index.js
+OK   aqua: candidate route used lib/menu/kit/neutral.js
+OK   aqua: candidate route used lib/contracts/menu-theme-contracts.js
+OK   aqua: candidate route used theme/src/index.js
+OK   aqua: candidate route used theme/src/parts.js
+OK   Aqua reference token/geometry parity: []
+OK   aqua: inset32 on actual native registration: 32
+OK   aqua: set(onSelect) uses current callback once: ["current"]
+OK   aqua: native mouse-wrist hold selects once: ["current","current"]
+OK   aqua: disabled does not select
+OK   aqua: hidden does not select
+OK   aqua: locked native selection opens real Premium tip, not callback: {"calls":["current","current"],"parts":[{"id":"premium-dim#0:8","alive":true,"shown":1},{"id":"premium-tip#0:9","alive":true,"shown":1},{"id":"premium-close#0:10","alive":true,"shown":1},{"id":"premium-upgrade#0:11","alive":true,"shown":1}]}
+OK   aqua: removing does not select; actual removeTarget runs: {"calls":2,"alive":false,"registered":false,"callsToRemove":[{"id":"premium-close#0:10","result":true},{"id":"premium-upgrade#0:11","result":true},{"id":"pill#0:1","result":true}]}
+OK   aqua: fresh IDs; disposal restores targets/listeners/timers: {"unique":true,"pendingBefore":1,"after":{"targets":13,"updates":4,"destroyListeners":0,"pending":0,"items":0},"baseline":{"targets":13,"updates":4,"destroyListeners":0}}
+OK   aqua: repeat mount still selects natively
+OK   aqua: actual menu.destroy disposes kit and unsubscribes: {"destroyed":true,"items":0,"pending":0,"listeners":0}
+OK   aqua: no console/module errors: []
+OK   neutral: nonblank real capture: {"distinctColors":183,"litSamples":40000,"width":1600,"height":1000}
+OK   neutral: no content overflow: []
+OK   neutral: inset32 on actual native registration: 32
+OK   neutral: set(onSelect) uses current callback once: ["current"]
+OK   neutral: native mouse-wrist hold selects once: ["current","current"]
+OK   neutral: disabled does not select
+OK   neutral: hidden does not select
+OK   neutral: locked native selection opens real Premium tip, not callback: {"calls":["current","current"],"parts":[{"id":"premium-dim#0:8","alive":true,"shown":1},{"id":"premium-tip#0:9","alive":true,"shown":1},{"id":"premium-close#0:10","alive":true,"shown":1},{"id":"premium-upgrade#0:11","alive":true,"shown":1}]}
+OK   neutral: removing does not select; actual removeTarget runs: {"calls":2,"alive":false,"registered":false,"callsToRemove":[{"id":"premium-close#0:10","result":true},{"id":"premium-upgrade#0:11","result":true},{"id":"pill#0:1","result":true}]}
+OK   neutral: fresh IDs; disposal restores targets/listeners/timers: {"unique":true,"pendingBefore":1,"after":{"targets":13,"updates":4,"destroyListeners":0,"pending":0,"items":0},"baseline":{"targets":13,"updates":4,"destroyListeners":0}}
+OK   neutral: repeat mount still selects natively
+OK   neutral: actual menu.destroy disposes kit and unsubscribes: {"destroyed":true,"items":0,"pending":0,"listeners":0}
+OK   neutral: no console/module errors: []
+SUCCESS: 37/37 checks; /home/derrick/theme-kit-check/newbatch-5779bb1/odi6-j1w4-55eaaf5/results/report.json

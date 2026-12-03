@@ -1,0 +1,2 @@
+2026-12-02T20:18:19-05:00 START menu-kit-e2e CAP591 COMMAND AEROBEAT_ROOT=/home/derrick/theme-kit-check/newbatch-5779bb1/odi6-j1w4-55eaaf5 node aerobeat-web-assembly/tools/menu-kit-e2e.mjs --out /home/derrick/theme-kit-check/newbatch-5779bb1/odi6-j1w4-55eaaf5/results; SOFTWAREcores5-7 ONEbrowser LOCAL-BUILT
+2026-12-02T20:19:13-05:00 EXIT menu-kit-e2e 0
