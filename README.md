@@ -37,6 +37,28 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 - API playlists (`src/integration/api-content.js`): the playlist of the day is the AeroBeat API daily (`GET /v1/playlists/daily`) when there is one, else the BeatSaver catalog (`__integration.content.sources` says which). The three recommendations stay the BeatSaver catalog. Reviewers open a playlist by id with `?playlist=<id>&review=1` and hand the page a token with `__integration.setApiToken(token)` (memory only). A song from an API playlist downloads its charts (`GET /v1/maps/:provider/:mapId/package`) and its audio (the BeatSaver archive, or `GET …/audio`), becomes AEROPKG1 (`renderGeneratedSong`, `exportConvertedPackages`, ffmpeg.wasm loaded only when the audio needs edits) and goes into the game's library. `<aero-game>` has no import method for that yet, so `src/integration/library-import.js` writes the collection through the authoring persistence until the game offers `importAuthoredPackages`. A package the athlete may not download (403/404/410/422) falls back to the BeatSaver import with a note. Signed in, the page posts `playlist_play` and `song_play` activity; guests send nothing.
 - E2E: `npm run test:e2e-integration` runs the local build with the public CSP, served on `http://localhost:5173` (the API's CORS allows only that origin and the public site). `npm run test:e2e-integration-api` checks the API paths on the built page against the real API (no daily → fallback, review by id, an API song into the library and Play, a guest 403 → BeatSaver import); the API-song step needs `AEROBEAT_API_TOKEN` for an athlete entitled to the song. Pass the URL to test the published copy: `node scripts/e2e-integration.mjs https://www.aerobeat-workouts.com/review/integration/`. Journeys: home, flat-play, flat-test, touch, settings-theme, library, vr (IWER), webcam (fake camera), advance, controls, auth. The auth journey checks what a guest, a free athlete and a paid athlete each see. The tokens come from `AEROBEAT_API_TOKEN_FREE` (free1) and `AEROBEAT_API_TOKEN` (dev3). It also checks that "Sign in" opens the Cognito hosted page, but does not complete the sign-in. The vr-signin journey (emulated Quest 3) starts device sign-in and checks that the live code and QR show and that the poll stays `authorization_pending`. It then cancels. Approving in a browser is covered by `aerobeat-web-api` `scripts/validate-device-link.mjs`. Candidate goldens are in `design/integration-goldens/`.
 
+## In development: approved A personal-best ghost
+
+Plan `.plans/2026-12-03-ghosts-runtime.md`, Bead `aerobeat-web-assembly-7s3p`.
+The existing configuration drawer has Ghost Off / Personal best (Free) and Clear
+saved ghosts. Default is Off. Personal best opts into retaining completed numeric
+movement locally; no video/audio is stored or motion shared. Captures must match
+song, chart, mode, modifiers, input kind and run settings. Only a higher score
+replaces the best. Seeked or adaptively spliced runs do not replace it.
+
+Retention is origin-local IndexedDB: at most 8 bests and 32 MiB total compressed
+capture bytes, oldest saved evicted first. Browser eviction/quota can make a best
+unavailable without preventing Play. Imported webcam playback uses the existing
+bounded disk reader; XR decoding has a 64 MiB expanded-file limit. The mannequin
+is render-only and uses the song clock, never a second scoring replay. Webcam
+head position is an estimate from calibrated landmarks with unknown depth; VR
+uses the recorded calibration/headset. Torso and legs are cosmetic inference.
+
+Source tests pass, but this is not yet built Play/IWER or Quest2 acceptance.
+Friend/leaderboard ghosts remain a Pro account/backend integration dependency;
+the local selector does not claim those unavailable sources are implemented.
+Existing diagnostic capture upload consent does not authorize sharing a ghost.
+
 ## BeatSaver import compatibility
 
 Beat Saber V4 is supported, but V4.1 maps carrying relative note-jump-speed

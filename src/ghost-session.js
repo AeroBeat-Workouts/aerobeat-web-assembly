@@ -1,0 +1,87 @@
+// @ts-check
+import { createGhostBestStore } from "./ghost-best-store.js";
+import { parsePlayMovementFile } from "./play-movement-replay.js";
+import { parseXrCapture } from "./xr-capture-replay.js";
+import { createWebcamGhostSource, createXrGhostSource } from "./ghost-playback.js";
+
+/** Read the existing XR format within an explicit decoded-memory budget before its existing parser. */
+async function parseGhostXr(blob) {
+  const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  const stream = magic[0] === 0x1f && magic[1] === 0x8b ? blob.stream().pipeThrough(new DecompressionStream("gzip")) : blob.stream();
+  const reader = stream.getReader(), chunks = [];
+  let size = 0;
+  try {
+    for (;;) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength;
+      if (size > 64 * 1024 * 1024) throw new Error("recording_too_large"); chunks.push(value); }
+    return await parseXrCapture(await new Blob(chunks).arrayBuffer());
+  } finally { await reader.cancel(); reader.releaseLock(); }
+}
+
+/** One render-only local best. Callers own session identity, scored results and transport. */
+export function createGhostSession({ store = createGhostBestStore(), onStatus = () => {} } = {}) {
+  let mode = "off", epoch = 0, source = null, capture = null, pending = false, frame = null, sampledAt = -Infinity;
+  let status = "Ghost off", saveTail = Promise.resolve();
+  const setStatus = value => { status = value; onStatus(value); };
+  function reset() {
+    epoch += 1; source = null; frame = null; pending = false; sampledAt = -Infinity;
+    if (capture?.dispose) void capture.dispose().catch(() => {});
+    capture = null;
+  }
+  return Object.freeze({
+    get mode() { return mode; },
+    get status() { return status; },
+    get saveTail() { return saveTail; },
+    setMode(value) {
+      if (!["off", "personal_best"].includes(value)) throw new TypeError("ghost_source_unavailable");
+      mode = value; reset(); setStatus(mode === "off" ? "Ghost off" : "Personal best: finish a matching song to save a ghost");
+    },
+    reset,
+    async prepare(key, inputKind) {
+      reset();
+      if (mode === "off" || !key) return;
+      const own = epoch;
+      setStatus("Loading personal best…");
+      try {
+        const record = await store.get(key);
+        if (own !== epoch) return;
+        if (!record) { setStatus("No matching personal best yet"); return; }
+        const parsed = inputKind === "xr" ? await parseGhostXr(record.blob) : await parsePlayMovementFile(record.blob);
+        if (own !== epoch) { if (parsed.dispose) await parsed.dispose(); return; }
+        capture = parsed; source = inputKind === "xr" ? createXrGhostSource(parsed) : createWebcamGhostSource(parsed);
+        setStatus("Personal best ready");
+      } catch { if (own === epoch) setStatus("Personal best unavailable on this device"); }
+    },
+    /** Never await disk reads in the render path; late reads are bounded and obsolete epochs are discarded. */
+    render(songMs) {
+      if (!source || mode === "off") return null;
+      if (!pending) {
+        pending = true;
+        const own = epoch, sampler = source;
+        void sampler.sample(songMs).then(value => {
+          if (own !== epoch) return;
+          frame = value; sampledAt = songMs;
+        }).catch(() => { if (own === epoch) { frame = null; source = null; setStatus("Personal best unavailable on this device"); } })
+          .finally(() => { if (own === epoch) pending = false; });
+      }
+      // A seek cannot briefly draw a pose from the old clock position.
+      return Math.abs(songMs - sampledAt) <= 150 ? frame : null;
+    },
+    /** Export/copy before caller deletes the old recorder's temporary files. No diagnostic uploads or consent changes. */
+    retain({ key, score, inputKind, metadata, exportBlob }) {
+      if (mode !== "personal_best" || !key) return saveTail;
+      const save = async () => {
+        try {
+          const previous = await store.get(key);
+          if (previous && previous.score >= score) return;
+          const blob = await exportBlob();
+          const result = await store.consider({ key, score, blob, metadata: { ...metadata, inputKind, completed: true } });
+          setStatus(result.stored ? "Personal best ghost saved on this device" : `Personal best not saved: ${result.reason}`);
+        } catch { setStatus("Personal best not saved: storage unavailable"); }
+      };
+      saveTail = saveTail.then(save, save);
+      return saveTail;
+    },
+    async clear() { reset(); await saveTail; await store.clear(); setStatus("Personal best ghosts cleared"); },
+    dispose() { reset(); void saveTail.finally(() => store.close()); }
+  });
+}
