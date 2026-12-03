@@ -131,7 +131,56 @@ test('unknown Between data remains unknown without a default timer, inferred cal
   // One lagoon fill is the kit's empty cover placeholder, not a played dot.
   assert.equal(f.fills.filter((color) => color === f.kit.tokens.palette.lagoon).length, 1);
   assert.equal(f.text.some((t) => t.value === 'Played'), false);
-  assert.ok(f.text.filter((t) => t.value === '—').length >= 3);
+  assert.deepEqual(f.text.filter((t) => t.y === 398).map((t) => t.value), ['', '', '']);
+});
+
+test('C4 hides Start now without a real skip capability, retaining future callback support', (t) => {
+  const f = fixture(t), calls = [], actual = { remainingSec: 3, countdownDurationSec: 3, countdownPaused: false, nextReady: true };
+  const s = renderBetween(f.kit, actual, capture(['countdownPause', 'end'], calls)); f.tick();
+  const next = part(s, 'between-next'), id = next.id;
+  assert.equal(next.hidden, true); assert.equal(next.root.enabled, false);
+  assert.equal(f.targets.get(id).disabled, true);
+  f.select(next); assert.deepEqual(calls, []);
+  s.update({ ...actual, remainingSec: 1 }); f.tick();
+  assert.equal(next.id, id); assert.equal(next.hidden, true); assert.equal(f.targets.get(id).disabled, true);
+  s.remove(); f.tick();
+  const capable = renderBetween(f.kit, { ...actual, nextReady: false }, capture(['next'], calls)); f.tick();
+  const realNext = part(capable, 'between-next');
+  assert.equal(realNext.hidden, false); assert.equal(realNext.disabled, true);
+  capable.update(actual); f.select(realNext); assert.deepEqual(calls, [['next']]);
+});
+
+test('C4 Between unknown stats are blank while measured zero remains visible', (t) => {
+  const f = fixture(t), s = renderBetween(f.kit, { minutesSoFar: null, movesLastSong: NaN }, {});
+  const stats = () => f.text.filter((t) => t.y === 398).map((t) => t.value);
+  assert.deepEqual(stats(), ['', '', '']);
+  f.clear(); s.update({ minutesSoFar: 0, movesLastSong: 0, caloriesEstimate: 0 });
+  assert.deepEqual(stats(), ['0', '0', '0']);
+  f.clear(); s.update({ minutesSoFar: Infinity, movesLastSong: -1, caloriesEstimate: null });
+  assert.deepEqual(stats(), ['', '', '']);
+});
+
+test('C4 cancelled countdown resumes via host despite null remaining, without freezing old time', (t) => {
+  const f = fixture(t), calls = [], initial = Object.freeze({ remainingSec: 2.25, countdownDurationSec: 3, countdownPaused: false });
+  const s = renderBetween(f.kit, initial, capture(['countdownPause'], calls)); f.tick();
+  const pause = part(s, 'between-pause'), id = pause.id;
+  f.select(pause); assert.deepEqual(calls, [['countdownPause', true]]);
+  f.clear(); s.update({ countdownPaused: true, remainingSec: null, countdownDurationSec: 3 });
+  assert.equal(pause.id, id); assert.equal(pause.label, 'Resume'); assert.equal(pause.disabled, false);
+  assert.ok(f.text.some((t) => t.y === 118 && t.value === '—'));
+  assert.equal(f.arcs.some((a) => a[2] === 60 && a[3] === -Math.PI / 2), false);
+  f.select(pause); assert.deepEqual(calls.at(-1), ['countdownPause', false]);
+  assert.equal(s.view.remainingSec, null); assert.equal(s.view.countdownPaused, true);
+  f.clear(); s.update({ countdownPaused: false, remainingSec: 3, countdownDurationSec: 3 });
+  assert.equal(pause.label, 'Pause'); assert.equal(pause.disabled, false);
+  assert.ok(f.text.some((t) => t.y === 118 && t.value === '3'));
+  const arc = f.arcs.find((a) => a[2] === 60 && a[3] === -Math.PI / 2);
+  assert.equal(arc[4], -Math.PI / 2 + Math.PI * 2);
+  s.update({ countdownPaused: false, remainingSec: null });
+  assert.equal(pause.disabled, true); const n = calls.length; f.select(pause); assert.equal(calls.length, n);
+  s.update({ countdownPaused: true, remainingSec: null, busy: true }); assert.equal(pause.disabled, true);
+  const noCapability = renderBetween(f.kit, { countdownPaused: true, remainingSec: null }, {});
+  assert.equal(part(noCapability, 'between-pause').disabled, true);
 });
 
 test('per-instance drawing tokens and scoped teardown preserve native lifetime', (t) => {
