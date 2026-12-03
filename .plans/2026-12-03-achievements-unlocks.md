@@ -1,6 +1,6 @@
 # Achievements and cosmetic unlocks
 
-Status: Proposed execution plan; awaiting Coordinator/Derrick review. Planning only.
+Status: Decided earning/activation slice APPROVED to implement by Derrick via Coordinator43415, December3 16:32 ET. Seasonal Vault held for a separate decision. No rollout approval.
 Owner: Achievements Task Lead, session-53427342-c9e4-4297-bb43-5ed2d7b4ba29.
 Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8 (pico).
 Bead: aerobeat-web-assembly-n6g0. Goal: existing same-session achievements goal; round cap Maximum safe integer.
@@ -9,7 +9,7 @@ Bead: aerobeat-web-assembly-n6g0. Goal: existing same-session achievements goal;
 
 Earn achievements free with an account. Pro pays for using cosmetic rewards, not for earning them. Keep earned rewards after Pro expires. Holiday rewards are earned by playing in their published day/range. Release existing designed themes through this system rather than creating more art.
 
-Next: approve this small first catalog and earning/activation rules. Then agree the server completion and account reward contract with API Lead6364dc40 and the integration pickup with Lead4672642e. No product/API deployment or release-version commitment is made by this plan.
+Next: API Lead6364dc40 implements the existing completion/account reward contract; Integration4672642e agrees the pickup base. Client coder84baf4cb-b4af-4f0e-8dd4-fbf68bf24c88 (verified running) owns only isolated theme-picker policy/tests in .achievements-client from menu-integration c0b66884, Bead fwsz. QA Bead3uo58 owns actual journey validation. First-workout/UTC holiday earning/current-Pro activation start now; reward mapping and exact holiday dates were proposed to the Coordinator, message989c38fa. No product/API deployment or release-version commitment is made by this plan.
 
 Dependencies: API6364dc40 owns account persistence and authenticated completion; Integration4672642e owns the live menu/game boundary; Theme kit92c70166 and Themesf68f86c2 own theme manifests, approved art and runtime. Coordinator assigns cross-repo work. Preserve their live dirty trees. This plan was drafted in a clean detached worktree from origin/main ced28ea8 because canonical main is divergent and contains other owners' edits.
 
@@ -22,14 +22,14 @@ Proposed first slice:
 1. **First workout:** one genuine completed workout grants an achievement. Start with this one milestone, using existing completed-workout truth, not a new score system. Further streak/count milestones and reward mappings are content additions after approval.
 2. **Holiday collector:** one qualifying completed workout during the theme's explicit event window earns that holiday achievement and theme reward, even on Free. Use existing Winter Holidays and New Year's theme IDs/art; asset readiness remains with their owners. Do not assume occasion display dates are approved earning windows.
 3. **Use rewards:** earned reward plus current Pro entitlement enables personal theme/equipment selection. Default equipment and the default theme stay available. Losing Pro restores the default effective selection without deleting the earned collection or saved preference; signing back into the same account restores server truth.
-4. **Seasonal Vault:** Pro can obtain past seasonal theme rewards outside their event window. Present this as a separate acquisition route, never as proof the athlete played the original holiday. No separate currency, shop or purchase flow. Whether vault access is immediate for all past themes or requires another condition is an explicit review item before implementation.
+4. **Seasonal Vault: HOLD.** Derrick wants missed themes to feel earned, not bought access. Options sent: Annual Return (recommended: earn in next year's same UTC window; simple/earned but long wait); Remembrance (3 workouts on distinct UTC days after the season; earlier access but more history/state and less rarity); You Had To Be There (no later access; strongest rarity but excludes newcomers). Do not implement Vault acquisition or automatic Pro access before his choice.
 
 The first runnable release should focus on achievements plus the two existing holiday themes. Equipment uses the same reward-kind rule only when approved equipment assets/IDs exist; no new equipment art, collision changes or invented gear promises. Aqua/Aero/default availability is preserved until the Coordinator explicitly changes it.
 
 ## Rules requiring review
 
-- **Proposed qualifying play:** finish one real workout; opening the game, preview, Test/replay and abandoned workouts do not count. This is a proposed interpretation of “playing,” not an already-approved minimum duration.
-- **Proposed event calendar:** explicit server-owned UTC start/end instants, start inclusive/end exclusive, displayed to the athlete with time zone. This avoids the browser clock granting awards. Final holiday dates and athlete-local versus global calendar policy need product approval; none are invented here.
+- **Approved qualifying play:** complete any workout. Opening the game, preview, Test/replay and abandoned workouts do not count. No new minimum-duration or score requirement.
+- **Approved event calendar:** UTC worldwide, explicit server-owned start/end instants, start inclusive/end exclusive, displayed with the time zone. Exact first-season dates await the proposed mapping decision; no public clock mutation for tests.
 - **Proposed milestone backfill:** new first-workout award can use existing trustworthy account completion history; holiday awards require dated completion evidence in the configured window. No guessed retroactive awards or bulk data rewrite.
 - **Theme precedence:** preserve existing playlist-provided themes and one-world behavior. A free athlete experiencing a playlist theme is not the same as personally equipping its reward. The theme-kit plan previously allowed paid selection of any theme; this proposal changes reward themes to earned-plus-Pro, so owners must agree that delta rather than silently changing the resolver.
 - **Vault distinction:** retaining a reward is permanent; activating a Pro reward depends on current Pro. Confirm any Pro-only vault acquisition semantics before enabling it.
