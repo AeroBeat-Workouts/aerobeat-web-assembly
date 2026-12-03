@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { createHash } from "node:crypto";
+import { collectionBatch } from "../src/integration/library-import.js";
 import { backgroundSongTask, createNextSongPreparation } from "../src/integration/next-song.js";
 import { createGuestAthleteRatingStore, emptyAthleteRatingState, planAdaptiveSong } from "../src/athlete-adaptive.js";
 
@@ -198,7 +200,7 @@ test("host wiring only starts next preparation during actual playing and clears 
 
 // Execute the actual game methods without the HTMLElement/browser bootstrap. The SDK's own
 // family validation is tested by its owner; spies here protect assembly ordering and fallback.
-function familyConsumer(audio = null) {
+function familyConsumer(audio = null, preparedSong = null) {
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
   const methods = [
@@ -212,7 +214,7 @@ function familyConsumer(audio = null) {
   ].join('\n');
   const flow = "flow", events = [], stored = new Map();
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
-  const song = Object.freeze({ name: "Prepared song", audio: Object.freeze({ filePath: "song.ogg", contentHash: "sha256:" + "a".repeat(64) }) });
+  const song = preparedSong ?? Object.freeze({ name: "Prepared song", audio: Object.freeze({ filePath: "song.ogg", contentHash: "sha256:" + "a".repeat(64) }) });
   for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId, song }, assetPaths: ["song.ogg"] });
   let snapshot = { song, packageId: "current", packageHash: { value: "current" }, selectedVariant: { variantId: "flow", mode: "flow", rulesetId: flow }, variants: [{ variantId: "flow", rulesetId: flow }] };
   let token = null, stale = false, renders = 0, authoringSnapshot = Object.freeze({ state: "idle" });
@@ -379,6 +381,102 @@ test("actual consumer methods use the real audio producer contract, including re
   assert.equal(audio.getSource().id, `${plan.start.packageId}:audio`);
   assert.equal(decodes, hasPreparation ? 2 : 3, "real private buffer survives ready sibling relabel without replaying its token");
   await audio.destroy();
+});
+
+test("actual authoring persistence and audio producers cover all late-rated siblings and strict deleted selection", async () => {
+  // These are the real source/dependency factories and real validated stored records, not a
+  // second freshness implementation. WebAudio/content-family rendering remain controlled ports;
+  // this is source integration, not IndexedDB/browser/timing/visual acceptance.
+  const authoringModule = await import(process.env.AEROBEAT_AUTHORING_TEST_MODULE ?? "@aerobeat/web-content-authoring");
+  const { createAeroWebAudioService } = await import(process.env.AEROBEAT_AUDIO_TEST_MODULE ?? "@aerobeat/web-audio");
+  const store = authoringModule.createMemoryPersistenceAdapter();
+  const authoring = authoringModule.createAeroWebContentAuthoringService({ persistence: store });
+  const freshnessKey = Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness");
+  const freshness = authoring[freshnessKey], beforeImport = await freshness?.capture();
+  if (process.env.AEROBEAT_AUTHORING_TEST_MODULE) assert.ok(freshness && beforeImport, "explicit producer revision must supply actual freshness, not pass through fallback");
+  const bundle = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
+  const song = new Uint8Array(128);
+  song.set([0x4f, 0x67, 0x67, 0x53]); song.set(new TextEncoder().encode("vorbis"), 30);
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  bundle.audioManifest.verify = { kind: "sha256", sha256: hash(song) };
+  bundle.audioContentHash = `sha256:${hash(song)}`;
+  const difficulties = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
+  const original = bundle.packages[0];
+  bundle.packages = difficulties.map((difficulty) => {
+    const value = structuredClone(original);
+    value.difficulty = difficulty; value.packageId = `next-${difficulty}`; value.package.packageId = value.packageId;
+    return value;
+  });
+  const exported = await authoringModule.exportConvertedPackages({ bundle, song });
+  const batch = await collectionBatch(exported, { sourceProvider: "beatsaver", sourceId: "32ca9", songName: "Producer contract regression" }, { schemaVersion: store.schemaVersion });
+  // Keep the existing consumer fixture's library keys. Package bytes/hashes/assets themselves
+  // are produced by the actual exporter and reverified by the actual persisted-read path.
+  batch.collection.collectionId = "next";
+  batch.packages.forEach((row, index) => { row.key = `key-${difficulties[index]}`; });
+  batch.collection.packageKeys = batch.packages.map((row) => row.key);
+  batch.collection.packages.forEach((entry, index) => { entry.packageKey = batch.packages[index].key; });
+  await store.putCollection(batch); // The real official family-import write precedes capture/warm.
+  if (freshness) assert.equal(await freshness.isCurrent(beforeImport), false, "official import invalidates the prior real token");
+  let decodes = 0;
+  const context = { currentTime: 0, state: "running", destination: {},
+    async resume() { context.state = "running"; }, async suspend() { context.state = "suspended"; },
+    async decodeAudioData() { decodes++; return { duration: 234 }; }, createBuffer() { return { duration: 1 / 44100 }; },
+    createBufferSource() { return { buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+  };
+  const audio = createAeroWebAudioService({ audioContext: context, hashBytes: async (bytes) => hash(new Uint8Array(bytes)) });
+  const hasAudio = Boolean(audio[Symbol.for("aerobeat.web-audio.internal-next-source")]);
+  if (process.env.AEROBEAT_AUDIO_TEST_MODULE) assert.ok(hasAudio, "explicit audio revision must supply actual preparation");
+  const f = familyConsumer(audio, batch.packages[0].package.song), calls = [], tokens = [];
+  // Extracted methods run in a VM realm; rehome only their plain input objects before the real
+  // producer's strict plain-record check. A browser game and its services share the same realm.
+  const port = { ...authoring,
+    async loadPackage(handle) { calls.push(["load", handle.packageId]); return authoring.loadPackage(structuredClone(handle)); },
+    async reprocessBoxing(handle, settings) { return authoring.reprocessBoxing(structuredClone(handle), structuredClone(settings)); }
+  };
+  if (freshness) port[freshnessKey] = {
+    async capture() { calls.push(["capture"]); const token = await freshness.capture(); tokens.push(token); return token; },
+    async isCurrent(token) { calls.push(["current"]); return freshness.isCurrent(token); }
+  };
+  f.graph.authoring = port;
+  f.graph.content.readAsset = () => Uint8Array.from(song);
+  try {
+    await audio.load({ id: "N:audio", label: "N", kind: "array-buffer", arrayBuffer: new Uint8Array([9, 9]).buffer });
+    await audio.play(); assert.equal(audio.getStatus().state, "playing");
+    const currentSource = audio.getSource(), currentClock = audio.getClockSnapshot(), currentStatus = audio.getStatus();
+    await f.warm();
+    assert.deepEqual(audio.getSource(), currentSource); assert.deepEqual(audio.getClockSnapshot(), currentClock); assert.deepEqual(audio.getStatus(), currentStatus);
+    assert.equal(calls.filter(([kind]) => kind === "load").length, freshness ? 5 : 0);
+    if (freshness) {
+      assert.equal(calls[0][0], "capture", "capture precedes every actual validated persisted variant read");
+      assert.equal(calls.at(-1)[0], "current", "postwarm uses the real token's currentness");
+      const otherIssuer = authoringModule.createAeroWebContentAuthoringService({ persistence: store });
+      try { assert.equal(await otherIssuer[freshnessKey].isCurrent(tokens[0]), false, "tokens are scoped to the issuing real service"); } finally { otherIssuer.destroy(); }
+      await authoring.deletePackage("missing-key");
+      await assert.rejects(store.put({ ...batch.packages[0], key: "" }));
+      assert.equal(await freshness.isCurrent(tokens[0]), true, "failed/no-op official writes preserve a real prepared token");
+    }
+    await audio.stop();
+    await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+    const loadsAfterWarm = calls.filter(([kind]) => kind === "load").length;
+    const now = Date.now(), selected = [];
+    for (let index = 0; index < f.entries.length; index++) {
+      f.game.athleteRatingStore.save({ ...emptyAthleteRatingState(), ratings: { "flow-vr": { R: 2.25 + index, sigma: 0.1, sections: 50 } }, mostRecentKey: "flow-vr", sessionStartedAtMs: now - 600000, lastPlayedAtMs: now, songsThisSession: 2 });
+      const plan = await f.game.prepareAdaptiveSong(f.owner, "xr");
+      assert.equal(plan.start.packageId, f.entries[index].packageId);
+      assert.equal(audio.getSource().id, `${plan.start.packageId}:audio`); selected.push(plan.start.packageId);
+    }
+    assert.deepEqual(selected, f.entries.map((entry) => entry.packageId));
+    if (freshness) assert.equal(calls.filter(([kind]) => kind === "load").length, loadsAfterWarm, "all late-rated variants reuse the actual verified results while real official identity matches");
+    if (freshness && hasAudio) assert.equal(decodes, 2, "N plus one final-byte N+1 decode across all five ready sibling selections");
+    assert.equal(audio.getStatus().durationSeconds, 240);
+    const deleted = f.entries[2], beforeDelete = audio.getSource();
+    await authoring.deletePackage({ key: deleted.packageKey, packageId: deleted.packageId });
+    if (freshness) assert.equal(await freshness.isCurrent(tokens[0]), false);
+    const beforeStrict = calls.filter(([kind]) => kind === "load").length;
+    await assert.rejects(f.game.selectLibraryPackage({ collectionId: "next", ...deleted }, f.game.librarySelectionGeneration, f.owner), { code: "package_not_found" });
+    assert.equal(calls.filter(([kind]) => kind === "load").length, beforeStrict + 1, "actual official deletion forces the ordinary strict persisted load");
+    assert.deepEqual(audio.getSource(), beforeDelete, "rejected deleted package cannot consume/relabel the current audio");
+  } finally { await audio.destroy(); authoring.destroy(); store.destroy(); }
 });
 
 test("actual audio wiring falls back normally for failed warm or rejected producer token", async () => {
