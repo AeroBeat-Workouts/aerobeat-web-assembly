@@ -88,7 +88,9 @@ The game adds no selector and does not fetch account entitlements itself.
 Fixed selects that exact existing library chart at the next Play and never
 switches during the song. A missing requested chart fails start with
 `fixed_difficulty_unavailable:<level>` rather than silently playing another chart.
-An already-started song keeps its setting until it ends, even if the next-play
+The host must offer only available charts and handle that start failure if a
+stored choice is no longer available. An already-started song keeps its setting
+until it ends, even if the next-play
 option changes. Visual Test and recorded Test are unaffected. The separate
 `forcedDifficultyPackageId` developer test hook is unchanged and is not a paid
 feature.
