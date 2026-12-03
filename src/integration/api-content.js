@@ -29,6 +29,7 @@
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { libraryImporter } from "./library-import.js";
+import { importConvertedSong } from "./package-import-client.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
@@ -195,7 +196,8 @@ export function waitForToken(tokenReady, ms) {
  * @typedef {(pcm: {sampleRate: number, channels: Float32Array[]}, o: {quality: number}) => Promise<Uint8Array>} EncodeVorbis
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist") => Promise<unknown>} Pick
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
+ * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportConverted
+ * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
  */
 
 /**
@@ -204,6 +206,16 @@ export function waitForToken(tokenReady, ms) {
  * @returns {Promise<{ok: true, packages: ExportedPackage[], songName: string} | {ok: false, status: number, reason: string}>}
  */
 export async function buildSongPackages(api, song, ports) {
+  const rendered = await renderSongAssets(api, song, ports);
+  if (!rendered.ok) return rendered;
+  const packages = await exportConvertedPackages({ bundle: rendered.bundle, song: rendered.song });
+  return { ok: true, packages, songName: rendered.songName };
+}
+
+/** Acquire and verify audio as before; defer package materialization to its caller.
+ * @param {ApiClient} api @param {{provider: string, mapId: string}} song @param {SongPorts} ports
+ */
+async function renderSongAssets(api, song, ports) {
   const base = `/v1/maps/${encodeURIComponent(song.provider)}/${encodeURIComponent(song.mapId)}`;
   const pkg = await api.getJson(`${base}/package`);
   if (pkg.status !== 200 || !pkg.body) return { ok: false, status: pkg.status, reason: String(pkg.body?.code ?? `HTTP ${pkg.status}`) };
@@ -227,9 +239,8 @@ export async function buildSongPackages(api, song, ports) {
     audio = await ports.acquireBeatSaverAudio(song.mapId, typeof source.entry === "string" ? source.entry : null);
   } else return { ok: false, status: 422, reason: "audio_unavailable" };
   const { song: rendered } = await renderGeneratedSong({ bundle, audio, decode: ports.decode, encodeVorbis: ports.encodeVorbis });
-  const packages = await exportConvertedPackages({ bundle, song: rendered });
   const first = obj(bundle.packages?.[0]?.package);
-  return { ok: true, packages, songName: String(first.songName ?? obj(first.song).songName ?? "") };
+  return { ok: true, bundle, song: rendered, songName: String(first.songName ?? obj(first.song).songName ?? "") };
 }
 
 /**
@@ -250,13 +261,22 @@ export async function prepareApiSong(api, map, ports, say, via = "playlist") {
   if (api.signedIn && ports.pick && map.provider !== "upload") await ports.pick({ provider: map.provider, mapId: map.mapId }, via).catch(() => {});
   /** @param {string} why */
   const fallback = (why) => { if (!beatsaver) throw new Error(`${map.songName}: ${why}`); say(`${map.songName}: ${why}; using the BeatSaver import.`, 5000); return null; };
-  if (!ports.importPackages && beatsaver) return fallback("this game cannot import API charts yet");
+  if (!ports.importPackages && !ports.importConverted && beatsaver) return fallback("this game cannot import API charts yet");
   let built;
-  try { built = await buildSongPackages(api, map, ports); }
+  try { built = ports.importConverted ? await renderSongAssets(api, map, ports) : await buildSongPackages(api, map, ports); }
   catch (error) { return fallback(`API charts failed (${error instanceof Error ? error.message : String(error)})`); }
   if (!built.ok) return PACKAGE_UNAVAILABLE.includes(built.status) || beatsaver ? fallback(`API charts unavailable (${built.reason})`) : fallback(built.reason);
-  if (!ports.importPackages) return fallback("this game cannot import API charts yet");
-  return ports.importPackages(built.packages, { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName });
+  const source = { sourceProvider: map.provider, sourceId: map.mapId, songName: built.songName || map.songName };
+  if (ports.importConverted && "bundle" in built) {
+    try { return await ports.importConverted(built.bundle, built.song, source); }
+    catch (error) {
+      // Preserve the old boundary: invalid exports may fall back; storage failures propagate.
+      if (error?.stage === "export") return fallback(`API charts failed (${error instanceof Error ? error.message : String(error)})`);
+      throw error;
+    }
+  }
+  if (!ports.importPackages || !("packages" in built)) return fallback("this game cannot import API charts yet");
+  return ports.importPackages(built.packages, source);
 }
 
 // ---------------------------------------------------------------------------
@@ -356,6 +376,9 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
       return source.readEntry(path);
     },
     importPackages: libraryImporter(game),
+    // The native lifecycle method wins when available. The interim adapter's expensive
+    // export/check/persist chain otherwise runs off the XR render thread (kpb9).
+    ...(typeof game.importAuthoredPackages === "function" ? {} : { importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source) }),
     ...(pick ? { pick } : {}),
     decode: decodeAudio,
     // ffmpeg.wasm (~31 MB) loads only when a song's charts need edited audio.
