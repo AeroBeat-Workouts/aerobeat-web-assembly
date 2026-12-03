@@ -1,0 +1,30 @@
+{
+  "event": "driver settled; artifacts retained",
+  "at": "2026-12-03T16:11:37.180Z",
+  "ownerPID": 1245150,
+  "browserPID": 1245185,
+  "driverPID": 1245246,
+  "origin": "http://localhost:5173",
+  "ws": "ws://127.0.0.1:39709/7d0f9406acee6c7968730ae14def4dda",
+  "startISO": "2026-12-03T11:00:00-05:00",
+  "stopISO": "2026-12-03T11:19:00-05:00",
+  "root": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached",
+  "out": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/.tmp/accepted012-control-a-1105",
+  "runnerArgs": [
+    "--integration",
+    "--integration-build=dist-kpb9-pcm-preview-after",
+    "--url=https://www.aerobeat-workouts.com/releases/0.1.2/",
+    "--journey=advance",
+    "--maps=daily",
+    "--expected-maps=155,849a",
+    "--quest2",
+    "--cpu-rate=4",
+    "--profile",
+    "--capture-song-seconds=1,1",
+    "--stop-after-next-start",
+    "--song-timeout-ms=500000",
+    "--local-port=5173",
+    "--compare-dir=design/vr-visual-test-goldens/candidates/accepted-0.1.2-daily-own-start",
+    "--out-dir=.tmp/accepted012-control-a-1105"
+  ]
+}
