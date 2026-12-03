@@ -23,7 +23,7 @@ const build = path.resolve(root, flag('integration-build') ?? 'design');
 const out = path.resolve(root, flag('out-dir') ?? '.tmp/hosted-e2e');
 let browser, launching, driver, deadline, closing = false, driverDone = Promise.resolve();
 const handles = () => ({ ownerPID: process.pid, browserPID: browser?.process()?.pid, driverPID: driver?.pid,
-  origin: 'http://localhost:5173', ws: browser?.wsEndpoint(), startISO, stopISO, root, out, runnerArgs });
+  origin: `http://localhost:${flag('local-port') ?? 5173}`, ws: browser?.wsEndpoint(), startISO, stopISO, root, out, runnerArgs });
 const record = event => { const row = { event, at: new Date().toISOString(), ...handles() }; fs.writeFileSync(path.join(out, 'spark-owner.json'), JSON.stringify(row, null, 2)); console.log(JSON.stringify(row)); };
 // Chromium can own a separate group even during launch. Kill only this still-live owner's descendants.
 function forceOwnedTree(code) {
@@ -57,7 +57,7 @@ async function close(code, reason) {
   process.on('SIGTERM', () => void close(143, 'owner SIGTERM'));
   process.on('SIGINT', () => void close(130, 'owner SIGINT'));
   deadline = setTimeout(() => void close(124, 'absolute auto-stop'), Math.max(0, stop - Date.now()));
-  launching = chromium.launchServer({ host: '127.0.0.1', port: 19801, headless: true, executablePath: executable,
+  launching = chromium.launchServer({ host: '127.0.0.1', port: 0, headless: true, executablePath: executable,
     timeout: Math.min(30000, Math.max(1, stop - Date.now())),
     args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--js-flags=--max-old-space-size=1024'] })
     .then(server => { browser = server; return server; });
@@ -65,7 +65,9 @@ async function close(code, reason) {
   if (closing) return;
   const log = fs.openSync(path.join(out, 'runner.log'), 'a');
   driver = spawn(process.execPath, ['--max-old-space-size=2048', runner,
-    `--browser-ws=${browser.wsEndpoint()}`, '--local-port=5173', '--url=http://localhost:5173/review/integration.html', ...runnerArgs],
+    `--browser-ws=${browser.wsEndpoint()}`,
+    ...(!flag('local-port') ? ['--local-port=5173'] : []),
+    ...(!flag('url') ? [`--url=http://localhost:${flag('local-port') ?? 5173}/review/integration.html`] : []), ...runnerArgs],
     { cwd: root, env: { ...process.env, AEROBEAT_PLAYWRIGHT: playwright, AEROBEAT_IWER: iwer }, stdio: ['ignore', log, log] });
   fs.closeSync(log);
   driverDone = new Promise(resolve => {
