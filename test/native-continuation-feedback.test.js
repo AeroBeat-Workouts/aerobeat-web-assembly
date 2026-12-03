@@ -23,7 +23,9 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  releaseHostedVr(", "  /** Re-attach"),
     between("  runXrFrame(", "  /** Controllers first"),
     between("  syncXrHud(", "  /**\n   * Camera-free Play"),
-    between("  async stop()", "  reset()")
+    between("  async stop()", "  reset()"),
+    between("  configureGameplayFromContent(", "  gameplayContentPurpose()"),
+    between("  async startSession(", "  /** Await the initial action-owned audio")
   ].join("\n");
   const { Native, families } = vm.runInNewContext(`const preparedNextFamilies = new WeakMap(); class Native { ${methods} }; ({Native, families: preparedNextFamilies});`, {
     Symbol, JSON, performance: { now: () => now }, document: { hidden: false },
@@ -32,13 +34,20 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     comboMultiplierLabel: () => "x1",
     // Parent owns the actual freshness implementation; this stub supplies its record-or-null contract.
     freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
-    aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({}) }
+    gameplayRulesetIds: { flow: "flow", boxingColliderKnee: "knee" }, isBoxingColliderRulesetId: () => false,
+    playableContent: () => true, XR_PLAY_START_REQUEST: {},
+    aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({ generation: 1 }), async requestActionResources() { return { generation: 1 }; } }
   });
-  const snapshot = { session: { state: "completed", purpose: "play" }, scorePartitions: [{ score: 456, combo: 7, maxCombo: 9, hits: 10, misses: 1 }], countdown: { value: 3 } };
+  const snapshot = { session: { state: "completed", purpose: "play", packageId: "current" }, scorePartitions: [{ score: 456, combo: 7, maxCombo: 9, hits: 10, misses: 1 }], countdown: { value: 3 } };
   const authoringSnapshot = {}, controller = new AbortController(), host = { app: { xr: { session: {} } }, camera: {} };
+  const content = { state: "ready", packageId: "current", selectedVariant: { rulesetId: "fixture" }, resolvedEvents: [] };
   const graph = {
+    content: { getSnapshot: () => content }, profiles: { getActive: () => ({ identity: {}, settings: {} }) },
     authoring: { getSnapshot: () => authoringSnapshot },
-    gameplay: { getSnapshot: () => snapshot, stop() { snapshot.session.state = "stopped"; }, setLeaseSnapshot() {} },
+    gameplay: { getSnapshot: () => snapshot, stop() { snapshot.session.state = "stopped"; }, setLeaseSnapshot() {},
+      configureContent(configuration) { snapshot.session = { packageId: configuration.packageId, state: "idle", purpose: "play" }; },
+      requestStart() { snapshot.session.state = "countdown"; }
+    },
     audio: { async stop() {} }, cv: { async stop() {} }, video: { pause() {} },
     renderer: { parkHosted() { events.push("park"); }, setXrHud(value) { hud.push(value); } }
   };
@@ -56,7 +65,12 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     observeEnvironmentLoad() {}, renderGameplay() {}, equipmentModeForSession: () => "flow", pollXrButtons() {}, syncAthleteDevOverlay() {},
     finishAdaptiveSong(reason) { events.push(`rating:${reason}`); this.lastAthleteResult = { rating: "final" }; },
     stopFrameLoop() {}, syncVrButton() {}, dispatchEvent(event) { events.push(event); },
-    assertConnected() {}, resetTestEquipmentAuthoringState() {}, detachPrivateCameraPresentation() {}, videoElement() {}, syncContentPlayback() {}, publish() {}, getSnapshot: () => snapshot
+    assertConnected() {}, resetTestEquipmentAuthoringState() {}, detachPrivateCameraPresentation() {}, videoElement() {}, syncContentPlayback() {}, publish() {}, getSnapshot: () => snapshot,
+    desiredGameSetup: {}, extendSelectedScoringClock() {}, applyGameSetup() {}, renderPresenters() {}, stopPreview() {},
+    enqueueLifecycleIntent(kind, work) { return Promise.resolve(work({ graph })); }, async prepareAdaptiveSong() { return null; },
+    isActionIntentOwner: () => true, isSessionCurrent: () => true, sessionActionIntentOrdinal: 0,
+    async ensureEquipmentConfigIdentity() {}, invalidateVisualTestInteraction() {}, beginXrCapture() {}, async commitInitialAudioForAction() {},
+    endPlayMovementRecording() {}, startFrameLoop() {}
   });
   const prepared = { graph, generation: 1, signal: controller.signal, settings: JSON.stringify(game.boxingReprocessSettings()),
     authoringSnapshot, libraryView: game.libraryView, librarySelectionGeneration: 3,
@@ -66,7 +80,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
   if (hasPrepared) families.set(game, prepared);
   const frame = () => xr ? game.runXrFrame(graph, presentation) : game.runHostedFlatFrame(graph, 1);
   const flush = async () => { while (tasks.length) await tasks.shift()(); };
-  return { game, graph, snapshot, prepared, controller, host, frame, flush, tasks, events, hud, families,
+  return { game, graph, snapshot, content, prepared, controller, host, frame, flush, tasks, events, hud, families,
     time(value) { now = value; }, freshness(value) { freshness = value; }, calls: () => freshnessCalls };
 }
 const ended = (f) => f.events.filter((event) => event?.type === "aerobeat-hosted-play-end");
@@ -177,6 +191,32 @@ test("Song complete and outgoing score remain beside every real next-countdown v
   const first = fixture({ prepared: false });
   first.snapshot.session.state = "countdown"; first.game.syncXrHud(first.graph);
   assert.deepEqual(Array.from(first.hud.at(-1).lines), ["3"]);
+});
+
+for (const adaptiveSibling of [false, true]) test(`actual content retirement${adaptiveSibling ? " plus adaptive sibling retirement" : ""} and actual Start bind the first next countdown`, async () => {
+  const f = fixture(); f.frame(); await f.flush();
+  const outgoingGeneration = f.game.sessionGeneration;
+  f.game.hostedVr = f.host;
+  for (const packageId of adaptiveSibling ? ["next-easy", "next-hard"] : ["next-easy"]) {
+    f.game.libraryView = { selectedCollectionId: "next", selectedPackageId: packageId };
+    f.content.packageId = packageId;
+    f.game.configureGameplayFromContent(false, "play");
+    assert.equal(f.snapshot.session.packageId, packageId);
+    f.game.syncXrHud(f.graph); // The idle content-install frames must not discard pending feedback.
+    assert.notEqual(f.game.hostedContinuationFeedback, null);
+    assert.equal(f.game.hostedContinuationFeedback.countdownGeneration, null);
+  }
+  await f.game.startSession("play", { input: "xr" });
+  assert.equal(f.game.sessionGeneration, outgoingGeneration + (adaptiveSibling ? 3 : 2));
+  assert.equal(f.snapshot.session.state, "countdown");
+  f.game.syncXrHud(f.graph);
+  assert.deepEqual(Array.from(f.hud.at(-1).lines), ["3", "Song complete", "Score 456"]);
+  assert.equal(f.game.hostedContinuationFeedback.countdownGeneration, f.game.sessionGeneration);
+  // Even the same selected package cannot reuse a countdown already bound to another start.
+  await f.game.startSession("play", { input: "xr" });
+  f.game.syncXrHud(f.graph);
+  assert.equal(f.game.hostedContinuationFeedback, null);
+  assert.deepEqual(Array.from(f.hud.at(-1).lines), ["3"]);
 });
 
 for (const scenario of ["abort", "different-song", "different-host", "test", "stop"]) test(`countdown feedback does not leak after ${scenario}`, async () => {
