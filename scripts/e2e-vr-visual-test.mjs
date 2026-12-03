@@ -1105,6 +1105,22 @@ async function journeyPinnedBoxing(J) {
   await sleep(Math.max(100, phase.atMs - phase.now - 300));
   console.log(`  pinned height screenshot phase: ${JSON.stringify(phase)}; capture target first-punch minus300ms`);
   await page.screenshot({ path: path.join(outDir, 'pinned-boxing-playing.png') });
+  const height = await game.evaluate(async (g) => {
+    const r = g.graph.renderer, pc = r.playcanvas, c = g.xrPresentation.calibration, deadline = performance.now() + 15000;
+    const ref = (y) => r.xr.rig.getWorldTransform().clone().invert().transformPoint(r.worldRoot.getWorldTransform().transformPoint(new pc.Vec3(0, y, 0), new pc.Vec3()), new pc.Vec3()).y;
+    while (performance.now() < deadline) {
+      const model = r.lastModel, now = model?.nowMs ?? 0;
+      for (const icon of (model?.objects ?? []).filter((o) => o.kind === 'icon' && o.targetId)) {
+        const e = g.graph.content.getSnapshot().resolvedEvents.find((event) => event.eventId === icon.targetId);
+        if (!e || now < e.centerTimestampMs || now - e.centerTimestampMs > 60) continue;
+        const family = e.authoredBeat?.type?.split('_')[0], tuning = g.boxingHeightTuning(g.graph);
+        return { eventId: e.eventId, shoulderM: c.shoulderHeightM, expectedM: c.shoulderHeightM * 0.769 / 0.818, judgedM: ref(tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0)), drawnM: ref(icon.position.y) };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    return null;
+  });
+  must(`${j} 6 built pinned chart renders and judges at the lowered contact height`, Boolean(height) && Math.abs(height.judgedM - height.expectedM) < 0.005 && Math.abs(height.drawnM - height.judgedM) < 0.01 && height.judgedM < height.shoulderM - 0.07, JSON.stringify(height));
   await game.evaluate((g) => g.exitVr());
 }
 
