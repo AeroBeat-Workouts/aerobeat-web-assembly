@@ -1,6 +1,70 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## QA slice COMPLETE: visual and warm pass; performance/readiness fail; resources CLOSED
+## New paired composition READY for a fresh parent-owned runtime grant
+
+Parent approved composition at07:14ET. This build contains the two Source143 fixes:
+cooperative individual package reads and a fully validated library read during N,
+applied once at advance. Source/build checks pass. Actual native and normal acceptance
+remain pending; no browser, server, controller or profiling run was launched.
+
+Composition starts at exact tested QA08ad6a8fb0b09b6751f257c4df51635c0eefbcd3.
+Consumer63d59b7dfd19e9d9d8c474b253d90d61f6224d16/treec07e4c229d2eb06487ef4ee4f814810ae69dfda0
+was cherry-picked as dde7d45301a826c5b0c6f10d25cabe5fd20fa7bf/treea5acaaea0d3ca0502849caa8907953a86a43e6ad.
+Only authoring pin changes to0f4dbf977b02a65519cba8f7037998822157c565/tree89c8e4e73c911734fbac990908c76ee8d2f86c38.
+The pin conflict retained vendor86; the source-plan conflict retained the incoming
+handoff plus existing history. Actual index/app/test files are byte-identical to63.
+Next-song host yielding, package/lock/config, runner and bootstrap remain unchanged.
+Canonical authoring stays CLEANd500752; isolated0f and vendor86 are clean. No install,
+node_modules patch, other SDK/theme mutation, generic validator or write-path change.
+
+Actual immutable build: `dist-kpb9-api-cache-library-after`, assemblydde7d45 /
+authoring0f4dbf9 / content8401eca / vendor86f9883. ALL19 compiled identities compared
+to actualc9/5dd Native JSON: ONLY assembly and authoring differ. Build730 passed0,
+Vite8.2.2 transformed1423 modules. It used existing integration configuration in memory,
+changing ONLY authoring/vendor source alias paths to their clean isolated checkouts
+and deriving the matching stamps/fingerprint/cache key. No package/config file edit.
+Existing externalized node:worker_threads and large-chunk warnings are not hidden.
+
+Actual emitted main `assets/integration-4r5B_hZu.js`, API `assets/api-content-ChdaeZPC.js`,
+importer `assets/package-import-worker-C11DTap4.js`. API SHA256:
+`c65e0e2988d5a7195201531f205eec36c3694810d43451f7d81fed9c851b12ad`.
+API AND importer have6 generators, versus old5dd4; actual get's original readonly
+transaction resolves `{record,assets}` before jt(Ot(...)) / nt($e(...)). Ot/$e delegate
+firstcopy, owned shared assets, then on/Et's SECONDcopy. Both8ms MessageChannel drivers
+and within-record canonical yields are emitted. Consumer main C3 reads packages/storage/
+reimport identities using the already validated collection list; warm then awaits C3,
+checks staleness, retains librarySnapshot. Refresh checks exact prepared selection /
+graph/generation/signal/settings/view/selection-generation/authoring snapshot, consumes
+that payload once (sets it null), then calls apply-only _xe. Fallback remains real read.
+These are actual product bytes, not just metadata. An inspection command initially
+assumed JSON literals; it was corrected for the minifier's template-string literals.
+
+Actual consumer729 PASS52/52, zero failed/cancelled/skipped across the existing four
+affected test files, plus JSDoc/import/component/docs gates each0. Helper70 verified
+exact SDK0f/tree89 clean before/after: five focused scripts individually0, SDK's six
+static gates PASS. Bounds10valid/26hostile/4bulk/2individual, both copies yield AFTER
+ONE readonly snapshot; errors/abort/ownership/atomicity remain checked. Helperjob728
+collected0. Full npm check is NOT claimed passed: Source143's actual full check failed
+at the existing protected CANONICAL authoring provenance guard BEFORE listen/browser.
+That gap is retained; no bypass, canonical mutation or repeat console/browser attempt.
+
+Passive stage731 passed0. Checksum rsync to existing Spark root's same-named build;
+second checksum dry comparison EMPTY, remote API SHA matches exact above. Existing
+golden manifest remains present. Existing bootstrap --check-setup passed0 with real
+installed Playwright/Chromium/IWER and explicitly NO browser launched. Expired ISO
+arguments were setup syntax only, NOT new runtime authority. New names confirmed unused:
+`.tmp/library-native-after` then `.tmp/library-normal90-after`. Neither OUT created.
+
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b rev194400 targets this new build:
+0/5 verified; old3/5 remains historical/stale. SAME five row keys/references/levels;
+whole AND complete boundary<=250, existing boundary row ALSO end→actual completed
+valid N1<=5500; duringN current/UI nonmutation, final MMR, one world/session/calibration,
+original90/190 identity seam and valid620 refs/zeroMasks/5% unchanged. Parent books
+FRESH25minutes only after exact READY, launches native FIRST then normal, owns cleanup.
+No live grant; prior25–50 returned32082c48, never restart it. No BEFORE rerun, CPU-root
+research, auditor or new framework. Bead stays in_progress with parentc19.
+
+## Historical5dd QA slice: visual and warm pass; performance/readiness fail; resources CLOSED
 
 The candidate is rejected, not accepted for release. Both normal screenshots pass the
 unchanged5% comparison, but native frames still exceed250ms and20.6634s readiness fails
