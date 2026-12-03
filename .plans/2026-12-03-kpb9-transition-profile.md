@@ -3,6 +3,26 @@
 Status: package-worker correction ready for integration; residual adaptive stall remains open.
 Bead: `aerobeat-web-assembly-kpb9`; parent VR Lead retains claim.
 
+## Follow-up adaptive validation slice
+
+Content SDK candidate **273bd95** (`fix/kpb9-cooperative-validation`) adds only
+budgeted task yields between existing runtime checks, after cloning/freezing input.
+All package/parity/map/score hashes and refusal checks remain unchanged. On current
+same short fixture1d436→849a, the adaptive-overlapping native XR maximum drops
+1933.1→378.9 ms (255.2 ms for later intervals starting within the phase). This costs
+2.72 s extra adaptive wall time under CPU-emulated SwiftShader. Full transition max
+is still2315.5 ms before offline decode; overall250 ms remains FAIL, kpb9 OPEN.
+
+Actual reduced-motion visual comparison uses the existing browser preference:
+both songs0.00% different. Normal animated captures remain recorded4.10%/9.46%,
+including the latter failure due different water/floating-shape animation phases.
+Do not replace normal performance figures with static visual-test figures.
+
+Exact SDK source, checks, tradeoffs and resume scope:
+`../.vr-adaptive-content-kpb9/.plans/2026-12-03-cooperative-validation.md`.
+Integration owns whether/when to repin the SDK alongside assembly8d920f1.
+The runner's optional `--reduced-motion` affects visual-test context only.
+
 ## Current correction and result (2026-12-03)
 
 The approved patch moves generated package export, checks and persistence into one

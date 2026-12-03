@@ -9,7 +9,8 @@
 //           again: song 2 imports in VR and starts WITHOUT a T-pose prompt (calibration kept); the gameplay world is
 //           reused (renderer hosted.worldBuilds 1, worldReuses 1), no PlayCanvas application is created at the end of
 //           song 1 (applicationsCreated unchanged), and no long frame (> max(250 ms, 2.5 x the run's median frame))
-//           in the 3 s around the transition; requestSession = 1 and session ends = 0 until the user exits; then exactly one end.
+//           across the full end-to-next-ready boundary; requestSession = 1 and session ends = 0 until the user exits; then exactly one end.
+// --reduced-motion uses the existing browser preference for stable visual comparisons; normal-motion profiles remain separate.
 //   flat    (no headset): Play on the flat menu -> the game draws inside the menu's application and canvas
 //           (game.playInHosted, purpose visual_test): one canvas, one PlayCanvas application, the menu's sky in view,
 //           the song's gameplay world in front of the menu camera; the run plays to its end, the world is parked
@@ -136,7 +137,7 @@ const pageErrors = [];
 const captures = [];
 
 async function open(journey, query, xr) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, reducedMotion: process.argv.includes('--reduced-motion') ? 'reduce' : 'no-preference' });
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
   // Every console message is collected; warnings and errors are reported as page errors.
