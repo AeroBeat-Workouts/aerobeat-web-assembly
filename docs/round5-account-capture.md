@@ -2,7 +2,7 @@
 
 Bead: aerobeat-web-assembly-zffk.3.10. Owning plan: `.plans/2026-12-02-round5-real-menu.md`.
 
-This opt-in journey is prepared source, not an executed account or fidelity result. It creates no accounts and changes no product/auth protocol. C4 cleared the existing Backend-owned genuine free/paid fixtures at14:36; Backend owns the secret-safe procedure and the parent assigns the actual cleared auth/browser slot. The clearance flag acknowledges that approval; it does not grant it. Results from this token hook are **fixture-authenticated states**, not proof of genuine hosted-login or device-login completion.
+This opt-in journey creates no accounts and changes no product/auth protocol. C4 authorized the two existing Backend-owned free/paid fixtures; Backend genuinely completed their normal handle/rights setup at17:12 on Dec3, retaining adult status and authoritative tiers. Every live batch still needs a NEW Backend window and Center browser window/native claim. The clearance flag acknowledges approval; it does not grant it. The recorded attempts below are not a completed account or fidelity pass. Results from this token hook are **fixture-authenticated states**, not proof of genuine hosted-login or device-login completion.
 
 ## Inputs and commands after approval
 
@@ -44,4 +44,19 @@ The 15:05 Center slot stopped on its first check, **0/1**, before app load or pa
 
 For the next remote run, set `AEROBEAT_E2E_BROWSER_CAMERA_Y4M` to the **actual Spark-side fixture file** used by the owner. `AEROBEAT_E2E_CAMERA_Y4M` remains the actual copied client-side recorded file. The driver compares Chrome's exact recorded-file argument against the browser-side path only when a remote browser is configured. Actual fake-device and fake-permission flags remain mandatory; no flag is inferred or bypassed. Local behavior is unchanged. `AEROBEAT_E2E_DIST` optionally selects the existing pinned local built directory; it does not rebuild it.
 
-C4 delegated the next fixture window to Backend after its DMCA deployment. Agree that time directly with Backend, then obtain the normal fresh Center window and native claim. The expired14:50–15:20 grant is not authority for a later run. There is no new design-approval gate.
+Agree each new fixture window directly with Backend, then obtain the normal fresh Center window and native claim. An expired or returned grant is not authority for a later run. There is no new design-approval gate.
+
+## Dec3 native selection diagnostic (not a product fix)
+
+The actual c0b/f6 attempt at17:22 failed **6/7 in26s**, before camera capture or authentication: `mouse hovers setup-webcam`. The strict recorded-camera flags and native target projection passed. Its final native state and actual failure PNG already show **Webcam permission**, not the initial Setup chooser. The new returning-user fixture setup was therefore not exercised. Evidence remains in `.tmp/integration-e2e/local-20261203-222212/`; the earlier same-c0b17/18 camera/CV success and genuine missing-handle failure remain separate.
+
+Native mouse selection supports a520ms dwell as well as a click. Source traces mouse movement → two simulated wrists → arming/consumption → Setup selection callback → route rebuild and old target retirement. The driver moves, waits for that old target's hover, then clicks. The leading explanation is that native dwell already navigated while a remote await was pending. **Exact timing and input source were not retained, so this is not a confirmed latency cause or product regression.** Flat mode previously saved only current rectangles, not the hands history; empty `rayEvents` did not prove absent activity. Bead`zffk.3.11` completed this offline diagnosis without product/test changes.
+
+The next diagnostic only extends existing passive observations:
+
+- Both flat and VR retain up to500 native hands samples in `rayEvents`: hover/arming/consumed IDs, route, target lifetime/guards and browser time. A raw epoch timestamp complements the existing monotonic timestamp.
+- The existing event log also retains bounded trusted pointermove/down/up facts and coordinates. It dispatches no input and changes no callbacks.
+- `inputAttempts` records Node-side times around the existing mouse move, tracking read and hover wait, including an unfinished attempt when an assertion throws. These are not completed inputs.
+- The original hover predicate,6000ms timeout, native mouse click order, route/CV checks and all product behavior remain unchanged. No additional page RPC is introduced by the Node timing marks; no auth configuration is serialized.
+
+Use the existing **guest `round5-camera`** journey on unchanged c0b under a new assigned window. It needs no token or fixture write. Retain failure if it recurs, then return all browser/claim resources before analysis. A consumed Setup ID and route retirement before the hover sample would support the dwell race. Persistent Setup with a live target but no hover points elsewhere. A normal pass without that trace is a non-reproduction, not proof of cause. Only after supported diagnosis consider a minimal driver correction that recognizes actual intended selection and avoids an obsolete click; do not simply delete the hover check, accept an arbitrary route or weaken a product gate.

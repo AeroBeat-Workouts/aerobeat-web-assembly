@@ -1397,7 +1397,7 @@ async function round5FirstVertical(J) {
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
   const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null;
-  const inputs = [], probes = [], popupChecks = [];
+  const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
   let world = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
   const probe = async (label) => {
@@ -1486,9 +1486,22 @@ async function round5FirstVertical(J) {
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
       if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
       else {
+        const mark = (phase) => inputAttempts.push({ key, id: p.id, phase, epochMs: Date.now() });
+        mark('mouse-move-start');
         await page.mouse.move(p.x, p.y);
+        mark('mouse-move-resolved');
+        // Read-only timing diagnosis of auth4's retired target; preserve the original oracle and input order.
         // Genuine camera wrists own hover while tracking; click remains a parallel native path (hands.js237–241).
-        if (!allowDisabled && !await ev(() => window.__integration.menu.hands.tracking)) must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+        if (!allowDisabled) {
+          mark('tracking-read-start');
+          const tracking = await ev(() => window.__integration.menu.hands.tracking);
+          mark('tracking-read-resolved');
+          if (!tracking) {
+            mark('hover-wait-start');
+            must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+            mark('hover-wait-resolved');
+          }
+        }
         await page.mouse.click(p.x, p.y, { delay: 80 }); await rest(J);
       }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
@@ -1521,6 +1534,13 @@ async function round5FirstVertical(J) {
     }
     await page.addInitScript(() => {
       window.__round5ClickEvents = [];
+      for (const type of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(type, (e) => {
+        if (window.__round5ClickEvents.length < 500) window.__round5ClickEvents.push({
+          kind: `actual-${type}`, ms: Math.round(performance.now()), epochMs: Date.now(), trusted: e.isTrusted,
+          x: e.clientX, y: e.clientY, buttons: e.buttons, pointerType: e.pointerType,
+          route: window.__integration?.round5?.route ?? null,
+        });
+      }, true);
       addEventListener('click', (e) => {
         const x = window.__integration, canvas = x?.menu.app.graphicsDevice.canvas;
         const part = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === window.__round5DiagnosticKey && p.alive && !p.removing);
@@ -1540,8 +1560,9 @@ async function round5FirstVertical(J) {
     must(`${J.j} fresh actual guest, no pre-Home calibration or fabricated readiness`, initial.guest && initial.mode === 'menu' && !initial.camera.session && initial.session !== 'calibrating');
     buildInfo ??= await ev(() => window.__integration.build);
     world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
-    // Observe the failed XR handoff at the actual hands/runtime boundary; never drive input here.
-    if (vrMode) await ev(() => {
+    // Observe actual hands/runtime state in both modes. Flat auth4 lost its transient dwell/retirement history.
+    // This bounded observer never drives input, replaces callbacks or changes an oracle.
+    await ev(() => {
       const events = [], x = window.__integration;
       let last = '', lastAt = -Infinity, frames = 0;
       const off = x.menu.hands.onState((s) => {
@@ -1558,7 +1579,7 @@ async function round5FirstVertical(J) {
             show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
         const key = JSON.stringify(state), now = performance.now();
         if (events.length < 500 && (key !== last || now - lastAt >= 100)) {
-          events.push({ ms: Math.round(now), frame: frames, ...state }); last = key; lastAt = now;
+          events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;
         }
       });
       window.__round5RayObservation = { events, dispose: off };
@@ -1828,7 +1849,7 @@ async function round5FirstVertical(J) {
     await world?.dispose();
     const rayEvents = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return o?.events ?? []; }).catch(() => []);
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 

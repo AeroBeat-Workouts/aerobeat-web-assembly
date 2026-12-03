@@ -49,6 +49,55 @@ test('opt-in uses sanctioned hook, real server tier and native selection, never 
   assert.doesNotMatch(flow, /\.tier\s*=(?!=)|\.athlete\s*=(?!=)|\.difficulty\s*=(?!=)|\.fulfill\(|setAthleteDifficulty\(|startRun\(|select\('play'\)|console\./);
   assert.match(flow, /noErrors\(J, 'paid-options-and-free-switch'\); return;/);
 });
+test('flat diagnostics retain bounded native dwell history without selecting or reading credentials', () => {
+  const marker = source.indexOf('// Observe actual hands/runtime state in both modes.');
+  const start = source.indexOf('      const events = [], x = window.__integration;', marker);
+  const end = source.indexOf('\n    });\n    // Temporary read-only dispatch diagnosis', start);
+  assert.ok(marker > 0 && start > marker && end > start);
+  assert.doesNotMatch(source.slice(marker, start), /if\s*\(vrMode\)/);
+  let receive;
+  const target = { name: 'setup-webcam#0:1', onSelect() { throw new Error('observer must not select'); } };
+  const window = { __integration: {
+    get auth() { throw new Error('observer must not read credentials'); },
+    menu: { hands: { onState(fn) { receive = fn; return () => {}; } }, moving: false, app: { graphicsDevice: { gl: { isContextLost: () => false } } } },
+    round5: { route: 'setup', kit: { items: [] } },
+  } };
+  vm.runInNewContext(`(() => {${source.slice(start, end)}\n})()`, {
+    window, document: { visibilityState: 'visible' }, performance: { now: () => 2000 }, Date: { now: () => 1000000 },
+  });
+  const state = { rects: [], ray: null, consumed: target, arming: null, hover: [target] };
+  for (let i = 0; i < 600; i++) { window.__integration.round5.route = `observed-${i}`; receive(state); }
+  const events = window.__round5RayObservation.events;
+  assert.equal(events.length, 500);
+  assert.equal(events[0].consumed, target.name); assert.equal(events[0].hover[0], target.name);
+  assert.equal(events[0].epochMs, 1000000); assert.equal(events[0].route, 'observed-0');
+});
+test('flat pointer observation is bounded and preserves real pointer identity without dispatch', () => {
+  const start = source.indexOf("      for (const type of ['pointermove', 'pointerdown', 'pointerup'])");
+  const end = source.indexOf("      addEventListener('click'", start);
+  assert.ok(start > 0 && end > start);
+  const listeners = {}, window = { __round5ClickEvents: [], __integration: { round5: { route: 'setup' } } };
+  vm.runInNewContext(source.slice(start, end), { window,
+    addEventListener(type, callback, capture) { assert.equal(capture, true); listeners[type] = callback; },
+    performance: { now: () => 520 }, Date: { now: () => 1000520 },
+  });
+  const event = { isTrusted: true, clientX: 610, clientY: 480, buttons: 0, pointerType: 'mouse' };
+  for (let i = 0; i < 600; i++) listeners.pointermove(event);
+  assert.equal(window.__round5ClickEvents.length, 500);
+  const actual = window.__round5ClickEvents[0];
+  assert.equal(actual.kind, 'actual-pointermove'); assert.equal(actual.trusted, true);
+  assert.equal(actual.epochMs, 1000520); assert.equal(actual.buttons, 0); assert.equal(actual.route, 'setup');
+  assert.equal(actual.x, 610); assert.equal(actual.y, 480);
+});
+test('flat timing capture preserves the original hover oracle, click order and failure output', () => {
+  const select = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
+  for (const phase of ['mouse-move-start', 'mouse-move-resolved', 'tracking-read-start', 'tracking-read-resolved', 'hover-wait-start', 'hover-wait-resolved']) assert.ok(select.includes(`mark('${phase}')`));
+  const hover = select.indexOf('must(`${J.j} mouse hovers ${key}`');
+  assert.ok(select.indexOf('await page.mouse.move(p.x, p.y)') < hover);
+  assert.ok(select.indexOf('await page.mouse.click(p.x, p.y, { delay: 80 })') > hover);
+  assert.ok(select.includes('?.hovered === true, p.id, 6000)'));
+  assert.match(source, /inputs, inputAttempts, probes, popupChecks/);
+});
 test('remote fixture path comparison preserves all actual-browser recording guards', () => {
   // Execute only the real path/argv check, not a simulated browser or product flow.
   const code = source.slice(source.indexOf('const browserY4m ='), source.indexOf('} finally { await cdp.detach(); }'));
