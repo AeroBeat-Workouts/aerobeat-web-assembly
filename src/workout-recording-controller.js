@@ -66,6 +66,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let sessionId = null, deviceId = null, recorder = null;
   let state = "idle", error = null, version = -1, cameras = [];
   let offsetMs = null, uncertaintyMs = null, bestRtt = Infinity;
+  let observedServerTimeMs = -Infinity;
   let scheduledStartMs = null, actualStartMs = null, actualEndMs = null;
   let partial = false, stopReason = "complete", pauseSupported = true;
   let startTimer, durationTimer, pollPromise, enablePromise, startPromise, endPromise, stopPromise;
@@ -117,6 +118,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive || abort.signal.aborted || !accountMatches()) throw new Error("stale_result");
     const command = normalizeResponse(raw);
     if (sessionId !== null && command.sessionId !== sessionId) throw new Error("wrong_session");
+    // Even unchanged command versions acknowledge time; estimated local time can run ahead.
+    observedServerTimeMs = Math.max(observedServerTimeMs, command.serverTimeMs);
     const rtt = Math.max(0, received - sent);
     if (!terminal && rtt < bestRtt) {
       bestRtt = rtt; uncertaintyMs = rtt / 2;
@@ -227,7 +230,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           sentPaused = desiredPaused;
           const command = await timed(() => api.heartbeat(sessionId, deviceId,
             { ready: !terminal, version, localTimeMs: now(), recordingState: recorder?.state ?? "none",
-              ...(localInitiator ? { paused: sentPaused } : {}) }, options()));
+              ...(localInitiator && Number.isFinite(scheduledStartMs)
+                && observedServerTimeMs >= scheduledStartMs ? { paused: sentPaused } : {}) }, options()));
           apply(command);
           // A manual change during a coalesced poll must follow its response.
         } while (alive && !terminal && localInitiator && desiredPaused !== sentPaused && requireAccount());

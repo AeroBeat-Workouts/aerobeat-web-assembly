@@ -294,6 +294,9 @@ test("only a successful local player start publishes true and false manual pause
   assert.equal(await f.controller.setPaused(true), false);
   assert.equal(f.calls.length, 0);
   assert.equal(await f.controller.startPlaylist(playlist), true);
+  f.advance(200);
+  await f.controller.poll(); // Genuine server-time acknowledgment precedes publication.
+  assert.equal(Object.hasOwn(f.calls.at(-1)[3], "paused"), false);
   await f.controller.poll();
   assert.equal(f.calls.at(-1)[3].paused, false);
   assert.equal(await f.controller.setPaused(true), true);
@@ -302,6 +305,50 @@ test("only a successful local player start publishes true and false manual pause
   assert.equal(f.calls.at(-1)[3].paused, false);
   assert.equal(await f.controller.setPaused("true"), false);
   assert.equal(f.permissions, 0);
+  f.controller.dispose();
+});
+
+test("strict server accepts delayed pause intent only after genuine unchanged-version start acknowledgment", async () => {
+  let optimisticMs = 0;
+  const f = fixture({ now: () => f.clock + optimisticMs });
+  await f.controller.enableCamera({ userGesture: true });
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  const startAtMs = f.controller.snapshot.scheduledStartMs;
+  let serverTimeMs = startAtMs - 1;
+  let version = f.controller.snapshot.version;
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["heartbeat", ...args]);
+    const body = args[2];
+    if (Object.hasOwn(body, "paused") && serverTimeMs < startAtMs) throw new Error("HTTP409: before_start");
+    return f.response({ serverTimeMs, startAtMs,
+      state: Object.hasOwn(body, "paused") ? (body.paused ? "paused" : "recording") : "scheduled",
+      version: Object.hasOwn(body, "paused") ? ++version : version });
+  };
+  await f.controller.poll(); // The immediate false intent must also be omitted.
+  optimisticMs = 500; // Estimated serverNow is now ahead of the actual deadline.
+  assert.equal(await f.controller.setPaused(true), true);
+  f.advance(200); // Native scheduled recorder start remains independent of publishing.
+  assert.equal(f.media.state, "recording");
+  await f.controller.poll();
+  for (const call of f.calls.filter((call) => call[0] === "heartbeat")) {
+    assert.equal(Object.hasOwn(call[3], "paused"), false);
+  }
+  serverTimeMs = startAtMs;
+  await f.controller.poll(); // Same version still advances observed genuine server time.
+  assert.equal(f.controller.snapshot.version, version);
+  assert.equal(Object.hasOwn(f.calls.at(-1)[3], "paused"), false);
+  assert.equal(f.media.state, "recording");
+  await f.controller.poll(); // Normal next poll delivers the retained true intent.
+  assert.equal(f.calls.at(-1)[3].paused, true);
+  assert.equal(f.media.state, "paused");
+  assert.equal(await f.controller.setPaused(false), true);
+  assert.equal(f.calls.at(-1)[3].paused, false);
+  assert.equal(f.media.state, "recording");
+  assert.equal(f.controller.snapshot.error, null);
+  assert.equal(await f.controller.endPlaylist(), true);
+  const count = f.calls.length;
+  await f.controller.poll();
+  assert.equal(f.calls.length, count); // No paused publication after end.
   f.controller.dispose();
 });
 
@@ -332,6 +379,8 @@ test("failed local start cannot acquire pause publishing authority", async () =>
 
 test("changed pause while a poll is inflight is sent after that poll", async () => {
   const f = fixture(); await f.controller.startPlaylist(playlist);
+  f.advance(200); await f.controller.poll();
+  f.calls.length = 0; // Measure only the focused inflight intent exchange.
   const gate = deferred(); let count = 0;
   f.api.heartbeat = async (...args) => {
     f.calls.push(["heartbeat", ...args]);
@@ -348,6 +397,8 @@ test("changed pause while a poll is inflight is sent after that poll", async () 
 
 test("changed resume during a pending pause sends latest false intent afterward", async () => {
   const f = fixture(); await f.controller.startPlaylist(playlist);
+  f.advance(200); await f.controller.poll();
+  f.calls.length = 0; // Measure only the focused inflight intent exchange.
   const gate = deferred(); let count = 0;
   f.api.heartbeat = async (...args) => {
     f.calls.push(["heartbeat", ...args]);
@@ -364,6 +415,7 @@ test("changed resume during a pending pause sends latest false intent afterward"
 test("terminal, disposed and changed accounts cannot publish or flush queued pause", async () => {
   for (const end of ["terminal", "dispose", "account"]) {
     const f = fixture(); await f.controller.startPlaylist(playlist);
+    f.advance(200); await f.controller.poll();
     const gate = deferred(); let heartbeats = 0;
     f.api.heartbeat = async () => { heartbeats++; return gate.promise; };
     const polling = f.controller.poll();
@@ -385,6 +437,7 @@ test("terminal, disposed and changed accounts cannot publish or flush queued pau
 
 test("manual intent waits for authoritative replies and preserves recorder pause manifest", async () => {
   const f = fixture(); await recording(f);
+  await f.controller.poll(); // Acknowledge start without pausing the recorder.
   let commandVersion = f.controller.snapshot.version;
   f.api.heartbeat = async (...args) => {
     f.calls.push(["heartbeat", ...args]);
