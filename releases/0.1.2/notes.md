@@ -1,4 +1,4 @@
-# AeroBeat 0.1.2 — draft pending acceptance
+# AeroBeat 0.1.2
 
 ## What's new
 
