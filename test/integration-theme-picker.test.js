@@ -121,6 +121,96 @@ test("playlist theme toggle: per playlist, paid only to set, kept whatever the t
   assert.equal(readPlaylistThemeToggle(storage, "p1"), undefined);
 });
 
+// Synthetic reward entry tests policy only; it adds no bundled theme or artwork.
+const rewardId = "test-reward";
+const rewardCatalog = { ...catalog, themes: [...catalog.themes, { ...catalog.themes[0], id: rewardId, name: "Test reward" }] };
+const rewardMetadata = { rewardThemeIds: [rewardId] };
+
+test("reward saves require both current picker tier and server-earned theme ID", () => {
+  const storage = memoryStorage();
+  storage.setItem(ATHLETE_THEME_STORAGE_KEY, "frutiger-aero");
+  const choice = { catalog: rewardCatalog, themeId: rewardId, ...rewardMetadata };
+  for (const tier of ["paid", "admin", "free", null]) {
+    assert.equal(saveAthleteThemeId(storage, { ...choice, tier, earnedThemeIds: [] }), false);
+    assert.equal(readAthleteThemeId(storage), "frutiger-aero");
+  }
+  for (const tier of ["free", null]) {
+    assert.equal(saveAthleteThemeId(storage, { ...choice, tier, earnedThemeIds: [rewardId] }), false);
+    assert.equal(readAthleteThemeId(storage), "frutiger-aero");
+  }
+  for (const tier of ["paid", "admin"]) {
+    assert.equal(saveAthleteThemeId(storage, { ...choice, tier, earnedThemeIds: [rewardId] }), true);
+    assert.equal(readAthleteThemeId(storage), rewardId);
+  }
+  // Recheck eligibility at save, even after an eligible picker was rendered.
+  settingsPlaceSpec({ ...choice, tier: "paid", currentId: rewardId, earnedThemeIds: [rewardId] });
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "free", earnedThemeIds: [rewardId] }), false);
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "paid", earnedThemeIds: [] }), false);
+  assert.equal(readAthleteThemeId(storage), rewardId);
+});
+
+test("reward picker distinguishes not earned, earned but Pro required, and current", () => {
+  const base = { catalog: rewardCatalog, currentId: rewardId, ...rewardMetadata };
+  for (const tier of ["paid", "admin", "free", null]) {
+    const item = settingsPlaceSpec({ ...base, tier, earnedThemeIds: [] }).items.at(-1);
+    assert.deepEqual([item?.sub, item?.locked], ["Not earned", true]);
+  }
+  for (const tier of ["free", null]) {
+    const item = settingsPlaceSpec({ ...base, tier, earnedThemeIds: [rewardId] }).items.at(-1);
+    assert.deepEqual([item?.sub, item?.locked], ["Earned / Pro required", true]);
+  }
+  for (const tier of ["paid", "admin"]) {
+    const place = settingsPlaceSpec({ ...base, tier, earnedThemeIds: [rewardId] });
+    assert.deepEqual([place.items.at(-1)?.sub, place.items.at(-1)?.locked], ["Current theme", false]);
+    assert.deepEqual(place.items.slice(0, 2).map((it) => [it.sub, it.locked]), [["Switch theme", false], ["Switch theme", false]]);
+    assert.equal(settingsPlaceSpec({ ...base, tier, currentId: DEFAULT_THEME_ID, earnedThemeIds: [rewardId] }).items.at(-1)?.sub, "Switch theme");
+  }
+});
+
+test("reward resolution rechecks reload, revoked/failed reads and downgrade without deleting saved hint", () => {
+  const storage = memoryStorage();
+  assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier: "paid", themeId: rewardId, ...rewardMetadata, earnedThemeIds: [rewardId] }), true);
+  for (const context of /** @type {const} */ (["home", "menu", "playlist"])) {
+    const base = { context, catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID, athleteThemeId: readAthleteThemeId(storage), ...rewardMetadata };
+    for (const tier of ["paid", "admin"]) {
+      assert.equal(resolveTheme({ ...base, athleteTier: tier, earnedThemeIds: [rewardId] }).themeId, rewardId);
+      for (const earnedThemeIds of [[], null, undefined]) {
+        const result = resolveTheme({ ...base, athleteTier: tier, earnedThemeIds });
+        assert.deepEqual([result.themeId, result.source], [DEFAULT_THEME_ID, "default"]);
+        assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier, themeId: rewardId, ...rewardMetadata, earnedThemeIds }), false);
+      }
+    }
+    for (const athleteTier of ["free", null]) {
+      assert.equal(resolveTheme({ ...base, athleteTier, earnedThemeIds: [rewardId] }).themeId, DEFAULT_THEME_ID);
+    }
+    assert.equal(readAthleteThemeId(storage), rewardId);
+    assert.equal(resolveTheme({ ...base, athleteTier: "paid", earnedThemeIds: [rewardId] }).themeId, rewardId);
+  }
+});
+
+test("reward metadata filters only personal choices, never playlist-provided themes", () => {
+  const base = { context: /** @type {const} */ ("playlist"), catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID,
+    athleteThemeId: rewardId, playlistThemeId: rewardId, ...rewardMetadata, earnedThemeIds: [] };
+  for (const athleteTier of [null, "free", "paid", "admin"]) {
+    assert.deepEqual([resolveTheme({ ...base, athleteTier }).themeId, resolveTheme({ ...base, athleteTier }).source], [rewardId, "playlist"]);
+    const off = resolveTheme({ ...base, athleteTier, playInPlaylistTheme: false });
+    assert.equal(off.themeId, isThemePickerTier(athleteTier) ? DEFAULT_THEME_ID : rewardId);
+  }
+  assert.equal(resolveTheme({ ...base, athleteTier: "paid", playlistThemeId: "frutiger-aero" }).themeId, "frutiger-aero");
+  assert.equal(resolveTheme({ ...base, athleteTier: "paid", playlistThemeId: null }).themeId, DEFAULT_THEME_ID);
+});
+
+test("omitted reward metadata preserves legacy behavior and baseline themes remain pickable", () => {
+  const storage = memoryStorage();
+  assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier: "paid", themeId: rewardId }), true);
+  assert.equal(resolveTheme({ context: "home", catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID, athleteTier: "paid", athleteThemeId: rewardId }).themeId, rewardId);
+  assert.equal(settingsPlaceSpec({ catalog: rewardCatalog, tier: "paid", currentId: rewardId }).items.at(-1)?.locked, false);
+  for (const themeId of ["frutiger-aqua", "frutiger-aero"]) {
+    assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier: "paid", themeId, ...rewardMetadata }), true);
+    assert.equal(resolveTheme({ context: "home", catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID, athleteTier: "paid", athleteThemeId: themeId, ...rewardMetadata }).themeId, themeId);
+  }
+});
+
 test("catalog previews: every previewUrl is a committed JPEG the build ships", () => {
   for (const t of catalog.themes) {
     const bytes = readFileSync(new URL(`../src/integration/${t.previewUrl}`, import.meta.url));
