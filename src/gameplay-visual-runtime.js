@@ -10,6 +10,17 @@ export function rendererVisualScales(setup){return Object.freeze({noteScalePerce
 export function rendererVisualScalesId(setup){return rendererVisualScalesIdentity(rendererVisualScales(setup));}
 
 export const canonicalWorldUnitsPerMs=.006;
+// Explicit review-only opt-in. Never inferred from a shipping difficulty.
+export const INTERNAL_BOXING_COMPARISON=Symbol.for("aerobeat.web-assembly.internal-boxing-comparison");
+export const infiniteExpertComparisonPresentation=Object.freeze({normalSpawnDistanceWorldUnits:34,approachLeadMs:1100,worldUnitsPerMs:34/1100,tierSpacingWorldUnits:.40});
+export function boxingComparisonPresentation(profile,xr,recorded,selectedVariant){return profile==="infinite-expert"&&xr&&!recorded&&selectedVariant?.mode==="boxing"&&(!selectedVariant.difficulty||selectedVariant.difficulty==="Expert")?infiniteExpertComparisonPresentation:null;}
+const comparisonRendererSpeeds=new WeakMap();
+/** Review-only use of the renderer's existing model tuning; restore speed without undoing live visual scales. */
+export function syncBoxingComparisonRendererSpeed(renderer,presentation){
+  if(!renderer?.tuning)return;
+  if(presentation){if(!comparisonRendererSpeeds.has(renderer))comparisonRendererSpeeds.set(renderer,renderer.tuning.worldUnitsPerMs);if(renderer.tuning.worldUnitsPerMs!==presentation.worldUnitsPerMs)renderer.tuning=Object.freeze({...renderer.tuning,worldUnitsPerMs:presentation.worldUnitsPerMs});}
+  else if(comparisonRendererSpeeds.has(renderer)){renderer.tuning=Object.freeze({...renderer.tuning,worldUnitsPerMs:comparisonRendererSpeeds.get(renderer)});comparisonRendererSpeeds.delete(renderer);}
+}
 export const measuredNoseParallaxMaximumAgeMs=150;
 export const INTERNAL_CONTENT_SPAWN_TIMING=Symbol.for("aerobeat.web-content.internal-spawn-timing");
 export const INTERNAL_INPUT_MEASURED_NOSE_PARALLAX=Symbol.for("aerobeat.web-input.internal-measured-nose-parallax");
@@ -24,8 +35,9 @@ const noseSampleKeys=Object.freeze(["calibrationId","sourceIdentity","measuremen
  * @param {import("./game-setup-coordinator.js").AeroGameSetupSnapshot} setup
  * @returns {number|null}
  */
-export function selectedNormalSpawnDistanceWorldUnits(contentService,contentSnapshot,setup){
+export function selectedNormalSpawnDistanceWorldUnits(contentService,contentSnapshot,setup,comparison=null){
   if(setup.spawnDistanceOverride.enabled)return setup.spawnDistanceOverride.normalSpawnDistanceWorldUnits;
+  if(comparison)return comparison.normalSpawnDistanceWorldUnits;
   if(!exactDataRecord(contentSnapshot,["schema","version","serviceId","state","generation","source","packageId","packageHash","song","variants","selectedVariant","resolvedEvents","assets","playback","theme","background","error"],false))return null;
   const state=dataValue(contentSnapshot,"state"),generation=dataValue(contentSnapshot,"generation");
   if(state!=="ready"||!Number.isSafeInteger(generation)||Number(generation)<0)return null;

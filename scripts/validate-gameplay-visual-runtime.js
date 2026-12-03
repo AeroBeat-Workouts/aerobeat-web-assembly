@@ -1,8 +1,37 @@
 // @ts-check
 
 import assert from "node:assert/strict";
+import { createAeroPlayCanvasRenderer, createTestPresentationConfig, defaultTestPresentationConfig } from "@aerobeat/web-renderer";
+import { boxingComparisonPresentation, infiniteExpertComparisonPresentation, syncBoxingComparisonRendererSpeed } from "../src/gameplay-visual-runtime.js";
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { INTERNAL_CONTENT_SPAWN_TIMING, INTERNAL_INPUT_MEASURED_NOSE_PARALLAX, canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, gameplayKneeColliderSettings, inactiveDeflection, measuredNoseParallaxMaximumAgeMs, rendererGameplayVisualConfig, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "../src/gameplay-visual-runtime.js";
+
+// The same opt-in is used by all three Expert comparison conversions; never a shipping difficulty policy.
+const comparison=boxingComparisonPresentation("infinite-expert",true,false,{mode:"boxing",difficulty:"Expert"});
+assert.equal(comparison,infiniteExpertComparisonPresentation);
+for(const difficulty of ["Easy","Normal","Hard","ExpertPlus"])assert.equal(boxingComparisonPresentation("infinite-expert",true,false,{mode:"boxing",difficulty}),null);
+for(const [profile,xr,replay,mode] of [[null,true,false,"boxing"],["infinite-expert",false,false,"boxing"],["infinite-expert",true,true,"boxing"],["infinite-expert",true,false,"flow"]])assert.equal(boxingComparisonPresentation(profile,xr,replay,{mode,difficulty:"Expert"}),null);
+assert.equal(selectedNormalSpawnDistanceWorldUnits({},null,defaultAeroGameSetupSnapshot,comparison),34);
+assert.equal(selectedNormalSpawnDistanceWorldUnits({},null,{...defaultAeroGameSetupSnapshot,spawnDistanceOverride:{enabled:true,normalSpawnDistanceWorldUnits:20}},comparison),20,"explicit distance wins");
+assert.equal(comparison.normalSpawnDistanceWorldUnits/comparison.worldUnitsPerMs,1100);
+const comparisonRenderer=createAeroPlayCanvasRenderer();
+const authored=defaultTestPresentationConfig;
+comparisonRenderer.setTestPresentationConfig(createTestPresentationConfig(authored.bounceLeadBeats,0,authored.bounceApexFraction,authored.bounceRiseEasing,authored.bounceFallEasing,34,"off",authored.skyPreludeHeightWorldUnits,authored.skyPreludeDurationMs,authored.skyPreludeEasing,authored.boxingLaneSeparationWorldUnits));
+syncBoxingComparisonRendererSpeed(comparisonRenderer,comparison);
+const comparisonTarget={id:"comparison",kind:"punch",hand:"left",family:"straight",cell:5,cells:[],lane:"left",beatCenterMs:5000,normalSpawnMs:3900,heightWorldY:.8,judgement:"pending"};
+const comparisonIcon=(nowMs)=>comparisonRenderer.renderGameplayFrame({presentation:"boxing_collider",nowMs,targets:[comparisonTarget]}).model.objects.find(o=>o.kind==="icon");
+assert.equal(comparisonIcon(3899),undefined);
+assert.equal(comparisonIcon(3900).position.z,-34);
+assert.equal(comparisonIcon(4450).position.z,-17);
+assert.equal(comparisonIcon(5000).position.z,0);
+for(const now of [3900,4450,5000])assert.equal(comparisonIcon(now).position.y,.8,"no-hop at shared height");
+comparisonRenderer.setVisualScales({noteScalePercent:120});
+syncBoxingComparisonRendererSpeed(comparisonRenderer,comparison);
+assert.equal(comparisonRenderer.tuning.worldUnitsPerMs,34/1100,"live visual scales cannot reset comparison approach");
+syncBoxingComparisonRendererSpeed(comparisonRenderer,null);
+assert.equal(comparisonRenderer.tuning.worldUnitsPerMs,canonicalWorldUnitsPerMs);
+assert.equal(comparisonRenderer.tuning.noteScaleFactor,1.2,"restoring speed preserves other live settings");
+comparisonRenderer.destroy();
 
 const difficulties=[...["Easy","Normal","Hard","Expert"].map(difficulty=>[difficulty,2000,12]),["ExpertPlus",1200,7.2]];
 for(const [difficulty,reactionTimeMs,distance] of difficulties){let requestedGeneration=null;const content=Object.create(null);Object.defineProperty(content,INTERNAL_CONTENT_SPAWN_TIMING,{enumerable:false,value(expectedGeneration){requestedGeneration=expectedGeneration;return timing(reactionTimeMs);}});const snapshot=contentSnapshot(9);assert.equal(selectedNormalSpawnDistanceWorldUnits(content,snapshot,defaultAeroGameSetupSnapshot),distance,`${difficulty} direct mapping`);assert.equal(requestedGeneration,9);assert.equal(distance/reactionTimeMs,canonicalWorldUnitsPerMs);assert(!JSON.stringify(snapshot).includes("noteJumpMovementSpeed"));}

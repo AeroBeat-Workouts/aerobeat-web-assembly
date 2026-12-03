@@ -294,13 +294,13 @@ test("VR Boxing T-pose with a headset: targets at the athlete's shoulders even w
 // bisecting where level jabs stop hitting in the real coordinator (the target's vertical hit band is
 // symmetric about its centre).
 /** One level jab at `heightM` (metres) through the lane of `cell` (column 1) in camera-free XR Play; true when it hits. */
-function levelJabHits(cal, tuningY, heightM, cell = 5) {
+function levelJabHits(cal, tuningY, heightM, cell = 5, tierSpacingWorldUnits = 0) {
   const g = createAeroGameplaySessionCoordinator({ sessionId: "jab", instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
   const selectedVariant = { ...variant("boxing"), rulesetId: "boxing_collider_vr_v1" };
   g.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["s"], eventId: "jab", centerTimestampMs: 1000, type: "straight_left", spatialTarget: { targetCell: cell, acceptedSubcells: [], sourceCell: -1 } }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: defaultBoxingColliderSettings });
   g.setLeaseSnapshot(AUDIO_ONLY_LEASE);
   g.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
-  g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 } });
+  g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 }, tierSpacingWorldUnits });
   const x = (1 - 1.5) * cal.cellMetres;
   // 4 m/s straight forward at a constant height, from 0.25 m short of the hit plane to 0.15 m past it, crossing it on the beat.
   const grips = (songMs) => ({ left: { position: { x, y: heightM, z: -(cal.hitPlaneDistanceM + 4 * (songMs - 1000) / 1000) }, orientation: IDENTITY }, right: { position: { x: 0.25, y: cal.shoulderHeightM - 0.5, z: -0.1 }, orientation: IDENTITY } });
@@ -315,9 +315,9 @@ function levelJabHits(cal, tuningY, heightM, cell = 5) {
   return hit;
 }
 /** Judged target centre (m): midpoint of the bisected top and bottom edges of the level-jab hit band. */
-function judgedTargetHeightM(cal, tuningY, guessM, cell = 5) {
-  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid, cell)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
-  assert.ok(levelJabHits(cal, tuningY, guessM, cell), `a level jab at the target height hits (cell ${cell})`);
+function judgedTargetHeightM(cal, tuningY, guessM, cell = 5, spacing = 0) {
+  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid, cell, spacing)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
+  assert.ok(levelJabHits(cal, tuningY, guessM, cell, spacing), `a level jab at the target height hits (cell ${cell})`);
   const top = edge(1), bottom = edge(-1);
   assert.ok(top - bottom > 0.2 && top - bottom < 1.2, `hit band ${bottom.toFixed(3)}..${top.toFixed(3)} m`);
   return { centreM: (top + bottom) / 2, top, bottom };
@@ -353,6 +353,32 @@ test("VR Boxing target height: upper chest; drawn = judged in metres for every p
     }
   }
 });
+test("Expert comparison tiers: rendered, real judged and aftermath heights agree under XR calibration", async () => {
+  const { boxingTargetHeightWorldY } = await import("@aerobeat/web-gameplay");
+  const { buildGameplaySceneModel } = await import("@aerobeat/web-renderer");
+  const { projectAftermathEntries } = await import("../src/gameplay-frame-effects.js");
+  const { xrModeCalibration, xrBoxingTargetWorldY } = await import("../src/xr-equipment-source.js");
+  const { athlete, headPose, tposeGrips } = await import("../scripts/vr-boxing-kinematics.js");
+  for(const eye of [1.50,1.78]) {
+    const a=athlete(eye/.936),cal=xrModeCalibration(xrTposeCalibration(tposeGrips(a),headPose(a)),"boxing"),rig=xrRendererRig(cal),anchor=xrBoxingTargetWorldY(cal);
+    const tuning={shoulderWorldY:anchor,offsets:{straight:0,hook:.05,uppercut:.1,guard:-.05,knee:0},tierSpacingWorldUnits:.4};
+    for(const cell of [1,5,9]) {
+      for(const family of ["straight","hook","uppercut"]) {
+        const y=boxingTargetHeightWorldY(cell,family,tuning),id=`${eye}-${cell}-${family}`;
+        const target={id,kind:"punch",hand:"left",family,cell,cells:[],lane:"left",beatCenterMs:1000,heightWorldY:y,judgement:"pending"};
+        const icon=buildGameplaySceneModel({presentation:"boxing_collider",nowMs:1000,targets:[target]}).objects.find(o=>o.kind==="icon");
+        const event={eventId:id,authoredBeat:{type:`${family}_left`,spatialTarget:{targetCell:cell}}};
+        const aftermath=projectAftermathEntries([event],{judgements:[{eventId:id,result:"hit",committedTimelinePositionMs:1000}]},1000,[],null,null,null,false,tuning);
+        assert.equal(icon.position.y,y);assert.equal(aftermath[0].spawn.y,y,"aftermath uses the same authored row/family helper");
+        assert.ok(Math.abs(y-(anchor+tuning.offsets[family]+(1-Math.floor(cell/4))*.4))<1e-10);
+      }
+      const y=boxingTargetHeightWorldY(cell,"straight",tuning),metres=(y-rig.position.y)/rig.scale;
+      const judged=judgedTargetHeightM(cal,anchor,metres,cell,.4);
+      assert.ok(Math.abs(judged.centreM-metres)<.01,`eye ${eye}, row ${Math.floor(cell/4)} drawn = real judged in metres`);
+    }
+  }
+});
+
 test("VR Boxing approach bounce: zero-bounce config keeps a target at its judged height before the beat; the authored config still bounces", async () => {
   const { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning, defaultTestPresentationConfig: c, createTestPresentationConfig } = await import("@aerobeat/web-renderer");
   const vr = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, c.normalSpawnDistanceWorldUnits, c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits);
