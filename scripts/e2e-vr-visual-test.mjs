@@ -1121,7 +1121,13 @@ async function journeyBoxingComparison(J) {
   await page.waitForFunction(() => document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
   const binding = await game.evaluate((g, id) => {
     const p = window.__comparisonRun, r = g.graph.renderer, c = g.graph.content.getSnapshot(), t = g.boxingHeightTuning(g.graph), config = r.testPresentationConfig;
-    const cal = g.xrPresentation.calibration, calibration = JSON.stringify([cal.shoulderHeightM, cal.cellMetres, cal.hitPlaneDistanceM, cal.facingYawRad, cal.bodyCentreM]);
+    const cal = g.xrPresentation.calibration;
+    const calibration = [cal.shoulderHeightM, cal.armSpanM, cal.cellMetres, cal.hitPlaneDistanceM, cal.facingYawRad, cal.bodyCentreM?.x, cal.bodyCentreM?.z];
+    const calibrationValid = calibration.every(Number.isFinite) && calibration.slice(0, 3).every((value) => value > 0) && calibration[3] >= 0;
+    // Coordinator approved fresh calibration per choice: compare physical values, not JSON bytes.
+    // One micrometre / microradian is consistent with this fixture's 1e-6 geometry checks.
+    const calibrationTolerance = 1e-6;
+    const calibrationDelta = p.calibration === null ? null : calibration.map((value, index) => value - p.calibration[index]);
     const current = { packageId: c.packageId, chartId: c.selectedVariant?.chartId, sourceHash: c.lineage?.sourceVersionHash };
     const others = Object.entries(p.charts).filter(([key]) => key !== id);
     const distinct = others.every(([, previous]) => previous.chartId !== current.chartId && previous.packageId !== current.packageId);
@@ -1129,7 +1135,8 @@ async function journeyBoxingComparison(J) {
     p.charts[id] = current;
     const state = { ...current, choice: id, ruleset: c.selectedVariant?.rulesetId, xr: r.describe().xr.presenting, input: g.sessionInputKind,
       samePlayer: document.querySelectorAll('aero-game').length === 1 && p.game === g && p.graph === g.graph && p.renderer === r && (!p.world || p.world === r.worldRoot),
-      sameCalibration: p.calibration === null || p.calibration === calibration, calibration, baselineCalibration: p.calibration, sharedSetup: p.setup === JSON.stringify(g.desiredGameSetup), distinct, sharedBsgen,
+      sameCalibration: calibrationValid && (calibrationDelta === null || calibrationDelta.every((value) => Math.abs(value) <= calibrationTolerance)), calibrationValid, calibration, baselineCalibration: p.calibration, calibrationDelta, calibrationTolerance,
+      sharedSetup: p.setup === JSON.stringify(g.desiredGameSetup), distinct, sharedBsgen,
       savedSetupUnchanged: p.savedSetup === JSON.stringify(Object.entries(localStorage).filter(([key]) => /^aerobeat\.game-setup\./u.test(key)).sort()),
       forced: g.forcedDifficultyPackageId === c.packageId, walls: g.activeGameplayConfiguration?.obstaclesEnabled, adaptive: Boolean(g.adaptiveRun),
       distance: config.normalSpawnDistanceWorldUnits, speed: r.tuning.worldUnitsPerMs, spacing: t.tierSpacingWorldUnits, offsets: t.offsets, hop: config.bounceHeightWorldUnits, sky: config.skyMode };
@@ -1845,7 +1852,19 @@ try {
     if (comparison) J.j = journey;
     try { if (comparison) await journeyBoxingComparison(J); else if (journey === 'pinned-boxing') await journeyPinnedBoxing(J); else if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
-    finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); const p = window.__comparisonRun; if (p) { if (window.__swing) window.__swing.plan = null; p.renderer.pulseXrHaptics = p.pulse; } }).catch(() => {}); if (!comparison) await J.context.close(); }
+    finally {
+      await J.page.evaluate(async () => {
+        clearInterval(/** @type {any} */ (window).__swingTimer);
+        const p = window.__comparisonRun;
+        if (p) {
+          if (window.__swing) window.__swing.plan = null;
+          p.renderer.pulseXrHaptics = p.pulse;
+          // Preserve the failed assertion, but unhide the next choice's DOM controls.
+          if (p.game.xrPresentation) await p.game.exitVr();
+        }
+      }).catch(() => {});
+      if (!comparison) await J.context.close();
+    }
   }
 } finally {
   await comparisonJourney?.context.close();
