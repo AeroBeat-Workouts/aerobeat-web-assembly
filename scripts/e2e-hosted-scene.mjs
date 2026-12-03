@@ -9,7 +9,8 @@
 //           again: song 2 imports in VR and starts WITHOUT a T-pose prompt (calibration kept); the gameplay world is
 //           reused (renderer hosted.worldBuilds 1, worldReuses 1), no PlayCanvas application is created at the end of
 //           song 1 (applicationsCreated unchanged), and no long frame (> max(250 ms, 2.5 x the run's median frame))
-//           in the 3 s around the transition; requestSession = 1 and session ends = 0 until the user exits; then exactly one end.
+//           across the full end-to-next-ready boundary; requestSession = 1 and session ends = 0 until the user exits; then exactly one end.
+// --reduced-motion uses the existing browser preference for stable visual comparisons; normal-motion profiles remain separate.
 //   flat    (no headset): Play on the flat menu -> the game draws inside the menu's application and canvas
 //           (game.playInHosted, purpose visual_test): one canvas, one PlayCanvas application, the menu's sky in view,
 //           the song's gameplay world in front of the menu camera; the run plays to its end, the world is parked
@@ -23,6 +24,13 @@
 //
 // Usage: node scripts/e2e-hosted-scene.mjs [--journey=advance|flat|race|all] [--maps=1d436,268df] [--update-candidates] [--update-reason="..."]
 // Serves design/ locally (no CSP) at /review/. Output: PASS/FAIL per step, final ORACLE line, screenshots under .tmp/hosted-e2e/.
+// Profiling (no product mutation): --quest2 --cpu-rate=4 --profile --out-dir=.tmp/kpb9.
+// Live integration front door: --url=https://www.aerobeat-workouts.com/ --integration --maps=daily
+//   --song-timeout-ms=600000 --stop-after-next-start. Records actual embedded source tuple and daily maps.
+// Optional --lead-in-map=1d436 substitutes ONLY the first song for a short diagnostic run; not exact daily-pair proof.
+// CPU slowdown plus SwiftShader is host emulation, not Quest GPU/hardware acceptance. Profile spans overlap.
+// Phase JSON, native XR frame intervals, long tasks and Chrome trace are saved by --profile. Frozen service
+// interfaces are not replaced; outer game phases, native decode and worker messages observe those boundaries.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -38,7 +46,7 @@ const maps = String(flag('maps') ?? '1d436,268df');
 const SONG1_TIMEOUT = Number(flag('song-timeout-ms') ?? 120000);
 const LONG_FRAME_MS = Number(flag('long-frame-ms') ?? 250), LONG_FRAME_FACTOR = Number(flag('long-frame-factor') ?? 2.5);
 const viewport = { width: 1280, height: 720 };
-const outDir = path.join(repo, '.tmp/hosted-e2e'); mkdirSync(outDir, { recursive: true });
+const outDir = path.resolve(repo, String(flag('out-dir') ?? '.tmp/hosted-e2e')); mkdirSync(outDir, { recursive: true });
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER not found at ${iwerPath}`); process.exit(1); }
@@ -51,7 +59,7 @@ class StepFailure extends Error {}
 const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw new StepFailure(name); };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf' };
-const root = path.join(repo, 'design');
+const root = path.resolve(repo, String(flag('integration-build') ?? 'design'));
 const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://local');
   const file = path.normalize(path.join(root, decodeURIComponent(pathname.replace(/^\/review\//u, ''))));
@@ -59,36 +67,142 @@ const server = http.createServer(async (req, res) => {
   try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 });
-await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(flag('local-port') ?? flag('port') ?? 0), '127.0.0.1', () => resolve(undefined)); });
 const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
-const pageUrl = (query) => `http://127.0.0.1:${port}/review/vr-menu-handoff/index.html?maps=${maps}${query}`;
+const pageUrl = (query) => {
+  const url = new URL(String(flag('url') ?? (flag('integration-build') ? `http://localhost:${port}/review/integration.html` : `http://127.0.0.1:${port}/review/vr-menu-handoff/index.html`)));
+  url.searchParams.set('maps', maps); return `${url.href}${query}`;
+};
+const profile = Boolean(flag('profile'));
+const performanceOnly = Boolean(flag('performance-only'));
+if (performanceOnly && (!profile || flag('capture-scene-starts'))) throw new Error('Plain live-preparation performance requires --profile and no visual clock barrier');
+const profileRows = [];
+// Observational wrappers only: invoke original methods with unchanged arguments/results.
+function installPhaseProfile() {
+  const w = window, g = w.__game, rows = w.__phaseRows = [];
+  g.addEventListener('aerobeat-hosted-play-end', (event) => rows.push({ phase: 'event.hostedPlayEnd', start: performance.now(), song: w.__run?.index ?? -1, reason: event.detail?.reason }));
+  const wrap = (object, key, label) => {
+    const original = object?.[key]; if (typeof original !== 'function' || Object.isFrozen(object)) return;
+    object[key] = function (...args) {
+      const row = { phase: label, start: performance.now(), song: w.__run?.index ?? -1 };
+      rows.push(row);
+      const end = () => {
+        row.end = performance.now(); row.ms = row.end - row.start;
+        if (label === 'game.startSession' && row.song === 0) w.__rec.firstSessionStarted = row.end;
+        if (label === 'game.playInHostedVr' && row.song === 1 && g.hostedVr && !g.xrLoadingLabel && ['countdown', 'playing'].includes(g.graph.gameplay.getSnapshot().session?.state)) w.__rec.nextActivationReady = row.end;
+      };
+      try { const value = original.apply(this, args); if (value?.then) return value.then((v) => { end(); return v; }, (e) => { end(); row.error = String(e); throw e; }); end(); return value; }
+      catch (e) { end(); row.error = String(e); throw e; }
+    };
+  };
+  for (const key of ['endHostedPlay', 'playInHostedVr', 'importBeatSaverById', 'requestLibrarySelection', 'selectLibraryPackage', 'prepareAdaptiveSong', 'loadSelectedAudio', 'startSession', 'performSelectContent', 'performSelectVariant', 'configureGameplayFromContent', 'refreshLibrary']) wrap(g, key, `game.${key}`);
+  for (const [name, methods] of Object.entries({ authoring: ['loadPackage', 'reprocessBoxing', 'importBeatSaver'], content: ['loadPackage', 'loadSiblingPackages'], audio: ['load'], renderer: ['attachHosted', 'parkHosted', 'startXrPresentation'] })) for (const key of methods) wrap(g.graph[name], key, `${name}.${key}`);
+  wrap(AudioContext.prototype, 'decodeAudioData', 'audio.decodeAudioData');
+  wrap(OfflineAudioContext.prototype, 'decodeAudioData', 'audio.offlineDecodeAudioData');
+  wrap(g, 'importAuthoredPackages', 'game.importAuthoredPackages');
+  wrap(Response.prototype, 'arrayBuffer', 'network.readBody');
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (...args) {
+    const request = args[0];
+    if (request?.schema === 'aerobeat/authoring_worker_request') {
+      const row = { phase: 'worker.convert', start: performance.now(), song: w.__run?.index ?? -1, jobId: request.jobId, difficulty: request.manifest?.selectedDifficulty, bytes: request.difficultyBytes?.byteLength, progress: [] }; rows.push(row);
+      const listener = (event) => {
+        const m = event.data; if (m?.jobId !== row.jobId) return;
+        if (m.kind === 'progress') row.progress.push({ phase: m.phase, t: performance.now() });
+        else { row.end = performance.now(); row.ms = row.end - row.start; row.result = m.kind; this.removeEventListener('message', listener); }
+      };
+      this.addEventListener('message', listener);
+    }
+    return post.apply(this, args);
+  };
+  const observer = new PerformanceObserver((list) => { for (const entry of list.getEntries()) rows.push({ phase: 'longtask', start: entry.startTime, ms: entry.duration, song: w.__run?.index ?? -1 }); });
+  observer.observe({ entryTypes: ['longtask'] });
+}
 
 /** Test-only recorder: every navigator.xr.requestSession, XRSession "end", and each rAF frame time. */
 function recorder() {
-  const rec = { calls: 0, ends: 0, frames: [] };
+  const rec = { calls: 0, ends: 0, frames: [], xrFrames: [] };
   /** @type {any} */ (window).__rec = rec;
   const dispatch = EventTarget.prototype.dispatchEvent;
   EventTarget.prototype.dispatchEvent = function (event) { if (event?.type === 'end' && 'session' in event) rec.ends++; return dispatch.call(this, event); };
-  if (navigator.xr) { const request = navigator.xr.requestSession.bind(navigator.xr); navigator.xr.requestSession = (m, o) => { rec.calls++; return request(m, o); }; }
+  if (navigator.xr) {
+    const request = navigator.xr.requestSession.bind(navigator.xr);
+    navigator.xr.requestSession = async (m, o) => {
+      rec.calls++; const session = await request(m, o), raf = session.requestAnimationFrame.bind(session); let last = null, lastTime = null;
+      session.requestAnimationFrame = (callback) => raf((time, frame) => {
+        const now = performance.now(); if (lastTime !== time) { if (last !== null) rec.xrFrames.push({ t: now, dt: now - last }); last = now; lastTime = time; }
+        callback(time, frame);
+        if (rec.firstSongReady == null && rec.firstSessionStarted != null) {
+          const g = window.__game, state = g?.graph.gameplay.getSnapshot().session?.state;
+          if (g?.hostedVr && ['countdown', 'playing'].includes(state)) rec.firstSongReady = now;
+        }
+        // First completed native render callback whose activation was already ready.
+        // No snapshot work on every frame, synthetic frame, or assigned song clock.
+        if (!rec.firstValidNextFrame && rec.nextActivationReady != null && now >= rec.nextActivationReady) rec.firstValidNextFrame = { t: now, submittedAt: performance.now(), xrTime: time };
+      });
+      return session;
+    };
+  }
 }
 
-const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = flag('browser-ws') ? await chromium.connect(String(flag('browser-ws'))) : await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pageErrors = [];
 const captures = [];
 
 async function open(journey, query, xr) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, reducedMotion: process.argv.includes('--reduced-motion') ? 'reduce' : 'no-preference' });
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
   // Every console message is collected; warnings and errors are reported as page errors.
   page.on('console', (m) => { const kind = m.type(), text = m.text(); consoleLines.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (['warning', 'error'].includes(kind) && !/T-pose calibration/u.test(text)) pageErrors.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (/T-pose calibration/u.test(text)) console.log(`  console: ${text}`); });
-  await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
+  await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.${flag('quest2') ? 'metaQuest2' : 'metaQuest3'}); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
+  const cdp = await context.newCDPSession(page);
+  if (flag('cpu-rate')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('cpu-rate')) });
+  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler', transferMode: 'ReturnAsStream' });
   const response = await page.goto(pageUrl(query), { waitUntil: 'load', timeout: 90000 });
-  await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 90000 });
+  if (flag('integration')) {
+    await page.waitForFunction(() => window.__integration?.menu, null, { timeout: 90000 });
+    await page.evaluate(async (leadIn) => {
+      const w = window, i = w.__integration; await i.contentShown;
+      Object.defineProperties(w, { __menu: { get: () => i.menu }, __game: { get: () => i.game }, __run: { get: () => ({ index: i.state.run?.position ?? 1, done: i.state.mode === 'menu' }) } });
+      w.AEROBEAT_PROTOTYPE = { playlistOfTheDay: i.content.playlistOfTheDay };
+      w.__withTestMaps = (p) => { const ids = new URLSearchParams(location.search).get('maps'); return ids === 'daily' ? (leadIn ? { ...p, maps: [{ id: leadIn, songName: leadIn }, p.maps[1]] } : p) : { ...p, maps: ids.split(',').map((id) => ({ id })) }; };
+      w.__playHere = (p, xr) => i.startRun('play', p, p.maps, xr);
+    }, flag('lead-in-map') ? String(flag('lead-in-map')) : null);
+  } else await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 90000 });
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
-  const shot = async (state) => { const buf = await page.screenshot(); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
-  return { context, page, ok: response?.ok() === true, shot, sleep: (ms) => page.waitForTimeout(ms) };
+  if (profile) await page.evaluate(installPhaseProfile);
+  // Visual-only barrier: wait on the EXISTING advancing scene clock after real preparation.
+  // Never assign a clock, freeze animation, or synthesize a render. Do not use this mode for latency acceptance.
+  if (flag('capture-scene-starts')) await page.evaluate((targets) => {
+    const w = window, game = w.__game, original = game.prepareAdaptiveSong;
+    w.__captureBarriers = [];
+    game.prepareAdaptiveSong = async function (...args) {
+      const result = await original.apply(this, args), song = w.__run.index, target = targets[song];
+      if (Number.isFinite(target)) {
+        const row = { song, target, ready: w.__menu.context.time, released: null };
+        w.__captureBarriers.push(row);
+        while (w.__menu.context.time < target) await new Promise((resolve) => requestAnimationFrame(resolve));
+        row.released = w.__menu.context.time;
+      }
+      return result;
+    };
+  }, String(flag('capture-scene-starts')).split(',').map(Number));
+  const actualClock = () => page.evaluate(() => ({ sceneSeconds: window.__menu.context.time, wallMs: performance.now(), songMs: window.__game.graph.gameplay.getSnapshot().session?.timelinePositionMs, hud: window.__game.graph.renderer.describe().xr.hud?.lines, barriers: window.__captureBarriers ?? [] }));
+  const shot = async (state) => { if (performanceOnly) return; const before = await actualClock(); const buf = await page.screenshot(); const after = await actualClock(); writeFileSync(path.join(outDir, `${state}-clock.json`), JSON.stringify({ before, after }, null, 2)); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
+  const close = async () => {
+    if (profile) {
+      const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, firstSongReady: window.__rec?.firstSongReady, nextActivationReady: window.__rec?.nextActivationReady, firstValidNextFrame: window.__rec?.firstValidNextFrame, livePreparation: window.__rec?.livePreparation, ends: window.__ends }));
+      profileRows.push(data); writeFileSync(path.join(outDir, 'phase-profile.json'), JSON.stringify(profileRows, null, 2));
+      const completed = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve)); await cdp.send('Tracing.end');
+      const { stream } = await completed; let trace = ''; for (;;) { const chunk = await cdp.send('IO.read', { handle: stream }); trace += chunk.data; if (chunk.eof) break; } await cdp.send('IO.close', { handle: stream });
+      writeFileSync(path.join(outDir, `${journey}-trace.json`), trace);
+      console.log(`PROFILE ${journey}: ${JSON.stringify(data.rows?.filter((r) => r.song === 1 && r.phase !== 'longtask'))}`);
+    }
+    await context.close();
+  };
+  return { context: { close }, page, ok: response?.ok() === true, shot, sleep: (ms) => page.waitForTimeout(ms) };
 }
 
 const gameState = (page) => page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot(), d = g.graph.renderer.describe(); return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: d.xr.presenting, hud: [...(d.xr.hud?.lines ?? [])], hosted: d.hosted, apps: d.applicationsCreated, hostedVr: Boolean(g.hostedVr), hostedFlat: Boolean(g.hostedFlat) }; });
@@ -126,15 +240,26 @@ async function journeyAdvance() {
     // Song 2 starts from the page's hosted-play-end handler (playInHostedVr again in the same session). It passes
     // through calibrating for a frame or two (no prompt) while the kept T-pose is applied, then counts down.
     await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const st = g.graph.gameplay.getSnapshot().session?.state; return /** @type {any} */ (window).__run.index === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, { timeout: 120000 }).catch(() => {});
-    const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec; const around = r.frames.filter((f) => f.t > endT - 1500 && f.t < endT + 1500), all = r.frames.map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
+    if (performanceOnly) await page.waitForFunction(() => Boolean(window.__rec?.firstValidNextFrame), null, { timeout: 15000 }).catch(() => {});
+    const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec, frames = r.xrFrames?.length ? r.xrFrames : r.frames; const ready = performance.now(), around = frames.filter((f) => f.t >= endT - 1500 && f.t - f.dt <= ready), all = frames.filter((f) => f.t < endT - 1500).map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
     s = await gameState(page);
     const ss = await page.evaluate(() => (/** @type {any} */ (window)).__run);
     // The emulated headset renders with SwiftShader on a loaded machine (~7 fps): a "long" frame is relative to this run's own median frame.
     const limit = Math.max(LONG_FRAME_MS, LONG_FRAME_FACTOR * transition.median);
-    console.log(`  frames in the 3 s around the end of song 1: ${transition.count}, median frame ${transition.median} ms, longest ${Math.round(transition.longest)} ms (top ${transition.long.join(', ')})`);
-    step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) in the 3 s around the end of song 1)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
+    console.log(`  frames from 1.5 s before song 1 end through song 2 readiness: ${transition.count}, median frame ${transition.median} ms, longest ${Math.round(transition.longest)} ms (top ${transition.long.join(', ')})`);
+    step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) from 1.5 s before song 1 end through song 2 readiness)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
     must(`${j} 7 song 2 starts in the same session: hosted again, world reused (builds 1, reuses 1), no T-pose prompt (calibration kept)`, s.hostedVr && s.presenting && s.hosted.worldBuilds === 1 && s.hosted.worldReuses === 1 && s.state !== 'calibrating' && !s.hud.join(' ').includes('T-pose') && ss.index === 1, JSON.stringify({ s, run: ss }));
+    if (performanceOnly) {
+      const live = await page.evaluate((endT) => {
+        const r = window.__rec, start = r.firstSongReady, end = r.firstValidNextFrame?.submittedAt;
+        const intervals = (r.xrFrames ?? []).filter((f) => f.t >= start && f.t - f.dt <= end);
+        return r.livePreparation = { start, end, firstValidNextFrame: r.firstValidNextFrame, endToFirstValidMs: end - endT, count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)), top: intervals.map((f) => f.dt).sort((a, b) => b - a).slice(0, 10) };
+      }, end1?.t ?? 0);
+      console.log(`PROFILE actual full live-preparation/native-first-frame: ${JSON.stringify(live)}`);
+      step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
+    }
     await shot('hosted-advance-song2');
+    if (flag('stop-after-next-start')) { console.log('PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
     const rec2 = await page.evaluate(() => { const r = /** @type {any} */ (window).__rec; return { calls: r.calls, ends: r.ends }; });
     must(`${j} 8 still one session (requestSession 1, ends 0) and one PlayCanvas application for the whole playlist`, rec2.calls === 1 && rec2.ends === 0 && s.apps === apps0, JSON.stringify({ rec2, apps: [apps0, s.apps] }));
     // Song 2 ends; the run is over, the menu comes back inside VR; then the user leaves VR: exactly one end.
@@ -239,7 +364,8 @@ try {
   const manifestPath = path.join(goldensDir, 'manifest.json'), manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const page = await browser.newPage();
   for (const { state, buf } of captures) {
-    const golden = path.join(goldensDir, 'candidates', `${state}.png`);
+    const golden = flag('compare-dir') ? path.resolve(repo, String(flag('compare-dir')), `${state}.png`) : path.join(goldensDir, 'candidates', `${state}.png`);
+    if (flag('compare-dir') && !existsSync(golden)) throw new Error(`Actual comparison capture missing: ${golden}`);
     if (flag('update-candidates') || !existsSync(golden)) {
       writeFileSync(golden, buf);
       const states = manifest.states, index = states.findIndex((e) => e.state === state), entry = index >= 0 ? states[index] : null, date = new Date().toISOString().slice(0, 10);
