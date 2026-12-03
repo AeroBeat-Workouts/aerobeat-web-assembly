@@ -2,6 +2,21 @@
 
 Date: 2026-11-30. Research only: no code was changed. Repo root: `~/.dsh/projects/aerobeat/`. Integration owner: `aerobeat-web-assembly` (v0.0.158).
 
+## Current follow-up: live playlist freeze (`kpb9`, 2026-12-03)
+
+Measured on public root build `integration-Ddn1EKpt.js` (assembly `44f69eaa`),
+Quest 2 IWER / CPU ×4: actual daily `13760` → `2144` takes about 25 seconds
+from song end to next countdown and includes a 3.06-second main-thread frame gap.
+A short-lead-in repeat records a 3.19-second **XR** gap. World reuse costs only
+1.4 ms. The old +/-1.5-second assertion missed this later loading work.
+
+The demonstrated long task is package export/import/validation after generated
+audio encoding returns, with further adaptive preparation cost later. Decode is
+not established as the main-thread cause. No product correction or release is
+claimed. Next: correct the owning integration/authoring package path and rerun the
+full loading-window assertion. Exact measurements, source tuple, trace locations,
+limitations and commands: `.plans/2026-12-03-kpb9-transition-profile.md`.
+
 ## Verdict
 
 **Not ready to play in VR today, but most of the gameplay core can be reused.** I estimate about 2–3 weeks of focused work to reach a first playable VR Play mode.

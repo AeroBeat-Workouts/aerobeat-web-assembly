@@ -23,6 +23,13 @@
 //
 // Usage: node scripts/e2e-hosted-scene.mjs [--journey=advance|flat|race|all] [--maps=1d436,268df] [--update-candidates] [--update-reason="..."]
 // Serves design/ locally (no CSP) at /review/. Output: PASS/FAIL per step, final ORACLE line, screenshots under .tmp/hosted-e2e/.
+// Profiling (no product mutation): --quest2 --cpu-rate=4 --profile --out-dir=.tmp/kpb9.
+// Live integration front door: --url=https://www.aerobeat-workouts.com/ --integration --maps=daily
+//   --song-timeout-ms=600000 --stop-after-next-start. Records actual embedded source tuple and daily maps.
+// Optional --lead-in-map=1d436 substitutes ONLY the first song for a short diagnostic run; not exact daily-pair proof.
+// CPU slowdown plus SwiftShader is host emulation, not Quest GPU/hardware acceptance. Profile spans overlap.
+// Phase JSON, native XR frame intervals, long tasks and Chrome trace are saved by --profile. Frozen service
+// interfaces are not replaced; outer game phases, native decode and worker messages observe those boundaries.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -38,7 +45,7 @@ const maps = String(flag('maps') ?? '1d436,268df');
 const SONG1_TIMEOUT = Number(flag('song-timeout-ms') ?? 120000);
 const LONG_FRAME_MS = Number(flag('long-frame-ms') ?? 250), LONG_FRAME_FACTOR = Number(flag('long-frame-factor') ?? 2.5);
 const viewport = { width: 1280, height: 720 };
-const outDir = path.join(repo, '.tmp/hosted-e2e'); mkdirSync(outDir, { recursive: true });
+const outDir = path.resolve(repo, String(flag('out-dir') ?? '.tmp/hosted-e2e')); mkdirSync(outDir, { recursive: true });
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
 const iwerPath = process.env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 if (!existsSync(iwerPath)) { console.log(`FAIL setup :: IWER not found at ${iwerPath}`); process.exit(1); }
@@ -61,15 +68,67 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
 const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
-const pageUrl = (query) => `http://127.0.0.1:${port}/review/vr-menu-handoff/index.html?maps=${maps}${query}`;
+const pageUrl = (query) => {
+  const url = new URL(String(flag('url') ?? `http://127.0.0.1:${port}/review/vr-menu-handoff/index.html`));
+  url.searchParams.set('maps', maps); return `${url.href}${query}`;
+};
+const profile = Boolean(flag('profile'));
+const profileRows = [];
+// Observational wrappers only: invoke original methods with unchanged arguments/results.
+function installPhaseProfile() {
+  const w = window, g = w.__game, rows = w.__phaseRows = [];
+  g.addEventListener('aerobeat-hosted-play-end', (event) => rows.push({ phase: 'event.hostedPlayEnd', start: performance.now(), song: w.__run?.index ?? -1, reason: event.detail?.reason }));
+  const wrap = (object, key, label) => {
+    const original = object?.[key]; if (typeof original !== 'function' || Object.isFrozen(object)) return;
+    object[key] = function (...args) {
+      const row = { phase: label, start: performance.now(), song: w.__run?.index ?? -1 };
+      rows.push(row);
+      const end = () => { row.end = performance.now(); row.ms = row.end - row.start; };
+      try { const value = original.apply(this, args); if (value?.then) return value.then((v) => { end(); return v; }, (e) => { end(); row.error = String(e); throw e; }); end(); return value; }
+      catch (e) { end(); row.error = String(e); throw e; }
+    };
+  };
+  for (const key of ['endHostedPlay', 'playInHostedVr', 'importBeatSaverById', 'requestLibrarySelection', 'selectLibraryPackage', 'prepareAdaptiveSong', 'loadSelectedAudio', 'startSession', 'performSelectContent', 'performSelectVariant', 'configureGameplayFromContent', 'refreshLibrary']) wrap(g, key, `game.${key}`);
+  for (const [name, methods] of Object.entries({ authoring: ['loadPackage', 'reprocessBoxing', 'importBeatSaver'], content: ['loadPackage', 'loadSiblingPackages'], audio: ['load'], renderer: ['attachHosted', 'parkHosted', 'startXrPresentation'] })) for (const key of methods) wrap(g.graph[name], key, `${name}.${key}`);
+  wrap(AudioContext.prototype, 'decodeAudioData', 'audio.decodeAudioData');
+  wrap(OfflineAudioContext.prototype, 'decodeAudioData', 'audio.offlineDecodeAudioData');
+  wrap(g, 'importAuthoredPackages', 'game.importAuthoredPackages');
+  wrap(Response.prototype, 'arrayBuffer', 'network.readBody');
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (...args) {
+    const request = args[0];
+    if (request?.schema === 'aerobeat/authoring_worker_request') {
+      const row = { phase: 'worker.convert', start: performance.now(), song: w.__run?.index ?? -1, jobId: request.jobId, difficulty: request.manifest?.selectedDifficulty, bytes: request.difficultyBytes?.byteLength, progress: [] }; rows.push(row);
+      const listener = (event) => {
+        const m = event.data; if (m?.jobId !== row.jobId) return;
+        if (m.kind === 'progress') row.progress.push({ phase: m.phase, t: performance.now() });
+        else { row.end = performance.now(); row.ms = row.end - row.start; row.result = m.kind; this.removeEventListener('message', listener); }
+      };
+      this.addEventListener('message', listener);
+    }
+    return post.apply(this, args);
+  };
+  const observer = new PerformanceObserver((list) => { for (const entry of list.getEntries()) rows.push({ phase: 'longtask', start: entry.startTime, ms: entry.duration, song: w.__run?.index ?? -1 }); });
+  observer.observe({ entryTypes: ['longtask'] });
+}
 
 /** Test-only recorder: every navigator.xr.requestSession, XRSession "end", and each rAF frame time. */
 function recorder() {
-  const rec = { calls: 0, ends: 0, frames: [] };
+  const rec = { calls: 0, ends: 0, frames: [], xrFrames: [] };
   /** @type {any} */ (window).__rec = rec;
   const dispatch = EventTarget.prototype.dispatchEvent;
   EventTarget.prototype.dispatchEvent = function (event) { if (event?.type === 'end' && 'session' in event) rec.ends++; return dispatch.call(this, event); };
-  if (navigator.xr) { const request = navigator.xr.requestSession.bind(navigator.xr); navigator.xr.requestSession = (m, o) => { rec.calls++; return request(m, o); }; }
+  if (navigator.xr) {
+    const request = navigator.xr.requestSession.bind(navigator.xr);
+    navigator.xr.requestSession = async (m, o) => {
+      rec.calls++; const session = await request(m, o), raf = session.requestAnimationFrame.bind(session); let last = null, lastTime = null;
+      session.requestAnimationFrame = (callback) => raf((time, frame) => {
+        const now = performance.now(); if (lastTime !== time) { if (last !== null) rec.xrFrames.push({ t: now, dt: now - last }); last = now; lastTime = time; }
+        callback(time, frame);
+      });
+      return session;
+    };
+  }
 }
 
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -82,13 +141,37 @@ async function open(journey, query, xr) {
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}`));
   // Every console message is collected; warnings and errors are reported as page errors.
   page.on('console', (m) => { const kind = m.type(), text = m.text(); consoleLines.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (['warning', 'error'].includes(kind) && !/T-pose calibration/u.test(text)) pageErrors.push(`[${journey}] ${kind}: ${text.slice(0, 300)}`); if (/T-pose calibration/u.test(text)) console.log(`  console: ${text}`); });
-  await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
+  await page.addInitScript({ content: `${xr ? `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.${flag('quest2') ? 'metaQuest2' : 'metaQuest3'}); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n` : ''};(${recorder.toString()})();` });
+  const cdp = await context.newCDPSession(page);
+  if (flag('cpu-rate')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('cpu-rate')) });
+  if (profile) await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.cpu_profiler', transferMode: 'ReturnAsStream' });
   const response = await page.goto(pageUrl(query), { waitUntil: 'load', timeout: 90000 });
-  await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 90000 });
+  if (flag('integration')) {
+    await page.waitForFunction(() => window.__integration?.menu, null, { timeout: 90000 });
+    await page.evaluate(async (leadIn) => {
+      const w = window, i = w.__integration; await i.contentShown;
+      Object.defineProperties(w, { __menu: { get: () => i.menu }, __game: { get: () => i.game }, __run: { get: () => ({ index: i.state.run?.position ?? 1, done: i.state.mode === 'menu' }) } });
+      w.AEROBEAT_PROTOTYPE = { playlistOfTheDay: i.content.playlistOfTheDay };
+      w.__withTestMaps = (p) => { const ids = new URLSearchParams(location.search).get('maps'); return ids === 'daily' ? (leadIn ? { ...p, maps: [{ id: leadIn, songName: leadIn }, p.maps[1]] } : p) : { ...p, maps: ids.split(',').map((id) => ({ id })) }; };
+      w.__playHere = (p, xr) => i.startRun('play', p, p.maps, xr);
+    }, flag('lead-in-map') ? String(flag('lead-in-map')) : null);
+  } else await page.waitForFunction(() => /** @type {any} */ (window).__compReady === true, null, { timeout: 90000 });
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
+  if (profile) await page.evaluate(installPhaseProfile);
   const shot = async (state) => { const buf = await page.screenshot(); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
-  return { context, page, ok: response?.ok() === true, shot, sleep: (ms) => page.waitForTimeout(ms) };
+  const close = async () => {
+    if (profile) {
+      const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, ends: window.__ends }));
+      profileRows.push(data); writeFileSync(path.join(outDir, 'phase-profile.json'), JSON.stringify(profileRows, null, 2));
+      const completed = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve)); await cdp.send('Tracing.end');
+      const { stream } = await completed; let trace = ''; for (;;) { const chunk = await cdp.send('IO.read', { handle: stream }); trace += chunk.data; if (chunk.eof) break; } await cdp.send('IO.close', { handle: stream });
+      writeFileSync(path.join(outDir, `${journey}-trace.json`), trace);
+      console.log(`PROFILE ${journey}: ${JSON.stringify(data.rows?.filter((r) => r.song === 1 && r.phase !== 'longtask'))}`);
+    }
+    await context.close();
+  };
+  return { context: { close }, page, ok: response?.ok() === true, shot, sleep: (ms) => page.waitForTimeout(ms) };
 }
 
 const gameState = (page) => page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')), s = g.graph.gameplay.getSnapshot(), d = g.graph.renderer.describe(); return { state: s.session?.state ?? null, purpose: s.session?.purpose ?? null, presenting: d.xr.presenting, hud: [...(d.xr.hud?.lines ?? [])], hosted: d.hosted, apps: d.applicationsCreated, hostedVr: Boolean(g.hostedVr), hostedFlat: Boolean(g.hostedFlat) }; });
@@ -126,15 +209,16 @@ async function journeyAdvance() {
     // Song 2 starts from the page's hosted-play-end handler (playInHostedVr again in the same session). It passes
     // through calibrating for a frame or two (no prompt) while the kept T-pose is applied, then counts down.
     await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const st = g.graph.gameplay.getSnapshot().session?.state; return /** @type {any} */ (window).__run.index === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, { timeout: 120000 }).catch(() => {});
-    const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec; const around = r.frames.filter((f) => f.t > endT - 1500 && f.t < endT + 1500), all = r.frames.map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
+    const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec, frames = r.xrFrames?.length ? r.xrFrames : r.frames; const around = frames.filter((f) => f.t > endT - 1500 && f.t <= performance.now()), all = frames.filter((f) => f.t < endT - 1500).map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
     s = await gameState(page);
     const ss = await page.evaluate(() => (/** @type {any} */ (window)).__run);
     // The emulated headset renders with SwiftShader on a loaded machine (~7 fps): a "long" frame is relative to this run's own median frame.
     const limit = Math.max(LONG_FRAME_MS, LONG_FRAME_FACTOR * transition.median);
-    console.log(`  frames in the 3 s around the end of song 1: ${transition.count}, median frame ${transition.median} ms, longest ${Math.round(transition.longest)} ms (top ${transition.long.join(', ')})`);
-    step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) in the 3 s around the end of song 1)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
+    console.log(`  frames from 1.5 s before song 1 end through song 2 readiness: ${transition.count}, median frame ${transition.median} ms, longest ${Math.round(transition.longest)} ms (top ${transition.long.join(', ')})`);
+    step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) from 1.5 s before song 1 end through song 2 readiness)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
     must(`${j} 7 song 2 starts in the same session: hosted again, world reused (builds 1, reuses 1), no T-pose prompt (calibration kept)`, s.hostedVr && s.presenting && s.hosted.worldBuilds === 1 && s.hosted.worldReuses === 1 && s.state !== 'calibrating' && !s.hud.join(' ').includes('T-pose') && ss.index === 1, JSON.stringify({ s, run: ss }));
     await shot('hosted-advance-song2');
+    if (flag('stop-after-next-start')) { console.log('PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
     const rec2 = await page.evaluate(() => { const r = /** @type {any} */ (window).__rec; return { calls: r.calls, ends: r.ends }; });
     must(`${j} 8 still one session (requestSession 1, ends 0) and one PlayCanvas application for the whole playlist`, rec2.calls === 1 && rec2.ends === 0 && s.apps === apps0, JSON.stringify({ rec2, apps: [apps0, s.apps] }));
     // Song 2 ends; the run is over, the menu comes back inside VR; then the user leaves VR: exactly one end.
