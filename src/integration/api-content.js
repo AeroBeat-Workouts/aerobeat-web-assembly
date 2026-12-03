@@ -29,7 +29,7 @@
 import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
 import { menuCatalog, resolveCatalogEntry } from "./catalog.js";
 import { libraryImporter } from "./library-import.js";
-import { importConvertedSong } from "./package-import-client.js";
+import { importConvertedSong, renderConvertedSong } from "./package-import-client.js";
 import { playlistRemoval } from "./dmca-ui.js";
 
 /** @typedef {import("./catalog.js").CatalogMap} CatalogMap */
@@ -197,7 +197,7 @@ export function waitForToken(tokenReady, ms) {
  * POST /v1/picks for a signed-in athlete (free for playlist songs).
  * @typedef {(song: {provider: string, mapId: string}, via: "daily" | "playlist") => Promise<unknown>} Pick
  * @typedef {(bundle: Parameters<typeof exportConvertedPackages>[0]["bundle"], song: Uint8Array, source: ExportedSource) => Promise<{collectionId: string, packageId: string}>} ImportConverted
- * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
+ * @typedef {{acquireBeatSaverAudio: (mapId: string, entry: string | null) => Promise<Uint8Array>, importPackages: ImportPackages | null, importConverted?: ImportConverted, renderAudio?: (bundle: Parameters<typeof renderGeneratedSong>[0]["bundle"], audio: Uint8Array) => Promise<{song: Uint8Array}>, decode?: Decode, encodeVorbis?: EncodeVorbis, pick?: Pick}} SongPorts
  */
 
 /**
@@ -238,7 +238,7 @@ async function renderSongAssets(api, song, ports) {
   } else if (song.provider === "beatsaver") {
     audio = await ports.acquireBeatSaverAudio(song.mapId, typeof source.entry === "string" ? source.entry : null);
   } else return { ok: false, status: 422, reason: "audio_unavailable" };
-  const { song: rendered } = await renderGeneratedSong({ bundle, audio, decode: ports.decode, encodeVorbis: ports.encodeVorbis });
+  const { song: rendered } = ports.renderAudio ? await ports.renderAudio(bundle, audio) : await renderGeneratedSong({ bundle, audio, decode: ports.decode, encodeVorbis: ports.encodeVorbis });
   const first = obj(bundle.packages?.[0]?.package);
   return { ok: true, bundle, song: rendered, songName: String(first.songName ?? obj(first.song).songName ?? "") };
 }
@@ -380,6 +380,9 @@ export function createApiContent({ game, say, search = globalThis.location?.sear
     // export/check/persist chain otherwise runs off the XR render thread (kpb9).
     ...(typeof game.importAuthoredPackages === "function" ? {} : { importConverted: (bundle, song, source) => importConvertedSong(game, bundle, song, source) }),
     ...(pick ? { pick } : {}),
+    // Verification (including the synchronous SHA fallback) must not block XR
+    // before WebAudio decode starts. The worker calls the same authoring renderer.
+    renderAudio: (bundle, audio) => renderConvertedSong(bundle, audio, { decode: ports.decode, encodeVorbis: ports.encodeVorbis }),
     decode: decodeAudio,
     // ffmpeg.wasm (~31 MB) loads only when a song's charts need edited audio.
     async encodeVorbis(pcm, options) { encoder ??= import("./vorbis-encoder.js").then((m) => m.loadVorbisEncoder()); return (await encoder)(pcm, options); }

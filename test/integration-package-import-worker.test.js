@@ -9,11 +9,78 @@ import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-cont
 import { persistPackages } from "../src/integration/library-import.js";
 import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
 import { materializeConvertedSong } from "../src/integration/package-import-worker.js";
-import { importConvertedSong } from "../src/integration/package-import-client.js";
+import { importConvertedSong, renderConvertedSong } from "../src/integration/package-import-client.js";
+import { Worker as NodeWorker } from "node:worker_threads";
 
 const original = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
 const source = { sourceProvider: "beatsaver", sourceId: "32ca9", songName: "Worker regression" };
 const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+// Adapt a real Node worker to the browser Worker callbacks so the production
+// message handler and actual buffer transfers are exercised without a browser.
+function audioWorker() {
+  const moduleUrl = new URL("../src/integration/package-import-worker.js", import.meta.url).href;
+  const native = new NodeWorker(`const {parentPort}=require('node:worker_threads');
+    globalThis.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
+    import(${JSON.stringify(moduleUrl)}).then(()=>parentPort.on('message',data=>self.onmessage({data})));`, { eval: true });
+  const worker = { onmessage: null, onerror: null, onmessageerror: null, terminateCount: 0,
+    postMessage: (data, transfer) => native.postMessage(data, transfer),
+    terminate() { this.terminateCount += 1; void native.terminate(); }
+  };
+  native.on("message", (data) => worker.onmessage?.({ data }));
+  native.on("error", (error) => worker.onerror?.({ message: error.message }));
+  native.on("messageerror", () => worker.onmessageerror?.());
+  return worker;
+}
+
+test("audio worker preserves source subviews and verified unedited song without host codecs", async () => {
+  const { bundle, song } = fixture();
+  const padded = new Uint8Array(song.length + 8);
+  padded.set(song, 4);
+  const before = padded.slice();
+  const worker = audioWorker();
+  const result = await renderConvertedSong(bundle, padded.subarray(4, 4 + song.length), {
+    decode: async () => assert.fail("unedited Vorbis must not decode"),
+    encodeVorbis: async () => assert.fail("unedited Vorbis must not encode")
+  }, { workerFactory: () => worker });
+  assert.deepEqual(result.song, song);
+  assert.deepEqual(padded, before, "vendor-owned audio must not be detached or changed");
+  assert.equal(worker.terminateCount, 1);
+});
+
+test("audio worker keeps duration verification, host codec callbacks and edits identical", async () => {
+  const { bundle, song } = fixture();
+  bundle.audioManifest.verify = { kind: "duration", seconds: 0.4, toleranceSeconds: 0.001 };
+  bundle.audioManifest.edits = { leadSeconds: 0.1, gainDb: 6 };
+  const pcm = () => ({ sampleRate: 10, channels: [new Float32Array([0.25, -0.5, 0.75, 1])] });
+  let directPcm;
+  const expected = await renderGeneratedSong({ bundle, audio: song, decode: async () => pcm(), encodeVorbis: async (value) => { directPcm = structuredClone(value); return song.slice(); } });
+  let decodes = 0, encodes = 0;
+  const worker = audioWorker();
+  const result = await renderConvertedSong(bundle, song, {
+    decode: async (bytes) => { decodes += 1; assert.deepEqual(bytes, song); return pcm(); },
+    encodeVorbis: async (value, options) => { encodes += 1; assert.deepEqual(value, directPcm); assert.deepEqual(options, { quality: bundle.audioManifest.encode.quality }); return song.slice(); }
+  }, { workerFactory: () => worker });
+  assert.deepEqual(result.song, expected.song);
+  assert.equal(decodes, 2, "duration check and render must both retain original intact audio");
+  assert.equal(encodes, 1);
+  assert.equal(worker.terminateCount, 1);
+});
+
+test("audio worker rejects mismatched source before decode and preserves codec errors", async () => {
+  const { bundle, song } = fixture();
+  const bad = song.slice(); bad[bad.length - 1] ^= 1;
+  const worker = audioWorker();
+  await assert.rejects(renderConvertedSong(bundle, bad, { decode: async () => assert.fail("mismatched SHA must reject before decode") }, { workerFactory: () => worker }), (error) => error.code === "audio_mismatch");
+  assert.equal(worker.terminateCount, 1);
+  bundle.audioManifest.edits.leadSeconds = 0.1;
+  const failedCodec = audioWorker();
+  await assert.rejects(renderConvertedSong(bundle, song, {
+    decode: async () => { throw Object.assign(new Error("synthetic decoder failure"), { code: "decode_test" }); },
+    encodeVorbis: async () => assert.fail("failed decoder must not encode")
+  }, { workerFactory: () => failedCodec }), (error) => error.message === "synthetic decoder failure" && error.code === "decode_test");
+  assert.equal(failedCodec.terminateCount, 1);
+});
 
 function fixture() {
   const bundle = structuredClone(original);
