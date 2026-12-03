@@ -88,7 +88,8 @@ const round5Input = String(flag('round5-input') ?? 'mouse');
 if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5PlayMode) || !['mouse', 'touch'].includes(round5Input) || (round5Mode === 'vr' && round5Input === 'touch')) throw new Error('Invalid Round5 mode/play-mode/input combination');
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
-if (!journeys.every((j) => ALL.includes(j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+// The focused camera diagnosis is opt-in, never a substitute for the full default suite.
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
@@ -247,7 +248,7 @@ const gl = flag('gpu') === true ? ['--use-angle=vulkan', '--enable-gpu', '--igno
 // browser.close() on a connected Browser disposes this connection/its contexts, not BrowserServer.
 const browser = process.env.AEROBEAT_E2E_BROWSER_WS ? await chromium.connect(process.env.AEROBEAT_E2E_BROWSER_WS) : await chromium.launch({
   headless: flag('headed') !== true,
-  args: [...gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(y4m ? [`--use-file-for-fake-video-capture=${y4m}`] : [])]
+  args: [...gl, '--enable-automation', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(y4m ? [`--use-file-for-fake-video-capture=${y4m}`] : [])]
 });
 const captures = [];
 const pageErrors = [];
@@ -1361,8 +1362,10 @@ async function friendsPrivacy(J) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
-  const { page, ev, sleep } = J, vrMode = round5Mode === 'vr';
-  const prefix = `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const cameraOnly = J.j === 'round5-camera';
+  const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
+  const prefix = cameraOnly ? 'round5-camera' : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  let cameraLaunch = null;
   const inputs = [], probes = [], popupChecks = [];
   let world = null;
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
@@ -1444,6 +1447,7 @@ async function round5FirstVertical(J) {
       } finally { await trigger(0); }
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
+      await ev((key) => { window.__round5DiagnosticKey = key; }, key);
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
       if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
       else {
@@ -1468,12 +1472,55 @@ async function round5FirstVertical(J) {
     must(`${J.j} ${label}: one app/camera/root/rig/theme`, Object.values(state).every(Boolean), JSON.stringify(state));
   };
   try {
+    if (!vrMode) {
+      const cdp = await browser.newBrowserCDPSession();
+      try {
+        const { arguments: args } = await cdp.send('Browser.getBrowserCommandLine');
+        cameraLaunch = { fakeDevice: args.includes('--use-fake-device-for-media-stream'),
+          fakePermission: args.includes('--use-fake-ui-for-media-stream'), recordedFile: args.includes(`--use-file-for-fake-video-capture=${y4m}`) };
+      } finally { await cdp.detach(); }
+      must(`${J.j} actual browser uses recorded fake camera, never a physical fallback`, Object.values(cameraLaunch).every(Boolean), JSON.stringify(cameraLaunch));
+    }
+    if (!vrMode) await page.addInitScript(() => {
+      window.__round5ClickEvents = [];
+      addEventListener('click', (e) => {
+        const x = window.__integration, canvas = x?.menu.app.graphicsDevice.canvas;
+        const part = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === window.__round5DiagnosticKey && p.alive && !p.removing);
+        const pack = () => part ? { id: part.id, show: part.show, want: part.want, hidden: part.hidden, disabled: part.disabled, removing: part.removing, flash: part.flash } : null;
+        const event = { kind: 'actual-click', ms: Math.round(performance.now()), trusted: e.isTrusted, x: e.clientX, y: e.clientY,
+          targetTags: e.composedPath().filter((n) => n.tagName).slice(0, 5).map((n) => n.tagName),
+          nativeCanvas: e.composedPath().includes(canvas), rects: window.__round5DiagnosticRects ?? [], before: pack() };
+        window.__round5ClickEvents.push(event);
+        queueMicrotask(() => { event.afterCaptureMicrotask = pack(); });
+        requestAnimationFrame(() => { event.nextFrame = pack(); });
+      }, true);
+    });
     const response = await page.goto(url, { waitUntil: 'load', timeout: 90000 });
     must(`${J.j} actual built page initializes at Setup`, response?.ok() === true && await until(page, () => Boolean(window.__integration?.round5?.kit && window.__integration.game.graph), null, 90000) && await route('setup'));
     const initial = await probe('initial');
     must(`${J.j} fresh actual guest, no pre-Home calibration or fabricated readiness`, initial.guest && initial.mode === 'menu' && !initial.camera.session && initial.session !== 'calibrating');
     buildInfo ??= await ev(() => window.__integration.build);
     world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+    // Temporary read-only dispatch diagnosis: never replace callbacks or camera state.
+    if (!vrMode) await ev(() => {
+      const events = [], app = window.__integration.menu.app;
+      let last = '', controller = null, identity = 0;
+      const sample = (kind = 'state') => {
+        const x = window.__integration, c = x.camera;
+        if (c !== controller) { controller = c; identity++; }
+        const part = [...(x.round5.kit?.items ?? [])].find((p) => p.key === 'allow-camera' && p.alive && !p.removing);
+        const state = { kind, controller: identity, buttons: document.querySelectorAll('.aerobeat-camera-button').length,
+          status: c?.status ?? null, busy: Boolean(c?.busy), session: Boolean(c?.session),
+          video: c?.video?.readyState ?? null, allowFlash: Boolean(part?.flash > 0) };
+        const key = JSON.stringify(state);
+        if (key !== last && events.length < 200) { last = key; events.push({ ms: Math.round(performance.now()), ...state }); }
+      };
+      const offHands = window.__integration.menu.hands.onState((s) => { window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r })); });
+      const update = () => sample();
+      const click = (event) => { if (event.target?.closest?.('.aerobeat-camera-button')) { sample('delegated-dom-click'); queueMicrotask(() => sample('after-dom-click')); } };
+      document.addEventListener('click', click, true); app.on('update', update); sample();
+      window.__round5CameraObservation = { events, dispose: () => { document.removeEventListener('click', click, true); app.off('update', update); offHands(); } };
+    });
     await snapshot('setup');
     if (vrMode) {
       await select('setup-vr'); must(`${J.j} native SetupVR`, await route('setup-vr'));
@@ -1490,7 +1537,9 @@ async function round5FirstVertical(J) {
       const ready = await until(page, () => { const c = window.__integration.camera; return Boolean(c?.session && c.video?.readyState >= 2 && c.session.cv.getStatus().poseFrameCount > 3); }, null, 120000);
       must(`${J.j} actual production video frame and CV poses, not a timer`, ready, JSON.stringify((await probe('camera-ready')).camera));
       must(`${J.j} camera framing has not started gameplay calibration`, (await probe('before-continue')).session !== 'calibrating');
-      await snapshot('webcam-framing'); await select('camera-continue');
+      await snapshot('webcam-framing');
+      if (cameraOnly) { await sameWorld('camera framing'); noErrors(J, 'camera-only'); return; }
+      await select('camera-continue');
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); await snapshot('home');
@@ -1639,13 +1688,14 @@ async function round5FirstVertical(J) {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : 'first-vertical', cameraLaunch, cameraEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
   }
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical };
-const OPTIONS = { touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical };
+const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 const journeyTimes = {};
 

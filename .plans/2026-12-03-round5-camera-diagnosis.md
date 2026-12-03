@@ -69,3 +69,13 @@ Corrective action: Add bounded read-only transition observations; no speculative
 Verification test: Actual recorded Setup→Webcam→Allow, then affected real gameplay and fidelity.
 Related files/components: integration/app.js, menu/webcam.js, menu/hands.js, scripts/e2e-integration.mjs.
 Remaining uncertainty: Callback delivery, controller count/identity, status/exception and possible stop; actual fake track not captured.
+
+## Update — Dec3 11:55
+
+Unchanged5c camera-only native flow now genuinely passed15/15 twice (local-20261203-164903 and165042): actual fake-device/permission/recorded-file flags all true, one stable controller/button, delegated DOM click, Asking+busy→Loading→Camera-on+session, decoded video4/CV4, no early calibration, same world, no page errors. No camera-product patch was needed or made. The earlier run164342 failed7/8 at Setup selection before camera and had one idle controller with empty status. The original intermittent native selection miss remains unexplained; do not closeigbz or relabel a full first-vertical pass.
+
+Source comparison additionally confirms camera/hands/runtime/kit/primary/pins unchanged sincec12; the new gameplay subscription exits while in menu. Actual camera hardware absence is not the explanation for the two successful recorded captures. Actual-device track identity was not separately recorded; browser launch explicitly used the fake-device/file source.
+
+Read-only native click traces now preserve trusted event/canvas path, real part guards and projected rectangles plus controller transitions. A capture-listener microtask can precede later event handlers; do not treat its flash0 as a failed selection. The next-frame sample is separately labeled. One diagnostic bootstrap failure (CDP command line unavailable without enable-automation) was a launcher setup error, fixed explicitly before the genuine passes.
+
+Next: full native affected flow in newly granted12:00–12:15 window, retaining input traces and any failures. See the active plan's11:55 checkpoint for exact resource/claim/cleanup rules. All11:40–11:55 resources were independently closed and claim released11:53.
