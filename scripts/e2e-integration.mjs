@@ -1447,7 +1447,8 @@ async function round5FirstVertical(J) {
       if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
       else {
         await page.mouse.move(p.x, p.y);
-        if (!allowDisabled) must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+        // Genuine camera wrists own hover while tracking; click remains a parallel native path (hands.js237–241).
+        if (!allowDisabled && !await ev(() => window.__integration.menu.hands.tracking)) must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
         await page.mouse.click(p.x, p.y, { delay: 80 }); await rest(J);
       }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
