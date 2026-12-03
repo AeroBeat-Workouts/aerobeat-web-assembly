@@ -1,0 +1,51 @@
+// @ts-check
+// Source-only driver checks. No credentials, browser, server, API or account fixtures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
+const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
+const config = vm.runInNewContext(`(${configSource})`);
+const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
+const selected = ['round5-account-capture'];
+const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });
+
+test('default/guest journeys never inspect account token inputs', () => {
+  for (const names of [['all'], ['round5-settings-version'], ['round5-first-vertical'], ['round5-camera']]) assert.equal(config(names, flags(), forbiddenEnv), null);
+  const defaults = source.match(/const ALL = (\[[^;]+\]);/)[1];
+  assert.ok(!vm.runInNewContext(defaults).includes('round5-account-capture'));
+});
+test('invalid mode or missing explicit clearance rejects before looking up tokens', () => {
+  for (const read of [flags('guest'), flags('admin'), flags('free', false), flags('paid', 'true')]) assert.throws(() => config(selected, read, forbiddenEnv), /requires --round5-account/);
+});
+test('missing tokens fail honestly with no paid/free fallback', () => {
+  for (const env of [{}, { AEROBEAT_API_TOKEN_FREE: '  ' }, { AEROBEAT_API_TOKEN: 'opaque-paid-input' }]) assert.throws(() => config(selected, flags('free'), env), /requires supplied cleared free token/);
+  for (const env of [{ AEROBEAT_API_TOKEN_FREE: 'opaque-free-input' }, { AEROBEAT_API_TOKEN: 'opaque-paid-input' }]) assert.throws(() => config(selected, flags('paid'), env), /requires supplied cleared free token/);
+});
+test('free capture reads only its supplied opaque input; paid also needs genuine-free switch input', () => {
+  const free = config(selected, flags(), { AEROBEAT_API_TOKEN_FREE: 'opaque-free-input', get AEROBEAT_API_TOKEN() { throw new Error('unused paid input'); } });
+  assert.equal(free.tier, 'free'); assert.equal(free.free, 'opaque-free-input'); assert.equal(free.paid, null);
+  const paid = config(selected, flags('paid'), { AEROBEAT_API_TOKEN_FREE: 'opaque-free-input', AEROBEAT_API_TOKEN: 'opaque-paid-input' });
+  assert.equal(paid.tier, 'paid'); assert.equal(paid.paid, 'opaque-paid-input'); assert.equal(paid.free, 'opaque-free-input');
+});
+test('account input validation executes before server, fixture generation and browser launch', () => {
+  const at = source.indexOf('const accountCapture = accountCaptureConfig');
+  for (const code of ['const y4m = fakeCamera()', 'await startServer()', 'await chromium.connect(']) assert.ok(at < source.indexOf(code), code);
+});
+test('opt-in uses sanctioned hook, real server tier and native selection, never direct product writes', () => {
+  const flow = source.slice(source.indexOf('    if (accountOnly) {'), source.indexOf('    if (settingsOnly) {'));
+  assert.match(flow, /tier = await x\.setApiToken\(token\)/);
+  assert.match(flow, /await x\.auth\.api\.request\('\/v1\/music'\)/);
+  assert.match(flow, /applied\.rightsAccepted/);
+  for (const fact of ["state.serverTier === tier", 'state.authTier === tier', 'state.appliedTier === tier', '!state.ageRequired', '!state.overlay', "state.session === 'idle'"]) assert.ok(flow.includes(fact), fact);
+  assert.match(flow, /await select\('daily'\)/); assert.match(flow, /await select\('options'\)/);
+  assert.match(flow, /\['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'\]\.entries\(\)/);
+  assert.match(flow, /await select\('opt-difficulty'\)/);
+  assert.match(flow, /if \(level === 3\) await snapshot\('paid-options-fixed3'\)/);
+  assert.match(flow, /await applyAccount\('free', 'options'\)/);
+  assert.match(flow, /downgraded\.effectiveMode === 'automatic' && downgraded\.locked === true/);
+  assert.match(flow, /await snapshot\('signed-free-home'\)/);
+  assert.doesNotMatch(flow, /\.tier\s*=(?!=)|\.athlete\s*=(?!=)|\.difficulty\s*=(?!=)|\.fulfill\(|setAthleteDifficulty\(|startRun\(|select\('play'\)|console\./);
+  assert.match(flow, /noErrors\(J, 'paid-options-and-free-switch'\); return;/);
+});

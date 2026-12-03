@@ -89,7 +89,19 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5P
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+// Explicit fixture clearance is an operator acknowledgement, not an authorization grant.
+// This config never inspects token inputs for existing/default journeys; missing inputs fail before launch.
+function accountCaptureConfig(names, readFlag, env) {
+  if (!names.includes('round5-account-capture')) return null;
+  const tier = readFlag('round5-account');
+  if (!['free', 'paid'].includes(tier) || readFlag('round5-account-cleared') !== true) throw new Error('Account capture requires --round5-account=free|paid and --round5-account-cleared after fixture/slot approval');
+  const free = env.AEROBEAT_API_TOKEN_FREE;
+  const paid = tier === 'paid' ? env.AEROBEAT_API_TOKEN : null;
+  if (typeof free !== 'string' || !free.trim() || (tier === 'paid' && (typeof paid !== 'string' || !paid.trim()))) throw new Error('Account capture requires supplied cleared free token; paid capture also requires supplied cleared paid token');
+  return { tier, free, paid };
+}
+const accountCapture = accountCaptureConfig(journeys, flag, process.env);
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
@@ -1362,9 +1374,9 @@ async function friendsPrivacy(J) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
-  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version';
+  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null;
   const inputs = [], probes = [], popupChecks = [];
   let world = null;
@@ -1570,7 +1582,66 @@ async function round5FirstVertical(J) {
       await select('camera-continue');
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
-    await sameWorld('Setup to Home'); await snapshot('home');
+    await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
+    if (accountOnly) {
+      // Genuine server /v1/me is loaded by the existing sanctioned hook. Never
+      // write athlete/tier/setup state or complete birthday/handle/rights here.
+      const accountState = () => ev(() => {
+        const x = window.__integration, difficulty = x.game.athleteDifficulty;
+        const part = [...x.round5.kit.items].find((p) => p.key === 'opt-difficulty' && p.alive && !p.removing && !p.hidden);
+        return { signedIn: x.auth.signedIn, serverTier: x.auth.athlete?.tier ?? null, authTier: x.auth.tier,
+          appliedTier: x.state.athleteTier, ageRequired: Boolean(x.auth.athlete?.ageRequired), overlay: Boolean(x.kitHost?.open),
+          route: x.round5.route, mode: x.state.mode, run: Boolean(x.state.run),
+          session: x.game.graph.gameplay.getSnapshot().session?.state,
+          difficulty: x.round5.difficulty, effectiveMode: difficulty?.mode, effectiveLevel: difficulty?.level ?? null,
+          locked: part?.locked ?? null };
+      });
+      const applyAccount = async (tier, wantedRoute) => {
+        const applied = await ev(async (token) => {
+          const x = window.__integration, tier = await x.setApiToken(token);
+          // The product warns (rather than throws) if its rights lookup fails.
+          // Confirm the existing server fact instead of treating Home as consent.
+          const { body, status } = await x.auth.api.request('/v1/music');
+          return { tier, rightsAccepted: status === 200 && Boolean(body?.rightsAcceptedAt) };
+        }, accountCapture[tier]);
+        const stable = await route(wantedRoute), state = await accountState();
+        must(`${J.j} actual server ${tier} identity applied with completed setup; no implicit Play`, stable && applied.tier === tier && applied.rightsAccepted
+          && state.signedIn && state.serverTier === tier && state.authTier === tier && state.appliedTier === tier
+          && !state.ageRequired && !state.overlay && state.mode === 'menu' && !state.run && state.session === 'idle', JSON.stringify(state));
+        return state;
+      };
+      await applyAccount(accountCapture.tier, 'home');
+      await target('daily');
+      if (accountCapture.tier === 'free') {
+        must(`${J.j} signed-free Home uses actual automatic entitlement`, (await accountState()).effectiveMode === 'automatic');
+        await snapshot('signed-free-home'); noErrors(J, 'signed-free-home'); return;
+      }
+      await select('daily'); must(`${J.j} paid native Daily opens preview without Play`, await route('preview'));
+      await select('options'); must(`${J.j} paid native Options opens`, await route('options'));
+      must(`${J.j} paid Options begins with unlocked real Automatic`, await until(page, () => {
+        const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'opt-difficulty' && !p.removing);
+        return x.round5.difficulty === 'auto' && x.game.athleteDifficulty.mode === 'automatic' && p?.locked === false;
+      }));
+      for (const [index, chart] of ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'].entries()) {
+        await select('opt-difficulty');
+        const state = await accountState(), level = index + 1;
+        must(`${J.j} genuine paid Fixed ${level} controls the actual game`, state.serverTier === 'paid' && state.appliedTier === 'paid'
+          && state.difficulty === level && state.effectiveMode === 'fixed' && state.effectiveLevel === chart && state.locked === false
+          && state.mode === 'menu' && !state.run && state.session === 'idle', JSON.stringify(state));
+        // Approved original reference recipe is Fixed3; this is not a setter or a mock tier.
+        if (level === 3) await snapshot('paid-options-fixed3');
+      }
+      // Account-switch entitlement downgrade uses the supplied genuine free fixture,
+      // not a fabricated tier mutation or subscription/billing change.
+      const downgraded = await applyAccount('free', 'options');
+      must(`${J.j} real free account switch clears paid Fixed and locks the native control`, downgraded.difficulty === 'auto'
+        && downgraded.effectiveMode === 'automatic' && downgraded.locked === true, JSON.stringify(downgraded));
+      await select('opt-difficulty'); await target('premium-close');
+      const locked = await accountState();
+      must(`${J.j} completed locked selection cannot restore paid Fixed or start gameplay`, locked.difficulty === 'auto'
+        && locked.effectiveMode === 'automatic' && locked.mode === 'menu' && !locked.run && locked.session === 'idle', JSON.stringify(locked));
+      await select('premium-close'); noErrors(J, 'paid-options-and-free-switch'); return;
+    }
     if (settingsOnly) {
       await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
       await target('settings-version', true);
@@ -1739,10 +1810,11 @@ async function round5FirstVertical(J) {
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
+OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
 
 try {
