@@ -69,6 +69,42 @@ phase JSON and sampled Chrome trace. Logs: `.tmp-kpb9-{before,after}.log` and
 is absent from the after main thread. After maximum is the adaptive call at
 +38374.938 ms, lasting 1671.457 ms.
 
+### Natural full-song pair confirmation
+
+The Coordinator requested an additional natural before/after on the rebuilt product.
+Both runs resolved the new daily `daily-2026-12-03`, Neon Synth Night: actual `155`
+Midnight City → `849a` Sandstorm. The first song completed naturally in 233.736 s;
+both runs counted the same 3 hits / 283 misses. This daily rotated before both runs,
+so this is a same-pair comparison, but NOT the earlier December 2 pair or the unknown
+historical human tuple. No short replacement, seek, mock API or forced chart.
+
+Use the same local command above without `--lead-in-map=1d436`, with output
+`.tmp/kpb9-natural-before` / `.tmp/kpb9-natural-after` and matching built side.
+The paired managed job completed with both exits 1, preserving performance and old
+candidate comparison failures rather than weakening assertions.
+
+| Natural full boundary | Before | After |
+|---|---:|---:|
+| Native XR max gap | 4215.8 ms | 2555.2 ms |
+| Stable median frame | 49 ms | 46 ms |
+| End → next countdown ready | 31.435 s | 26.5945 s |
+| Offline decode wall time | 1054.3 ms | 1230.3 ms |
+| Playback decode wall time | 2203.2 ms | 2197.8 ms |
+| Adaptive preparation wall time | 4848.8 ms | 4066.9 ms |
+
+Maximum gap drops about 39%; readiness improves 4.8405 s. The 250 ms requirement
+still FAILS. Largest remaining gap ends at 275190 ms, as offline decode starts at
+275187.8 ms, about 5.64 s after outgoing end. Thus remaining work is not solely
+adaptive; preparation before offline decode also stalls. A later 1540.1 ms gap
+remains around adaptive completion. One world/session and retained calibration
+pass in both. Stop remains bounded at second countdown.
+
+Full phase JSON, native XR arrays, CPU traces and real screenshots are retained in
+`.tmp/kpb9-natural-{before,after}/`; logs `.tmp-kpb9-natural-{before,after}.log`.
+An extra natural-pair pixel comparator timed out at 20 s, so no additional natural
+visual-comparison pass is claimed. The already-passing short-fixture before/after
+visual comparison below remains the validated no-visual-change check.
+
 ### Validation and integration handoff
 
 - Focused API/research plus new worker/persistence tests: **27/27 PASS**.
@@ -88,9 +124,16 @@ is absent from the after main thread. After maximum is the adaptive call at
 - No publishing, public-root change, hardware, scene/height change, whole-chart
   preload, auth configuration mutation or credential use.
 
-Integration owns consuming this bounded patch for 0.1.3, rebuilding its final tuple
-and the remaining adaptive stall. Physical Quest 2 and installed/public acceptance
-remain Coordinator-owned. The historical diagnostic record follows unchanged.
+Integration owns consuming this bounded patch for 0.1.3 and rebuilding its final tuple.
+The residual task reaches assembly `prepareAdaptiveSong` → content SDK
+`loadSiblingPackages` → `validateRuntimePackage` (`aerobeat-web-content`,
+`src/content-runtime.js` and `src/package-content.js`). Sampled inclusive runtime
+validation accounts for about 1349 ms of its 1671 ms task; canonical JSON
+serialization accounts for about 597 ms (inclusive, not additive). A separate content-owner slice would need cooperative validation
+checkpoints or off-main preparation while preserving every runtime integrity check.
+Merely yielding around the assembly call cannot split that internal task. No sibling
+SDK change was made under this bounded patch. Physical Quest 2 and installed/public
+acceptance remain Coordinator-owned. The historical diagnostic record follows unchanged.
 
 ## Original diagnostic record
 Owning plan: `.plans/2026-11-30-vr-gameplay-input-audit.md`.
