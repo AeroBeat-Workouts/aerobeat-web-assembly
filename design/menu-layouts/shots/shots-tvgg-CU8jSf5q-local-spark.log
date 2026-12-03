@@ -1,0 +1,222 @@
+account chip bounds official-calendar flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-calendar VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 73-official-calendar
+account chip bounds official-year-2025 flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":52848,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-year-2025 VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":52848,"outsidePixels":0,"outsideSamples":[]}
+shot 74-official-year-2025
+account chip bounds official-search-artist flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-search-artist VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 75-official-search-artist
+account chip bounds official-favourites flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-favourites VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 76-official-favourites
+account chip bounds official-replay flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-replay VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 77-official-replay
+account chip bounds community-premium-locked flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":52848,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-premium-locked VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":52848,"outsidePixels":0,"outsideSamples":[]}
+shot 78-community-premium-locked
+account chip bounds community-first-warning flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-first-warning VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 79-community-first-warning
+account chip bounds community-trending flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-trending VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 80-community-trending
+account chip bounds community-new flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-new VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 81-community-new
+account chip bounds community-saved flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-saved VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 82-community-saved
+account chip bounds community-filtered flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-filtered VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 83-community-filtered
+account chip bounds community-creator flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-creator VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 84-community-creator
+account chip bounds community-create flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-create VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 85-community-create
+account chip bounds discovery-preview-feedback flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-preview-feedback VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 86-discovery-preview-feedback
+account chip bounds discovery-positive-reactions flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-positive-reactions VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 87-discovery-positive-reactions
+account chip bounds discovery-issue-categories flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-issue-categories VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 88-discovery-issue-categories
+account chip bounds discovery-ranking-alternatives flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-ranking-alternatives VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53750,"outsidePixels":0,"outsideSamples":[]}
+shot 89-discovery-ranking-alternatives
+shot 01-welcome
+shot 02-welcome-back
+shot 03-setup-webcam-permission
+webcam bounds setup-webcam-framing flat {"step":"framing","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds setup-webcam-framing VR {"step":"framing","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds framing-ok flat {"step":"framing-ok","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds framing-ok VR {"step":"framing-ok","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+shot 04-setup-webcam-framing
+webcam bounds setup-webcam-torso-only flat {"step":"torso","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":226.44999849796295,"right":333.55000150203705,"top":81.22500324249268,"bottom":202.77500665187836},"gaps":{"left":74.94999849796295,"right":74.94999849796295,"top":45.725003242492676,"bottom":45.72499334812164}}
+webcam bounds setup-webcam-torso-only VR {"step":"torso","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":226.44999849796295,"right":333.55000150203705,"top":81.22500324249268,"bottom":202.77500665187836},"gaps":{"left":74.94999849796295,"right":74.94999849796295,"top":45.725003242492676,"bottom":45.72499334812164}}
+shot 05-setup-webcam-torso-only
+shot 06-tpose
+account chip bounds home-guest flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-guest VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 07-home-guest
+account chip bounds home-free flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-free VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 08-home-free
+account chip bounds home-premium flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-premium VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 09-home-premium
+account chip bounds premium-tip flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds premium-tip VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 10-premium-tip
+account chip bounds playlist flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds playlist VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 11-playlist
+account chip bounds playlist-free-locked flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds playlist-free-locked VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 12-playlist-free-locked
+account chip bounds options flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds options VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 13-options
+account chip bounds library flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds library VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 14-library
+shot 15-play
+shot 16-between-stats-a
+shot 17-between-stats-b
+shot 18-between-stats-c
+shot 19-pause
+shot 20-confirm-exit
+account chip bounds results flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds results VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 21-results
+account chip bounds settings flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds settings VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 22-settings
+account chip bounds settings-theme flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds settings-theme VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 23-settings-theme
+account chip bounds settings-comfort flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds settings-comfort VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 24-settings-comfort
+account chip bounds settings-audio flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds settings-audio VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 25-settings-audio
+account chip bounds account flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds account VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 26-account
+account chip bounds privacy-teen flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds privacy-teen VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 27-privacy-teen
+account chip bounds notifications-sms flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds notifications-sms VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 28-notifications-sms
+account chip bounds signin-flat flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-flat VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 29-signin-flat
+account chip bounds signin-device-code flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-device-code VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 30-signin-device-code
+account chip bounds signin-expired flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-expired VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 31-signin-expired
+shot 32-age
+shot 33-age-confirm
+shot 34-handle
+shot 35-handle-vr
+account chip bounds upgrade-flat flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds upgrade-flat VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 36-upgrade-flat
+account chip bounds upgrade-vr flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds upgrade-vr VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 37-upgrade-vr
+account chip bounds upgrade-link flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds upgrade-link VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 38-upgrade-link
+account chip bounds friends-activity flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds friends-activity VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 39-friends-activity
+account chip bounds friends-you flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds friends-you VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 40-friends-you
+account chip bounds friends-add-keypad flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds friends-add-keypad VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 41-friends-add-keypad
+account chip bounds invite flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds invite VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 42-invite
+account chip bounds music-songs-play flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-songs-play VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 43-music-songs-play
+account chip bounds music-add flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-add VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 44-music-add
+account chip bounds music-add-form flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-add-form VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 45-music-add-form
+account chip bounds music-add-vr flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-add-vr VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 46-music-add-vr
+account chip bounds music-playlists flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-playlists VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 47-music-playlists
+account chip bounds music-share flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-share VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 48-music-share
+account chip bounds music-new-playlist flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-new-playlist VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 49-music-new-playlist
+account chip bounds music-shared flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-shared VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 50-music-shared
+account chip bounds music-free flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-free VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 51-music-free
+account chip bounds music-copyright flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-copyright VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 52-music-copyright
+shot 53-birthday-account-confirm
+account chip bounds home-free-week-stamps flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-free-week-stamps VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 54-home-free-week-stamps
+account chip bounds signin-new-account-flat flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-new-account-flat VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 55-signin-new-account-flat
+account chip bounds signin-new-account-code flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-new-account-code VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 56-signin-new-account-code
+account chip bounds signin-returning-flat flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-returning-flat VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 57-signin-returning-flat
+account chip bounds signin-returning-code flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds signin-returning-code VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 58-signin-returning-code
+shot 59-pause-next-page
+shot 60-pause-five-songs
+account chip bounds music-own-playlist-preview flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-own-playlist-preview VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 61-music-own-playlist-preview
+account chip bounds music-shared-playlist-preview flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds music-shared-playlist-preview VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 62-music-shared-playlist-preview
+shot 63-avatar-premade
+shot 64-birthday-day-editor
+shot 65-birthday-today-create
+shot 66-birthday-today-edit
+shot 67-birthday-other-day-create
+shot 68-birthday-other-day-edit
+account chip bounds playlist-theme-on flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds playlist-theme-on VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 69-playlist-theme-on
+account chip bounds playlist-theme-off flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds playlist-theme-off VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 70-playlist-theme-off
+account chip bounds options-fixed-level flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds options-fixed-level VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 71-options-fixed-level
+shot 72-fixed-level-play
+89 screens, flat + VR, no page errors

@@ -1,11 +1,11 @@
-"""Compare round5 actual captures to preserved round3 candidates; not approved goldens."""
+"""Compare actual mock captures to preserved unapproved round3 references; not goldens."""
 import argparse
 import json
 from pathlib import Path
 from PIL import Image, ImageChops
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--actual-build', default='round5-followup/index-7QqpuDhh.js', help='Build that actually produced the current captures; never relabel older images.')
+parser.add_argument('--actual-build', required=True, help='Build that actually produced the current captures; never relabel older images.')
 args = parser.parse_args()
 shots = Path(__file__).resolve().parents[1] / 'shots'
 root = shots / 'round4-diffs'
@@ -29,7 +29,7 @@ for reference in sorted((root / 'reference').glob('*.jpg')):
                  'diff': output.name, 'changedPixelsPercent': round(changed, 3),
                  'channelThreshold': 24, 'defaultTolerancePercent': 5,
                  'withinDefaultTolerance': changed <= 5})
-report = {'purpose': 'Review artifacts for the current round5 candidate against unapproved round3 references, not a golden pass.',
+report = {'purpose': 'Review-only differences against preserved unapproved round3 references, not an approved golden pass.',
           'residuals': ['Approved revisions include round5 white-backed corner pills replacing domes, plus retained round4 contrast, signup/QR/day Birthday, Home/chip, preview, difficulty and pause/Music changes.',
                         'Unmasked water animation and clouds can also contribute to full-frame differences.',
                         'No round4 golden has Derrick approval. Live bbox/overflow and real mouse tests are separate checks.'],
