@@ -58,10 +58,12 @@ One app/world/session/calibration retained. Adaptive preparation10.6769s;
 refreshLibrary3.6053s; selected audio0.8358s. Worst1642ms task is vendor acquisition
 SHA1/ZIP/CRC; secondary persistence copy/canonicalization in refreshLibrary.
 
-Fresh normal control: `.tmp/kpb9-api-normal-before/hosted-advance-song{1,2}.png`
-and clock sidecars. Parent approved normal-only1d436→849a at actual scene45/140;
-this is NOT natural native proof. These images are references, not candidate passes.
+Earlier normal control: `.tmp/kpb9-api-normal-before/hosted-advance-song{1,2}.png`
+and clock sidecars, short1d436→849a at45/140. These used the old adaptive barrier.
+Parent's03:21 review requires the post-adaptive identity seam and fresh90/190 shots:
+old45/140 shots are retained diagnostics, NOT reusable references for the new seam.
 Baseline runner exited1 because performance checks still fail; wrapper0 is not green.
+Normal-only short fixtures are never natural native proof.
 
 Candidate: `.tmp-kpb9-api-cache-natural-after.log`. Requested155/849a guard, hosted
 calibration and countdown PASS. Fixed03:08:30 browser close interrupted N; the
@@ -94,8 +96,14 @@ Plain native uses `--performance-only --profile`, no screenshots or visual barri
 Whole-live interval overlap is `f.t>=start && f.t-f.dt<=end`, including completion
 spanning frames. Measure max over ALL N+1 preparation/playing and end→actual valid
 next frame. Native target is actual API155→849a, natural233s, no lead override,
-fast-forward, forced finish, synthetic clock or render. Separate normal uses the
-approved1d436→849a45/140 reference, zero masks and normal motion. Do not cross fixtures.
+fast-forward, forced finish, synthetic clock or render. Separate normal uses fresh
+matched1d436→849a90/190 BEFORE/AFTER, zero masks and normal motion. Its barrier now
+awaits the ORIGINAL ensureEquipmentConfigIdentity result, then the existing advancing
+scene clock, AFTER adaptive work and BEFORE requestStart. It never wraps adaptive
+preparation or a synchronous configure/display method. Sidecars name the seam and
+actual ready/released times. Only visual calibration/next-ready waits extend to300s
+for the real90/190 clock; native waits and strict250ms budget do not change.
+Do not cross fixtures or reuse the old45/140 captures.
 
 ## Resource cleanup and exact next step
 
@@ -107,18 +115,39 @@ independently absent03:08:55.03:10:01 verification found all four PIDs and local
 collected; no server/browser/tunnel remains. Remote retained runtime was read-only.
 Parent received cleanup reports for Center verification. No grant may be reused.
 
-Next executable action needs a NEW Center slot, preferably at least15min AFTER-only.
-Keep the valid control build, native trace and matched normal references; no need to
-repeat a valid control just to burn the slot. Prioritize candidate native FIRST, then
-normal. Cold control first countdown took139.5s BEFORE the233.7s song, so budgeting
-only song duration is insufficient. Do not chain optional normal ahead of a ready
-candidate native check. Allow trace/cleanup margin and never relax250ms/5% to fit.
+Next executable action needs a NEW Center slot, preferably20min for candidate native
+plus BOTH fresh normal captures. Keep the valid natural control build/trace; no need
+to repeat valid native control. Prioritize candidate native FIRST, then fresh normal
+BEFORE/AFTER with the same90/190 identity seam. Cold control first countdown took139.5s
+BEFORE the233.7s song; scene clocks also advance slower than wall time on SwiftShader.
+Do not budget only song duration or chain optional normal ahead of ready native.
+Allow trace/cleanup margin and never relax250ms/5% to fit. Parent independently
+verified all old/new PIDs and ports absent exit0 at03:09:47 and reported Center
+complete03:09:56.608/604/605/606/607/609 are settled and collected; no after profile
+or screenshot can be recovered from Browserclosed. No product edit is warranted for
+that cutoff. Both immutable product builds remain ready; only the offline runner and
+this checkpoint change before a new grant.
 
 Run candidate with supportedlocalhost5173, `--expected-maps=155,849a --maps=daily
 --performance-only --profile --expect-family-warm --song-timeout-ms=600000
---stop-after-next-start`. Then same short normal reference with `--lead-in-map=1d436
---expected-maps=1d436,849a --capture-scene-starts=45,140`, no performance-only flag,
-and compare directory `.tmp/kpb9-api-normal-before`. Exact new endpoint/ports require
+--stop-after-next-start`. Then BOTH fresh short normal runs with `--lead-in-map=1d436
+--expected-maps=1d436,849a --capture-scene-starts=90,190`, no performance-only flag.
+Capture the unchanged control to `.tmp/kpb9-api-normal90-before` and compare candidate
+to THAT directory, never old45/140. Exact new endpoint/ports require
 fresh ownership checks. Save complete data before the hard browser cutoff. Report
 actual warm/foreground identity, final-rating selection, first valid frame and whole
 period; do not claim source tests or an incomplete run establish runtime acceptance.
+
+## Offline runner correction,03:27 checkpoint
+
+Parent03:21 identified the old adaptive barrier as unsafe for comparing cached and
+uncached activation. Runner now wraps only the awaited ensureEquipmentConfigIdentity
+and waits AFTER its result; original result/error and method receiver are preserved.
+No scene/song clock assignment, rendering, async wrapper on synchronous methods or
+product source change. Native performance-only still rejects any visual barrier.
+Node syntax, whitespace and8 focused source assertions PASS (seam, await order,
+no adaptive/clock mutation, native isolation, two visual-only timeouts, source call
+order). These are offline checks, not runtime/golden acceptance. Product builds and
+36 affected-test result stay unchanged. Fresh90/190 runtime proof needs the new slot.
+Acceptance tracker now explicitly marks both fresh references PENDING and all5 rows
+unverified. All owned jobs settled/collected; no browser has been started since cleanup.

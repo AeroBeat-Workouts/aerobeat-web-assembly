@@ -196,15 +196,16 @@ async function open(journey, query, xr) {
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
   if (profile) await page.evaluate(installPhaseProfile);
-  // Visual-only barrier: wait on the EXISTING advancing scene clock after real preparation.
-  // Never assign a clock, freeze animation, or synthesize a render. Do not use this mode for latency acceptance.
+  // Visual-only: the awaited identity seam is AFTER adaptive preparation and BEFORE requestStart.
+  // Its post-await barrier aligns the actual advancing scene clock even when adaptive cache cost differs.
+  // Never assign a clock, freeze animation, synthesize a render, or use this mode for latency acceptance.
   if (flag('capture-scene-starts')) await page.evaluate((targets) => {
-    const w = window, game = w.__game, original = game.prepareAdaptiveSong;
+    const w = window, game = w.__game, original = game.ensureEquipmentConfigIdentity;
     w.__captureBarriers = [];
-    game.prepareAdaptiveSong = async function (...args) {
+    game.ensureEquipmentConfigIdentity = async function (...args) {
       const result = await original.apply(this, args), song = w.__run.index, target = targets[song];
       if (Number.isFinite(target)) {
-        const row = { song, target, ready: w.__menu.context.time, released: null };
+        const row = { song, target, seam: 'ensureEquipmentConfigIdentity', ready: w.__menu.context.time, released: null };
         w.__captureBarriers.push(row);
         while (w.__menu.context.time < target) await new Promise((resolve) => requestAnimationFrame(resolve));
         row.released = w.__menu.context.time;
@@ -249,7 +250,7 @@ async function journeyAdvance() {
     const apps0 = (await gameState(page)).apps;
     await page.evaluate(() => { const w = /** @type {any} */ (window); w.__ends = []; w.__game.addEventListener('aerobeat-hosted-play-end', (e) => w.__ends.push({ ...e.detail, t: performance.now() })); w.__playHere(w.__withTestMaps(w.AEROBEAT_PROTOTYPE.playlistOfTheDay), true); });
     // Song 1: imports in VR, then the T-pose prompt.
-    await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.join(' ').includes('T-pose'); }, null, { timeout: 120000 }).catch(() => {});
+    await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return g.graph.gameplay.getSnapshot().session?.state === 'calibrating' && g.graph.renderer.describe().xr.hud.lines.join(' ').includes('T-pose'); }, null, { timeout: flag('capture-scene-starts') ? 300000 : 120000 }).catch(() => {});
     let s = await gameState(page);
     must(`${j} 3 song 1 imported inside VR, calibrating with the T-pose prompt (hosted)`, s.presenting && s.hostedVr && s.state === 'calibrating', JSON.stringify(s));
     await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
@@ -266,7 +267,7 @@ async function journeyAdvance() {
     must(`${j} 5 song 1 completes and ends inside VR (hosted-play-end completed; requestSession 1, session ends 0; no new PlayCanvas app)`, end1?.reason === 'completed' && rec1.calls === 1 && rec1.ends === 0 && afterEnd.apps === apps0, JSON.stringify({ end1, rec1, apps: [apps0, afterEnd.apps], state: afterEnd, audio: await page.evaluate(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const c = g.graph.audio.getClockSnapshot?.(); return { status: JSON.stringify(g.graph.audio.getStatus?.()), clock: JSON.stringify(g.graph.audio.getClockSnapshot?.()), src: g.graph.audio.getSource?.()?.id ?? null, pos: c?.positionSeconds, dur: g.graph.content.getSnapshot().song?.durationSeconds ?? null, timeline: g.graph.gameplay.getSnapshot().session.timelinePositionMs, completedAt: g.hostedCompletedAtMs, attach: g.hostedAttachSessionGeneration, gen: g.sessionGeneration, err: g.lastError?.message ?? null }; }) }));
     // Song 2 starts from the page's hosted-play-end handler (playInHostedVr again in the same session). It passes
     // through calibrating for a frame or two (no prompt) while the kept T-pose is applied, then counts down.
-    await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const st = g.graph.gameplay.getSnapshot().session?.state; return /** @type {any} */ (window).__run.index === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, { timeout: 120000 }).catch(() => {});
+    await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const st = g.graph.gameplay.getSnapshot().session?.state; return /** @type {any} */ (window).__run.index === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, { timeout: flag('capture-scene-starts') ? 300000 : 120000 }).catch(() => {});
     if (performanceOnly) await page.waitForFunction(() => Boolean(window.__rec?.firstValidNextFrame), null, { timeout: 15000 }).catch(() => {});
     const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec, frames = r.xrFrames?.length ? r.xrFrames : r.frames; const ready = performance.now(), around = frames.filter((f) => f.t >= endT - 1500 && f.t - f.dt <= ready), all = frames.filter((f) => f.t < endT - 1500).map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
     s = await gameState(page);
