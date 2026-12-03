@@ -1,0 +1,23 @@
+  ok   guest reaction regression starts on the actual signed-out Official preview
+  ok   discovery-heart → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   guest heart opens Sign In without mutating any reaction
+  ok   back → home
+  ok   text fits on home
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on home: []
+  ok   native Sign In Back after guest heart follows retained Home contract without signing in or changing reactions
+  ok   explicit navigation fixture restores original Official preview for the next independent case/journey
+  ok   discovery-emojis → playlist-reactions
+  ok   text fits on playlist-reactions
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist-reactions: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist-reactions
+  ok   Back ink is centered locally and on screen on playlist-reactions: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.492417353205383e-9}]
+  ok   discovery-reaction-1 → signin
+  ok   guest popup fire opens Sign In without mutating any reaction
+  ok   back → home
+  ok   native Sign In Back after guest emoji follows retained Home contract with reaction store unchanged
+  ok   explicit navigation fixture restores original Official preview for the next independent case/journey
+22 passed, 0 failed

@@ -1,0 +1,33 @@
+webcam bounds setup-webcam-framing flat {"step":"framing","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds setup-webcam-framing VR {"step":"framing","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds framing-ok flat {"step":"framing-ok","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+webcam bounds framing-ok VR {"step":"framing-ok","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":228.8654693365097,"right":331.1345306634903,"top":51.50000286102295,"bottom":232.50000822544098},"gaps":{"left":77.3654693365097,"right":77.3654693365097,"top":16.00000286102295,"bottom":15.999991774559021}}
+shot 04-setup-webcam-framing
+webcam bounds setup-webcam-torso-only flat {"step":"torso","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":226.44999849796295,"right":333.55000150203705,"top":81.22500324249268,"bottom":202.77500665187836},"gaps":{"left":74.94999849796295,"right":74.94999849796295,"top":45.725003242492676,"bottom":45.72499334812164}}
+webcam bounds setup-webcam-torso-only VR {"step":"torso","guide":{"left":151.5,"right":408.5,"top":35.5,"bottom":248.5},"figure":{"left":226.44999849796295,"right":333.55000150203705,"top":81.22500324249268,"bottom":202.77500665187836},"gaps":{"left":74.94999849796295,"right":74.94999849796295,"top":45.725003242492676,"bottom":45.72499334812164}}
+shot 05-setup-webcam-torso-only
+account chip bounds home-guest flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-guest VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 07-home-guest
+account chip bounds home-free flat {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-free VR {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":54341,"outsidePixels":0,"outsideSamples":[]}
+shot 08-home-free
+account chip bounds home-premium flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds home-premium VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 09-home-premium
+account chip bounds official-calendar flat {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds official-calendar VR {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+shot 73-official-calendar
+account chip bounds community-first-warning flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-first-warning VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 79-community-first-warning
+account chip bounds community-trending flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds community-trending VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 80-community-trending
+account chip bounds discovery-positive-reactions flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-positive-reactions VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 87-discovery-positive-reactions
+account chip bounds discovery-issue-categories flat {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+account chip bounds discovery-issue-categories VR {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":29.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":55243,"outsidePixels":0,"outsideSamples":[]}
+shot 88-discovery-issue-categories
+10 screens, flat + VR, no page errors

@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--discovery-only | --test-mode-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--discovery-only | --test-mode-only | --guest-reaction-only]
 // Default runs every retained check plus discovery; --discovery-only uses genuine setup then new flows.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
 // Default url: a local server over design/. Pass https://www.aerobeat-workouts.com/review/menu-layouts/
@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const discoveryOnly = process.argv.includes('--discovery-only');
 const testModeOnly = process.argv.includes('--test-mode-only');
+const guestReactionOnly = process.argv.includes('--guest-reaction-only');
 const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const shotsOut = process.env.SHOTS_OUT || join(dirname(fileURLToPath(import.meta.url)), '../shots');
 let server = null, url = arg;
@@ -319,8 +320,41 @@ async function birthdayToday() {
   ok(Number((await part('day'))?.text[0]) === today.d, 'day selector displays today for birthday greeting test');
 }
 
+async function checkGuestReactions() {
+  const origin = await page.evaluate(() => ({ ...window.__ml.nav.params }));
+  const reactions = () => page.evaluate(() => JSON.stringify(window.__ml.feedbackState.reactions));
+  const before = await reactions();
+  ok(await page.evaluate(() => window.__ml.state.account === 'guest' && window.__ml.nav.current === 'discovery-preview'), 'guest reaction regression starts on the actual signed-out Official preview');
+  await step('discovery-heart', 'signin');
+  ok(await reactions() === before, 'guest heart opens Sign In without mutating any reaction');
+  await step('back', 'home');
+  ok(await page.evaluate(() => window.__ml.state.account === 'guest') && await reactions() === before,
+    'native Sign In Back after guest heart follows retained Home contract without signing in or changing reactions');
+  // Explicit fixture setup between independent A/B cases, not a claim about Sign In Back.
+  const restorePreviewFixture = async () => {
+    await page.evaluate((p) => window.__ml.nav.go('discovery-preview', p), origin);
+    await settle();
+    ok(await screen() === 'discovery-preview' && await page.evaluate((p) => JSON.stringify(window.__ml.nav.params) === JSON.stringify(p), origin),
+      'explicit navigation fixture restores original Official preview for the next independent case/journey');
+  };
+  await restorePreviewFixture();
+  await step('discovery-emojis', 'playlist-reactions');
+  await step('discovery-reaction-1', 'signin');
+  ok(await reactions() === before, 'guest popup fire opens Sign In without mutating any reaction');
+  await step('back', 'home');
+  ok(await page.evaluate(() => window.__ml.state.account === 'guest') && await reactions() === before,
+    'native Sign In Back after guest emoji follows retained Home contract with reaction store unchanged');
+  await restorePreviewFixture();
+}
+if (guestReactionOnly) {
+  await page.evaluate(() => {
+    window.__ml.state.account = 'guest'; window.__ml.state.calibrated = true; window.__ml.state.input = 'webcam';
+    window.__ml.nav.go('discovery-preview', { id: 'discovery-official-2026-12', from: 'official', fromParams: { year: 2026, month: 11 } });
+  });
+  await settle(); await checkGuestReactions();
+}
 const testMode = page.locator('#test-mode');
-if (!discoveryOnly) {
+if (!discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
@@ -456,7 +490,7 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles 
 } // retained physical input checks (skipped only by --discovery-only)
 
 // Focus flags never alter the default full old + new gate.
-if (!testModeOnly && !discoveryOnly) {
+if (!testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -802,7 +836,7 @@ await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
 
-if (!testModeOnly) {
+if (!testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup-webcam');
@@ -1143,6 +1177,7 @@ await step('discovery-row-0', 'discovery-preview');
 ok((await params()).id === publishedId, 'newly published playlist is immediately first in New');
 await step('back', 'community'); await step('discovery-back', 'home'); await signout();
 await step('discovery-official', 'official'); await step('discovery-row-0', 'discovery-preview');
+await checkGuestReactions();
 await step('discovery-issue', 'playlist-issue');
 await issueForm(0, true); await issueForm(2, true);
 await step('back', 'discovery-preview');

@@ -1,0 +1,1262 @@
+Setup
+  ok   opens on setup
+Test mode and scenery look (physical input)
+  ok   Test mode toggle is visible in flat mode
+  ok   Test mode defaults ON
+  ok   Test mode is at the approved top-left 16px inset
+  ok   immediate-click regression uses the actual setup Sign In target
+  ok   short left click navigates immediately with Test mode ON (before a hold can complete)
+  ok   one short click causes exactly one activation, including after the hold interval
+  ok   back → setup
+  ok   text fits on setup
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on setup: []
+  ok   right-drag starts in genuinely empty scenery beside a live UI target
+  ok   right-drag crosses a currently projected Sign In target
+  ok   actual right-mouse drag rotates the scene camera
+  ok   right-drag across UI never selects it, even after a full hold interval
+  ok   physical scenery double-click restores the initial camera
+  ok   touch-drag starts in genuinely empty scenery
+  ok   empty-space touch drag rotates the actual camera
+  ok   completed touch scenery drag causes no accidental activation
+  ok   canceled touch-drag has an empty-scene starting point
+  ok   canceled scenery drag never activates UI
+  ok   ordinary mouse motion after touch cancel does not rotate the camera
+  ok   touch tap uses the actual projected UI target after cancel
+  ok   short touch tap immediately selects UI instead of starting scenery look (before a hold can complete)
+  ok   touch tap on UI leaves the camera unchanged
+  ok   tap after canceled drag activates exactly once without inherited suppression
+  ok   back → setup
+  ok   default camera is restored before the retained journeys
+  ok   real OFF/ON toggles restore default Test mode before the retained journeys
+  ok   setup-signin → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   back → setup
+  ok   welcome sign-in Back preserves uncalibrated guest setup
+  ok   setup-signin → signin
+  ok   returning login is the default
+  ok   signin-flat → setup
+  ok   returning hosted login skips Handle, Avatar and Birthday
+  ok   setup-switch → signin
+  ok   returning login is the default
+  ok   signin-code → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   mock-approved-on-phone → setup
+  ok   returning code login skips Handle, Avatar and Birthday
+  ok   setup-switch → signin
+  ok   signin-account-path → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   new hosted path offers sign up
+  ok   signin-flat → handle
+  ok   text fits on handle
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on handle: []
+  ok   expected Back label and subtitle texts have measured bounds on handle
+  ok   Back ink is centered locally and on screen on handle: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   suggest-1 → handle
+  ok   key-x → handle
+  ok   handle-save → avatar
+  ok   text fits on avatar
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on avatar: []
+  ok   expected Back label and subtitle texts have measured bounds on avatar
+  ok   Back ink is centered locally and on screen on avatar: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   avatar picker defaults to the premade cat
+  ok   premade placeholder cat is present
+  ok   premade placeholder dog is present
+  ok   premade placeholder bolt is present
+  ok   premade placeholder star is present
+  ok   premade placeholder orb is present
+  ok   premade placeholder diamond is present
+  ok   premade placeholder leaf is present
+  ok   premade placeholder flower is present
+  ok   avatar includes pets category
+  ok   avatar includes icons category
+  ok   avatar includes shapes category
+  ok   avatar includes nature category
+  ok   avatar picker honestly shows premade placeholder art without photo upload
+  ok   avatar-cat → avatar
+  ok   avatar-bolt → avatar
+  ok   avatar-orb → avatar
+  ok   avatar-leaf → avatar
+  ok   avatar-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   selected premade avatar persists into birthday
+  ok   age-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   age-confirm → setup
+  ok   new hosted signup completes Handle→Avatar→Birthday but still requires setup
+  ok   setup-switch → signin
+  ok   signin-account-path → signin
+  ok   signin-flat → handle
+  ok   back → setup
+  ok   canceling hosted signup restores guest setup
+  ok   setup-webcam → setup-webcam
+  ok   text fits on setup-webcam
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on setup-webcam: []
+  ok   expected Back label texts have measured bounds on setup-webcam
+  ok   Back ink is centered locally and on screen on setup-webcam: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   allow-camera → setup-webcam
+  ok   mock-only-torso-in-view → setup-webcam
+  ok   back → setup
+  ok   setup-signin → signin
+  ok   back → setup
+  ok   choosing webcam without calibration does not let sign-in Back bypass setup
+  ok   setup-webcam → setup-webcam
+  ok   allow-camera → setup-webcam
+  ok   body in view → T-pose starts on its own
+  ok   T-pose completes → home
+Home (guest)
+  ok   guest chip says Guest Athlete and is noninteractive
+  ok   no duplicate Account strip button
+  ok   Home has no detailed progress panel
+  ok   Home has no Daily Free badge
+  ok   Home has no separate week panel
+  ok   Home omits only the For You heading
+  ok   recommended Home card is present and crowned/locked for guest or free athlete
+  ok   popular Home card is present and crowned/locked for guest or free athlete
+  ok   newToYou Home card is present and crowned/locked for guest or free athlete
+Home projected target rectangles [{"left":128.4180292973443,"top":143.2151454548917,"right":689.1141954670389,"bottom":686.7123425743781},{"left":873.6755137284559,"top":244.13728292461826,"right":1045.1047754069984,"bottom":416.9706695133717},{"left":1095.9449600017663,"top":244.13728292461826,"right":1305.9092766372153,"bottom":416.9706695133717},{"left":1318.214395441928,"top":244.13728292461826,"right":1566.7137651561309,"bottom":416.9706695133717}]
+  ok   Daily hero and all three paid Home cards have nonoverlapping actual projected targets
+account chip bounds Home guest {"account":"guest","plateSize":[320,70],"scale":3,"inset":4,"contentBounds":{"left":31.5,"right":215.83333333333334,"top":23.166666666666664,"bottom":45.833333333333336},"inkPixels":12354,"outsidePixels":0,"outsideSamples":[]}
+  ok   actual guest account-chip drawing stays inside the Aqua capsule with 4px inset
+  ok   guest account chip has no personal week stamps
+  ok   library is an icon bubble without a subtitle
+  ok   search is an icon bubble without a subtitle
+  ok   guest recommended card opens Premium feedback without navigating to a paid preview or gameplay
+  ok   guest card Premium feedback closes
+  ok   strip-settings → settings
+  ok   text fits on settings
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on settings: []
+  ok   expected Back label and subtitle texts have measured bounds on settings
+  ok   Back ink is centered locally and on screen on settings: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   settings-account → account
+  ok   text fits on account
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on account: []
+  ok   expected Back label and subtitle texts have measured bounds on account
+  ok   Back ink is centered locally and on screen on account: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   account-signin → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   back → home
+  ok   text fits on home
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on home: []
+  ok   sign-in Back returns to Home only after real webcam setup and calibration
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   returning login is the default
+  ok   signin-flat → account
+  ok   returning hosted login skips Handle, Avatar and Birthday
+  ok   back → home
+  ok   account-chip → account
+  ok   account-signout → home
+  ok   locked Search has a real projected target
+  ok   hover without a click or completed hold does not open Premium
+  ok   clicking crowned Search shows "Part of AeroBeat Premium"
+  ok   Premium tip closes
+  ok   Test mode can be switched OFF for the retained wrist-hold path
+  ok   Test mode OFF suppresses an actual short native click
+  ok   Test mode OFF hover alone does not select before the hold completes
+  ok   a completed simulated wrist hold opens Premium
+  ok   Test mode toggles back ON after the legacy hold regression
+  ok   a tapped tip stays open
+  ok   premium-upgrade → upgrade
+  ok   text fits on upgrade
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on upgrade: []
+  ok   expected Back label and subtitle texts have measured bounds on upgrade
+  ok   Back ink is centered locally and on screen on upgrade: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   upgrade-signin → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   returning login is the default
+  ok   signin-code → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   mock-approved-on-phone → upgrade
+  ok   returning code login skips Handle, Avatar and Birthday
+  ok   back → home
+  ok   account-chip → account
+  ok   account-signout → home
+  ok   daily → playlist
+  ok   text fits on playlist
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist
+  ok   Back ink is centered locally and on screen on playlist: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   actual canvas draws Use Theme On in lagoon: ["#f6f9fc","#2ec9cf","#ffffff","#ffc93c"]
+  ok   mode-boxing → playlist
+  ok   Boxing remembered per athlete
+  ok   Flow/Boxing redraws only its panel
+  ok   options → options
+  ok   text fits on options
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on options: []
+  ok   expected Back label texts have measured bounds on options
+  ok   Back ink is centered locally and on screen on options: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   guest difficulty defaults to Automatic; fixed levels are Premium-locked
+  ok   locked fixed difficulty opens Premium without changing Automatic
+  ok   opt-seated → options
+  ok   opt-done → playlist
+  ok   back → home
+  ok   daily → playlist
+  ok   next playlist opens with Boxing preselected
+  ok   songs-down → playlist
+Play, pause, results
+  ok   play → play
+  ok   text fits on play
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on play: []
+  ok   hud-pause → pause
+  ok   text fits on pause
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on pause: []
+  ok   pause initially shows five taller song rows including jump-3
+  ok   long-playlist Up starts disabled and Down enabled
+  ok   pause-down → pause
+  ok   Down pages to the next five songs
+  ok   pause-up → pause
+  ok   Up restores the first page and stops at its boundary
+  ok   rewind → pause
+  ok   jump-3 → confirm
+  ok   text fits on confirm
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on confirm: []
+  ok   confirm-yes → pause
+  ok   pause-resume → play
+  ok   a song ending shows the between-songs screen
+  ok   text fits on between
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on between: []
+  ok   mock-stats-option → between
+  ok   between-pause → between
+  ok   between-next → play
+  ok   hud-pause → pause
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   text fits on results
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on results: []
+  ok   results shown
+  ok   results-home → home
+Sign in (device code), birthday, cancellation, handle
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   sign-in defaults to returning athlete
+  ok   signin-account-path → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   single account-path click selects new account before switching to code
+  ok   signin-code → signin
+  ok   text fits on signin
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on signin: []
+  ok   expected Back label texts have measured bounds on signin
+  ok   Back ink is centered locally and on screen on signin: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   new-account selection survives switching to device code
+  ok   mock-approved-on-phone → handle
+  ok   text fits on handle
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on handle: []
+  ok   expected Back label and subtitle texts have measured bounds on handle
+  ok   Back ink is centered locally and on screen on handle: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   suggest-1 → handle
+  ok   key-x → handle
+  ok   handle-save → avatar
+  ok   text fits on avatar
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on avatar: []
+  ok   expected Back label and subtitle texts have measured bounds on avatar
+  ok   Back ink is centered locally and on screen on avatar: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   avatar picker defaults to the premade cat
+  ok   premade placeholder cat is present
+  ok   premade placeholder dog is present
+  ok   premade placeholder bolt is present
+  ok   premade placeholder star is present
+  ok   premade placeholder orb is present
+  ok   premade placeholder diamond is present
+  ok   premade placeholder leaf is present
+  ok   premade placeholder flower is present
+  ok   avatar includes pets category
+  ok   avatar includes icons category
+  ok   avatar includes shapes category
+  ok   avatar includes nature category
+  ok   avatar picker honestly shows premade placeholder art without photo upload
+  ok   avatar-cat → avatar
+  ok   avatar-bolt → avatar
+  ok   avatar-orb → avatar
+  ok   avatar-leaf → avatar
+  ok   avatar-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   selected premade avatar persists into birthday
+  ok   birthday editor asks What is your birthday?
+  ok   birthday editor renders an initial year
+  ok   year-dec → age
+  ok   year-dec changes the displayed year by the expected amount
+  ok   year-prev → age
+  ok   year-prev changes the displayed year by the expected amount
+  ok   year-next → age
+  ok   year-next changes the displayed year by the expected amount
+  ok   year-inc → age
+  ok   year-inc changes the displayed year by the expected amount
+  ok   birthday year controls run prev10 / prev / year / next / next10
+  ok   year control renders a numeric year
+  ok   year-next → age
+  ok   year-next → age
+  ok   year-next → age
+  ok   year-next → age
+  ok   year-next → age
+  ok   year-next → age
+  ok   month-prev → age
+  ok   month-prev → age
+  ok   month-prev → age
+  ok   month-prev → age
+  ok   day-prev → age
+  ok   January day selector wraps back to31
+  ok   month-next → age
+  ok   January31 clamps to February29 in leap year2000
+  ok   year control renders a numeric year
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year-dec → age
+  ok   year change clamps February29 to28 in non-leap century1900
+  ok   year control renders a numeric year
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   year-inc → age
+  ok   day-next → age
+  ok   leap century2000 allows February29
+  ok   year-prev → age
+  ok   year change clamps February29 to28 in1999
+  ok   age-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   age-change → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   Change returns to the birthday editor
+  ok   back → home
+  ok   birthday Back resets account creation to guest
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   sign-in defaults to returning athlete
+  ok   signin-account-path → signin
+  ok   single account-path click selects new account before switching to code
+  ok   signin-code → signin
+  ok   new-account selection survives switching to device code
+  ok   mock-approved-on-phone → handle
+  ok   suggest-1 → handle
+  ok   key-x → handle
+  ok   handle-save → avatar
+  ok   avatar picker defaults to the premade cat
+  ok   premade placeholder cat is present
+  ok   premade placeholder dog is present
+  ok   premade placeholder bolt is present
+  ok   premade placeholder star is present
+  ok   premade placeholder orb is present
+  ok   premade placeholder diamond is present
+  ok   premade placeholder leaf is present
+  ok   premade placeholder flower is present
+  ok   avatar includes pets category
+  ok   avatar includes icons category
+  ok   avatar includes shapes category
+  ok   avatar includes nature category
+  ok   avatar picker honestly shows premade placeholder art without photo upload
+  ok   avatar-cat → avatar
+  ok   avatar-bolt → avatar
+  ok   avatar-orb → avatar
+  ok   avatar-leaf → avatar
+  ok   avatar-continue → age
+  ok   selected premade avatar persists into birthday
+  ok   age-continue → age
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   back → home
+  ok   birthday confirmation Back cancels account creation and resets guest
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   sign-in defaults to returning athlete
+  ok   signin-account-path → signin
+  ok   single account-path click selects new account before switching to code
+  ok   signin-code → signin
+  ok   new-account selection survives switching to device code
+  ok   mock-approved-on-phone → handle
+  ok   back → home
+  ok   handle Back resets account creation to guest
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   sign-in defaults to returning athlete
+  ok   signin-account-path → signin
+  ok   single account-path click selects new account before switching to code
+  ok   signin-code → signin
+  ok   new-account selection survives switching to device code
+  ok   mock-approved-on-phone → handle
+  ok   suggest-0 → handle
+  ok   handle-save → avatar
+  ok   back → home
+  ok   avatar Back resets account creation to guest
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   sign-in defaults to returning athlete
+  ok   signin-account-path → signin
+  ok   single account-path click selects new account before switching to code
+  ok   signin-code → signin
+  ok   new-account selection survives switching to device code
+  ok   mock-approved-on-phone → handle
+  ok   suggest-1 → handle
+  ok   key-x → handle
+  ok   handle-save → avatar
+  ok   avatar picker defaults to the premade cat
+  ok   premade placeholder cat is present
+  ok   premade placeholder dog is present
+  ok   premade placeholder bolt is present
+  ok   premade placeholder star is present
+  ok   premade placeholder orb is present
+  ok   premade placeholder diamond is present
+  ok   premade placeholder leaf is present
+  ok   premade placeholder flower is present
+  ok   avatar includes pets category
+  ok   avatar includes icons category
+  ok   avatar includes shapes category
+  ok   avatar includes nature category
+  ok   avatar picker honestly shows premade placeholder art without photo upload
+  ok   avatar-cat → avatar
+  ok   avatar-bolt → avatar
+  ok   avatar-orb → avatar
+  ok   avatar-leaf → avatar
+  ok   avatar-continue → age
+  ok   selected premade avatar persists into birthday
+  ok   month-next → age
+  ok   month-next → age
+  ok   month-next → age
+  ok   month-next → age
+  ok   month-next → age
+  ok   month-next → age
+  ok   month-next → age
+  ok   day-next → age
+  ok   day selector displays today for birthday greeting test
+  ok   day-next → age
+  ok   age-continue → age
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   age-change → age
+  ok   day-prev → age
+  ok   age-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-9.022528502100613e-9}]
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   age-confirm → account
+  ok   Confirm saves the full selected month/day/year
+  ok   new Handle→Avatar→Birthday signup returns signed-in to its Account origin
+  ok   back → home
+  ok   no duplicate Account strip button
+  ok   Home has no detailed progress panel
+  ok   Home has no Daily Free badge
+  ok   Home has no separate week panel
+  ok   Home omits only the For You heading
+  ok   recommended Home card is present and crowned/locked for guest or free athlete
+  ok   popular Home card is present and crowned/locked for guest or free athlete
+  ok   newToYou Home card is present and crowned/locked for guest or free athlete
+Home projected target rectangles [{"left":128.4180292973443,"top":143.2151454548917,"right":689.1141954670389,"bottom":686.7123425743781},{"left":873.6755137284559,"top":244.13728292461826,"right":1045.1047754069984,"bottom":416.9706695133717},{"left":1095.9449600017663,"top":244.13728292461826,"right":1305.9092766372153,"bottom":416.9706695133717},{"left":1318.214395441928,"top":244.13728292461826,"right":1566.7137651561309,"bottom":416.9706695133717}]
+  ok   Daily hero and all three paid Home cards have nonoverlapping actual projected targets
+account chip bounds Home free {"account":"free","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":33.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":52726,"outsidePixels":0,"outsideSamples":[]}
+  ok   actual free account-chip drawing stays inside the Aqua capsule with 4px inset
+  ok   signed-in account chip includes Mon–Sun week stamps
+  ok   library is an icon bubble without a subtitle
+  ok   search is an icon bubble without a subtitle
+  ok   free athlete popular card opens Premium feedback without navigating to a paid preview or gameplay
+  ok   free athlete card Premium feedback closes
+  ok   signed-in account chip is the Account entry
+  ok   account-chip → account
+  ok   detailed progress lives in Account
+  ok   account-birthday → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.529138201789465e-9}]
+  ok   age-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.529138201789465e-9}]
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   age-change → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.529138201789465e-9}]
+  ok   day-next → age
+  ok   age-continue → age
+  ok   text fits on age
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on age: []
+  ok   expected Back label and subtitle texts have measured bounds on age
+  ok   Back ink is centered locally and on screen on age: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.529138201789465e-9}]
+  ok   birthday confirmation shows Change and Confirm
+  ok   birthday confirmation has no editing controls
+  ok   birthday confirmation renders full month, day and year
+  ok   Happy Birthday appears if and only if month/day is today
+  ok   back → account
+  ok   canceling an existing athlete birthday edit keeps the signed-in account
+  ok   back → home
+My Music (free): Library opens on Shared with me, the rest crowned
+  ok   library → library
+  ok   text fits on library
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on library: []
+  ok   expected Back label and subtitle texts have measured bounds on library
+  ok   Back ink is centered locally and on screen on library: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   free: Shared with me is open; Songs, Add song and My playlists are crowned
+  ok   free: a crowned tab shows the Premium tip
+  ok   music-shared-0 → playlist
+  ok   text fits on playlist
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist
+  ok   Back ink is centered locally and on screen on playlist: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.511051419191062e-9}]
+  ok   music-shared-0 opens the correct shared playlist preview without starting playback
+  ok   preview exposes the explicit Play control
+  ok   preview renders Sweat Set, not a fallback playlist
+  ok   preview Back names My Music
+  ok   back → library
+  ok   shared preview Back returns to Shared with me
+  ok   music-shared-play-0 → playlist
+  ok   music-shared-play-0 opens the correct shared playlist preview without starting playback
+  ok   preview exposes the explicit Play control
+  ok   preview renders Sweat Set, not a fallback playlist
+  ok   preview Back names My Music
+  ok   play → play
+  ok   free athlete explicitly starts a friend playlist from preview
+  ok   hud-pause → pause
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   results-home → home
+Settings, theme picker, upgrade in VR, friends
+  ok   strip-settings → settings
+  ok   settings-theme → settings-theme
+  ok   text fits on settings-theme
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on settings-theme: []
+  ok   expected Back label and subtitle texts have measured bounds on settings-theme
+  ok   Back ink is centered locally and on screen on settings-theme: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.461427114525577e-9}]
+  ok   back → settings
+  ok   settings-comfort → settings-comfort
+  ok   text fits on settings-comfort
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on settings-comfort: []
+  ok   expected Back label and subtitle texts have measured bounds on settings-comfort
+  ok   Back ink is centered locally and on screen on settings-comfort: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.461427114525577e-9}]
+  ok   comfort-reduced → settings-comfort
+  ok   a toggle redraws only its row
+  ok   back → settings
+  ok   back → home
+  ok   account-chip → account
+  ok   account-subscription → upgrade
+  ok   upgrade-vr → upgrade
+  ok   text fits on upgrade
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on upgrade: []
+  ok   expected Back label and subtitle texts have measured bounds on upgrade
+  ok   Back ink is centered locally and on screen on upgrade: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.468884177797008e-9}]
+  ok   pay-send-link → upgrade
+  ok   mock-paid-on-phone → upgrade-done
+  ok   text fits on upgrade-done
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on upgrade-done: []
+  ok   tier is Premium after payment
+  ok   upgrade-home → home
+  ok   no duplicate Account strip button
+  ok   Home has no detailed progress panel
+  ok   Home has no Daily Free badge
+  ok   Home has no separate week panel
+  ok   Home omits only the For You heading
+  ok   recommended Home card is present and unlocked for Premium
+  ok   popular Home card is present and unlocked for Premium
+  ok   newToYou Home card is present and unlocked for Premium
+Home projected target rectangles [{"left":128.4180292973443,"top":143.2151454548917,"right":689.1141954670389,"bottom":686.7123425743781},{"left":873.6755137284559,"top":244.13728292461826,"right":1045.1047754069984,"bottom":416.9706695133717},{"left":1095.9449600017663,"top":244.13728292461826,"right":1305.9092766372153,"bottom":416.9706695133717},{"left":1318.214395441928,"top":244.13728292461826,"right":1566.7137651561309,"bottom":416.9706695133717}]
+  ok   Daily hero and all three paid Home cards have nonoverlapping actual projected targets
+account chip bounds Home Premium {"account":"premium","plateSize":[320,130],"scale":3,"inset":4,"contentBounds":{"left":33.5,"right":295.5,"top":17.5,"bottom":111.83333333333333},"inkPixels":53628,"outsidePixels":0,"outsideSamples":[]}
+  ok   actual Premium account-chip drawing stays inside the Aqua capsule with 4px inset
+  ok   signed-in account chip includes Mon–Sun week stamps
+  ok   library is an icon bubble without a subtitle
+  ok   search is an icon bubble without a subtitle
+  ok   foryou-recommended → playlist
+  ok   Premium recommended card opens its real Lagoon Drive preview with explicit Play, not gameplay
+  ok   back → home
+  ok   foryou-popular → playlist
+  ok   Premium popular card opens its real Cloud Steps preview with explicit Play, not gameplay
+  ok   back → home
+  ok   foryou-newToYou → playlist
+  ok   Premium newToYou card opens its real Night Lights preview with explicit Play, not gameplay
+  ok   back → home
+  ok   strip-settings → settings
+  ok   settings-theme → settings-theme
+  ok   theme selection navigates through theme-swap
+  ok   theme swap returns to the picker
+  ok   back → settings
+  ok   back → home
+  ok   account-chip → account
+  ok   account-friends → friends
+  ok   text fits on friends
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on friends: []
+  ok   expected Back label and subtitle texts have measured bounds on friends
+  ok   Back ink is centered locally and on screen on friends: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.529138201789465e-9}]
+  ok   friends-add → friends
+  ok   kp-2 → friends
+  ok   friends-you → friends
+  ok   friends-activity → friends
+  ok   friends-code → friends
+  ok   friends-invite → invite
+  ok   text fits on invite
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on invite: []
+  ok   expected Back label and subtitle texts have measured bounds on invite
+  ok   Back ink is centered locally and on screen on invite: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.508106136810966e-9}]
+My Music (Premium)
+  ok   back → friends
+  ok   back → account
+  ok   back → home
+  ok   library → library
+  ok   Premium: Library opens on Songs
+  ok   song counter shown ("212 of 500 songs")
+  ok   music-songs-more → library
+  ok   More pages the song list
+  ok   music-songs-up → library
+  ok   music-learn-3 → music-copyright
+  ok   text fits on music-copyright
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on music-copyright: []
+  ok   expected Back label and subtitle texts have measured bounds on music-copyright
+  ok   Back ink is centered locally and on screen on music-copyright: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.511051419191062e-9}]
+  ok   back → library
+  ok   music-row-1 → library
+  ok   music-song-play → play
+  ok   hud-pause → pause
+  ok   single-song pause has no paging controls
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   results-home → home
+  ok   library → library
+  ok   music-tab-add → library
+  ok   add form: audio file input
+  ok   add form: Add is disabled before anything is chosen
+  ok   add form: Add stays disabled until the rights box is ticked
+  ok   add form: ticking "I have the rights to upload this" enables Add
+  ok   Add closes the form and shows Songs
+  ok   Choose file / Paste link opened the form
+  ok   music-tab-playlists → library
+  ok   music-pl-1 → playlist
+  ok   text fits on playlist
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist
+  ok   Back ink is centered locally and on screen on playlist: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.511051419191062e-9}]
+  ok   music-pl-1 opens the correct playlists playlist preview without starting playback
+  ok   preview exposes the explicit Play control
+  ok   preview renders Lunch Sprint, not a fallback playlist
+  ok   preview Back names My Music
+  ok   actual canvas draws Use Theme On in lagoon: ["#f6f9fc","#2ec9cf","#ffffff"]
+  ok   theme-toggle → playlist
+  ok   Premium Use Theme changes the actual On/Off preference
+  ok   actual canvas draws Use Theme Off in grey: ["#f6f9fc","rgba(11,69,102,0.18)","#ffffff"]
+  ok   theme-toggle → playlist
+  ok   Use Theme returns to its prior preference
+  ok   actual canvas draws Use Theme On in lagoon: ["#f6f9fc","#2ec9cf","#ffffff"]
+  ok   options → options
+  ok   text fits on options
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on options: []
+  ok   expected Back label texts have measured bounds on options
+  ok   Back ink is centered locally and on screen on options: [{"role":"label","local":0,"projected":-3.157083483529277e-10}]
+  ok   Premium difficulty also starts Automatic
+  ok   opt-difficulty → options
+  ok   Premium can select a fixed difficulty level
+  ok   opt-difficulty → options
+  ok   opt-difficulty → options
+  ok   opt-difficulty → options
+  ok   opt-difficulty → options
+  ok   opt-difficulty → options
+  ok   fixed difficulty levels cycle back to Automatic
+  ok   opt-difficulty → options
+  ok   select Fixed1 through Options before the workout
+  ok   opt-done → playlist
+  ok   Options round trip preserves own playlist and My Music return destination
+  ok   back → library
+  ok   own preview Back restores My playlists and its selection
+  ok   music-pl-play → playlist
+  ok   music-pl-play opens the correct playlists playlist preview without starting playback
+  ok   preview exposes the explicit Play control
+  ok   preview renders Lunch Sprint, not a fallback playlist
+  ok   preview Back names My Music
+  ok   play → play
+  ok   actual HUD renders exactly 1 filled level dots on song1: [[255,217,120,255],[222,242,246,255],[222,242,246,255],[222,242,246,255],[222,242,246,255]]
+  ok   a song ending shows the between-songs screen
+  ok   between-next → play
+  ok   actual HUD renders exactly 1 filled level dots on song2: [[255,217,120,255],[222,242,246,255],[222,242,246,255],[222,242,246,255],[222,242,246,255]]
+  ok   hud-pause → pause
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   results-home → home
+  ok   library → library
+  ok   music-tab-playlists → library
+  ok   music-pl-share → music-share
+  ok   text fits on music-share
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on music-share: []
+  ok   expected Back label and subtitle texts have measured bounds on music-share
+  ok   Back ink is centered locally and on screen on music-share: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.583924682170618e-9}]
+  ok   share-friend-0 → music-share
+  ok   share-done → library
+  ok   music-pl-new → music-new
+  ok   text fits on music-new
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on music-new: []
+  ok   expected Back label and subtitle texts have measured bounds on music-new
+  ok   Back ink is centered locally and on screen on music-new: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.583924682170618e-9}]
+  ok   key-r → music-new
+  ok   key-u → music-new
+  ok   key-n → music-new
+  ok   music-new-create → library
+  ok   new playlist created and selected
+  ok   music-tab-shared → library
+  ok   music-shared-play-1 → playlist
+  ok   music-shared-play-1 opens the correct shared playlist preview without starting playback
+  ok   preview exposes the explicit Play control
+  ok   preview renders Friday Rounds, not a fallback playlist
+  ok   preview Back names My Music
+  ok   play → play
+Official / Community discovery (physical native targets)
+  ok   hud-pause → pause
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   results-home → home
+  ok   account-chip → account
+  ok   account-signout → home
+  ok   guest direct playlist is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct playlist with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct options is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct options remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct options with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct options spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct play is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct play remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct play with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct play spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct discovery-preview is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct discovery-preview remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct discovery-preview with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct discovery-preview spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct playlist-reactions is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist-reactions remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct playlist-reactions with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist-reactions spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct playlist-issue is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist-issue remains gated after settling; no Community songs, Play or warning acceptance
+  ok   guest direct playlist-issue with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   guest direct playlist-issue spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct options is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct options remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct options with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct options spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct play is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct play remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct play with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct play spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct discovery-preview is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct discovery-preview remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct discovery-preview with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct discovery-preview spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist-reactions is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist-reactions remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist-reactions with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist-reactions spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist-issue is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist-issue remains gated after settling; no Community songs, Play or warning acceptance
+  ok   free direct playlist-issue with previewRoute/origin spoof is gated before any Community song/options/reaction/gameplay build: {"current":"community","log":["community"],"exposed":[]}
+  ok   free direct playlist-issue spoof remains gated after settling; no Community songs, Play or warning acceptance
+  ok   Premium unaccepted generic playlist is warned before rendering and its continuation is canonical discovery-preview
+  ok   discovery-warning-continue → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.492417353205383e-9}]
+  ok   genuine warning Continue accepts once and opens the requested Community discovery preview
+  ok   direct-route regression restores source account, warning state and navigation before the existing discovery journeys
+  ok   guest Community entry uses native Premium feedback, not browse/create/preview
+  ok   guest cannot accept the Community warning
+  ok   discovery-official → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Official opens its rendered 2026 year header
+  ok   Official calendar has month 1
+  ok   Official calendar has month 2
+  ok   Official calendar has month 3
+  ok   Official calendar has month 4
+  ok   Official calendar has month 5
+  ok   Official calendar has month 6
+  ok   Official calendar has month 7
+  ok   Official calendar has month 8
+  ok   Official calendar has month 9
+  ok   Official calendar has month 10
+  ok   Official calendar has month 11
+  ok   Official calendar has month 12
+  ok   discovery-year-prev → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Previous changes the selected calendar year
+  ok   discovery-year-next → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-month-1 → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.492417353205383e-9}]
+  ok   calendar month opens the matching real playlist, not a fallback
+  ok   discovery preview reuses explicit Play and Use Theme
+  ok   back → official
+  ok   preview Back preserves calendar month/year
+  ok   discovery-month-12 → official
+  ok   discovery-favourite-0 → official
+  ok   Official Favourite updates the shared saved Set
+  ok   discovery-favourite-0 → official
+  ok   Official Favourite toggles back without a duplicate bookmark
+  ok   discovery-official-favourites → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Official favourites contains the seeded saved playlist
+  ok   discovery-official-replay → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.492417353205383e-9}]
+  ok   Replay opens a playlist in the actual replay Set
+  ok   back → official
+  ok   discovery-official-month → official
+  ok   discovery-search → discovery-search
+  ok   text fits on discovery-search
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-search: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-search
+  ok   Back ink is centered locally and on screen on discovery-search: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3289779821643606e-9}]
+  ok   discovery-search-clear → discovery-search
+  ok   discovery-search-submit → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   artist keyboard search returns actual matching catalogue rows
+  ok   search result renders matching song/artist text
+  ok   discovery-search → discovery-search
+  ok   text fits on discovery-search
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-search: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-search
+  ok   Back ink is centered locally and on screen on discovery-search: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3289779821643606e-9}]
+  ok   discovery-search-clear → discovery-search
+  ok   discovery-search-submit → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   song keyboard search returns actual matching catalogue rows
+  ok   search result renders matching song/artist text
+  ok   discovery-reset → official
+  ok   text fits on official
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on official: []
+  ok   expected Back label and subtitle texts have measured bounds on official
+  ok   Back ink is centered locally and on screen on official: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-back → home
+  ok   strip-settings → settings
+  ok   settings-account → account
+  ok   account-signin → signin
+  ok   returning login is the default
+  ok   signin-flat → account
+  ok   returning hosted login skips Handle, Avatar and Birthday
+  ok   back → home
+  ok   free athlete Community entry uses native Premium feedback, not browse/create/preview
+  ok   free athlete cannot accept the Community warning
+  ok   account-chip → account
+  ok   account-subscription → upgrade
+  ok   upgrade-vr → upgrade
+  ok   pay-send-link → upgrade
+  ok   mock-paid-on-phone → upgrade-done
+  ok   upgrade-home → home
+  ok   discovery-community → community-warning
+  ok   text fits on community-warning
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community-warning: []
+  ok   expected Back label and subtitle texts have measured bounds on community-warning
+  ok   Back ink is centered locally and on screen on community-warning: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   first Premium entry clearly warns about unmoderated content
+  ok   discovery-warning-continue → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Continue records first-use warning acceptance
+  ok   discovery-back → home
+  ok   discovery-community → community
+  ok   subsequent Community entry does not repeat the accepted warning
+  ok   discovery-community-new → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community selects new
+  ok   discovery-community-saved → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community selects saved
+  ok   discovery-community-trending → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community selects trending
+  ok   discovery-page-more → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community More pages the real list
+  ok   discovery-page-up → community
+  ok   discovery-genre → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community genre filter selects Pop
+  ok   discovery-intensity → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   Community intensity filter selects Steady
+  ok   discovery-reset → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-creator-0 → community-creator
+  ok   text fits on community-creator
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community-creator: []
+  ok   expected Back label and subtitle texts have measured bounds on community-creator
+  ok   Back ink is centered locally and on screen on community-creator: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.7215386328171007e-9}]
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.577785592933651e-9}]
+  ok   creator page opens that creator’s real playlist
+  ok   back → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.7215386328171007e-9}]
+  ok   preview Back preserves the creator origin
+  ok   discovery-back → community
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.577785592933651e-9}]
+  ok   discovery-save-bookmark → discovery-preview
+  ok   bookmark changes the shared saved Set
+  ok   discovery-save-star → discovery-preview
+  ok   star comparison toggles the same saved Set back, not a second favourite
+  ok   theme-toggle → discovery-preview
+  ok   actual canvas draws Use Theme Off in grey: ["#f6f9fc","rgba(11,69,102,0.18)","#ffffff"]
+  ok   discovery Use Theme changes its real preference
+  ok   theme-toggle → discovery-preview
+  ok   discovery-heart → discovery-preview
+  ok   heart stores one positive reaction for this handle + playlist
+  ok   discovery-heart → discovery-preview
+  ok   second heart click removes that reaction
+  ok   discovery-emojis → playlist-reactions
+  ok   text fits on playlist-reactions
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist-reactions: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist-reactions
+  ok   Back ink is centered locally and on screen on playlist-reactions: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.577785592933651e-9}]
+  ok   six emojis are a real popup over the preserved preview with underlying Play disabled
+  ok   positive popup exposes real choice 0
+  ok   discovery-reaction-0 → playlist-reactions
+  ok   emoji 0 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   positive popup exposes real choice 1
+  ok   discovery-reaction-1 → playlist-reactions
+  ok   emoji 1 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   positive popup exposes real choice 2
+  ok   discovery-reaction-2 → playlist-reactions
+  ok   emoji 2 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   positive popup exposes real choice 3
+  ok   discovery-reaction-3 → playlist-reactions
+  ok   emoji 3 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   positive popup exposes real choice 4
+  ok   discovery-reaction-4 → playlist-reactions
+  ok   emoji 4 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   positive popup exposes real choice 5
+  ok   discovery-reaction-5 → playlist-reactions
+  ok   emoji 5 replaces the same account/playlist reaction and highlights exactly one real choice
+  ok   discovery-reaction-5 → playlist-reactions
+  ok   reselecting the active popup emoji removes it
+  ok   two-handle regression reads numeric counts drawn on the real popup
+  ok   discovery-reaction-0 → playlist-reactions
+  ok   first mock handle adds one rendered heart
+  ok   discovery-reactions-close → discovery-preview
+  ok   second handle sees the first contribution but has no inherited selection
+  ok   discovery-heart → discovery-preview
+  ok   two genuine heart clicks from different mock handles accumulate in the rendered count
+  ok   discovery-emojis → playlist-reactions
+  ok   popup also renders both handles’ accumulated hearts
+  ok   discovery-reaction-1 → playlist-reactions
+  ok   editing second handle replaces only its heart: first heart remains and fire count increases
+  ok   discovery-reactions-close → discovery-preview
+  ok   returning first handle retains its own chosen heart
+  ok   discovery-heart → discovery-preview
+  ok   removing first handle’s heart leaves the second handle’s fire untouched
+  ok   discovery-emojis → playlist-reactions
+  ok   popup aggregate counts retain the other handle’s reaction after first-handle removal
+  ok   discovery-reactions-close → discovery-preview
+  ok   discovery-emojis → playlist-reactions
+  ok   discovery-reaction-1 → playlist-reactions
+  ok   native cleanup restores both aggregate counts and independent empty selections
+  ok   discovery-reactions-close → discovery-preview
+  ok   closing reactions preserves the current preview
+  ok   mock-ranking-alternatives → discovery-alternatives
+  ok   text fits on discovery-alternatives
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-alternatives: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-alternatives
+  ok   Back ink is centered locally and on screen on discovery-alternatives: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.715858257346554e-9}]
+  ok   discovery-ranking-0 → discovery-alternatives
+  ok   ranking choice 0 stores Recent activity and visibly highlights only its real control
+  ok   discovery-ranking-1 → discovery-alternatives
+  ok   ranking choice 1 stores Most hearts this week and visibly highlights only its real control
+  ok   discovery-ranking-2 → discovery-alternatives
+  ok   ranking choice 2 stores Completed workouts and visibly highlights only its real control
+  ok   back → discovery-preview
+  ok   ranking alternatives explicit Back preserves the full current playlist preview origin
+  ok   discovery-issue → playlist-issue
+  ok   text fits on playlist-issue
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist-issue: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist-issue
+  ok   Back ink is centered locally and on screen on playlist-issue: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.715858257346554e-9}]
+  ok   Issue 0 opens a genuine new browser tab
+  ok   Issue 0 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   signed-in form prefills contact from same-origin mock session, not URL
+  ok   ordinary native select shows requested category
+  ok   prefilled-report has no horizontal document overflow
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   prefilled-report-mobile-confirmation has no horizontal document overflow
+  ok   Issue 1 opens a genuine new browser tab
+  ok   Issue 1 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   signed-in form prefills contact from same-origin mock session, not URL
+  ok   ordinary native select shows requested category
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   Issue 2 opens a genuine new browser tab
+  ok   Issue 2 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   signed-in form prefills contact from same-origin mock session, not URL
+  ok   prefilled-copyright has no horizontal document overflow
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   copyright lists every playlist song as a genuine native checkbox
+  ok   copyright rejects zero songs even when rights declaration is checked
+  ok   copyright also requires the rights-holder declaration
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   prefilled-copyright-mobile-confirmation has no horizontal document overflow
+  ok   Issue 3 opens a genuine new browser tab
+  ok   Issue 3 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   signed-in form prefills contact from same-origin mock session, not URL
+  ok   ordinary native select shows requested category
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   back → discovery-preview
+  ok   Issue Back returns to the same preview
+  ok   back → community
+  ok   discovery-community-saved → community
+  ok   text fits on community
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community: []
+  ok   expected Back label and subtitle texts have measured bounds on community
+  ok   Back ink is centered locally and on screen on community: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.3248284125875216e-9}]
+  ok   discovery-save-0 → community
+  ok   Saved tab removes a playlist immediately from the common saved Set
+  ok   discovery-create → community-create
+  ok   text fits on community-create
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community-create: []
+  ok   expected Back label and subtitle texts have measured bounds on community-create
+  ok   Back ink is centered locally and on screen on community-create: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.7215386328171007e-9}]
+  ok   mock publish starts disabled with no name/songs
+  ok   discovery-draft-name → discovery-name
+  ok   text fits on discovery-name
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-name: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-name
+  ok   Back ink is centered locally and on screen on discovery-name: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.743139131984208e-9}]
+  ok   discovery-name-done → community-create
+  ok   discovery-draft-song-0 → community-create
+  ok   text fits on community-create
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on community-create: []
+  ok   expected Back label and subtitle texts have measured bounds on community-create
+  ok   Back ink is centered locally and on screen on community-create: [{"role":"label","local":0,"projected":2.1659047888533678e-9},{"role":"subtitle","local":0,"projected":-3.7215386328171007e-9}]
+  ok   one song is insufficient for mock creation
+  ok   discovery-draft-song-1 → community-create
+  ok   named draft with two ready songs enables immediate mock publishing
+  ok   discovery-publish → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.577785592933651e-9}]
+  ok   Publish now immediately creates the named mock playlist with selected songs, no review queue
+  ok   play → play
+  ok   explicit discovery Play records this playlist in the common Replay Set
+  ok   hud-pause → pause
+  ok   pause-quit → confirm
+  ok   confirm-yes → results
+  ok   results-home → home
+  ok   discovery-community → community
+  ok   discovery-community-new → community
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.577785592933651e-9}]
+  ok   newly published playlist is immediately first in New
+  ok   back → community
+  ok   discovery-back → home
+  ok   account-chip → account
+  ok   account-signout → home
+  ok   discovery-official → official
+  ok   discovery-row-0 → discovery-preview
+  ok   text fits on discovery-preview
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on discovery-preview: []
+  ok   expected Back label and subtitle texts have measured bounds on discovery-preview
+  ok   Back ink is centered locally and on screen on discovery-preview: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-7.492417353205383e-9}]
+  ok   discovery-issue → playlist-issue
+  ok   text fits on playlist-issue
+  ok   corner targets are 120px pills with slab geometry, not bubbles, on playlist-issue: []
+  ok   expected Back label and subtitle texts have measured bounds on playlist-issue
+  ok   Back ink is centered locally and on screen on playlist-issue: [{"role":"label","local":0,"projected":4.642970452550799e-9},{"role":"subtitle","local":0,"projected":-8.715858257346554e-9}]
+  ok   Issue 0 opens a genuine new browser tab
+  ok   Issue 0 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   guest form has editable empty contact fields
+  ok   ordinary native select shows requested category
+  ok   guest-report has no horizontal document overflow
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   guest-report-mobile-confirmation has no horizontal document overflow
+  ok   Issue 2 opens a genuine new browser tab
+  ok   Issue 2 opens its matching separate website route/category
+  ok   report URL contains only current playlist/song/category, no contact data
+  ok   report URL retains exactly the current playlist song IDs
+  ok   real window.open uses _blank + noopener and tab has no opener
+  ok   opening website form preserves the issue popup and current preview parameters
+  ok   guest form has editable empty contact fields
+  ok   guest-copyright has no horizontal document overflow
+  ok   native required fields reject empty submission without confirmation
+  ok   native email validity blocks invalid contact
+  ok   copyright lists every playlist song as a genuine native checkbox
+  ok   copyright rejects zero songs even when rights declaration is checked
+  ok   copyright also requires the rights-holder declaration
+  ok   valid native form submission clearly confirms simulation only
+  ok   mock submission makes no non-GET network request
+  ok   guest-copyright-mobile-confirmation has no horizontal document overflow
+  ok   back → discovery-preview
+  ok   wrong category/form route shows a clear error instead of accepting a report
+  ok   invalid-route has no horizontal document overflow
+  ok   contact-in-URL link is rejected, not silently prefilled
+1246 passed, 0 failed
