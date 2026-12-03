@@ -1,0 +1,167 @@
+// @ts-check
+// Account/setup presentation only. Approved Round5 810b438 / index-CCDNW_zl.
+// The host supplies real entitlements, controller state and completed-selection actions.
+// No auth, persistence, input listeners, navigation or kit/world ownership lives here.
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const GEOMETRY = ['kind', 'x', 'y', 'w', 'h', 'depth', 'corner'];
+
+/** Reconcile content in place; replace geometry through the kit's remove/add contract.
+ * update takes a complete next view, not a state patch. Removed screens cannot resurrect.
+ */
+function presenter(kit, initialView, actions, build) {
+  const parts = [], byKey = new Map();
+  let removed = false;
+  function update(view) {
+    if (removed) return;
+    const definitions = build(kit, view, actions), retained = new Set();
+    for (const definition of definitions) {
+      const spec = { hidden: false, disabled: false, locked: false, accent: false, onSelect: undefined, ...definition };
+      spec.key = spec.name;
+      retained.add(spec.key);
+      let part = byKey.get(spec.key);
+      if (part && GEOMETRY.some((key) => part[key] !== spec[key])) {
+        kit.remove(part); byKey.delete(spec.key); part = null;
+      }
+      if (part) part.set(spec);
+      else { part = kit.add(spec); byKey.set(spec.key, part); }
+    }
+    for (const [key, part] of byKey) if (!retained.has(key)) { kit.remove(part); byKey.delete(key); }
+    parts.splice(0, parts.length, ...definitions.map((spec) => byKey.get(spec.name)));
+  }
+  update(initialView);
+  return { parts, update,
+    reveal(options) { if (!removed) kit.reveal(parts, options); },
+    remove() { if (removed) return; removed = true; for (const part of parts) kit.remove(part); byKey.clear(); parts.length = 0; },
+  };
+}
+
+function note(kit, name, x, y, w, h, text, size = 18) {
+  return { kind: 'panel', name, x, y, w, h, depth: 1.8,
+    draw(g, W, H) { kit.draw.T(g, text, W / 2, H / 2 + size * 0.36, { size, weight: 400, align: 'center', max: W - 40 }); } };
+}
+function heading(kit, title, sub = '', y = 110) {
+  let width = 0;
+  kit.draw.makeCanvas(1, 1, (g) => {
+    g.font = `700 38px ${kit.tokens.typeface}`;
+    const titleWidth = g.measureText(title).width;
+    g.font = `400 21px ${kit.tokens.typeface}`;
+    width = Math.min(1100, Math.max(titleWidth, sub ? g.measureText(sub).width : 0) + 72);
+  });
+  return { kind: 'panel', name: 'account-heading', x: 800, y, w: width, h: sub ? 104 : 70, depth: 1.9,
+    draw(g, W) {
+      kit.draw.T(g, title, W / 2, sub ? 50 : 48, { size: 38, align: 'center', max: W - 40 });
+      if (sub) kit.draw.T(g, sub, W / 2, 84, { size: 21, weight: 400, align: 'center', max: W - 40 });
+    } };
+}
+const back = (action, sub, disabled = false) => ({ kind: 'pill', name: 'back', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', disabled, onSelect: action });
+function errorNote(kit, error, y = 740) {
+  return { ...note(kit, 'account-error', 800, y, 1000, 56, error || ''), hidden: !error };
+}
+function row(kit, entry, x, y, w, action, saving) {
+  return { kind: 'pill', name: 'account-' + entry.id, x, y, w, h: 66, depth: 1.75,
+    locked: Boolean(entry.locked), disabled: Boolean(saving || entry.disabled), onSelect: action,
+    draw(g, W, H) {
+      const right = entry.value ? Math.min(160, W * 0.4) : entry.locked ? 54 : 30;
+      kit.draw.T(g, entry.label, 28, entry.sub ? H / 2 - 2 : H / 2 + 7, { size: 20, max: W - 40 - right });
+      if (entry.sub) kit.draw.T(g, entry.sub, 28, H / 2 + 20, { size: 14, weight: 400, color: kit.tokens.soft, max: W - 40 - right });
+      if (entry.value) kit.draw.T(g, entry.value, W - 30, H / 2 + 7, { size: 18, weight: 400, align: 'right', color: kit.tokens.soft, max: right - 16 });
+    } };
+}
+
+/** view.groups contains only real host destinations; no prototype settings are invented.
+ * actions: select(id), back(). Locked choices use the kit's completed-selection Premium prompt.
+ */
+export function renderSettings(kit, view, actions) {
+  return presenter(kit, view, actions, (k, v, a) => [heading(k, 'Settings', '', 120),
+    ...(v.groups || []).map((group, i) => ({ kind: 'bubble', name: 'settings-' + group.id,
+      x: 520 + i % 3 * 280, y: 330 + Math.floor(i / 3) * 270, w: 220,
+      label: group.label, sub: group.sub, icon: group.icon, locked: Boolean(group.locked),
+      disabled: Boolean(v.saving || group.disabled), onSelect: () => a.select(group.id) })),
+    errorNote(k, v.error), back(a.back, 'Home', v.saving)]);
+}
+
+/** view: signedIn, actual handle/tierLabel/ageLabel/scoreLabel/friendCode, rows, saving/error.
+ * actions: select(id), signIn() (existing Cognito/device entry), back(). No fake progress/card data.
+ */
+export function renderAccount(kit, view, actions) {
+  return presenter(kit, view, actions, (k, v, a) => {
+    if (!v.signedIn) return [heading(k, 'Account', 'You are playing as a guest.', 140),
+      { kind: 'pill', name: 'account-signin', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'account', label: 'Sign in', disabled: Boolean(v.saving), onSelect: a.signIn },
+      { kind: 'panel', name: 'account-guest-note', x: 800, y: 470, w: 640, h: 110, depth: 1.8,
+        draw(g, W) {
+          k.draw.T(g, 'Signing in keeps your athlete score, streak and', W / 2, 46, { size: 19, weight: 400, align: 'center', max: W - 40 });
+          k.draw.T(g, 'progress, and lets you add friends.', W / 2, 74, { size: 19, weight: 400, align: 'center', max: W - 40 });
+        } }, errorNote(k, v.error), back(a.back, 'Home', v.saving)];
+    return [heading(k, 'Account'),
+      { kind: 'panel', name: 'account-card', x: 800, y: 250, w: 760, h: 120, depth: 1.8,
+        draw(g, W) {
+          const scoreWidth = v.scoreLabel ? k.draw.T(g, v.scoreLabel, W - 30, 52, { size: 20, align: 'right', max: 220 }) : 0;
+          k.draw.T(g, v.handle || 'Your account', 30, 52, { size: 28, max: W - 90 - scoreWidth });
+          k.draw.T(g, [v.tierLabel, v.friendCode && `friend code ${v.friendCode}`, v.ageLabel].filter(Boolean).join(' · '), 30, 84, { size: 18, weight: 400, max: W - 60 });
+        } },
+      ...(v.rows || []).map((entry, i) => row(k, entry, 600 + i % 2 * 400, 400 + Math.floor(i / 2) * 90, 360, () => a.select(entry.id), v.saving)),
+      errorNote(k, v.error), back(a.back, 'Home', v.saving)];
+  });
+}
+
+/** Same state and ageAction IDs as the existing real birthday controller.
+ * Month is 1-based, day null is unknown, invalidDate stays visible; only confirm saves.
+ */
+export function renderSetupBirthday(kit, view, actions) {
+  return presenter(kit, view, actions, (k, v, a) => {
+    const month = MONTHS[v.month - 1] || '', parts = [];
+    const button = (name, x, y, w, h, label, id, extra = {}) => ({ kind: 'pill', name, x, y, w, h, label, disabled: Boolean(v.saving), onSelect: () => a.action(id), ...extra });
+    if (v.confirming) {
+      parts.push(note(k, 'age-confirm-card', 800, 350, 760, 100, `${month}${v.day == null ? '' : ` ${v.day}`}, ${v.year}: is your birthday?`, 28),
+        button('age-change', 680, 500, 220, 62, 'Change', 'edit'),
+        button('age-confirm', 920, 500, 220, 62, v.saving ? 'Saving…' : 'Confirm', 'confirm', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
+    } else {
+      parts.push(heading(k, v.editing ? 'Edit birthday' : 'What is your birthday?', '', 120));
+      if (v.editing) parts.push(note(k, 'age-edit-note', 800, 210, 1000, 56, 'Enter your birth year; we keep your age band and supplied month/day, never your birth year.', 16));
+      parts.push(note(k, 'age-month', 800, 300, 260, 90, month, 34),
+        note(k, 'age-year', 800, 420, 160, 90, String(v.year), 34),
+        note(k, 'age-day', 800, 540, 240, 90, v.day == null ? 'Day (optional)' : String(v.day), v.day == null ? 24 : 34),
+        button('age-month-prev', 600, 300, 80, 80, '', 'month-down', { icon: 'back' }),
+        button('age-month-next', 1000, 300, 80, 80, '', 'month', { icon: 'next' }),
+        button('age-year-down-10', 480, 420, 120, 60, '-10 y', 'year-down-10', { size: 18 }),
+        button('age-year-down', 660, 420, 80, 80, '', 'year-down', { icon: 'back' }),
+        button('age-year-up', 940, 420, 80, 80, '', 'year-up', { icon: 'next' }),
+        button('age-year-up-10', 1120, 420, 120, 60, '+10 y', 'year-up-10', { size: 18 }),
+        button('age-day-prev', 600, 540, 80, 80, '', 'day-down', { icon: 'back' }),
+        button('age-day-next', 1000, 540, 80, 80, '', 'day-up', { icon: 'next' }),
+        button('age-continue', 800, 690, 300, 70, 'Continue', 'continue', { accent: true, disabled: Boolean(v.saving || v.invalidDate) }));
+    }
+    parts.push({ ...errorNote(k, v.error, 765), x: 900, w: 800 }, back(a.cancel, v.editing ? 'Account' : 'Keep playing as a guest', v.saving));
+    return parts;
+  });
+}
+
+/** Actual suggestion-only handle flow. Host owns suggestions/availability/errors/saving.
+ * view {names,saving,error}; actions {pick(name),more(),cancel()}.
+ * No prototype keyboard, dictation, discriminator, avatar step or extra registration fields.
+ */
+export function renderSetupHandle(kit, view, actions) {
+  return presenter(kit, view, actions, (k, v, a) => [heading(k, 'Pick a handle', 'Pick a suggestion, or ask for more', 100),
+    ...(v.names || []).slice(0, 3).map((name, i) => ({ kind: 'pill', name: 'handle-' + i, x: 800, y: 320 + i * 100, w: 600, h: 72,
+      disabled: Boolean(v.saving), onSelect: () => a.pick(name),
+      draw(g, W, H) { k.draw.T(g, name, W / 2, H / 2 + 10, { size: 30, align: 'center', max: W - 60 }); } })),
+    { kind: 'pill', name: 'handle-more', x: 800, y: 650, w: 320, h: 66, label: v.saving ? 'Saving…' : 'More', disabled: Boolean(v.saving), onSelect: a.more },
+    errorNote(k, v.error), back(a.cancel, 'Keep playing as a guest', v.saving)]);
+}
+
+/** Required account rights attestation; initial checked value belongs to the real host.
+ * view {checked,saving,error}; actions {toggle(),save(),cancel()}.
+ */
+export function renderSetupRights(kit, view, actions) {
+  return presenter(kit, view, actions, (k, v, a) => [heading(k, 'Music rights', 'One last account step', 160),
+    { kind: 'panel', name: 'rights-checkbox', x: 800, y: 430, w: 1120, h: 190, disabled: Boolean(v.saving), onSelect: a.toggle,
+      draw(g, W) {
+        g.strokeStyle = k.tokens.palette.ink; g.lineWidth = 3; g.strokeRect(30, 59, 40, 40);
+        if (v.checked) { g.beginPath(); g.moveTo(38, 79); g.lineTo(47, 89); g.lineTo(63, 68); g.stroke(); }
+        k.draw.T(g, 'I have the rights to upload the music I add', 94, 87, { size: 28, max: W - 124 });
+        k.draw.T(g, v.error || 'Required. Confirm only if this is true for music you add.', 30, 150, { size: 20, weight: 400, color: k.tokens.soft, max: W - 60 });
+      } },
+    { kind: 'pill', name: 'rights-continue', x: 800, y: 640, w: 320, h: 70, label: v.saving ? 'Saving…' : 'Continue', disabled: !v.checked || Boolean(v.saving), accent: Boolean(v.checked), onSelect: a.save },
+    back(a.cancel, 'Keep playing as a guest', v.saving)]);
+}
