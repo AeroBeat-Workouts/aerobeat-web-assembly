@@ -10,13 +10,15 @@ Status: product direction adopted by Derrick at 11:16 ET December 3, 2026, throu
 |---|---|---|
 | Community discovery | Popular, For You, Newest, Top Rated; full public community/BeatSaver browser | Same content access |
 | Gameplay | Flow, automatic difficulty | Boxing; selectable/locked difficulty |
-| Creation | Basic uploads and playlist creation with reasonable limits | Higher bounded limits, smart workout building and priority generation |
+| Creation | Limited uploads; **5 saved playlists** | **Unlimited saved playlists**; future smart builder/priority generation; YouTube conveniences require counsel review |
 | Social | Basic friends and sharing | Future multiplayer hosting and friend challenges; allow free friends to join where feasible |
-| Ghosts | Future personal-best silhouette | Future friend ghosts and customizable lightweight avatars |
-| Fitness | Session summary and core progress | Future deeper trends, training plans and supported wearable integrations |
-| Visual progression | Future core milestone and seasonal rewards | Future additional original cosmetics and seasonal vault |
+| Ghosts / avatars | Future personal-best silhouette; a few avatar choices | Future friend ghosts and full avatar set |
+| Fitness | Session summary and **7-day calendar stamps** | Workout history, graphs and wearables; proposed webcam workout recording with posture pointers and progress over time |
+| Visual progression | Every signed-in athlete earns achievements | **Activating theme rewards**; future additional original cosmetics/vault |
 
 Boxing moves to Pro **in the same release as the new Home**, not earlier. Mixed Flow/Boxing workouts are a promising future differentiator, not a launch promise. Existing friends remain free; do not impose a new four-friend limit. Accessibility and safety controls remain free as they become available.
+
+Feature policies above reflect Derrick's 15:07 ET decisions. They are not claims that roadmap features have shipped. Account-based cloud sync already exists and is **not** a new Pro benefit. All official modes must support webcam **and** VR (“workout anywhere”). Candidates: hand-tracking/Flux-style, claps, hole-in-the-wall, rails, and Pro 90°/360° modes using 12 clock-position lanes with heuristic transitions. Phones are conditional on MediaPipe performance. “Next” designs may be designed soon after launch; implementation still needs scope approval. Seated and One-handed remain open and are not implemented.
 
 ## The smallest credible offer
 

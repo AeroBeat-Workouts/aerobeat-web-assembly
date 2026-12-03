@@ -1,6 +1,6 @@
 # AeroBeat — Safe Harbor product transition
 
-Status: **direction adopted; execution design awaiting Derrick's approval**. Updated December 3, 2026, 12:22 ET. Planning and inventory only: this Lead has made no product, calendar, entitlement, deployment or data changes.
+Status: **direction and feature policies adopted; detailed execution design/release cut awaiting approval**. Updated December 3, 2026, 15:07 ET from the Coordinator's report of Derrick's decisions. Planning and inventory only: this Lead has made no product, calendar, entitlement, deployment or data changes.
 
 Owner: Safe Harbor Task Lead (this session). Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Integration owner: aerobeat-web-assembly; backend, vendor and docs changes remain in their owning repos. Pitch: .plans/2026-12-03-safe-harbor-pitch.md. Beads: epic aerobeat-web-assembly-gzqd (planning in progress); proposed work gzqd.1–gzqd.6 remains open pending approval/Coordinator assignment.
 
@@ -15,6 +15,24 @@ Derrick adopted the direction at 11:16 ET, relayed by the Coordinator:
 Next: approve the design/release shape below, then assign the scoped Beads through the Coordinator. No implementation starts merely because this plan exists. Proposed release is the first agreed post-0.1.3 cut; version/date remain Release/Coordinator decisions, not an assumed 0.1.4 commitment.
 
 Legal scope: this plan reduces product risk; it does not determine legal eligibility. The companion pitch corrects the earlier chat's categorical legal assurances. Counsel must assess the actual activities and conditions, not just the UI labels.
+
+## Feature decisions — Derrick via Coordinator, 15:07 ET
+
+These policies supersede earlier tentative pitch limits; they do not mark features delivered or authorize an unplanned release.
+
+- Workout history, graphs and wearable integrations are Pro. Free retains the **7-day calendar stamps from the mockups**, not a detailed seven-day history product.
+- Every signed-in athlete earns achievements. **Activating theme rewards is Pro**; earning and activation are separate entitlements.
+- Saved playlists: **5 Free, unlimited Pro**. Unlimited saved playlists does not mean unlimited uploaded songs, storage bytes or generation.
+- Free upload limits are acceptable. Pro upload conveniences involving YouTube require counsel review; no expanded YouTube capability is implicitly approved.
+- Custom avatars: a few Free, full set Pro. Exact free selection and rendering/performance budget remain design work.
+- The “Next” designs are approved **to design soon after launch**, not to implement or ship now. Their precise design inventory stays with the Coordinator/Layouts owner; do not infer additional screens from the label.
+- Account-based cloud sync already exists. **Remove cloud sync as a new Pro benefit**; do not remove or restrict the existing capability.
+- New Pro concept: webcam workout recording with posture pointers and progress over time. This is not the existing numeric debug capture. Whether recording contains camera video, its consent, storage/retention, posture reliability and privacy design remain open before implementation.
+- Every official gameplay mode must work on **both webcam and VR**: “workout anywhere.” Candidates include hand-tracking/Flux-style interaction, claps, hole-in-the-wall and SynthRiders-style rails. These are concepts, not verified competitor claims or committed implementations.
+- Support phones if MediaPipe performance can be made to work. Phone acceptance depends on genuine device performance; no unsupported compatibility promise.
+- New Pro concept: **90° and 360° modes**, with lanes at 12 clock positions and heuristic transitions. Design orientation cues, collision/tracking visibility, webcam feasibility and physical comfort before approval. The both-input policy applies to these modes too; any conflict returns to Derrick rather than silently making VR-only modes.
+- DMCA coverage decision: **A+C**, owned by DMCA Lead8f8f563e. Preserve that exact decision label; the detailed option definitions/implementation contract must come from that Lead/Coordinator, not a guessed expansion here.
+- **Seated and One-handed remain open** and do not exist in the runtime yet. Keep accessibility free as a pricing principle, but do not advertise these as available or treat their design as settled.
 
 ## 1. Replacement Home and library
 
@@ -38,10 +56,12 @@ API owner 6364dc40, My Music 71d8bc10, Score dda2cd23 and Integration 4672642e c
 | Public music discovery/playback | Same public content available free and paid in Flow; remove archive/For You/library content paywalls applicable to the new public catalog | Additional discovery tools |
 | Modes | Flow free; Boxing Pro in the SAME release as Home | Mixed Mode and additional modes |
 | Difficulty | Automatic free; existing fixed difficulty Pro, adaptive rating isolation preserved | Additional challenge modifiers |
-| Uploads/creation | Basic signed-in uploads and playlist creation free with bounded quotas; propose five saved playlists, finalize bytes/song/rate limits from costs | Higher bounded Pro limits and smart builder |
+| Uploads/creation | Basic signed-in uploads free with bounded quotas; **5 saved playlists Free, unlimited Pro**; finalize bytes/song/rate limits from costs | Smart builder; Pro YouTube conveniences require counsel review |
 | Friends/sharing | Keep existing free friends and authorized sharing; no four-friend cap | Hosting/guest multiplayer policy, challenges |
-| Visuals | Keep current approved theme entitlements until achievement design replaces them | Earned original gear/themes, Pro extras/vault |
-| Fitness/ghosts | Keep current stats, capture consent and retention unchanged | Analytics, personal/friend ghosts, avatars, supported wearables/cloud features |
+| Achievements/themes | All signed-in athletes earn achievements; **activation of theme rewards is Pro** | Original gear, Pro extras/vault; detailed reward design pending |
+| Fitness | Free keeps mockups' **7-day calendar stamps**; workout history/graphs/wearables are Pro policy, not newly delivered features | Pro webcam workout recording, posture pointers and progress comparisons; privacy/design review first |
+| Ghosts/avatars | Existing capture consent/retention unchanged; a few avatar choices Free, full set Pro when delivered | Personal/friend ghosts and lightweight avatars; exact free set pending |
+| Cloud sync | Existing account-based sync stays; **not a new Pro upsell** | No new cloud-sync feature promised |
 
 Do not promise unlimited storage, lifetime capture retention, multiplayer or health integrations in the initial $5 pricing copy. Keep safety/accessibility controls free; not all proposed controls are implemented today.
 
@@ -114,4 +134,4 @@ Release cut: leave0.1.3 moving under existing approved cut. New Home + public ca
 
 Completed: repo/owner-plan inspection, Curator final handoff, durable corrected pitch and this impact/execution proposal. No owned workers, jobs, hardware claims or deployments. Canonical assembly is heavily dirty and diverged (ahead10/behind258); preserve all unrelated work. Do not pull/rebase/reset or push that main branch wholesale. Commit only these new plan documents through a safe isolated integration path after Coordinator review.
 
-Beads created: gzqd and .1–.6, with design/implementation/legal/release dependencies. Next: Coordinator reviews this proposal with Derrick and confirms release/design/limits; then assigns work. Await that approval rather than implementing the new Home unilaterally. Planning files are checkpointed on disk; upstream integration remains separate because canonical main is dirty and diverged.
+Beads created: gzqd and .1–.6, with design/implementation/legal/release dependencies. Next: Coordinator reviews this proposal with Derrick and confirms release/design/limits; then assigns work. Await that approval rather than implementing the new Home unilaterally. Initial plan/pitch were published via clean worktree as b6ad9fdc, without touching the dirty/diverged canonical tree. The 15:07 feature-policy revision uses the same clean publication lane; scope remains documentation only.
