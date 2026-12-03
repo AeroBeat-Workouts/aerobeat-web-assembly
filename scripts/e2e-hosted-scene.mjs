@@ -81,13 +81,22 @@ const profileRows = [];
 function installPhaseProfile() {
   const w = window, g = w.__game, rows = w.__phaseRows = [];
   g.addEventListener('aerobeat-hosted-play-end', (event) => rows.push({ phase: 'event.hostedPlayEnd', start: performance.now(), song: w.__run?.index ?? -1, reason: event.detail?.reason }));
+  const foreground = () => {
+    const content = g.graph?.content?.getSnapshot?.(), session = g.graph?.gameplay?.getSnapshot?.()?.session;
+    return { packageId: content?.packageId, variantId: content?.selectedVariant?.variantId, sessionPackageId: session?.packageId, sessionGeneration: g.sessionGeneration, audioSourceId: g.graph?.audio?.getSource?.()?.id, frameTimer: g.frameTimer, state: session?.state };
+  };
   const wrap = (object, key, label) => {
     const original = object?.[key]; if (typeof original !== 'function' || Object.isFrozen(object)) return;
     object[key] = function (...args) {
       const row = { phase: label, start: performance.now(), song: w.__run?.index ?? -1 };
+      if (label === 'game.nextPackageFamily') row.foregroundBefore = foreground();
       rows.push(row);
       const end = () => {
         row.end = performance.now(); row.ms = row.end - row.start;
+        if (label === 'game.nextPackageFamily') {
+          row.foregroundAfter = foreground();
+          row.foregroundUnchanged = ['packageId', 'variantId', 'sessionPackageId', 'sessionGeneration', 'audioSourceId', 'frameTimer'].every((key) => row.foregroundBefore[key] === row.foregroundAfter[key]);
+        }
         if (label === 'game.ensureEquipmentConfigIdentity' && row.song === 1) w.__rec.nextExpected = { packageId: g.graph.content.getSnapshot().packageId, sessionGeneration: g.sessionGeneration };
         if (label === 'game.startSession' && row.song === 0) w.__rec.firstSessionStarted = row.end;
         if (label === 'game.playInHostedVr' && row.song === 1 && g.hostedVr && !g.xrLoadingLabel && ['countdown', 'playing'].includes(g.graph.gameplay.getSnapshot().session?.state)) w.__rec.nextActivationReady = row.end;
@@ -96,6 +105,8 @@ function installPhaseProfile() {
       catch (e) { end(); row.error = String(e); throw e; }
     };
   };
+  wrap(g, Symbol.for('aerobeat.web-assembly.internal-next-package-family'), 'game.nextPackageFamily');
+  wrap(g, 'finishAdaptiveSong', 'game.finishAdaptiveSong');
   const render = g.renderGameplay, display = g.runDisplayFrame;
   let inDisplay = false;
   g.runDisplayFrame = function (...args) { inDisplay = true; try { return display.apply(this, args); } finally { inDisplay = false; } };
@@ -223,7 +234,11 @@ async function journeyAdvance() {
   const j = 'advance';
   const { page, context, ok, shot, sleep } = await open(j, '', true);
   try {
-    must(`${j} 1 open the handoff page (two short maps: ${maps})`, ok);
+    must(`${j} 1 open the handoff page (maps: ${maps})`, ok);
+    if (flag('expected-maps')) {
+      const actual = await page.evaluate(() => window.__withTestMaps(window.AEROBEAT_PROTOTYPE.playlistOfTheDay).maps.slice(0, 2).map((m) => String(m.id).toLowerCase()).join(','));
+      must(`${j} 1a actual playlist matches requested map pair before long playback`, actual === String(flag('expected-maps')).toLowerCase(), JSON.stringify({ expected: flag('expected-maps'), actual }));
+    }
     const grips = (l, r) => page.evaluate(([a, b]) => { const d = /** @type {any} */ (window).__xrDevice; d.controllers.left.position.set(...a); d.controllers.right.position.set(...b); d.controllers.left.quaternion.set(0, 0, 0, 1); d.controllers.right.quaternion.set(0, 0, 0, 1); }, [l, r]);
     await page.waitForFunction(() => /** @type {any} */ (window).__menu.xr.available, null, { timeout: 15000 }).catch(() => {});
     await page.locator('button.aerobeat-vr-button').click();
@@ -267,6 +282,10 @@ async function journeyAdvance() {
         const intervals = (r.xrFrames ?? []).filter((f) => f.t >= start && f.t - f.dt <= end);
         return r.livePreparation = { start, end, firstValidNextFrame: r.firstValidNextFrame, endToFirstValidMs: end - endT, count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)), top: intervals.map((f) => f.dt).sort((a, b) => b - a).slice(0, 10) };
       }, end1?.t ?? 0);
+      if (flag('expect-family-warm')) {
+        const warm = await page.evaluate(() => window.__phaseRows.filter((r) => r.phase === 'game.nextPackageFamily'));
+        step(`${j} 7c validated next family finishes during current song without foreground mutation`, warm.some((r) => r.song === 0 && !r.error && r.end <= end1.t && r.foregroundUnchanged && ['countdown', 'playing'].includes(r.foregroundBefore?.state) && ['countdown', 'playing'].includes(r.foregroundAfter?.state)), JSON.stringify(warm));
+      }
       console.log(`PROFILE actual full live-preparation/native-first-frame: ${JSON.stringify(live)}`);
       step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
     }
