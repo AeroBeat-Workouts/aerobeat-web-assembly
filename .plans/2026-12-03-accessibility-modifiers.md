@@ -1,46 +1,49 @@
 # AeroBeat accessibility and modifiers
 
 **Date:** 2026-12-03
-**Status:** In progress — planning and source ownership
+**Status:** Source pushed and real signed build passed; browser journeys next
 **Owner:** accessibility Lead session-06f3d9d1-7928-4bf7-9598-040351850733
 **Coordinator:** session-43415b9f-d800-4133-977e-393b093a76a8 (pico)
-**Current decision:** Deliver real Seated and One-handed for Free, plus speed, no-fail and mirror for Pro. Preserve existing authorization, calibration and score boundaries.
-**Next acceptance check:** Focused runtime/content tests on an isolated stack, then real built webcam and IWER journeys in Flow and Boxing.
-**Dependencies:** VR Lead confirms current runtime baseline; integration Lead owns Options and tier wiring; Spark Center assigns CPU browser window.
+**Current decision:** Deliver real Seated and chosen-hand play for Free, speed and chart mirror for Pro. Preserve calibration, tracking safety and local score boundaries.
+**Next check:** Restore sparse build assets, build isolated assembly with changed packages, then exercise real webcam/IWER journeys.
 
-## Goal
-Make the advertised accessibility choices change actual gameplay on webcam and VR, rather than enabling decorative toggles.
+## Goal and approach
+Make the advertised accessibility choices change actual gameplay on webcam and VR in both Flow and Boxing. Use derived runtime charts; authored packages and their import allowlists remain unchanged. Seated removes avoidance/knee demands and constrains reach. Chosen-hand maps onto the actual selected hand, merges simultaneous demands, removes two-hand demands and thins dense sequences. Never synthesize missing limb evidence.
 
-## Approach
-Apply accessibility to a derived runtime chart, not saved source packages. Seated removes knee and squat demands and constrains targets to seated reach. One-handed selects left or right, remaps targets, resolves simultaneous demands deterministically and thins over-dense sequences. Both compose and work in Flow and Boxing. Do not manufacture tracking/calibration evidence for missing limbs. Check that existing both-wrist requirements do not prevent genuine chosen-hand play.
+Chart mirror applies before selected-hand mapping. Speed changes real audio playback and its authoritative clock together; do not scale chart time twice. Choices lock during a run, including pause. Modified identities remain unranked/local-only. Existing menu entitlement authority owns Free/Pro gating, not a new preference or entitlement store. No developer UI or replacement proof framework.
 
-Mirror reflects chart positions, hand assignment and directions consistently. Speed changes authoritative audio playback and song-clock progression together, not only falling-note motion. No-fail must preserve safety pauses and honest hit/miss reporting; inspect existing failure semantics before deciding whether it already holds. Modified sessions retain distinct identities and existing unranked/local-only behavior. Pro controls use existing tier authority, never a new entitlement store.
+**Approved scope change,15:50 ET:** Coordinator explicitly agreed to omit Pro no-fail and its copy because every existing run already continues after misses. Preserve existing behavior, hit/miss truth and safety pauses; do not invent fail-out. Native message793c1c80 question; Coordinator answer in this session. Remove the no-fail acceptance row with this reason.
 
-Keep the existing world, input and renderer. No new developer UI, proof framework or speculative gates. UI changes remain with integration. Exact speed choices and existing menu design are reconciled with that owner before wiring.
+## References and ownership
+- Existing `.plans/2026-11-30-aerobeat-verification-standard.md` and `.plans/2026-12-01-release-process.md`: actual built/deployed journeys and screenshot comparisons at5%; Release Lead owns publication.
+- Integration Lead4672642e owns menu wiring and `src/integration/round5-*`; parent changes only isolated runtime/public API. Immutable assembly base a232899ed520419582ee8c0809f5ce3fa363a48c. Preserve foreign dirty canonical/main and integration trees.
+- Gameplay base49c1c24 preserves the VR Lead's optional geometry helper. Do not silently ship private Boxing comparison defaults. Assembly reconciliation stays with integration.
+- CPU browser hardware only after explicit Spark Center recipe window and native claim.16:00 slot declined because build was not ready; earliest readiness estimate17:00 ET, not a reservation. Software Quest evidence is not physical Quest comfort/performance evidence.
 
-## References
-- REF-01: `.plans/2026-11-30-aerobeat-verification-standard.md`: real deployed journeys, screenshots and candidate golden comparisons (5%).
-- REF-02: `.plans/2026-12-01-release-process.md`: isolated source delivery; Release Lead owns publishing and frozen release QA.
-- REF-03: Coordinator birth assignment and native goal: both input paths, both modes, Free accessibility and Pro modifiers.
-- REF-04: Existing source owner READMEs in web-content, web-gameplay and web-audio.
-
-## Acceptance tracking
-Live tracker owner: session-06f3d9d1-7928-4bf7-9598-040351850733.
-Scope snapshot: eight required functional rows: seated-webcam, seated-vr, one-hand-webcam, one-hand-vr, speed, no-fail, mirror, tier-integration. Each accessibility row covers Flow and Boxing; one-hand rows cover both selectable hands and combination with Seated. Initial build `planning`; required level installed for public review journeys. Local-built results are reported separately, never counted as deployed acceptance. Real screenshots anchor affected visible states; compare candidate/accepted references at 5% and retain status honestly. Options fidelity remains governed by integration's existing declaration, not a new design.
+## Live acceptance
+Tracker owner: session-06f3d9d1-7928-4bf7-9598-040351850733. Keys: seated-webcam, seated-vr, one-hand-webcam, one-hand-vr, speed, mirror, tier-integration. Each accessibility row covers both modes; chosen-hand rows cover both hands and seated combination. Installed/public-review evidence is required. Source-only tests are not passes. Real screenshots anchor visible states; Options fidelity remains integration's existing design truth.
 
 ## Tasks
-1. **Plan and checkpoint** — Beads `aerobeat-web-assembly-2i8p`, `aerobeat-web-assembly-4go3`. Read source contracts and source ownership, claim work, checkpoint this plan before consequential edits. In progress.
-2. **Accessibility chart and input rules** — 2i8p. Use isolated content/gameplay/assembly worktrees based on agreed source. Parent owns composition and one-hand input admission; delegate bounded pure chart transforms once baseline is confirmed. Add focused regressions for target reach, hand mapping, simultaneous/dense sequences, identity and unchanged default behavior. Pending.
-3. **Pro modifiers** — 4go3. Delegate independent authoritative audio speed slice after source inspection; parent integrates mirror/no-fail and existing tier contract. Validate clock/pause/resume/seek and unchanged safety behavior. Pending.
-4. **Real-build QA** — existing project runner, fake webcam/recorded input and IWER on an assigned Spark CPU window; execute actual Options-to-start-to-hit/score journeys and restart/run locking. Repeat published review journeys after integration/deployment. Screenshots and golden candidate diffs; do not substitute synthetic module tests for browser acceptance. Pending.
-5. **Documentation and handoff** — document actual user semantics/limitations and consumer contract; hand off source commits and test invocation to menu integration, update plan and Beads, commit/push intentional files and verify upstream. Close delivery Beads only under release tracking policy when live. Physical comfort/human Quest acceptance remains explicitly separate. Pending.
+1. **Plan/source ownership — complete.** Beads2i8p and4go3 claimed. Plan checkpoint9726aa85 pushed accessibility-modifiers-plan. Relevant memory search healthy local-vector. Owning source READMEs reviewed.
+2. **Accessibility source — in progress.** Three ordinary workers: content runtime transforms, real one-arm input and authoritative audio rate. Parent owns gameplay admission, public assembly setter and XR calibration/frame routing. No foreign files changed.
+3. **Pro integration — in progress.** Speed choices.75/1/1.25; mirror is chart-only, not camera reflection. No-fail removed by Coordinator decision. Existing menu owner wires entitlement and controls after API handoff.
+4. **Real-build QA — pending.** Build actual affected stack first. Use project-owned fake webcam and IWER runners on authorized machine, exercising choice→start→calibration→hit/score, selected-hand loss, reset/restart, run locks and rate-clock continuity. Repeat public review after integration/deployment, with screenshots and5% candidate/accepted comparisons. No synthetic module test substitutes.
+5. **Docs/handoff — pending.** Document public consumer API and actual limitations. Commit/push explicit completed files, give exact commits/checks to integration and Coordinator. Keep delivery Beads open until release policy permits closure. Physical comfort remains separate.
 
-## Goal and visibility
-Native goal: goal-1ce95ceb-86a6-4e5a-9775-d99e21f37210, active. Maximum rounds: maximum safe integer. Milestones mirror tasks above. Completion requires source and real-build checks, public review proof, documentation, integration handoff and committed/pushed changes. Dependency waiting is not terminal blocking.
+## Source results and resume point
+- Audio ec0940def9a5bcafbb73a7632fed8911dbc4b144 pushed accessibility-audio-speed. Actual source plus41 tests passed. Position-preserving real node rate and clock, pause/resume/seek/tail/lease covered. Source-only.
+- Input396fccd4f69a7caff252b80ff34367c6bbe65a31 pushed accessibility-one-arm-input. Default two-arm behavior retained; chosen arm plus nose/both shoulders measured, true inactive absence accepted. Hold2s and safety/freshness preserved. Full source suite passed. Existing semantic squat/weave helper needs both wrists; chosen-hand charts remove those demands.
+- Content2d9daf9 plus5bc0e76 pushed accessibility-runtime-charts. Seated/reach, chosen-hand merge/recovery, mirror and identity-only speed; source tests pass. Follow-up worker removing no_fail after Coordinator decision. Mirror first, chosen hand last. Recovery>=400 song-ms, not wall-ms under speed-up.
+- Parent gameplay `.accessibility-gameplay`: selected role boundary and genuine one-wrist hit regressions both hands; full npm test passed bash-154. Initial error-text regression diagnosed in companion debug plan and fixed preserving default negative tests. No-fail ID subsequently removed; final focused rerun still needed before commit.
+- Parent assembly `.accessibility-runtime`: workout-modifiers module/getter/setter, next-run composition, rate/input routing, inactive-pose filter, genuine one-controller calibration/evidence and seated shoulder capture.27 XR source tests passed bash-192, including both single-controller scoring modes. Existing npm check then failed loading Vite config because sparse checkout omitted eight asset JSON imports, not product assertion failure. Restore tracked build assets before next build. Changes uncommitted; node_modules links use isolated changed packages, others read-only integration dependencies.
+- Contracts runtime identity predicate still rejects new IDs, but no assembly consumer found. Do not broaden authored package schema speculatively; inspect actual build/runtime usage before changing contracts.
 
-## Notes
-- 2026-12-03: canonical assembly main is dirty and diverged (ahead 11, behind 260). Preserve it. Plan uses isolated sparse worktree `.accessibility-delivery` at origin/main ced28ea8. Initial full checkout timed out and rolled itself back; lightweight checkout succeeded. No foreign files changed.
-- Relevant memory search healthy local-vector; no current accessibility decision found. Existing 2i8p reassigned from VR Lead under Coordinator assignment; source ownership confirmation requested before edits.
+##16:08 ET source/build checkpoint
+- Final content ref is caa47a2cbfb6d50ca60f7d2d6fa9b4e58a92c4e1; no_fail is rejected. Parent gameplay c38c1aa8b3bcf6f60398dc7ed7252d042b02bb72 pushed accessibility-one-hand-gameplay. Parent assembly d1abb8b1dbe0eaa10f0ee8713a5d4e8bcee75ff0 pushed accessibility-runtime-assembly. All source slices clean at this checkpoint;29 focused assembly tests and three non-browser source checks passed bash-208.
+- Build diagnostics: omitted sparse assets restored. Original friend build correctly refused canonical-sibling realpath drift; generic build correctly refused release pin drift. Neither guard was changed. Created separate clean assembly worktree `.accessibility-stack/aerobeat-web-assembly` at d1abb8b1 with sibling links to exact modified package worktrees and existing clean dependencies. `git checkout --detach HEAD` populated the sparse no-checkout tree after the initial npm ENOENT. `npm run build:friend-game` passed bash-218:1371 modules,59 signed files. Build stamp FRIEND-GAME-CPU-0.1.3-23d56ae2a4a2f781a7d0f3a0. This is actual built output, not a browser pass.
+- Managed own server bash-221 serves frozen stack dist-friend-game on127.0.0.1:4293. Curl entry/script returned200 and expected signed-server headers. No browser launched/no hardware claim. Keep server for next runner; collect/kill on cleanup.
+- Audio worker39de202b now adapts existing project runner into `.accessibility-runtime/scripts/e2e-accessibility-modifiers.mjs`, scripts-only; parent retains source/build ownership. Runner requires remote assigned browser, not local launch. No new test framework or fabricated acceptance.
+- Integration Lead received exact five refs/API contract, Free/Pro split, no-fail removal, locking/reset semantics and instruction not to enable before real proof (message84b4e622). Coordinator received signed-build milestone64da6396.
+- Current acceptance tracker revision20381, build above,0/7 installed. All rows pending. Plan scope explicitly records Coordinator-approved no-fail removal; no schema/import allowlists broadened.
 
-## Results
-No product implementation or acceptance claim yet.
+Native goal goal-1ce95ceb-86a6-4e5a-9775-d99e21f37210 revision2 remains active. Hourly timer armed. Next exact step: collect runner, validate invocation/fixtures without browser, then request specific Spark CPU recipe window once ready and execute actual frozen-bundle webcam/IWER journeys. Do not claim/start before explicit release and native claim. Public review and physical comfort remain unproven.
