@@ -1,0 +1,1884 @@
+{
+  "schema": "menu-kit-boundary/v1",
+  "generated_at": "2026-12-03T01:52:13.385Z",
+  "evidence_level": "local-built",
+  "scope": "Source-module candidate on real review createMenu/runtime; NOT installed Integration screen acceptance",
+  "source_root": "/home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba",
+  "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+  "reference": {
+    "commit": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+    "blob": "fa016e5964c3b2751db6d864144b80d37be7b0ae"
+  },
+  "viewport": {
+    "width": 1600,
+    "height": 1000,
+    "deviceScaleFactor": 1
+  },
+  "checks": [
+    {
+      "label": "neutral: nonblank real capture",
+      "pass": true,
+      "actual": {
+        "distinctColors": 236,
+        "litSamples": 40000,
+        "width": 1600,
+        "height": 1000
+      }
+    },
+    {
+      "label": "neutral: no content overflow",
+      "pass": true,
+      "actual": []
+    },
+    {
+      "label": "neutral: seven content-bearing parts visibly rendered in PNG",
+      "pass": true,
+      "actual": [
+        {
+          "name": "panel",
+          "pass": true,
+          "bounds": {
+            "left": 250.00002368455307,
+            "right": 550.000010775621,
+            "top": 230.000093750103,
+            "bottom": 370.0000953801821
+          },
+          "samples": 3600,
+          "matFraction": 1,
+          "inkFraction": 0,
+          "changedFraction": 1,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "pill",
+          "pass": true,
+          "bounds": {
+            "left": 1049.9999892262745,
+            "right": 1349.999976311277,
+            "top": 260.00009535224586,
+            "bottom": 340.00009377624286
+          },
+          "samples": 3600,
+          "matFraction": 0.9127777777777778,
+          "inkFraction": 0.04638888888888889,
+          "changedFraction": 0.9886111111111111,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "bubble",
+          "pass": true,
+          "bounds": {
+            "left": 322.6000393890649,
+            "right": 477.4000309295804,
+            "top": 522.6001363443334,
+            "bottom": 677.4001317182656
+          },
+          "samples": 2693,
+          "matFraction": 0.9238767174155217,
+          "inkFraction": 0.03676197549201634,
+          "changedFraction": 0.9962866691422205,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "ring",
+          "pass": true,
+          "bounds": {
+            "left": 1115.9999698603115,
+            "right": 1283.9999598339082,
+            "top": 516.0001368101514,
+            "bottom": 684.0001312653123
+          },
+          "samples": 2693,
+          "matFraction": 0.935388043074638,
+          "inkFraction": 0.031191979205347196,
+          "changedFraction": 0.9985146676568882,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "plate",
+          "pass": true,
+          "bounds": {
+            "left": 680.0000057014648,
+            "right": 919.9999942985352,
+            "top": 415.0000907240402,
+            "bottom": 525.0000873399339
+          },
+          "samples": 3600,
+          "matFraction": 1,
+          "inkFraction": 0,
+          "changedFraction": 1,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "back",
+          "pass": true,
+          "bounds": {
+            "left": 20.000013241413228,
+            "right": 339.99999824952323,
+            "top": 820.0001209826929,
+            "bottom": 940.0001152626398
+          },
+          "samples": 3600,
+          "matFraction": 0.9141666666666667,
+          "inkFraction": 0.051666666666666666,
+          "changedFraction": 0.9988888888888889,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "play",
+          "pass": true,
+          "bounds": {
+            "left": 1260.000001750477,
+            "right": 1579.9999867585868,
+            "top": 820.0001209826929,
+            "bottom": 940.0001152626398
+          },
+          "samples": 3600,
+          "matFraction": 0.9011111111111111,
+          "inkFraction": 0.05722222222222222,
+          "changedFraction": 0.9994444444444445,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        }
+      ]
+    },
+    {
+      "label": "neutral: inset32 on actual native registration",
+      "pass": true,
+      "actual": 32
+    },
+    {
+      "label": "neutral: set(onSelect) uses current callback once",
+      "pass": true,
+      "actual": [
+        "current"
+      ]
+    },
+    {
+      "label": "neutral: native mouse-wrist hold selects once",
+      "pass": true,
+      "actual": [
+        "current",
+        "current"
+      ]
+    },
+    {
+      "label": "neutral: disabled does not select",
+      "pass": true
+    },
+    {
+      "label": "neutral: hidden does not select",
+      "pass": true
+    },
+    {
+      "label": "neutral: locked native selection opens real Premium tip, not callback",
+      "pass": true,
+      "actual": {
+        "calls": [
+          "current",
+          "current"
+        ],
+        "parts": [
+          {
+            "id": "premium-dim#0:8",
+            "alive": true,
+            "shown": 1
+          },
+          {
+            "id": "premium-tip#0:9",
+            "alive": true,
+            "shown": 1
+          },
+          {
+            "id": "premium-close#0:10",
+            "alive": true,
+            "shown": 1
+          },
+          {
+            "id": "premium-upgrade#0:11",
+            "alive": true,
+            "shown": 1
+          }
+        ]
+      }
+    },
+    {
+      "label": "neutral: removing does not select; actual removeTarget runs",
+      "pass": true,
+      "actual": {
+        "calls": 2,
+        "alive": false,
+        "registered": false,
+        "callsToRemove": [
+          {
+            "id": "premium-close#0:10",
+            "result": true
+          },
+          {
+            "id": "premium-upgrade#0:11",
+            "result": true
+          },
+          {
+            "id": "pill#0:1",
+            "result": true
+          }
+        ]
+      }
+    },
+    {
+      "label": "neutral: fresh IDs; disposal restores targets/listeners/timers",
+      "pass": true,
+      "actual": {
+        "unique": true,
+        "pendingBefore": 1,
+        "after": {
+          "targets": 13,
+          "updates": 4,
+          "destroyListeners": 0,
+          "pending": 0,
+          "items": 0
+        },
+        "baseline": {
+          "targets": 13,
+          "updates": 4,
+          "destroyListeners": 0
+        }
+      }
+    },
+    {
+      "label": "neutral: repeat mount still selects natively",
+      "pass": true
+    },
+    {
+      "label": "neutral: actual menu.destroy disposes kit and unsubscribes",
+      "pass": true,
+      "actual": {
+        "destroyed": true,
+        "items": 0,
+        "pending": 0,
+        "listeners": 0
+      }
+    },
+    {
+      "label": "neutral: no console/module errors",
+      "pass": true,
+      "actual": []
+    }
+  ],
+  "states": [
+    {
+      "state": "neutral-kit-primitives",
+      "tier": "freeform",
+      "screenshot": "/home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba/results/neutral.png",
+      "background_screenshot": "/home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba/results/neutral-without-parts.png",
+      "facts": {
+        "tokens": {
+          "palette": {
+            "ink": "#1F2937",
+            "cloud": "#FFFFFF",
+            "sun": "#DBEAFE",
+            "sea": "#D1D5DB",
+            "sky": "#F3F4F6",
+            "lagoon": "#6B7280"
+          },
+          "typeface": "system-ui, sans-serif",
+          "soft": "#4B5563",
+          "hairline": "rgba(31,41,55,0.55)",
+          "lockedOverlay": "rgba(0,0,0,0.28)"
+        },
+        "fonts": [
+          {
+            "family": "Aqua Sans",
+            "status": "loaded"
+          },
+          {
+            "family": "Aqua Sans",
+            "status": "loaded"
+          }
+        ],
+        "fontCheck": true,
+        "parts": [
+          {
+            "name": "panel",
+            "id": "panel#0:0",
+            "kind": "panel",
+            "plateSize": [
+              300,
+              140
+            ],
+            "canvasSize": [
+              300,
+              140
+            ],
+            "position": [
+              -0.5095583200454712,
+              1.8165106773376465,
+              -1.7551454305648804
+            ],
+            "contentRegion": {
+              "name": "panel",
+              "quad": [
+                [
+                  250.0000237063662,
+                  230.000093750103
+                ],
+                [
+                  550.000010775621,
+                  230.000093750103
+                ],
+                [
+                  250.00002368455307,
+                  370.0000953801821
+                ],
+                [
+                  550.0000107657061,
+                  370.0000953801821
+                ]
+              ],
+              "decorative": false,
+              "round": false,
+              "label": false,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  300,
+                  140,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "pill",
+            "id": "pill#0:1",
+            "kind": "pill",
+            "plateSize": [
+              300,
+              80
+            ],
+            "canvasSize": [
+              300,
+              80
+            ],
+            "position": [
+              0.5095583200454712,
+              1.8165106773376465,
+              -1.7551454305648804
+            ],
+            "contentRegion": {
+              "name": "pill",
+              "quad": [
+                [
+                  1049.9999892262745,
+                  260.00009535224586
+                ],
+                [
+                  1349.9999762978039,
+                  260.00009535224586
+                ],
+                [
+                  1049.9999892323985,
+                  340.00009377624286
+                ],
+                [
+                  1349.999976311277,
+                  340.00009377624286
+                ]
+              ],
+              "decorative": false,
+              "round": false,
+              "label": true,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  300,
+                  80,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "bubble",
+            "id": "bubble#0:2",
+            "kind": "bubble",
+            "plateSize": [
+              154.8,
+              154.8
+            ],
+            "canvasSize": [
+              180,
+              180
+            ],
+            "position": [
+              -0.5095583200454712,
+              1.4344329833984375,
+              -1.7468016147613525
+            ],
+            "contentRegion": {
+              "name": "bubble",
+              "quad": [
+                [
+                  322.600039389505,
+                  522.6001363443334
+                ],
+                [
+                  477.4000309295804,
+                  522.6001363443334
+                ],
+                [
+                  322.6000393890649,
+                  677.4001317182656
+                ],
+                [
+                  477.40003092928305,
+                  677.4001317182656
+                ]
+              ],
+              "decorative": false,
+              "round": true,
+              "label": true,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  154.8,
+                  154.8,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "ring",
+            "id": "ring#0:3",
+            "kind": "ring",
+            "plateSize": [
+              168,
+              168
+            ],
+            "canvasSize": [
+              240,
+              240
+            ],
+            "position": [
+              0.5095583200454712,
+              1.4344329833984375,
+              -1.7468016147613525
+            ],
+            "contentRegion": {
+              "name": "ring",
+              "quad": [
+                [
+                  1115.9999698603115,
+                  516.0001368101514
+                ],
+                [
+                  1283.9999597593703,
+                  516.0001368101514
+                ],
+                [
+                  1115.9999699089767,
+                  684.0001312653123
+                ],
+                [
+                  1283.9999598339082,
+                  684.0001312653123
+                ]
+              ],
+              "decorative": false,
+              "round": true,
+              "label": true,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  168,
+                  168,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "plate",
+            "id": "plate#0:4",
+            "kind": "plate",
+            "plateSize": [
+              240,
+              110
+            ],
+            "canvasSize": [
+              240,
+              110
+            ],
+            "position": [
+              0,
+              1.600000023841858,
+              -1.7504172325134277
+            ],
+            "contentRegion": {
+              "name": "plate",
+              "quad": [
+                [
+                  680.0000057108914,
+                  415.0000907240402
+                ],
+                [
+                  919.9999942891086,
+                  415.0000907240402
+                ],
+                [
+                  680.0000057014648,
+                  525.0000873399339
+                ],
+                [
+                  919.9999942985352,
+                  525.0000873399339
+                ]
+              ],
+              "decorative": false,
+              "round": false,
+              "label": false,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  240,
+                  110,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "empty",
+            "id": "empty#0:5",
+            "kind": "bubble",
+            "plateSize": [
+              86,
+              86
+            ],
+            "canvasSize": [
+              100,
+              100
+            ],
+            "position": [
+              0,
+              1.281601905822754,
+              -1.7434639930725098
+            ],
+            "contentRegion": {
+              "name": "empty",
+              "quad": [
+                [
+                  757.0000004534687,
+                  677.0001565963069
+                ],
+                [
+                  842.9999995465313,
+                  677.0001565963069
+                ],
+                [
+                  757.0000004527499,
+                  763.0001552242137
+                ],
+                [
+                  842.9999995472501,
+                  763.0001552242137
+                ]
+              ],
+              "decorative": true,
+              "round": true,
+              "label": false,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  86,
+                  86,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "back",
+            "id": "back#0:6",
+            "kind": "pill",
+            "plateSize": [
+              320,
+              120
+            ],
+            "canvasSize": [
+              320,
+              120
+            ],
+            "position": [
+              -0.7898154258728027,
+              1.0778272151947021,
+              -1.739013910293579
+            ],
+            "contentRegion": {
+              "name": "back",
+              "quad": [
+                [
+                  20.000013306325393,
+                  820.0001209826929
+                ],
+                [
+                  339.99999824952323,
+                  820.0001209826929
+                ],
+                [
+                  20.000013241413228,
+                  940.0001152626398
+                ],
+                [
+                  339.9999982112416,
+                  940.0001152626398
+                ]
+              ],
+              "decorative": false,
+              "round": false,
+              "label": true,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  320,
+                  120,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          },
+          {
+            "name": "play",
+            "id": "play#0:7",
+            "kind": "pill",
+            "plateSize": [
+              320,
+              120
+            ],
+            "canvasSize": [
+              320,
+              120
+            ],
+            "position": [
+              0.7898154258728027,
+              1.0778272151947021,
+              -1.739013910293579
+            ],
+            "contentRegion": {
+              "name": "play",
+              "quad": [
+                [
+                  1260.000001750477,
+                  820.0001209826929
+                ],
+                [
+                  1579.9999866936746,
+                  820.0001209826929
+                ],
+                [
+                  1260.0000017887585,
+                  940.0001152626398
+                ],
+                [
+                  1579.9999867585868,
+                  940.0001152626398
+                ]
+              ],
+              "decorative": false,
+              "round": false,
+              "label": true,
+              "cloud": "#FFFFFF",
+              "ink": "#1F2937"
+            },
+            "contentSample": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "geometry": [
+              {
+                "name": "kit-neutral-content",
+                "scale": [
+                  320,
+                  120,
+                  1
+                ],
+                "shaders": [
+                  {
+                    "name": "ShaderMaterial-menu-kit-neutral-content-forward-proc",
+                    "ready": true,
+                    "failed": false,
+                    "programLog": ""
+                  }
+                ],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "kit-neutral-progress",
+                "scale": [
+                  0.001,
+                  3,
+                  1
+                ],
+                "shaders": [],
+                "bounds": [
+                  {
+                    "center": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "halfExtents": [
+                      0.5,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ],
+            "enabled": true,
+            "shown": 1,
+            "alive": true
+          }
+        ],
+        "textBounds": [
+          {
+            "part": "back",
+            "id": "back#0:6",
+            "role": "label",
+            "text": "Back",
+            "local": {
+              "left": 109.93408203125,
+              "right": 210.06591796875,
+              "top": 45.68000000000001,
+              "bottom": 74.68,
+              "centerX": 160,
+              "bubbleCenterX": 160,
+              "deltaX": 0
+            },
+            "projected": {
+              "left": 129.934088302661,
+              "right": 230.06592320086793,
+              "top": 865.6801181935473,
+              "bottom": 894.6801180451313,
+              "centerX": 180.00000575176446,
+              "bubbleCenterX": 180.00000575212587,
+              "deltaX": -3.6141045711701736e-10
+            }
+          }
+        ],
+        "overflow": [],
+        "targets": [
+          {
+            "name": "exit-vr",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "hero",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "rec-1",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "rec-2",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "rec-3",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "bubble-1",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "bubble-2",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "bubble-3",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "bubble-4",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "library",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "more",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "back",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "play",
+            "disabled": true,
+            "inset": 0
+          },
+          {
+            "name": "panel#0:0",
+            "disabled": false,
+            "inset": 0
+          },
+          {
+            "name": "pill#0:1",
+            "disabled": false,
+            "inset": 32
+          },
+          {
+            "name": "bubble#0:2",
+            "disabled": false,
+            "inset": 0
+          },
+          {
+            "name": "ring#0:3",
+            "disabled": false,
+            "inset": 0
+          },
+          {
+            "name": "plate#0:4",
+            "disabled": false,
+            "inset": 0
+          },
+          {
+            "name": "back#0:6",
+            "disabled": false,
+            "inset": 0
+          },
+          {
+            "name": "play#0:7",
+            "disabled": false,
+            "inset": 0
+          }
+        ],
+        "updates": 5,
+        "destroyListeners": 1,
+        "pendingTimers": 0
+      },
+      "blank_guard": {
+        "distinctColors": 236,
+        "litSamples": 40000,
+        "width": 1600,
+        "height": 1000
+      },
+      "visible_content": [
+        {
+          "name": "panel",
+          "pass": true,
+          "bounds": {
+            "left": 250.00002368455307,
+            "right": 550.000010775621,
+            "top": 230.000093750103,
+            "bottom": 370.0000953801821
+          },
+          "samples": 3600,
+          "matFraction": 1,
+          "inkFraction": 0,
+          "changedFraction": 1,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "pill",
+          "pass": true,
+          "bounds": {
+            "left": 1049.9999892262745,
+            "right": 1349.999976311277,
+            "top": 260.00009535224586,
+            "bottom": 340.00009377624286
+          },
+          "samples": 3600,
+          "matFraction": 0.9127777777777778,
+          "inkFraction": 0.04638888888888889,
+          "changedFraction": 0.9886111111111111,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "bubble",
+          "pass": true,
+          "bounds": {
+            "left": 322.6000393890649,
+            "right": 477.4000309295804,
+            "top": 522.6001363443334,
+            "bottom": 677.4001317182656
+          },
+          "samples": 2693,
+          "matFraction": 0.9238767174155217,
+          "inkFraction": 0.03676197549201634,
+          "changedFraction": 0.9962866691422205,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "ring",
+          "pass": true,
+          "bounds": {
+            "left": 1115.9999698603115,
+            "right": 1283.9999598339082,
+            "top": 516.0001368101514,
+            "bottom": 684.0001312653123
+          },
+          "samples": 2693,
+          "matFraction": 0.935388043074638,
+          "inkFraction": 0.031191979205347196,
+          "changedFraction": 0.9985146676568882,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "plate",
+          "pass": true,
+          "bounds": {
+            "left": 680.0000057014648,
+            "right": 919.9999942985352,
+            "top": 415.0000907240402,
+            "bottom": 525.0000873399339
+          },
+          "samples": 3600,
+          "matFraction": 1,
+          "inkFraction": 0,
+          "changedFraction": 1,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "back",
+          "pass": true,
+          "bounds": {
+            "left": 20.000013241413228,
+            "right": 339.99999824952323,
+            "top": 820.0001209826929,
+            "bottom": 940.0001152626398
+          },
+          "samples": 3600,
+          "matFraction": 0.9141666666666667,
+          "inkFraction": 0.051666666666666666,
+          "changedFraction": 0.9988888888888889,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        },
+        {
+          "name": "play",
+          "pass": true,
+          "bounds": {
+            "left": 1260.000001750477,
+            "right": 1579.9999867585868,
+            "top": 820.0001209826929,
+            "bottom": 940.0001152626398
+          },
+          "samples": 3600,
+          "matFraction": 0.9011111111111111,
+          "inkFraction": 0.05722222222222222,
+          "changedFraction": 0.9994444444444445,
+          "thresholds": {
+            "matFraction": 0.65,
+            "minInkSamplesForLabel": 8,
+            "minInkFractionForLabel": 0.002,
+            "changedFraction": 0.45
+          },
+          "signal": "visible-content"
+        }
+      ],
+      "visible_content_pass": true,
+      "errors": [],
+      "warnings": [
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        }
+      ],
+      "renderer_warnings": [
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        },
+        {
+          "text": "[.WebGL-0x2400157800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+          "location": {
+            "url": "https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          },
+          "renderer": true
+        }
+      ],
+      "route_errors": [],
+      "routes_used": [
+        "/review/theme-demo/aqua-360/lib/menu/index.js",
+        "/review/theme-demo/aqua-360/theme/src/index.js",
+        "/review/theme-demo/aqua-360/lib/menu/runtime.js",
+        "/review/theme-demo/aqua-360/lib/menu/kit/index.js",
+        "/review/theme-demo/aqua-360/lib/menu/content.js",
+        "/review/theme-demo/aqua-360/lib/menu/hands.js",
+        "/review/theme-demo/aqua-360/lib/menu/xr.js",
+        "/review/theme-demo/aqua-360/lib/menu/preview-look.js",
+        "/review/theme-demo/aqua-360/lib/menu/themes.js",
+        "/review/theme-demo/aqua-360/theme/src/palette.js",
+        "/review/theme-demo/aqua-360/theme/src/parts.js",
+        "/review/theme-demo/aqua-360/theme/src/shaders.js",
+        "/review/theme-demo/aqua-360/theme/src/geometry.js",
+        "/review/theme-demo/aqua-360/theme/src/surroundings.js",
+        "/review/theme-demo/aqua-360/theme/src/floor.js",
+        "/review/theme-demo/aqua-360/theme/src/art.js",
+        "/review/theme-demo/aqua-360/lib/contracts/menu-theme-contracts.js",
+        "/review/theme-demo/aqua-360/lib/menu/verbs.js",
+        "/review/theme-demo/aqua-360/lib/menu/kit/neutral.js",
+        "/review/theme-demo/aqua-360/lib/menu/kit/drawing.js",
+        "/review/theme-demo/aqua-360/lib/contracts/contract-guards.js",
+        "/review/theme-demo/aqua-360/lib/menu/webcam.js",
+        "/review/theme-demo/aqua-360/lib/production-cv-service.js",
+        "/review/theme-demo/aqua-360/lib/production-cv-profile.js",
+        "/review/theme-demo/aqua-360/lib/phone-cv-marker-window.js"
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "residual_deltas": [],
+  "unrun": [
+    "Integration screen journeys",
+    "Aero appearance",
+    "IWER1280x800",
+    "XR/hand controllers",
+    "performance",
+    "physical touch/webcam",
+    "Aqua/reference (not selected in this run)"
+  ],
+  "mode": "neutral",
+  "source_modules": [
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/content.js",
+      "file": "aerobeat-web-assembly/src/menu/content.js",
+      "sha256": "fae7f6e3d75e093e3f2b948808f5e6509930052a110d26be912b22bae52bab87"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/hands.js",
+      "file": "aerobeat-web-assembly/src/menu/hands.js",
+      "sha256": "b78111f40284bfbdf3f3a08784ba8df1623edf3b27408308c11b2cf24d8c70ab"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/index.js",
+      "file": "aerobeat-web-assembly/src/menu/index.js",
+      "sha256": "13b791dfd708d1b634aa0f39c1000cab8b1477c4fa223f3b32e7f92ae24fbe3e"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/kit/drawing.js",
+      "file": "aerobeat-web-assembly/src/menu/kit/drawing.js",
+      "sha256": "aa767f9c589ad212d3f532ff8daa3d20e2e800e295f4a6d38d317138aa7f30c1"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/kit/index.js",
+      "file": "aerobeat-web-assembly/src/menu/kit/index.js",
+      "sha256": "7508204faf1390cec0e1bdb59a6351b0810ddc4e1dab3b37bade82a77dd33e6c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/kit/neutral.js",
+      "file": "aerobeat-web-assembly/src/menu/kit/neutral.js",
+      "sha256": "e7abfe605892f53df76d7ed956aa47070fd311133a79908aa5f2a82cebca530e"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/preview-look.js",
+      "file": "aerobeat-web-assembly/src/menu/preview-look.js",
+      "sha256": "dcee16ada26b171fb7244402c4f83a3634cf54a8593957b1e180bf53e01bf171"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/runtime.js",
+      "file": "aerobeat-web-assembly/src/menu/runtime.js",
+      "sha256": "477362c691eefe594eb233eacfe48f551f9bf12c5bd4d3b64396898ba55a5f2d"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/themes.js",
+      "file": "aerobeat-web-assembly/src/menu/themes.js",
+      "sha256": "6ae8ffb0978e568590ecce5bcd0cfd48f98e988d10ebfc5b2840ef5979a60e75"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/verbs.js",
+      "file": "aerobeat-web-assembly/src/menu/verbs.js",
+      "sha256": "32fd82f5c45559e2fc225b4b6834ae406b958c092897b28b03dffe0f1fa077fe"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/webcam.js",
+      "file": "aerobeat-web-assembly/src/menu/webcam.js",
+      "sha256": "7d5d63d16a4315169f13709480bea25afa5e15c0700e17998d9942d68d728b6b"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/menu/xr.js",
+      "file": "aerobeat-web-assembly/src/menu/xr.js",
+      "sha256": "b55aa109e384e99bb73905b5ae589ef27f8b7d5b8e88bddf36bd94b289094607"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/authored-timing.js",
+      "file": "aerobeat-web-contracts/src/authored-timing.js",
+      "sha256": "44ee98af1254f278da5c1dfc712798d4372bfe832dff5d97d300a41aa51c1e07"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/beatsaver-contracts.js",
+      "file": "aerobeat-web-contracts/src/beatsaver-contracts.js",
+      "sha256": "5b63bc7fc6bc6f3d29e21858143e70c87726dd1deb4ed28f6845d4c9ff26878b"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/body-grid-contracts.js",
+      "file": "aerobeat-web-contracts/src/body-grid-contracts.js",
+      "sha256": "b680e7adb51868ede762d6cf43c12babd310ac68871f9a10db76eaefb6e4cd2a"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/collider-contracts.js",
+      "file": "aerobeat-web-contracts/src/collider-contracts.js",
+      "sha256": "df26e8ff1c00296acf819fa1cf6d39ce0357d588c66facd6fe46ec63c53cee53"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/content-contracts.js",
+      "file": "aerobeat-web-contracts/src/content-contracts.js",
+      "sha256": "d3e8ab7d98d25c9938954cfdd978e43b27fcdab7996d0a4c31257b447ac0de8f"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/content-shapes.js",
+      "file": "aerobeat-web-contracts/src/content-shapes.js",
+      "sha256": "07dc0b0221a712148d99c23f665c3661617eee86dccb597a75f3b782a08b586c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/contract-guards.js",
+      "file": "aerobeat-web-contracts/src/contract-guards.js",
+      "sha256": "6227070be0ed42d258db2390400b48b715a69a366af361f3d93510706a420f62"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/coordinate-spaces.js",
+      "file": "aerobeat-web-contracts/src/coordinate-spaces.js",
+      "sha256": "348daaeac014336b6225b31ad07ca7ea7534ef3439e92285c1879e9f931415ec"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/element-names.js",
+      "file": "aerobeat-web-contracts/src/element-names.js",
+      "sha256": "b3460a5676719c7cb34594ed5ea95401a6250f0fd0d090f5d847a240378fa281"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/equipment-contracts.js",
+      "file": "aerobeat-web-contracts/src/equipment-contracts.js",
+      "sha256": "a153f96c3cbf9e1489b3118199d5b68490eb60986cdeeb9df7f9dd568160ab44"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/equipment-pose-contracts.js",
+      "file": "aerobeat-web-contracts/src/equipment-pose-contracts.js",
+      "sha256": "323a31ee9abd5b9dd8816ac3788c9636bee1ce4c152474172e91c46514774aee"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/event-names.js",
+      "file": "aerobeat-web-contracts/src/event-names.js",
+      "sha256": "d5663ae55ee64fc8c7dbb88bcc3d33d6f45c8850f21714fa2b8d2d530648e45c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/gameplay-contracts.js",
+      "file": "aerobeat-web-contracts/src/gameplay-contracts.js",
+      "sha256": "4892ec0569a906d8ed7754c77745d103228269f87dab06f793640767a5540b2c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/host-contracts.js",
+      "file": "aerobeat-web-contracts/src/host-contracts.js",
+      "sha256": "de403b1f5f640e701cdf8fa0d46c622311a9b2ffb1b67864915346959e0f1806"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/iframe-contracts.js",
+      "file": "aerobeat-web-contracts/src/iframe-contracts.js",
+      "sha256": "7e304f67006aaa23b0efa775da275348469e4ca753bae8c01c7a1267f174f6bf"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/index.js",
+      "file": "aerobeat-web-contracts/src/index.js",
+      "sha256": "836a011c49aa459bb6a8ff524e2a583f4c4e3cb858223aba468f3437271397e5"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/input-shapes.js",
+      "file": "aerobeat-web-contracts/src/input-shapes.js",
+      "sha256": "e0c3b2b613ae7135365b2201e39de6b0d14d8bec1b855e996517109432162d11"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/menu-theme-contracts.js",
+      "file": "aerobeat-web-contracts/src/menu-theme-contracts.js",
+      "sha256": "63484dd5a1482f04bc49e62eb85b06a81dc436ea17f2562812b6109a77cf7b9c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/note-palette-contracts.js",
+      "file": "aerobeat-web-contracts/src/note-palette-contracts.js",
+      "sha256": "0905d6a5292bf0cf097a9443187cac57a501b830fb9c221624d7d23638bef69d"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/obstacle-contracts.js",
+      "file": "aerobeat-web-contracts/src/obstacle-contracts.js",
+      "sha256": "d9fe863898effba7263a7fc05cc41f623424f3eb3d552475ef14b85f25f2a171"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/pose-adapter.js",
+      "file": "aerobeat-web-contracts/src/pose-adapter.js",
+      "sha256": "70a2cdde13d963d9326b582945283fb539076c9467cc7952de6d53f55e203787"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/pose-shapes.js",
+      "file": "aerobeat-web-contracts/src/pose-shapes.js",
+      "sha256": "d08e50edc3848dd49002b058a95011a5758f6e8bc82946e3636b159bb60a9fcc"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/service-ids.js",
+      "file": "aerobeat-web-contracts/src/service-ids.js",
+      "sha256": "37b41e8fa7223590757a4b478d09a39df9e8acb9c9c0d7079702146b00747a12"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/session-contracts.js",
+      "file": "aerobeat-web-contracts/src/session-contracts.js",
+      "sha256": "aa08b389a5540e1428990b69859c00d91981b3b345ee28a8311c726c341bf4df"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/theme-contracts.js",
+      "file": "aerobeat-web-contracts/src/theme-contracts.js",
+      "sha256": "b5adffacf6eb6ddd881254a40d7057dd93d14c3d7cd54f20125e16bf2105116e"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/contracts/theme-kit-contracts.js",
+      "file": "aerobeat-web-contracts/src/theme-kit-contracts.js",
+      "sha256": "3941d4181e07958a240422a2d4ef0a70c313d7e2aad7cae4d734c0c38551a301"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/art.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/art.js",
+      "sha256": "b464198b38093462b4812f43d0b5846f15bfbe87da144501371109d6ef8897fa"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/floor.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/floor.js",
+      "sha256": "1600ce597c6d2fb271d7a13ba59728eb6e0595ab85f404bfd5e60eb1c85ede01"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/geometry.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/geometry.js",
+      "sha256": "b0a126cb2b971bcae5abdd50dc7fecf6c2d5df16104e7ce9c1030482b6f6c533"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/index.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/index.js",
+      "sha256": "1c478b67a32035a86d3201fb8beb7d8f45cb7aa8843492eb71b596a1733d74e5"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/palette.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/palette.js",
+      "sha256": "13aac4b64b9a622a2e955261509521370529d9063bf80026d02a5a6f17008c21"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/parts.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/parts.js",
+      "sha256": "d1ee5f2d7c29ec126ba98695c9b257e06934f2ad91dc95fac077d74a1b7ef85d"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/shaders.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/shaders.js",
+      "sha256": "7319fd27c67faf53b2b48132874fdee2f8a31be43334b51ef21b9cbc70d02855"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/theme/src/surroundings.js",
+      "file": "aerobeat-theme-frutiger-aqua/src/surroundings.js",
+      "sha256": "f52dd7d44df1d251a5e74e4f67eb986fa75883b82112b5de216bb614186ed87c"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/production-cv-service.js",
+      "file": "aerobeat-web-assembly/src/production-cv-service.js",
+      "sha256": "249c571b3cbec955d40fcb6cd2ea0598bbd841dbdb420175de2921b6bbf33a30"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/production-cv-profile.js",
+      "file": "aerobeat-web-assembly/src/production-cv-profile.js",
+      "sha256": "8e20154ba7aca5513a2f02e2021929fb5b0393633f71fab0c73db4ae7f625fbf"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/lib/phone-cv-marker-window.js",
+      "file": "aerobeat-web-assembly/src/phone-cv-marker-window.js",
+      "sha256": "5c51591d5d2c9f9ab05a544747f2176c78147b42987f5dda5bce40294425f041"
+    },
+    {
+      "path": "/review/theme-demo/aqua-360/__menu-kit-reference.js",
+      "file": "aerobeat-web-assembly-menu-layouts/design/menu-layouts/src/kit.js",
+      "sha256": "9d68b521f29103612e87dc56358fcf76e1571c86c85adff6de5144f003b89ac9"
+    }
+  ],
+  "success": true
+}

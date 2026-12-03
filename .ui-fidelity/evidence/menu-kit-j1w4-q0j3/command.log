@@ -1,0 +1,2 @@
+2026-12-02T20:52:13-05:00 START q0j3 CAP357 COMMAND AEROBEAT_ROOT=/home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba PLAYWRIGHT=/home/derrick/theme-kit-check/tooling/software-playwright.mjs node /home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba/aerobeat-web-assembly/tools/menu-kit-e2e.mjs --mode neutral --out /home/derrick/theme-kit-check/newbatch-5779bb1/q0j3-neutral-995dcba/results
+2026-12-02T20:52:35-05:00 EXIT q0j3 0
