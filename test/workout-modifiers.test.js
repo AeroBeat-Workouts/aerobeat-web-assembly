@@ -8,11 +8,12 @@ test("default choices preserve the authored variant; bounded choices bind sorted
   assert.deepEqual(normalizeWorkoutModifiers({}), defaultWorkoutModifiers);
   assert.deepEqual(workoutModifierIds(defaultWorkoutModifiers), []);
   for (const hand of ["left", "right"]) for (const speed of [0.75, 1, 1.25]) {
-    const choices = normalizeWorkoutModifiers({ seated: true, oneHanded: hand, speed, mirror: true });
+    const choices = normalizeWorkoutModifiers({ seated: true, oneHanded: hand, speed, mirror: false });
     assert.ok(Object.isFrozen(choices));
     const ids = workoutModifierIds(choices);
     assert.deepEqual(ids, [...ids].sort());
-    assert.equal(activeWorkoutHand(ids), hand, "mirror never changes selected physical hand");
+    assert.equal(activeWorkoutHand(ids), hand, "chosen physical hand retains its role");
+    assert.equal(ids.includes("mirror"), false);
     assert.equal(ids.includes("speed_slow"), speed === 0.75);
     assert.equal(ids.includes("speed_fast"), speed === 1.25);
   }
@@ -37,9 +38,9 @@ test("unsupported values and removed no-fail reject without invoking accessors",
 
 test("hazard choices compose and retain desired bombs across mode switches", () => {
   for (const noObstacles of [false, true]) for (const noBombs of [false, true]) {
-    const choices = normalizeWorkoutModifiers({ seated: true, oneHanded: "left", speed: .75, mirror: true, noObstacles, noBombs });
+    const choices = normalizeWorkoutModifiers({ seated: true, oneHanded: "left", speed: .75, mirror: false, noObstacles, noBombs });
     for (const mode of [undefined, "flow", "boxing"]) {
-      const expected = ["seated", "one_handed_left", "speed_slow", "mirror",
+      const expected = ["seated", "one_handed_left", "speed_slow",
         ...(noObstacles ? ["no_obstacles"] : []),
         ...(noBombs && mode !== "boxing" ? ["no_bombs"] : [])].sort();
       const ids = workoutModifierIds(choices, mode);
@@ -50,6 +51,33 @@ test("hazard choices compose and retain desired bombs across mode switches", () 
     assert.equal(choices.noBombs, noBombs, "Boxing applicability does not erase desired Flow choice");
     assert.deepEqual(workoutModifierIds(choices, "flow"), workoutModifierIds(choices));
     assert.ok(Object.isFrozen(choices));
+  }
+});
+
+test("mirror remains available without one-handed mode in both modes", () => {
+  const choices = normalizeWorkoutModifiers({ mirror: true, seated: true, noObstacles: true, noBombs: true });
+  for (const mode of ["flow", "boxing"]) {
+    const ids = workoutModifierIds(choices, mode);
+    assert.deepEqual(ids, ["mirror", "no_obstacles", "seated", ...(mode === "flow" ? ["no_bombs"] : [])].sort());
+    assert.equal(activeWorkoutHand(ids), null);
+    assert.equal(workoutEquipmentPosesMatch([{ role: "left_wrist" }, { role: "right_wrist" }], ids), true);
+    assert.equal(workoutEquipmentPosesMatch([{ role: "left_wrist" }], ids), false);
+  }
+});
+
+test("mirror and either one-handed choice reject atomically", () => {
+  for (const hand of ["left", "right"]) {
+    const accepted = normalizeWorkoutModifiers({ oneHanded: hand, seated: true, noObstacles: true, noBombs: true });
+    const conflicting = { ...accepted, mirror: true };
+    const before = { ...conflicting };
+    assert.throws(() => normalizeWorkoutModifiers(conflicting), {
+      name: "TypeError", message: "Mirror and one-handed mode cannot be combined"
+    });
+    assert.deepEqual(conflicting, before, "rejection does not rewrite the requested record");
+    assert.equal(accepted.mirror, false, "previous accepted settings remain intact");
+    assert.equal(accepted.oneHanded, hand);
+    assert.ok(Object.isFrozen(accepted));
+    assert.deepEqual(normalizeWorkoutModifiers({ mirror: true }), { ...defaultWorkoutModifiers, mirror: true });
   }
 });
 
