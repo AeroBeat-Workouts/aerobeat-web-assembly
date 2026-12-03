@@ -3,6 +3,8 @@
   "date": "2026-12-03",
   "approvedGolden": false,
   "states": [
+    { "file": "public-r2/desktop-candidate.png", "viewport": "1440x1200", "build": "a0994ad9", "source": "public", "note": "Corrected published candidate, bands visible; journey PASS" },
+    { "file": "public-r2/mobile-candidate.png", "viewport": "390x844", "build": "a0994ad9", "source": "public", "note": "Corrected published responsive candidate; journey PASS" },
     { "file": "desktop-candidate.png", "viewport": "1440x1200", "build": "9d88dc6f", "source": "public", "note": "Original public board; bands defect observed" },
     { "file": "mobile-candidate.png", "viewport": "390x844", "build": "9d88dc6f", "source": "public", "note": "Original public responsive page" },
     { "file": "bands-corrected-local.png", "viewport": "1440x1200", "build": "ghost-design-r2", "source": "local-file", "note": "Actual SVG renders restored bands; equals isolated geometry experiment exactly" }
