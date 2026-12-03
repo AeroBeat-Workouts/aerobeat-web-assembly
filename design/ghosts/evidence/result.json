@@ -1,0 +1,12 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/ghosts/",
+  "status": "pass",
+  "checks": [
+    "Published page loads real SVG and all three material captions",
+    "Full-size board link opens actual SVG with mode equipment and alternatives",
+    "Mobile page fits viewport and retains readable HTML comparison captions",
+    "No page errors or failed HTTP resources"
+  ],
+  "errors": [],
+  "evidence": "static candidate browser journey; no approved golden, shader, gameplay or performance proof"
+}

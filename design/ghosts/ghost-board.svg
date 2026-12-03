@@ -15,7 +15,7 @@
       <ellipse cx="-103" cy="166" rx="12" ry="15"/>
       <ellipse cx="103" cy="166" rx="12" ry="15"/>
     </g>
-    <clipPath id="bodyClip"><use href="#shell"/></clipPath>
+    <clipPath id="bodyClip"><path d="M-37 94 Q-47 128-38 177 L-34 205 Q-43 233-39 267 L-34 353 L-40 390 Q-40 400-28 400 L-15 400 Q-8 398-10 390 L-13 355 L-9 280 L0 240 L9 280 L13 355 L10 390 Q8 398 15 400 L28 400 Q40 400 40 390 L34 353 L39 267 Q43 233 34 205 L38 177 Q47 128 37 94 Q0 83-37 94 Z"/></clipPath>
     <g id="mannequin">
       <use href="#shell" fill="none" stroke="#6de7ed" stroke-width="7" opacity=".3" filter="url(#soft)"/>
       <use href="#shell" fill="url(#body)" stroke="#8cecf0" stroke-opacity=".8" stroke-width="1.8" stroke-linejoin="round"/>
