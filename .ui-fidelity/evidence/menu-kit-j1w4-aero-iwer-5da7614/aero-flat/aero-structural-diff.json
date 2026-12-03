@@ -1,0 +1,535 @@
+{
+  "reference": {
+    "commit": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+    "blob": "fa016e5964c3b2751db6d864144b80d37be7b0ae",
+    "scope": "canonical design centers, five kinds, round content ratios and h120 corners; ±1px"
+  },
+  "actual": "/home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/results/aero-flat/aero.png",
+  "metric": {
+    "compared": 57,
+    "mismatches": 0,
+    "max_geometry_delta_px": 0.000039241578178916825,
+    "pixel_appearance_comparison": false
+  },
+  "deltas": [
+    {
+      "part": "Aero own palette",
+      "property": "cobalt",
+      "expected": "#1E5BD6",
+      "actual": "#1E5BD6",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "lagoon",
+      "expected": "#1BC6C6",
+      "actual": "#1BC6C6",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "meadow",
+      "expected": "#56C43A",
+      "actual": "#56C43A",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "meadowDeep",
+      "expected": "#1F8A3A",
+      "actual": "#1F8A3A",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "cloud",
+      "expected": "#F7FBFF",
+      "actual": "#F7FBFF",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "ink",
+      "expected": "#0B3470",
+      "actual": "#0B3470",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "sun",
+      "expected": "#FFD23F",
+      "actual": "#FFD23F",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "horizon",
+      "expected": "#A6E6FF",
+      "actual": "#A6E6FF",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "sand",
+      "expected": "#F2E2B4",
+      "actual": "#F2E2B4",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "midsky",
+      "expected": "#4F9BF0",
+      "actual": "#4F9BF0",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "deep",
+      "expected": "#0E8FB4",
+      "actual": "#0E8FB4",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "accent",
+      "expected": "#FFD23F",
+      "actual": "#FFD23F",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own palette",
+      "property": "soft",
+      "expected": "#0E8FB4",
+      "actual": "#0E8FB4",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own tokens",
+      "property": "typeface",
+      "expected": "Selawik",
+      "actual": "Selawik",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own tokens",
+      "property": "soft",
+      "expected": "#0E8FB4",
+      "actual": "#0E8FB4",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own tokens",
+      "property": "hairline",
+      "expected": "rgba(11,52,112,0.55)",
+      "actual": "rgba(11,52,112,0.55)",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "Aero own tokens",
+      "property": "lockedOverlay",
+      "expected": "rgba(0,20,56,0.28)",
+      "actual": "rgba(0,20,56,0.28)",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "panel",
+      "property": "plateWidth",
+      "expected": 300,
+      "actual": 300,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "panel",
+      "property": "plateHeight",
+      "expected": 140,
+      "actual": 140,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "panel",
+      "property": "kind",
+      "expected": "panel",
+      "actual": "panel",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "panel",
+      "property": "designCenterX",
+      "expected": 400,
+      "actual": 400.00001559564885,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000015595648847011034
+    },
+    {
+      "part": "panel",
+      "property": "designCenterY",
+      "expected": 300,
+      "actual": 300.00001332267436,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000013322674362825637
+    },
+    {
+      "part": "pill",
+      "property": "plateWidth",
+      "expected": 300,
+      "actual": 300,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "pill",
+      "property": "plateHeight",
+      "expected": 80,
+      "actual": 80,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "pill",
+      "property": "kind",
+      "expected": "pill",
+      "actual": "pill",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "pill",
+      "property": "designCenterX",
+      "expected": 1200,
+      "actual": 1199.9999844043512,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000015595648847011034
+    },
+    {
+      "part": "pill",
+      "property": "designCenterY",
+      "expected": 300,
+      "actual": 300.00001332267436,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000013322674362825637
+    },
+    {
+      "part": "bubble",
+      "property": "plateWidth",
+      "expected": 154.8,
+      "actual": 154.8,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "bubble",
+      "property": "plateHeight",
+      "expected": 154.8,
+      "actual": 154.8,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "bubble",
+      "property": "kind",
+      "expected": "bubble",
+      "actual": "bubble",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "bubble",
+      "property": "designCenterX",
+      "expected": 400,
+      "actual": 400.00000505970837,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000005059708371391025
+    },
+    {
+      "part": "bubble",
+      "property": "designCenterY",
+      "expected": 600,
+      "actual": 600.0000233710225,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000023371022507490125
+    },
+    {
+      "part": "ring",
+      "property": "plateWidth",
+      "expected": 168,
+      "actual": 168,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "ring",
+      "property": "plateHeight",
+      "expected": 168,
+      "actual": 168,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "ring",
+      "property": "kind",
+      "expected": "ring",
+      "actual": "ring",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "ring",
+      "property": "designCenterX",
+      "expected": 1200,
+      "actual": 1199.9999949402916,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000005059708428234444
+    },
+    {
+      "part": "ring",
+      "property": "designCenterY",
+      "expected": 600,
+      "actual": 600.0000233710225,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0.000023371022507490125
+    },
+    {
+      "part": "plate",
+      "property": "plateWidth",
+      "expected": 240,
+      "actual": 240,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "plate",
+      "property": "plateHeight",
+      "expected": 110,
+      "actual": 110,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "plate",
+      "property": "kind",
+      "expected": "plate",
+      "actual": "plate",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "plate",
+      "property": "designCenterX",
+      "expected": 800,
+      "actual": 800,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "plate",
+      "property": "designCenterY",
+      "expected": 470,
+      "actual": 469.9999607584218,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000039241578178916825
+    },
+    {
+      "part": "empty",
+      "property": "plateWidth",
+      "expected": 86,
+      "actual": 86,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "empty",
+      "property": "plateHeight",
+      "expected": 86,
+      "actual": 86,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "empty",
+      "property": "kind",
+      "expected": "bubble",
+      "actual": "bubble",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "empty",
+      "property": "designCenterX",
+      "expected": 800,
+      "actual": 800,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "empty",
+      "property": "designCenterY",
+      "expected": 720,
+      "actual": 719.9999659970024,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000034002997608695296
+    },
+    {
+      "part": "back",
+      "property": "plateWidth",
+      "expected": 320,
+      "actual": 320,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "back",
+      "property": "plateHeight",
+      "expected": 120,
+      "actual": 120,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "back",
+      "property": "kind",
+      "expected": "pill",
+      "actual": "pill",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "back",
+      "property": "designCenterX",
+      "expected": 180,
+      "actual": 179.99999992842478,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -7.15752150881599e-8
+    },
+    {
+      "part": "back",
+      "property": "designCenterY",
+      "expected": 880,
+      "actual": 879.9999897517728,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000010248227226838935
+    },
+    {
+      "part": "play",
+      "property": "plateWidth",
+      "expected": 320,
+      "actual": 320,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "play",
+      "property": "plateHeight",
+      "expected": 120,
+      "actual": 120,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 0
+    },
+    {
+      "part": "play",
+      "property": "kind",
+      "expected": "pill",
+      "actual": "pill",
+      "tolerance": 0,
+      "pass": true,
+      "delta": null
+    },
+    {
+      "part": "play",
+      "property": "designCenterX",
+      "expected": 1420,
+      "actual": 1420.0000000715752,
+      "tolerance": 1,
+      "pass": true,
+      "delta": 7.157518666645046e-8
+    },
+    {
+      "part": "play",
+      "property": "designCenterY",
+      "expected": 880,
+      "actual": 879.9999897517728,
+      "tolerance": 1,
+      "pass": true,
+      "delta": -0.000010248227226838935
+    }
+  ],
+  "intentional_deltas": [
+    {
+      "class": "intentional-theme-delta",
+      "description": "Aero supplier uses its own Selawik/typeface, own palette, frost/soap materials and shader-built shells. No Aqua color, sphere-mesh or appearance pixel golden is applied."
+    }
+  ]
+}

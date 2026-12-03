@@ -1,0 +1,12 @@
+2026-12-02T22:06:39-05:00 BATCH START pid=508893 deadline=1796267890 WHOLE720MAX SOFTWAREcores5-7
+2026-12-02T22:06:39-05:00 PREFLIGHT aero-flat EXIT0
+2026-12-02T22:06:39-05:00 PREFLIGHT aero-iwer EXIT0
+2026-12-02T22:06:39-05:00 PREFLIGHT aqua-iwer EXIT0
+2026-12-02T22:06:39-05:00 START aero-flat CAP691 COMMAND AEROBEAT_ROOT=/home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614 PLAYWRIGHT=/home/derrick/theme-kit-check/tooling/software-playwright.mjs node /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/aerobeat-web-assembly/tools/menu-kit-e2e.mjs --mode aero  --out /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/results/aero-flat
+2026-12-02T22:06:39-05:00 aero-flat OWNED_SUPERVISOR_PID 508954
+2026-12-02T22:07:05-05:00 EXIT aero-flat 0
+2026-12-02T22:07:05-05:00 START aero-iwer CAP665 COMMAND AEROBEAT_ROOT=/home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614 PLAYWRIGHT=/home/derrick/theme-kit-check/tooling/software-playwright.mjs node /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/aerobeat-web-assembly/tools/menu-kit-e2e.mjs --mode aero --xr --iwer /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/tooling/iwer.min.js --out /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-1-5da7614/results/aero-iwer
+2026-12-02T22:07:05-05:00 aero-iwer OWNED_SUPERVISOR_PID 509063
+2026-12-02T22:07:20-05:00 EXIT aero-iwer 1
+STOP ON FIRST FAILURE; subsequent phases UNRUN
+2026-12-02T22:07:20-05:00 BATCH EXIT1

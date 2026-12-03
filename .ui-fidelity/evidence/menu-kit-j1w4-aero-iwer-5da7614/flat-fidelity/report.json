@@ -1,0 +1,524 @@
+{
+  "schema": "ui-fidelity-report/v1",
+  "generated_at": "2026-12-03T03:16:44.453569+00:00",
+  "host": "dgx-spark-b actual/reference captures; pico existing-Pillow postprocess only",
+  "evidence_level": "local-built library boundary",
+  "viewports": {
+    "desktop": {
+      "width": 1600,
+      "height": 1000,
+      "deviceScaleFactor": 1
+    }
+  },
+  "scope": "Aero flat structural anchor only; not Aqua appearance, XR fidelity, installed or whole-theme acceptance",
+  "states": [
+    {
+      "state": "aero-kit-primitives",
+      "tier": "structural",
+      "artifacts": {
+        "reference": "../structural-reference/round5-common-layout.png",
+        "real": "../aero-flat/aero.png",
+        "diff": "aero-diff.png",
+        "side_by_side": "aero-side-by-side.png"
+      },
+      "tokens": [
+        {
+          "selector": "Aero own palette",
+          "property": "cobalt",
+          "mockup": "#1E5BD6",
+          "real": "#1E5BD6",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "lagoon",
+          "mockup": "#1BC6C6",
+          "real": "#1BC6C6",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "meadow",
+          "mockup": "#56C43A",
+          "real": "#56C43A",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "meadowDeep",
+          "mockup": "#1F8A3A",
+          "real": "#1F8A3A",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "cloud",
+          "mockup": "#F7FBFF",
+          "real": "#F7FBFF",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "ink",
+          "mockup": "#0B3470",
+          "real": "#0B3470",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "sun",
+          "mockup": "#FFD23F",
+          "real": "#FFD23F",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "horizon",
+          "mockup": "#A6E6FF",
+          "real": "#A6E6FF",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "sand",
+          "mockup": "#F2E2B4",
+          "real": "#F2E2B4",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "midsky",
+          "mockup": "#4F9BF0",
+          "real": "#4F9BF0",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "deep",
+          "mockup": "#0E8FB4",
+          "real": "#0E8FB4",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "accent",
+          "mockup": "#FFD23F",
+          "real": "#FFD23F",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own palette",
+          "property": "soft",
+          "mockup": "#0E8FB4",
+          "real": "#0E8FB4",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own tokens",
+          "property": "typeface",
+          "mockup": "Selawik",
+          "real": "Selawik",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own tokens",
+          "property": "soft",
+          "mockup": "#0E8FB4",
+          "real": "#0E8FB4",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own tokens",
+          "property": "hairline",
+          "mockup": "rgba(11,52,112,0.55)",
+          "real": "rgba(11,52,112,0.55)",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "Aero own tokens",
+          "property": "lockedOverlay",
+          "mockup": "rgba(0,20,56,0.28)",
+          "real": "rgba(0,20,56,0.28)",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "panel",
+          "property": "plateWidth",
+          "mockup": 300,
+          "real": 300,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "panel",
+          "property": "plateHeight",
+          "mockup": 140,
+          "real": 140,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "panel",
+          "property": "kind",
+          "mockup": "panel",
+          "real": "panel",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "panel",
+          "property": "designCenterX",
+          "mockup": 400,
+          "real": 400.00001559564885,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "panel",
+          "property": "designCenterY",
+          "mockup": 300,
+          "real": 300.00001332267436,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "pill",
+          "property": "plateWidth",
+          "mockup": 300,
+          "real": 300,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "pill",
+          "property": "plateHeight",
+          "mockup": 80,
+          "real": 80,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "pill",
+          "property": "kind",
+          "mockup": "pill",
+          "real": "pill",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "pill",
+          "property": "designCenterX",
+          "mockup": 1200,
+          "real": 1199.9999844043512,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "pill",
+          "property": "designCenterY",
+          "mockup": 300,
+          "real": 300.00001332267436,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "bubble",
+          "property": "plateWidth",
+          "mockup": 154.8,
+          "real": 154.8,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "bubble",
+          "property": "plateHeight",
+          "mockup": 154.8,
+          "real": 154.8,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "bubble",
+          "property": "kind",
+          "mockup": "bubble",
+          "real": "bubble",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "bubble",
+          "property": "designCenterX",
+          "mockup": 400,
+          "real": 400.00000505970837,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "bubble",
+          "property": "designCenterY",
+          "mockup": 600,
+          "real": 600.0000233710225,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "ring",
+          "property": "plateWidth",
+          "mockup": 168,
+          "real": 168,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "ring",
+          "property": "plateHeight",
+          "mockup": 168,
+          "real": 168,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "ring",
+          "property": "kind",
+          "mockup": "ring",
+          "real": "ring",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "ring",
+          "property": "designCenterX",
+          "mockup": 1200,
+          "real": 1199.9999949402916,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "ring",
+          "property": "designCenterY",
+          "mockup": 600,
+          "real": 600.0000233710225,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "plate",
+          "property": "plateWidth",
+          "mockup": 240,
+          "real": 240,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "plate",
+          "property": "plateHeight",
+          "mockup": 110,
+          "real": 110,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "plate",
+          "property": "kind",
+          "mockup": "plate",
+          "real": "plate",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "plate",
+          "property": "designCenterX",
+          "mockup": 800,
+          "real": 800,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "plate",
+          "property": "designCenterY",
+          "mockup": 470,
+          "real": 469.9999607584218,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "empty",
+          "property": "plateWidth",
+          "mockup": 86,
+          "real": 86,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "empty",
+          "property": "plateHeight",
+          "mockup": 86,
+          "real": 86,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "empty",
+          "property": "kind",
+          "mockup": "bubble",
+          "real": "bubble",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "empty",
+          "property": "designCenterX",
+          "mockup": 800,
+          "real": 800,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "empty",
+          "property": "designCenterY",
+          "mockup": 720,
+          "real": 719.9999659970024,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "back",
+          "property": "plateWidth",
+          "mockup": 320,
+          "real": 320,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "back",
+          "property": "plateHeight",
+          "mockup": 120,
+          "real": 120,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "back",
+          "property": "kind",
+          "mockup": "pill",
+          "real": "pill",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "back",
+          "property": "designCenterX",
+          "mockup": 180,
+          "real": 179.99999992842478,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "back",
+          "property": "designCenterY",
+          "mockup": 880,
+          "real": 879.9999897517728,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "play",
+          "property": "plateWidth",
+          "mockup": 320,
+          "real": 320,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "play",
+          "property": "plateHeight",
+          "mockup": 120,
+          "real": 120,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "play",
+          "property": "kind",
+          "mockup": "pill",
+          "real": "pill",
+          "tolerance": "exact",
+          "pass": true
+        },
+        {
+          "selector": "play",
+          "property": "designCenterX",
+          "mockup": 1420,
+          "real": 1420.0000000715752,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        },
+        {
+          "selector": "play",
+          "property": "designCenterY",
+          "mockup": 880,
+          "real": 879.9999897517728,
+          "tolerance": "length\u00b11px",
+          "pass": true
+        }
+      ],
+      "structural_metric": {
+        "compared": 57,
+        "mismatches": 0,
+        "max_geometry_delta_px": 3.9241578178916825e-05,
+        "pixel_appearance_comparison": false
+      },
+      "pixel_diff": {
+        "percent": 65.529125,
+        "differing": 1048466,
+        "total": 1600000,
+        "threshold": "max RGB channel absolute difference >40; unchanged legacy project comparator; no masking",
+        "regions": [
+          {
+            "x": 0,
+            "y": 0,
+            "w": 1600,
+            "h": 1000,
+            "structural": false,
+            "classification": "advisory whole-frame appearance/world delta; actual declared geometry checked separately"
+          }
+        ]
+      },
+      "residual_deltas": [
+        {
+          "class": "below-tier",
+          "description": "Approved common layout reference is Aqua-styled. Aero intentionally uses its own palette, Selawik, frost/soap shells and Aero world. No Aqua appearance match or whole-theme visual approval is asserted."
+        },
+        {
+          "class": "capture-issue",
+          "description": "World water, ambient bubbles and native canvas animations are unmasked and may vary across the original same-host reference and actual load. The full-frame pixel metric is advisory; the 57 own-token/geometry rows, visibility/orientation checks and actual image inspection govern the flat structural result."
+        }
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "overall_verdict": "PASS",
+  "unrun": [
+    "Matched XR reference/diff set",
+    "Aqua-IWER actual (stopped at preceding Aero-IWER failure)",
+    "Installed integration screens",
+    "Physical headset/performance/whole-theme human approval"
+  ]
+}
