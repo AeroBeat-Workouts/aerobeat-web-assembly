@@ -353,3 +353,15 @@ test("VR Boxing target height: upper chest; drawn = judged in metres for every p
     }
   }
 });
+test("VR Boxing approach bounce: zero-bounce config keeps a target at its judged height before the beat; the authored config still bounces", async () => {
+  const { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning, defaultTestPresentationConfig: c, createTestPresentationConfig } = await import("@aerobeat/web-renderer");
+  const vr = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, c.normalSpawnDistanceWorldUnits, c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits);
+  const beat = 20000, beatMs = 500, anchorY = 0.775;
+  const target = { id: "p", kind: "punch", hand: "left", family: "straight", cell: 1, cells: [], lane: "left", beatCenterMs: beat, direction: null, judgement: "pending", heightWorldY: anchorY, bounceStartMs: beat - c.bounceLeadBeats * beatMs, normalSpawnMs: beat - c.normalSpawnDistanceWorldUnits / 0.006, skyPreludeStartMs: beat - c.normalSpawnDistanceWorldUnits / 0.006 - c.skyPreludeDurationMs };
+  const drawnY = (config, nowMs) => buildGameplaySceneModel({ presentation: "boxing_collider", nowMs, targets: [target] }, defaultRendererThemeTokens, defaultRendererTuning, config).objects.find((o) => o.kind === "icon").position.y;
+  for (const before of [600, 300, 150]) {
+    assert.ok(Math.abs(drawnY(vr, beat - before) - anchorY) < 1e-9, `VR: ${before} ms before the beat, drawn at the judged height`);
+    assert.ok(drawnY(c, beat - before) - anchorY > 0.1, `authored (flat) config still bounces ${before} ms before the beat`);
+  }
+  assert.ok(Math.abs(drawnY(c, beat) - anchorY) < 1e-9 && Math.abs(drawnY(vr, beat) - anchorY) < 1e-9, "both at the judged height on the beat");
+});
