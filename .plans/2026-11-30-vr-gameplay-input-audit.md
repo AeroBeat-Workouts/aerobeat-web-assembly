@@ -2,7 +2,16 @@
 
 Date: 2026-11-30. Research only: no code was changed. Repo root: `~/.dsh/projects/aerobeat/`. Integration owner: `aerobeat-web-assembly` (v0.0.158).
 
-## RESUME — 2026-12-03 01:32 ET
+## RESUME — 2026-12-03 02:06 ET
+
+- **Height review is delivered.** Public d272ab7/Cw passed8/8; parent read the real public image/log and closed biqx. Integration64d92da additionally reports actual combined Boxing/Flow63/63 plus8 unchanged5% goldens (max3.54%),245Node/static/buildsPASS. Physical Quest comfort remains m5ix.26; do not repeat public QA.
+- **Freeze remains open.** SHA1-only SDK6caf915/tree710b55a + candidate repin53275e4 measured native1707.3→1096.3ms, but end→ready31.141→37.523s (+6.382s). Normal1.15%/1.24%PASS5%; SDK/full243Node/both buildsPASS. Coordinator43415 at01:56 says NOT to accept this alone. Actual before/after tuples and traces are in `.vr-package-worker-kpb9/.tmp/kpb9-vendor-{before,after}/`; parent checked the tuple JSON and measured native interval.
+- **New approved priority: prepare the next song during the current one.** Child143a803d owns isolated `.vr-next-song-prefetch-kpb9`, based on Integration64d92da: prefetch/acquire/prepare only N+1 at low priority, consume its cached result at advance, preserve current chart/calibration/scoring/adaptation and stale/cancel behavior. Existing `refreshLibrary(autoSelect:false)` is its non-mutating preparation seam. No new UI or SDK edits in this lane.
+- **Parallel approved vendor work:** child15c61965 owns inspection/Inflate/CRC/metadataSHA256 scheduling in `.vr-vendor-sha-kpb9` from6caf, preserving every check and public contract. It also owns existing hosted runner and combined runtime QA in `.vr-prefetch-qa-kpb9` from64d92da. Do not consume renderRPC43771a1 or edit authoring/hash SDKs. Align visual-only captures at actual activation, not background preparation; never synthesize scene/song time. Measure end→first valid next frame AND worst native XR gap across live preparation/playing, not merely the old end boundary.
+- **Hardware:** previous slot returned01:52:26; parent independently verified PIDs2905130/2905142 and remote19671/5173/local19671/19673 absent, reported Center01:54. NEW Center grant: Spark-c02:20–02:50ET, CPU4–7/up to8GiB, one SwiftShader Chromium, no physical GPU. Both builds and slot must be ready. Fresh owned profile/server/ports/tunnels; hard cleanup02:49, parent verify/report Center by02:50. Grant queued to15c02:01; no browser before02:20.
+- **Next:** collect both exact source commits, compose minimal prefetch+vendor candidate without unrelated source changes, then genuine before/after plus normal5% captures. Parent retains kpb9; stance follows urgent freeze. Native acceptance tracker is authoritative (same owner/three row keys); SHA1 candidate is not an accepted replacement for the existing transition tuple. Generic hourly timer remains armed; no active parent bash jobs.
+
+### Historical snapshot — 01:32 ET (transition strategy and windows superseded)
 
 Owner: Task Lead `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`; Coordinator `session-43415b9f-d800-4133-977e-393b093a76a8`.
 
