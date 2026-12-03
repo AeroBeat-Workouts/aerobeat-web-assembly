@@ -1140,6 +1140,13 @@ async function journeyAdaptive(J, struggle, fixed = false) {
   await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
   // A signed-in host attaches its web-api client (stand-in recording postPlay) and browserRegion's value.
   await game.evaluate((g) => { /** @type {any} */ (window).__posted = []; g.setAthleteApi({ postPlay: async (event) => { /** @type {any} */ (window).__posted.push(JSON.parse(JSON.stringify(event))); return { ok: true }; } }, { region: () => 'US' }); });
+  // Observe saves through the genuine host store interface; delegate unchanged storage behavior.
+  if (fixed) await game.evaluate((g) => {
+    const store = g.athleteRatingStore;
+    window.__fixedSaveCount = 0;
+    window.__fixedStoredBefore = sessionStorage.getItem('aerobeat.athleteScore.guest.v1');
+    g.setAthleteRatingStore({ load: () => store.load(), save: (state) => { window.__fixedSaveCount++; return store.save(state); } });
+  });
   const before = fixed ? ratingState((await debug()).d) : null;
   const requested = fixed ? await game.evaluate((g) => {
     const c = g.libraryView.collections.find((x) => x.collectionId === g.libraryView.selectedCollectionId);
@@ -1158,6 +1165,7 @@ async function journeyAdaptive(J, struggle, fixed = false) {
   if (fixed) {
     const packageId = await game.evaluate((g) => g.graph.content.getSnapshot().packageId);
     must(`${j} 3a next Play starts on the requested existing Expert package`, d.state === 'calibrating' && d.d.active && d.d.song?.servedDifficulty === 'Expert' && d.d.song?.difficulty?.mode === 'fixed' && packageId === requested.packageId && ratingState(d.d) === before, JSON.stringify({ packageId, requested, song: d.d.song }));
+    if (!struggle) await shot('vr-play-tpose-prompt');
   } else must(`${j} 3a Play in VR: the game holds all ${d.siblings?.length ?? 0} charts and starts on ${startExpect} (${struggle ? 'session rating 5.4' : 'new guest, warm-up'})`, d.state === 'calibrating' && d.d.active && d.siblings?.length === 5 && d.d.song?.servedDifficulty === startExpect && d.d.song?.ratingKey === 'flow-vr', JSON.stringify({ state: d.state, siblings: d.siblings, song: d.d.song && { served: d.d.song.servedDifficulty, key: d.d.song.ratingKey, rating: d.d.song.ratingBefore, siblingLoadMs: d.d.song.siblingLoadMs, log: d.d.song.log }, note: d.d.note }));
   await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
   await page.waitForFunction(() => (/** @type {any} */ (document.querySelector('aero-game'))).graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
@@ -1173,6 +1181,34 @@ async function journeyAdaptive(J, struggle, fixed = false) {
     await page.waitForFunction(() => !(/** @type {any} */ (document.querySelector('aero-game'))).graph.renderer.describe().xr.presenting, null, { timeout: 10000 }).catch(() => {});
     await game.evaluate((g) => g.stop());
   });
+  if (fixed) {
+    const saves = await page.evaluate(() => ({ count: window.__fixedSaveCount, storedUnchanged: sessionStorage.getItem('aerobeat.athleteScore.guest.v1') === window.__fixedStoredBefore }));
+    must(`${j} 6d fixed preparation, Play and finish make zero host rating-store saves`, saves.count === 0 && saves.storedUnchanged, JSON.stringify(saves));
+    // One lifecycle per fixed journey: signed out / downgraded host starts the NEXT genuine Play.
+    const effective = struggle ? await game.evaluate((g) => g.setAthleteDifficulty(4, { paid: false })) : await game.evaluate((g) => { g.setAthleteApi(null); return 'auto'; });
+    must(`${j} 7a ${struggle ? 'downgrade' : 'signout'} clears the next-Play fixed option`, effective === 'auto');
+    await grips([-0.2, 1.0, -0.2], [0.2, 1.0, -0.2]);
+    const menuButton = game.locator('[data-role="menu-button"]');
+    if (!(await game.evaluate((g) => g.menuOpen))) await menuButton.click();
+    await playButton.waitFor({ state: 'visible', timeout: 20000 });
+    await playButton.click();
+    const nextReady = await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g.graph.renderer.describe().xr.presenting && g.graph.gameplay.getSnapshot().session?.purpose === 'play' && g.athleteScoreDebug.active; }, null, { timeout: 30000 }).then(() => true, () => false);
+    console.log('  next-Play diagnostic: ' + JSON.stringify(await game.evaluate((g) => ({ session: g.graph.gameplay.getSnapshot().session, xr: g.graph.renderer.describe().xr, error: g.lastError, active: g.athleteScoreDebug.active, song: g.athleteScoreDebug.song, input: g.sessionInputKind, requested: g.sessionStartRequested, action: g.activeSessionAction, menuOpen: g.menuOpen }))));
+    await shot(`diagnostic-${j}-next-start-observed`);
+    must(`${j} 7b next Play is presenting with an active athlete run`, nextReady);
+    const next = await debug();
+    must(`${j} 7b NEXT Play genuinely starts Automatic after ${struggle ? 'downgrade' : 'signout'}`, next.d.song?.difficulty?.mode === 'automatic' && next.siblings?.length === 5 && next.d.song.servedDifficulty === (struggle ? 'Expert' : 'Easy'), JSON.stringify({ state: next.state, song: next.d.song, siblings: next.siblings }));
+    // A repeated headset session may require tracking recovery rather than initial calibration.
+    // Supply the same real controller T-pose as the first Play, never force a session state.
+    await grips([-0.8, 1.4, -0.05], [0.8, 1.4, -0.05]);
+    await page.waitForFunction(() => document.querySelector('aero-game').graph.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 }).catch(() => {});
+    const playingNext = await debug();
+    must(`${j} 7d next Automatic Play reaches playing after controller T-pose`, playingNext.state === 'playing' && playingNext.d.song?.difficulty?.mode === 'automatic', JSON.stringify({ state: playingNext.state, song: playingNext.d.song }));
+    await shot(`diagnostic-${j}-next-automatic`);
+    await game.evaluate(async (g) => { await g.exitVr(); g.stop(); });
+    const activityCount = await page.evaluate(() => window.__posted.length);
+    must(`${j} 7c uncounted next Play adds no second activity`, activityCount === 1, JSON.stringify({ activityCount }));
+  }
 }
 
 /** Includes R, sigma and rated-section counts for every key, plus all blend weights. */
