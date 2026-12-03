@@ -68,7 +68,7 @@ const assets = [
 ];
 // Build stamp: the commit of this branch and of every linked package (dirty trees marked "+").
 const commitOf = (path) => { const git = (...a) => execFileSync("git", ["-C", path, ...a], { encoding: "utf8" }).trim(); return git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") ? "+" : ""); };
-const sources = Object.fromEntries([[pkg.name, commitOf(rootPath)], ...packages.map(({ name, path }) => [name, (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer") ? releaseDependencyPins.find((p) => p.name === name).commit.slice(0, 7) : commitOf(path)])]);
+const sources = Object.fromEntries([[pkg.name, commitOf(rootPath)], ...packages.map(({ name, path }) => [name, (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer" || name === "@aerobeat/web-content") ? releaseDependencyPins.find((p) => p.name === name).commit.slice(0, 7) : commitOf(path)])]);
 // Menu theme files: a theme loads them with new URL("../" + path, import.meta.url), which from the
 // bundle (assets/*.js) is <base>/assets/... and <base>/fonts/...; emit each theme's committed asset
 // and font files at those paths. Names must not collide (themes, game assets).
