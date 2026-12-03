@@ -82,7 +82,7 @@ export { createAeroGameIframeBridge } from "./iframe-bridge.js";
 export { aeroGameMediaLeaseCoordinator, AeroGameMediaLeaseCoordinator } from "./media-lease-coordinator.js";
 export { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 
-import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
+import { activeWorkoutHand, defaultWorkoutModifiers, normalizeWorkoutModifiers, workoutEquipmentPosesMatch, workoutModifierIds, workoutRuntimeModifierIds } from "./workout-modifiers.js";
 
 const GAME_EVENT_NAME = "aero-game-event";
 const GAME_EVENT_ARRAY_LIMIT = 96;
@@ -2369,14 +2369,13 @@ export class AeroGame extends HTMLElement {
           const poseFrame = this.rendererFrame();
           frameEquipmentPoses = this.resolveEquipmentPoses(graph, beforeAdvance, poseInput, poseFrame);
           this.currentEquipmentPoses = frameEquipmentPoses;
-          // B1.1 (7aew): hold the last valid (length-2) poses so a pre-freeze
-          // low-confidence/no-frame window never drops active play to zero
-          // poses (which tripped the coordinator's two-pose requirement and
-          // froze gameplay while the audio clock advanced). Markers freeze at
-          // the last known position; beats + music stay in sync.
-          if (frameEquipmentPoses.length === 2) this.lastValidEquipmentPoses = frameEquipmentPoses;
+          // Hold only the active run's exact measured hand roles during the
+          // existing pre-freeze window; never reuse the opposite chosen hand.
+          const equipmentModifierIds = graph.gameplay.getSnapshot().selectedVariant?.modifierIds ?? [];
+          const freshEquipmentValid = workoutEquipmentPosesMatch(frameEquipmentPoses, equipmentModifierIds);
+          if (freshEquipmentValid) this.lastValidEquipmentPoses = frameEquipmentPoses;
           const equipmentMode = this.equipmentModeForSession(beforeAdvance);
-          const advanceEquipmentPoses = frameEquipmentPoses.length === 2 ? frameEquipmentPoses : (beforeAdvance.state === "playing" && this.lastValidEquipmentPoses.length === 2 ? this.lastValidEquipmentPoses : null);
+          const advanceEquipmentPoses = freshEquipmentValid ? frameEquipmentPoses : (beforeAdvance.state === "playing" && workoutEquipmentPosesMatch(this.lastValidEquipmentPoses, equipmentModifierIds) ? this.lastValidEquipmentPoses : null);
           if (typeof graph.gameplay.setBoxingHeightTuning === "function") graph.gameplay.setBoxingHeightTuning(this.boxingHeightTuning(graph));
           // Equipment resolution above updates the current shoulder pivots.
           // Reuse the pure Flow field only inside this synchronous advance;
