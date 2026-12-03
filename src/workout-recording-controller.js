@@ -283,7 +283,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           }
           if (terminal) return false;
           const command = await timed(() => api.start(sessionId,
-            { requestId: requestId(), playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue }, options()));
+            { requestId: requestId(), deviceId, playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue }, options()));
           if (terminal) return false;
           apply(command);
           localInitiator = !terminal;
@@ -299,8 +299,11 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
       const drained = endLocally(reason, Boolean(isPartial));
       endPromise = (async () => {
         try {
-          if (sessionId && requireAccount()) await timed(() => api.end(sessionId,
-            { requestId: requestId(), partial, reason }, options()));
+          // Normalize only the public command; retain the detailed local/finalize reason.
+          const endReason = reason === "complete" || reason === "early_end"
+            ? (isPartial ? "early_end" : reason) : "camera_failure";
+          if (sessionId && deviceId && requireAccount()) await timed(() => api.end(sessionId,
+            { requestId: requestId(), deviceId, reason: endReason }, options()));
           await drained;
           if (alive && !recorder && state !== "failed") { state = "ended"; emit(); }
           return alive && state !== "failed";

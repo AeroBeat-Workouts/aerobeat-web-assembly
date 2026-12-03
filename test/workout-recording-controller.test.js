@@ -424,6 +424,62 @@ test("scheduled start remains server-authoritative when manual pause is requeste
   f.controller.dispose();
 });
 
+test("start and end use the actual registered camera or player device ID", async () => {
+  for (const camera of [true, false]) {
+    const f = fixture();
+    const registeredId = camera ? "registered-front-7" : "registered-player-9";
+    f.api.registerDevice = async (...args) => {
+      f.calls.push(["registerDevice", ...args]);
+      return f.command("registerDevice", { deviceId: registeredId });
+    };
+    if (camera) await f.controller.enableCamera({ userGesture: true });
+    assert.equal(await f.controller.startPlaylist(playlist), true);
+    assert.deepEqual(f.calls.find((call) => call[0] === "start")[2], {
+      requestId: "synthetic-request", deviceId: registeredId, playlistId: "workout",
+      fullPlaylist: true, queue: ["song-a", "song-b"]
+    });
+    await f.controller.endPlaylist();
+    assert.deepEqual(f.calls.find((call) => call[0] === "end")[2], {
+      requestId: "synthetic-request", deviceId: registeredId, reason: "complete"
+    });
+    f.controller.dispose();
+  }
+});
+
+test("end body has canonical reason without partial while finalize retains details", async () => {
+  for (const [input, canonical] of [
+    [{}, "complete"],
+    [{ partial: true }, "early_end"],
+    [{ partial: true, reason: "camera_failure" }, "camera_failure"],
+    [{ partial: true, reason: "camera_disconnected" }, "camera_failure"],
+    [{ partial: false, reason: "upload_backpressure" }, "camera_failure"]
+  ]) {
+    const f = fixture(); await recording(f);
+    await f.controller.endPlaylist(input);
+    const end = f.calls.find((call) => call[0] === "end")[2];
+    assert.deepEqual(end, { requestId: "synthetic-request", deviceId: "camera-a", reason: canonical });
+    const final = f.calls.find((call) => call[0] === "finalize")[3];
+    assert.equal(final.partial, Boolean(input.partial));
+    assert.equal(final.reason, input.reason ?? (input.partial ? "early_end" : "complete"));
+    assert.equal(final.chunks.length, 1); // Final encoder fragment still drains.
+    f.controller.dispose();
+  }
+});
+
+test("ending before registration finishes never fabricates a controlling device", async () => {
+  const f = fixture(); const registration = deferred();
+  f.api.registerDevice = async () => registration.promise;
+  const starting = f.controller.startPlaylist(playlist);
+  await tick();
+  assert.equal(await f.controller.endPlaylist({ partial: true }), true);
+  assert.equal(f.calls.some((call) => call[0] === "end"), false);
+  registration.resolve(f.response({ deviceId: "late-player" }));
+  assert.equal(await starting, false);
+  assert.equal(f.calls.some((call) => call[0] === "start"), false);
+  assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+  f.controller.dispose();
+});
+
 test("single response boundary rejects malformed commands and more than two cameras", () => {
   const f = fixture();
   assert.throws(() => normalizeWorkoutRecordingResponse(f.response({ version: -1 })), /invalid_command/);
