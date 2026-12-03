@@ -70,6 +70,8 @@ function row(kit, entry, x, y, w, action, saving) {
 }
 
 /** view.groups contains only real host destinations; no prototype settings are invented.
+ * view.versionText is formatted from the host's existing release/compiled identity; unknown stays hidden.
+ * Approved 0.1.3 delta: one read-only bottom line, shared by flat and VR.
  * actions: select(id), back(). Locked choices use the kit's completed-selection Premium prompt.
  */
 export function renderSettings(kit, view, actions) {
@@ -78,7 +80,9 @@ export function renderSettings(kit, view, actions) {
       x: 520 + i % 3 * 280, y: 330 + Math.floor(i / 3) * 270, w: 220,
       label: group.label, sub: group.sub, icon: group.icon, locked: Boolean(group.locked),
       disabled: Boolean(v.saving || group.disabled), onSelect: () => a.select(group.id) })),
-    errorNote(k, v.error), back(a.back, 'Home', v.saving)]);
+    errorNote(k, v.error),
+    { ...note(k, 'settings-version', 800, 850, 640, 48, v.versionText || ''), hidden: !v.versionText },
+    back(a.back, 'Home', v.saving)]);
 }
 
 /** view: signedIn, actual handle/tierLabel/ageLabel/scoreLabel/friendCode, rows, saving/error.

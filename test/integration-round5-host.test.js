@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createRound5Host } from '../src/integration/round5-host.js';
+import { buildIdentityText } from '../src/integration/build-identity.js';
 import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
@@ -47,6 +48,7 @@ function fixture() {
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
   const context = {
     menu, pc: {}, round5Host: null, vertical: { route: 'setup', difficulty: 'auto', error: '', busy: false, page: 0 },
+    buildIdentityText, settingsIdentity: { product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' },
     flatUi: { phase: null, run: null, map: null, session: null, view: null, busy: false },
     backButton: { hidden: false, click() { calls.push(['menu']); } },
     getAudioMixSnapshot: () => ({ ...mix }), setAudioMixSnapshot(value) { Object.assign(mix, value); calls.push(['mix', value]); },
@@ -75,6 +77,23 @@ function fixture() {
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
 }
+
+test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
+  for (const xr of [false, true]) {
+    const f = fixture(), c = f.context, text = [];
+    c.menu.xr.active = xr;
+    f.kit.draw.T = (_g, value) => text.push(value);
+    c.probe.showRound5('settings');
+    const footer = f.part('settings-version');
+    assert.ok(footer && !footer.hidden, `footer present for xr=${xr}`);
+    assert.equal(footer.onSelect, undefined);
+    footer.draw({}, footer.w, footer.h);
+    assert.ok(text.includes('Version 0.1.3 (build b9c341d6)'));
+    c.probe.showRound5('home');
+    assert.equal(footer.alive, false); assert.equal(f.part('settings-version'), undefined);
+    assert.equal(c.menu.hiddenCalls.length, 0);
+  }
+});
 
 test('production host suppresses only stock, restores legacy and disposes subscriptions once', () => {
   const menu = menuFixture(), kit = kitFixture();

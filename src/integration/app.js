@@ -42,6 +42,7 @@ import { createRound5Host } from "./round5-host.js";
 import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from "./round5-primary.js";
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from "./round5-account.js";
+import { buildIdentityText } from "./build-identity.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { getAudioMixSnapshot, setAudioMixSnapshot } from "../audio-mix-coordinator.js";
 import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
@@ -132,6 +133,10 @@ let camera = null;
 /** Production parts have a separate lifetime from the temporarily unported domain kit. */
 let round5Host = null;
 const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null };
+/* global __AEROBEAT_INTEGRATION_SOURCES__, __AEROBEAT_PACKAGE_VERSION__ */
+const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
+/** @type {import("./build-identity.js").BuildIdentity} */
+const settingsIdentity = { product: typeof __AEROBEAT_PACKAGE_VERSION__ === "undefined" ? null : __AEROBEAT_PACKAGE_VERSION__, commit: build?.["@aerobeat/web-assembly"] };
 const covers = new Map();
 // Only flat gameplay uses these parts. The game's existing XR B/A pause owner is unchanged.
 const flatUi = { phase: null, run: null, map: null, session: null, view: null, busy: false };
@@ -492,7 +497,7 @@ function showRound5(route, supplied = null, actions = null) {
       screen = renderOptions(kit, view, { back: () => showRound5("preview"), done: () => showRound5("preview"),
         setDifficulty: (value) => { vertical.difficulty = value; syncDifficulty(); refreshRound5(); },
         setOption: (key, on) => { if (key === "obstaclesOff") setGameSetupSnapshot({ ...getGameSetupSnapshot(), obstaclesEnabled: !on }); syncDifficulty(); refreshRound5(); } });
-    } else if (route === "settings") screen = renderSettings(kit, { groups: [
+    } else if (route === "settings") screen = renderSettings(kit, { versionText: buildIdentityText(settingsIdentity), groups: [
       { id: "theme", label: "Personal theme", icon: "crown" }, { id: "account", label: "Account", icon: "account" },
       ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
       { id: "input", label: "Input", icon: "calibrate" }, { id: "more", label: "More", icon: "settings" },
@@ -1556,8 +1561,6 @@ function placeholderContent() {
 // Hooks for scripts/e2e-integration.mjs. `build`: the commit of this branch and of every linked
 // package the bundle was built from (vite.integration.config.js), so a run on a deployed copy
 // records what it tested.
-/* global __AEROBEAT_INTEGRATION_SOURCES__ */
-const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; } },

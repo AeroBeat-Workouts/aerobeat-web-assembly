@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createDrawing } from '../src/menu/kit/drawing.js';
+import { buildIdentityText } from '../src/integration/build-identity.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
 
 function harness() {
@@ -29,6 +30,34 @@ test('settings uses host destinations only and does not turn tier locks into nav
   h.select(screen, 'settings-theme'); assert.deepEqual(h.calls, []);
   h.select(screen, 'settings-account'); assert.deepEqual(h.calls, [['select', 'account']]);
   assert.equal(screen.parts.some((p) => /mock|dev|audio/.test(p.name)), false);
+});
+
+test('Settings build footer is readable, read-only, updates in place and retires with its screen', () => {
+  const h = harness(), identity = Object.freeze({ product: '0.1.3', commit: 'b9c341d6392355f158a83e942d43a17e02a0d360' });
+  const screen = renderSettings(h.kit, { groups: [], versionText: buildIdentityText(identity) }, h.actions);
+  const footer = h.target(screen, 'settings-version');
+  assert.ok(h.draw(screen).includes('Version 0.1.3 (build b9c341d6)'));
+  assert.deepEqual([footer.x, footer.y, footer.w, footer.h, footer.depth], [800, 850, 640, 48, 1.8]);
+  assert.equal(footer.hidden, false); assert.equal(footer.onSelect, undefined);
+  h.select(screen, 'settings-version'); assert.deepEqual(h.calls, []);
+  screen.update({ groups: [], versionText: buildIdentityText({ product: '0.1.0', commit: 'abcdef0+' }) });
+  assert.equal(h.target(screen, 'settings-version'), footer);
+  assert.ok(h.draw(screen).includes('Version 0.1.0 (build abcdef0+)'));
+  screen.update({ groups: [] }); assert.equal(footer.hidden, true);
+  assert.equal(h.draw(screen).some(s => s.startsWith('Version ')), false);
+  screen.remove(); screen.remove(); assert.ok(h.removed.includes(footer));
+  screen.update({ groups: [], versionText: buildIdentityText(identity) }); assert.equal(screen.parts.length, 0);
+});
+
+test('build text preserves real package version/hash/dirty marker without inventing missing metadata', () => {
+  assert.equal(buildIdentityText({ product: '0.1.3', commit: '123456789abcdef0123456789abcdef0123456789' }), 'Version 0.1.3 (build 12345678)');
+  assert.equal(buildIdentityText({ product: '0.1.0', commit: 'abcdef012+' }), 'Version 0.1.0 (build abcdef01+)');
+  for (const value of [null, {}, { version: 1, commit: 'abcdef012' }, { product: '0.1.3', commit: 'fake hash' }])
+    assert.equal(buildIdentityText(value), '');
+  const app = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  assert.match(app, /product: typeof __AEROBEAT_PACKAGE_VERSION__/u);
+  assert.match(app, /commit: build\?\.\["@aerobeat\/web-assembly"\]/u);
+  assert.match(app, /versionText: buildIdentityText\(settingsIdentity\)/u);
 });
 
 test('guest account sign-in invokes only supplied real auth action, signed-in rows are host supplied', () => {
