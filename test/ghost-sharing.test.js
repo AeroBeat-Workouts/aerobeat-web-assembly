@@ -105,10 +105,31 @@ test("10 MiB exact upload is allowed and caller requestId is preserved across ex
   assert.deepEqual(f.calls.filter(call => call.path === "/v1/ghosts").map(call => [call.body.requestId, call.body.byteSize]), [["stable-run-id", GHOST_SHARE_MAX_BYTES], ["stable-run-id", GHOST_SHARE_MAX_BYTES]]);
 });
 
-test("signed-out share/find/download/withdraw cannot send requests", async () => {
+test("signed-out share/listOwned/find/download/withdraw cannot send requests", async () => {
   const f = fixture(null);
-  for (const work of [() => f.client.shareRun(f.run()), () => f.client.find(identity()), () => f.client.download("ghost-1", identity()), () => f.client.withdraw("ghost-1")]) await rejects(work(), "unauthenticated");
+  for (const work of [() => f.client.shareRun(f.run()), () => f.client.listOwned(), () => f.client.find(identity()), () => f.client.download("ghost-1", identity()), () => f.client.withdraw("ghost-1")]) await rejects(work(), "unauthenticated");
   assert.equal(f.calls.length, 0); assert.equal(f.objects.length, 0);
+});
+
+for (const tier of ["free", "paid", "admin"]) test(`${tier} can list owned metadata after reload without requesting movement URLs`, async () => {
+  const f = fixture(tier);
+  const rows = [{ ghostId: "ghost-1", score: 123, format: f.state.row.format, schemaVersion: 2, compatibleIdentity: identity(), published: true, createdAt: "2026-12-03T23:00:00.000Z" }];
+  f.state.override = () => ({ status: 200, body: { ghosts: rows } });
+  assert.deepEqual(await f.client.listOwned(), rows);
+  assert.deepEqual(f.calls, [{ path: "/v1/ghosts", method: "GET" }]);
+  assert.equal(f.objects.length, 0);
+  assert.equal("downloadUrl" in rows[0], false);
+});
+
+test("owner list reads current sign-in after downgrade, supports empty list and propagates API errors", async () => {
+  const f = fixture(); f.api.athlete.tier = "free";
+  f.state.override = () => ({ status: 200, body: { ghosts: [] } });
+  assert.deepEqual(await f.client.listOwned(), []);
+  f.state.override = () => ({ status: 200, body: {} });
+  await rejects(f.client.listOwned(), "invalid_response");
+  f.state.override = () => ({ status: 403, body: { code: "forbidden", message: "not permitted" } });
+  await rejects(f.client.listOwned(), "forbidden");
+  assert.equal(f.objects.length, 0);
 });
 
 for (const tier of ["paid", "admin"]) test(`${tier} finds friend numeric DTOs using the real compatible-identity request shape`, async () => {

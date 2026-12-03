@@ -84,6 +84,12 @@ export function createGhostSharing({ api, fetch: fetchObject = globalThis.fetch 
       if (result.ghostId !== upload.ghostId || result.published !== true) throw failure("invalid_response", "Ghost publication was not confirmed");
       return result;
     },
+    async listOwned() {
+      signedIn();
+      const result = await request("/v1/ghosts", { method: "GET" });
+      if (!Array.isArray(result.ghosts)) throw failure("invalid_response", "Owned ghosts did not return a list");
+      return result.ghosts;
+    },
     async find(compatibleIdentity) {
       paid();
       const identity = copyIdentity(compatibleIdentity);
