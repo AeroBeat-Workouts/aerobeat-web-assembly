@@ -179,10 +179,15 @@ export function renderOptions(kit, view, actions) {
       if (v.paid === true) T(g, lv ? `Level ${lv}` : 'Auto', W - 24, H / 2 + 6, { size: 17, align: 'right', max: 85 });
     } }, (v) => ({ locked: v.paid !== true, disabled: Boolean(v.loading) }));
   [['obstaclesOff', 'Obstacles off'], ['oneHanded', 'One-handed'], ['seated', 'Seated']].forEach(([key, label], i) => {
+    // Only Obstacles has a real gameplay controller in 0.1.3. Coordinator-approved
+    // residual: keep the other two visible, disabled and explicitly Coming soon.
+    const available = key === 'obstaclesOff';
     s.add({ kind: 'pill', x: 800, y: 400 + i * 100, w: 460, h: 80, name: 'opt-' + key,
-      onSelect: () => actions.setOption(key, !s.view[key]), draw: (g, W, H) => {
-        T(g, label, 34, H / 2 + 8, { size: 24, max: W - 160 }); toggle(g, W - 90, H / 2 - 15, s.view[key] === true);
-      } }, (v) => ({ disabled: Boolean(v.loading) }));
+      onSelect: () => { if (available) actions.setOption(key, !s.view[key]); }, draw: (g, W, H) => {
+        T(g, label, 34, available ? H / 2 + 8 : H / 2 - 4, { size: 24, max: W - 160 });
+        if (!available) T(g, 'Coming soon', 34, H / 2 + 20, { size: 15, weight: 400, color: SOFT, max: W - 160 });
+        toggle(g, W - 90, H / 2 - 15, available && s.view[key] === true);
+      } }, (v) => ({ disabled: !available || Boolean(v.loading) }));
   });
   s.add({ kind: 'pill', x: 800, y: 720, w: 260, h: 64, label: 'Done', accent: true, name: 'opt-done', onSelect: () => actions.done() });
   back(s, actions.back);
