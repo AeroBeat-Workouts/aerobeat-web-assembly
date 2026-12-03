@@ -2690,17 +2690,14 @@ export class AeroGame extends HTMLElement {
       const prepared = preparedNextFamilies.get(this);
       const current = () => this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed";
       const ready = () => current() && session.purpose === "play" && prepared && preparedNextFamilies.get(this) === prepared
-        && prepared.graph === graph && prepared.generation === generation && !prepared.signal.aborted
-        && prepared.settings === JSON.stringify(this.boxingReprocessSettings()) && prepared.authoringSnapshot === graph.authoring.getSnapshot?.()
-        && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
-        && prepared.token && prepared.librarySnapshot && prepared.persistenceToken
+        && !prepared.signal.aborted && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
+        && prepared.token && prepared.librarySnapshot
         && prepared.entries.some((entry) => entry.handle.packageId === prepared.selection.packageId) && prepared.collectionId === prepared.selection.collectionId;
       // One bounded check, never a database read or async chain per animation frame.
       setTimeout(async () => {
         try {
           if (!ready()) return;
-          const freshness = graph.authoring[Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")];
-          if (typeof freshness?.isCurrent !== "function" || !await freshness.isCurrent(prepared.persistenceToken)) return;
+          if (await freshNextFamily(this) !== prepared) return;
           if (!ready() || owner.ending) return;
           owner.ending = true;
           this.hostedContinuationFeedback = { graph, generation, sessionGeneration, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };

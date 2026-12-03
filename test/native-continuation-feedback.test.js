@@ -30,12 +30,14 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     comboMultiplierLabel: () => "x1",
+    // Parent owns the actual freshness implementation; this stub supplies its record-or-null contract.
+    freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
     aeroGameMediaLeaseCoordinator: { async release() {}, snapshot: () => ({}) }
   });
   const snapshot = { session: { state: "completed", purpose: "play" }, scorePartitions: [{ score: 456, combo: 7, maxCombo: 9, hits: 10, misses: 1 }], countdown: { value: 3 } };
   const authoringSnapshot = {}, controller = new AbortController(), host = { app: { xr: { session: {} } }, camera: {} };
   const graph = {
-    authoring: { getSnapshot: () => authoringSnapshot, [Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")]: { isCurrent(token) { freshnessCalls++; assert.equal(token, prepared.persistenceToken); return freshness(); } } },
+    authoring: { getSnapshot: () => authoringSnapshot },
     gameplay: { getSnapshot: () => snapshot, stop() { snapshot.session.state = "stopped"; }, setLeaseSnapshot() {} },
     audio: { async stop() {} }, cv: { async stop() {} }, video: { pause() {} },
     renderer: { parkHosted() { events.push("park"); }, setXrHud(value) { hud.push(value); } }
@@ -89,12 +91,13 @@ for (const xr of [false, true]) test(`native ${xr ? "XR" : "flat"} ready family 
   assert.equal(ended(f).length, 1);
 });
 
-for (const scenario of ["terminal", "missing-token", "missing-seam", "partial", "stale", "failed", "test"]) test(`${scenario} retains the exact terminal dwell`, async () => {
+for (const scenario of ["terminal", "missing-token", "missing-seam", "partial", "stale", "foreign", "failed", "test"]) test(`${scenario} retains the exact terminal dwell`, async () => {
   const f = fixture({ prepared: scenario !== "terminal" });
-  if (scenario === "missing-token") f.prepared.persistenceToken = null;
-  if (scenario === "missing-seam") delete f.graph.authoring[Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness")];
+  // Missing persistence seam/token are reported as null by the parent's shared helper.
+  if (scenario === "missing-token" || scenario === "missing-seam") f.freshness(async () => false);
   if (scenario === "partial") f.prepared.librarySnapshot = null;
   if (scenario === "stale") f.freshness(async () => false);
+  if (scenario === "foreign") f.freshness(async () => ({ ...f.prepared }));
   if (scenario === "failed") f.freshness(async () => { throw new Error("unavailable"); });
   if (scenario === "test") f.snapshot.session.purpose = "visual_test";
   f.frame(); await f.flush();
@@ -109,7 +112,7 @@ for (const scenario of ["terminal", "missing-token", "missing-seam", "partial", 
   assert.ok(f.calls() <= 1);
 });
 
-for (const scenario of ["abort", "family", "connection", "session", "settings", "library", "selection-generation", "authoring", "host", "stop"]) test(`pending freshness cannot continue after ${scenario} changes`, async () => {
+for (const scenario of ["abort", "family", "connection", "session", "library", "selection-generation", "host", "stop"]) test(`pending freshness cannot continue after ${scenario} changes`, async () => {
   const f = fixture(); let resolve;
   f.freshness(() => new Promise((done) => { resolve = done; }));
   f.frame();
@@ -119,10 +122,8 @@ for (const scenario of ["abort", "family", "connection", "session", "settings", 
   if (scenario === "family") f.families.set(f.game, { ...f.prepared });
   if (scenario === "connection") f.game.connectedGeneration++;
   if (scenario === "session") f.game.sessionGeneration++;
-  if (scenario === "settings") f.game.boxingReprocessSettings = () => ({ spacing: 2 });
   if (scenario === "library") f.game.libraryView = { ...f.game.libraryView };
   if (scenario === "selection-generation") f.game.librarySelectionGeneration++;
-  if (scenario === "authoring") f.graph.authoring.getSnapshot = () => ({});
   if (scenario === "host") f.game.hostedVr = { ...f.host };
   if (scenario === "stop") await f.game.stop();
   resolve(true); await checking; await f.flush();
