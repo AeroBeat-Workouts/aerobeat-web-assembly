@@ -3,6 +3,62 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkoutRecordingFeature, projectWorkoutRecordingFeedback, projectWorkoutRecordingSlots } from '../src/integration/workout-recording.js';
 
+const playlist = { purpose: 'play', fullPlaylist: true, playlistId: 'workout', queue: ['song-a', 'song-b'] };
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+// Real feature/controller/recorder with browser primitives replaced only at globals.
+function scheduledFixture(t, { rejectStart = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let clock = 1000, cameraTrack, starts = 0, quits = 0;
+  const epoch = 1796324400000, calls = [], routes = [];
+  class Track extends EventTarget {
+    constructor() { super(); this.readyState = 'live'; }
+    clone() { cameraTrack = new Track(); return cameraTrack; }
+    stop() { this.readyState = 'ended'; }
+  }
+  class Stream {
+    constructor(tracks) { this.tracks = tracks; }
+    getVideoTracks() { return this.tracks; }
+    getTracks() { return this.tracks; }
+  }
+  class Media extends EventTarget {
+    static isTypeSupported(type) { return type === 'video/webm'; }
+    constructor() { super(); this.state = 'inactive'; }
+    start() { this.state = 'recording'; starts++; }
+    stop() { this.state = 'inactive'; this.dispatchEvent(new Event('stop')); }
+  }
+  for (const [name, value] of [['MediaStream', Stream], ['MediaRecorder', Media]]) {
+    const prior = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    t.after(() => { if (prior) Object.defineProperty(globalThis, name, prior); else delete globalThis[name]; });
+  }
+  t.mock.method(performance, 'now', () => clock);
+  const command = (extra = {}) => ({ sessionId: 'session-a', state: 'ready', version: 1, serverTimeMs: epoch + clock,
+    cameras: [{ deviceId: 'camera-a', role: 'front', ready: true }, { deviceId: 'remote-side', role: 'side', ready: true }], ...extra });
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ url, method: init.method, body });
+    let value;
+    if (url.endsWith('/sessions')) value = command();
+    else if (url.endsWith('/devices')) value = command({ deviceId: 'camera-a', version: 2 });
+    else if (url.endsWith('/start')) {
+      if (rejectStart) return new Response(JSON.stringify({ code: 'not_ready' }), { status: 409 });
+      value = command({ state: 'scheduled', version: 3, startAtMs: epoch + clock + 3000 });
+    } else if (url.endsWith('/heartbeat')) value = command({ state: 'scheduled', version: 3, startAtMs: epoch + 4000 });
+    else if (url.endsWith('/end')) value = command({ state: 'ended', version: 4, reason: 'camera_failure' });
+    else throw new Error('Unexpected request');
+    return new Response(JSON.stringify(value), { status: 200 });
+  });
+  const auth = { athlete: { athleteId: 'athlete-a' }, getToken: () => 'private-test-token' };
+  const feature = createWorkoutRecordingFeature({ auth, getTier: () => 'paid', getMenu: () => null,
+    getCameraStream: () => new Stream([new Track()]), navigate: (route) => routes.push(route),
+    playPlaylist: () => {}, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
+  t.after(() => feature.dispose());
+  return { feature, calls, routes, auth, get starts() { return starts; }, get quits() { return quits; },
+    failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
+    advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
+}
+
 // Frozen server builder: no pose worker, no nonempty observation/comparison DTO.
 const feedback = (extra = {}) => ({ id: 'session-a', sessionId: 'session-a', state: 'partial',
   createdAt: 1796324400000, durationSec: 60, cameraCount: 1,
@@ -115,4 +171,59 @@ test('feature consumes frozen list/feedback JSON through its existing authentica
   assert.deepEqual(feature.view().slots, []);
   assert.equal(feature.view().replacesLabel, '');
   assert.equal(feature.view().sideAvailable, false);
+});
+
+test('accepted scheduled start ends paired setup once if local camera fails before play', async (t) => {
+  const f = scheduledFixture(t);
+  await f.feature.action('enable-camera');
+  const starting = f.feature.startPlaylist(playlist);
+  await flush();
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/start')).length, 1);
+  f.failCamera(); await flush();
+  assert.equal(f.feature.view().state, 'failed');
+  f.advance(3000);
+  assert.equal(await starting, false);
+  assert.deepEqual(f.calls.filter((call) => call.url.endsWith('/end')).map((call) => call.body), [
+    { requestId: f.calls.find((call) => call.url.endsWith('/end')).body.requestId, deviceId: 'camera-a', reason: 'camera_failure' }
+  ]);
+  assert.equal(f.starts, 0);
+  assert.equal(f.quits, 0);
+  assert.deepEqual(f.routes, []); // No saving/feedback navigation recursion.
+  assert.ok(!f.calls.some((call) => /\/(finalize|chunks)$/u.test(call.url)));
+});
+
+test('ordinary ineligibility and rejected server start never issue paired-camera end', async (t) => {
+  const f = scheduledFixture(t, { rejectStart: true });
+  assert.equal(await f.feature.startPlaylist({ ...playlist, fullPlaylist: false }), false);
+  assert.equal(f.calls.length, 0);
+  await f.feature.action('enable-camera');
+  assert.equal(await f.feature.startPlaylist(playlist), false);
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 0);
+  assert.equal(f.quits, 0);
+});
+
+test('successful accepted schedule can still proceed without end', async (t) => {
+  const f = scheduledFixture(t);
+  await f.feature.action('enable-camera');
+  const starting = f.feature.startPlaylist(playlist);
+  await flush();
+  f.advance(3000);
+  assert.equal(await starting, true);
+  assert.equal(f.starts, 1);
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 0);
+});
+
+test('account switch or disposal during accepted schedule cannot send end with stale identity', async (t) => {
+  const f = scheduledFixture(t);
+  await f.feature.action('enable-camera');
+  const starting = f.feature.startPlaylist(playlist);
+  await flush();
+  f.auth.athlete = { athleteId: 'other-athlete' };
+  f.feature.accountChanged();
+  f.feature.dispose();
+  f.advance(3000);
+  assert.equal(await starting, false);
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 0);
+  assert.equal(f.starts, 0);
+  assert.equal(f.quits, 0);
 });

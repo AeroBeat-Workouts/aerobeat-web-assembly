@@ -211,7 +211,11 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
           const waitMs = Math.max(0, snapshot.scheduledStartMs - (performance.now() + snapshot.offsetMs));
           await new Promise((resolve) => setTimeout(resolve, waitMs));
         }
-        return !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
+        const canPlay = !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
+        // Server already accepted this start. Close paired cameras if local play
+        // cannot proceed; controller owns identity/terminal/once-only authority.
+        if (!canPlay) await active.endPlaylist({ partial: true, reason: 'camera_failure' });
+        return canPlay;
       }
       return false;
     },
