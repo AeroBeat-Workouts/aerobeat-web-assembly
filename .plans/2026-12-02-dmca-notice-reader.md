@@ -1,6 +1,17 @@
 # Read the whole copyright notice
 
-Status: complete for the approved source/local-built0.1.3 handoff; not deployed. Owner: DMCA Task Lead, reporting only to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8. Bead: aerobeat-web-assembly-vbch.
+Status: approved frontend pickup prepared on Dec3 for parent integration; not deployed. Domain owner: DMCA Task Lead. Pickup owner: ordinary worker for menu integration session-4672642e-3b18-4eaa-b364-1df9269fb221, under parent Bead aerobeat-web-assembly-tme9. Original source Bead: aerobeat-web-assembly-vbch.
+
+## Dec3 isolated integration pickup
+
+Coordinator43415 cleared0.1.3 at08:26 after stable0.1.2. This bounded pickup uses detached worktree `.menu-013-dmca` from menu-integration f5ebc3a. Parent's tree and branch were not modified. Consume commits in order: **0a1b68bbd2ffb19b015b228c7c15f0a31446c2ff** (7056ab3) then **8373b3a16d0ddeca0a9d9734454570dd8701d8aa** (4c92bc8), followed by this integration record.
+
+- The only content conflict was README insertion order. Retained both the parent's BeatSaver compatibility section and the complete-notice section. app.js merged automatically; reader code/tests are byte-identical to7056ab3. Release pins, SDK, hosted gameplay, VR height and stable b530231 kit-host source remain unchanged.
+- Fresh dependency-free run: `node --test test/dmca-ui-pagination.test.js test/integration-my-music-kit.test.js test/integration-friends.test.js` **30/30 PASS**, including four pagination and four kit-host lifetime regressions. Syntax checks for app.js, dmca-ui.js and e2e-integration-dmca.mjs PASS. `check:jsdoc`, `check:imports`, `check:components` and `check:docs` PASS.
+- The first broader unit invocation also included integration-dmca-ui.test.js:30 passed, one file failed before tests could load because this new worktree has no installed `@aerobeat/web-content-authoring`. An ordinary `npm install --ignore-scripts --package-lock=false --no-audit --no-fund` then failed EROFS writing the default npm cache outside this session's writable scope. No escalation or alternate install attempted. Parent must run that integration suite with its normal dependencies; no full-suite/build pass is claimed.
+- Source plan carried a trailing blank-line whitespace error; this record removes it. No other source correction, notice text rewrite, fixture/configuration mutation or saved-message backfill was made.
+- No browser/hardware action, API edit/deployment, publication or dependency repin occurred. Existing default-build provenance drift remains an unwaived gap. Historical images/results below belong only to source7056ab3/API d35e2a5/bundle B5jk4EKy, not this combined tuple.
+- Next: parent cherry-picks the three owned commits, runs combined integration/source/build checks without bypassing provenance guards, and coordinates Backend-owned d35e2a5. Domain DMCA Lead retains the eventual actual published-build notice proof. The Round5 kit port remains0.1.4 scope.
 
 ## Current decision and next check
 
@@ -74,4 +85,3 @@ Native tracker owner `session-8f8f563e-547b-49b1-ab48-49ff357f5109`, scope vbch,
 - Frontend integrated units13/13 and backend full suite228/228 passed. Source syntax and the child dependency-free documentation/import/component checks passed. The broader unrelated local-browser console suite was not run on Pico. Installer reported three high dependency advisories; no dependency manifest was changed or audit fix attempted. Npm's only generated lockfile drift was an unrelated local Aero-theme version label; it was reverted, not included in this feature.
 - All relevant jobs and worker results collected. Own Spark launcher PID319618 was stopped gracefully; SSH job305 exited0 and its loopback tunnels closed. Center was notified of release17:19Eastern; cleanup reminder10 was deleted. No test account or production API data was created in these fixture-only checks. Reusable pre-existing launcher/T-pose retained remotely; shared runtime untouched.
 - Resume at integration: merge/cherry-pick dmca-notice-reader and isolated backendd35e2a5 for0.1.3, then use the normal Coordinator-owned publication flow. Backend change affects only newly generated messages; existing saved bodies are not backfilled. No deployment, release version bump, new security mechanism or silent baseline repin was performed here. Stop further slice verification: agreed checks pass.
-
