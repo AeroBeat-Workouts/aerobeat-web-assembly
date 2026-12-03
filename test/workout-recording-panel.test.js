@@ -1,0 +1,76 @@
+// @ts-check
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorkoutRecordingPanel, WORKOUT_RECORDING_COPY } from '../src/menu/workout-recording-panel.js';
+
+function setup() {
+  const live = new Map(), calls = [], drawn = [];
+  let added = 0;
+  const kit = {
+    tokens: { palette: {}, soft: '#555' },
+    draw: { T: (_g, value) => drawn.push(value), wrapLines: (_g, value) => [value] },
+    add(definition) {
+      added++;
+      const part = { ...definition, set(next) { Object.assign(this, next); } };
+      live.set(part.name, part); return part;
+    },
+    remove(part) { live.delete(part.name); }
+  };
+  const panel = createWorkoutRecordingPanel({ kit, onAction: (...args) => calls.push(args) });
+  return { panel, live, calls, drawn, get added() { return added; }, draw() { live.get('recording-content').draw({},1120); } };
+}
+
+test('same Pro feature and visible three-slot replacement notice, no implicit camera start', () => {
+  const s = setup(); s.panel.show({pro:true}); s.draw();
+  assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.slots));
+  assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.consent));
+  assert.deepEqual(s.calls, []);
+  assert.equal(s.live.get('recording-play').disabled, true);
+  s.live.get('recording-enable').onSelect();
+  assert.deepEqual(s.calls, [['enable-camera', {role:'front'}]]);
+});
+
+test('signed-out/downgraded can access retained workouts but cannot enable or play new recording', () => {
+  const s = setup(); s.panel.show({pro:false,slots:[{id:'owned', label:'Previous workout'}]});
+  assert.equal(s.live.get('recording-enable').disabled, true);
+  s.live.get('recording-enable').onSelect(); assert.deepEqual(s.calls, []);
+  s.live.get('recording-slot-0').onSelect();
+  assert.deepEqual(s.calls, [['feedback','owned']]);
+});
+
+test('camera role is explicit, readiness gates play, polling preserves existing target identity', () => {
+  const s = setup(); s.panel.show({pro:true,cameras:[{role:'front',status:'ready'}]});
+  const play = s.live.get('recording-play'), added = s.added;
+  s.panel.update({status:'Camera ready'});
+  assert.equal(s.live.get('recording-play'), play);
+  assert.equal(s.added, added);
+  assert.equal(play.disabled, false); play.onSelect();
+  s.live.get('recording-role').onSelect();
+  assert.deepEqual(s.calls, [['play', undefined],['camera-role','side']]);
+});
+
+test('recording and early-end feedback share panel without starting another recording', () => {
+  const s = setup(); s.panel.show({state:'recording',pro:true});
+  assert.equal(s.live.has('recording-enable'), false);
+  s.live.get('recording-end').onSelect(); assert.equal(s.calls[0][0], 'end');
+  s.panel.update({screen:'feedback',state:'processing',recordingId:'session1'});
+  assert.equal(s.live.has('recording-end'), false);
+  s.draw(); assert.ok(s.drawn.includes('You can leave and return while your workout is processed.'));
+  assert.equal(s.live.get('recording-front').disabled,true);
+  assert.equal(s.live.get('recording-delete').disabled,false);
+});
+
+test('feedback playback and deletion carry owned recording identifier; no metric invention', () => {
+  const s = setup(); s.panel.show({screen:'feedback',state:'ready',recordingId:'r1',frontAvailable:true});
+  s.draw(); assert.ok(s.drawn.includes('Not enough usable tracking for form tips.'));
+  s.live.get('recording-front').onSelect(); s.live.get('recording-delete').onSelect();
+  assert.deepEqual(s.calls, [['playback',{id:'r1',view:'front'}],['delete','r1']]);
+});
+
+test('hide/dispose release parts and stale event handlers cannot record', () => {
+  const s = setup(); s.panel.show({pro:true}); const callback = s.live.get('recording-enable').onSelect;
+  s.panel.hide(); assert.equal(s.live.size,0); callback(); assert.deepEqual(s.calls,[]);
+  s.panel.show({pro:true}); s.panel.dispose(); callback();
+  assert.equal(s.live.size,0); assert.deepEqual(s.calls,[]);
+  s.panel.show({pro:true}); assert.equal(s.live.size,0);
+});
