@@ -1,6 +1,33 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Actual QA complete: warm+visual PASS / strict250 FAIL; ALL owned resources closed
+## Current approved slice: authoring5dd ONLY repin/build/passive staging; NO active grant
+
+Parent authorized ONLY authoring5dd07438a85f63119502cacf838e095cfca3f9bc,
+tree14a6812850daff69957b4a35b98360c8f11104fa, onto the EXACT tested fe6/84e9f91
+consumer runtime/content8401/vendor86. Isolated `.vr-authoring-read-kpb9` is clean,
+exact baseline d5007521baed89561695f39f349fd82b746b4224; canonical SDKs stay unchanged.
+SDK moves IDB list/read copy/check work after readonly completion and yields within
+records through shared canonical steps at8ms. SAME API/errors/ownedbytes/hash/summary;
+atomic clone remains atomic, not a claimed250ms guarantee. No other SDK/API repin.
+
+This slice pins ONLY authoring in existing release metadata, temporarily aliases clean
+isolated authoring5dd and vendor86 for the actual Vite build, restores package.json,
+and creates NEW immutable `dist-kpb9-api-cache-idbread-after`. No node_modules patch,
+installation, fixture/probe/framework/auditor, production control change or public release.
+Existing affected SDK5 scripts +consumer next-song/importer Node checks run independently.
+Checksum-stage selected bytes/manifests into existing owned Spark root, then ONLY existing
+`--check-setup`; no browser/controller/hardware launch before FRESH explicit Center grant.
+The05:35–06 slot CLOSED/returned257be557; parent independently verified all7PIDs/ports
+absent05:54:03 and all651–659 collected. NEW future OUTs `.tmp/idbread-native-after`
+then `.tmp/idbread-normal90-after`; parent launches native FIRST after fresh booking.
+
+All SAME five gates persist: full natural155→849a whole-live AND completeboundary250,
+end→actualvalid native callback, warm during N/nonmutation/finalrated activation/oneworld;
+then original matchednormal90/190 SAME valid620 refs/5%zero masks. Prior authoringd500
+whole/boundary965.2/end5460.5/warm+worldPASS/normal3.16–3.63% are valid BEFORE, retained,
+NOT rerun or relabeled. Newbuild stales old matrix evidence until actual AFTER. BeadOPEN.
+
+## Prior actual QA: warm+visual PASS / strict250 FAIL; ALL owned resources closed
 
 NEW explicit Center grant Dec3 05:35–06:00ET, Spark-c cores4–7/8GiB/ONE software
 browser/noGPU, read-only runtime/owned scratch. Absolute STOP05:58:30, cleanup05:59,
