@@ -2,7 +2,13 @@
 
 Started 2026-11-30 as a research audit. Approved implementation and validation are now in progress. The current resume section supersedes the historical notes. Repo root: `/home/derrick/.dsh/projects/aerobeat`. Integration owner: `aerobeat-web-assembly`.
 
-## RESUME — 2026-12-03 17:23 ET — comparison committed; real three-choice QA running
+## RESUME — 2026-12-03 18:00 ET — partial real QA; hardware returned
+
+Original and current bsgen each passed their complete ten-assertion local-built VR case, including three real approach/render-judge tiers and scored straight/uppercut contacts. Proposed and the full shared-calibration trio remain pending; no public launch, physical Quest or5% golden claim. The normal package route is now genuinely guest200. Existing allowed dev origin is exactly `http://localhost:5173`; runner fix64ca58c8 is pushed. The later calibration equality failure is still under narrow diagnosis: neutral tracked T-pose now precedes Play and both values are logged, but the cross-choice candidate is NOT proven. Worker0ae is read-only; no product classifier or threshold changed. See the active Infinite plan's17:58 checkpoint for exact logs and continuation.
+
+All hardware is returned: independent17:54:49 verification found owned Node2922592/Chrome2922605/profile/helper gone and Spark/Pico36924/5173/5184 absent; exact freshCclaim `a737efd4e3ca46369bf63bb4489ad5d9` released17:55:11. Centercompletef04d84d6 sent before18:00. No live local job/browser/forward/claim, reminder65deleted. Do not reuse this claim or stale wait59. A fresh short interval after Center's v48 is required for the full three-choice test. Native source of truth is C19's tracker, not old percentages below. Exact compiled product remainsafe7e96e/index-CyYpKRMc; forthcoming checkpoint changes only harness/docs. Publication is NOT cleared;6364 has the verified original304ea zip path read-only for separate approved analyzer work. Knee videos remain ignored and uninspected.
+
+### Historical17:23 checkpoint — comparison committed; real three-choice QA running
 
 Candidate `afe7e96ed37aca1692cbd3b7ccc3d6549f8c0bfe` is pushed and remote-verified on `vr-dec3-recovery`: final52MB compiled folder plus source and runner,1383-module normal build/all10 provenance checks passed. Normal guest304ea default package is now200/6,434,238JSONbytes after ForYou filled genuinely missing provider metadata through the ordinary ActivityStore path, no pick/auth/gen/quota/catalog change. C19 independently matched its actual Expert source and audioManifest to owner cache after decoding normal gzip transport. No special stars recipe or bypass.
 

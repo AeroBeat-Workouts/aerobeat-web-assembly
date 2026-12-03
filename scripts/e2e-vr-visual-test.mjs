@@ -1112,10 +1112,12 @@ async function journeyBoxingComparison(J) {
   must(`${j} 3 exact source and forced Expert`, prepared.lineage?.difficulty === 'Expert' && prepared.forced === prepared.packageId && (choice === 'shadow'
     ? prepared.lineage.sourceId?.toLowerCase() === '304ea' && prepared.lineage.sourceVersionHash === 'cdc4954fd328c760e246da7d43e26a6a22157978'
     : prepared.lineage.sourceId === 'bsgen-cache-304ea'), JSON.stringify(prepared));
+  const boxer = boxingAthlete(1.6 / 0.936), grips = boxingTposeGrips(boxer);
+  // The previous scored punch changes grip rotations. Put the same athlete back in a
+  // neutral T-pose BEFORE entering XR; never edit the game's calibration itself.
+  await page.evaluate(([left, right]) => { const d = window.__xrDevice; d.position.set(0, 1.6, 0); d.quaternion.set(0, 0, 0, 1); for (const [hand, grip] of [['left', left], ['right', right]]) { d.controllers[hand].position.set(grip.position.x, grip.position.y, grip.position.z + 0.08); d.controllers[hand].quaternion.set(0, 0, 0, 1); } }, [grips.left, grips.right]);
   await page.locator('#play').click();
   await page.waitForFunction(() => / in VR\./u.test(document.querySelector('#status')?.textContent ?? '') || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 30000 });
-  const boxer = boxingAthlete(1.6 / 0.936), grips = boxingTposeGrips(boxer);
-  await page.evaluate(([left, right]) => { const d = window.__xrDevice; d.controllers.left.position.set(left.position.x, left.position.y, left.position.z + 0.08); d.controllers.right.position.set(right.position.x, right.position.y, right.position.z + 0.08); }, [grips.left, grips.right]);
   await page.waitForFunction(() => document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
   const binding = await game.evaluate((g, id) => {
     const p = window.__comparisonRun, r = g.graph.renderer, c = g.graph.content.getSnapshot(), t = g.boxingHeightTuning(g.graph), config = r.testPresentationConfig;
@@ -1127,7 +1129,7 @@ async function journeyBoxingComparison(J) {
     p.charts[id] = current;
     const state = { ...current, choice: id, ruleset: c.selectedVariant?.rulesetId, xr: r.describe().xr.presenting, input: g.sessionInputKind,
       samePlayer: document.querySelectorAll('aero-game').length === 1 && p.game === g && p.graph === g.graph && p.renderer === r && (!p.world || p.world === r.worldRoot),
-      sameCalibration: p.calibration === null || p.calibration === calibration, sharedSetup: p.setup === JSON.stringify(g.desiredGameSetup), distinct, sharedBsgen,
+      sameCalibration: p.calibration === null || p.calibration === calibration, calibration, baselineCalibration: p.calibration, sharedSetup: p.setup === JSON.stringify(g.desiredGameSetup), distinct, sharedBsgen,
       savedSetupUnchanged: p.savedSetup === JSON.stringify(Object.entries(localStorage).filter(([key]) => /^aerobeat\.game-setup\./u.test(key)).sort()),
       forced: g.forcedDifficultyPackageId === c.packageId, walls: g.activeGameplayConfiguration?.obstaclesEnabled, adaptive: Boolean(g.adaptiveRun),
       distance: config.normalSpawnDistanceWorldUnits, speed: r.tuning.worldUnitsPerMs, spacing: t.tierSpacingWorldUnits, offsets: t.offsets, hop: config.bounceHeightWorldUnits, sky: config.skyMode };
