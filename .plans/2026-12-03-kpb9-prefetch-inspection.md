@@ -1,12 +1,31 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Outcome and next action
+## Ready QA: exact gate-fixed candidate staged, awaiting NEW grant
 
-**Not accepted.** The completed correct API/native AFTER has908.6ms maximum XR gap
-(250ms required) and51.2617s end→actual next frame (control39.1177s). Background
-warming never ran. The cause is a real consumer gate bug, not missing SDK code.
-Parent c19/owner143 must fix that gate, rebuild, then rerun native AFTER and normal
-AFTER in a NEW Center window. No more browser work under the expired grant.
+Picked ONLY parent-approved8451f868381349ec55e48387a5cfac392d59dd50 (parentec1,
+source tree4563afcf…) asffae975 atop combined84076/content8401/vendor86. No SDK/vendor
+changes. Own Vite build `dist-kpb9-api-cache-gatefix-after` exited0; actual compiled
+metadata is assemblyffae975+/content8401eca/vendor86f9883, entryintegration-DZMPyOZD.js.
+The phantom autoAdvance guard is absent in that actual compiled entry. This is our
+rebuilt vendor86 artifact, NOT143's vendor4c local bundle relabeled. Temporary vendor
+file alias restored. Own affected real-producer regression13/13 PASS, exit0; parent's
+named244Node/static/Vite PASS is separate source-owner evidence, not repeated here.
+
+NO ACTIVE GRANT.629 staged the exact new build and real Spark setup check exited0,
+NO browser launched/Spark5173+19801 absent.627build/628producer13/629stage jobs all
+collected. Ready for ONE parent ready-QA milestone to book20–25min. Bootstrap below
+is unchanged, already staged and reviewed. New BUILD=dist-kpb9-api-cache-gatefix-after,
+Native OUT=.tmp/gatefix-native-after; later normal OUT=.tmp/gatefix-normal90-after.
+Do not launch without new explicit START/STOP. Native AFTER FIRST: actualAPI155→849a,
+natural233.7359375s, full warm during N/unchanged foreground/final rating activation,
+strict whole-live250ms/end→actual valid frame; no override/screenshots/clock barrier.
+Then normal AFTER only: sameAPI1d436→849a90/190, zero masks/5% vs BOTH valid620
+screens/clocks. Do NOT repeat BEFORE. Reuse native control1709.7ms/39.1177s. If native
+fails, capture the actual hotspot without expanding proof scope.
+
+Previous pre-fix618 was a completed controlled FAIL:908.6ms/51.2617s, warm[] because
+the consumer gate never ran. Those are HISTORICAL pre-fix results, not new845 acceptance.
+The gate source analysis is settled. New candidate has not yet run natively or visually.
 
 All owned runtime resources were independently absent03:53:43, before hardcleanup54.
 Fresh matched90/190 normal BEFORE screenshots were captured successfully. Candidate
@@ -36,8 +55,9 @@ controller2GiB JS stay within the8GiB budget; actual new run still needs the Cen
 
 Passive owned scratch is staged at:
 `/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached`.
-It contains the two scripts, exact existing IWER bundle, immutable current AFTER
-(known gate bug; PATHCHECK ONLY until143fix), and fresh90/190 reference artifacts.
+It contains the two scripts, exact existing IWER bundle, fresh90/190 references,
+OLD84076 AFTER (known gate bug) and NEWexactffae975+/content8401/vendor86
+`dist-kpb9-api-cache-gatefix-after`;629 checked that NEW build without browser launch.
 No process/listener is retained.624 real installed Playwright/module/build/IWER path
 check exited0 WITHOUT launching a browser; old expired window is never new authority.
 After both review fixes,625 repeated real setup0, verified expired real-run admission
@@ -51,10 +71,11 @@ watchdog kills only this still-live owner's descendants if graceful cleanup fail
 including separately grouped/pending-startup Chromium. Logs cannot prevent cleanup.
 This is infrastructure readiness, NOT native/product acceptance or proven churn survival.
 
-After143 delivers a fixed immutable build and parent obtains an explicit NEW grant,
-copy that build into this owned root; do not rerun known-bad staged84076 as if fixed.
-Set START_ISO and STOP_ISO from that exact grant (STOP is the earlier actual auto-close),
-BUILD to the new relative build directory, and OUT to a fresh relative output directory.
+143's845 fix is now integrated and the exact combined rebuilt candidate is staged.
+Parent must obtain an explicit NEW grant; do not rerun known-bad staged84076 as if fixed.
+Set START_ISO and STOP_ISO from that exact grant (STOP is the earlier actual auto-close,
+with at least5s escalation plus independent cleanup margin before the hard deadline),
+BUILD=dist-kpb9-api-cache-gatefix-after and OUT=.tmp/gatefix-native-after.
 Run on Spark, with all stdio detached from SSH:
 
 ```sh
