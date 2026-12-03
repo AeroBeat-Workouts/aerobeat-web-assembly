@@ -106,8 +106,9 @@ const updateCandidates = (state) => updateFlag === true || (typeof updateFlag ==
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
 const journeyFlag = String(flag('journey') ?? 'all');
 const handsForceFlow = flag('hands-mode') === 'flow';
-const JOURNEYS = { forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
-let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS) : journeyFlag.split(',');
+const JOURNEYS = { 'pinned-boxing': 'visible pinned Infinite Expert review entry (run with the Boxing review URL)', forced: 'review runner forces a chart (test hook forcedDifficultyPackageId)', test: 'Visual Test in VR', play: 'camera-free Play in VR', hands: 'Visual Test in VR with tracked hands', boxing: 'camera-free Boxing Play in VR with real punches', handoff: 'VR menu playlist -> Play in VR without leaving VR', capture: 'Capture Data: record a VR Play run, download it, replay it offline through the same judge', adaptive: 'Athlete score: hit every note in VR Play, the game steps the chart up mid-song', struggle: 'Athlete score: a struggling athlete in VR Play, the game steps the chart down mid-song' , 'adaptive-webcam': 'Athlete score: hit every note in webcam Play (fake camera), the game steps the chart up mid-song', 'dev-overlay': 'Athlete score dev mode: the read-only overlay shows the hidden numbers during Play only when setDevMode(true)' };
+// The pinned review entry is a different URL; exercise it explicitly, not on the generic page.
+let journeys = journeyFlag === 'all' ? Object.keys(JOURNEYS).filter((key) => key !== 'pinned-boxing') : journeyFlag.split(',');
 if (!journeys.every((j) => Object.hasOwn(JOURNEYS, j))) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${Object.keys(JOURNEYS).join(' | ')} | all, or a comma list)`); process.exit(1); }
 const viewport = { width: 1280, height: 720 };
 const goldensDir = path.join(repo, 'design/vr-visual-test-goldens');
@@ -251,6 +252,7 @@ if (!url && !dev && journeys.includes('adaptive-webcam')) {
   mediapipeDir = await placeMediaPipeAssets(path.join(repo, '.tmp/vr-e2e/site-root'));
 }
 if (!url) { const started = dev ? await startDevServer() : await startServer(cspMode === 'current' ? CURRENT_CSP : FIXED_CSP, mediapipeDir); server = started.server; url = started.url; }
+if (server && !dev && journeys.length === 1 && journeys[0] === 'pinned-boxing') url = new URL('../boxing-height-test/index.html', url).href;
 // The handoff page sits next to the VR review page under the same /review/ base (not served by --dev).
 const handoffUrl = dev ? null : new URL('../vr-menu-handoff/index.html', url).href;
 if (journeyFlag === 'all') {
@@ -1054,6 +1056,36 @@ async function installEveryNoteDriver(game, options) {
   }, options);
 }
 
+/** The athlete-visible pinned review binding, using real import and the existing VR Play path. */
+async function journeyPinnedBoxing(J) {
+  const { page, game, sleep, j } = J;
+  const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+  must(`${j} 1 pinned review opens`, response?.ok() === true, `HTTP ${response?.status()}`);
+  const prepare = page.getByRole('button', { name: 'Prepare Infinite · Expert', exact: true });
+  await prepare.waitFor({ state: 'visible', timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('#prepare')?.hasAttribute('disabled'), null, { timeout: 60000 });
+  await prepare.click();
+  await page.waitForFunction(() => !document.querySelector('#play')?.hasAttribute('disabled') || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 180000 });
+  const prepared = await game.evaluate((g) => { const c = g.graph.content.getSnapshot(); return { packageId: c.packageId, lineage: c.lineage, forced: g.forcedDifficultyPackageId }; });
+  must(`${j} 2 real import is pinned Infinite Standard Expert`, prepared.lineage?.sourceId?.toLowerCase() === '304ea' && prepared.lineage?.sourceVersionHash === 'cdc4954fd328c760e246da7d43e26a6a22157978' && prepared.lineage?.difficulty === 'Expert' && prepared.forced === prepared.packageId, JSON.stringify(prepared));
+  await page.getByRole('button', { name: 'Play pinned Boxing in VR', exact: true }).click();
+  await page.waitForFunction(() => /^Pinned Infinite Expert in VR\./u.test(document.querySelector('#status')?.textContent ?? '') || /^Not ready:/u.test(document.querySelector('#status')?.textContent ?? ''), null, { timeout: 30000 });
+  const started = await game.evaluate((g) => { const c = g.graph.content.getSnapshot(); return { xr: g.graph.renderer.describe().xr.presenting, packageId: c.packageId, ruleset: c.selectedVariant?.rulesetId, adaptive: Boolean(g.adaptiveRun), input: g.sessionInputKind }; });
+  must(`${j} 3 visible button starts exact VR chart, no adaptation or webcam`, started.xr && started.packageId === prepared.packageId && started.ruleset === 'boxing_collider_vr_v1' && !started.adaptive && started.input === 'xr', JSON.stringify(started));
+  const boxer = boxingAthlete(1.6 / 0.936), grips = boxingTposeGrips(boxer);
+  await page.evaluate(([left, right]) => { const d = window.__xrDevice; d.controllers.left.position.set(left.position.x, left.position.y, left.position.z + 0.08); d.controllers.right.position.set(right.position.x, right.position.y, right.position.z + 0.08); }, [grips.left, grips.right]);
+  await page.waitForFunction(() => document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
+  const playing = await game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state, packageId: g.graph.content.getSnapshot().packageId, adaptive: Boolean(g.adaptiveRun), calibration: g.xrPresentation?.calibration }));
+  must(`${j} 4 normal calibration reaches fixed-chart Play`, playing.state === 'playing' && playing.packageId === prepared.packageId && !playing.adaptive, JSON.stringify(playing));
+  const phase = await game.evaluate((g) => { const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000; const first = g.graph.content.getSnapshot().resolvedEvents.find((event) => event.centerTimestampMs > now + 500 && /^(straight|hook|uppercut)_/u.test(event.authoredBeat?.type ?? '')); return { now, eventId: first?.eventId, atMs: first?.centerTimestampMs }; });
+  must(`${j} 5 pinned chart has a visible punch to review`, Number.isFinite(phase.atMs), JSON.stringify(phase));
+  // Real playback to an identified chart phase; no synthetic render, time warp or golden relaxation.
+  await sleep(Math.max(100, phase.atMs - phase.now - 300));
+  console.log(`  pinned height screenshot phase: ${JSON.stringify(phase)}; capture target first-punch minus300ms`);
+  await page.screenshot({ path: path.join(outDir, 'pinned-boxing-playing.png') });
+  await game.evaluate((g) => g.exitVr());
+}
+
 /** Review runners pick a chart without the (removed) Difficulty select: the forcedDifficultyPackageId test hook. */
 async function journeyForced(J) {
   const { page, game, sleep, j } = J;
@@ -1646,7 +1678,7 @@ try {
   for (const [index, journey] of journeys.entries()) {
     console.log(`--- journey: ${JOURNEYS[journey]} ---`);
     const J = await openJourney(journey);
-    try { if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
+    try { if (journey === 'pinned-boxing') await journeyPinnedBoxing(J); else if (journey === 'dev-overlay') await journeyDevOverlay(J); else if (journey === 'adaptive-webcam') await journeyAdaptiveWebcam(J); else if (journey === 'forced') await journeyForced(J); else if (journey === 'adaptive') await journeyAdaptive(J, false); else if (journey === 'struggle') await journeyAdaptive(J, true); else if (journey === 'capture') await journeyCapture(J, index === 0); else if (journey === 'test') await journeyTest(J); else if (journey === 'play') await journeyPlay(J, index === 0); else if (journey === 'handoff') await journeyHandoff(J); else if (journey === 'boxing') await journeyBoxing(J, index === 0); else await journeyHands(J, index === 0); }
     catch (error) { if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error)); }
     finally { await J.page.evaluate(() => { clearInterval(/** @type {any} */ (window).__swingTimer); }).catch(() => {}); await J.context.close(); }
   }
