@@ -50,12 +50,12 @@ export function issueFormUrl(category, context) {
 export function renderIssueChooser(kit, actions) {
   const parts = [];
   parts.push(kit.add({ kind: 'panel', x: 800, y: 150, w: 600, h: 100, depth: 1.9,
-    name: 'issue-heading', label: 'Report an issue', size: 36 }));
+    key: 'issue-heading', name: 'issue-heading', label: 'Report an issue', size: 36 }));
   for (const [i, choice] of ISSUE_CHOICES.entries()) {
     parts.push(kit.add({ kind: 'pill', x: 800, y: 320 + i * 110, w: 640, h: 84,
-      name: `issue-${choice.id}`, label: choice.label, size: 24, onSelect: () => actions.choose(choice.id) }));
+      key: `issue-${choice.id}`, name: `issue-${choice.id}`, label: choice.label, size: 24, onSelect: () => actions.choose(choice.id) }));
   }
   parts.push(kit.add({ kind: 'pill', corner: true, x: 120, y: 880, w: 160, h: 90,
-    name: 'issue-back', label: 'Back', onSelect: () => actions.back() }));
-  return { parts, reveal: (options) => kit.reveal(parts, options), remove: () => { for (const part of parts) kit.remove(part); } };
+    key: 'issue-back', name: 'issue-back', label: 'Back', onSelect: () => actions.back() }));
+  return { parts, update() {}, reveal: (options) => kit.reveal(parts, options), remove: () => { for (const part of parts) kit.remove(part); } };
 }

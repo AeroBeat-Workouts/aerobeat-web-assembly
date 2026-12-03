@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createRound5Host } from '../src/integration/round5-host.js';
-import { renderHome, renderPlaylistPreview, renderOptions } from '../src/integration/round5-primary.js';
+import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
+import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
@@ -44,7 +45,9 @@ function fixture() {
   const context = {
     menu, pc: {}, round5Host: null, vertical: { route: 'setup', difficulty: 'auto', error: '', busy: false, page: 0 },
     state: { mode: 'menu', athleteTier: 'paid', premium: { archive: [], forYou: [] } }, content: { playlistOfTheDay: daily, recommended: [] }, covers: new Map(),
-    camera: { session: null }, kitHost: null, overlays: { reset() {} },
+    camera: { session: null, video: { readyState: 0 }, busy: false, status: '', setVisible(on) { calls.push(['camera-visible', on]); } },
+    friendsCtl: null, kitHost: null, overlays: { reset() {} },
+    window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
     auth: { athlete: null, async signIn() { calls.push(['sign-in']); } },
     themeCatalog: { themes: [] }, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
@@ -52,7 +55,8 @@ function fixture() {
     game: { lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
-    renderHome, renderPlaylistPreview, renderOptions, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
+    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam,
+    renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
     async startRun(...args) { calls.push(['play', ...args]); }, openRemovedPlaylist(p) { calls.push(['removed', p]); },
@@ -85,6 +89,8 @@ test('default Setup → real camera → Home → preview → Options never start
   part('allow-camera').onSelect(); assert.equal(calls.filter(([k]) => k === 'camera').length, 1);
   part('camera-continue').onSelect(); assert.equal(c.round5Host.route, 'setup-webcam');
   c.camera.session = {}; part('camera-continue').onSelect();
+  assert.equal(c.round5Host.route, 'setup-webcam', 'session alone is not a decoded camera frame');
+  c.camera.video.readyState = 2; part('camera-continue').onSelect();
   assert.equal(c.round5Host.route, 'home'); part('daily').onSelect();
   assert.equal(c.round5Host.route, 'preview'); part('options').onSelect();
   assert.equal(c.round5Host.route, 'options'); part('opt-difficulty').onSelect();
@@ -96,6 +102,30 @@ test('default Setup → real camera → Home → preview → Options never start
   const run = calls.find(([k]) => k === 'play');
   assert.equal(run[1], 'play'); assert.equal(run[2], f.daily); assert.equal(run[3], f.daily.maps[0]); assert.equal(run[5], f.daily.maps);
   assert.deepEqual(f.menu.hiddenCalls, [], 'no hidden production input');
+});
+
+test('native preview Issue opens only the chosen canonical website form and preserves its world/selection', () => {
+  const { context: c, part, calls, daily, menu, kit } = fixture();
+  Object.assign(daily.maps[0], { provider: 'beatsaver', mapId: 'ABC' });
+  c.probe.selectPlaylist(daily); part('playlist-issue').onSelect();
+  assert.equal(c.round5Host.route, 'issue');
+  for (const category of ['offensive', 'broken', 'copyright', 'other']) {
+    part(`issue-${category}`).onSelect();
+    const popup = calls.filter(([key]) => key === 'popup').at(-1);
+    const url = new URL(popup[1]);
+    assert.equal(url.origin, 'https://www.aerobeat-workouts.com');
+    assert.equal(url.pathname, category === 'copyright' ? '/help/copyright/' : '/help/report/');
+    assert.equal(url.searchParams.get('category'), category);
+    assert.equal(url.searchParams.get('playlistId'), daily.id);
+    assert.equal(url.searchParams.get('playlistSource'), 'aerobeat');
+    assert.deepEqual(url.searchParams.getAll('songKey'), ['beatsaver:abc']);
+    assert.deepEqual(popup.slice(2), ['_blank', 'noopener,noreferrer']);
+    assert.equal(c.round5Host.route, 'issue', 'no false submitted/opened acknowledgement');
+  }
+  part('issue-back').onSelect();
+  assert.equal(c.round5Host.route, 'preview'); assert.equal(c.round5Host.kit, kit);
+  assert.equal(c.vertical.playlist, daily); assert.deepEqual(menu.hiddenCalls, []);
+  assert.equal(calls.some(([key]) => key === 'play'), false);
 });
 
 test('effective fixed difficulty synchronously clears on free/admin/guest; options preserve native IDs on refresh', () => {

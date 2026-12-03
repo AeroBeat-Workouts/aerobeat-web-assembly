@@ -152,7 +152,20 @@ export function mountCameraButton(menu, assets, parent = document.body) {
   /** @type {Awaited<ReturnType<typeof startWebcamWrists>> | null} */
   let session = null;
   let busy = false;
-  const controller = { get session() { return session; }, status: "" };
+  let visible = true;
+  const controller = {
+    get session() { return session; },
+    get video() { return video; },
+    get busy() { return busy; },
+    // The production world-space setup presents this same capture/controller.
+    // Hide only the legacy DOM widgets, never stop or replace the media/CV pipe.
+    setVisible(show) {
+      if (visible === show) return;
+      visible = show;
+      for (const node of [button, video, label]) node.style.display = show ? "" : "none";
+    },
+    status: ""
+  };
   button.addEventListener("click", async (e) => {
     e.stopPropagation();
     if (busy) return;

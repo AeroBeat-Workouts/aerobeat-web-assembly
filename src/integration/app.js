@@ -37,7 +37,8 @@ import { ageView, handleSuggestions, createFriendsController } from "./friends.j
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
-import { renderHome, renderPlaylistPreview, renderOptions } from "./round5-primary.js";
+import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from "./round5-primary.js";
+import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from "./round5-account.js";
 import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
 import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
@@ -190,7 +191,8 @@ function bindRound5(m) {
   const tick = () => {
     if (menu !== m || m.destroyed) return;
     const id = m.screen?.id;
-    if (state.mode === "game" || kitHost?.open) { host.suspend(); nativeScreen = id; return; }
+    if (state.mode === "game" || kitHost?.open) { host.suspend(); camera?.setVisible(state.mode === "menu"); nativeScreen = id; return; }
+    camera?.setVisible(!host.active);
     // Native Back from an unported domain screen returns to this Home, not a second menu.
     if (!host.active && id !== nativeScreen && ["home", "settings", "more", "account", "preview"].includes(id)) {
       if (id === "preview") selectPlaylist(previewPlaylist());
@@ -200,7 +202,7 @@ function bindRound5(m) {
     nativeScreen = id;
     if (host.active && vertical.route === "setup-webcam" && Date.now() - cameraFrameAt > 66) {
       cameraFrameAt = Date.now();
-      host.screen.parts.find((p) => p.key === "camera-preview")?.redraw();
+      host.update(webcamView());
     }
   };
   m.app.on("update", tick);
@@ -240,6 +242,15 @@ function gameplayMode() { return game.lastGameplayRulesetId?.startsWith("boxing_
 function syncDifficulty() {
   vertical.difficulty = game.setAthleteDifficulty(vertical.difficulty, { paid: state.athleteTier === "paid" });
   return vertical.difficulty;
+}
+function webcamView() {
+  const video = camera?.video, status = camera?.status ?? "";
+  const blocked = !camera?.session && status.startsWith("Camera unavailable:");
+  return { step: camera?.session ? "framing" : blocked ? "blocked" : "permission",
+    videoImage: video && video.readyState >= 2 ? video : null,
+    status, error: blocked ? status : "", busy: Boolean(camera?.busy),
+    // This returns to Home only. The existing hosted Play still owns real calibration.
+    continueEnabled: Boolean(camera?.session && video && video.readyState >= 2) };
 }
 function primaryView() {
   const shared = { paid: state.athleteTier === "paid", signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
@@ -282,7 +293,7 @@ async function selectMode(mode) {
 function refreshRound5() {
   if (!round5Host?.active) return;
   if (["home", "preview", "options"].includes(vertical.route)) round5Host.update(primaryView());
-  else if (vertical.route === "setup-webcam") round5Host.update({});
+  else if (vertical.route === "setup-webcam") round5Host.update(webcamView());
 }
 function basicScreen(kit, specs) {
   const parts = specs.map((spec) => kit.add({ ...spec, key: spec.name }));
@@ -335,12 +346,17 @@ function showRound5(route, supplied = null, actions = null) {
       setUseTheme: (on) => { if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5(); },
       setPage: (page) => { vertical.page = page; refreshRound5(); },
     });
+    else if (route === "issue") screen = renderIssueChooser(kit, {
+      back: () => showRound5("preview"),
+      choose: (category) => {
+        if (!vertical.playlist) return;
+        window.open(issueFormUrl(category, playlistIssueContext(vertical.playlist)), "_blank", "noopener,noreferrer");
+      },
+    });
     else if (route === "options") {
       screen = renderOptions(kit, view, { back: () => showRound5("preview"), done: () => showRound5("preview"),
         setDifficulty: (value) => { vertical.difficulty = value; syncDifficulty(); refreshRound5(); },
         setOption: (key, on) => { if (key === "obstaclesOff") setGameSetupSnapshot({ ...getGameSetupSnapshot(), obstaclesEnabled: !on }); syncDifficulty(); refreshRound5(); } });
-      // There is no approved runtime controller for these yet. Never persist pretend choices.
-      for (const p of screen.parts) if (["opt-oneHanded", "opt-seated"].includes(p.key)) p.set({ disabled: true });
     } else if (route === "settings") screen = renderSettings(kit, { groups: [
       { id: "theme", label: "Personal theme", icon: "crown" }, { id: "account", label: "Account", icon: "account" },
       ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
@@ -355,21 +371,16 @@ function showRound5(route, supplied = null, actions = null) {
     else if (route === "birthday") screen = renderSetupBirthday(kit, supplied, actions);
     else if (route === "handle") screen = renderSetupHandle(kit, supplied, actions);
     else if (route === "rights") screen = renderSetupRights(kit, supplied, actions);
-    else if (route === "setup") screen = basicScreen(kit, [round5Heading(kit, auth.athlete ? "Welcome Back" : "Welcome To AeroBeat", "How are you working out today?", 190),
-      { kind: "bubble", name: "setup-webcam", x: 610, y: 480, w: 260, icon: "webcam", label: "Webcam", onSelect: () => { vertical.input = "webcam"; showRound5("setup-webcam"); } },
-      { kind: "bubble", name: "setup-vr", x: 990, y: 480, w: 260, icon: "headset", label: "VR", onSelect: () => { vertical.input = "vr"; showRound5("setup-vr"); } },
-      { kind: "pill", name: "setup-signin", x: 800, y: 730, w: 260, h: 60, icon: "account", label: auth.athlete ? "Account" : "Sign In", onSelect: () => auth.athlete ? void showAccountPlace() : signIn() },
-    ]);
-    else if (route === "setup-webcam") screen = basicScreen(kit, [round5Heading(kit, "Webcam setup", "Camera and framing; Play checks your T-pose", 140),
-      { kind: "panel", name: "camera-preview", x: 800, y: 440, w: 560, h: 340, depth: 1.8, draw(g, W, H) {
-        const video = document.querySelector(".aerobeat-camera-preview");
-        if (camera?.session && video instanceof HTMLVideoElement && video.readyState >= 2) {
-          g.save(); g.translate(W - 20, 20); g.scale(-1, 1); g.drawImage(video, 0, 0, W - 40, H - 96); g.restore();
-        }
-        kit.draw.T(g, camera?.status || "Allow the camera to see your framing.", W / 2, H - 30, { size: 18, weight: 400, align: "center", max: W - 40 });
-      } },
-      { kind: "pill", name: "allow-camera", x: 800, y: 690, w: 320, h: 66, label: "Allow camera", icon: "webcam", onSelect: () => { if (!camera?.session) document.querySelector(".aerobeat-camera-button")?.click(); } },
-      { kind: "pill", name: "camera-continue", x: 800, y: 780, w: 340, h: 64, label: "Continue", onSelect: () => { if (camera?.session) showRound5("home"); else say("Allow the camera before continuing."); } }, round5Back("setup")]);
+    else if (route === "setup") screen = renderSetup(kit, { signedIn: Boolean(auth.athlete), handle: friendsCtl?.state.me?.handle }, {
+      selectInput: (input) => { vertical.input = input; if (input === "vr") stopMenuCamera(); showRound5(input === "vr" ? "setup-vr" : "setup-webcam"); },
+      signIn, switchAccount: () => { void showAccountPlace(); },
+    });
+    else if (route === "setup-webcam") screen = renderSetupWebcam(kit, webcamView(), {
+      allowCamera: () => { if (!camera?.session && !camera?.busy) document.querySelector(".aerobeat-camera-button")?.click(); },
+      retry: () => { if (!camera?.session && !camera?.busy) document.querySelector(".aerobeat-camera-button")?.click(); },
+      back: () => showRound5("setup"),
+      continue: () => { if (webcamView().continueEnabled) showRound5("home"); },
+    });
     else if (route === "setup-vr") screen = basicScreen(kit, [round5Heading(kit, "VR setup", "Put on your headset and press Enter VR.", 200),
       { kind: "bubble", name: "enter-vr", x: 800, y: 470, w: 260, icon: "headset", label: menu.xr.active ? "Continue" : "Enter VR", onSelect: () => { if (menu.xr.active) showRound5("home"); else void menu.xr.enter().catch((e) => say(message(e))); } }, round5Back("setup")]);
     else if (route === "more") screen = basicScreen(kit, [round5Heading(kit, "More"),
@@ -388,12 +399,13 @@ function showRound5(route, supplied = null, actions = null) {
         }
       } });
     }
+    if (route === "preview") screen.parts.push(kit.add({ kind: "pill", key: "playlist-issue", name: "playlist-issue",
+      x: 1310, y: 160, w: 220, h: 60, size: 20, label: "⚠ Issue", onSelect: () => showRound5("issue") }));
     const chrome = chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
     const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
     const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);
     return { ...screen, parts: [...screen.parts, ...chrome],
-      update(next) { update(next); for (const p of extras) p.redraw();
-        if (route === "options") for (const p of screen.parts) if (["opt-oneHanded", "opt-seated"].includes(p.key)) p.set({ disabled: true }); },
+      update(next) { update(next); for (const p of extras) p.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
 }
