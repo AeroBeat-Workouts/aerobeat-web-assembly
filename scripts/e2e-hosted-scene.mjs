@@ -35,7 +35,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { chromium } from 'playwright';
+// Spark-local bootstrap may point at the existing read-only installed runtime; no install or node_modules edit.
+const { chromium } = await import(process.env.AEROBEAT_PLAYWRIGHT ?? 'playwright');
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);

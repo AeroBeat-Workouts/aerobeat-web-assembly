@@ -19,6 +19,68 @@ Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b has0/5 verified required 
 All original5%/zero-mask and strict250ms criteria remain required; no installed/public
 acceptance. The tracker owns current row results; this plan owns the execution record.
 
+## Next-run bootstrap — approved offline preparation
+
+Coordinator43415 found no DSH restart/idle-unload near03:38; ordinary worker/job
+lifecycle is likely, not a confirmed host reload. The NEXT long check must keep its
+browser, static server and controller entirely on Spark under one detached owner.
+No current healthy case was cancelled to change topology; all previous cases had settled.
+
+`scripts/run-hosted-on-spark.cjs` is a thin owner around the EXISTING runner. Only its
+Playwright import gained `AEROBEAT_PLAYWRIGHT` so it can load the installed read-only
+module by absolute file URL. No test/product/fixture/clock logic changed. No installs,
+node_modules edits, new QA framework, new worker or service. Fixedorigin5173 and
+browserWS19801 stay local to Spark. All children inherit tasksetCPU4–7; existingCPU×4
+andQuest2 remain runner arguments. SoftwareSwiftShader/noGPU/Chrome1GiB JS and
+controller2GiB JS stay within the8GiB budget; actual new run still needs the Center grant.
+
+Passive owned scratch is staged at:
+`/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached`.
+It contains the two scripts, exact existing IWER bundle, immutable current AFTER
+(known gate bug; PATHCHECK ONLY until143fix), and fresh90/190 reference artifacts.
+No process/listener is retained.624 real installed Playwright/module/build/IWER path
+check exited0 WITHOUT launching a browser; old expired window is never new authority.
+After both review fixes,625 repeated real setup0, verified expired real-run admission
+exits1 BEFORE launch, and verified Spark5173/19801 absent. Both jobs collected. Local
+Node syntax and diff checks PASS. No actual detached/native/churn-survival pass claimed.
+
+One focused read-only review found startup was not deadline-covered and driver cleanup
+was not awaited. Fixed both: arm deadline BEFORE launch, cap launch timeout to remaining
+window, await pending launch plus driver close and browser close. A referenced5s cleanup
+watchdog kills only this still-live owner's descendants if graceful cleanup fails,
+including separately grouped/pending-startup Chromium. Logs cannot prevent cleanup.
+This is infrastructure readiness, NOT native/product acceptance or proven churn survival.
+
+After143 delivers a fixed immutable build and parent obtains an explicit NEW grant,
+copy that build into this owned root; do not rerun known-bad staged84076 as if fixed.
+Set START_ISO and STOP_ISO from that exact grant (STOP is the earlier actual auto-close),
+BUILD to the new relative build directory, and OUT to a fresh relative output directory.
+Run on Spark, with all stdio detached from SSH:
+
+```sh
+cd /home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached
+: "${START_ISO:?new explicit grant start required}" "${STOP_ISO:?absolute auto-stop required}"
+: "${BUILD:?fixed immutable build required}" "${OUT:?fresh owned output directory required}"
+mkdir -p "$OUT"
+nohup setsid taskset -c 4-7 /home/derrick/aerobeat-menu-int/node/bin/node \
+  --max-old-space-size=512 scripts/run-hosted-on-spark.cjs "$START_ISO" "$STOP_ISO" -- \
+  --journey=advance --quest2 --profile --cpu-rate=4 --integration \
+  --integration-build="$BUILD" --maps=daily --expected-maps=155,849a \
+  --song-timeout-ms=600000 --stop-after-next-start --performance-only \
+  --expect-family-warm --out-dir="$OUT" > "$OUT/owner.log" 2>&1 < /dev/null &
+echo "DETACHED_OWNER_PID_HINT=$!"
+```
+
+`$OUT/spark-owner.json` records actual owner/browser/driver PIDs, origin, WS and absolute
+stop; owner.log records actual driver exit separately from timeout/forced termination;
+runner.log and existing profile/trace outputs remain in OUT. Parent can inspect those
+absolute files without keeping SSH alive. No pico server/driver/tunnel is involved.
+For cleanup SIGTERM actual ownerPID, then verify its recorded latest browser/driver PIDs
+and Spark5173/19801 absent. Do not kill unrelated processes or reuse old341-only handles.
+Keep owner/static/controller through completed artifacts, and do not end a worker with
+relevant local launch/collection jobs unsettled. After completion collect files and
+verify cleanup before the NEW grant's hard cutoff. Preserve valid local control proof.
+
 ## Approved scope and frozen source
 
 This lane owns vendor cooperation, existing runner and private combined QA. Parent143
