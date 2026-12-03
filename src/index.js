@@ -173,6 +173,71 @@ function equipmentConfigCandidate(config, path, value) {
   return validateEquipmentConfig(candidate);
 }
 
+// One private, run-local next family. No prepared packages leak into the public game snapshot.
+const preparedNextFamilies = new WeakMap();
+const nextContentFamily = Symbol.for("aerobeat.web-content.internal-next-package-family");
+const nextAudioSource = Symbol.for("aerobeat.web-audio.internal-next-source");
+const nextPersistenceFreshness = Symbol.for("aerobeat.web-content-authoring.internal-persistence-freshness");
+
+// The same final encoded asset descriptor is used for private preparation and normal loading.
+function songAudioSource(packageId, song, bytes) {
+  const hash = typeof song.audio.contentHash === "string" ? song.audio.contentHash.replace(/^sha256:/u, "") : "";
+  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}) };
+}
+
+function matchingNextFamily(game, handle) {
+  const prepared = preparedNextFamilies.get(game);
+  if (!prepared || prepared.graph !== game.graph || prepared.generation !== game.connectedGeneration || prepared.settings !== JSON.stringify(game.boxingReprocessSettings()) || prepared.signal.aborted || prepared.authoringSnapshot !== game.graph.authoring.getSnapshot?.()) return null;
+  return !handle || prepared.entries.some((entry) => entry.handle.namespace === handle.namespace && entry.handle.key === handle.key && entry.handle.packageId === handle.packageId && entry.handle.packageHash.value === handle.packageHash.value) ? prepared : null;
+}
+
+// Only official persisted writes participate in this private identity. Raw IndexedDB edits are
+// outside approved song-to-song caching; generic strict load/tamper validation is unchanged.
+async function freshNextFamily(game, handle = null) {
+  const prepared = matchingNextFamily(game, handle);
+  if (!prepared?.persistenceToken) return null;
+  try {
+    if (prepared.persistenceFreshness === prepared.graph.authoring[nextPersistenceFreshness] && await prepared.persistenceFreshness.isCurrent(prepared.persistenceToken) && matchingNextFamily(game, handle) === prepared) return prepared;
+  } catch { /* Unsupported/failed currentness uses ordinary strict loading. */ }
+  if (preparedNextFamilies.get(game) === prepared) {
+    preparedNextFamilies.delete(game);
+    prepared.graph.content[nextContentFamily].clear(); prepared.graph.audio?.[nextAudioSource]?.clear();
+  }
+  return null;
+}
+
+// Pure validated reads: never publish/select/render while the current song plays.
+async function readLibrarySnapshot(game, generation, graph, preparedCollections) {
+  const collectionsRequest = preparedCollections !== undefined ? Promise.resolve(preparedCollections)
+    : typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
+  const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
+  if (!game.isCurrent(generation, graph)) return null;
+  const reusableCollectionIds = [];
+  if (typeof graph.authoring.getCollectionReimportSource === "function") for (const collection of listedCollectionsValue ?? []) {
+    const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
+    if (!game.isCurrent(generation, graph)) return null;
+    const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
+    if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+  }
+  const packages = productLibraryPackages(listedPackages);
+  return Object.freeze({ packages, listedCollections: listedCollectionsValue ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
+}
+
+// Apply only at the existing foreground refresh boundary, after outgoing finalization.
+function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, autoSelect) {
+  if (!game.isCurrent(generation, graph)) return;
+  const { packages, listedCollections, reusableCollectionIds, storage } = snapshot;
+  const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : "";
+  const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, game.desiredLibrarySelection?.collectionId ?? game.libraryView.selectedCollectionId ?? "") : "";
+  const collections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
+  const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
+  const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
+  game.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds, selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); game.renderPresenters();
+  if (!autoSelect || !selectedCollection || !selectedPackageId) return;
+  if (graph.content.getSnapshot().packageId === selectedPackageId) return;
+  return game.requestLibrarySelection(selectedCollection.collectionId, selectedPackageId);
+}
+
 /** Full-container, reconnectable AeroBeat game root. */
 export class AeroGame extends HTMLElement {
   constructor() {
@@ -203,6 +268,7 @@ export class AeroGame extends HTMLElement {
     /** @type {{app:any,camera:any,parent?:any}|null} Host scene while playing inside a VR menu's session (playInHostedVr). */
     this.hostedVr = null;
     this.hostedPlayEnding = false; /** @type {string|null} */ this.hostedPlayEndReason = null; /** @type {number|null} */ this.hostedCompletedAtMs = null;
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     /** Flat hosted run (playInHosted without XR): the host scene and the purpose. @type {{app:any,camera:any,parent?:any,purpose:"play"|"visual_test"}|null} */
     this.hostedFlat = null;
     /** The last hosted VR calibration (T-pose body, mode) kept for the next song in the same host XR session (m5ix.20). @type {{session:unknown,body:any,mode:any,seq:number}|null} */
@@ -1015,6 +1081,7 @@ export class AeroGame extends HTMLElement {
 
   async stop() {
     this.assertConnected();
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.finishAdaptiveSong("stopped");
     const generation = this.connectedGeneration; const graph = this.graph; const participant = this.leaseParticipant; const previousTransportTail = this.transportIntentTail;
     this.sessionStartRequested = false; this.activeSessionAction = ""; this.pendingSessionAction = ""; this.pendingSessionActionOrdinal = 0; this.visualTestTransportArmedOrdinal = -1; this.sessionActionGeneration += 1; this.sessionGeneration += 1; this.desiredTransportSeekMs = null; this.transportSeekQueued = false; this.transportIntentTail = Promise.resolve(); this.audioSyncPending = false;
@@ -1158,11 +1225,33 @@ export class AeroGame extends HTMLElement {
     }
   }
 
-  async performSelectContent(normalized, owner) {
+  async performSelectContent(normalized, owner, persisted = null) {
     const graph = owner.graph; const kind = normalized.kind;
     let profilePackage = kind === "direct" ? packageFromEnvelope(normalized.package) : null;
     try {
-      if (kind === "persistence") { const loaded = await graph.authoring.loadPackage(normalized.handle); if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); profilePackage = loaded.package; await graph.content.loadPersistenceHandle(normalized.handle, this.contentLoadOptions()); }
+      if (kind === "persistence") {
+        // Previously verified owned data may replace materialization only while official identity
+        // matches. Generic persistence selection, mismatch and unsupported adapters stay strict.
+        const reused = persisted && preparedNextFamilies.get(this)?.entries.some((entry) => entry.loaded === persisted);
+        let loaded = persisted ?? await graph.authoring.loadPackage(normalized.handle);
+        const prepared = await freshNextFamily(this, loaded.handle);
+        if (reused && !prepared) loaded = await graph.authoring.loadPackage(normalized.handle);
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        profilePackage = loaded.package;
+        let activated = false;
+        if (prepared?.token) {
+          try {
+            await graph.content[nextContentFamily].activate(prepared.token, loaded.handle.packageId, this.contentLoadOptions());
+            prepared.activatedPackageId = loaded.handle.packageId;
+            activated = true;
+          } catch (error) {
+            if (error?.code !== "operation_aborted") throw error;
+            if (preparedNextFamilies.get(this) === prepared) preparedNextFamilies.delete(this);
+          }
+        }
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        if (!activated) await graph.content.loadPersistenceHandle(loaded.handle, this.contentLoadOptions());
+      }
       else if (kind === "external") await graph.content.loadExternalPackage(normalized.url, this.contentLoadOptions());
       else if (kind === "direct") await graph.content.loadPackage(normalized.package, this.contentLoadOptions());
       else throw new TypeError("Unsupported content source kind");
@@ -1889,9 +1978,15 @@ export class AeroGame extends HTMLElement {
     const audio = content.song?.audio;
     if (!audio || typeof audio.filePath !== "string") return;
     const bytes = graph.content.readAsset(audio.filePath);
-    const hash = typeof audio.contentHash === "string" ? audio.contentHash.replace(/^sha256:/u, "") : "";
+    const source = songAudioSource(content.packageId, content.song, bytes);
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
-    await graph.audio.load({ id: `${content.packageId}:audio`, kind: "array-buffer", label: content.song?.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}) }, { signal: this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) });
+    const options = { signal: this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
+    const prepared = await freshNextFamily(this);
+    if (prepared?.audioToken && prepared.graph === graph && !prepared.signal.aborted && prepared.activatedPackageId === content.packageId && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
+      const token = prepared.audioToken; prepared.audioToken = null;
+      if (await graph.audio[nextAudioSource]?.consume(token, source, options)) return;
+    }
+    await graph.audio.load(source, options);
   }
 
   /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>["getSnapshot"]>} content @param {import("./game-setup-coordinator.js").AeroGameSetupSnapshot} setup */
@@ -2581,8 +2676,67 @@ export class AeroGame extends HTMLElement {
   runHostedFlatFrame(graph, generation) {
     if (!this.hostedFlat || this.hostedPlayEnding || !this.isCurrent(generation, graph) || document.hidden) return;
     if (this.frameTimer !== 0) this.runDisplayFrame(graph); else { this.observeEnvironmentLoad(graph); this.renderGameplay(graph); }
-    if (this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } }
-    else this.hostedCompletedAtMs = null;
+    this.updateHostedCompletion(graph);
+  }
+
+  /** One completion owner for flat/XR frames; all freshness work and ending stay off the frame stack. */
+  updateHostedCompletion(graph) {
+    const session = graph.gameplay.getSnapshot().session, host = this.hostedVr ?? this.hostedFlat;
+    if (!host || this.hostedPlayEnding || this.sessionGeneration === this.hostedAttachSessionGeneration || session.state !== "completed") {
+      this.hostedCompletion = null; this.hostedCompletedAtMs = null;
+      return;
+    }
+    const generation = this.connectedGeneration, sessionGeneration = this.sessionGeneration;
+    let owner = this.hostedCompletion;
+    if (!owner || owner.graph !== graph || owner.sessionGeneration !== sessionGeneration || owner.host !== host) {
+      owner = { graph, sessionGeneration, host, ending: false };
+      this.hostedCompletion = owner; this.hostedCompletedAtMs = performance.now();
+      const prepared = preparedNextFamilies.get(this);
+      const current = () => this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed";
+      const ready = () => current() && session.purpose === "play" && prepared && preparedNextFamilies.get(this) === prepared
+        && !prepared.signal.aborted && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
+        && prepared.token && prepared.librarySnapshot
+        && prepared.entries.some((entry) => entry.handle.packageId === prepared.selection.packageId) && prepared.collectionId === prepared.selection.collectionId;
+      // One bounded check, never a database read or async chain per animation frame.
+      setTimeout(async () => {
+        try {
+          if (!ready()) return;
+          if (await freshNextFamily(this) !== prepared) return;
+          if (!ready() || owner.ending) return;
+          owner.ending = true;
+          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };
+          void this.endHostedPlay("completed");
+        } catch {} // Missing/failed freshness retains the normal terminal dwell.
+      }, 0);
+    }
+    if (!owner.ending && performance.now() - this.hostedCompletedAtMs > 1500) {
+      owner.ending = true;
+      setTimeout(() => {
+        if (this.hostedCompletion === owner && this.isCurrent(generation, graph) && this.sessionGeneration === sessionGeneration && (this.hostedVr ?? this.hostedFlat) === host && !this.hostedPlayEnding && graph.gameplay.getSnapshot().session.state === "completed") void this.endHostedPlay("completed");
+      }, 0);
+    }
+  }
+
+  /** Keep the outgoing result only for the immediately following, matching hosted Play countdown. */
+  hostedCountdownFeedback(graph, session) {
+    const feedback = this.hostedContinuationFeedback, host = this.hostedVr ?? this.hostedFlat;
+    if (!feedback) return null;
+    const prepared = feedback.prepared;
+    if (!this.isCurrent(feedback.generation, graph) || feedback.graph !== graph || !host || host.app !== feedback.host.app || host.camera !== feedback.host.camera
+      || prepared.signal.aborted || session.purpose !== "play"
+      || (feedback.countdownGeneration !== null && this.sessionGeneration !== feedback.countdownGeneration)
+      || session.state === "playing") {
+      this.hostedContinuationFeedback = null;
+      return null;
+    }
+    if (session.state !== "countdown") return null;
+    if (this.libraryView.selectedCollectionId !== prepared.collectionId || !prepared.entries.some((entry) => entry.handle.packageId === this.libraryView.selectedPackageId)) {
+      this.hostedContinuationFeedback = null;
+      return null;
+    }
+    // Selection and adaptive sibling installs legitimately retire one or more generations before Start.
+    feedback.countdownGeneration ??= this.sessionGeneration;
+    return feedback;
   }
 
   /**
@@ -2590,13 +2744,15 @@ export class AeroGame extends HTMLElement {
    * (unless it completed) and parks the gameplay world: hidden in the host scene, kept for the next
    * song (no teardown, no new application: m5ix.19). Fires aerobeat-xr-change { presenting: false,
    * hosted: true } (VR) and aerobeat-hosted-play-end { reason, summary }. Also called automatically
-   * ~1.5 s after a hosted song completes (reason "completed") and from the pause panel's "Menu"
+   * after the completed dwell (or immediately when a validated next family is ready), reason "completed",
+   * and from the pause panel's "Menu"
    * (reason "menu"). The element's own canvas is re-attached only when it plays on its own again.
    * @param {"completed"|"menu"|"host"|"stopped"} [reason]
    */
   async endHostedPlay(reason = "host") {
     if ((!this.hostedVr && !this.hostedFlat) || this.hostedPlayEnding) return;
     this.hostedPlayEnding = true;
+    if (reason !== "completed") this.hostedContinuationFeedback = null;
     try {
       const graph = this.graph;
       this.finishAdaptiveSong(reason === "completed" ? "completed" : "stopped");
@@ -2626,7 +2782,7 @@ export class AeroGame extends HTMLElement {
    */
   releaseHostedVr() {
     if (!this.hostedVr && !this.hostedFlat) return;
-    this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null;
+    this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
   }
 
@@ -2682,6 +2838,71 @@ export class AeroGame extends HTMLElement {
     finally { this.syncVrButton(); }
   }
 
+  /** Warm verified packages and shared assets without selecting content or planning adaptation. */
+  async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal, checkpoint }) {
+    const graph = this.graph, generation = this.connectedGeneration;
+    const family = graph?.content[nextContentFamily];
+    if (!selection || !family) return;
+    const audioPreparation = graph.audio?.[nextAudioSource];
+    const persistenceFreshness = graph.authoring[nextPersistenceFreshness];
+    if (!persistenceFreshness) return; // Older/custom adapters keep the strict foreground path.
+    const prepared = { graph, generation, signal, selection, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), libraryView: this.libraryView, librarySelectionGeneration: this.librarySelectionGeneration, authoringSnapshot: graph.authoring.getSnapshot?.(), persistenceFreshness, persistenceToken: null, librarySnapshot: null, entries: [], token: null, audioToken: null, activatedPackageId: null };
+    preparedNextFamilies.set(this, prepared);
+    family.clear(); audioPreparation?.clear();
+    // An abandoned run must not clear a newer run's preparation.
+    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); audioPreparation?.clear(); } };
+    signal.addEventListener("abort", clear, { once: true });
+    const check = () => {
+      signal.throwIfAborted();
+      if (!this.isCurrent(generation, graph) || preparedNextFamilies.get(this) !== prepared || prepared.settings !== JSON.stringify(this.boxingReprocessSettings()) || prepared.libraryView !== this.libraryView || prepared.librarySelectionGeneration !== this.librarySelectionGeneration || prepared.authoringSnapshot !== graph.authoring.getSnapshot?.()) throw new DOMException("Song preparation stale", "AbortError");
+    };
+    try {
+      check(); await checkpoint(); check();
+      // Family import writes have finished before this job; capture BEFORE any persisted read.
+      prepared.persistenceToken = await persistenceFreshness.capture(); check();
+      if (!prepared.persistenceToken) { clear(); return; }
+      const collections = await graph.authoring.listCollections(); check();
+      const collection = collections.find((entry) => entry.collectionId === selection.collectionId);
+      if (!collection?.packages.some((entry) => entry.packageId === selection.packageId)) throw new Error("Prepared song is no longer in the library");
+      const inputs = [];
+      for (const entry of collection.packages) {
+        await checkpoint(); check();
+        const handle = { key: entry.packageKey, packageId: entry.packageId };
+        const loaded = await graph.authoring.loadPackage(handle); check();
+        let wrapper = { package: loaded.package, packageHash: loaded.handle.packageHash };
+        if (typeof graph.authoring.reprocessBoxing === "function") {
+          await checkpoint(); check();
+          try { wrapper = await graph.authoring.reprocessBoxing(handle, JSON.parse(prepared.settings)); }
+          catch (error) { if (error?.code !== "source_cache_unavailable") throw error; }
+          check();
+        }
+        const assets = [];
+        if (inputs.length === 0) for (const path of loaded.assetPaths) {
+          await checkpoint(); check();
+          const bytes = await graph.authoring.readAsset(loaded.handle, path); check();
+          assets.push({ path, bytes });
+        }
+        prepared.entries.push({ handle: loaded.handle, loaded });
+        inputs.push({ ...wrapper, handle: loaded.handle, ...(inputs.length === 0 ? { assets } : {}) });
+      }
+      prepared.token = await family.prepare(inputs, { signal, checkpoint }); check();
+      // Decode only the final encoded asset AFTER the normal family/hash checks. Never load N+1
+      // into the active audio service here; the private slot cannot change N's source or clock.
+      const first = inputs[0], song = first.package.song;
+      const audioAsset = first.assets?.find((asset) => asset.path === song?.audio?.filePath);
+      if (audioPreparation && audioAsset) {
+        await checkpoint(); check();
+        try { prepared.audioToken = await audioPreparation.prepare(songAudioSource(first.handle.packageId, song, audioAsset.bytes), { signal }); }
+        catch { signal.throwIfAborted(); } // A failed warm decode uses ordinary foreground loading.
+        check();
+      }
+      // Reuse the already validated collection list; read the rest once, without applying it.
+      const librarySnapshot = await readLibrarySnapshot(this, generation, graph, collections); check();
+      if (!librarySnapshot || await freshNextFamily(this) !== prepared) throw new DOMException("Song preparation stale", "AbortError");
+      check(); prepared.librarySnapshot = librarySnapshot;
+    } catch (error) { clear(); throw error; }
+  }
+
   /** Lane settings a selected song's Boxing chart is regenerated with (library selection and its siblings). */
   boxingReprocessSettings() {
     const setup = this.desiredGameSetup;
@@ -2732,6 +2953,21 @@ export class AeroGame extends HTMLElement {
     if (plan.difficulty.mode === "fixed") {
       this.adaptivePrepared = plan;
       return plan;
+    }
+    // Planning stays here, after the previous result updates the athlete rating. Only package work
+    // was warmed; the controller can still choose any sibling using the then-current rating.
+    const prepared = await freshNextFamily(this);
+    if (!this.isLifecycleIntentOwner(owner)) return null;
+    const startEntry = prepared?.entries.find((entry) => entry.handle.packageId === plan.start.packageId);
+    if (startEntry && matchingNextFamily(this, startEntry.handle) === prepared && prepared.activatedPackageId === plan.start.packageId && prepared.collectionId === plan.collection.collectionId && plan.collection.difficulties.length === prepared.entries.length && plan.collection.difficulties.every((entry) => prepared.entries.some((cached) => cached.handle.key === entry.packageKey && cached.handle.packageId === entry.packageId))) {
+      try {
+        graph.content[nextContentFamily].activateSiblings(prepared.token);
+        this.adaptivePrepared = Object.freeze({ ...plan, siblingLoadMs: performance.now() - startedAtMs });
+        return this.adaptivePrepared;
+      } catch (error) {
+        if (error?.code !== "operation_aborted") throw error;
+        if (preparedNextFamilies.get(this) === prepared) preparedNextFamilies.delete(this);
+      }
     }
     const loadedHash = graph.content.getSnapshot().packageHash?.value ?? null;
     const stored = [];
@@ -3036,7 +3272,7 @@ export class AeroGame extends HTMLElement {
     const frameMode = this.equipmentModeForSession(graph.gameplay.getSnapshot().session);
     if (frameMode !== presentation.mode) { presentation.mode = frameMode; presentation.calibration = xrModeCalibration(presentation.body, frameMode); graph.renderer.setXrRig(xrRendererRig(presentation.calibration)); }
     this.pollXrButtons(graph, presentation);
-    if (this.hostedVr && !this.hostedPlayEnding && this.sessionGeneration !== this.hostedAttachSessionGeneration && graph.gameplay.getSnapshot().session.state === "completed") { this.hostedCompletedAtMs ??= performance.now(); if (performance.now() - this.hostedCompletedAtMs > 1500) { this.hostedCompletedAtMs = null; setTimeout(() => void this.endHostedPlay("completed"), 0); } } else this.hostedCompletedAtMs = null;
+    this.updateHostedCompletion(graph);
     // Comfort: a handoff from the VR menu arrives in black and fades in over 600 ms.
     if (presentation.fadeInFromMs !== null && typeof graph.renderer.setXrFade === "function") {
       const now = performance.now(); if (presentation.fadeInFromMs < 0) presentation.fadeInFromMs = now;
@@ -3084,10 +3320,11 @@ export class AeroGame extends HTMLElement {
     const score = `Score ${partition?.score ?? 0}`, combo = Number(partition?.combo ?? 0);
     /** @type {{lines:string[],emphasis?:"normal"|"countdown"}|null} */
     let hud = null;
-    if (this.xrLoadingLabel) hud = { lines: ["Loading song", this.xrLoadingLabel] };
+    const continuation = this.hostedCountdownFeedback(graph, session);
+    if (this.xrLoadingLabel && !continuation) hud = { lines: ["Loading song", this.xrLoadingLabel] };
     else if (session.purpose === "play" && this.sessionInputKind === "xr" && this.sessionStartRequested) {
       if (session.state === "calibrating" || session.state === "paused_tracking") hud = { lines: [session.state === "paused_tracking" ? "Controllers lost" : "Get ready", "Hold a T-pose: arms out to the sides"] };
-      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? "")], emphasis: "countdown" };
+      else if (session.state === "countdown") hud = { lines: [String(gameplay.countdown?.value ?? ""), ...(continuation ? ["Song complete", `Score ${continuation.score}`] : [])], emphasis: "countdown" };
       else if (session.state === "paused_manual") hud = { lines: ["Paused  " + score, "A / X: resume", "Stick click: recalibrate", this.hostedVr ? "B / Y: menu" : "B / Y: exit VR"] };
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
@@ -4225,21 +4462,29 @@ export class AeroGame extends HTMLElement {
     // the bounded reimport reason instead of silently resetting to Flow.
     this.pendingRetainedModeFallback = boxingGameplayRulesetIds.includes(retainedRulesetId) ? Object.freeze({ rulesetId: retainedRulesetId, recipeId: retainedRecipeId, owner }) : null;
     let loaded;
-    try { loaded = await graph.authoring.loadPackage({ key: target.packageKey, packageId: target.packageId }); }
+    try {
+      const candidate = preparedNextFamilies.get(this);
+      const entry = candidate?.entries.find((value) => value.handle.key === target.packageKey && value.handle.packageId === target.packageId);
+      const prepared = entry && candidate.collectionId === target.collectionId ? await freshNextFamily(this, entry.handle) : null;
+      if (!ownsSelection()) return null;
+      loaded = prepared ? entry.loaded : await graph.authoring.loadPackage({ key: target.packageKey, packageId: target.packageId });
+    }
     catch (error) {
       if (!ownsSelection()) return null;
       if (reimportReason(error)) return this.clearStaleLibrarySelection(selectionGeneration, error, owner);
       throw error;
     }
     if (!ownsSelection()) return null;
-    try { await this.performSelectContent(contentSource({ kind: "persistence", handle: loaded.handle }), owner); }
+    try { await this.performSelectContent(contentSource({ kind: "persistence", handle: loaded.handle }), owner, loaded); }
     catch (error) {
       if (!ownsSelection()) return null;
       if (reimportReason(error)) return this.clearStaleLibrarySelection(selectionGeneration, error, owner);
       throw error;
     }
     if (!ownsSelection()) return null;
-    if (typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
+    const prepared = await freshNextFamily(this, loaded.handle);
+    if (!ownsSelection()) return null;
+    if (prepared?.activatedPackageId !== target.packageId && typeof graph.authoring.reprocessBoxing === "function" && typeof graph.content.replaceBoxingPackage === "function") {
       try {
         const replacement = await graph.authoring.reprocessBoxing({ key: target.packageKey, packageId: target.packageId }, this.boxingReprocessSettings());
         if (!ownsSelection()) return null;
@@ -4314,29 +4559,18 @@ export class AeroGame extends HTMLElement {
   async refreshLibrary(generation = this.connectedGeneration, preferences = {}) {
     const graph = this.graph; if (!graph) return;
     const autoSelect = dataValue(preferences, "autoSelect") !== false;
-    const collectionsRequest = typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
-    const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
-    if (!this.isCurrent(generation, graph)) return;
-    const reusableCollectionIds = [];
-    if (typeof graph.authoring.getCollectionReimportSource === "function") for (const collection of listedCollectionsValue ?? []) {
-      const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
-      if (!this.isCurrent(generation, graph)) return;
-      // BeatSaver songs reimport from the provider; local ZIP songs reimport from the source cache
-      // written at import time. Both need an exact, recorded source identity.
-      const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
-      if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+    const prepared = await freshNextFamily(this);
+    let snapshot = null;
+    if (prepared?.librarySnapshot && dataValue(preferences, "preparedSelection") === prepared.selection && !autoSelect
+      && prepared.graph === graph && prepared.generation === generation && !prepared.signal.aborted
+      && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
+      && prepared.authoringSnapshot === graph.authoring.getSnapshot?.() && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
+      snapshot = prepared.librarySnapshot;
+      prepared.librarySnapshot = null; // Consume only this run's completed, fully checked read.
     }
-    const packages = productLibraryPackages(listedPackages); const listedCollections = listedCollectionsValue ?? legacyLibraryCollections(packages);
-    const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, this.desiredLibrarySelection?.packageId ?? this.libraryView.selectedPackageId ?? "") : "";
-    const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, this.desiredLibrarySelection?.collectionId ?? this.libraryView.selectedCollectionId ?? "") : "";
-    const collections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
-    const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
-    const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
-    this.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds: Object.freeze(reusableCollectionIds), selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); this.renderPresenters();
-    if (!autoSelect || !selectedCollection || !selectedPackageId) return;
-    const current = graph.content.getSnapshot();
-    if (current.packageId === selectedPackageId) return;
-    return this.requestLibrarySelection(selectedCollection.collectionId, selectedPackageId);
+    snapshot ??= await readLibrarySnapshot(this, generation, graph);
+    if (!snapshot) return;
+    return applyLibrarySnapshot(this, snapshot, generation, graph, preferences, autoSelect);
   }
 
   async exportLibraryPackage(target) {
@@ -4970,6 +5204,7 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();

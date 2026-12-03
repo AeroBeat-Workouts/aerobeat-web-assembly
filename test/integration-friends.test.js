@@ -478,13 +478,14 @@ test("actual integration menu start retires overlays and rebinds host before new
   const start = source.slice(source.indexOf("start: async (theme, canvas) => {") + "start: ".length, source.indexOf("\n  }\n});", source.indexOf("start: async")) + 4);
   const next = menuFixture(), calls = [];
   const context = {
-    pc: {}, content: {}, onPlay() {}, onItem() {}, menu: menuFixture(), camera: null,
+    pc: {}, content: {}, onPlay() {}, onItem() {}, prepareNextSong() {}, menu: menuFixture(), camera: null,
     overlays: { destroy() { calls.push("retire"); } }, kitHost: { setMenu(m) { assert.equal(m, next); calls.push("rebind"); } },
     createMenu: async () => next,
     mountVrButton() { assert.equal(context.overlays, null); assert.equal(context.menu, next); calls.push("mount"); },
     mountCameraButton() {}, mediapipeAssets() {}, mountPlaylistThemeToggle() {}, mountDmca() {}, installPlaces: async () => {},
     URLSearchParams, location: { search: "" },
   };
+  next.app.on = (event, handler) => { assert.equal(event, "update"); assert.equal(handler, context.prepareNextSong); };
   const boot = vm.runInNewContext(`(${start})`, context);
   assert.equal(await boot({}, {}), next);
   assert.deepEqual(calls, ["retire", "rebind", "mount"]);
