@@ -3,13 +3,18 @@
 Status: package-worker correction ready for integration; residual adaptive stall remains open.
 Bead: `aerobeat-web-assembly-kpb9`; parent VR Lead retains claim.
 
-## Follow-up adaptive validation slice — HOLD pending owner approval
+## Follow-up adaptive validation slice — scope approved
 
-The queued Coordinator direction arrived after this isolated candidate was prepared.
-Explicit content-SDK ownership/scope approval is still pending. Do not consume or
-repin SDK273bd95 until granted. No further SDK edits are permitted meanwhile.
-Its SDK plan records candidate evidence, not current integration authorization.
-The independently reviewed assembly worker8d920f1 is not held by this SDK question.
+Coordinator43415 explicitly authorized this content-SDK scope, superseding the
+queued wait-for-approval direction. SDK273bd95 is now ready for Integration's
+0.1.3 consumption and final-tuple verification. This is ownership authorization,
+not a claim that the remaining250 ms performance requirement passes. Height work
+stays with its separate owner; no live source or installed dependency was changed.
+
+The matching assembly repin is the `@aerobeat/web-content` row in
+`scripts/release-fingerprint.js`: commit273bd9537f6669c9585ae075c833d3e3bf180167,
+tree6dbc0ed8043a8dab6a589210b7b8c18c896a0f20. Existing provenance guards remain
+unchanged; Integration must consume that exact SDK before testing the final tuple.
 
 Content SDK candidate **273bd95** (`fix/kpb9-cooperative-validation`) adds only
 budgeted task yields between existing runtime checks, after cloning/freezing input.
