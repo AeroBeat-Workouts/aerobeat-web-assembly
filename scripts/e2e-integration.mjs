@@ -343,7 +343,7 @@ async function openPage(J, label = '1') {
 }
 const gameState = (J) => J.ev(() => {
   const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
-  return { body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  return { body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(x.round5?.active && ['playing', 'paused'].includes(x.round5.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
 });
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
@@ -354,10 +354,10 @@ async function waitForRun(J, purpose, label) {
   const scene = await J.ev(() => {
     const g = document.querySelector('aero-game'), m = window.__integration.menu;
     const shown = (e) => { if (!e) return false; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
-    return { hostedFlat: Boolean(g.hostedFlat), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden };
+    return { hostedFlat: Boolean(g.hostedFlat), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean(window.__integration.round5?.active && ['playing', 'paused'].includes(window.__integration.round5.route) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
   });
-  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && scene.menuHidden, JSON.stringify(scene));
-  must(`${J.j} ${label}`, s.body && s.back && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
+  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify(scene));
+  must(`${J.j} ${label}`, s.body && (s.back || s.nativeHud) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
 /** The library holds the BeatSaver map (its reimport source id) and has it selected. */
@@ -367,8 +367,9 @@ const libraryHas = (J, mapId) => J.ev(async (id) => {
   return { sources, selected: g.libraryView.selectedCollectionId, has: sources.some((x) => String(x.sourceId).toLowerCase() === id.toLowerCase()) };
 }, mapId);
 /** The flat Menu button: the run stops and the menu comes back on results. */
-async function menuButtonToResults(J, label, expectMap, expectPurpose, how = 'mouse') {
-  if (how === 'touch') await J.page.locator('#back-to-menu').tap();
+async function menuButtonToResults(J, label, expectMap, expectPurpose, how = 'mouse', activateNative = null) {
+  if (activateNative) await activateNative();
+  else if (how === 'touch') await J.page.locator('#back-to-menu').tap();
   else await J.page.locator('#back-to-menu').click();
   const back = await waitScreen(J, 'results', null, 20000);
   await settle(J);
@@ -1584,15 +1585,17 @@ async function round5FirstVertical(J) {
       const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id, end: x.state.lastResult?.end, mode: x.state.mode, active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends }; });
       must(`${J.j} results preserve actual run and single XR session`, result.map === map && result.end === 'stopped' && result.mode === 'menu' && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
     } else {
-      // A native flat Pause must actually exist; never call game.pause or click a hidden control.
-      const pause = page.getByRole('button', { name: /^Pause$/u });
-      if (await pause.count() === 1 && await pause.isVisible()) {
-        if (round5Input === 'touch') await pause.tap(); else await pause.click();
-        inputs.push({ type: round5Input, key: 'visible-flat-pause' });
-        must(`${J.j} native flat Pause pauses real session`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-        await snapshot('paused');
-      } else step(`${J.j} native flat Pause affordance exists`, false, 'No visible native Pause in this build; no API pause injection. Results/return still exercised.');
-      await menuButtonToResults(J, 'Menu returns actual stopped results', map, 'play', round5Input);
+      // Approved native gameplay HUD keeps custom parts active, not the stock menu.
+      // Use real canvas input, never game.pause/resume injection or hidden DOM buttons.
+      await select('hud-pause');
+      must(`${J.j} native flat Pause pauses real session`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await snapshot('paused');
+      await select('pause-resume');
+      must(`${J.j} native Resume starts actual countdown/playing`, await until(page, () => ['countdown', 'playing'].includes(window.__integration.game.graph.gameplay.getSnapshot().session?.state)));
+      must(`${J.j} native Resume reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
+      await select('hud-pause');
+      must(`${J.j} second native Pause pauses the same session`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await menuButtonToResults(J, 'Menu returns actual stopped results', map, 'play', round5Input, () => select('pause-quit'));
       inputs.push({ type: round5Input, key: 'back-to-menu' });
     }
     await snapshot('results'); await sameWorld('results return');
