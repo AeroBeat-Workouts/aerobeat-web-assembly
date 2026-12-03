@@ -8,7 +8,7 @@ import { createXrCalibration, xrModeCalibration, xrEquipmentFrame } from "../src
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
-function fixture(overrides = {}) {
+function fixture(overrides = {}, options = {}) {
   const events = [], statuses = [], records = new Map();
   const store = {
     async get(key) { events.push(["get", key]); return records.get(key) ?? null; },
@@ -17,7 +17,7 @@ function fixture(overrides = {}) {
     close() { events.push(["close"]); },
     ...overrides
   };
-  const session = createGhostSession({ store, onStatus: value => statuses.push(value) });
+  const session = createGhostSession({ store, onStatus: value => statuses.push(value), ...options });
   return { session, store, events, statuses, records };
 }
 const request = overrides => ({ key: "song/chart/flow/camera", score: 10, inputKind: "camera", metadata: { songIdentity: "song", mode: "flow", savedAt: 123 }, exportBlob: async () => new Blob(["numeric"]), ...overrides });
@@ -139,5 +139,30 @@ test("ready XR source renders asynchronously; pause repeats and seek/reset/off c
   f.session.reset(); await turn(); assert.equal(f.session.render(1000), null);
   await f.session.prepare("xr", "xr"); f.session.render(1000); f.session.setMode("off"); await turn();
   assert.equal(f.session.render(1000), null); assert.equal(f.session.status, "Ghost off");
+  f.session.dispose(); await turn();
+});
+
+test("authorized friend loader reuses numeric playback without reading or retaining a local best", async () => {
+  const calls = [], blob = await xrBlob();
+  const f = fixture({}, { loadFriend: async (key, inputKind) => { calls.push([key, inputKind]); return { blob }; } });
+  f.session.setMode("friend"); assert.deepEqual(calls, [], "choosing a mode must not download motion");
+  await f.session.prepare("matching-xr", "xr");
+  assert.deepEqual(calls, [["matching-xr", "xr"]]); assert.equal(f.session.status, "Friend ghost ready");
+  f.session.render(1000); await turn(); assert.equal(f.session.render(1000)?.mode, "flow");
+  await f.session.retain(request({ exportBlob: async () => { throw Error("friend playback must not save a local best"); } }));
+  assert.deepEqual(f.events, []);
+  f.session.setMode("off"); assert.equal(f.session.render(1000), null);
+  f.session.dispose(); await turn(); assert.deepEqual(f.events, [["close"]]);
+});
+
+test("friend unavailability and late authorization replies never block Play or revive an off ghost", async () => {
+  const gate = deferred(); let reads = 0;
+  const f = fixture({}, { loadFriend: async key => key === "late" ? gate.promise : null });
+  f.session.setMode("friend"); await f.session.prepare("missing", "xr");
+  assert.equal(f.session.status, "No matching friend ghost selected");
+  const loading = f.session.prepare("late", "xr"); f.session.setMode("off");
+  gate.resolve({ blob: { get slice() { reads++; throw Error("obsolete download must not be parsed"); } } });
+  await loading; assert.equal(reads, 0); assert.equal(f.session.status, "Ghost off");
+  assert.equal(f.session.render(1000), null); assert.deepEqual(f.events, []);
   f.session.dispose(); await turn();
 });

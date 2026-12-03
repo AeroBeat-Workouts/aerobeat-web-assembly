@@ -17,8 +17,8 @@ async function parseGhostXr(blob) {
   } finally { await reader.cancel(); reader.releaseLock(); }
 }
 
-/** One render-only local best. Callers own session identity, scored results and transport. */
-export function createGhostSession({ store = createGhostBestStore(), onStatus = () => {} } = {}) {
+/** One render-only source. The account owner supplies authorized friend downloads; local storage stays separate. */
+export function createGhostSession({ store = createGhostBestStore(), onStatus = () => {}, loadFriend = null } = {}) {
   let mode = "off", epoch = 0, source = null, capture = null, pending = false, frame = null, sampledAt = -Infinity;
   let status = "Ghost off", saveTail = Promise.resolve();
   const setStatus = value => { status = value; onStatus(value); };
@@ -32,24 +32,24 @@ export function createGhostSession({ store = createGhostBestStore(), onStatus = 
     get status() { return status; },
     get saveTail() { return saveTail; },
     setMode(value) {
-      if (!["off", "personal_best"].includes(value)) throw new TypeError("ghost_source_unavailable");
-      mode = value; reset(); setStatus(mode === "off" ? "Ghost off" : "Personal best: finish a matching song to save a ghost");
+      if (!["off", "personal_best"].includes(value) && !(value === "friend" && typeof loadFriend === "function")) throw new TypeError("ghost_source_unavailable");
+      mode = value; reset(); setStatus(mode === "off" ? "Ghost off" : mode === "friend" ? "Choose a matching friend ghost" : "Personal best: finish a matching song to save a ghost");
     },
     reset,
     async prepare(key, inputKind) {
       reset();
       if (mode === "off" || !key) return;
-      const own = epoch;
-      setStatus("Loading personal best…");
+      const own = epoch, remote = mode === "friend";
+      setStatus(remote ? "Loading friend ghost…" : "Loading personal best…");
       try {
-        const record = await store.get(key);
+        const record = remote ? await loadFriend(key, inputKind) : await store.get(key);
         if (own !== epoch) return;
-        if (!record) { setStatus("No matching personal best yet"); return; }
+        if (!record) { setStatus(remote ? "No matching friend ghost selected" : "No matching personal best yet"); return; }
         const parsed = inputKind === "xr" ? await parseGhostXr(record.blob) : await parsePlayMovementFile(record.blob);
         if (own !== epoch) { if (parsed.dispose) await parsed.dispose(); return; }
         capture = parsed; source = inputKind === "xr" ? createXrGhostSource(parsed) : createWebcamGhostSource(parsed);
-        setStatus("Personal best ready");
-      } catch { if (own === epoch) setStatus("Personal best unavailable on this device"); }
+        setStatus(remote ? "Friend ghost ready" : "Personal best ready");
+      } catch { if (own === epoch) setStatus(remote ? "Friend ghost unavailable" : "Personal best unavailable on this device"); }
     },
     /** Never await disk reads in the render path; late reads are bounded and obsolete epochs are discarded. */
     render(songMs) {
@@ -60,7 +60,7 @@ export function createGhostSession({ store = createGhostBestStore(), onStatus = 
         void sampler.sample(songMs).then(value => {
           if (own !== epoch) return;
           frame = value; sampledAt = songMs;
-        }).catch(() => { if (own === epoch) { frame = null; source = null; setStatus("Personal best unavailable on this device"); } })
+        }).catch(() => { if (own === epoch) { frame = null; source = null; setStatus(mode === "friend" ? "Friend ghost unavailable" : "Personal best unavailable on this device"); } })
           .finally(() => { if (own === epoch) pending = false; });
       }
       // A seek cannot briefly draw a pose from the old clock position.
