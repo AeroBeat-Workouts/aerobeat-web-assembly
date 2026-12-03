@@ -1,6 +1,48 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Coordinator rejects5dd: preserve250ms AND require end→valid<=5500ms
+## QA slice COMPLETE: visual and warm pass; performance/readiness fail; resources CLOSED
+
+The candidate is rejected, not accepted for release. Both normal screenshots pass the
+unchanged5% comparison, but native frames still exceed250ms and20.6634s readiness fails
+thenew5500ms limit. The bug remains open with parentc19. No product/source/pin/API change
+was made during this diagnosis. The read/apply proposal below is NOT implemented.
+
+Parent launched ONE normal06:35:04, owner9223/browser9247/driver9308, actualdriver1
+(9/10) settled06:38:39.259. CorrectAPI1d436→849a; actualexistingcomparisonPASS3.26%
+first/3.56%second at5%, zero masks. ScreenshotPNGs inspected1280x720: Aqua/world/swords/
+rails/countdown intact. SAMEvalid620BEFORE neverrerun/overwritten; BOTHremotecompare
+referencePNG hashes equaloriginallocal refs (df7389d3...133eac /9337d64c...cc014).
+Comparisonresultsareexistingrunner.log15–16; no separatecompare/diffartifactwasemitted.
+
+OriginalawaitedensureEquipmentConfigIdentity seam remains: firstready12.6438/released
+90.0478sceneSeconds; actualshot91.5169→92.1754/songMs0/HUD3. Secondready163.1817/
+released190.0360; actualshot190.4216→191.1185/songMs0/HUD3→2. No newclockguard/filter,
+syntheticrendering or sceneclockoverride. Sameworld/app/XRsession/calibration1build1reuse.
+All19emittedSDK/theme stamps match actualNativec9+/5dd/8401/86. Normal3308.8ms gap is
+in the VISUALcase (with originalclockbarriers/screenshots), NOTnativeperformanceproof.
+Recordedphaseerrorrows0; runnerhas4ReadPixelsGPUstallwarnings+Canvas2Dreadbackwarning;
+doNOTclaimglobalabsenceofexceptions or blame nativeperformanceonvisualReadPixels.
+
+Nativeactualfulltrace/phase/runner/owner local `.tmp/idbread-native-after` (677collected0).
+NormalALL9actualartifacts nowLOCAL `.tmp/idbread-normal90-after`: fullrawtrace, phase,
+runner/owner/spark-owner, bothPNGs andbothclocks (688+691collected0). No rerun/probe/check.
+ExistingCPUhelper70 finished; no new auditor/framework/SDK/cachehashshortcut.
+
+PARENT independently06:40:16 verified ALL6PIDs4175190/4175214/4175275/9223/9247/9308
+ABSENT, ALL4PGIDsEMPTY, ports5173/19801ABSENT. EarlyCenterreturn32082c48at06:40:42,
+reminder45DELETED. NO LIVEgrant; returned06:25–06:50 slot MUSTNOTrestart. Thisworker
+neverlaunchedowner/browser/controller/server/tunnel; onlypassivecopies/localPicoanalysis.
+
+Trackerowner15c61965-db0f-4194-88f5-7ad09ef4475b rev185324:3/5local-built required
+passes (kpb9-normal-song1/song2, kpb9-next-family-ready-during-current-song), both
+kpb9-native-xr-250ms (nowALSO5500end) andkpb9-whole-live-native-xr-250ms FAIL. Allfive
+rows retained; no installed/public acceptance. Append-onlyBeadQAcomment preserves
+in_progress/assigneesession-c19; no close/reassignment. Nextproductslice needsparent
+approval: bounded SDKget/validator work andprivateconsumer validatedREADduringN/APPLY
+afterrating, thengenuineNEWbuild+FRESHgrant250/5500/normalQA. Unknownnative/program
+254.6root remainsunknown; proposaldoesnotguarantee allgatespass.
+
+## Historical06:37:59 directive: preserve250ms AND require end→valid<=5500ms
 
 Coordinator43415 explicit06:37:59 (relayed parent) rejects20.7s readiness as worse than
 5.5s baseline. SAMEfive tracker rows remain; boundary/end row now requires BOTH250ms
@@ -63,7 +105,7 @@ Smallest PROPOSAL forparent approval, notcode/API/cachehashshortcut:
 5.Nextgenuinebuild mustdemonstrate whole+boundary250 ANDend<=5500 andunchangednormal
  refs/5%zeroMasks underFRESHgrant. No implementation/newcheck/rerun in this assignment.
 
-## Actual5dd native: whole450.6 / completeboundary254.6 FAIL250; parent owns normal
+## Historical06:36 Native-only checkpoint (normal was pending then)
 
 The new build still fails both250ms performance gates. Package warming and world reuse
 pass. Normal screenshots are pending the parent's closure notice; this worker must not
