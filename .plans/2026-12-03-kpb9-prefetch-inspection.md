@@ -37,10 +37,19 @@ Trackerowner15c61965-db0f-4194-88f5-7ad09ef4475b rev185324:3/5local-built requir
 passes (kpb9-normal-song1/song2, kpb9-next-family-ready-during-current-song), both
 kpb9-native-xr-250ms (nowALSO5500end) andkpb9-whole-live-native-xr-250ms FAIL. Allfive
 rows retained; no installed/public acceptance. Append-onlyBeadQAcomment preserves
-in_progress/assigneesession-c19; no close/reassignment. Nextproductslice needsparent
-approval: bounded SDKget/validator work andprivateconsumer validatedREADduringN/APPLY
-afterrating, thengenuineNEWbuild+FRESHgrant250/5500/normalQA. Unknownnative/program
-254.6root remainsunknown; proposaldoesnotguarantee allgatespass.
+in_progress/assigneesession-c19; no close/reassignment. Parentqueued06:45assignment
+ALREADY givesSource143 BOTH SDKindividual-getcopy work andconsumerPUREreadN/applyadvance
+productslice. No furtherconsumerdesign/research bythisQAchild. Sourcepending, notpromoted;
+parentmain2334292 still3strictFAIL. Futureactualruntime needsFRESHgrant.
+
+Clock clarification requestedbyparent: normalN1 `game.playInHostedVr` ends209310.1ms
+onperformance/wall clock; this is NOTtheSCENEclocktarget190s. DirectactualclockJSON,
+notpixelinference, showsoriginalsecondbarrierready163.1817/released190.0360SCENEseconds,
+then190.4216→191.1185capturewindow/songMs0. Firstbarrierready12.6438/released90.0478,
+then91.5169→92.1754capture/songMs0. Thusneitherbarrierwaslatepastitstargetonready:
+secondready26.8183SCENEseconds before190. DoNOTdescribe209310.1wallms as190wallseconds
+orclaimmatchedtimingfrompixels. Existingactualclockseams unchanged; no newguard/check.
+Unknownnative/program254.6root remainsunknown; no furtherattribution/audit repeated.
 
 ## Historical06:37:59 directive: preserve250ms AND require end→valid<=5500ms
 
