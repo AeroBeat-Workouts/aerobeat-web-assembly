@@ -1,0 +1,4 @@
+PREFLIGHT OK: 58 candidate routes, approved reference blob fa016e5964c3b2751db6d864144b80d37be7b0ae; Playwright loaded. NO browser launched.
+Review import map: ./lib/menu/index.js, ./lib/contracts/menu-theme-contracts.js, ./theme/src/index.js; assets/engine remain at https://www.aerobeat-workouts.com
+Provider: aqua; existing review URL: https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/; viewport 1280x800.
+IWER source loaded: /home/derrick/theme-kit-check/newbatch-5779bb1/qaj1w4-4-2-1-0fd3efb/tooling/iwer.min.js. Actual session/eye projection/controller journey UNRUN in preflight.
