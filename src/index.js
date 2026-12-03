@@ -73,7 +73,7 @@ import { equipmentConfigDefaults } from "./equipment-config-defaults.js";
 import { testEquipmentInput, testEquipmentMouseHands, visualTestProductionInput } from "./test-equipment-authoring.js";
 import { createXrCaptureRecorder } from "./xr-capture.js";
 import { createCaptureSink } from "./capture-upload.js";
-import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
+import { blendedAthleteScore, createAdaptiveSongRun, createGuestAthleteRatingStore, difficultyLevels, effectiveAthleteDifficulty, planAdaptiveSong, recordAdaptiveSong, songPlayEvent } from "./athlete-adaptive.js";
 import { applyThemeKitGameplay, themeKitGameplay } from "./theme-kit-gameplay.js";
 import { athleteDevOverlayLines, devModeFromUrl } from "./athlete-dev-overlay.js";
 import { createXrCalibration, xrCalibrationFromHead, xrEquipmentFrame, xrIdentityEquipmentProjector, xrRenderEquipmentPoses, xrMergeHandInput, xrModeCalibration, xrRendererRig, xrTposeCalibration } from "./xr-equipment-source.js";
@@ -255,6 +255,7 @@ export class AeroGame extends HTMLElement {
     this.xrRawInput = null;
     /** Athlete score (plan 2026-12-01-athlete-score, slice 3a): where ratings live (guest: sessionStorage; slice 4 swaps in the account), the adaptive run of the current Play song, and the last finished song. */
     this.athleteRatingStore = createGuestAthleteRatingStore();
+    this.athleteDifficulty = effectiveAthleteDifficulty(null);
     /** @type {ReturnType<typeof createAdaptiveSongRun> | null} */
     this.adaptiveRun = null;
     /** @type {ReturnType<typeof createAdaptiveSongRun> | null} */
@@ -627,7 +628,9 @@ export class AeroGame extends HTMLElement {
     // exactly like a library selection before this session's generation is taken.
     this.finishAdaptiveSong("restart");
     if (purpose === "play") this.lastAthleteResult = null;
-    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera").catch((error) => { this.adaptivePrepared = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
+    const difficulty = this.athleteDifficulty;
+    let adaptivePrepareError = null;
+    const adaptivePrepare = purpose === "play" && !this.recordedTestPrepared ? this.enqueueLifecycleIntent("adaptive-prepare", (owner) => this.prepareAdaptiveSong(owner, xrInput ? "xr" : "camera", difficulty).catch((error) => { this.adaptivePrepared = null; if (difficulty.mode === "fixed") adaptivePrepareError = error; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); return null; })) : this.adaptiveContentDirty ? this.enqueueLifecycleIntent("adaptive-restore", (owner) => this.restoreSplicedContent(owner).catch((error) => { this.handleError(error); return null; })) : null;
     if (!adaptivePrepare) this.adaptivePrepared = null;
     const intent = this.enqueueLifecycleIntent(`session-${action}`, async (owner) => {
       const participant = this.leaseParticipant; const sessionGeneration = ++this.sessionGeneration;
@@ -640,6 +643,7 @@ export class AeroGame extends HTMLElement {
       const checkOwnership = () => { if (this.isActionIntentOwner(owner, sessionGeneration, actionGeneration)) return undefined; if (actionIntentOrdinal === this.sessionActionIntentOrdinal && !deliberatelyInvalidated()) { ownershipBailed = true; return undefined; } return this.getSnapshot(); };
       try {
         if (checkOwnership()) return this.getSnapshot();
+        if (adaptivePrepareError) throw adaptivePrepareError;
         if (options.transportAlreadySerialized !== true) await previousTransportTail;
         await previousAudioSyncTail;
         if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -673,8 +677,8 @@ export class AeroGame extends HTMLElement {
           }
         }
         const adaptivePlan = purpose === "play" ? this.adaptivePrepared : null; this.adaptivePrepared = null;
-        let adaptiveSiblings = null;
-        if (adaptivePlan && graph.content.getSnapshot().siblingCharts) {
+        let adaptiveSiblings = adaptivePlan?.difficulty.mode === "fixed" ? new Map() : null;
+        if (adaptivePlan && adaptivePlan.difficulty.mode !== "fixed" && graph.content.getSnapshot().siblingCharts) {
           try {
             adaptiveSiblings = new Map();
             for (const entry of adaptivePlan.collection.difficulties) { const chart = await graph.content.getSiblingChartEvents(entry.difficultyId); adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: chart.resolvedEvents }); }
@@ -2690,8 +2694,9 @@ export class AeroGame extends HTMLElement {
    * pending start) and hold every sibling difficulty package of the song in the content runtime.
    * Visual Test and recorded Test never come here, so only webcam and VR Play count.
    * @param {{generation:number, connectionGeneration:number, graph:ReturnType<typeof createAeroGameServiceGraph>, kind:string}} owner @param {"xr"|"camera"} input
+   * @param {import("./athlete-adaptive.js").AthleteDifficulty} [difficulty]
    */
-  async prepareAdaptiveSong(owner, input) {
+  async prepareAdaptiveSong(owner, input, difficulty = this.athleteDifficulty) {
     const graph = owner.graph; this.adaptivePrepared = null;
     const content = graph.content.getSnapshot(), mode = content.selectedVariant?.mode;
     if (!playableContent(content) || (mode !== "flow" && mode !== "boxing")) return null;
@@ -2710,7 +2715,7 @@ export class AeroGame extends HTMLElement {
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       return null;
     }
-    const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection });
+    const plan = planAdaptiveSong({ store: this.athleteRatingStore, nowMs: Date.now(), mode, input, collection, difficulty });
     if (plan.disabled) { this.adaptiveNote = `adaptive difficulty off: ${plan.reason}`; return null; }
     const startedAtMs = performance.now();
     if (plan.start.packageId !== content.packageId || this.adaptiveContentDirty) {
@@ -2722,6 +2727,11 @@ export class AeroGame extends HTMLElement {
       this.libraryView = Object.freeze({ ...this.libraryView, selectedCollectionId: target.collectionId, selectedPackageId: target.packageId, collections, songs: publicLibrarySongs(collections) });
       await this.selectLibraryPackage(target, selectionGeneration, owner, true);
       if (!this.isLifecycleIntentOwner(owner) || graph.content.getSnapshot().packageId !== plan.start.packageId) return null;
+    }
+    // Fixed uses the ordinary library chart, not a second override or sibling/splice path.
+    if (plan.difficulty.mode === "fixed") {
+      this.adaptivePrepared = plan;
+      return plan;
     }
     const loadedHash = graph.content.getSnapshot().packageHash?.value ?? null;
     const stored = [];
@@ -2763,11 +2773,11 @@ export class AeroGame extends HTMLElement {
   beginAdaptiveSong(graph, plan, siblings, sessionGeneration) {
     const timing = graph.content.getSnapshot().song?.timing;
     const tempo = timing?.tempoSegments;
-    if (!Array.isArray(tempo) || tempo.length !== 1 || (timing.stopSegments?.length ?? 0) > 0 || !(Number(tempo[0].bpm) > 0)) { this.adaptiveNote = "adaptive difficulty off: song has tempo changes"; return; }
-    const beatsPerBar = Number(timing.timeSignatureSegments?.[0]?.numerator) || 4;
+    if (plan.difficulty.mode !== "fixed" && (!Array.isArray(tempo) || tempo.length !== 1 || (timing.stopSegments?.length ?? 0) > 0 || !(Number(tempo[0].bpm) > 0))) { this.adaptiveNote = "adaptive difficulty off: song has tempo changes"; return; }
+    const beatsPerBar = Number(timing?.timeSignatureSegments?.[0]?.numerator) || 4;
     this.adaptiveRun = createAdaptiveSongRun(plan, {
       content: graph.content, gameplay: graph.gameplay, siblings, sessionGeneration,
-      timing: { bpm: Number(tempo[0].bpm), offsetMs: Number(timing.anchorMs) || 0, beatsPerBar },
+      timing: { bpm: Number(tempo?.[0]?.bpm) || 120, offsetMs: Number(timing?.anchorMs) || 0, beatsPerBar },
       // Everything already drawn must stay: switch beyond the longest presentation lead (spawn + sky prelude).
       visibleLeadMs: () => Math.max(Number(this.renderEventIndex?.maximumPresentationLeadMs) || 0, (this.renderSpawnDistanceWorldUnits ?? 0) / canonicalWorldUnitsPerMs, 1000),
       syncContentPlayback: () => this.syncContentPlayback(),
@@ -2833,6 +2843,17 @@ export class AeroGame extends HTMLElement {
   setAthleteApi(api, options = {}) {
     if (api !== null && (!api || typeof api.postPlay !== "function")) throw new TypeError("athlete_api_invalid");
     this.athleteApi = api; this.athleteRegion = options.region;
+    if (api === null) this.setAthleteDifficulty(null);
+  }
+
+  /** Host playlist option for the next Play: 'auto' or 1..5 (Easy..ExpertPlus), returns effective value.
+   * Only current paid===true enables fixed; sign-out/downgrade
+   * must clear it. An already-started song keeps its chart and rating-neutral classification.
+   * @param {unknown} difficulty @param {{paid?: unknown}} [options]
+   */
+  setAthleteDifficulty(difficulty, options = {}) {
+    this.athleteDifficulty = effectiveAthleteDifficulty(difficulty, options);
+    return this.athleteDifficulty.mode === "fixed" ? difficultyLevels[this.athleteDifficulty.level] - 1 : "auto";
   }
 
   /** The results of the last finished Play song (null before one counts): the menu's results place reads this. */
