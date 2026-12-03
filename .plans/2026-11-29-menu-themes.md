@@ -4,7 +4,9 @@ Status: APPROVED by Derrick 2026-11-29. Owner Pico (session 43415b9f). Builds on
 
 Rename (2026-12-01): the helvetica-aqua theme is now **frutiger-aqua** (repo `aerobeat-theme-frutiger-aqua`, id `frutiger-aqua`, review copy `design/theme-demo/frutiger-aqua`, font files `aqua-sans-*.otf`), because Helvetica is a paid font name. Older lines below keep the old name as history.
 
-## RESUME — updated 2026-12-02 18:52 ET
+## RESUME — updated 2026-12-02 19:12 ET
+
+**New approved slice:** Derrick approved menu-layouts round5 via Coordinator at19:04. Extraction starts only once Layouts supplies its final green commit; that QA is still active, so no production extraction has begun. Execution is tracked in `.plans/2026-12-02-menu-kit-extraction.md`, Bead `aerobeat-web-assembly-j1w4`: `src/menu/kit/`, optional `theme.parts` with neutral defaults, Aqua then Aero, actual boundary/fidelity checks. Integration owns screen swaps after0.1.2 shipment. Earlier absolute design-approval HOLD wording below is superseded by this conditional final-green requirement.
 
 **Shared preview look delivered (qemk):** Parent read all 46 lines of the actual public picker `39aca96` result: PASSED, exit0. The exact 14-name roster, inactive Exit VR, real ray query/controller, switching, rest/hold gate, persistence/reload/fallback, listener stability and single canvas all pass. All eight viewport/DPR cases finish with 0.00 px worst wrist alignment. Parent opened the nonblank actual Aqua screenshot. Aqua's separate right/touch look suite passes 15/15 on unchanged AA `41ad204`; Aero's 17 compatibility checks and the four pilot look/XR passes are recorded below. Shared runtime/controller files are unchanged from tested `194dd1d` through newer pilot `14e6f78`; later affected pilot effect checks belong to Theme-kit. Do not infer whole-theme visual approval from these input checks.
 
