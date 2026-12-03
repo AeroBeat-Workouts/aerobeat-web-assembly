@@ -1,0 +1,12 @@
+{
+  "meStatus": 200,
+  "tier": "paid",
+  "apiDevMode": true,
+  "gameDevMode": true,
+  "ageRequired": false,
+  "ageBand": "adult",
+  "hasHandle": true,
+  "musicStatus": 200,
+  "rightsTimestampValid": true,
+  "setupOpen": false
+}
