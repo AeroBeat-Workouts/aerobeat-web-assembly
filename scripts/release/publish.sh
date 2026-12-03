@@ -93,6 +93,22 @@ case "$CMD" in
     TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
     run "$AWS" "${P[@]}" s3 sync "$BUCKET/releases/$V/" "$TMP" --only-show-errors
     run env AWS_PROFILE=aerobeat AWS="$AWS" "$WEBSITE/ops/deploy.sh" "$TMP"
+    # Downloaded kept files retain old times. Website sync can skip older files of
+    # the same size, so force every kept object to root (never the kept prefix).
+    run "$AWS" "${P[@]}" s3 cp "$BUCKET/releases/$V/" "$BUCKET/" --recursive --only-show-errors
+    invalidate "/*"
+    run curl -fsS -o "$TMP/live-version.json" "$SITE/version.json?ts=$(date +%s)"
+    run node --input-type=module -e '
+      import { readFileSync } from "node:fs";
+      const [dir, wanted] = process.argv.slice(1);
+      const kept = JSON.parse(readFileSync(`${dir}/version.json`, "utf8"));
+      const live = JSON.parse(readFileSync(`${dir}/live-version.json`, "utf8"));
+      if (kept.product !== wanted || live.product !== wanted ||
+          !kept.commit || live.commit !== kept.commit) {
+        throw new Error(`promoted version mismatch: wanted ${wanted}/${kept.commit}, got ${live.product}/${live.commit}`);
+      }
+      console.log(`Verified promoted root: ${live.product} @${live.commit}`);
+    ' "$TMP" "$V"
     echo "Promoted $V to $SITE/ (run: scripts/release/publish.sh verify-stable $V --apply)"
     ;;
   verify|verify-stable)

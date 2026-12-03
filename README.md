@@ -20,6 +20,12 @@ Use `--baseline` only to verify the old misleading state on an unchanged public
 build. The existing V4 assembly regression also checks failed acquisition,
 cancellation and a subsequent supported V4 import.
 
+## Stable promotion and rollback
+
+`bash scripts/release/publish.sh promote-stable <version> --apply --stable-approved` promotes an existing immutable release. It requires the standing or explicit stable approval. After the website deployment, it force-copies the kept objects to root, invalidates the CDN, and checks the live product version and assembly commit against the kept metadata. An upload exit code alone is not success: an older same-size file can be skipped by S3 sync. A failed copy or mismatched readback stops promotion. Run the required full `verify-stable` and genuine sign-in checks afterward; the metadata check does not replace them.
+
+The website checkout supplies legal/help/auth pages alongside the game. Set `WEBSITE` to the approved website checkout when its current main contains held work. Never overwrite the kept release to fix a deployment. Publisher regression checks run with `npm run test:release`.
+
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 
 Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.
