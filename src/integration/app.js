@@ -223,7 +223,10 @@ function bindRound5(m) {
     if (next === gameplayService) return;
     offGameplay?.(); offGameplay = null; gameplayService = next;
     if (typeof next?.subscribe === "function") offGameplay = next.subscribe((snapshot) => {
-      if (!tornDown && menu === m && !m.destroyed) syncFlatGameplay(snapshot);
+      if (!tornDown && menu === m && !m.destroyed) {
+        if (state.run?.workoutRecording) workoutRecording.observeGameplay(snapshot);
+        syncFlatGameplay(snapshot);
+      }
     });
   };
   const tick = () => {

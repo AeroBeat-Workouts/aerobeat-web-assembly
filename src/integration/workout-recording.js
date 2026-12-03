@@ -22,13 +22,13 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     indicator = createWorkoutRecordingIndicator({ menu, getSnapshot: () => controller?.snapshot,
       onEnd: () => { void feature.action('end'); } });
   }
-  let disposed = false, generation = 0, busy = false, error = '', role = 'front';
+  let disposed = false, generation = 0, busy = false, error = '', role = 'front', lastPaused = null;
   let slots = [], selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
   const pro = () => getTier() === 'paid';
   const changed = () => { if (!disposed) onChange(view()); };
   const releaseStream = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
   function reset() {
-    generation++; clearTimeout(pollTimer); pollTimer = null;
+    generation++; lastPaused = null; clearTimeout(pollTimer); pollTimer = null;
     controller?.dispose(); api?.signOut(); controller = null; api = null;
     releaseStream(); surface?.clear(); feedback = null; selectedId = null; playback = false;
   }
@@ -182,6 +182,14 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
         return !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
       }
       return false;
+    },
+    observeGameplay(gameplay) {
+      const state = gameplay?.session?.state;
+      if (!controller || !['playing','countdown','paused_manual'].includes(state)) return;
+      const paused = state === 'paused_manual';
+      if (paused === lastPaused) return;
+      lastPaused = paused;
+      void controller.setPaused(paused);
     },
     async endPlaylist(ending) {
       if (!controller?.snapshot.sessionId || ['idle','failed','disposed'].includes(controller.snapshot.state)) return false;
