@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixtureFor, keyLines, parseArgs, parseGoldens, pinStatus, planGates, playlistGroups, renderReport } from "../scripts/release/gates.mjs";
-import { intervals, judge, percentiles, shortestMap } from "../scripts/release/perf-release.mjs";
+import { intervals, judge, percentiles, requestIdentity, requestTimings, scriptingTiming, shortestMap } from "../scripts/release/perf-release.mjs";
 
 const fixtures = JSON.parse(readFileSync(new URL("../releases/fixtures.json", import.meta.url), "utf8"));
 
@@ -99,6 +99,75 @@ test("perf helpers: percentiles, intervals, shortest map", () => {
   assert.deepEqual([p.n, p.p50, p.p95, p.p99], [100, 51, 96, 100]);
   assert.equal(percentiles([]).p95, null);
   assert.equal(shortestMap(fixtures).mapId, "1dcf4");
+});
+
+test("perf diagnostics: identities omit credentials, queries, dynamic paths and payload URLs", () => {
+  assert.deepEqual(requestIdentity("https://user:SECRET@site.test/releases/0.1.2/assets/integration-abc.js?token=SECRET#SECRET"),
+    { origin: "https://site.test", path: "/assets/integration-abc.js" });
+  for (const raw of ["https://api.test/v1/users/SECRET?code=SECRET", "https://site.test/auth/callback/SECRET", "https://site.test/SECRET.json"]) {
+    assert.equal(requestIdentity(raw).path, null);
+    assert.ok(!JSON.stringify(requestIdentity(raw)).includes("SECRET"));
+  }
+  for (const raw of ["blob:https://site.test/SECRET", "data:text/plain,SECRET", "not a url SECRET"]) {
+    assert.deepEqual(requestIdentity(raw), { origin: null, path: null });
+  }
+  assert.deepEqual(requestIdentity("https://site.test/?code=SECRET"), { origin: "https://site.test", path: "/" });
+});
+
+test("perf diagnostics: finished requests retain safe cache, response and total timing only", () => {
+  const n = requestTimings();
+  n.started({ requestId: "SECRET", timestamp: 10, request: { url: "https://site.test/assets/app-a.js?token=SECRET" } });
+  n.cached({ requestId: "SECRET" });
+  n.response({ requestId: "SECRET", timestamp: 10.12, response: { status: 200, fromDiskCache: true, fromServiceWorker: true } });
+  n.finished({ requestId: "SECRET", timestamp: 10.25, encodedDataLength: 123 });
+  assert.deepEqual(n.requests, [{ origin: "https://site.test", path: "/assets/app-a.js", startMs: 0, responseMs: 120,
+    durationMs: 250, status: 200, encodedBytes: 123, servedFromCache: true, fromDiskCache: true, fromServiceWorker: true, cacheHeaders: {}, outcome: "finished" }]);
+  assert.ok(!JSON.stringify(n.requests).includes("SECRET"));
+  // Late/unmatched events cannot change the completed row.
+  n.failed({ requestId: "SECRET", timestamp: 11 });
+  n.cached({ requestId: "unknown" });
+  assert.equal(n.requests[0].outcome, "finished");
+});
+
+test("perf diagnostics: only bounded scalar cache headers survive mixed-case lookup", () => {
+  const n = requestTimings();
+  n.started({ requestId: "r", timestamp: 1, request: { url: "https://site.test/assets/app.js" } });
+  n.response({ requestId: "r", timestamp: 1.1, response: { status: 200, headers: {
+    "CaChE-CoNtRoL": "public, max-age=31536000, immutable", AGE: 42,
+    "X-Cache": "RefreshHit from cloudfront", "CF-Cache-Status": "REVALIDATED",
+    "Set-Cookie": "SECRET", Authorization: "Bearer SECRET", "X-Private": "SECRET", Location: "https://site.test/?token=SECRET"
+  } } });
+  assert.deepEqual(n.requests[0].cacheHeaders, { "cache-control": "public, max-age=31536000, immutable", age: "42",
+    "x-cache": "RefreshHit from cloudfront", "cf-cache-status": "REVALIDATED" });
+  assert.ok(!JSON.stringify(n.requests).includes("SECRET"));
+  n.response({ requestId: "r", timestamp: 1.2, response: { status: 200, headers: {
+    "cache-control": "a".repeat(250), age: "not-seconds", "x-cache": ["SECRET"], "cf-cache-status": "HIT\nSECRET"
+  } } });
+  assert.deepEqual(n.requests[0].cacheHeaders, { "cache-control": "a".repeat(200) });
+});
+
+test("perf diagnostics: redirect hops, failures, cancellation and pending requests stay distinct", () => {
+  const n = requestTimings();
+  n.started({ requestId: "r", timestamp: 2, request: { url: "https://site.test/" } });
+  n.started({ requestId: "r", timestamp: 2.1, request: { url: "https://site.test/review/" }, redirectResponse: { status: 302 } });
+  n.finished({ requestId: "r", timestamp: 2.3, encodedDataLength: 0 });
+  n.started({ requestId: "f", timestamp: 3, request: { url: "https://api.test/v1/me" } });
+  n.failed({ requestId: "f", timestamp: 3.5 });
+  n.started({ requestId: "c", timestamp: 4, request: { url: "https://api.test/v1/me" } });
+  n.failed({ requestId: "c", timestamp: 4.2, canceled: true });
+  n.started({ requestId: "p", timestamp: 5, request: { url: "https://api.test/v1/me" } });
+  assert.deepEqual(n.requests.map((r) => [r.startMs, r.durationMs, r.outcome]),
+    [[0, 100, "redirect"], [100, 200, "finished"], [1000, 500, "failed"], [2000, 200, "canceled"], [3000, null, "pending"]]);
+  assert.equal(n.requests[0].status, 302);
+  assert.equal(n.requests[2].encodedBytes, null);
+});
+
+test("perf diagnostics: scripting/task snapshots use existing cumulative CDP metrics in milliseconds", () => {
+  assert.deepEqual(scriptingTiming([{ name: "Timestamp", value: 10 }, { name: "ScriptDuration", value: 0.25 },
+    { name: "TaskDuration", value: 0.8 }, { name: "JSHeapUsedSize", value: 123 }]),
+  { timestampMs: 10000, scriptDurationMs: 250, taskDurationMs: 800 });
+  assert.deepEqual(scriptingTiming([]), { timestampMs: null, scriptDurationMs: null, taskDurationMs: null });
+  assert.equal(scriptingTiming([{ name: "TaskDuration", value: NaN }]).taskDurationMs, null);
 });
 
 test("perf judge: ceilings, 20% regression, no baseline, unmeasured", () => {

@@ -132,6 +132,108 @@ export function judge(metrics, file) {
 }
 
 /**
+ * Diagnostic identity only: never retain queries, credentials, dynamic API paths or blob/data payloads.
+ * Static asset basenames are enough to compare bundles across the root and immutable release paths.
+ * @param {string} raw
+ */
+export function requestIdentity(raw) {
+  try {
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol)) return { origin: null, path: null };
+    const asset = /\/assets\/([a-zA-Z0-9_.-]+\.(?:js|mjs|css|wasm|json|png|jpg|webp|glb|ktx2|ogg|mp3|woff2|task))$/u.exec(url.pathname);
+    return { origin: url.origin, path: asset ? `/assets/${asset[1]}` : url.pathname === '/' ? '/' : null };
+  } catch { return { origin: null, path: null }; }
+}
+
+/**
+ * CDP monotonic seconds -> diagnostic milliseconds. Missing timing is not zero.
+ * @param {number | undefined} seconds
+ */
+const diagnosticMs = (seconds) => Number.isFinite(seconds) ? +(Number(seconds) * 1000).toFixed(2) : null;
+
+/**
+ * Fixed cache-only header whitelist; never retain the raw headers object.
+ * Values are bounded printable scalars, with age restricted to decimal seconds.
+ * @param {Record<string, unknown> | undefined} headers
+ * @returns {Record<string, string>}
+ */
+function cacheHeaders(headers) {
+  /** @type {Record<string, string>} */
+  const safe = {};
+  for (const [key, raw] of Object.entries(headers ?? {})) {
+    const name = key.toLowerCase();
+    if (!['cache-control', 'age', 'x-cache', 'cf-cache-status'].includes(name)) continue;
+    if (typeof raw !== 'string' && !(typeof raw === 'number' && Number.isFinite(raw))) continue;
+    const value = String(raw).trim().slice(0, 200);
+    if (name === 'age' ? /^\d{1,20}$/u.test(value) : /^[a-zA-Z0-9 ,=_.;-]+$/u.test(value)) safe[name] = value;
+  }
+  return safe;
+}
+
+/**
+ * Passive request ledger. Redirect hops get separate rows; unfinished requests keep null durations.
+ * Only explicit safe fields and whitelisted cache summaries are copied, never raw headers, bodies or failure text.
+ */
+export function requestTimings() {
+  /** @typedef {{ origin: string | null, path: string | null, startMs: number | null, responseMs: number | null, durationMs: number | null, status: number | null, encodedBytes: number | null, servedFromCache: boolean, fromDiskCache: boolean, fromServiceWorker: boolean, cacheHeaders: Record<string, string>, outcome: string }} RequestTiming */
+  /** @type {RequestTiming[]} */
+  const requests = [];
+  /** @type {Map<string, { row: RequestTiming, timestamp: number }>} */
+  const active = new Map();
+  /** @type {number | undefined} */
+  let first;
+  /** @param {string} id @param {number} timestamp @param {string} outcome @param {number} [bytes] */
+  const finish = (id, timestamp, outcome, bytes) => {
+    const entry = active.get(id);
+    if (!entry) return;
+    entry.row.durationMs = diagnosticMs(timestamp - entry.timestamp);
+    entry.row.outcome = outcome;
+    if (Number.isFinite(bytes)) entry.row.encodedBytes = Number(bytes);
+    active.delete(id);
+  };
+  /** @param {{ requestId: string, response: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown> }, timestamp: number }} event */
+  const response = (event) => {
+    const entry = active.get(event.requestId);
+    if (!entry) return;
+    Object.assign(entry.row, { responseMs: diagnosticMs(event.timestamp - entry.timestamp), status: event.response.status,
+      fromDiskCache: Boolean(event.response.fromDiskCache), fromServiceWorker: Boolean(event.response.fromServiceWorker), cacheHeaders: cacheHeaders(event.response.headers) });
+  };
+  return {
+    requests,
+    response,
+    /** @param {{ requestId: string, timestamp: number, request: { url: string }, redirectResponse?: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown> } }} event */
+    started(event) {
+      if (event.redirectResponse) {
+        response({ ...event, response: event.redirectResponse });
+        finish(event.requestId, event.timestamp, 'redirect');
+      }
+      first ??= event.timestamp;
+      const row = { ...requestIdentity(event.request.url), startMs: diagnosticMs(event.timestamp - first), responseMs: null,
+        durationMs: null, status: null, encodedBytes: null, servedFromCache: false, fromDiskCache: false, fromServiceWorker: false, cacheHeaders: {}, outcome: 'pending' };
+      requests.push(row);
+      active.set(event.requestId, { row, timestamp: event.timestamp });
+    },
+    /** @param {{ requestId: string }} event */
+    cached(event) { const entry = active.get(event.requestId); if (entry) entry.row.servedFromCache = true; },
+    /** @param {{ requestId: string, timestamp: number, encodedDataLength: number }} event */
+    finished(event) { finish(event.requestId, event.timestamp, 'finished', event.encodedDataLength); },
+    /** @param {{ requestId: string, timestamp: number, canceled?: boolean }} event */
+    failed(event) { finish(event.requestId, event.timestamp, event.canceled ? 'canceled' : 'failed'); }
+  };
+}
+
+/**
+ * Reuse existing Performance.getMetrics responses, not a new page probe or measurement window.
+ * Cumulative CDP durations since Performance.enable; snapshots occur AFTER the existing heap GC,
+ * not at the exact contentShown instant. TaskDuration includes ScriptDuration (do not add them).
+ * @param {{ name: string, value: number }[]} metrics
+ */
+export function scriptingTiming(metrics) {
+  const value = (/** @type {string} */ name) => diagnosticMs(metrics.find((m) => m.name === name)?.value);
+  return { timestampMs: value('Timestamp'), scriptDurationMs: value('ScriptDuration'), taskDurationMs: value('TaskDuration') };
+}
+
+/**
  * Page shapes the probes read (structural, only the members used here).
  * @typedef {{ set: (x: number, y: number, z: number, w?: number) => void }} Settable
  * @typedef {{ position: Settable, quaternion: Settable }} Pose
@@ -207,7 +309,26 @@ async function main() {
     page.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
     const cdp = await context.newCDPSession(page);
     await cdp.send('Performance.enable');
-    const heapMB = async () => { await cdp.send('HeapProfiler.collectGarbage'); const { metrics: m } = await cdp.send('Performance.getMetrics'); return +((m.find((x) => x.name === 'JSHeapUsedSize')?.value ?? 0) / 1e6).toFixed(1); };
+    // Diagnostic-only CDP listeners: no interception, cache override, tracing or page-side observer.
+    const network = requestTimings();
+    const diagnostics = { networkEnabled: false, instrumentationErrors: 0, requests: network.requests,
+      scripting: /** @type {ReturnType<typeof scriptingTiming>[]} */ ([]),
+      note: 'Request startMs is relative to first observed request; pending durations are unknown. Scripting snapshots are cumulative CDP time at existing menu/after-run heap reads, after GC; TaskDuration includes ScriptDuration.' };
+    details.diagnostics = diagnostics;
+    /** @template T @param {(event: T) => void} fn */
+    const passive = (fn) => (/** @type {T} */ event) => { try { fn(event); } catch { diagnostics.instrumentationErrors++; } };
+    try {
+      cdp.on('Network.requestWillBeSent', passive(network.started));
+      cdp.on('Network.responseReceived', passive(network.response));
+      cdp.on('Network.requestServedFromCache', passive(network.cached));
+      cdp.on('Network.loadingFinished', passive(network.finished));
+      cdp.on('Network.loadingFailed', passive(network.failed));
+      await cdp.send('Network.enable');
+      diagnostics.networkEnabled = true;
+    } catch { diagnostics.instrumentationErrors++; }
+    const heapMB = async () => { await cdp.send('HeapProfiler.collectGarbage'); const { metrics: m } = await cdp.send('Performance.getMetrics');
+      try { diagnostics.scripting.push(scriptingTiming(m)); } catch { diagnostics.instrumentationErrors++; }
+      return +((m.find((x) => x.name === 'JSHeapUsedSize')?.value ?? 0) / 1e6).toFixed(1); };
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
     // Page probes are functions, never strings: the page's CSP has no 'unsafe-eval', and Playwright evals string predicates.
     /** @template T @param {(arg: T) => unknown} fn @param {number} timeout @param {T} [arg] */
