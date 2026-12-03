@@ -58,6 +58,38 @@ test('tracked two-wrist hold remains once until release and direct clicks remain
   f.frame(6 * HOLD_MS); f.frame(7 * HOLD_MS); assert.equal(f.count(), 3);
 });
 
+for (const [release, point] of [['same target', { x: 100, y: 100 }], ['off target', { x: 400, y: 400 }]]) {
+  test(`direct click then unpressed ray on ${release} permits a full genuine trigger hold`, (t) => {
+    const f = fixture(t);
+    f.event('pointermove'); f.frame(0); f.frame(100); f.event('click');
+    assert.equal(f.count(), 1);
+    f.hands.setRay({ ...point, pressed: false }); f.frame(200); f.frame(2 * HOLD_MS);
+    assert.equal(f.count(), 1, 'unpressed ray cannot select even with a resting mouse pointer');
+    f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(3 * HOLD_MS);
+    f.frame(4 * HOLD_MS - 1); assert.equal(f.count(), 1, 'trigger requires its own full hold');
+    f.frame(4 * HOLD_MS); assert.equal(f.count(), 2, 'observed release clears the prior direct-click latch');
+    f.frame(6 * HOLD_MS); assert.equal(f.count(), 2, 'remaining pressed cannot repeat');
+    f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(7 * HOLD_MS);
+    f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(8 * HOLD_MS); f.frame(9 * HOLD_MS);
+    assert.equal(f.count(), 3, 'another genuine release/press permits the next selection');
+  });
+}
+
+test('pointer hover then ray leave cancels pointer arming before a fresh trigger hold', (t) => {
+  const f = fixture(t);
+  f.event('pointermove'); f.frame(0); f.frame(100);
+  f.hands.setRay({ x: 400, y: 400, pressed: false }); f.frame(200);
+  f.frame(2 * HOLD_MS); assert.equal(f.count(), 0);
+  f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(3 * HOLD_MS);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(4 * HOLD_MS);
+  f.frame(5 * HOLD_MS - 1); assert.equal(f.count(), 0, 'old pointer arming cannot shorten the ray hold');
+  f.frame(5 * HOLD_MS); f.frame(7 * HOLD_MS); assert.equal(f.count(), 1);
+  // Leaving the target also releases consumption, without a fabricated trigger edge.
+  f.hands.setRay({ x: 400, y: 400, pressed: true }); f.frame(8 * HOLD_MS);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(9 * HOLD_MS); f.frame(10 * HOLD_MS);
+  assert.equal(f.count(), 2);
+});
+
 test('ray hold remains once until trigger release and can arm again', (t) => {
   const f = fixture(t);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(0); f.frame(HOLD_MS);
