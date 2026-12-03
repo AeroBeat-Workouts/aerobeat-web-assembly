@@ -67,7 +67,7 @@ const server = http.createServer(async (req, res) => {
   try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 });
-await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(flag('port') ?? 0), '127.0.0.1', () => resolve(undefined)); });
+await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(flag('local-port') ?? flag('port') ?? 0), '127.0.0.1', () => resolve(undefined)); });
 const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
 const pageUrl = (query) => {
   const url = new URL(String(flag('url') ?? (flag('integration-build') ? `http://localhost:${port}/review/integration.html` : `http://127.0.0.1:${port}/review/vr-menu-handoff/index.html`)));
@@ -132,7 +132,7 @@ function recorder() {
   }
 }
 
-const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = flag('browser-ws') ? await chromium.connect(String(flag('browser-ws'))) : await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pageErrors = [];
 const captures = [];
 
@@ -160,7 +160,24 @@ async function open(journey, query, xr) {
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
   if (profile) await page.evaluate(installPhaseProfile);
-  const shot = async (state) => { const buf = await page.screenshot(); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
+  // Visual-only barrier: wait on the EXISTING advancing scene clock after real preparation.
+  // Never assign a clock, freeze animation, or synthesize a render. Do not use this mode for latency acceptance.
+  if (flag('capture-scene-starts')) await page.evaluate((targets) => {
+    const w = window, game = w.__game, original = game.prepareAdaptiveSong;
+    w.__captureBarriers = [];
+    game.prepareAdaptiveSong = async function (...args) {
+      const result = await original.apply(this, args), song = w.__run.index, target = targets[song];
+      if (Number.isFinite(target)) {
+        const row = { song, target, ready: w.__menu.context.time, released: null };
+        w.__captureBarriers.push(row);
+        while (w.__menu.context.time < target) await new Promise((resolve) => requestAnimationFrame(resolve));
+        row.released = w.__menu.context.time;
+      }
+      return result;
+    };
+  }, String(flag('capture-scene-starts')).split(',').map(Number));
+  const actualClock = () => page.evaluate(() => ({ sceneSeconds: window.__menu.context.time, wallMs: performance.now(), songMs: window.__game.graph.gameplay.getSnapshot().session?.timelinePositionMs, hud: window.__game.graph.renderer.describe().xr.hud?.lines, barriers: window.__captureBarriers ?? [] }));
+  const shot = async (state) => { const before = await actualClock(); const buf = await page.screenshot(); const after = await actualClock(); writeFileSync(path.join(outDir, `${state}-clock.json`), JSON.stringify({ before, after }, null, 2)); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
   const close = async () => {
     if (profile) {
       const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, ends: window.__ends }));
@@ -324,7 +341,8 @@ try {
   const manifestPath = path.join(goldensDir, 'manifest.json'), manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const page = await browser.newPage();
   for (const { state, buf } of captures) {
-    const golden = path.join(goldensDir, 'candidates', `${state}.png`);
+    const golden = flag('compare-dir') ? path.resolve(repo, String(flag('compare-dir')), `${state}.png`) : path.join(goldensDir, 'candidates', `${state}.png`);
+    if (flag('compare-dir') && !existsSync(golden)) throw new Error(`Actual comparison capture missing: ${golden}`);
     if (flag('update-candidates') || !existsSync(golden)) {
       writeFileSync(golden, buf);
       const states = manifest.states, index = states.findIndex((e) => e.state === state), entry = index >= 0 ? states[index] : null, date = new Date().toISOString().slice(0, 10);

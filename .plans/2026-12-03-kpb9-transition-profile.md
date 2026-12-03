@@ -1,7 +1,81 @@
 # Quest 2 between-song freeze: measured investigation
 
-Status: package-worker correction ready for integration; residual adaptive stall remains open.
+Status: normal animated captures fixed; SDK273bd95 remains conditionally consumable; dominant BeatSaver acquisition verification still fails250 ms. kpb9 OPEN.
 Bead: `aerobeat-web-assembly-kpb9`; parent VR Lead retains claim.
+
+## Normal animation fixed; next vendor task remains open
+
+Coordinator43415 conditionally accepts SDK273bd95 and repin65dded6. The required
+normal-animation comparison now PASS: **song1 0.93%, song2 0.51%** difference.
+No reduced motion, changed masks, changed5% tolerance, clock assignment, or
+synthetic rendering. Both are actual frames of the existing scene and song.
+
+Why the old9.46% comparison failed: menu/runtime.js advances its scene clock by
+`min(0.1, elapsed)` per real frame. Different long tasks discard different amounts
+of scene time; the same song countdown therefore reached different water/bobbing
+phases. The existing runner's optional `--capture-scene-starts=45,100` waits on
+the ACTUAL advancing scene clock after real song preparation before releasing
+normal countdown. Screenshots record actual scene/song clocks on both sides.
+Song2 baseline bracket100.420→101.407s, candidate100.389→101.387s, songtime0,
+HUD3→2. Animation continues normally throughout capture. This real-time visual
+barrier is omitted for every performance result below. No previous golden failure
+was erased or relabeled; new actual aligned captures replace that invalid-phase
+comparison for judging the code's visual effect.
+
+Remote runner options reuse the existing hosted runner: `--browser-ws=...`,
+`--local-port=19573`, `--url=http://localhost:5173/review/integration.html`.
+Add `--compare-dir=.tmp/kpb9-animated-before` only on the after visual run;
+references remain actual baseline screenshots with unchanged5%/no-mask matcher.
+Both use normal animation, same1d436→current daily849a, CPU throttle4.
+Evidence `.tmp/kpb9-animated-{before,after}/`, including actual screenshot-clock
+JSON. The reference build is worker-fixed SDK471902d; candidate uses unchanged
+runtime bytes later committed273bd95. This is built, not installed acceptance.
+
+## Render-worker attempt: compatible, NOT the dominant-stall fix
+
+A separate unaccepted assembly candidate runs unchanged authoring
+renderGeneratedSong once in the existing package Worker and RPCs real host codecs.
+No authoring SDK edits, repeated verification or omitted hashes. Final frozen
+build passes;246/246 Node tests0skip pass, including real worker transfers,
+duration/two-decode/edit parity and hash/codec rejection tests. An initial mixed
+old-client/new-worker test failure during the last edit was reconciled by a fresh
+frozen rebuild and full rerun; that earlier artifact is not accepted evidence.
+Normal candidate captures also PASS1.07%/0.63% against the SDK273bd95 reference.
+
+But actual unmodified performance runs show **NO improvement**:
+
+| Spark-c CPU4–7 / CDPx4 native XR | Before | Render-worker candidate |
+|---|---:|---:|
+| Full boundary max | 1650.7 ms | 1732.4 ms |
+| End → next ready | 30507.3 ms | 31178.2 ms |
+| Adaptive max overlap | 277.4 ms | 281.1 ms |
+
+Raw `.tmp/kpb9-render-{before,after}/{phase-profile.json,advance-trace.json}`;
+`.tmp-kpb9-render-analysis.json` records actual tuple and phase calculations.
+The render worker DID execute (dedicated worker profile0x7/tid2759451); it did not
+remove the earlier vendor task. Do not consume this optional candidate as a fix
+for the dominant freeze. Keep its source commit separate from the useful runner
+capture correction and original worker8d920f1.
+
+Corrected exact caller stack for the1.670s post-change main task:
+`_compress → Sha1.update → sha1ArchiveHex / computeBeatSaverMapHash → acquireVersion`.
+The owning source is **aerobeat-web-vendor-beatsaver**, service.js91–105 and
+archive.js96–121: ZIP SHA1, archive inflate/inspection and selected-version map
+hash. Earlier attribution to authoring verification was incomplete because shared
+hash code was bundled in the API chunk. A simple outer yield cannot split this.
+Before any vendor SDK edit, Coordinator must grant that owner/scope. Preserve
+original archive/map/song/privacy/schema/hash checks and current transport/cache
+semantics. No vendor SDK change was made. kpb9 remains OPEN,250 ms still FAIL.
+
+Native acceptance lives in implementation session15c61965-db0f-4194-88f5-7ad09ef4475b,
+keys `kpb9-normal-song1`, `kpb9-normal-song2`, `kpb9-native-xr-250ms`; source-only
+unit passes are not installed acceptance. Physical Quest remains untested.
+
+Remote cleanup completed01:16ET: one CPU-only SwiftShader Chromium on Spark-c,
+CPU4–7/up to8GiB, no local browsers. Owned launcher2716948 exited0 after graceful
+close; owned tunnels19571/5173 removed, listeners/PID absent, remote task directory
+removed. Parent ports/PID were untouched. Coordinator notified to tell Center
+[complete]. No further browser starts are authorized by this expired window.
 
 ## Follow-up adaptive validation slice — scope approved
 
