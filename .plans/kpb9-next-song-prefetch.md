@@ -3,6 +3,21 @@
 Status: source ready for Integration and assigned runtime QA; installed acceptance pending. Parent Bead: aerobeat-web-assembly-kpb9 (VR Lead c19 retains ownership).
 Owner: worker 143a803d-b6ed-4255-b4eb-6b19abf1683f. Base: pushed 64d92da9c8111e2047ec2e1390ae051394ba95a5.
 
+## Actual trace correlation05:17ET (supersedes earlier runtime uncertainty)
+Read actual QA `.tmp/gatefix-native-after/phase-profile.json`: build assemblyffae975+ / content8401eca / vendor86f9883, API155→849a. Parsed saved advance-trace.json (228964 events): exactly3 SchedulePostTaskCallback/RunPostTaskCallback pairs on main pid/tid3695434, same frame, all background/delay0. Confirmed raw trace timestamps match15c's extraction. JSON WAS saved; the later missing-manifest error did not erase it.
+
+| Task | Schedule→run (page ms) | Queue wait ms | Existing source checkpoint (high-confidence call-order mapping) |
+|---|---|---|---|
+|0|59608.037→183161.145|123553.108|createNextSongPreparation.start initial checkpoint, before calling apiContent.prepare (845 next-song.js40; current1feb line44)|
+|1|183162.909→377745.520|194582.611|prepareApiSong entry checkpoint, api-content.js266|
+|2|377746.576→431353.719|53607.143|renderSongAssets entry checkpoint, api-content.js220, immediately before package GET|
+
+Call ordering is start checkpoint→apiContent.prepare→prepareApiSong checkpoint→optional bounded pick→renderSongAssets checkpoint→api.getJson package. Run0→schedule1 is1.764ms; run1→schedule2 is1.056ms. Next package ResourceSendRequest /v1/maps/beatsaver/849a/package occurs431353.953, only0.234ms after run2, request3695434.82. The3 queue waits alone total371742.862ms (371.743s). At N0 end295201.5, task1 is still waiting; it runs82.544s AFTER end. First N1 package request is136.152s AFTER end. No next worker/audio/family calls were reached before this request.
+
+Updated confidence: actual pre-HTTP background-queue starvation is established, not merely a source regression hypothesis. Exact assignment of task IDs to the3 JS callsites remains a high-confidence inference from unique call order/timing: scheduling args have no posting JS stack/source location, so it is not direct source-map proof. Trace ends431364.836, only10.883ms after request; absent response does NOT establish a hung fetch. Later network/worker/warm duration remains unobserved, as do1feb's real prioritychange behavior and first-next-frame/250ms/same-world outcome. Source845's lack of promotion explains why task1 stayed background after advance;1feb promotes on take but cannot guarantee work runs duringN, because task0/task1 may already spend>song duration waiting before advance.
+
+No product/test/priority-contract change in this bounded correlation. Existing MessageChannel host-yield duringN (normal-priority cooperative8ms chunks) is awaiting Coordinator7b0ed8bb's decision through parent; do not substitute it yet.15c already owns composing1feb, no new grant or remote launch. Historical diagnostic uncertainties below are preserved as the state before this trace arrived.
+
 ## Reopened04:51: advance waits before next selection
 ### Exact failure and expectation
 Read actual parent-copy `.vr-height-dec3/.tmp/gatefix-control/{runner,owner}.log`: fresh native run on actual845/content8401/vendor86, API155→849a, natural233.736s. N0 completes at295201.5ms; rating2→-0.13579521519653326. After120s N1 still completed/parked, run index1/donefalse, worldBuilds1/reuses0; only N1 phase is event.hostedPlayEnd. Missing golden manifest throws AFTER this functional failure and is not its cause. Expected: same in-flight next work reaches selection and normal late final-rating planning, then first valid next frame in same world.250ms is NOT passed without that frame.
