@@ -36,7 +36,11 @@ import themeCatalogJson from "./theme-catalog.json";
 import { ageView, handleSuggestions, createFriendsController } from "./friends.js";
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
-import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, rightsScreen, birthdayScreen, setupHandleScreen, smsScreen, canStartSms } from "./friends-screens.js";
+import { createRound5Host } from "./round5-host.js";
+import { renderHome, renderPlaylistPreview, renderOptions } from "./round5-primary.js";
+import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from "./round5-account.js";
+import { getGameSetupSnapshot, setGameSetupSnapshot } from "../game-setup-coordinator.js";
+import { friendsTab, inviteScreen, reportScreen, createFriendsOverlays, smsScreen, canStartSms } from "./friends-screens.js";
 
 /** The themes this build offers (`aerobeat/theme_catalog` v1). @type {import("./theme-picker.js").ThemeCatalog} */
 const themeCatalog = /** @type {import("./theme-picker.js").ThemeCatalog} */ (themeCatalogJson);
@@ -75,7 +79,7 @@ const SITE = "https://www.aerobeat-workouts.com";
 const myMusic = createMyMusic({
   request: (path, o) => auth.api.request(path, o), say, getMenu: () => menu, tier: () => state.athleteTier,
   createRenderer: (callbacks) => {
-    overlays?.reset();
+    leaveRound5();
     kitHost ??= createKitHost({ menu, pc });
     return createMusicKit({ host: kitHost, ...callbacks });
   },
@@ -121,6 +125,10 @@ let camera = null;
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
+/** Production parts have a separate lifetime from the temporarily unported domain kit. */
+let round5Host = null;
+const vertical = { route: "setup", playlist: null, page: 0, difficulty: "auto", error: "", busy: false, input: null, account: null };
+const covers = new Map();
 const switcher = createThemeSwitcher({
   registry, container: layer,
   start: async (theme, canvas) => {
@@ -144,6 +152,8 @@ await switcher.show();
 const contentShown = contentReady.then(async (c) => {
   await menu?.setContent(c);
   dailyCaption?.set(c.playlistOfTheDay?.swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
+  if (round5Host?.active && vertical.route === "home") showRound5("home");
+  else refreshRound5();
   // A removed playlist opened by link (?playlist=<id>): its removed card.
   if (c.removedReview) await openRemovedPlaylist(c.removedReview);
 });
@@ -170,6 +180,229 @@ function hideGameControls() {
 }
 
 // ---------------------------------------------------------------------------
+// Round5 first vertical. Data/controllers remain the existing integration's owners.
+// ---------------------------------------------------------------------------
+
+function bindRound5(m) {
+  round5Host = createRound5Host({ menu: m, pc });
+  const host = round5Host;
+  let nativeScreen = m.screen?.id, cameraFrameAt = 0;
+  const tick = () => {
+    if (menu !== m || m.destroyed) return;
+    const id = m.screen?.id;
+    if (state.mode === "game" || kitHost?.open) { host.suspend(); nativeScreen = id; return; }
+    // Native Back from an unported domain screen returns to this Home, not a second menu.
+    if (!host.active && id !== nativeScreen && ["home", "settings", "more", "account", "preview"].includes(id)) {
+      if (id === "preview") selectPlaylist(previewPlaylist());
+      else if (id === "account") void showAccountPlace();
+      else showRound5(id);
+    }
+    nativeScreen = id;
+    if (host.active && vertical.route === "setup-webcam" && Date.now() - cameraFrameAt > 66) {
+      cameraFrameAt = Date.now();
+      host.screen.parts.find((p) => p.key === "camera-preview")?.redraw();
+    }
+  };
+  m.app.on("update", tick);
+  const offXr = m.xr.onChange(() => { if (host.active) showRound5(vertical.route); });
+  m.onDestroy(() => { m.app.off("update", tick); offXr(); });
+  showRound5(vertical.route);
+}
+
+function leaveRound5() { round5Host?.suspend(); overlays?.reset(); }
+function legacyPlace(id) {
+  leaveRound5();
+  kitHost?.close({ id });
+  if (menu.hidden) menu.setHidden(false);
+  return menu.goTo({ id });
+}
+function imageFor(url) {
+  if (!url) return null;
+  if (typeof url !== "string") return url;
+  if (!covers.has(url)) {
+    const image = new Image(); image.crossOrigin = "anonymous";
+    covers.set(url, null);
+    image.onload = () => { covers.set(url, image); refreshRound5(); };
+    image.onerror = () => {};
+    image.src = url;
+  }
+  return covers.get(url);
+}
+function playlistView(p) {
+  if (!p) return null;
+  const theme = themeCatalog.themes.find((t) => t.id === p.themeId);
+  return { id: p.id, name: p.name, coverImage: imageFor(p.cover ?? p.maps[0]?.cover),
+    songs: p.maps.map((m) => ({ title: m.songName, artist: m.artist, coverImage: imageFor(m.cover) })),
+    themeName: theme?.name ?? "", themeImage: imageFor(theme?.previewUrl),
+    themeNote: p.swapped ? DAILY_SWAPPED_TEXT : "" };
+}
+function gameplayMode() { return game.lastGameplayRulesetId?.startsWith("boxing_") ? "boxing" : "flow"; }
+function syncDifficulty() {
+  vertical.difficulty = game.setAthleteDifficulty(vertical.difficulty, { paid: state.athleteTier === "paid" });
+  return vertical.difficulty;
+}
+function primaryView() {
+  const shared = { paid: state.athleteTier === "paid", signedIn: Boolean(auth.athlete), loading: vertical.busy, error: vertical.error };
+  if (vertical.route === "home") return { ...shared, loading: content.playlistOfTheDay.source === "loading", daily: playlistView(content.playlistOfTheDay), cards: content.recommended.map(playlistView) };
+  if (vertical.route === "preview") return { ...shared, playlist: playlistView(vertical.playlist), page: vertical.page, mode: gameplayMode(),
+    useTheme: readPlaylistThemeToggle(pickerStorage(), vertical.playlist?.id) !== false, progress: vertical.progress };
+  if (vertical.route === "options") return { ...shared, difficulty: vertical.difficulty, obstaclesOff: !getGameSetupSnapshot().obstaclesEnabled, oneHanded: false, seated: false };
+  return shared;
+}
+function selectPlaylist(playlist) {
+  if (!playlist) return;
+  // Presenters return their view object; only the catalog/controller owns playable maps.
+  if (!Array.isArray(playlist.maps)) playlist = [content.playlistOfTheDay, ...content.recommended,
+    ...state.premium.archive, ...state.premium.forYou.map((entry) => entry.playlist)].find((p) => p.id === playlist.id);
+  if (!playlist || playlist.source === "loading") return;
+  if (playlist.removed) { leaveRound5(); void openRemovedPlaylist(playlist); return; }
+  vertical.playlist = playlist; vertical.page = 0; vertical.error = "";
+  vertical.progress = undefined; vertical.progressMine = null;
+  showRound5("preview");
+  void loadPlaylistProgress(playlist);
+}
+async function loadPlaylistProgress(playlist) {
+  const athlete = auth.athlete;
+  // Same real Friends endpoint and privacy gate used by the existing overlay.
+  if (!athlete || athlete.ageRequired || !friendsCtl?.state.me?.enabled) return;
+  vertical.progress = { loading: true }; refreshRound5();
+  const progress = await auth.api.friends.playlist(playlist.id).catch(() => null);
+  if (auth.athlete !== athlete || vertical.playlist !== playlist || !round5Host?.active) return;
+  vertical.progress = progress ? { friends: (progress.friends ?? []).map((f) => ({ handle: f.handle, score: f.points, when: f.when })) } : undefined;
+  vertical.progressMine = progress?.mine ?? null;
+  refreshRound5();
+}
+async function selectMode(mode) {
+  if (vertical.busy || state.mode !== "menu") return;
+  vertical.busy = true; vertical.error = ""; refreshRound5();
+  try { await game.selectGameplayAxes(mode === "boxing" ? "boxing_collider_v1" : "flow_colliders_v1"); }
+  catch (error) { vertical.error = message(error); }
+  finally { vertical.busy = false; refreshRound5(); }
+}
+function refreshRound5() {
+  if (!round5Host?.active) return;
+  if (["home", "preview", "options"].includes(vertical.route)) round5Host.update(primaryView());
+  else if (vertical.route === "setup-webcam") round5Host.update({});
+}
+function basicScreen(kit, specs) {
+  const parts = specs.map((spec) => kit.add({ ...spec, key: spec.name }));
+  return { parts, update() { for (const p of parts) p.redraw(); }, reveal(o) { kit.reveal(parts, o); }, remove() { for (const p of parts) kit.remove(p); } };
+}
+function round5Heading(kit, label, sub = "", y = 150) {
+  return { kind: "panel", name: "heading", x: 800, y, w: 1000, h: sub ? 104 : 70, depth: 1.9,
+    draw(g, W) { kit.draw.T(g, label, W / 2, sub ? 50 : 48, { size: 38, align: "center", max: W - 40 });
+      if (sub) kit.draw.T(g, sub, W / 2, 84, { size: 21, weight: 400, align: "center", max: W - 40 }); } };
+}
+function round5Back(to = "home") { return { kind: "pill", name: "back", corner: true, x: 300, y: 830, w: 320, h: 120, label: "Back", icon: "back", onSelect: () => showRound5(to) }; }
+function chromeParts(kit) {
+  if (["setup", "setup-webcam", "setup-vr", "birthday", "handle", "rights"].includes(vertical.route)) return [];
+  return [
+    { kind: "pill", name: "strip-fullscreen", x: 696, y: 958, w: 190, h: 58, depth: 1.6, size: 21,
+      label: menu.xr.active ? "Exit VR" : "Fullscreen", icon: menu.xr.active ? "exitvr" : "fullscreen",
+      onSelect: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); } },
+    { kind: "pill", name: "strip-settings", x: 904, y: 958, w: 190, h: 58, depth: 1.6, size: 21, label: "Settings", icon: "settings", onSelect: () => showRound5("settings") },
+    { kind: "pill", name: "account-chip", x: 1390, y: 66, w: 320, h: 70, icon: "account",
+      label: auth.athlete ? (friendsCtl?.state.me?.handle?.split("#")[0] ?? "Your account") : "Guest Athlete", onSelect: () => { void showAccountPlace(); } },
+  ];
+}
+function showRound5(route, supplied = null, actions = null) {
+  if (!round5Host || state.mode !== "menu") return;
+  if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
+  overlays?.reset();
+  if (kitHost?.open) kitHost.close();
+  if (menu.hidden) menu.setHidden(false);
+  vertical.route = route;
+  const view = primaryView();
+  round5Host.show(route, (kit) => {
+    kit.onUpgrade = () => say("This choice is part of AeroBeat Premium.");
+    let screen;
+    if (route === "home") {
+      screen = renderHome(kit, view, { selectPlaylist, library: () => legacyPlace("library"), search: () => showRound5("search") });
+      if (auth.athlete && !auth.athlete.ageRequired) screen.parts.push(kit.add({ kind: "panel", key: "home-friends", name: "home-friends", x: 1190, y: 585, w: 520, h: 150, depth: 1.85,
+        onSelect: () => { void openFriends(); }, draw(g, W) {
+          const card = friendsCtl.homeCard();
+          kit.draw.T(g, card.title, 24, 36, { size: 22 });
+          if (card.seeAll) kit.draw.T(g, `${card.seeAll} ›`, W - 24, 36, { size: 16, weight: 400, align: "right", color: kit.tokens.soft });
+          const greeting = isLocalBirthday(state.birthday) ? "Happy Birthday!" : "";
+          (greeting ? [greeting, ...card.lines] : card.lines).slice(0, 3).forEach((line, i) => kit.draw.T(g, line, 24, 70 + i * 28, { size: i ? 16 : 17, weight: i ? 400 : 700, max: W - 48 }));
+        } }));
+      if (content.playlistOfTheDay.swapped) screen.parts.push(kit.add({ kind: "panel", key: "daily-swapped", name: "daily-swapped", x: 430, y: 705, w: 520, h: 60,
+        draw(g, W) { kit.draw.T(g, DAILY_SWAPPED_TEXT, W / 2, 37, { size: 16, weight: 400, align: "center", max: W - 30 }); } }));
+    } else if (route === "preview") screen = renderPlaylistPreview(kit, view, {
+      back: () => { showRound5("home"); void applyHomeTheme(); },
+      play: () => { const p = vertical.playlist; if (p && !vertical.busy) void startRun("play", p, p.maps[0], Boolean(menu.xr.active), p.maps).catch((error) => { vertical.error = message(error); refreshRound5(); say(`Could not start: ${message(error)}`); }); },
+      options: () => { syncDifficulty(); showRound5("options"); }, selectMode,
+      setUseTheme: (on) => { if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5(); },
+      setPage: (page) => { vertical.page = page; refreshRound5(); },
+    });
+    else if (route === "options") {
+      screen = renderOptions(kit, view, { back: () => showRound5("preview"), done: () => showRound5("preview"),
+        setDifficulty: (value) => { vertical.difficulty = value; syncDifficulty(); refreshRound5(); },
+        setOption: (key, on) => { if (key === "obstaclesOff") setGameSetupSnapshot({ ...getGameSetupSnapshot(), obstaclesEnabled: !on }); syncDifficulty(); refreshRound5(); } });
+      // There is no approved runtime controller for these yet. Never persist pretend choices.
+      for (const p of screen.parts) if (["opt-oneHanded", "opt-seated"].includes(p.key)) p.set({ disabled: true });
+    } else if (route === "settings") screen = renderSettings(kit, { groups: [
+      { id: "theme", label: "Personal theme", icon: "crown" }, { id: "account", label: "Account", icon: "account" },
+      ...(auth.athlete ? [{ id: "privacy", label: "Privacy", icon: "settings" }] : []),
+      { id: "input", label: "Input", icon: "calibrate" }, { id: "more", label: "More", icon: "settings" },
+    ] }, { back: () => showRound5("home"), select: (id) => {
+      if (id === "theme") { void menu.setPlace("themes", settingsPlaceSpec({ catalog: themeCatalog, tier: state.athleteTier, currentId: registry.current().id })).then(() => legacyPlace("themes")); }
+      else if (id === "privacy") void menu.setPlace("privacy", privacyPlace()).then(() => legacyPlace("privacy"));
+      else if (id === "account") void showAccountPlace();
+      else showRound5(id === "input" ? "setup" : "more");
+    } });
+    else if (route === "account") screen = renderAccount(kit, supplied ?? { signedIn: false }, { back: () => showRound5("home"), signIn: signIn, select: (id) => onItem({ screen: "account", data: { action: id }, xr: Boolean(menu.xr.active), index: 0 }) });
+    else if (route === "birthday") screen = renderSetupBirthday(kit, supplied, actions);
+    else if (route === "handle") screen = renderSetupHandle(kit, supplied, actions);
+    else if (route === "rights") screen = renderSetupRights(kit, supplied, actions);
+    else if (route === "setup") screen = basicScreen(kit, [round5Heading(kit, auth.athlete ? "Welcome Back" : "Welcome To AeroBeat", "How are you working out today?", 190),
+      { kind: "bubble", name: "setup-webcam", x: 610, y: 480, w: 260, icon: "webcam", label: "Webcam", onSelect: () => { vertical.input = "webcam"; showRound5("setup-webcam"); } },
+      { kind: "bubble", name: "setup-vr", x: 990, y: 480, w: 260, icon: "headset", label: "VR", onSelect: () => { vertical.input = "vr"; showRound5("setup-vr"); } },
+      { kind: "pill", name: "setup-signin", x: 800, y: 730, w: 260, h: 60, icon: "account", label: auth.athlete ? "Account" : "Sign In", onSelect: () => auth.athlete ? void showAccountPlace() : signIn() },
+    ]);
+    else if (route === "setup-webcam") screen = basicScreen(kit, [round5Heading(kit, "Webcam setup", "Camera and framing; Play checks your T-pose", 140),
+      { kind: "panel", name: "camera-preview", x: 800, y: 440, w: 560, h: 340, depth: 1.8, draw(g, W, H) {
+        const video = document.querySelector(".aerobeat-camera-preview");
+        if (camera?.session && video instanceof HTMLVideoElement && video.readyState >= 2) {
+          g.save(); g.translate(W - 20, 20); g.scale(-1, 1); g.drawImage(video, 0, 0, W - 40, H - 96); g.restore();
+        }
+        kit.draw.T(g, camera?.status || "Allow the camera to see your framing.", W / 2, H - 30, { size: 18, weight: 400, align: "center", max: W - 40 });
+      } },
+      { kind: "pill", name: "allow-camera", x: 800, y: 690, w: 320, h: 66, label: "Allow camera", icon: "webcam", onSelect: () => { if (!camera?.session) document.querySelector(".aerobeat-camera-button")?.click(); } },
+      { kind: "pill", name: "camera-continue", x: 800, y: 780, w: 340, h: 64, label: "Continue", onSelect: () => { if (camera?.session) showRound5("home"); else say("Allow the camera before continuing."); } }, round5Back("setup")]);
+    else if (route === "setup-vr") screen = basicScreen(kit, [round5Heading(kit, "VR setup", "Put on your headset and press Enter VR.", 200),
+      { kind: "bubble", name: "enter-vr", x: 800, y: 470, w: 260, icon: "headset", label: menu.xr.active ? "Continue" : "Enter VR", onSelect: () => { if (menu.xr.active) showRound5("home"); else void menu.xr.enter().catch((e) => say(message(e))); } }, round5Back("setup")]);
+    else if (route === "more") screen = basicScreen(kit, [round5Heading(kit, "More"),
+      { kind: "bubble", name: "more-settings", x: 610, y: 440, w: 240, icon: "settings", label: "Settings", onSelect: () => showRound5("settings") },
+      { kind: "bubble", name: "more-library", x: 990, y: 440, w: 240, icon: "library", label: "Library", onSelect: () => legacyPlace("library") }, round5Back()]);
+    else screen = basicScreen(kit, [round5Heading(kit, "Search", "Coming later: find any song or playlist.", 300), round5Back()]);
+    if (route === "preview") {
+      const panel = screen.parts.find((p) => p.key === "your-progress"), draw = panel.draw;
+      panel.set({ draw(g, W, H) {
+        draw(g, W, H);
+        const mine = auth.athlete && vertical.progressMine;
+        if (mine && Number.isFinite(mine.points)) {
+          kit.draw.T(g, "Best", 220, 100, { size: 16, weight: 400, color: kit.tokens.soft });
+          kit.draw.T(g, mine.points.toLocaleString("en-US"), 220, 132, { size: 30 });
+          kit.draw.T(g, mine.when ?? "", 220, 156, { size: 16, weight: 400 });
+        }
+      } });
+    }
+    const chrome = chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
+    const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
+    const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);
+    return { ...screen, parts: [...screen.parts, ...chrome],
+      update(next) { update(next); for (const p of extras) p.redraw();
+        if (route === "options") for (const p of screen.parts) if (["opt-oneHanded", "opt-seated"].includes(p.key)) p.set({ disabled: true }); },
+      reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
+  });
+}
+function signIn() {
+  if (menu.xr.active) { leaveRound5(); void startDeviceSignIn(); }
+  else { say("Opening sign-in…", 0); void auth.signIn().catch((error) => say(`Sign-in failed: ${message(error)}`)); }
+}
+
+// ---------------------------------------------------------------------------
 // Menu → game
 // ---------------------------------------------------------------------------
 
@@ -181,13 +414,13 @@ function onItem(item) {
   const data = /** @type {Record<string, any> | null} */ (item.data);
   if (myMusic.onItem(item)) return;
   if (item.screen === "preview") {
-    // A song on a playlist preview: play that song.
+    // The unported native preview is only a navigation entry, never an implicit Play.
     const playlist = previewPlaylist();
-    if (data && playlist) startRun("play", playlist, data, item.xr);
+    if (data && playlist) selectPlaylist(playlist);
     return;
   }
   if (item.screen === "more" && data?.title === "Settings") { void menu.goTo({ id: "settings" }); return; }
-  if (item.screen === "settings" && data?.action === "theme") { void pickTheme(data.themeId); return; }
+  if ((item.screen === "settings" || item.screen === "themes") && data?.action === "theme") { void pickTheme(data.themeId); return; }
   // VR: device-code sign-in (a code + QR to approve on a phone), or "Open in browser".
   if (item.screen === "settings" && data?.action === "sign-in" && item.xr) { void startDeviceSignIn(); return; }
   if (item.screen === "sign-in" && data?.action === "open-browser") { void openBrowserSignIn(); return; }
@@ -212,7 +445,7 @@ function onItem(item) {
   if (item.screen === "inbox" && data?.messageId) { void openMessage(data.messageId); return; }
   if (item.screen === "library" && data?.action === "removed-song") { void openRemovedSong(data.removedSong); return; }
   if (data?.href && (data.action === "learn-more" || data.action === "link")) { openLink(data.href, item.xr); return; }
-  if ((item.screen === "archive" || item.screen === "for-you") && data?.playlist) { startRun("play", data.playlist, data.playlist.maps[0], item.xr, data.playlist.maps); return; }
+  if ((item.screen === "archive" || item.screen === "for-you") && data?.playlist) { selectPlaylist(data.playlist); return; }
   if (item.screen === "settings" && data?.action === "test") { if (state.lastResult?.map) startRun("visual_test", state.lastResult.playlist, state.lastResult.map, item.xr); return; }
   if (item.screen === "library" && data?.collectionId) { void playDownloaded(data, item.xr); return; }
   const replay = (/** @type {"play" | "visual_test"} */ purpose) => {
@@ -244,10 +477,12 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu" || !map || starting) return;
   // The playlist's theme first (a flat switch rebuilds the menu); one start at a time meanwhile.
   starting = true;
+  syncDifficulty();
   try { await applyPlaylistTheme(playlist, xr); } finally { starting = false; }
   if (state.mode !== "menu") return;
   // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
   const songs = queue.filter((m) => m && m.id);
+  state.lastResult = null;
   state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
   if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
   await playSong(state.run);
@@ -258,6 +493,8 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
  * @param {Record<string, any>} run
  */
 async function playSong(run) {
+  syncDifficulty();
+  leaveRound5();
   const { purpose, map, xr } = run;
   run.startedAt = Date.now();
   if (apiContent.isApiSong(map)) {
@@ -307,6 +544,8 @@ async function playLibrarySong(run, selection) {
 /** @param {{collectionId: string, packageId: string, title: string}} data @param {boolean} xr @param {"play" | "visual_test"} [purpose] */
 async function playDownloaded(data, xr, purpose = "play") {
   if (state.mode !== "menu") return;
+  syncDifficulty(); leaveRound5();
+  state.lastResult = null;
   // A downloaded song plays from the game's library: the run keeps its collection, so Play again
   // and Test on its results replay it from the library.
   const map = { id: "", name: data.title, songName: data.title, artist: "", mapper: "", cover: null, library: data };
@@ -402,7 +641,8 @@ function backToMenu() {
   showHosted(false);
   menu.setHidden(false);
   refreshLibraryPlace();
-  if (state.lastResult && run) void showResults(); 
+  if (state.lastResult && run) void showResults();
+  else showRound5("home");
 }
 
 async function showResults() {
@@ -421,6 +661,7 @@ async function showResults() {
       { title: "Test", sub: "Practice view", action: "test" }
     ]
   });
+  leaveRound5();
   menu.goTo({ id: "results" });
 }
 
@@ -440,6 +681,7 @@ async function installPlaces(m) {
   await m.setPlace("settings", settingsPlace());
   await m.setPlace("library", libraryPlace());
   for (const [id, spec] of premiumPlaces()) await m.setPlace(id, spec);
+  bindRound5(m);
 }
 
 // Function declarations (hoisted): installPlaces runs during the first switcher.show(), before
@@ -566,6 +808,12 @@ async function applyHomeTheme() {
  */
 async function applyAthlete() {
   state.athleteTier = auth.tier;
+  vertical.progress = undefined; vertical.progressMine = null;
+  syncDifficulty();
+  if (round5Host?.active && ["home", "preview", "options", "settings", "account"].includes(vertical.route)) {
+    if (vertical.route === "account") void showAccountPlace();
+    else showRound5(vertical.route);
+  }
   // Only the signed-in account's explicit API flag enables the read-only developer panel.
   game.setDevMode(auth.athlete?.devMode === true);
   await applyCaptureAccount();
@@ -583,9 +831,9 @@ async function applyAthlete() {
   await applyHomeTheme();
   await refreshOwnBirthday().catch(() => {});
   friendsCtl ??= createFriendsController({ api: auth.api });
-  void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); });
+  void friendsCtl.refresh().then(() => { overlays?.reset(); syncFriendsOverlays(); refreshRound5(); });
   if (!auth.athlete && sms.open) { closeSms(); kitHost?.close(); }
-  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); }
+  if (!auth.athlete && (setup.ageOpen || setup.handleOpen || setup.rightsOpen)) { setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = false; setup.editing = false; resetBirthdayDraft(); kitHost?.close(); showRound5("home"); }
   if (auth.athlete && menu && !menu.destroyed && !setup.ageSaving) {
     if (auth.athlete.ageRequired) await showAgePlace();
     else {
@@ -608,13 +856,13 @@ const friendsNav = {
   onInvite: async () => { await friendsCtl.invite(); kitHost?.show((a) => inviteScreen(a, friendsCtl.state.invite, friendsCtl.state.me?.code ?? "", () => showFriendsTab())); },
   onReport: (/** @type {string} */ id, /** @type {string} */ who) => kitHost?.show((a) => reportScreen(a, who, async (reason) => { await friendsCtl.report(id, reason); showFriendsTab(); }, () => showFriendsTab())),
 };
-function showFriendsTab() { overlays?.reset(); kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
+function showFriendsTab() { leaveRound5(); kitHost?.show((a) => friendsTab(a, friendsCtl, friendsNav)); }
 /** Home card and Your progress block: start once the menu is up (signed in only). */
 function syncFriendsOverlays() {
   if (!menu || menu.destroyed) return;
   if (!auth.athlete || auth.athlete.ageRequired) { if (overlays) { overlays.reset(); void overlays.sync(); } }
   kitHost ??= createKitHost({ menu, pc });
-  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends(), birthdayGreeting: () => isLocalBirthday(state.birthday) ? "Happy Birthday!" : "" });
+  overlays ??= createFriendsOverlays({ kit: kitHost.ensureKit(), ctl: (friendsCtl ??= createFriendsController({ api: auth.api })), menu, content: () => content, isMenu: () => state.mode === "menu" && !round5Host?.active && !kitHost?.open && Boolean(auth.athlete && !auth.athlete.ageRequired), onOpen: () => void openFriends(), birthdayGreeting: () => isLocalBirthday(state.birthday) ? "Happy Birthday!" : "" });
   void overlays.sync();
 }
 /** Settings opens choices; Home opens the normal tab unless Friends is off.
@@ -635,11 +883,17 @@ async function openFriends(section = "code") {
 const setup = { month: 1, day: /** @type {number | null} */ (null), year: new Date().getUTCFullYear() - 25, confirming: false, ageOpen: false, handleOpen: false, editing: false, ageSaving: false, ageError: "", rightsOpen: false, rightsChecked: false, rightsSaving: false, rightsError: "", rightsAcceptedAt: null };
 
 async function showAccountPlace() {
+  const athlete = auth.athlete;
+  showRound5("account", { signedIn: Boolean(athlete), saving: Boolean(athlete) });
+  if (!athlete) return;
   const profile = await auth.api.friends.me().catch(() => null);
+  if (auth.athlete !== athlete || vertical.route !== "account" || !round5Host?.active) return;
   const adult = profile?.ageBand === "adult";
-  await menu.setPlace("account", { title: "Account", lines: ["Your account settings"], items: [{ title: "Edit birthday", sub: "Age band and optional month/day", action: "birthday" }, ...(adult ? [{ title: "SMS text alerts", sub: "Optional friend alerts", action: "sms" }] : []), { title: "Sign out", sub: "Play as a guest", action: "sign-out" }] });
-  if (kitHost?.open) kitHost.close({ id: "account" });
-  else await menu.goTo({ id: "account" });
+  vertical.account = { signedIn: true, handle: profile?.handle, tierLabel: tierLabel(state.athleteTier), friendCode: profile?.code,
+    rows: [{ id: "birthday", label: "Edit birthday", sub: "Age band and optional month/day" },
+      ...(adult ? [{ id: "sms", label: "SMS text alerts", sub: "Optional friend alerts" }] : []),
+      { id: "sign-out", label: "Sign out", sub: "Play as a guest" }] };
+  round5Host.update(vertical.account);
 }
 /** SMS state is exposed for read-only E2E observations, never for code verification. */
 const sms = { open: false, step: "consent", phone: "", code: "", checked: false, saving: false, error: "", consentText: "", tz: "", sent: false, available: false, maskedPhone: "" };
@@ -648,6 +902,7 @@ function browserTimeZone() {
 }
 async function openSms() {
   if (!auth.athlete || auth.athlete.ageRequired) return;
+  leaveRound5();
   Object.assign(sms, { open: true, step: "consent", phone: "", code: "", checked: false, saving: true, error: "", consentText: "", tz: browserTimeZone(), sent: false, available: false, maskedPhone: "" });
   showSms();
   try {
@@ -742,7 +997,7 @@ async function cancelSetup() {
   overlays?.reset();
   if (editing) { await showAccountPlace(); return; }
   await auth.signOut();
-  await applyAthlete(); kitHost?.close();
+  await applyAthlete(); kitHost?.close(); showRound5("home");
 }
 
 /** @param {boolean} [goHome] */
@@ -755,18 +1010,17 @@ async function checkRightsSetup(goHome = false) {
     if (!setup.rightsAcceptedAt) {
       setup.rightsChecked = false; setup.rightsError = "";
       showRightsSetup();
-    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); }
+    } else if (goHome) { setup.handleOpen = false; kitHost?.close(); showRound5("home"); }
   } catch (error) { say(`Could not check music rights. Please sign in again to retry (${message(error)}).`, 10000); }
 }
 function showRightsSetup() {
   myMusic.close();
   setup.ageOpen = false; setup.handleOpen = false; setup.rightsOpen = true;
   overlays?.reset();
-  kitHost ??= createKitHost({ menu, pc });
-  kitHost.show((a) => rightsScreen(a, { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
+  showRound5("rights", { checked: setup.rightsChecked, saving: setup.rightsSaving, error: setup.rightsError }, {
     toggle: () => { if (setup.rightsSaving) return; setup.rightsChecked = !setup.rightsChecked; showRightsSetup(); },
     save: () => { void saveRightsSetup(); }, cancel: () => { void cancelSetup(); },
-  }));
+  });
 }
 async function saveRightsSetup() {
   if (!setup.rightsChecked || setup.rightsSaving) return;
@@ -776,15 +1030,15 @@ async function saveRightsSetup() {
     if (!result.rightsAcceptedAt) throw new Error("Missing saved confirmation");
     setup.rightsAcceptedAt = result.rightsAcceptedAt;
     // close() already restores Home; a concurrent second goTo can sink the new targets.
-    setup.rightsOpen = false; kitHost?.close(); overlays?.reset();
+    setup.rightsOpen = false; kitHost?.close(); overlays?.reset(); showRound5("home");
   } catch (error) { setup.rightsError = `Could not save. Please retry (${message(error)}).`; }
   finally { setup.rightsSaving = false; if (setup.rightsOpen) showRightsSetup(); }
 }
 async function showAgePlace() {
   setup.ageOpen = true; setup.handleOpen = false; setup.rightsOpen = false;
-  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
+  overlays?.reset();
   const dateError = birthdayDateError(setup);
-  kitHost.show((a) => birthdayScreen(a, { ...setup, invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } }));
+  showRound5("birthday", { ...setup, invalidDate: Boolean(dateError), saving: setup.ageSaving, error: setup.ageError || dateError }, { action: (id) => { void ageAction(id); }, cancel: () => { void cancelSetup(); } });
 }
 /** @param {string} action */
 async function ageAction(action) {
@@ -822,8 +1076,8 @@ async function ageAction(action) {
 async function showHandlePlace() {
   const names = handleSuggestions();
   setup.ageOpen = false; setup.handleOpen = true;
-  overlays?.reset(); kitHost ??= createKitHost({ menu, pc });
-  kitHost.show((a) => setupHandleScreen(a, names, { pick: (handle) => { void chooseHandle(handle); }, more: () => { void showHandlePlace(); }, cancel: () => { void cancelSetup(); } }));
+  overlays?.reset();
+  showRound5("handle", { names }, { pick: (handle) => { void chooseHandle(handle); }, more: () => { void showHandlePlace(); }, cancel: () => { void cancelSetup(); } });
 }
 /** @param {string} handle */
 async function chooseHandle(handle) {
@@ -993,7 +1247,7 @@ function mountPlaylistThemeToggle(m) {
   m.app.on("update", () => {
     if (m.destroyed) return;
     const playlist = previewPlaylist();
-    const visible = Boolean(playlist && isPremium(state.athleteTier) && !m.hidden && state.mode === "menu");
+    const visible = Boolean(!round5Host?.active && playlist && isPremium(state.athleteTier) && !m.hidden && state.mode === "menu");
     pill.enabled = visible;
     if (visible && playlist) {
       const on = readPlaylistThemeToggle(pickerStorage(), playlist.id) !== false;
@@ -1024,13 +1278,14 @@ function mountDmca(m) {
     if (spec !== shownFor) { shownFor = spec; card.set(spec ? cardCanvas(spec, 470, 330) : null); }
   });
   const captionHeight = captionCanvas(DAILY_SWAPPED_TEXT).h;
-  dailyCaption = mountMenuQuad(m, "dmca-daily-swapped", (menu, hero) => (menu.screen?.id === "home" && Number.isFinite(hero.bottom) ? { x: hero.x, y: hero.bottom + 50, w: 520, h: captionHeight } : null));
+  dailyCaption = mountMenuQuad(m, "dmca-daily-swapped", (menu, hero) => (!round5Host?.active && menu.screen?.id === "home" && Number.isFinite(hero.bottom) ? { x: hero.x, y: hero.bottom + 50, w: 520, h: captionHeight } : null));
   const swapped = /** @type {{swapped?: boolean}} */ (content.playlistOfTheDay).swapped;
   dailyCaption.set(swapped ? captionCanvas(DAILY_SWAPPED_TEXT).canvas : null);
 }
 
 /** A removed playlist (archive, For You, a link): its grey card and "Play a similar playlist". @param {CatalogPlaylist & {removed?: any}} playlist */
 async function openRemovedPlaylist(playlist) {
+  leaveRound5();
   state.cards.removed = removedPlaylistCard(playlist);
   const place = removedPlaylistPlace(playlist);
   await menu.setPlace("removed", { ...place, items: place.items.map(withIconArt) });
@@ -1045,7 +1300,7 @@ async function playSimilar(id, xr) {
     const playlist = r.status === 200 && r.body ? toMenuPlaylist(r.body) : null;
     if (!playlist || playlist.removed || !playlist.maps.length) { say("That playlist is not available right now."); return; }
     say("");
-    await startRun("play", playlist, playlist.maps[0], xr, playlist.maps);
+    selectPlaylist(playlist);
   } catch (error) { say(`Could not load the playlist (${message(error)}).`); }
 }
 
@@ -1121,6 +1376,8 @@ function placeholderContent() {
 /* global __AEROBEAT_INTEGRATION_SOURCES__ */
 const build = typeof __AEROBEAT_INTEGRATION_SOURCES__ === "undefined" ? null : __AEROBEAT_INTEGRATION_SOURCES__;
 Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+  /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
+  round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; } },
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
   setApiToken: (/** @type {unknown} */ token) => applyApiToken(token), apiContent, themeCatalog, auth, authReady, deviceFlow,
   /** The Settings, Library and Privacy places as the host draws them now. */ settingsPlace, libraryPlace, privacyPlace, myMusic,
