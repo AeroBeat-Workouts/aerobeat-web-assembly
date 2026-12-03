@@ -78,16 +78,20 @@ for (const { name, path } of packages.filter(({ name }) => name.startsWith("@aer
   for (const file of tracked) {
     // Docs and unused card sets (integration.html sets aerobeat-cards=off) stay out. PNGs ship: a theme
     // may load one at runtime (frutiger-aero 0.3+ assets/train/train.png).
-    if (/\.md$/u.test(file) || file.includes("/cards")) continue;
+    // Both suppliers own this metadata-only picker file. Emit each below at its
+    // existing catalog-specific URL instead of flattening two different previews.
+    if (/\.md$/u.test(file) || file.includes("/cards") || file === "assets/preview.jpg") continue;
     if (themeFiles.has(file) || assets.some(([n]) => n === file)) throw new Error(`Integration asset name clash: ${file} (${name})`);
     themeFiles.set(file, readFileSync(`${path}/${file}`));
   }
 }
 assets.push(...themeFiles);
-// Theme catalog preview images (src/integration/theme-catalog.json previewUrl): theme-previews/<id>.jpg.
+// Pinned suppliers' picker images use the existing catalog URLs: theme-previews/<id>.jpg.
 for (const entry of JSON.parse(readFileSync(new URL("src/integration/theme-catalog.json", root), "utf8")).themes) {
   if (assets.some(([n]) => n === entry.previewUrl)) throw new Error(`Integration asset name clash: ${entry.previewUrl}`);
-  assets.push([entry.previewUrl, readFileSync(new URL(`src/integration/${entry.previewUrl}`, root))]);
+  const supplier = packages.find(({ name }) => name === `@aerobeat/theme-${entry.id}`);
+  if (!supplier) throw new Error(`Integration preview has no theme supplier: ${entry.id}`);
+  assets.push([entry.previewUrl, readFileSync(`${supplier.path}/assets/preview.jpg`)]);
 }
 const fingerprint = sha256(Buffer.from(JSON.stringify(sources)));
 export const integrationSources = sources;
