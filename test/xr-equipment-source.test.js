@@ -286,3 +286,68 @@ test("VR Boxing T-pose with a headset: targets at the athlete's shoulders even w
     }
   }
 });
+
+// m5ix.26 (Derrick's Quest 2 playtest, Dec 2: VR Boxing targets too high). Targets move from the shoulder
+// joint (judge Y = 1) to the upper chest (xrBoxingTargetWorldY). The judge (setBoxingHeightTuning) and the
+// renderer (heightWorldY) read the same <aero-game>.boxingHeightTuning() value. Both are measured in metres
+// above the local-floor: drawn through the real renderer scene model under the real VR rig, judged by
+// bisecting where level jabs stop hitting in the real coordinator (the target's vertical hit band is
+// symmetric about its centre).
+/** One level jab at `heightM` (metres) through the lane of cell 5 in camera-free XR Play; true when it hits. */
+function levelJabHits(cal, tuningY, heightM) {
+  const g = createAeroGameplaySessionCoordinator({ sessionId: "jab", instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
+  const selectedVariant = { ...variant("boxing"), rulesetId: "boxing_collider_vr_v1" };
+  g.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["s"], eventId: "jab", centerTimestampMs: 1000, type: "straight_left", spatialTarget: { targetCell: 5, acceptedSubcells: [], sourceCell: -1 } }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: defaultBoxingColliderSettings });
+  g.setLeaseSnapshot(AUDIO_ONLY_LEASE);
+  g.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
+  g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 } });
+  const x = (1 - 1.5) * cal.cellMetres;
+  // 4 m/s straight forward at a constant height, from 0.25 m short of the hit plane to 0.15 m past it, crossing it on the beat.
+  const grips = (songMs) => ({ left: { position: { x, y: heightM, z: -(cal.hitPlaneDistanceM + 4 * (songMs - 1000) / 1000) }, orientation: IDENTITY }, right: { position: { x: 0.25, y: cal.shoulderHeightM - 0.5, z: -0.1 }, orientation: IDENTITY } });
+  const reach = (songMs) => { const t = Math.max(-62.5, Math.min(37.5, songMs - 1000)); return grips(1000 + t); };
+  let seq = 0, wall = WALL_OFFSET_MS + 10;
+  const step = (songMs, playing) => { wall += 1000 / 72; const frame = xrEquipmentFrame({ mode: "boxing", grips: reach(songMs), depth: true, calibration: cal, configIdentity: CONFIG_IDENTITY, identity: { frameSequence: ++seq, timestampMs: wall, sourceIdentity: "jab:1", calibrationId: "jab-cal:1" } }); g.advance({ timestampMs: wall, clock: { contextTimeSeconds: wall / 1000, positionSeconds: songMs / 1000, playing }, input: frame.input, equipmentPoses: frame.equipmentPoses, lease: AUDIO_ONLY_LEASE }); };
+  step(0, false); g.requestStart(wall + 1); wall += 1;
+  for (let i = 0; i < 20 && g.getSnapshot().session.state !== "playing"; i += 1) step(0, false);
+  for (let songMs = 500; songMs <= 2200; songMs += 1000 / 72) step(songMs, true);
+  const hit = g.getJudgements()[0]?.result === "hit";
+  g.destroy();
+  return hit;
+}
+/** Judged target centre (m): midpoint of the bisected top and bottom edges of the level-jab hit band. */
+function judgedTargetHeightM(cal, tuningY, guessM) {
+  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
+  assert.ok(levelJabHits(cal, tuningY, guessM), "a level jab at the target height hits");
+  const top = edge(1), bottom = edge(-1);
+  assert.ok(top - bottom > 0.2 && top - bottom < 1.2, `hit band ${bottom.toFixed(3)}..${top.toFixed(3)} m`);
+  return { centreM: (top + bottom) / 2, top, bottom };
+}
+test("VR Boxing target height: upper chest; drawn = judged in metres for every punch row", async () => {
+  const { athlete, headPose, tposeGrips } = await import("../scripts/vr-boxing-kinematics.js");
+  const { xrModeCalibration, xrBoxingTargetWorldY, xrBoxingTargetHeightOfShoulder } = await import("../src/xr-equipment-source.js");
+  const { buildGameplaySceneModel, defaultRendererThemeTokens, defaultRendererTuning } = await import("@aerobeat/web-renderer");
+  /** Metres above the floor of a presentation Y under the rig (presentation = rig.position + rig.scale * metres). */
+  const floorM = (rig, y) => (y - rig.position.y) / rig.scale;
+  // Target height before -> after (m) for standing eye heights 1.50-1.78 m (Drillis & Contini athletes).
+  const expected = { "1.5": [1.311, 1.232], "1.6": [1.398, 1.314], "1.64": [1.433, 1.347], "1.7": [1.486, 1.397], "1.78": [1.556, 1.463] };
+  for (const [eyeText, [beforeM, afterM]] of Object.entries(expected)) {
+    const eye = Number(eyeText), a = athlete(eye / 0.936);
+    const cal = xrModeCalibration(xrTposeCalibration(tposeGrips(a), headPose(a)), "boxing"), rig = xrRendererRig(cal);
+    assert.ok(Math.abs(cal.shoulderHeightM - beforeM) < 0.002, `eye ${eye}: old target (shoulder joint) ${cal.shoulderHeightM}`);
+    const anchorY = xrBoxingTargetWorldY(cal), anchorM = floorM(rig, anchorY);
+    assert.ok(Math.abs(anchorM - afterM) < 0.002 && Math.abs(anchorM - cal.shoulderHeightM * xrBoxingTargetHeightOfShoulder) < 1e-9, `eye ${eye}: new target ${anchorM}`);
+    assert.ok(anchorM < a.shoulderM - 0.07 && anchorM > a.chestM + 0.07, `eye ${eye}: upper chest, between shoulders ${a.shoulderM} and chest ${a.chestM}`);
+    // Drawn: every punch family in every row (cells 1/2, 5/6, 9/10) at the beat, with the VR heightWorldY.
+    const targets = [];
+    for (const family of ["straight", "hook", "uppercut"]) for (const cell of [1, 2, 5, 6, 9, 10]) { const hand = cell % 4 < 2 ? "left" : "right"; targets.push({ id: `${family}-${cell}`, kind: "punch", hand, family, cell, cells: [], lane: hand, beatCenterMs: 10000, direction: null, judgement: "pending", heightWorldY: anchorY }); }
+    const icons = buildGameplaySceneModel({ presentation: "boxing_collider", nowMs: 10000, targets }, defaultRendererThemeTokens, defaultRendererTuning).objects.filter((object) => object.kind === "icon");
+    assert.equal(icons.length, targets.length);
+    for (const icon of icons) assert.ok(Math.abs(floorM(rig, icon.position.y) - afterM) < 0.002, `eye ${eye} ${icon.targetId}: drawn at ${floorM(rig, icon.position.y)} m`);
+    // Judged: the real coordinator's hit band, for the two extreme eye heights (bisection is slow).
+    if (eye === 1.5 || eye === 1.78) {
+      const judged = judgedTargetHeightM(cal, anchorY, afterM);
+      console.log(`# eye ${eye}: drawn ${afterM} m; judged hit band ${judged.bottom.toFixed(3)}..${judged.top.toFixed(3)} m, centre ${judged.centreM.toFixed(4)} m`);
+      assert.ok(Math.abs(judged.centreM - afterM) < 0.01, `eye ${eye}: judged centre ${judged.centreM.toFixed(3)} m vs drawn ${afterM}`);
+    }
+  }
+});
