@@ -1,5 +1,9 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
+## Parent integration checkpoint — 09:53 ET
+
+Observer correction `c4c94eca` and parent isolated-host owner `60b28199` are pushed. Parent independently reviewed the correction and ran the integrated21/21 focused tests, both parsers, JSDoc/import/components/docs PASS. The parent's new owner regression now has the required `// @ts-check`, resolving the concurrent JSDoc failure below. An attempted `check:console` stopped at the existing vendor provenance drift before a browser launch; it is NOT passed or bypassed. No new product composition: select the original immutable `dist-kpb9-pcm-preview-after` (actual43e/14dab), not the extra relative-after output. Owner honors explicit accepted0.1.2 public URL, explicit shared static5184 and OS-private CDP; default local URL still works. Center10:00–10:25 is CONDITIONAL on its explicit recipe-release/go and a new native claim. Source-only ready, no new runtime result yet. Same required gates/references and old actual failures remain.
+
 ## Focused observer correction — SOURCE READY 09:51 ET
 
 Changed ONLY existing observer and focused regressions, plus this record. Numeric
