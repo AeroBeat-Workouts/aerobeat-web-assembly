@@ -5,6 +5,39 @@ import { createWorkoutRecordingPanel } from '../menu/workout-recording-panel.js'
 import { createWorkoutVideoSurface } from './workout-video-surface.js';
 import { createWorkoutRecordingIndicator } from './workout-recording-indicator.js';
 
+/** Frozen Feedback -> existing panel presentation. No ready-analysis DTO exists yet. */
+export function projectWorkoutRecordingFeedback(feedback) {
+  const views = Array.isArray(feedback?.views) ? feedback.views : [];
+  const available = (view) => views.some((item) => item?.view === view && ['complete', 'partial'].includes(item.state));
+  const pending = feedback?.state === 'uploading' || views.some((item) => item?.state === 'uploading');
+  const state = pending ? 'uploading' : feedback?.state === 'partial' ? 'partial' : 'unavailable';
+  const viewStatus = ['front', 'side'].map((view) => {
+    const item = views.find((entry) => entry?.view === view);
+    const status = { complete: 'saved', partial: 'partially saved', missing: 'missing', uploading: 'uploading' }[item?.state] ?? 'unavailable';
+    return `${view === 'front' ? 'Front' : 'Side'}: ${status}.`;
+  }).join(' ');
+  const analysisStatus = feedback?.analysis?.status === 'unavailable'
+    ? 'Form analysis is unavailable.' : 'Form analysis is unavailable for this response.';
+  return { state, status: `${pending ? 'Video upload is not complete.' : state === 'partial' ? 'Saved video; feedback is partial.' : 'Workout feedback is unavailable.'} ${analysisStatus} ${viewStatus}`,
+    frontAvailable: available('front'), sideAvailable: available('side'), needsPolling: pending,
+    // Frozen analysis has observations:[], pointer:null and comparisons:[]. Do not
+    // guess future measure/comparison fields or promote top-level legacy guesses.
+    observations: [], comparison: '' };
+}
+
+/** Retention order, not createdAt order, identifies the next replaced slot. */
+export function projectWorkoutRecordingSlots(list) {
+  const slots = (Array.isArray(list?.slots) ? list.slots.slice(0, 3) : [])
+    .filter((slot) => typeof slot?.id === 'string' && slot.id)
+    .map((slot) => {
+      const date = Number.isFinite(slot.createdAt) ? new Date(slot.createdAt) : null;
+      const when = date && Number.isFinite(date.getTime()) ? date.toLocaleString() : 'time unavailable';
+      return { id: slot.id, label: `Workout · ${when}` };
+    });
+  const reserved = slots.find((slot) => slot.id === list?.reservation?.replacesId);
+  return { slots, replacesLabel: reserved?.label ?? (slots.length === 3 ? slots[0].label : '') };
+}
+
 /**
  * Narrow adapter for the existing menu host. Account identity/tier are supplied
  * from its real authenticated athlete; this module never reads URL entitlements.
@@ -23,7 +56,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       onEnd: () => { void feature.action('end'); } });
   }
   let disposed = false, generation = 0, busy = false, error = '', role = 'front', lastPaused = null;
-  let slots = [], selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
+  let slots = [], replacesLabel = '', selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
   const pro = () => getTier() === 'paid';
   const changed = () => { if (!disposed) onChange(view()); };
   const releaseStream = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
@@ -81,7 +114,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       if (feedbackVisible && selectedId && auth.athlete) {
         try { await refreshFeedback(); changed(); } catch { error = 'Feedback is unavailable. Refresh to try again.'; changed(); }
       }
-      if (!disposed && token === generation && (active() || (feedbackVisible && selectedId && !['ready','partial','failed'].includes(feedback?.status)))) schedulePoll();
+      if (!disposed && token === generation && (active() || (feedbackVisible && selectedId && (!feedback || projectWorkoutRecordingFeedback(feedback).needsPolling)))) schedulePoll();
     }, 1000);
   }
   async function task(operation) {
@@ -93,9 +126,9 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     finally { if (!disposed && token === generation) { busy = false; changed(); } }
   }
   async function refreshSlots() {
-    if (!auth.athlete) { slots = []; return; }
+    if (!auth.athlete) { slots = []; replacesLabel = ''; return; }
     const client = current(), token = generation, data = await client.list();
-    if (!disposed && token === generation) slots = Array.isArray(data.slots) ? data.slots.slice(0, 3) : [];
+    if (!disposed && token === generation) ({ slots, replacesLabel } = projectWorkoutRecordingSlots(data));
   }
   async function refreshFeedback(id = selectedId) {
     if (!id) return;
@@ -104,16 +137,15 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   }
   function view() {
     const s = controller?.snapshot;
-    const views = Array.isArray(feedback?.views) ? feedback.views : [];
+    const projected = feedback ? projectWorkoutRecordingFeedback(feedback) : null;
     return { pro: pro() && Boolean(auth.athlete), busy, cameraRole: role,
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
-      state: feedback?.status ?? (s?.state === 'saving' ? 'uploading' : s?.state === 'saved' ? 'processing' : s?.state ?? 'ready'), status: error || feedback?.status || (stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
-      recordingId: selectedId ?? s?.sessionId, slots: slots.map((slot) => ({ id: slot.id, label: slot.label ?? 'Retained workout' })),
-      replacesLabel: slots.length === 3 ? (slots[0].label ?? 'oldest workout') : '',
-      observations: Array.isArray(feedback?.observations) ? feedback.observations.filter((item) => typeof item?.text === 'string').map((item) => ({ text: item.text })) : [],
-      comparison: typeof feedback?.comparison === 'string' ? feedback.comparison : '',
-      frontAvailable: views.some((item) => item.role === 'front' && item.status === 'ready'),
-      sideAvailable: views.some((item) => item.role === 'side' && item.status === 'ready'),
+      state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),
+      status: error || projected?.status || (s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
+      recordingId: selectedId ?? s?.sessionId, slots, replacesLabel,
+      observations: projected?.observations ?? [], comparison: projected?.comparison ?? '',
+      frontAvailable: projected?.frontAvailable ?? false,
+      sideAvailable: projected?.sideAvailable ?? false,
       mediaVisible: Boolean(stream || playback), playback, playbackPaused };
   }
   async function enableCamera() {
@@ -202,7 +234,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       if (ended) void task(async () => { await refreshSlots(); await refreshFeedback(); });
       return true;
     },
-    accountChanged() { const id = auth.athlete?.athleteId ?? null; if (id !== accountId || !pro()) { reset(); accountId = id; slots = []; busy = false; error = ''; changed(); } },
+    accountChanged() { const id = auth.athlete?.athleteId ?? null; if (id !== accountId || !pro()) { reset(); accountId = id; slots = []; replacesLabel = ''; busy = false; error = ''; changed(); } },
     suspend() { if (disposed) return; reset(); busy = false; error = 'Recording stopped because this page was closed. Enable recording mode again to continue.'; changed(); },
     dispose() { if (disposed) return; disposed = true; reset(); indicator?.dispose(); indicator = null; surface?.dispose(); surface = null; }
   };
