@@ -1,6 +1,19 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Ready QA: exact promotion1feb candidate staged; NO active grant or launch authority
+## Current: awaiting143 host-yield delta;1feb-only readiness WITHDRAWN
+
+Coordinator05:18 approved using the EXISTING MessageChannel host-task yield during N,
+with8ms chunks/all abort+validation checks, instead of idle-only scheduler.postTask.
+Source143 is implementing the small delta atop1feb. Await its exact commit; cherry
+ONLY that delta onto22b0726/content8401/vendor86, then build and passively stage a
+NEW immutable directory and report ONE ready-QA milestone. No SDK/API/fixture/probe,
+framework, full-suite repeat, BEFORE rerun or weakened gate. All five gates/250ms remain.
+No grant/handles; parent returned slot9ae05:01. Do NOT book/launch1feb-only or use the
+closed slot. The completed1feb build below is retained, not the next QA candidate.
+Observed123/195s background deferral motivates the approved delta but does not prove
+all native pending stages or successful warming during N.
+
+## Historical1feb readiness: staged, superseded before any native run
 
 Committed the prior actual QA/scheduler/returned-slot checkpoint asb2e9fdd FIRST, then
 cherry-picked ONLY1feb78b6f29265e74e750d5554e7b493e35d3ef4 (parent8451f86)
