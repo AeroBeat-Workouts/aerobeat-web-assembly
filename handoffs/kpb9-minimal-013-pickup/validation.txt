@@ -1,0 +1,44 @@
+Base: a232899ed520419582ee8c0809f5ce3fa363a48c
+Source commit: ccfc24e013ca65f17753cebb79dea6d53087cb86
+Source tree: fb9800cfe73af2ccfaee12b9feb509b821dfb389
+Patch SHA256: 7ad0ead31eca5a66b4cf51aef452a80aca43771dcbdc711c63cfba28d36b387c
+
+Exact-base application PASS:
+GIT_INDEX_FILE="$PWD/.tmp-pickup-apply-index" git read-tree a232899ed520419582ee8c0809f5ce3fa363a48c
+GIT_INDEX_FILE="$PWD/.tmp-pickup-apply-index" git apply --cached --check handoffs/kpb9-minimal-013-pickup/consumer-product-test-pins.patch
+GIT_INDEX_FILE="$PWD/.tmp-pickup-apply-index" git apply --cached handoffs/kpb9-minimal-013-pickup/consumer-product-test-pins.patch
+GIT_INDEX_FILE="$PWD/.tmp-pickup-apply-index" git write-tree
+Result: fb9800cfe73af2ccfaee12b9feb509b821dfb389, exactly equals source commit tree. Temporary index removed.
+No live integration index/worktree touched.
+
+Affected actual-producer source suite PASS109/109, zero skipped/cancelled:
+AEROBEAT_AUTHORING_TEST_MODULE=file:///home/derrick/.dsh/projects/aerobeat/.vr-authoring-read-kpb9/src/index.js AEROBEAT_AUDIO_TEST_MODULE=file:///home/derrick/.dsh/projects/aerobeat/.vr-audio-reuse-kpb9/src/index.js node --test test/integration-next-song.test.js test/native-continuation-feedback.test.js test/integration-package-import-worker.test.js test/integration-api-content.test.js test/athlete-adaptive.test.js
+Local output: .tmp-pickup-tests.log
+Initial109 run had2 fixture ReferenceErrors from newer menu hooks; fixture now supplies those hooks without replacing real start/update methods. Final109/109 PASS.
+
+Protected native menu/Friends/auth/DMCA/fixed-difficulty source suite PASS81/81, zero skipped/cancelled:
+node --test test/integration-round5-host.test.js test/round5-gameplay.test.js test/round5-primary.test.js test/integration-friends.test.js test/integration-auth.test.js test/integration-dmca-ui.test.js test/dmca-ui-pagination.test.js test/athlete-fixed-difficulty.test.js
+Local output: .tmp-menu-tests.log
+Initial81 run exposed fixture missing prepareNextSong, then app.on. Fixture now supplies and asserts real update event and callback identity. All original assertions retained. Final81/81 PASS.
+
+Parser PASS:
+node --check src/index.js
+node --check src/integration/app.js
+node --check src/integration/api-content.js
+node --check src/integration/next-song.js
+node --check src/integration/package-import-client.js
+
+Static gates PASS:
+npm run check:jsdoc
+npm run check:imports
+npm run check:components
+npm run check:docs
+
+git diff --check PASS.
+UI product ancestry PASS:
+git -C ../.vr-ui-hud-stable-kpb9 merge-base --is-ancestor dab683df5f01dcfde241efa7c8d87124ffbbf8c9 3622204d10d6541be1c4d4ca133d223723239e16
+
+Actual tested metadata recovered from existing dist-kpb9-stable-hud/assets/integration-CFaMGcea.js:
+19 emitted source stamps resolved by each owning Git database; reconstructed emitted-stamp JSON SHA256 equals da3c5e4fe4bb34b68ea5e9197b0b0c322827254ea7ac6d5e0753eaa74c9db654.
+
+Evidence level: SOURCE ONLY for this pickup. Screenshot N/A for patch application/parsers/source regressions. No build/browser/install/remoteclaim/publish/canonical edit/runtime/visual acceptance. check:console and full npm test deliberately not invoked. Parent's stable-HUD runtime whole-window XR failure remains in tested-tuple.json and README; no relaxation or rerun.
