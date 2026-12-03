@@ -1,7 +1,81 @@
 # Quest 2 between-song freeze: measured investigation
 
-Status: normal animated captures fixed; SDK273bd95 remains conditionally consumable; dominant BeatSaver acquisition verification still fails250 ms. kpb9 OPEN.
+Status: approved vendor SHA1 slice implemented and actually measured. Worst native gap1707.3→1096.3ms, stillFAIL250; end→ready+6.382s. Normal1.15%/1.24%PASS. Spark fully cleaned01:52:26. kpb9 OPEN; next inspection-scheduling scope awaits parent approval.
+
+## Latest actual result: partial improvement, not a fixed transition
+
+Frozen vendor6caf915/tree710b55a and separate one-row repin53275e4 were tested
+against vendor4c5d08d/tree029126a on accepted8d920f1+content273bd95, without the
+unhelpful43771a1 render RPC. Actual two builds differ only in vendor SDK and
+assembly repin metadata; all other SDK versions are identical (including contracts
+5b6e536). No provenance guard was weakened; the earlier unrelated full-check
+contracts93da740-vs5b6e536 drift is not waived or relabeled green.
+
+Actual short1d436→849a, fresh Spark-cCPU4–7/CDPx4/SwiftShader, no visual barrier:
+full/predecode-overlap max1707.3→1096.3ms (-611ms/35.8%), end→ready31.1413→37.5233s
+(+6.382s), predecode4.7783→11.2569s (+6.4786s). Frame inclusion uses
+`f.t >= start && f.t - f.dt <= end`, including the interval spanning completion.
+Both actual performance runners exit1; their wrapperexit0 only collected results.
+One application/world/XRsession and preserved calibration PASS. Natural daily
+was NOT run: the prerequisite short test still exceeds250ms.
+
+Exact remaining1033ms main task starts35632.6ms: inspectBeatSaverArchive →
+inflateArchiveEntry → fflate Inflate.push, plus crc32 and buildSourceManifest →
+Sha256.update. It is NOT remaining monolithic raw/provider SHA1. Owning vendor
+archive.js loci: inspection38–62, inflate674, crc705, metadataSHA256287/340.
+Secondary441ms authoring persistence structuredClone/canonicalJson remains.
+Ask parent for inspection scheduling scope before editing beyond SHA1; none made.
+SDK6caf915 is a partial-improvement candidate, NOT accepted by this child for the
++6.382s tradeoff or automatically cleared for Integration.
+
+Normal visual-only actual-clock45/100 run: song1 1.15%, song2 1.24%, unchanged5%,
+no masks/reduced-motion/synthetic time. Runner8/9, exit1 only performance gate.
+Evidence: `.tmp/kpb9-vendor-{before,after}/{phase-profile.json,advance-trace.json}`,
+`.tmp/kpb9-vendor-animated-after/` PNG+clock sidecars, `.tmp-kpb9-vendor-*.log`,
+`.tmp-kpb9-vendor-tuples.jsonl`. Native tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b
+retains same three row keys; new build results supersede old render-candidate
+rows. This is remote local-built proof, not physicalQuest/installed/public proof.
+
+All owned browser/tunnel jobs collected. Launcher2905130/browser2905142 and own
+remote19671+5173/local19671+19673 verified absent01:52:26; own remote script and
+directory removed. Parent notified to tell Center complete before01:55. No more
+browser authorized in this slice after cleanup. Source SDK npm test, both Vite
+builds and assembly243/243PASS0skip; temporary dependency aliases restored.
 Bead: `aerobeat-web-assembly-kpb9`; parent VR Lead retains claim.
+
+## Current approved vendor SHA1 slice
+
+43415 approved isolated web-vendor-beatsaver work at01:19ET (delivered01:28).
+Before vendor commit4c5d08d71d261e1eff6d8e26dd8bd1785da603ae,
+tree029126af61b64b27b9089b2a2ac58ce7e42fcc62, exactly matches the previous
+actual before tuple and existing release guard. Working SDK directory:
+`../.vr-vendor-sha-kpb9`; no live SDK/installed files may be edited.
+
+Assembly is detached924163e: approved8d920f1 package worker, SDK273bd95,
+useful normal-capture runner, EXCLUDING unaccepted43771a1 render RPC. A fresh
+before build is `dist-kpb9-vendor-before`. The same worker owns minimal budgeted
+cooperative SHA1 chunks using existing public incremental Sha1; every archive,
+version, map SHA1, schema/privacy check and transport/cache/public contract stays.
+Only actual source/npm gates plus same-pair real Spark before/after count. Keep
+normal5%/no masks and one world. Natural daily follows only if short pair meets
+strict250 ms and the granted window has time.
+
+Center granted Spark-c CPU4–7/up to8GiB/one CPU-only SwiftShader Chromium
+01:30–01:55, delivered to this child01:44:39. New owned launcher2905130/browser
+2905142 started after01:45; own WS19671/localstatic19673/reverse5173, new profile.
+Hard browser stop01:53:30, full cleanup due01:54, parent tells Center by01:55.
+Actual short before/after is running, no visual clock barrier in performance runs.
+Do not use the expired01:00–01:20 window or duplicate Integration's public height
+proof (that older request is explicitly cancelled).
+
+Frozen vendor candidate6caf9152a3209bb156931687a0217c08354785b4,
+tree710b55a75de3d8c9b640266ebe68e26919f532b0, pushed on
+`fix/kpb9-cooperative-vendor-sha1`. Standalone one-row assembly repin
+53275e4b094d52cf0810f1338879e6dcd67b7718 is pushed `fix/kpb9-package-worker`;
+no provenance guard changed. Full SDK npm testPASS; assembly Node243/243PASS0skip;
+fresh exact before and after Vite builds PASS. Temporary dependency aliases were
+restored after builds. These source/build results alone are NOT performance
+acceptance. Actual fresh vendor proof updates the same native tracker row keys.
 
 ## Normal animation fixed; next vendor task remains open
 
