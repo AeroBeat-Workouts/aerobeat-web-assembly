@@ -6,7 +6,7 @@ Status: scope approved by Derrick, relayed by Coordinator on December 2 at19:04 
 
 Build the athlete-facing menu screen by screen from one extracted kit. Do not ship the prototype or replace real services with its fake state. The next executable check is to consume Layouts' final green Round5 pin and Themes' bounded kit contract, then exercise one real Setup→Home→playlist preview→explicit Play→return journey in the shared theme world. Root cutover also requires0.1.2 shipment and Coordinator integration go. A published design revision is not the final green pin.
 
-At19:15, Layouts reported810b438 published but its full public rerun still active after the Home hit-overlap repair. Final pin, state inventory and viewports are pending. Themes is waiting for that pin before extraction. No live src/menu edits are owned by this lane; current source is clean/pushed9b7f3e9 before this planning change. No future-menu runtime or build acceptance is claimed.
+At19:41, Layouts delivered the final green design pin **810b438a658032a76ecb5c4f4aae176bb31f3aec**, bundle **index-CCDNW_zl.js**; docs registration isc93d58d392d962d91b1bd2dea00449cd64822d77. Parent read its authoritative plan. Owner reports full actual public363 passed756/0, all72 flat/IWER checks passed356, and affected public370 passed five states/10images plus framing/chip checks; all owned QA processes/ports stopped19:35:54. These are design-review results, NOT production evidence. The final reference is now consumed; Themes' extracted-kit contract and0.1.2 shipment still gate production edits. No live src/menu edits are owned by this lane and no future-menu runtime/build acceptance is claimed.
 
 ## Scope and ownership
 
@@ -46,9 +46,9 @@ These are confirmed release cutlines, not a promise that every screen is green b
 - **Auth:** reuse `auth.signIn` and genuine Cognito code/S256 PKCE return handling. Existing `runDeviceSignIn` already uses `/v1/auth/device` and `/v1/auth/device/token`; move its code/local QR/pending/cancel/expiry states into common parts. The headset stays in its world during phone/browser approval. Preserve the explicit leaves-VR browser fallback and real callback return. No headset password form, fake code approval or new auth service is needed.
 - **Domain ports:** replace rendering around existing Friends/My Music/DMCA controllers. Use a thin kit adapter where needed, not a second UI framework or new API/proof layer. Keep native browser handoffs explicit where the approved design requires them.
 
-## UI Fidelity — registered intent, final pin still required
+## UI Fidelity — final green Round 5, design revision 1
 
-Layouts'19:15 handoff specifies provisional **structural** tier. Do not substitute exact/freeform or claim design PASS before the final green reference is registered. Canonical source files discovered below are NOT yet a frozen reference. Complete the exact commit, author-supplied viewports, state anchors and drive/semantic target map in zffk.2 before any production port.
+The authoritative registration is Layouts' `.plans/2026-12-01-menu-design.md` at docs commitc93d58d, source pin810b438. Round5 is **design revision1**, not revision5. Approval maturity is provisional; the shared tier is **structural**. This is native Canvas registration, not an executable DOM harness configuration. Empty CSS selectors do not waive token checks; production must bind the real Canvas/scene values and completed native input.
 
 ```yaml
 ui_fidelity:
@@ -61,24 +61,37 @@ ui_fidelity:
       - design/menu-layouts/src/screens-music.js
       - design/menu-layouts/src/gameplay.js
       - design/menu-layouts/src/main.js
+      - design/menu-layouts/build.mjs
     approved: 2026-12-02
-    revision: 5
-    git_commit: PENDING_FINAL_GREEN_PIN_FROM_LAYOUTS
-  viewports: PENDING_AUTHOR_CANONICAL_VIEWPORTS
-  states: PENDING_PINNED_STATE_INVENTORY_AND_DRIVE_MAP
+    revision: 1
+    git_commit: 810b438a658032a76ecb5c4f4aae176bb31f3aec
+  viewports:
+    desktop: { width: 1600, height: 1000 }
+    vr_mirror: { width: 1280, height: 800 }
+  states:
+    - { state: setup-webcam-framing, tier: structural, mockup: { file: design/menu-layouts/src/screens.js, anchor: setupWebcam }, drive: 'Reference SHOTS framing; real camera permission and framing', selectors: {} }
+    - { state: home-free, tier: structural, mockup: { file: design/menu-layouts/src/screens.js, anchor: home }, drive: 'Reference SHOTS home-free; real signed-in free Home', selectors: {} }
+    - { state: playlist, tier: structural, mockup: { file: design/menu-layouts/src/screens.js, anchor: playlist }, drive: 'Select a playlist without pressing Play', selectors: {} }
+    - { state: options-fixed-level, tier: structural, mockup: { file: design/menu-layouts/src/screens.js, anchor: options }, drive: 'Premium playlist Options, select Fixed1', selectors: {} }
+    - { state: pause, tier: structural, mockup: { file: design/menu-layouts/src/gameplay.js, anchor: pause }, drive: 'Start a real workout and pause', selectors: {} }
+    - { state: signin-device-code, tier: structural, mockup: { file: design/menu-layouts/src/screens-account.js, anchor: signin }, drive: 'Open genuine device sign-in in XR', selectors: {} }
+    - { state: avatar-premade, tier: structural, mockup: { file: design/menu-layouts/src/screens-account.js, anchor: avatar }, drive: 'New-account Handle then Avatar', selectors: {} }
+    - { state: birthday-day-editor, tier: structural, mockup: { file: design/menu-layouts/src/screens-account.js, anchor: age }, drive: 'Open Birthday day selection', selectors: {} }
+    - { state: between-stats-a, tier: structural, mockup: { file: design/menu-layouts/src/gameplay.js, anchor: between }, drive: 'Finish a real song; workout option A', selectors: {} }
   real_app:
-    build: existing pinned integration composition, then approved root release entry
-  human_gate: before publication of each migrated release cut
+    build: NOT YET EVALUATED; actual post0.1.2 integration/root candidate and native Canvas bindings required
+  human_gate: none
 ```
 
-Coverage inventory to bind to that pin:
-- **Visual anchors:** Setup/Home, selected playlist/Options with Flow/Boxing, Settings/Account, flat and VR sign-in, Friends/privacy, each distinct My Music tab, complete DMCA reader, pause/Music/workout-between-songs/results.
-- **Rule-covered:** shared panel/button/text/layout/theme rules, both supported themes, accepted avatar placeholders and repeat rows. Structural bounds use the declared ±1px bands; asserted colors remain exact hex. Record font fallback explicitly. Bind actual kit/theme rules, not guessed tokens.
-- **Interaction-covered:** actual mouse/controller/ray selection; selected card never autoplays; explicit Play/mode; Back/return; same-world/XR lifetime; real auth/onboarding/consent; tier/privacy/rights/removal locks; paging and cancellation.
-- **Explicit gaps:** final pin/viewports/drive map; any state absent from the final Round5 inventory (especially complete notice-reader pages) must receive an explicit applicable reference/rule mapping before its port can pass. Later-version screen ports remain pending, not implicitly covered.
-- **Not applicable:** prototype Mock/test footer, fake payment/debug toggles and placeholder server actions. Accepted avatar placeholders remain applicable design, not a gap.
+Use the existing72-state **SHOTS** inventory/fixture labels in `design/menu-layouts/tools/shots.mjs` and sibling `e2e.mjs` interaction checkpoints. Do not create a second state registry or import mock data/`__ml` hooks into production. The nine anchors above mirror the author's registration; all other selected SHOTS states are rule-covered by their screen builder/shared kit.
 
-Per affected state, retain actual screenshot, reference side-by-side, token parity table, diff artifact/metric and residual-delta list. Use existing project runners, unchanged5% golden thresholds/masks where comparisons apply, and the declared structural disposition. Do not mask a new control, repin around a failure or treat a fresh candidate as an independent pass. Structural deviations/missing flows block the affected slice; below-tier drift is recorded for disposition. Human reviews the artifacts before publication. No new screenshot dashboard or proof framework.
+- **Visual anchors:** the nine registered states above. Generate fresh reference PNGs from source810b438 and actual production PNGs on the same host/viewport. The old144JPEGs/16diffs are7Qq illustrations, NOT current CCDN PNG goldens or production passes.
+- **Rule-covered:** remaining selected SHOTS states; common panel/button/text/layout/theme rules and accepted avatar placeholders. Aqua supplies the visual reference; Aero keeps the layout/flow rules and its own approved theme suppliers, not Aqua colors. Structural lengths/radii use the declared ±1px bands, asserted colors are exact hex and font fallback is recorded.
+- **Interaction-covered:** existing E2E checkpoints plus actual production mouse/controller/ray selection, real data/auth, mode/explicit Play, Back, same-world/XR lifetime, privacy/tier/rights locks, paging and cancellation. Preserve the three Home cards/no header, real registered native-target inset/nonoverlap, chip padding and intentional-selection-only Premium prompt. `part.target` is draw-state; test the actual registered hands target, not a copied rectangle.
+- **Explicit gaps:** production comparisons/native bindings are not run; no approved mobile viewport, physical both-eye headset/performance evidence or final avatar art. Accepted placeholder avatars are not a missing-art blocker. Any complete notice-reader page absent from SHOTS needs an explicit existing reference/rule mapping before its port can pass. Later-version ports remain pending.
+- **Not applicable:** between-stats B/C, prototype Mock/fake payment actions, Test-mode/footer and fake phone/camera scaffolding. Native input/hold guards remain applicable; never import the review's stock-target hiding loop as a new input controller.
+
+Per affected state, retain actual screenshot, reference side-by-side, token parity table, diff artifact/metric and residual-delta list. Keep existing production5% golden thresholds/masks where comparisons apply; the approved structural baseline makes nonstructural pixel differences advisory, not a structural PASS. Do not mask a new control, repin around failure or treat a fresh candidate as an independent pass. Structural deviations/missing flows block the affected slice; below-tier drift is recorded for disposition. The authoritative baseline explicitly has **human_gate:none**: align this plan to it rather than add a new per-cut design-review gate. Existing Release gates and publication authorization are unchanged. No new screenshot dashboard or proof framework.
 
 ## Validation and live acceptance
 
@@ -88,10 +101,12 @@ The live acceptance tracker remains owned by **session-4672642e-3b18-4eaa-b364-1
 
 ## Current0.1.2 public smoke — separate and bounded
 
-Coordinator19:07 requested readiness for approximately19:45 staging, not permission to start a browser. Athlete Leaddda2 has accepted the published dev-panel check. Release19:25 clarified phaseA: nine Git fixtures failed because Spark's shim overwrote their fixture transport; corrected fixtures now pass9/9. The frozen validator now stops at Aqua-theme ls-remote because GitHub HTTPS authentication is absent. Coordinator owns the credential-transport question; no gate waiver or secret copy. Staging ETA is adjusting: **no go yet**. Release will supply exact public target, embedded build and sequential Spark/browser handoff. Ordering is athlete dev-panel proof first, then this lane's genuine login/menu smoke.
+Release19:45 reports both approved candidate captures passed their functional journeys; fresh no-update phaseC plus Pico's full unit run still gate staging, estimated about20:05 rather than19:45. These capture journeys are not independent golden-comparison passes. **No go yet.** Release supplies verified Spark endpoint, exact staged URL/build and explicit sequential go after Athlete Leaddda2's dev-panel slot. Historical phaseA transport failures remain recorded in the0.1.2 plan, not relabeled product failures.
 
-Reuse Release's already-prepared `.tmp/real-menu-signin.mjs` on assigned Spark, documented in the project's `.tmp/owned-dev3-qa-20261202/real-menu-signin-prep.md`. Existing completed adult/handle/rights dev3 only; secure Pico-to-runtime credentials, no values in chat/logs, no AWS/new fixture. Four checks: real hosted PKCE/token exchange; exact callback return; actual rendered Account/paid state and expected build; real profile/API+game developer flags with no setup bypass and zero page/console errors. No token injection or intercepted navigation called login. Only those affected public checks; reuse unchanged proof. The preparation is syntax-checked but NOT actual acceptance. Exact root/immutable follow-ups wait for real promotion and explicit handoff.
+Reuse the SAME prepared real-menu runner, now copied from Spark to this repo's `.tmp/real-menu-signin.mjs`. Release explicitly directs a **Pico Node client → assigned Spark CDP**; no Pico Chromium, credentials/AWS stay on Pico and only go into the intended genuine Cognito website. No secret-bearing Spark environment/files or new fixture. Preparation added `PW_CDP_ENDPOINT`→`chromium.connectOverCDP`, retained optional remote `PW_WS_ENDPOINT`, and disabled local Chromium fallback. `node --check` PASS; Pico Playwright CDP API import PASS, no browser/credentials/AWS action. Evidence is written on Pico.
+
+All four original checks are unchanged: real hosted PKCE/token exchange; exact callback return; actual rendered Account/paid state and expected build; real profile/API+game developer flags with completed adult/handle/rights, no setup bypass and zero page/console errors. Preserve safe screenshot/no raw secret logging policy. No token injection or intercepted navigation called login. Preparation is NOT actual acceptance. Exact root/immutable follow-ups wait for real promotion and explicit handoff.
 
 ## Resume point
 
-Read-only worker00d4feec completed the root/mode/auth seam map and closed **zffk.1**; parent checked the actual mode and device-sign-in implementations. No product files, builds or browsers changed during planning. Coordinator confirmed the cutline at19:23: no new auth model, and no edits before final green pin, kit contract and0.1.2 shipment. Next: consume those handoffs when available, without altering0.1.2. First execute the authorized published0.1.2 smoke when Release supplies actual staging and browser go. Then begin the approved future-menu cut only after its prerequisites clear.
+Read-only worker00d4feec completed the root/mode/auth seam map and closed **zffk.1**; parent checked the actual mode and device-sign-in implementations. No product files, builds or browsers changed during planning. Coordinator confirmed the cutline at19:23: no new auth model, and no edits before final green pin, kit contract and0.1.2 shipment. The final design pin is consumed and registered; kit intakezffk.2 is active but its contract remains pending. Next: consume the pending kit contract without production edits; run the prepared Pico Node/CDP0.1.2 login smoke only when Release supplies actual staging and sequential browser go. Then begin the approved future-menu cut only after its prerequisites clear.
