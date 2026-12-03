@@ -1485,7 +1485,7 @@ async function round5FirstVertical(J) {
       } finally { await cdp.detach(); }
       must(`${J.j} actual browser uses recorded fake camera, never a physical fallback`, Object.values(cameraLaunch).every(Boolean), JSON.stringify(cameraLaunch));
     }
-    if (!vrMode) await page.addInitScript(() => {
+    await page.addInitScript(() => {
       window.__round5ClickEvents = [];
       addEventListener('click', (e) => {
         const x = window.__integration, canvas = x?.menu.app.graphicsDevice.canvas;
@@ -1506,6 +1506,29 @@ async function round5FirstVertical(J) {
     must(`${J.j} fresh actual guest, no pre-Home calibration or fabricated readiness`, initial.guest && initial.mode === 'menu' && !initial.camera.session && initial.session !== 'calibrating');
     buildInfo ??= await ev(() => window.__integration.build);
     world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
+    // Observe the failed XR handoff at the actual hands/runtime boundary; never drive input here.
+    if (vrMode) await ev(() => {
+      const events = [], x = window.__integration;
+      let last = '', lastAt = -Infinity, frames = 0;
+      const off = x.menu.hands.onState((s) => {
+        frames++;
+        window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r }));
+        const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
+        const p = [...x.round5.kit.items].find((p) => p.id === id);
+        const state = { ray: s.ray ? { ...s.ray } : null, hover: s.hover.map((t) => t?.name ?? null),
+          consumed: s.consumed?.name ?? null, arming: s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt } : null,
+          route: x.round5.route, moving: Boolean(x.menu.moving), visibility: document.visibilityState,
+          xrVisibility: x.menu.app.xr?.session?.visibilityState ?? null,
+          contextLost: x.menu.app.graphicsDevice.gl?.isContextLost?.() ?? null,
+          part: p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked, hovered: p.target?.hovered,
+            show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
+        const key = JSON.stringify(state), now = performance.now();
+        if (events.length < 500 && (key !== last || now - lastAt >= 100)) {
+          events.push({ ms: Math.round(now), frame: frames, ...state }); last = key; lastAt = now;
+        }
+      });
+      window.__round5RayObservation = { events, dispose: off };
+    });
     // Temporary read-only dispatch diagnosis: never replace callbacks or camera state.
     if (!vrMode) await ev(() => {
       const events = [], app = window.__integration.menu.app;
@@ -1709,8 +1732,9 @@ async function round5FirstVertical(J) {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
+    const rayEvents = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return o?.events ?? []; }).catch(() => []);
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : 'first-vertical', cameraLaunch, cameraEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
   }
 }
 
