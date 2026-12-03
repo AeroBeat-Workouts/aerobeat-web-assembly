@@ -2,6 +2,16 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## Achievement integration (source ready; not enabled or released)
+
+Accounts earn achievements free; Pro is required to equip earned themes, including Aero. Aqua stays the default. First Steps is earned after one completed workout; Aero after five. Winter Holidays is earned December 18–26 UTC, New Year's December 28–January 2 UTC. Missed themes return in the same window next year; there is no paid bypass. Awards survive downgrade. Existing Aero ownership can be retained only with reliable account evidence, not a saved browser preference; the service currently reports no such historical evidence.
+
+`src/integration/achievement-collection.js` reads `GET /v1/me/achievements` through the existing authenticated API request function. Create one loader per app instance. Call `refresh(actualAccountId)` at sign-in/account changes and after a successful real completion write; call `clear()` immediately at sign-out. Loading, failed reads and account switches clear effective earned IDs; late old responses are ignored. Pass `loader.eligibility()` to **every** theme picker builder, save and resolver, alongside the actual current athlete tier. `getSnapshot()` exposes the server collection and loading/error state; the loader never grants awards or replaces entitlement truth.
+
+The Integration owner still must wire those calls and real workout completion. The backend contract counts workout-end `playlist_play` activity with `completed:true`, `partial:false`, `context:"workout"` and a stable `completionId` (1–128 characters, generated at workout-run creation and reused on retries). Private/local playlists must use that same path. Song events, preview/Test/recorded playback, abandonment and legacy events without a stable completion ID do not count toward these awards. Exercising again in a genuine completed, scored Library workout does count as a new workout. Collection UI must never post completions. No achievement endpoint or real-browser acceptance is claimed by these source modules.
+
+Focused source checks: `node --test test/integration-achievement-collection.test.js test/integration-theme-picker.test.js test/integration-auth.test.js`. Actual affected-build and authenticated public journeys remain required before release.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
