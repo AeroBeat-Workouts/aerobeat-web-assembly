@@ -1373,7 +1373,8 @@ async function round5FirstVertical(J) {
         xr: Boolean(x.menu.xr.active), session: session?.state ?? null, purpose: session?.purpose ?? null,
         difficulty: x.round5.difficulty, obstaclesEnabled: g.desiredGameSetup?.obstaclesEnabled,
         camera: { session: Boolean(x.camera?.session), readyState: x.camera?.video?.readyState ?? null,
-          poses: x.camera?.session?.cv.getStatus().poseFrameCount ?? 0, busy: Boolean(x.camera?.busy) },
+          poses: x.camera?.session?.cv.getStatus().poseFrameCount ?? 0, busy: Boolean(x.camera?.busy),
+          status: x.camera?.status ?? null, controllerButtons: document.querySelectorAll('.aerobeat-camera-button').length },
         xrSessions: window.__xrRec ? { requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } : null,
         parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
           .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
