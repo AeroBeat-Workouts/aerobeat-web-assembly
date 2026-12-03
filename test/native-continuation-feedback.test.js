@@ -219,6 +219,40 @@ for (const adaptiveSibling of [false, true]) test(`actual content retirement${ad
   assert.deepEqual(Array.from(f.hud.at(-1).lines), ["3"]);
 });
 
+test("native HUD preserves cancelled-pause and restarted-three snapshots without running its own countdown", async () => {
+  // Exercise the existing HUD with the routed gameplay snapshot contract. This does not simulate
+  // or certify the SDK's pause clock: the SDK remains responsible for producing these snapshots.
+  const f = fixture(); f.frame(); await f.flush();
+  f.game.hostedVr = f.host; f.content.packageId = "next-hard";
+  f.game.libraryView = { selectedCollectionId: "next", selectedPackageId: "next-hard" };
+  f.game.configureGameplayFromContent(false, "play");
+  await f.game.startSession("play", { input: "xr" });
+  f.snapshot.countdown = { state: "two", value: 2, reason: "initial_start", timestampMs: 2000 };
+  f.game.syncXrHud(f.graph);
+  assert.deepEqual(Array.from(f.hud.at(-1).lines), ["2", "Song complete", "Score 456"]);
+  const bound = f.game.hostedContinuationFeedback;
+  f.snapshot.session.state = "paused_manual";
+  f.snapshot.countdown = { state: "cancelled", value: null, reason: "initial_start", timestampMs: 2100 };
+  const paused = structuredClone(f.snapshot.countdown);
+  f.game.syncXrHud(f.graph);
+  assert.ok(f.hud.at(-1).lines[0].startsWith("Paused"));
+  assert.deepEqual(f.snapshot.countdown, paused);
+  assert.equal(f.game.hostedContinuationFeedback, bound, "pause does not discard the result or bind a new session");
+  f.snapshot.session.state = "countdown";
+  for (const [state, value] of [["three", 3], ["two", 2], ["one", 1]]) {
+    f.snapshot.countdown = { state, value, reason: "manual_resume", timestampMs: 3000 + (3 - value) * 1100 };
+    const native = structuredClone(f.snapshot.countdown);
+    f.game.syncXrHud(f.graph);
+    assert.deepEqual(Array.from(f.hud.at(-1).lines), [String(value), "Song complete", "Score 456"]);
+    assert.deepEqual(f.snapshot.countdown, native, "HUD cannot consume time, resume at the old digit, or fast-forward the native countdown");
+  }
+  assert.equal(f.tasks.length, 0, "HUD schedules no independent clock or start-now command");
+  f.snapshot.session.state = "playing";
+  f.snapshot.countdown = { state: "complete", value: null, reason: "manual_resume", timestampMs: 6300 };
+  f.game.syncXrHud(f.graph);
+  assert.equal(f.game.hostedContinuationFeedback, null);
+});
+
 for (const scenario of ["abort", "different-song", "different-host", "test", "stop"]) test(`countdown feedback does not leak after ${scenario}`, async () => {
   const f = fixture(); f.frame(); await f.flush();
   f.game.hostedVr = f.host; f.game.sessionGeneration++;
