@@ -200,7 +200,7 @@ test("reward metadata filters only personal choices, never playlist-provided the
   assert.equal(resolveTheme({ ...base, athleteTier: "paid", playlistThemeId: null }).themeId, DEFAULT_THEME_ID);
 });
 
-test("omitted reward metadata preserves legacy behavior and baseline themes remain pickable", () => {
+test("omitted reward metadata preserves legacy behavior and unclassified themes remain pickable", () => {
   const storage = memoryStorage();
   assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier: "paid", themeId: rewardId }), true);
   assert.equal(resolveTheme({ context: "home", catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID, athleteTier: "paid", athleteThemeId: rewardId }).themeId, rewardId);
@@ -209,6 +209,23 @@ test("omitted reward metadata preserves legacy behavior and baseline themes rema
     assert.equal(saveAthleteThemeId(storage, { catalog: rewardCatalog, tier: "paid", themeId, ...rewardMetadata }), true);
     assert.equal(resolveTheme({ context: "home", catalog: rewardCatalog, defaultThemeId: DEFAULT_THEME_ID, athleteTier: "paid", athleteThemeId: themeId, ...rewardMetadata }).themeId, themeId);
   }
+});
+
+test("host can classify Aero as the five-workout reward while Aqua remains the default", () => {
+  // Server owns the five completed-workout grant. No local count or grandfathering bypass.
+  const policy = { rewardThemeIds: ["frutiger-aero"] };
+  const storage = memoryStorage();
+  const choice = { catalog, themeId: "frutiger-aero", ...policy };
+  const home = { context: /** @type {const} */ ("home"), catalog, defaultThemeId: DEFAULT_THEME_ID,
+    athleteThemeId: "frutiger-aero", ...policy };
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "paid", earnedThemeIds: [] }), false);
+  assert.equal(resolveTheme({ ...home, athleteTier: "paid", earnedThemeIds: [] }).themeId, "frutiger-aqua");
+  assert.equal(settingsPlaceSpec({ catalog, tier: "paid", currentId: DEFAULT_THEME_ID, ...policy, earnedThemeIds: [] }).items[1].sub, "Not earned");
+  // Pending a different approved entitlement rule, Aero uses the same paid/admin rule as rewards.
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "free", earnedThemeIds: ["frutiger-aero"] }), false);
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "paid", earnedThemeIds: ["frutiger-aero"] }), true);
+  assert.equal(resolveTheme({ ...home, athleteTier: "paid", earnedThemeIds: ["frutiger-aero"] }).themeId, "frutiger-aero");
+  assert.equal(saveAthleteThemeId(storage, { ...choice, tier: "paid", themeId: DEFAULT_THEME_ID, earnedThemeIds: [] }), true);
 });
 
 test("catalog previews: every previewUrl is a committed JPEG the build ships", () => {
