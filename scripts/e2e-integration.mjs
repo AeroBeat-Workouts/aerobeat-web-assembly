@@ -144,10 +144,11 @@ async function startServer() {
 // ---------- fake webcam: the recorded athlete, shifted lower-left so raised wrists meet on targets ----------
 // (design/theme-demo/aqua-360-camera-probe.mjs, review-e2e.mjs)
 const FIXTURE = path.join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
-const Y4M = path.join(repo, '.tmp/integration-e2e/cache/person-shifted.y4m');
+// Explicit existing recorded input for mouse/calibration journeys; default motion oracle unchanged.
+const Y4M = process.env.AEROBEAT_E2E_CAMERA_Y4M ?? path.join(repo, '.tmp/integration-e2e/cache/person-shifted.y4m');
 function fakeCamera() {
   if (existsSync(Y4M)) return Y4M;
-  if (!existsSync(FIXTURE)) return null;
+  if (process.env.AEROBEAT_E2E_CAMERA_Y4M || !existsSync(FIXTURE)) return null;
   mkdirSync(path.dirname(Y4M), { recursive: true });
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', FIXTURE, '-vf', 'scale=640:360,fps=15,crop=608:240:32:0,pad=640:360:0:120:black', '-pix_fmt', 'yuv420p', Y4M]);
   return Y4M;
@@ -1613,7 +1614,7 @@ async function round5FirstVertical(J) {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ mode: round5Mode, playMode: round5PlayMode, input: round5Input, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
   }
 }
 
