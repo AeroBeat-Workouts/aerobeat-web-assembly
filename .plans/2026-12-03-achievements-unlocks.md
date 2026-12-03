@@ -9,7 +9,7 @@ Beads: parent aerobeat-web-assembly-n6g0; client fwsz; QA3uo58. Beads close only
 
 Every account earns achievements free. Using earned cosmetic rewards requires current Pro. Keep awards after downgrade. Completing any workout qualifies; no new minimum duration/score requirement. Holiday windows use UTC worldwide.
 
-Next: Backend2 finishes/tests the accepted service contract; deploy owner6364 schedules it after the frozen API review. Integration467 picks up client318db017 and owns real workout completion and all picker wiring at the separate C4 cutline, NOT current0.1.3. Client guards plus instance-local collection loader are pushed and QA GO for source pickup. No live-tree edits/deploy/profile writes during467's C0b capture/frozen API window. Current product acceptance0/4; source tests are not acceptance.
+Coordinator18:27: achievements ship with the **new Home/Pro release, not0.1.3**. Stay queued until Integration467's0.1.3 lane clears; nothing more is needed from this Lead now. API6364 may deploy the additive API when convenient. Source client318db017 and backend4690541/vendor1a81875 are ready; paired real local HTTP passes. Integration467 retains actual run completion and all picker wiring for that later cutline. Do not edit the live/frozen candidate or start release QA before its owner handoff. Product acceptance remains0/4; source/local API checks are not actual game acceptance.
 
 ## Accepted API contract and source checkpoint
 
