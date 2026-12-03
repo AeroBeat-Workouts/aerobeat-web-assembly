@@ -17,7 +17,7 @@ void main(void) { vUv0=aUv0; gl_Position=matrix_viewProjection*matrix_model*vec4
 const FS = `varying vec2 vUv0;
 uniform sampler2D uTex;
 uniform float uAlpha;
-void main(void) { vec4 c=texture2D(uTex,vUv0); float a=c.a*uAlpha; gl_FragColor=vec4(c.rgb*a,a); }`;
+void main(void) { vec4 c=texture2D(uTex,vec2(vUv0.x,1.0-vUv0.y)); float a=c.a*uAlpha; gl_FragColor=vec4(c.rgb*a,a); }`;
 const BAR_FS = `uniform float uAlpha;
 void main(void) { gl_FragColor=vec4(vec3(0.12,0.16,0.22)*uAlpha,uAlpha); }`;
 

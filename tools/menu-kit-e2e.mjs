@@ -50,6 +50,59 @@ function visibleContent({ width, height, pixels, background, parts }) {
   });
 }
 
+// QA53/995dcba regression: visible labels were vertically reflected despite
+// presence14/14. Compare actual screenshot ink with the actual caller canvas,
+// not OCR/a typed expected font. Both hypotheses use the SAME source pixels.
+function labelOrientation({ width, height, pixels, labels }) {
+  return labels.map(label => {
+    const ink = [1,3,5].map(i => parseInt(label.ink.slice(i,i+2),16));
+    const isInk = (data, i) => data[i+3] > 200 && ink.every((c,k) => Math.abs(c-data[i+k]) <= 64);
+    const [tl,tr,bl,br] = label.quad;
+    const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const w = Math.max(1,Math.round((distance(tl,tr)+distance(bl,br))/2));
+    const h = Math.max(1,Math.round((distance(tl,bl)+distance(tr,br))/2));
+    const upright = new Uint8Array(w*h), observed = new Uint8Array(w*h), reflected = new Uint8Array(w*h);
+    const source = label.source;
+    let left=w, right=-1, top=h, bottom=-1, sourceInk=0, observedInk=0;
+    for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+      const u=(x+0.5)/w, v=(y+0.5)/h, at=y*w+x;
+      const sx=Math.min(source.width-1,Math.floor(u*source.width)), sy=Math.min(source.height-1,Math.floor(v*source.height));
+      if (isInk(source.pixels,(sy*source.width+sx)*4)) {
+        upright[at]=1; sourceInk++; left=Math.min(left,x); right=Math.max(right,x); top=Math.min(top,y); bottom=Math.max(bottom,y);
+      }
+      const px=Math.round((1-v)*((1-u)*tl[0]+u*tr[0])+v*((1-u)*bl[0]+u*br[0]));
+      const py=Math.round((1-v)*((1-u)*tl[1]+u*tr[1])+v*((1-u)*bl[1]+u*br[1]));
+      if (px>=0 && py>=0 && px<width && py<height && isInk(pixels,(py*width+px)*4)) observed[at]=1;
+    }
+    // Restrict to glyph area plus its reflected location: no glass rim/world ink.
+    const y0=Math.max(0,Math.min(top,h-1-bottom)-4), y1=Math.min(h-1,Math.max(bottom,h-1-top)+4);
+    const x0=Math.max(0,left-4), x1=Math.min(w-1,right+4);
+    for (let y=0;y<h;y++) for (let x=0;x<w;x++) reflected[y*w+x]=upright[(h-1-y)*w+x];
+    const near = (mask,x,y) => {
+      // One projected-pixel neighborhood tolerates AA/filtering without matching
+      // a globally reflected glyph. No exact color/pixel-golden assertion here.
+      for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) if (x+dx>=0 && y+dy>=0 && x+dx<w && y+dy<h && mask[(y+dy)*w+x+dx]) return true;
+      return false;
+    };
+    const score = expected => {
+      let a=0,b=0,hitA=0,hitB=0;
+      for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) {
+        const i=y*w+x;
+        if (expected[i]) { a++; if (near(observed,x,y)) hitA++; }
+        if (observed[i]) { b++; if (near(expected,x,y)) hitB++; }
+      }
+      const recall=a?hitA/a:0, precision=b?hitB/b:0;
+      observedInk=b;
+      return { f1: recall+precision ? 2*recall*precision/(recall+precision) : 0, precision, recall };
+    };
+    const up=score(upright), flip=score(reflected), margin=up.f1-flip.f1;
+    const pass=sourceInk>=20 && observedInk>=20 && up.f1>=0.60 && margin>=0.08;
+    return { name: label.name, pass, grid: { width:w,height:h }, sourceInk, observedInk,
+      upright:up, reflected:flip, margin, tolerance: { colorChannel:64, neighborhoodPixels:1, minUprightF1:0.60, minMargin:0.08 },
+      signal: pass ? 'upright source-canvas ink confirmed' : flip.f1>up.f1 ? 'vertically reflected source-canvas ink matches better' : 'upright orientation not demonstrated' };
+  });
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const option = (key, fallback) => { const i = argv.indexOf(key); if (i < 0) return fallback; if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw Error(`${key} requires a value`); return argv[i + 1]; };
@@ -74,6 +127,7 @@ if (argv.includes('--offline-visibility')) {
     results.push({ mode, geometry: 'Legacy report lacks projected quads: canonical unchanged1600x1000 descriptor projection. Offline detection regression only, not new acceptance; no parts-hidden PNG existed.', rows });
   }
   console.log(JSON.stringify(results, null, 2));
+  console.log('Orientation NOT CHECKED offline: legacy captures lack saved actual caller canvases; no expected font raster is invented. Next live capture writes five source-canvas PNGs.');
   const good = results[0].rows.every(r => r.pass), bad = results[1].rows.every(r => !r.pass);
   console.log(`${good && bad ? 'REGRESSION DETECTED' : 'REGRESSION CHECK FAILED'}: saved Aqua ${results[0].rows.filter(r=>r.pass).length}/7 visible; saved bad neutral ${results[1].rows.filter(r=>r.pass).length}/7 visible. No browser launched.`);
   process.exit(good && bad ? 0 : 1);
@@ -282,10 +336,28 @@ async function capture(run) {
   const regions = facts.parts.map(part => part.contentRegion);
   const input = await p.evaluateHandle(({ decoded, parts }) => ({ ...decoded, parts }), { decoded, parts: regions });
   const visibility = regions.every(Boolean) ? await p.evaluate(visibleContent, input) : [];
-  await input.dispose(); await decoded.dispose();
+  // Keep source ImageData and captured PNG pixels inside page handles. The report
+  // carries scores only; five small caller-canvas PNGs make failures inspectable.
+  const orientationInput = await p.evaluateHandle(({ decoded, regions }) => ({
+    ...decoded,
+    labels: regions.filter(r => r?.label).map(region => {
+      const it = window.__kitQA.parts.find(part => part.key === region.name), c = it.canvas;
+      return { ...region, source: { width:c.width, height:c.height, pixels:c.getContext('2d').getImageData(0,0,c.width,c.height).data } };
+    }),
+  }), { decoded, regions });
+  const orientation = await p.evaluate(labelOrientation, orientationInput);
+  await orientationInput.dispose(); await input.dispose(); await decoded.dispose();
+  const sourcePNGs = await p.evaluate(() => window.__kitQA.parts.filter(it => it.label || it.icon).map(it => ({ name:it.key, png:it.canvas.toDataURL('image/png').split(',')[1] })));
+  const sourceArtifacts = [];
+  for (const source of sourcePNGs) {
+    const path = join(out, `${mode}-source-${source.name}.png`);
+    await writeFile(path, Buffer.from(source.png,'base64')); sourceArtifacts.push({ name:source.name, path });
+  }
+  check(orientation.length === 5 && orientation.every(row => row.pass), `${mode}: five labels upright versus actual caller canvas`, orientation);
   check(regions.every(Boolean) && visibility.length === 7 && visibility.every(row => row.pass), `${mode}: seven content-bearing parts visibly rendered in PNG`, visibility.length ? visibility : { missingProjectedRegions: facts.parts.filter(p => !p.contentRegion).map(p => p.name) });
   const entry = { state: `${mode}-kit-primitives`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, background_screenshot: backgroundPath,
     facts, blank_guard: guard, visible_content: visibility, visible_content_pass: visibility.length === 7 && visibility.every(row => row.pass),
+    label_orientation: orientation, label_orientation_pass: orientation.length === 5 && orientation.every(row => row.pass), source_canvas_artifacts: sourceArtifacts,
     errors: run.errors, warnings: run.warnings, renderer_warnings: run.warnings.filter(w => w.renderer), route_errors: run.routeErrors, routes_used: [...run.used.keys()] };
   report.states.push(entry); return entry;
 }
@@ -401,7 +473,7 @@ try {
   const refRun = await boot('reference'); ref = await capture(refRun);
   check(refRun.errors.length === 0 && refRun.routeErrors.length === 0, 'reference: no console/module errors', refRun.errors);
   check(refRun.used.has(refPath), 'reference: approved renderer route actually used');
-  ref.verdict = refRun.errors.length ? 'INVALID' : ref.visible_content_pass ? 'PASS' : 'FAIL';
+  ref.verdict = refRun.errors.length ? 'INVALID' : ref.visible_content_pass && ref.label_orientation_pass ? 'PASS' : 'FAIL';
   await refRun.context.close();
   }
   if (['all', 'aqua'].includes(selection)) {
@@ -418,7 +490,7 @@ try {
   try { await behavior(realRun); }
   catch (error) { check(false, 'aqua: native behavior journey completed', error.message); real.behavior_error = error.stack; }
   check(realRun.errors.length === 0 && realRun.routeErrors.length === 0, 'aqua: no console/module errors', realRun.errors);
-  real.verdict = realRun.errors.length ? 'INVALID' : real.visible_content_pass && real.tokens.every(t => t.pass) ? 'PASS' : 'FAIL';
+  real.verdict = realRun.errors.length ? 'INVALID' : real.visible_content_pass && real.label_orientation_pass && real.tokens.every(t => t.pass) ? 'PASS' : 'FAIL';
   await realRun.context.close();
   }
   if (['all', 'neutral'].includes(selection)) {
@@ -426,7 +498,7 @@ try {
   try { await behavior(neutralRun); }
   catch (error) { check(false, 'neutral: native behavior journey completed', error.message); neutral.behavior_error = error.stack; }
   check(neutralRun.errors.length === 0 && neutralRun.routeErrors.length === 0, 'neutral: no console/module errors', neutralRun.errors);
-  neutral.verdict = neutralRun.errors.length ? 'INVALID' : neutral.visible_content_pass ? 'PASS' : 'FAIL';
+  neutral.verdict = neutralRun.errors.length ? 'INVALID' : neutral.visible_content_pass && neutral.label_orientation_pass ? 'PASS' : 'FAIL';
   // Source-module boundary only, not the canonical installed journey.
   await neutralRun.context.close();
   }
