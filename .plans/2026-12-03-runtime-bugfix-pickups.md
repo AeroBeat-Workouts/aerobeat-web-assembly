@@ -12,6 +12,14 @@ Status: approved source pickups and0p6d affected local-built QA are complete (De
 
 Live acceptance is owned by session-4672642e-3b18-4eaa-b364-1df9269fb221: required native row keys `runtime-transition-kpb9`, `runtime-acquisition-error-4xeh` and `runtime-vr-boxing-height-0p6d`. All remain pending matching installed-main-game evidence. The height row now holds actual final combined local-built proof; it is not promoted to public-main acceptance. The broader tracker stays bound to its unchanged public3f2cd84 build; adding these approved rows is not a new passing result or a public-build reconfiguration.
 
+## Deferred Friends pickup after 0.1.2 clears
+
+Coordinator43415 added this queue item on Dec3 at07:38 ET. Integration Bead `aerobeat-web-assembly-1q23` is deferred; do not consume it while the release hold remains.
+
+- Client: `friends-ui` birthday-day commit `7cd7399`, building on privacy commit `5723980`. Merge the dependency chain with the other0.1.3 pickups only after0.1.2 is confirmed clear. Preserve existing domain behavior; this is not the future-menu visual port.
+- Server counterpart: bsgen `a997b81`. The owner reports **32/32 local checks against the real handler**. That is not a public client/server pass.
+- On pickup, inspect the exact chain, run affected local tests/build and record the final tuple. The Friends Lead owns the subsequent actual public proof. No deployment, frozen0.1.2 change or installed-acceptance promotion is authorized by this queue entry.
+
 ## Existing evidence and limits
 
 - kpb9: same-source a49512a before/after, real guest Aqua/Flow Quest2 IWER CPUx4: native XR maximum3200.8→1695.3ms; end→ready23.823→20.433s. The3.19s main-thread materialization task disappears. Focused27/27, all Node243/243, candidate build and same-source visual comparisons0.01%/0.86% passed. Existing older-chart9.91%/9.78% failures remain failures. Full250ms criterion still FAILS; VRc19 retains its residual adaptive worker and overall bug ownership. No physical Quest2 claim.
