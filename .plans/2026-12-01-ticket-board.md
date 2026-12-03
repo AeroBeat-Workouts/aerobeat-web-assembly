@@ -2,6 +2,12 @@
 
 Bead: `aerobeat-web-assembly-iyy8`. Owner: AeroBeat ticket board Task Lead (session-1514811d), reporting to the AeroBeat Coordinator (session-43415b9f). Release process context: `.plans/2026-12-01-release-process.md` items 8–12.
 
+## Current release update — 2026-12-03
+
+Coordinator requested the missing 0.1.2 entry for frozen full78466004896aa5b2e85f691d6e5749bd26d7a7a6, stable December 3. Only confirmed IDs are listed: m5ix.22 (theme colours, explicitly included in release plan), rsqu (Release Lead directly confirmed shared-hash fix 6a9e007 integrated into 784 with rebuilt 52/52 proof), and sndk (completed release-owner task). This is deliberately not an exhaustive feature manifest: published notes name features, not Bead IDs. Do not infer shipment from closed status or the mixed SNDK dependency list.
+
+Authority: Release Lead's `.plans/2026-12-02-release-0.1.2.md` and December 3 addressed confirmation. Root E2E passed 163 functional checks and 8 goldens; genuine sign-in passed 8/8. Native load 11954ms FAILED its original oracle and was explicitly human-accepted at 07:58; do not relabel that native result as PASS. Published developer VR remains unverified (ywh6), not shipped acceptance. i4g3/rclb/j7ex/u62c are not bundled feature proof and remain excluded.
+
 ## RESUME — 2026-12-02 11:59 ET
 
 - **State:** board setup goal complete; ongoing hourly maintenance remains. Board: https://github.com/orgs/AeroBeat-Workouts/projects/1 (org-private). Last sync 11:10 processed 260 Beads; API count was still indexing (258 at 11:18). All 41 released 0.1.0 Beads verified Done with Release=0.1.0. Release tag is `v0.1.0`. Coordinator has the milestone report. Bead `aerobeat-web-assembly-iyy8` remains in_progress for upkeep.

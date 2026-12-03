@@ -48,10 +48,16 @@
     "0.1.1": [
       "aerobeat-web-assembly-m5ix.24",
       "aerobeat-web-assembly-m5ix.25"
+    ],
+    "0.1.2": [
+      "aerobeat-web-assembly-m5ix.22",
+      "aerobeat-web-assembly-rsqu",
+      "aerobeat-web-assembly-sndk"
     ]
   },
   "stable": {
     "0.1.0": "2026-12-02",
-    "0.1.1": "2026-12-02"
+    "0.1.1": "2026-12-02",
+    "0.1.2": "2026-12-03"
   }
 }
