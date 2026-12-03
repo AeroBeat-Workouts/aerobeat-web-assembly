@@ -14,6 +14,7 @@
 //   HAZARD_GLOW_DECAY_MS = 600.
 
 import { canonicalWorldUnitsPerMs } from "./gameplay-visual-runtime.js";
+import { boxingTargetHeightWorldY } from "@aerobeat/web-gameplay";
 // 0.0.59 B15: the shared row-reach mapping — the SAME contract function the
 // renderer uses for boxing_collider presentation rows (presentationRowY →
 // boxingColliderRowY) and the gameplay judge plane (boxingColliderTargetCenter).
@@ -164,11 +165,11 @@ function guardSpawnPositionsForEvent(event) {
 }
 
 /** Keep Play and Test aftermath at the live Boxer target height, without changing Flow spawns. */
-function atBoxingHeight(position, mapping, tuning) {
+function atBoxingHeight(position, mapping, tuning, event, side="left") {
   if (tuning === null || mapping.family === "flow") return position;
   const family = mapping.family === "guard" ? "guard" : mapping.mode;
-  const offset = tuning.offsets[family];
-  return typeof offset === "number" ? { ...position, y: tuning.shoulderWorldY + offset } : position;
+  const placement=event.authoredBeat?.spatialTarget?.targetCell??event.authoredBeat?.guardTarget?.[`${side}Cell`];
+  return typeof tuning.offsets[family] === "number" ? { ...position, y: boxingTargetHeightWorldY(placement,family,tuning) } : position;
 }
 
 /** Convert a canonical 4×3 grid cell to its world position at Z=0. */
@@ -307,7 +308,7 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
         family: mapping.family,
         hand: mapping.hand,
         mode: mapping.mode,
-        spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning),
+        spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event),
         seed: aftermathSeedForTargetId(eventId),
         ...(mapping.shape ? { shape: mapping.shape } : {}),
         ...(direction !== null ? { direction } : {}),
@@ -361,10 +362,10 @@ export function projectAftermathEntries(events, gameplay, nowMs, targets, render
           // (left + right) at the authored cell positions — instead of one
           // central bonk. The renderer tints each per hand and desaturates.
           const positions = guardSpawnPositionsForEvent(event);
-          candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning) } });
-          candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning) } });
+          candidates.push({ commitMs, targetId, entry: { ...baseEntry, hand: "left", spawn: atBoxingHeight(positions.left, mapping, boxingHeightTuning, event, "left") } });
+          candidates.push({ commitMs, targetId: `${targetId}#r`, entry: { ...baseEntry, hand: "right", spawn: atBoxingHeight(positions.right, mapping, boxingHeightTuning, event, "right") } });
         } else {
-          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning) } });
+          candidates.push({ commitMs, targetId, entry: { ...baseEntry, spawn: atBoxingHeight(spawnForEvent(event, rowReach), mapping, boxingHeightTuning, event) } });
         }
       }
     }

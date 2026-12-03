@@ -14,7 +14,7 @@ import {
   prototypeJudgementDefaults,
   rulesetIds
 } from "@aerobeat/web-contracts";
-import { canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
+import { boxingTargetHeightWorldY, canonicalPrototypeProfileJson } from "@aerobeat/web-gameplay";
 import { sha256Hex } from "@aerobeat/web-hash";
 import { createTestPresentationConfig, defaultGameplayCameraPose, defaultTestPresentationConfig, gameplayCameraPoseBounds, gameplayWorldGrid, maximumTestPresentationConfigBytes, normalizeGameplayCameraPose, normalizeTestPresentationConfig, parseTestPresentationConfig, serializeTestPresentationConfig, testPresentationConfigArtifactFilename, testPresentationConfigArtifactMimeType } from "@aerobeat/web-renderer";
 import { aeroUiIntentEventName, defineAeroUiElements, snapVisualTestVolume } from "@aerobeat/web-ui";
@@ -59,7 +59,7 @@ import { createPrivatePerformanceRecorder } from "./private-performance-recorder
 import { createAeroGameServiceGraph, lockedProductionCvProfile } from "./service-graph.js";
 import { createSessionTargetIndex, guidanceBeatTimestamps, projectSessionTargets } from "./session-render-projection.js";
 import { scoringClockMinimumDurationSeconds } from "./scoring-clock-minimum.js";
-import { canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, gameplayKneeColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
+import { INTERNAL_BOXING_COMPARISON, boxingComparisonPresentation, syncBoxingComparisonRendererSpeed, canonicalWorldUnitsPerMs, gameplayBoxingColliderSettings, gameplayFlowColliderSettings, gameplayKneeColliderSettings, rendererGameplayVisualConfig, rendererVisualScales, rendererVisualScalesId, sanitizedNoseCameraDeflection, selectedNormalSpawnDistanceWorldUnits } from "./gameplay-visual-runtime.js";
 import { effectivePortraitTrackExtensionWorldUnits } from "./portrait-track-coverage.js";
 import { isRecord, projectAftermathEntries, projectHazardContactEvents } from "./gameplay-frame-effects.js";
 import { gameplayEquipmentRecords } from "./gameplay-equipment-records.js";
@@ -3199,11 +3199,24 @@ export class AeroGame extends HTMLElement {
    * VR Boxing. Only the renderer's visual offset changes; target timing and judging are untouched.
    * @param {ReturnType<typeof createAeroGameServiceGraph>} graph
    */
+  [INTERNAL_BOXING_COMPARISON](profile) {
+    if(profile!==null&&profile!=="infinite-expert")throw new TypeError("Unknown Boxing comparison profile");
+    this.boxingComparisonProfile=profile;
+    this.renderEventSource=null;
+  }
+
+  boxingComparisonPresentation(graph=this.graph) {
+    return boxingComparisonPresentation(this.boxingComparisonProfile,Boolean(this.xrPresentation),Boolean(this.recordedTestPlayback),graph?.content.getSnapshot().selectedVariant);
+  }
+
   syncXrBoxingPresentationConfig(graph) {
     if (typeof graph?.renderer?.setTestPresentationConfig !== "function") return;
     const vrBoxing = Boolean(this.xrPresentation) && !this.recordedTestPlayback && rendererPresentationForVariant(graph.content.getSnapshot().selectedVariant) === "boxing_collider";
+    const comparison=this.boxingComparisonPresentation(graph),setup=this.activeSessionSetup??this.desiredGameSetup;
+    syncBoxingComparisonRendererSpeed(graph.renderer,comparison);
+    const distance=comparison?(setup.spawnDistanceOverride.enabled?setup.spawnDistanceOverride.normalSpawnDistanceWorldUnits:comparison.normalSpawnDistanceWorldUnits):this.testPresentationConfig.normalSpawnDistanceWorldUnits;
     const authored = this.testPresentationConfig;
-    if (vrBoxing && this.xrBoxingPresentationSource !== authored) { const c = authored; this.xrBoxingPresentationSource = c; this.xrBoxingPresentationConfig = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, c.normalSpawnDistanceWorldUnits, c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits); }
+    if (vrBoxing && (this.xrBoxingPresentationSource !== authored||this.xrBoxingPresentationDistance!==distance||this.xrBoxingComparison!==comparison)) { const c = authored; this.xrBoxingPresentationSource = c; this.xrBoxingPresentationDistance=distance; this.xrBoxingComparison=comparison; this.xrBoxingPresentationConfig = createTestPresentationConfig(c.bounceLeadBeats, 0, c.bounceApexFraction, c.bounceRiseEasing, c.bounceFallEasing, distance, comparison?"off":c.skyMode, c.skyPreludeHeightWorldUnits, c.skyPreludeDurationMs, c.skyPreludeEasing, c.boxingLaneSeparationWorldUnits); }
     const wanted = vrBoxing ? this.xrBoxingPresentationConfig : authored;
     // Compare with the renderer's own config: other paths (connect, the authoring panel) also set it.
     if (graph.renderer.testPresentationConfig !== wanted) graph.renderer.setTestPresentationConfig(wanted);
@@ -3213,7 +3226,7 @@ export class AeroGame extends HTMLElement {
   boxingHeightTuning(graph=this.graph) {
     // VR (Play and Test in VR): the headset calibration puts judge Y = 1 at the athlete's shoulders; Boxing
     // targets sit at the upper chest below it (m5ix.26). Judge and renderer both read this value.
-    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets};
+    if(this.xrPresentation&&!this.recordedTestPlayback)return {shoulderWorldY:xrBoxingTargetWorldY(this.xrPresentation.calibration),offsets:this.desiredGameSetup.boxingHeightOffsets,...(this.boxingComparisonPresentation(graph)?{tierSpacingWorldUnits:.40}:{})};
     const captured=this.recordedTestPlayback ? this.recordedTestFrame?.input?.calibratedShoulderWorldY ?? this.recordedTestFrame?.calibrationModel?.calibratedShoulderWorldY : graph?.input.getSnapshot().calibratedShoulderWorldY;
     return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
   }
@@ -3267,20 +3280,22 @@ export class AeroGame extends HTMLElement {
     const selected = content.selectedVariant; const nowMs = Number(session.timelinePositionMs ?? 0),runSetup=this.activeSessionSetup??this.desiredGameSetup;const setup={...runSetup,boxingHeightOffsets:this.desiredGameSetup.boxingHeightOffsets,obstaclesEnabled:this.desiredGameSetup.obstaclesEnabled,guidanceBandMode:this.desiredGameSetup.guidanceBandMode,showGameplayGrid:this.desiredGameSetup.showGameplayGrid,noteScalePercent:this.desiredGameSetup.noteScalePercent,obstacleScalePercent:this.desiredGameSetup.obstacleScalePercent,bombScalePercent:selected?.rulesetId===gameplayRulesetIds.flow?runSetup.bombScalePercent:this.desiredGameSetup.bombScalePercent,markerScalePercent:this.desiredGameSetup.markerScalePercent,noseMarkerVisible:this.desiredGameSetup.noseMarkerVisible,noseMarkerScale:this.desiredGameSetup.noseMarkerScale,trackExtensionWorldUnits:this.desiredGameSetup.trackExtensionWorldUnits};
     if (this.recordedTestPlayback) Object.assign(setup, this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup);
     const presentation = rendererPresentationForVariant(selected),heightTuning=this.boxingHeightTuning(this.graph),timingWindowMs=selected?.rulesetId===gameplayRulesetIds.flow||presentation==="boxing_collider"?setup.timingWindowMs:prototypeJudgementDefaults.timingWindowAfterMs;
-    const spawnDistanceWorldUnits=selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup);
+    const comparison=this.boxingComparisonPresentation(this.graph),worldUnitsPerMs=comparison?.worldUnitsPerMs??canonicalWorldUnitsPerMs;
+    this.syncXrBoxingPresentationConfig(this.graph);
+    const spawnDistanceWorldUnits=selectedNormalSpawnDistanceWorldUnits(/** @type {Record<PropertyKey,unknown>} */(contentService),content,setup,comparison);
     const renderProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_RENDER_PROJECTION];
     const projected=typeof renderProjection==="function"?renderProjection.call(contentService):null;
     const events = Array.isArray(projected)?projected:Array.isArray(content.resolvedEvents) ? content.resolvedEvents : [];
-    if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
-      this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;
+    if (events !== this.renderEventSource || this.renderPresentationConfig !== this.testPresentationConfig || !Object.is(this.renderWorldUnitsPerMs,worldUnitsPerMs) || !Object.is(this.renderSpawnDistanceWorldUnits,spawnDistanceWorldUnits)) {
+      this.renderEventSource = events; this.renderPresentationConfig = this.testPresentationConfig; this.renderSpawnDistanceWorldUnits=spawnDistanceWorldUnits;this.renderWorldUnitsPerMs=worldUnitsPerMs;
       const timingProjection=/** @type {Record<PropertyKey,unknown>} */(contentService)[INTERNAL_CONTENT_TIMING_MAPPER];
       const mapBeatToTimelineMs=typeof timingProjection==="function"?timingProjection.call(contentService,content.generation):null;
-      this.renderEventIndex = createSessionTargetIndex(events, { mapBeatToTimelineMs:typeof mapBeatToTimelineMs==="function"?mapBeatToTimelineMs:undefined, songDurationMs:typeof content.song?.durationSec==="number"?content.song.durationSec*1000:undefined, bounceLeadBeats:this.testPresentationConfig.bounceLeadBeats, normalSpawnLeadMs:spawnDistanceWorldUnits===null?null:spawnDistanceWorldUnits/canonicalWorldUnitsPerMs, skyMode:this.testPresentationConfig.skyMode, skyPreludeDurationMs:this.testPresentationConfig.skyPreludeDurationMs });
+      this.renderEventIndex = createSessionTargetIndex(events, { mapBeatToTimelineMs:typeof mapBeatToTimelineMs==="function"?mapBeatToTimelineMs:undefined, songDurationMs:typeof content.song?.durationSec==="number"?content.song.durationSec*1000:undefined, bounceLeadBeats:this.testPresentationConfig.bounceLeadBeats, normalSpawnLeadMs:spawnDistanceWorldUnits===null?null:spawnDistanceWorldUnits/worldUnitsPerMs, skyMode:comparison?"off":this.testPresentationConfig.skyMode, skyPreludeDurationMs:this.testPresentationConfig.skyPreludeDurationMs });
       if (this.renderEventIndex.timingMapperUnavailableCount > 0) this.setTestPresentationStatus("Trajectory timing unavailable; straight approach retained.", true);
       else if (this.renderEventIndex.timingMismatchCount > 0) this.setTestPresentationStatus("Trajectory timing mismatch; straight approach retained.", true);
       else if (this.renderEventIndex.leadLimited) this.setTestPresentationStatus("Lead limited to 10 s for this tempo.");
     }
-    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:heightTuning.shoulderWorldY+heightTuning.offsets[family]}:target;});
+    const targets = projectSessionTargets(events, gameplay, nowMs, this.renderEventIndex, timingWindowMs, this.testAutomaticFeedbackEnabled, (presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume).colliderDepthBackward).filter((target)=>setup.obstaclesEnabled||target.kind!=="obstacle").map((target)=>{if(presentation!=="boxing_collider")return target;const family=target.kind==="knee"?"knee":target.kind==="guard"?"guard":target.kind==="punch"?target.family:null;return family&&Object.hasOwn(heightTuning.offsets,family)?{...target,heightWorldY:boxingTargetHeightWorldY(target.cell??target.cells?.[0],family,heightTuning)}:target;});
     // p5pr: hit-success aftermath FIFO (assembly-owned) — only resolved HIT
     // outcomes produce entries; misses/obstacles/bombs never appear.
     // 0.0.55 W2: pass the deterministic render event index so Test-mode committed
@@ -4949,6 +4964,8 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.boxingComparisonProfile=null;
+    syncBoxingComparisonRendererSpeed(this.graph?.renderer,null);
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();
