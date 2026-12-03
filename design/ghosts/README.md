@@ -5,7 +5,7 @@ Design proposal only. The static board is not a running ghost or a production sh
 ## Recommendation
 Use one featureless full-body mannequin with a soft cyan rim and a few broad horizontal light bands. No face, hair, clothing, gender markers or likeness. The hands hold ghost-styled copies of the current Flow sabers or Boxing gloves. Keep equipment readable but less prominent than live equipment and targets. No particles, duplicate motion echoes or screen-space glow pass in the first version.
 
-Start with one personal-best ghost, available Free. Pro adds friend and leaderboard ghost sources, not a different body or visual advantage. Show only one ghost at a time. A leaderboard ghost is a playback source; this proposal does not approve or build a new leaderboard.
+Start with one personal-best ghost, available Free. Pro adds friend and leaderboard ghost sources, not a different body or visual advantage. Recommend one displayed ghost for the first implementation; the inherited assignment also places future multi-ghost playback in Pro, but its count must follow measured Quest 2 cost and design approval. A leaderboard ghost is a playback source; this proposal does not approve or build a new leaderboard.
 
 Place the ghost beside the playfield, facing incoming notes in the same direction as the athlete. Apply one rigid presentation offset to its entire recorded movement, including equipment, so a friend never stands in the athlete's lane. Do not mirror left and right. Keep it in the existing world and XR session. Offer an off choice in the future approved selection flow. The board's placement is schematic, not a measured VR clearance claim.
 
@@ -24,6 +24,14 @@ Inventory checked against assembly origin/main `ced28ea8` on 2026-12-03. No pers
 Both sources already contain what is needed for hands and a head anchor. No new recording format is recommended. Preserve each source's coordinate conversion/calibration before applying the ghost's presentation offset; webcam judge-world positions and XR local-floor metres are not interchangeable.
 
 ## Body and shader proposal
+Candidate A (recommended): cyan luminous rim + broad bands. Gives the mannequin a clear identity with one simple material and no post-processing.
+
+Candidate B: frosted-glass fill. Softer and more solid, but transparency may hide targets or add sorting/overdraw cost; less suitable as the default.
+
+Candidate C: sparse dotted/dithered outline. Clears more background, but can shimmer in a headset and lose body readability at distance. Keep as a comparison, not extra customization scope.
+
+All three use the same neutral mannequin. Static drawings cannot establish real shader cost or comfort.
+
 Head and hands follow recorded anchors. Fit a neutral torso below the head; estimate shoulders and elbows using recorded calibration/arm proportions. Legs are a restrained cosmetic stance, not a reconstructed gait. Do not invent footsteps or knee technique from three tracked points. Available webcam body landmarks could improve a later body pass but are not required for the first head-and-hands design.
 
 Use a single simple low-poly body and one material. A view-angle rim plus low-opacity fill and static broad bands should establish identity without external textures or post-processing. A subtle slow band drift is optional, never a flashing effect. Prefer opaque/dithered treatment if transparent sorting/overdraw compromises Quest 2; exact material values await actual renderer tests. The SVG only illustrates the intended appearance.

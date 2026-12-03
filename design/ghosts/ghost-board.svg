@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1200" viewBox="0 0 1440 1200" role="img" aria-labelledby="title description">
+  <title id="title">AeroBeat Ghosts — luminous mannequin candidate</title>
+  <desc id="description">Original design proposal, not implemented. Two full, featureless humanoids with no face, hair, clothing or sex markers. Flow holds two sabers; Boxing holds gloves. Cyan luminous edges and sparse horizontal bands suggest a ghost. XR head pose is tracked. Webcam head pose is estimated from recorded landmarks, not measured XR orientation or a true head quaternion. Hands follow recorded movement anchors; torso and legs are inferred cosmetic geometry. A placement diagram puts the ghost beside the athlete, outside the incoming center lane. Free includes personal best; Pro includes friend and leaderboard ghosts. The no-human THEMES exception is gameplay-only. A cyan rim and bands is recommended; two small comparison swatches use the same featureless body with B frosted glass soft fill and C sparse dotted outline. Quest 2 tradeoffs are qualitative, not measured.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1"><stop stop-color="#101e30"/><stop offset="1" stop-color="#070d18"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#35d9e9" stop-opacity=".13"/><stop offset="1" stop-color="#35d9e9" stop-opacity="0"/></radialGradient>
+    <linearGradient id="body" x1="0" x2="1"><stop stop-color="#367987" stop-opacity=".42"/><stop offset=".48" stop-color="#122e40" stop-opacity=".65"/><stop offset="1" stop-color="#6bd9e3" stop-opacity=".4"/></linearGradient>
+    <linearGradient id="blade" x2="0" y2="1"><stop stop-color="#efffff"/><stop offset="1" stop-color="#63ebee"/></linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <!-- Deliberately neutral, smooth volumes: no facial or anatomical detail. -->
+    <g id="shell">
+      <ellipse cx="0" cy="39" rx="28" ry="36"/>
+      <path d="M-12 73 L-13 86 Q-32 87-47 101 Q-55 115-61 140 L-84 172 Q-92 178-100 171 Q-108 164-100 154 L-81 123 Q-75 87-53 80 Q-40 75-22 77 L-12 73 M12 73 L22 77 Q40 75 53 80 Q75 87 81 123 L100 154 Q108 164 100 171 Q92 178 84 172 L61 140 Q55 115 47 101 Q32 87 13 86 Z"/>
+      <path d="M-37 94 Q-47 128-38 177 L-34 205 Q-43 233-39 267 L-34 353 L-40 390 Q-40 400-28 400 L-15 400 Q-8 398-10 390 L-13 355 L-9 280 L0 240 L9 280 L13 355 L10 390 Q8 398 15 400 L28 400 Q40 400 40 390 L34 353 L39 267 Q43 233 34 205 L38 177 Q47 128 37 94 Q0 83-37 94 Z"/>
+      <ellipse cx="-103" cy="166" rx="12" ry="15"/>
+      <ellipse cx="103" cy="166" rx="12" ry="15"/>
+    </g>
+    <clipPath id="bodyClip"><use href="#shell"/></clipPath>
+    <g id="mannequin">
+      <use href="#shell" fill="none" stroke="#6de7ed" stroke-width="7" opacity=".3" filter="url(#soft)"/>
+      <use href="#shell" fill="url(#body)" stroke="#8cecf0" stroke-opacity=".8" stroke-width="1.8" stroke-linejoin="round"/>
+      <g clip-path="url(#bodyClip)" fill="none" stroke="#8cecf0" stroke-width="1.3" opacity=".55">
+        <path d="M-125 112 H125 M-125 153 H125 M-125 198 H125 M-125 265 H125 M-125 330 H125"/>
+      </g>
+    </g>
+    <g id="tracked" fill="#e0ffff" stroke="#4bced9" stroke-width="2"><circle cy="39" r="4"/><circle cx="-103" cy="166" r="4"/><circle cx="103" cy="166" r="4"/></g>
+    <style>
+      text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #eaf6ff; }
+      .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2.4px; fill: #8cecf0; }
+      .heading { font-size: 26px; font-weight: 650; }
+      .body { font-size: 17px; fill: #b8cadb; }
+      .small { font-size: 14px; fill: #b8cadb; }
+      .panel { fill: #112033; stroke: #2a4158; }
+      .line { fill: none; stroke: #6b95a5; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect width="1440" height="1200" fill="url(#background)"/>
+  <path d="M48 152 H1392" stroke="#2c4357"/>
+  <text x="48" y="48" class="eyebrow">AEROBEAT / MOVEMENT, REMEMBERED</text>
+  <text x="46" y="108" font-size="52" font-weight="650" letter-spacing="-2">A presence. Not a persona.</text>
+  <rect x="1083" y="37" width="309" height="39" rx="19" fill="#233448" stroke="#637c8d"/>
+  <text x="1237" y="62" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1">CANDIDATE · NOT IMPLEMENTED</text>
+  <text x="1392" y="111" text-anchor="end" class="small">GHOSTS / DESIGN STUDY 01</text>
+
+  <rect x="48" y="180" width="430" height="546" rx="20" class="panel"/>
+  <rect x="496" y="180" width="430" height="546" rx="20" class="panel"/>
+  <text x="74" y="221" class="eyebrow">01 / FLOW</text>
+  <text x="522" y="221" class="eyebrow">02 / BOXING</text>
+  <text x="74" y="253" class="heading">Same rhythm. Two sabers.</text>
+  <text x="522" y="253" class="heading">Same body. Gloves held.</text>
+  <ellipse cx="263" cy="464" rx="201" ry="207" fill="url(#halo)"/>
+  <ellipse cx="711" cy="464" rx="201" ry="207" fill="url(#halo)"/>
+  <g transform="translate(263 292) scale(.86)">
+    <ellipse cy="411" rx="112" ry="12" fill="#50d4dc" opacity=".07"/>
+    <use href="#mannequin"/>
+    <!-- Two deliberately separate sabers, one in each tracked hand. -->
+    <g transform="translate(-103 166) rotate(-24)">
+      <rect x="-4" y="-140" width="8" height="123" rx="4" fill="#72ebef" opacity=".5" filter="url(#soft)"/>
+      <rect x="-3" y="-140" width="6" height="123" rx="3" fill="url(#blade)"/>
+      <rect x="-6" y="-17" width="12" height="32" rx="4" fill="#547b91" stroke="#c5f9ff"/>
+    </g>
+    <g transform="translate(103 166) rotate(24)">
+      <rect x="-4" y="-140" width="8" height="123" rx="4" fill="#a1baff" opacity=".5" filter="url(#soft)"/>
+      <rect x="-3" y="-140" width="6" height="123" rx="3" fill="#bccfff"/>
+      <rect x="-6" y="-17" width="12" height="32" rx="4" fill="#547b91" stroke="#c5f9ff"/>
+    </g>
+  </g>
+  <g transform="translate(711 292) scale(.86)">
+    <ellipse cy="411" rx="112" ry="12" fill="#50d4dc" opacity=".07"/>
+    <use href="#mannequin"/>
+    <g fill="#23485d" stroke="#bbf8fb" stroke-width="2">
+      <path d="M-119 177 Q-133 164-123 145 Q-116 136-102 141 Q-87 137-82 150 Q-78 165-89 179 Z"/>
+      <path d="M119 177 Q133 164 123 145 Q116 136 102 141 Q87 137 82 150 Q78 165 89 179 Z"/>
+      <path d="M-117 179 L-93 183 L-90 174 L-116 169 Z M117 179 L93 183 L90 174 L116 169 Z" fill="#426d80"/>
+    </g>
+  </g>
+  <text x="74" y="678" class="body">A quiet silhouette; equipment reads first.</text>
+  <text x="74" y="704" class="small">No face · no hair · no clothing · no sex markers</text>
+  <text x="522" y="678" class="body">Mode equipment follows the hands.</text>
+  <text x="522" y="704" class="small">One neutral form, not a character or costume.</text>
+
+  <rect x="944" y="180" width="448" height="546" rx="20" fill="#122938" stroke="#315766"/>
+  <text x="972" y="221" class="eyebrow">A / RECOMMENDED DIRECTION</text>
+  <text x="972" y="259" class="heading">Soft rim. Sparse signal.</text>
+  <text x="972" y="292" class="small"><tspan x="972">Cyan Fresnel-like rim + sparse horizontal bands.</tspan><tspan x="972" dy="22">Quest 2: prefer one simple material, no bloom.</tspan><tspan x="972" dy="22">Transparency still costs fill; keep it restrained.</tspan><tspan x="972" dy="22">Static illustration — not an actual shader.</tspan></text>
+  <path d="M972 370 H1364" stroke="#315766"/>
+  <text x="972" y="405" font-size="18" font-weight="650">Track only what is known.</text>
+  <g transform="translate(1010 427) scale(.31)"><use href="#mannequin"/><use href="#tracked"/></g>
+  <path d="M1021 439 H1070 M1043 478 H1070" class="line"/>
+  <text x="1084" y="438" font-size="16" fill="#dfffff">XR head: tracked pose</text>
+  <text x="1084" y="461" class="small">Webcam head: estimated from</text>
+  <text x="1084" y="481" class="small">recorded landmarks, not XR rotation.</text>
+  <text x="1084" y="504" class="small">Hands: recorded movement anchors</text>
+  <path d="M1021 532 H1070" class="line" stroke-dasharray="3 4"/>
+  <text x="1084" y="534" font-size="16">Torso + legs inferred</text>
+  <text x="1084" y="557" class="small">Cosmetic, not measured motion</text>
+  <path d="M972 580 H1364" stroke="#315766"/>
+  <rect x="972" y="602" width="58" height="26" rx="6" fill="#244a51"/>
+  <text x="1001" y="620" text-anchor="middle" font-size="12" font-weight="700" fill="#b5fff4">FREE</text>
+  <text x="1044" y="621" font-size="18">Personal-best ghost</text>
+  <rect x="972" y="646" width="58" height="26" rx="6" fill="#383f60"/>
+  <text x="1001" y="664" text-anchor="middle" font-size="12" font-weight="700">PRO</text>
+  <text x="1044" y="665" font-size="18">Friend / leaderboard ghosts</text>
+  <text x="972" y="702" class="small">Proposed access labels, not live entitlements.</text>
+
+  <rect x="48" y="750" width="1344" height="240" rx="20" class="panel"/>
+  <text x="74" y="787" class="eyebrow">PLAY PLACEMENT / SIDE BY SIDE</text>
+  <!-- Plan-view diagram. Ghost is lateral; all incoming notes stay central. -->
+  <g transform="translate(74 808)">
+    <path d="M210 0 L170 139 H340 L300 0 Z" fill="#1c3d4b" stroke="#497b89" stroke-dasharray="5 6"/>
+    <path d="M254 12 V83 M248 75 L254 84 L260 75" fill="none" stroke="#b7e9ed" stroke-width="2"/>
+    <rect x="226" y="26" width="13" height="13" rx="2" fill="#a3e2eb"/>
+    <rect x="269" y="53" width="13" height="13" rx="2" fill="#b6c4f4"/>
+    <circle cx="254" cy="118" r="16" fill="#d8e7f0"/>
+    <path d="M230 142 Q254 127 278 142" fill="none" stroke="#d8e7f0" stroke-width="5"/>
+    <circle cx="83" cy="118" r="16" fill="#234e5f" stroke="#8cecf0" stroke-width="2"/>
+    <path d="M59 142 Q83 127 107 142" fill="none" stroke="#8cecf0" stroke-width="3"/>
+    <path d="M113 119 H221" stroke="#607d8c" stroke-dasharray="3 5"/>
+    <text x="83" y="92" text-anchor="middle" class="small">GHOST</text>
+    <text x="381" y="47" class="small">Incoming beats</text>
+    <path d="M365 43 H307" class="line"/>
+    <text x="381" y="118" class="small">ATHLETE</text>
+    <path d="M365 113 H279" class="line"/>
+  </g>
+  <path d="M679 784 V959" stroke="#2c4357"/>
+  <text x="711" y="797" class="heading">Keep the center lane clear.</text>
+  <text x="711" y="831" class="body"><tspan x="711">Place the ghost laterally beside the athlete, never over incoming</tspan><tspan x="711" dy="26">beats or the aim line. Diagram is schematic, not final spacing.</tspan></text>
+  <text x="711" y="910" font-size="17" font-weight="650" fill="#b9f4f4">Gameplay actor only. Never theme scenery.</text>
+  <text x="711" y="940" class="body">The no-human THEMES exception is gameplay-only.</text>
+  <text x="711" y="966" class="small">Themes retain the no-humans / no-animals rule.</text>
+  <rect x="48" y="1008" width="663" height="156" rx="16" class="panel"/>
+  <rect x="729" y="1008" width="663" height="156" rx="16" class="panel"/>
+  <g transform="translate(104 1027) scale(.29)">
+    <use href="#shell" fill="#b6dce4" fill-opacity=".47" stroke="#e2fbff" stroke-opacity=".6" stroke-width="2"/>
+  </g>
+  <text x="164" y="1039" class="eyebrow">B / FROSTED GLASS</text>
+  <text x="164" y="1067" class="body">Soft fill; same featureless body.</text>
+  <text x="164" y="1095" class="small">Quest 2: translucency adds overdraw / sorting cost.</text>
+  <text x="164" y="1119" class="small">Avoid scene refraction; use a simple frosted tint.</text>
+  <text x="164" y="1143" class="small">Illustration only; no glass shader implemented.</text>
+  <g transform="translate(785 1027) scale(.29)">
+    <use href="#shell" fill="none" stroke="#a5eaf0" stroke-width="6" stroke-dasharray=".1 13" stroke-linecap="round"/>
+  </g>
+  <text x="845" y="1039" class="eyebrow">C / DOTTED OUTLINE</text>
+  <text x="845" y="1067" class="body">Sparse dither-like contour; same body.</text>
+  <text x="845" y="1095" class="small">Quest 2: less fill, but small dots may shimmer in VR.</text>
+  <text x="845" y="1119" class="small">Avoid particle clouds; test contour stability.</text>
+  <text x="845" y="1143" class="small">Static dots suggest dither, not an implemented effect.</text>
+  <text x="48" y="1190" class="small">ORIGINAL STATIC STUDY / QUEST 2 TRADEOFFS ARE UNMEASURED</text>
+  <text x="1392" y="1190" text-anchor="end" class="small">A recommended · B / C comparisons only</text>
+</svg>
