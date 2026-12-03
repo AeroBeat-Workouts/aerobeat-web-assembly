@@ -152,7 +152,7 @@ async function startServer(csp, mediapipe = null) {
     try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': csp, 'cache-control': 'no-cache' }); res.end(body); }
     catch { res.writeHead(404, { 'content-security-policy': csp }); res.end(); }
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  await new Promise((resolve) => server.listen(Number(flag('local-port') ?? 0), '127.0.0.1', () => resolve(undefined)));
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
   return { server, url: `http://127.0.0.1:${address.port}/review/vr-visual-test/index.html` };
 }
@@ -263,7 +263,8 @@ console.log(`target ${url}${dev ? ` (Vite dev server, working tree @${head}${dir
 
 // Webcam Play needs a camera: Chromium's fake capture device behind the real getUserMedia, permission auto-granted.
 const webcamArgs = journeys.includes('adaptive-webcam') ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [];
-const browser = await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...webcamArgs] });
+// Spark-only browser mode reuses this exact journey against an owned remote Playwright server.
+const browser = flag('browser-ws') ? await chromium.connect(String(flag('browser-ws'))) : await chromium.launch({ headless: flag('headed') !== true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...webcamArgs] });
 const captures = [];
 const pageErrors = [], cspViolations = [];
 let releaseProof = null;
@@ -306,7 +307,7 @@ async function openJourney(journey) {
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(`[${journey}] ${e.message}${e.stack ? ` @ ${e.stack.split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}` : ''}`));
   const consoleLines = [];
-  page.on('console', (m) => { const t = m.text(); consoleLines.push(t); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)}`); });
+  page.on('console', (m) => { const t = m.text(); consoleLines.push(t); if (/Content Security Policy/iu.test(t)) cspViolations.push(t.slice(0, 300)); else if (m.type() === 'error') pageErrors.push(`[${journey}] ${t.slice(0, 300)} @ ${m.location().url}`); });
   await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n${vrBoxingKinematics}\n;(${recordXrActivation.toString()})();` });
   const sleep = (ms) => page.waitForTimeout(ms);
   const game = page.locator('aero-game');
@@ -1111,11 +1112,25 @@ async function journeyPinnedBoxing(J) {
   await page.waitForFunction(() => document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state === 'playing', null, { timeout: 15000 });
   const playing = await game.evaluate((g) => ({ state: g.graph.gameplay.getSnapshot().session?.state, packageId: g.graph.content.getSnapshot().packageId, adaptive: Boolean(g.adaptiveRun), calibration: g.xrPresentation?.calibration }));
   must(`${j} 4 normal calibration reaches fixed-chart Play`, playing.state === 'playing' && playing.packageId === prepared.packageId && !playing.adaptive, JSON.stringify(playing));
-  const phase = await game.evaluate((g) => { const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000; const first = g.graph.content.getSnapshot().resolvedEvents.find((event) => event.centerTimestampMs > now + 500 && /^(straight|hook|uppercut)_/u.test(event.authoredBeat?.type ?? '')); return { now, eventId: first?.eventId, atMs: first?.centerTimestampMs }; });
-  must(`${j} 5 pinned chart has a visible punch to review`, Number.isFinite(phase.atMs), JSON.stringify(phase));
-  // Real playback to an identified chart phase; no synthetic render, time warp or golden relaxation.
-  await sleep(Math.max(100, phase.atMs - phase.now - 300));
-  console.log(`  pinned height screenshot phase: ${JSON.stringify(phase)}; capture target first-punch minus300ms`);
+  // Sample the real render/song clock in-page; wall sleeps drift on remote software Chromium.
+  const approach = await game.evaluate(async (g) => {
+    const r = g.graph.renderer, deadline = performance.now() + 15000;
+    while (performance.now() < deadline) {
+      const model = r.lastModel;
+      for (const icon of (model?.objects ?? []).filter((o) => o.kind === 'icon' && o.targetId)) {
+        const event = g.graph.content.getSnapshot().resolvedEvents.find((e) => e.eventId === icon.targetId), before = event?.centerTimestampMs - model.nowMs;
+        // Check final approach, after the separate authored sky prelude has ended.
+        if (!(before >= 250 && before <= 400) || !/^(straight|hook|uppercut)_/u.test(event.authoredBeat?.type ?? '')) continue;
+        const tuning = g.boxingHeightTuning(g.graph), family = event.authoredBeat.type.split('_')[0];
+        return { eventId: event.eventId, beforeBeatMs: before, drawnY: icon.position.y, judgedY: tuning.shoulderWorldY + tuning.offsets[family], bounce: r.testPresentationConfig.bounceHeightWorldUnits };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    return null;
+  });
+  must(`${j} 5 pinned chart has a visible punch to review`, Boolean(approach?.eventId), JSON.stringify(approach));
+  console.log(`  actual approach frame before screenshot: ${JSON.stringify(approach)}`);
+  must(`${j} 5b visible approach target stays at its judged height before the beat`, Boolean(approach) && approach.beforeBeatMs > 0 && Math.abs(approach.drawnY - approach.judgedY) < 0.01 && approach.bounce === 0, JSON.stringify(approach));
   await page.screenshot({ path: path.join(outDir, 'pinned-boxing-playing.png') });
   const height = await game.evaluate(async (g) => {
     const r = g.graph.renderer, pc = r.playcanvas, c = g.xrPresentation.calibration, deadline = performance.now() + 15000;
