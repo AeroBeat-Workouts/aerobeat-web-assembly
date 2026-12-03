@@ -1,0 +1,96 @@
+target http://127.0.0.1:19471/index.html; journeys: boxing, play
+--- journey: camera-free Boxing Play in VR with real punches ---
+PASS boxing 1 open page :: HTTP 200 version null bundle ./assets/index-6tJe858o.js
+PASS boxing 2a BeatSaver search returns results :: "Bad Hatter": 20 maps available.
+PASS boxing 2b map is in the results :: map 1dcf4
+PASS boxing 2c map selected with a version :: DYES IWASAKI - Bad Hatter ft. Lily Mizusaki; version 1
+PASS boxing 2d import completes and the song is selected in the library :: Select Bad Hatter in 5.1 s; progress "Content importComplete · 100%Cancel import"
+PASS boxing 2e Easy difficulty chosen (no Difficulty select in this build: not applicable)
+PASS boxing 2f Start and Test enable after import (song playable, no camera) :: {"downloadedPlayable":true,"pending":false,"start":{"disabled":false,"busy":"false"},"test":{"disabled":false,"busy":"false"},"content":"ready","package":"ab-songpkg-bad-hatter-ebcf0c878055-easy","variant":"ab-chart-bad-hatter-flow-easy"}
+  mode radio Boxing -> Boxing variant selected {"rulesetId":"boxing_collider_knee_v1","variants":["boxing_collider_v1","boxing_collider_knee_v1","boxing_collider_vr_v1","flow_colliders_v1"],"error":null}
+PASS boxing 3 Boxing chosen with the mode radio (the imported map has a Boxing variant) :: boxing
+PASS boxing 3a Play in VR shown in the menu :: Play in VR
+PASS boxing 3b Boxing Play from XR input waits in calibrating with the in-world T-pose prompt :: {"state":"calibrating","purpose":"play","presenting":true,"hud":["Get ready","Hold a T-pose: arms out to the sides"],"variant":"boxing_collider_vr_v1","input":"xr"}
+PASS boxing 4a T-pose held: countdown :: {"state":"countdown","hud":["3"]}
+PASS boxing 4b then playing with the in-world Score HUD :: {"state":"playing","hud":["Score 0","Combo 0 x1"]}
+PASS boxing 4c Boxing geometry from the T-pose + headset: shoulders = eyes x 0.818/0.936 = 1.398 m, span 1.477 m, cell = span/4, hit plane = 0.875 * (span/2 - 0.18) = 0.489 m :: {"armSpanM":1.49,"shoulderHeightM":1.398,"cellMetres":0.372,"hitPlaneDistanceM":0.494,"facingYawRad":0}
+  page console: [aerobeat] VR T-pose calibration: shoulders 1.40 m, arm span 1.49 m, head 1.60 m; boxing: cell 0.372 m, hit plane 0.49 m
+PASS boxing 4k VR Play uses the VR Boxing chart (boxing_collider_vr_v1: no knees, 200 ms floor; m5ix.25) :: boxing_collider_vr_v1
+  Boxing charts per difficulty (webcam vs VR): [{"difficulty":"Easy","loaded":true,"webcam":{"events":193,"minGapMs":368.9,"minSameHandMs":491.8,"under250":0},"vr":{"events":193,"minGapMs":368.9,"minSameHandMs":491.8,"under250":0}},{"difficulty":"Normal","loaded":false,"webcam":{"events":267,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":283,"minGapMs":245.9,"minSameHandMs":409.7,"under250":16}},{"difficulty":"Hard","loaded":false,"webcam":{"events":291,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":330,"minGapMs":245.9,"minSameHandMs":409.7,"under250":69}},{"difficulty":"Expert","loaded":false,"webcam":{"events":322,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":372,"minGapMs":245.9,"minSameHandMs":409.7,"under250":79}},{"difficulty":"ExpertPlus","loaded":false,"webcam":{"events":366,"minGapMs":286.7,"minSameHandMs":491.8,"under250":0},"vr":{"events":431,"minGapMs":245.9,"minSameHandMs":491.8,"under250":111}}]
+PASS boxing 4l every imported difficulty: the VR chart keeps >= 200 ms between events and >= 400 ms same hand, the webcam chart >= 250 ms (loaded: Easy) :: [{"difficulty":"Easy","loaded":true,"webcam":{"events":193,"minGapMs":368.9,"minSameHandMs":491.8,"under250":0},"vr":{"events":193,"minGapMs":368.9,"minSameHandMs":491.8,"under250":0}},{"difficulty":"Normal","loaded":false,"webcam":{"events":267,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":283,"minGapMs":245.9,"minSameHandMs":409.7,"under250":16}},{"difficulty":"Hard","loaded":false,"webcam":{"events":291,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":330,"minGapMs":245.9,"minSameHandMs":409.7,"under250":69}},{"difficulty":"Expert","loaded":false,"webcam":{"events":322,"minGapMs":328,"minSameHandMs":409.7,"under250":0},"vr":{"events":372,"minGapMs":245.9,"minSameHandMs":409.7,"under250":79}},{"difficulty":"ExpertPlus","loaded":false,"webcam":{"events":366,"minGapMs":286.7,"minSameHandMs":491.8,"under250":0},"vr":{"events":431,"minGapMs":245.9,"minSameHandMs":491.8,"under250":111}}]
+PASS boxing 4m the VR chart uses its 200 ms floor (gaps under 250 ms, more events than webcam) on the song's densest difficulty :: [{"difficulty":"Easy","webcam":193,"vr":193,"vrUnder250":0,"vrMin":368.9},{"difficulty":"Normal","webcam":267,"vr":283,"vrUnder250":16,"vrMin":245.9},{"difficulty":"Hard","webcam":291,"vr":330,"vrUnder250":69,"vrMin":245.9},{"difficulty":"Expert","webcam":322,"vr":372,"vrUnder250":79,"vrMin":245.9},{"difficulty":"ExpertPlus","webcam":366,"vr":431,"vrUnder250":111,"vrMin":245.9}]
+  target heights at the beat: {"early":{"iconId":"boxing-straight-right-08647f1ddeb7","msBeforeBeat":384.7,"judgedM":1.315,"drawnM":1.315,"bounceHeightWorldUnits":0},"iconId":"boxing-straight-right-08647f1ddeb7","family":"straight","cell":null,"atMsFromBeat":42,"shoulderM":1.398,"judgedWorldY":0.7751,"judgedM":1.315,"drawnM":1.315}
+PASS boxing 4h Boxing targets at the upper chest (1.315 m = shoulders 1.398 m x 0.769/0.818); drawn height at the beat = judged height :: {"early":{"iconId":"boxing-straight-right-08647f1ddeb7","msBeforeBeat":384.7,"judgedM":1.315,"drawnM":1.315,"bounceHeightWorldUnits":0},"iconId":"boxing-straight-right-08647f1ddeb7","family":"straight","cell":null,"atMsFromBeat":42,"shoulderM":1.398,"judgedWorldY":0.7751,"judgedM":1.315,"drawnM":1.315}
+PASS boxing 4i VR Boxing has no approach bounce: a target 150-400 ms before its beat is drawn at its judged height (flat screens bounce up to 0.4 WU) :: {"iconId":"boxing-straight-right-08647f1ddeb7","msBeforeBeat":384.7,"judgedM":1.315,"drawnM":1.315,"bounceHeightWorldUnits":0}
+PASS boxing 4d page logs the calibration ("[aerobeat] VR T-pose calibration: ...", boxing) :: [aerobeat] VR T-pose calibration: shoulders 1.40 m, arm span 1.49 m, head 1.60 m; boxing: cell 0.372 m, hit plane 0.49 m
+PASS boxing 5 an upcoming Boxing target to hold a glove in
+  held: left hook_left boxing-hook-left-076ac7709717 at 7.38 s, cell 9; controller parked at [-0.186,1.315,0.434] m (judge {"right":-0.18621262693805268,"up":1.3145299341179366,"forward":0.49424419428318445}); glove anchors [{"role":"left_wrist","x":0.98,"y":0.8,"z":0.23},{"role":"right_wrist","x":3.62,"y":-0.63,"z":0.02}] -> {"result":"miss","diagnostics":["wrong_direction"]}
+PASS boxing 5a a glove held still in the target through its window is a miss (VR Play needs a real punch) :: left hook_left -> {"result":"miss","diagnostics":["wrong_direction"]}
+  punch 1: right hook_right boxing-hook-right-d1ac8bb7f1d6 at 10.33 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 2: right hook_right boxing-hook-right-7a5aa574620c at 13.28 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 3: left hook_left boxing-hook-left-72ec0b9f44db at 16.23 s, cell 9: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 4: right hook_right boxing-hook-right-8295bb48986c at 19.18 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 5: right hook_right boxing-hook-right-442c511e04ab at 23.11 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 6: left hook_left boxing-hook-left-41ae74f661ce at 27.05 s, cell 5: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 7: left hook_left boxing-hook-left-7ef8123d53f3 at 30.98 s, cell 1: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 8: right hook_right boxing-hook-right-2091f28a98eb at 34.92 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 9: right hook_right boxing-hook-right-ec95e49d78b7 at 38.85 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 10: right hook_right boxing-hook-right-238debeca99b at 41.80 s, cell 10: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 11: left hook_left boxing-hook-left-3ca2cdacac47 at 44.75 s, cell 9: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 12: left uppercut_left boxing-uppercut-left-44c54aa4adc7 at 47.70 s, cell 1: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 13: left hook_left boxing-hook-left-9f776163df2a at 50.41 s, cell 9: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 14: right straight_right boxing-straight-right-d633e83c647d at 53.24 s, cell 2: [0.111,1.47,0.256] -> [0.186,1.315,0.494] m -> hit
+  punch 15: left straight_left boxing-straight-left-c808c6398c95 at 56.07 s, cell 1: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 16: left straight_left boxing-straight-left-a5dce226fc25 at 59.02 s, cell 1: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  punch 17: left hook_left boxing-hook-left-ecfff17200e7 at 62.46 s, cell 9: [-0.111,1.47,0.256] -> [-0.186,1.315,0.494] m -> hit
+  emulated XR pose frames: 16.3 per song second (Quest: 72-120)
+  PUNCHES per family (attempted/hit): straight 3/3, hook 13/13, uppercut 1/1
+PASS boxing 6a a real straight punch (forward from the guard) scores :: {"straight":{"attempted":3,"hit":3},"hook":{"attempted":13,"hit":13},"uppercut":{"attempted":1,"hit":1}}
+PASS boxing 6b a real hook or uppercut scores :: {"straight":{"attempted":3,"hit":3},"hook":{"attempted":13,"hit":13},"uppercut":{"attempted":1,"hit":1}}
+PASS boxing 6d every hook target is on its own hand's side, inner column, with no start cell (121 hooks) :: []
+PASS boxing 6e a real own-side hook (swung inward) scores :: {"straight":{"attempted":3,"hit":3},"hook":{"attempted":13,"hit":13},"uppercut":{"attempted":1,"hit":1}}
+PASS boxing 6c score > 0 in the XR partition (…|input:xr); haptics requested :: {"partitions":[{"partition":"ab-chart-bad-hatter-boxing-collider-vr-easy|ab-chart-bad-hatter-boxing-collider-vr-easy|boxing|boxing_collider_vr_v1…input:xr","score":2000,"combo":0}],"pulses":19}
+  paused at 68.81 s, in a chart gap
+PASS boxing 7a B pauses: in-world Paused HUD with the score :: {"state":"paused_manual","hud":["Paused  Score 2000","A / X: resume","Stick click: recalibrate","B / Y: exit VR"]}
+PASS boxing 7b B on the pause panel leaves VR; Play stays paused :: {"presenting":false,"state":"paused_manual"}
+--- journey: camera-free Play in VR ---
+PASS play 1 open page :: HTTP 200 version null bundle ./assets/index-6tJe858o.js
+PASS play 2a BeatSaver search returns results :: "Bad Hatter": 20 maps available.
+PASS play 2b map is in the results :: map 1dcf4
+PASS play 2c map selected with a version :: DYES IWASAKI - Bad Hatter ft. Lily Mizusaki; version 1
+PASS play 2d import completes and the song is selected in the library :: Select Bad Hatter in 5.6 s; progress "Content importComplete · 100%Cancel import"
+PASS play 2e Easy difficulty chosen (no Difficulty select in this build: not applicable)
+PASS play 2f Start and Test enable after import (song playable, no camera) :: {"downloadedPlayable":true,"pending":false,"start":{"disabled":false,"busy":"false"},"test":{"disabled":false,"busy":"false"},"content":"ready","package":"ab-songpkg-bad-hatter-ebcf0c878055-easy","variant":"ab-chart-bad-hatter-flow-easy"}
+PASS play 3 Play in VR shown in the menu once the song is ready :: Play in VR
+  race: selection pending at tap = false, Play in VR hidden = false
+PASS play 3a Play in VR presents a Play session from XR input :: {"presenting":true,"purpose":"play","input":"xr"}
+PASS play 3b camera-free: audio-only lease, no camera stream, CV not running :: {"lease":["audio"],"retainedCameraStream":"undefined","cv":false}
+PASS play 3c waits in calibrating with the in-world T-pose prompt :: {"state":"calibrating","hud":["Get ready","Hold a T-pose: arms out to the sides"],"visible":true}
+PASS play 4a T-pose held: in-world countdown numeral :: {"hud":["3"],"afterMs":1645}
+PASS play 4b then playing with the in-world Score HUD :: {"state":"playing","hud":["Score 0","Combo 0 x1"]}
+PASS play 4c calibration from the controller T-pose (span 1.6 m, shoulders 1.4 m); Flow geometry = Beat Saber 0.6 m lanes, hit plane 0.9 m :: {"armSpanM":1.619,"shoulderHeightM":1.398,"cellMetres":0.6,"hitPlaneDistanceM":0.9,"facingYawRad":0}
+  track join: {"join":{"edgeZ":-0.167,"nearZ":-0.924,"floorTopY":-1.33,"trackY":-0.8,"rampRunWU":0.758,"rampDropWU":0.53,"joinWidthWU":2,"joinWidthM":1.2,"radiusM":1,"topHeightM":0,"hitPlaneDistanceM":0.9,"scale":1.667},"ramp":{"nearZ":-0.924,"edgeZ":-0.167,"topY":-0.8,"bottomY":-1.33,"topWidth":4.2,"bottomWidth":2},"trackNearZ":-0.924,"bottom":{"aheadM":1,"rightM":0,"heightM":0},"joinWidthM":1.2,"entity":{"exists":true,"enabled":true,"owned":true}}
+PASS play 4d track runs onto the theme floor: ramp bottom 1 m ahead of the body centre (1.0 ± 0.02), height 0 m (0 ± 0.02), width 1.2 m (1.2 ± 0.01); track near end at the ramp top (nearZ < edgeZ); ramp entity enabled :: {"floor":{"radius":1,"topHeight":0,"trackJoin":{"bearing":0,"width":1.2}},"join":{"edgeZ":-0.167,"nearZ":-0.924,"floorTopY":-1.33,"trackY":-0.8,"rampRunWU":0.758,"rampDropWU":0.53,"joinWidthWU":2,"joinWidthM":1.2,"radiusM":1,"topHeightM":0,"hitPlaneDistanceM":0.9,"scale":1.667},"bottom":{"aheadM":1,"rightM":0,"heightM":0},"joinWidthM":1.2,"trackNearZ":-0.924,"rampEntity":{"exists":true,"enabled":true,"owned":true}}
+PASS play 4e theme colours: frutiger-aero note/playfield colours, no song colour on any gameplay object :: {"themeKitId":"frutiger-aero","gameplayTheme":{"noteColors":{"left":"#1C9BE8","right":"#7CD43A"},"playfieldColor":"#E8F6FF"},"coloured":1,"songColoured":[]}
+  attempt 1: right note ab-chart-bad-hatter-flow-easy:event:2 at 4.92 s, cell 7 (col 3, row 1), direction 3 -> hit
+PASS play 5a a controller swing scores a real hit in VR Play :: ab-chart-bad-hatter-flow-easy:event:2 hit after 1 attempt(s)
+PASS play 5b score > 0 in the XR partition (…|input:xr) :: [{"partition":"ab-chart-bad-hatter-flow-easy|ab-chart-bad-hatter-flow-easy|flow|flow_colliders_v1…input:xr","score":200,"combo":0}]
+PASS play 5c haptic pulse on the hitting hand :: [{"hand":"right","intensity":0.7,"ms":60}]
+PASS play 5d in-world HUD shows the new score :: ["Score 200","Combo 0 x1"]
+PASS play 6a B button pauses: paused_manual, in-world "Paused" :: {"state":"paused_manual","hud":["Paused  Score 200","A / X: resume","Stick click: recalibrate","B / Y: exit VR"]}
+PASS play 6b A button resumes (countdown or playing) :: {"state":"countdown","hud":["3"]}
+PASS play 6c VR saber is Beat Saber length (tip ~1 m from the grip; saber 1.05-1.25 m) :: {"lengthM":1.1363636363636365}
+PASS play 7a pause panel offers exit VR :: {"state":"paused_manual","hud":["Paused  Score 200","A / X: resume","Stick click: recalibrate","B / Y: exit VR"]}
+PASS play 7r stick click on the pause panel recalibrates: fresh T-pose prompt :: {"state":"paused_tracking","hud":["Controllers lost","Hold a T-pose: arms out to the sides"]}
+PASS play 7s new T-pose recalibrates (span 1.7 m) and resumes :: {"state":"countdown","armSpanM":1.717557392937322}
+PASS play 7b B on the pause panel leaves VR; Play stays paused :: {"presenting":false,"state":"paused_manual"}
+--- goldens ---
+PASS golden menu-search-results :: 3.03% differ (27799/918450, strict 1280x720) vs design/vr-visual-test-goldens/candidates/menu-search-results.png; diff .tmp/vr-e2e/public/menu-search-results-diff.png
+PASS golden vr-boxing-tpose :: 3.54% differ (457/12925, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-boxing-tpose.png; diff .tmp/vr-e2e/public/vr-boxing-tpose-diff.png
+PASS golden vr-boxing-playing :: 0.56% differ (41/7376, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-boxing-playing.png; diff .tmp/vr-e2e/public/vr-boxing-playing-diff.png
+PASS golden vr-play-tpose-prompt :: 0.06% differ (8/12925, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-play-tpose-prompt.png; diff .tmp/vr-e2e/public/vr-play-tpose-prompt-diff.png
+PASS golden vr-play-countdown :: 0.12% differ (15/12925, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-play-countdown.png; diff .tmp/vr-e2e/public/vr-play-countdown-diff.png
+PASS golden vr-play-track-floor :: 0.00% differ (0/8320, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-play-track-floor.png; diff .tmp/vr-e2e/public/vr-play-track-floor-diff.png
+PASS golden vr-play-playing-hud :: 1.34% differ (99/7376, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-play-playing-hud.png; diff .tmp/vr-e2e/public/vr-play-playing-hud-diff.png
+PASS golden vr-play-paused :: 0.89% differ (115/12925, loose 160x90) vs design/vr-visual-test-goldens/candidates/vr-play-paused.png; diff .tmp/vr-e2e/public/vr-play-paused-diff.png
+ORACLE vr-visual-test-e2e PASS (63/63 steps; journeys boxing+play; target public; test @96b07b7)

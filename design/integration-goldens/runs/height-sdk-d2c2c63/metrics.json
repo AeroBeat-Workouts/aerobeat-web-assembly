@@ -1,0 +1,85 @@
+{
+  "url": "http://127.0.0.1:19471/index.html",
+  "journeys": [
+    "boxing",
+    "play"
+  ],
+  "cspMode": "target",
+  "date": "2026-12-03T06:37:02.632Z",
+  "metrics": [
+    {
+      "state": "menu-search-results",
+      "golden": "design/vr-visual-test-goldens/candidates/menu-search-results.png",
+      "compare": "strict",
+      "ratio": 0.0303,
+      "differing": 27799,
+      "compared": 918450,
+      "note": "strict 1280x720"
+    },
+    {
+      "state": "vr-boxing-tpose",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-boxing-tpose.png",
+      "compare": "loose",
+      "ratio": 0.0354,
+      "differing": 457,
+      "compared": 12925,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-boxing-playing",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-boxing-playing.png",
+      "compare": "loose",
+      "ratio": 0.0054,
+      "differing": 40,
+      "compared": 7376,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-play-tpose-prompt",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-play-tpose-prompt.png",
+      "compare": "loose",
+      "ratio": 0.0006,
+      "differing": 8,
+      "compared": 12925,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-play-countdown",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-play-countdown.png",
+      "compare": "loose",
+      "ratio": 0.0012,
+      "differing": 15,
+      "compared": 12925,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-play-track-floor",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-play-track-floor.png",
+      "compare": "loose",
+      "ratio": 0,
+      "differing": 0,
+      "compared": 8320,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-play-playing-hud",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-play-playing-hud.png",
+      "compare": "loose",
+      "ratio": 0.0087,
+      "differing": 64,
+      "compared": 7376,
+      "note": "loose 160x90"
+    },
+    {
+      "state": "vr-play-paused",
+      "golden": "design/vr-visual-test-goldens/candidates/vr-play-paused.png",
+      "compare": "loose",
+      "ratio": 0.0074,
+      "differing": 95,
+      "compared": 12925,
+      "note": "loose 160x90"
+    }
+  ],
+  "pageErrors": [],
+  "cspViolations": []
+}
