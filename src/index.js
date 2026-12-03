@@ -3231,7 +3231,7 @@ export class AeroGame extends HTMLElement {
     if (!drawer || !this.ghost) return;
     let group = drawer.querySelector("[data-role='ghost-controls']");
     if (!group) {
-      group = document.createElement("fieldset"); group.dataset.role = "ghost-controls";
+      group = document.createElement("fieldset"); group.dataset.role = "ghost-controls"; group.className = "drawer-section";
       const legend = document.createElement("legend"); legend.textContent = "Ghost";
       const label = document.createElement("label"); label.textContent = "Show ghost ";
       const select = document.createElement("select"); select.setAttribute("aria-label", "Show ghost"); select.dataset.role = "ghost-mode";
@@ -3246,7 +3246,7 @@ export class AeroGame extends HTMLElement {
       clear.addEventListener("click", () => { this.graph?.renderer.setGhostFrame?.(null); void this.ghost.clear().catch(() => {}); });
       const output = document.createElement("output"); output.dataset.role = "ghost-status"; output.setAttribute("role", "status");
       const note = document.createElement("p"); note.textContent = "Numeric movement stays on this device. Up to 8 bests (32 MiB total); old bests may be evicted. No camera video or audio is saved.";
-      group.append(legend, label, clear, output, note); drawer.append(group);
+      group.append(legend, label, clear, output, note); (drawer.querySelector(".drawer-content") ?? drawer).append(group);
     }
     const select = group.querySelector("select"); if (select) select.value = this.ghost.mode;
     const output = group.querySelector("output"); if (output) output.textContent = this.ghost.status;
