@@ -1,0 +1,138 @@
+// Source-only renderer/real-kit contract tests. No GPU, native browser input,
+// real account, actual-build or mockup-fidelity acceptance is claimed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { createKit } from '../src/menu/kit/index.js';
+import { renderHome, renderPlaylistPreview, renderOptions } from '../src/integration/round5-primary.js';
+
+class Vec3 {
+  constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+  copy(v) { Object.assign(this, v); return this; }
+}
+class Entity {
+  addChild() {} setPosition() {} setRotation() {} setLocalScale() {} destroy() {}
+}
+function setup(t, tokens = {}) {
+  const previous = globalThis.document, labels = [], fills = [];
+  globalThis.document = { createElement() {
+    const g = new Proxy({
+      measureText(text) { return { width: String(text).length * 8, actualBoundingBoxLeft: 0,
+        actualBoundingBoxRight: String(text).length * 8, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }; },
+      fillText(text) { labels.push({ text, font: this.font, color: this.fillStyle }); },
+      fill() { fills.push(this.fillStyle); },
+    }, { get: (o, k) => k in o ? o[k] : () => {} });
+    return { getContext: () => g };
+  } };
+  t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
+  const app = new EventEmitter(); app.root = new Entity();
+  const targets = new Map();
+  const menu = { app, hands: { targets: [] },
+    context: { pxAt: () => 1, worldAt: () => new Vec3(), cameraRotation: {}, texture: () => ({ destroy() {} }) },
+    theme: { parts: { tokens, create: () => ({
+      build: ({ w, h }) => ({ plateSize: [w, h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }), dispose() {},
+    }) } },
+    addTarget(id, entity, { onSelect }) {
+      const target = { name: id, onSelect, live: true, arm: 0 };
+      targets.set(id, target); this.hands.targets.push(target); return target;
+    },
+    removeTarget(id) { targets.delete(id); this.hands.targets = this.hands.targets.filter((it) => it.name !== id); },
+    onDestroy: () => () => {},
+  };
+  const kit = createKit(menu, { Entity, Vec3 });
+  t.after(() => kit.dispose());
+  const tick = () => { for (let i = 0; i < 7; i++) app.emit('update', 0.1); };
+  return { kit, targets, labels, fills, tick,
+    select(part) { const target = targets.get(part.id); if (target && !target.disabled) target.onSelect(); },
+  };
+}
+const part = (s, name) => s.parts.find((p) => p.key === name);
+const songs = Array.from({ length: 11 }, (_, i) => Object.freeze({ title: `Song ${i}`, artist: 'Artist', length: '3:00' }));
+const playlist = Object.freeze({ id: 'real-id', name: 'Real playlist', songs: Object.freeze(songs), total: '33:00', themeNote: 'Theme note', themeName: 'Aqua' });
+const home = Object.freeze({ paid: false, signedIn: true, daily: playlist, cards: Object.freeze([playlist, playlist, playlist]) });
+
+test('Home keeps approved geometry, three actual inset registrations and selection-only Premium', (t) => {
+  const f = setup(t), selected = [];
+  const s = renderHome(f.kit, home, { selectPlaylist: (p) => selected.push(p), library() {}, search() {} });
+  f.tick();
+  assert.equal(s.parts.length, 6);
+  assert.deepEqual([part(s, 'daily').x, part(s, 'daily').y, part(s, 'daily').w], [430, 420, 500]);
+  const cards = s.parts.filter((p) => p.key.startsWith('foryou-'));
+  assert.deepEqual(cards.map((p) => [p.x, p.y, p.w]), [[950, 340, 210], [1190, 340, 210], [1430, 340, 210]]);
+  assert.ok(cards.every((p) => f.targets.get(p.id).inset === 32));
+  assert.equal([...f.kit.items].some((p) => p.key === 'premium-tip'), false);
+  f.select(cards[0]); assert.equal(selected.length, 0);
+  assert.ok([...f.kit.items].some((p) => p.key === 'premium-tip'));
+  f.kit.hideTip(); f.tick();
+  f.select(part(s, 'daily')); assert.deepEqual(selected, [playlist]);
+  const ids = s.parts.map((p) => p.id);
+  s.update({ ...home, paid: true });
+  assert.deepEqual(s.parts.map((p) => p.id), ids);
+  f.select(cards[1]); assert.deepEqual(selected, [playlist, playlist]);
+  assert.equal(home.paid, false);
+});
+
+test('preview reports mode/theme/page requests without state mutation or implicit Play', (t) => {
+  const f = setup(t), requests = [];
+  const view = Object.freeze({ playlist, paid: true, signedIn: true, mode: 'flow', useTheme: true, page: 0,
+    progress: Object.freeze({ last: null, community: 'Actual community total' }) });
+  const actions = Object.fromEntries(['back', 'play', 'options', 'selectMode', 'setUseTheme', 'setPage']
+    .map((key) => [key, (...args) => requests.push([key, ...args])]));
+  const s = renderPlaylistPreview(f.kit, view, actions); f.tick();
+  assert.equal(part(s, 'playlist-cover').target, undefined);
+  f.select(part(s, 'mode-boxing')); f.select(part(s, 'theme-toggle')); f.select(part(s, 'songs-down'));
+  assert.deepEqual(requests, [['selectMode', 'boxing'], ['setUseTheme', false], ['setPage', 1]]);
+  assert.equal(part(s, 'play').sub, 'Flow'); assert.equal(view.mode, 'flow');
+  s.update({ ...view, mode: 'boxing', useTheme: false, page: 1 });
+  assert.equal(part(s, 'mode-boxing').accent, true); assert.equal(part(s, 'mode-flow').accent, false);
+  assert.equal(part(s, 'play').sub, 'Boxing'); assert.equal(part(s, 'songs-down').disabled, true);
+  f.select(part(s, 'play')); assert.deepEqual(requests.at(-1), ['play']);
+  assert.ok(f.labels.some((l) => l.text === 'Song 9'));
+  s.update({ ...view, playlist: { ...playlist, songs: [] }, loading: true });
+  assert.equal(part(s, 'play').disabled, true); assert.equal(part(s, 'songs-down').hidden, true);
+  const n = requests.length; f.select(part(s, 'play')); assert.equal(requests.length, n);
+});
+
+test('Options cycles auto and 1..5 as requests; effective host response controls display', (t) => {
+  const f = setup(t), requested = [], changed = [];
+  const view = Object.freeze({ paid: true, difficulty: 'auto', obstaclesOff: false, oneHanded: false, seated: false });
+  const s = renderOptions(f.kit, view, { setDifficulty: (v) => requested.push(v),
+    setOption: (...v) => changed.push(v), done() {}, back() {} }); f.tick();
+  for (const difficulty of ['auto', 1, 2, 3, 4, 5]) {
+    s.update({ ...view, difficulty }); f.select(part(s, 'opt-difficulty'));
+  }
+  assert.deepEqual(requested, [1, 2, 3, 4, 5, 'auto']);
+  s.update(view); f.select(part(s, 'opt-seated'));
+  assert.deepEqual(changed, [['seated', true]]); assert.equal(s.view.seated, false);
+  s.update({ ...view, paid: false });
+  assert.equal(part(s, 'opt-difficulty').locked, true);
+  const n = requested.length; f.select(part(s, 'opt-difficulty')); assert.equal(requested.length, n);
+  assert.ok([...f.kit.items].some((p) => p.key === 'premium-tip'));
+});
+
+test('renderer drawings use this kit typeface/palette and never invent progress', (t) => {
+  const f = setup(t, { typeface: 'Other Font', soft: '#112233', palette: { ink: '#445566', sun: '#778899' } });
+  const s = renderPlaylistPreview(f.kit, { playlist, signedIn: true, paid: true, mode: 'flow', useTheme: false },
+    { back() {}, play() {}, options() {}, selectMode() {}, setUseTheme() {}, setPage() {} });
+  assert.ok(f.labels.every((l) => l.font.endsWith('Other Font')));
+  assert.ok(f.labels.some((l) => l.color === '#112233'));
+  assert.equal(f.labels.some((l) => l.text === 'Not played yet.'), false);
+  assert.equal(f.labels.some((l) => l.text.includes('undefined')), false);
+  renderOptions(f.kit, { paid: true, difficulty: 2 }, { back() {}, done() {}, setDifficulty() {}, setOption() {} });
+  assert.ok(f.fills.includes('#778899'));
+  s.remove();
+});
+
+test('screen retirement is scoped/idempotent; remount keeps keys with fresh native IDs', (t) => {
+  const f = setup(t), actions = { selectPlaylist() {}, library() {}, search() {} };
+  const first = renderHome(f.kit, home, actions), other = f.kit.add({ kind: 'pill', name: 'chrome', x: 0, y: 0, w: 60, onSelect() {} });
+  first.reveal({ delay: 0, stagger: 0 }); f.tick(); first.remove(); first.remove();
+  first.update({ ...home, paid: true });
+  assert.equal(first.view.paid, false);
+  f.tick(); assert.equal(other.alive, true);
+  assert.ok(first.parts.every((p) => !p.alive && !f.targets.has(p.id)));
+  const second = renderHome(f.kit, home, actions);
+  assert.deepEqual(first.parts.map((p) => p.key), second.parts.map((p) => p.key));
+  assert.ok(second.parts.every((p, i) => p.id !== first.parts[i].id));
+  f.kit.dispose(); assert.equal(f.targets.size, 0);
+});
