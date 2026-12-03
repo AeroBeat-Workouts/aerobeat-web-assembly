@@ -1,0 +1,18 @@
+PASS visible first review card {"text":"Boxing height test — Infinite · Expert · VR\nPinned review chart: BeatSaver 304ea · Standard Expert · VR Boxing · no knees/200ms · adaptive off for this test. Prepare → Play → relaxed T-pose; no camera needed.","href":"boxing-height-test/"}
+PASS same-origin exact destination ""
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.innerText: Error: strict mode violation: locator('header') resolved to 2 elements:
+    1) <header>…</header> aka getByText('Boxing height test — Infinite · Expert · VR Quest test: prepare the pinned song')
+    2) <header>…</header> aka getByLabel('Read-only live calibration').locator('header')
+
+Call log:
+  - waiting for locator('header')
+
+    at /home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/e2e-boxing-review-entry.mjs:20:158 {
+  log: [ "  - waiting for locator('header')" ]
+}
+
+Node.js v22.22.3

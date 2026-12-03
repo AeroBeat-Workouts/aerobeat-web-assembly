@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "name": "visible first review card",
+      "pass": true,
+      "data": {
+        "text": "Boxing height test — Infinite · Expert · VR\nPinned review chart: BeatSaver 304ea · Standard Expert · VR Boxing · no knees/200ms · adaptive off for this test. Prepare → Play → relaxed T-pose; no camera needed.",
+        "href": "boxing-height-test/"
+      }
+    },
+    {
+      "name": "same-origin exact destination",
+      "pass": true
+    }
+  ],
+  "errors": []
+}
