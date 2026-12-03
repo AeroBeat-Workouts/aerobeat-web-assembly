@@ -3,7 +3,7 @@
 Status: approved product direction from Derrick, 2026-12-03 16:32; implementation in progress. Backend route summary approved by Coordinator at 16:42; contract handed to bsgen for implementation/deployment.
 Owner: session-aea0dbac-1652-439d-97e6-f016fdc9eb49. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. API owner: bsgen session-6364dc40-67fe-4170-9abf-f676429d7b6c.
 Beads: delivery f0hw; original design rpno (closed); browser recorder g505i; API client xw72t. Goal cap: Maximum safe integer.
-Isolated assembly worktree: `/home/derrick/.dsh/projects/aerobeat/.form-recording-work`, initial base 778e1109. Do not modify/rebase the shared dirty assembly checkout. Plan remains here until the approved feature is delivered.
+Implementation modules were developed in isolated `/home/derrick/.dsh/projects/aerobeat/.form-recording-work` (initial base 778e1109). The production host patch and built checks now use isolated `/home/derrick/.dsh/projects/aerobeat/.form-recording-host`, based on menu owner-approved c0b6688480f1d62f0331cbec69c8db8335e73e02 with renderer445e1d18801c522f1ce1a6e6ffc12d54ec23d0ba. Never modify/rebase the shared dirty checkout or menu owner's live tree. Menu owner retains live integration; this does not authorize0.1.3/public enablement.
 
 ## Current decision and next check
 
@@ -11,7 +11,7 @@ Isolated assembly worktree: `/home/derrick/.dsh/projects/aerobeat/.form-recordin
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-Next checks: Coordinator approves route summary; recorder source tests pass; wire same-account camera mode and existing playlist boundaries; then real built webcam/IWER plus deployed authenticated API proof. No feature-completion claim before those checks. New wireframes are proposals (`ui_fidelity: not_declared`), not approved goldens. No public/stable release is authorized by this plan alone.
+Next checks: route summary approved16:42; recorder/API/panel/video surface source checks pass37/37; exact production host snapshot builds successfully. Complete controller and host wiring next, reconcile bsgen response fields/limits, then exercise real built webcam/IWER plus deployed authenticated API. No feature-completion claim before those checks. New wireframes are proposals (`ui_fidelity: not_declared`), not approved goldens. No public/stable release is authorized by this plan alone.
 
 ## Product flow
 
@@ -48,7 +48,7 @@ Store per-camera start offsets and timed discontinuities. Align playback and ana
 
 A side webcam helps observe forward/backward reach and torso lean hidden in a front image. Two uncalibrated 2D views do **not** automatically give metric 3D depth. Start with front/side view-specific observations and synchronized comparisons. Metric triangulation would need camera intrinsics/extrinsics and scale calibration, which is not claimed by this slice. Headset occlusion and body rotation reduce confidence; do not invent missing joints.
 
-## Minimal proposed server API (Coordinator approval pending)
+## Approved server routes (response fields and limits being finalized by bsgen)
 
 All routes authenticated, scoped to the current athlete. Prefix `/v1/workout-recordings` to avoid conflating personal video with existing numeric `/v1/captures`. JSON errors have stable code/message and HTTP status; no media/token data in errors.
 
@@ -120,13 +120,15 @@ Same panels in webcam/VR, same theme world. Text+color REC indicator; readable X
 
 ## Execution milestones and evidence
 
-1. **In progress: revised design/contract.** This document replaces the initial proposal; send concise summary for Coordinator's backend approval. No duplicate live acceptance matrix here.
-2. **In progress: isolated client modules.** Recorder child 95c5c3e6-b27d-470c-8044-97703576c2e4, verified running via list_agents, owns src/workout-video-recorder.js and its focused tests (g505i). Parent owns API contract/client, camera setup/feedback panels and existing playlist integration. No edits to another Lead's live tree.
-3. **Pending: server implementation/deployment.** bsgen6364dc40 owns API routes, atomic three-slot policy/private playback/deletion, pose worker and deployed test account proof after Coordinator contract approval.
+1. **Complete: revised design/routes.** Coordinator approved16:42; contract sent to bsgen. Response fields, error codes and real media limits remain that owner's implementation handoff.
+2. **In progress: isolated client modules and host.** Recorder95c5c3e6 delivered4e945e42 (15tests); API53a85c56 delivered33abb63c (12tests); parent shared paneld1e368b9 (6tests), video surface71691c0b (4tests). Source-only37/37 plus JSDoc/import/component checks pass. Production host builds via `npx vite build --config vite.integration.config.js`; unused modules are not yet product wiring. Recorder worker95c5c3e6 now implements the bounded playlist/camera controller. Parent owns minimal host adapter, real same-world preview/playback and tests.
+3. **In progress: server implementation/deployment.** bsgen6364dc40 owns API routes, atomic three-slot policy/private playback/deletion, pose worker and deployed test account proof. Approved contract sent; exact response schemas and deployed proof still awaited.
 4. **Pending: built boundary QA.** Existing real assembly/E2E runner, fake synthetic webcam plus IWER in the actual composed build; 1/2-camera contexts, paired account ownership, controller start once, whole playlist and early end, processing→feedback, private playback/delete, fourth workout replaces oldest, camera/upload failure, sign-out teardown and no scoring/numeric-capture regression. Source fixtures alone are not acceptance. Use project browser lock; Pico runs one browser at a time. Backend fake routes prove client behavior only; require deployed API checks separately.
 5. **Pending: docs and handoff.** Update README/user help for permissions, supported devices, three slots/oldest replacement, privacy/retention and processing delay. Commit/push explicit owned files and exact tested pins; report local-built and deployed evidence separately. Request Coordinator-led physical phone/Quest checks where not provable via emulation.
 
-Required live acceptance row keys (owner session above; tool configuration pending first built candidate): `recording.webcam`, `recording.two-cameras`, `recording.vr`, `recording.early-end`, `recording.private-three-slots`, `recording.server-analysis`. No passing rows or installed acceptance claimed yet.
+Resume: collect controller worker95c5c3e6 in `.form-recording-work`, cherry-pick its explicit commit into `.form-recording-host`, reconcile one backend response adapter, wire setup/feedback and `startRun`/`backToMenu` boundaries on that frozen host, then rebuild and run the real browser route. No active background shell jobs remain at16:59. Timer remains armed.
+
+Required live acceptance row keys (tool configured in owning Lead session;0/6 required rows pass; build pin remains WIP until wired candidate): `recording.webcam`, `recording.two-cameras`, `recording.vr`, `recording.early-end`, `recording.private-three-slots`, `recording.server-analysis`. No passing rows or installed acceptance claimed yet.
 
 ## Existing source references
 
