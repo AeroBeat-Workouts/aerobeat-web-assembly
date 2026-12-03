@@ -1171,8 +1171,11 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
     get hidden() { return screen.id === "hidden"; },
     /** WebXR: { supported, available, active, hit, enter(), exit(), onChange(fn) }. See xr.js and mountVrButton. */
     xr,
-    /** Runs fn when the menu is destroyed (for host-owned DOM such as the VR button). @param {() => void} fn */
-    onDestroy(fn) { onDestroy.push(fn); },
+    /** Runs fn when the menu is destroyed. Returns an unsubscribe function. @param {() => void} fn */
+    onDestroy(fn) {
+      onDestroy.push(fn);
+      return () => { const index = onDestroy.indexOf(fn); if (index >= 0) onDestroy.splice(index, 1); };
+    },
     /** Design-camera projection of a world point onto the 1600x1000 design frame (VR probe hook). */
     designProject: (/** @type {import("playcanvas").Vec3} */ p) => { const v = designProject(p, new pc.Vec3()); return { x: v.x, y: v.y, depth: v.z }; },
 
@@ -1202,6 +1205,24 @@ void main(){ vec3 d = normalize(vWorld - view_position); gl_FragColor = vec4(tex
       });
       extras.push(x);
       return x;
+    },
+    /**
+     * Unregisters a host-owned target, without destroying its caller-owned visual.
+     * Removes both the native hands registration and runtime drawing state.
+     * @param {string} name Unique name supplied to addTarget.
+     * @returns {boolean} Whether a host-owned target was removed.
+     */
+    removeTarget(name) {
+      const index = extras.findIndex((x) => x.name === name);
+      if (index < 0) return false;
+      const [x] = extras.splice(index, 1);
+      x.hover = false; x.arm = 0; x.live = false; x.blocked = true;
+      const handIndex = hands.targets.findIndex((target) => target.name === name);
+      if (handIndex >= 0) {
+        hands.targets[handIndex].disabled = true;
+        hands.targets.splice(handIndex, 1);
+      }
+      return true;
     },
     /**
      * Tears the menu down: removes its window, viewport and canvas listeners, destroys the

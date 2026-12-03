@@ -25,6 +25,27 @@ Theme authors: skip to [How to create an AeroBeat menu theme](#how-to-create-an-
 - `webcam.js` (`@aerobeat/web-assembly/menu/webcam`, separate so camera-less menus import no CV code): `startWebcamWrists` and `mountCameraButton`, the real AeroBeat pose pipeline as a menu input. See [Webcam wrists](#webcam-wrists).
 - `content.js`: turns playlist data into menu content (names, counts, first three songs, cover URLs).
 
+## Production parts kit
+
+`createKit(menu, pc)` builds panels, pills, bubbles, rings and content plates on the actual menu. It uses optional `theme.parts`, with neutral defaults. Aqua supplies the first production appearance. This is a library API; screen migration is separate.
+
+```js
+import { createKit } from '@aerobeat/web-assembly/menu';
+const kit = createKit(menu, pc);
+const back = kit.add({ name: 'back', kind: 'pill', x: 180, y: 880,
+  w: 320, h: 120, corner: true, label: 'Back', onSelect: onBack });
+back.set({ label: 'Return', onSelect: onReturn });
+// Later: kit.clear() animates non-kept parts out; kit.dispose() tears down immediately.
+```
+
+The host supplies its callbacks, routes, text/keypad values and scroll offsets. Compose those controls from ordinary parts; update content with `set`/`redraw` rather than adding a second input controller. `kit.draw` contains per-kit canvas helpers, and `kit.tokens` exposes the merged palette/font. Geometry changes use remove/add; content patches preserve identity. Parts have a stable `key` and fresh native `id`, even across kit instances.
+
+Selection uses existing mouse/touch/wrist/XR rules. Disabled, hidden and removing parts cannot select. Locked parts open Premium only after completed selection. An `inset` option changes the actual native registration; `part.target` is only drawing state. The Home design uses inset32 on its three recommendation targets, not a global default.
+
+Dispose the kit before rebinding to a different menu/theme. Menu destruction also disposes it. Disposal removes native targets, update listeners, timers, textures and owned visual resources. `menu.removeTarget(id)` unregisters a host target without destroying its visual; `menu.onDestroy(fn)` returns an unsubscribe function.
+
+Do not call `menu.setHidden(true)` merely to hide stock controls: it hides custom menu input too. Screen composition and stock-control replacement belong to the integration adapter. The kit owns no screen registry or navigation state. Its optional appearance contract is documented in web-contracts; required legacy theme roles/HUD remain mandatory.
+
 ## Why here
 
 The runtime is AeroBeat product composition: screen flow, input policy and content. That is what this repo assembles. `aerobeat-web-renderer` owns gameplay rendering with its own `Application` lifecycle, and `aerobeat-web-ui` owns DOM Web Components. Neither fits a world-space PlayCanvas menu. If a second consumer appears, the folder can move into its own package unchanged: it imports only PlayCanvas (passed in as `pc`) and `@aerobeat/web-contracts/menu-theme-contracts`.
