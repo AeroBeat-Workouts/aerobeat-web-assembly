@@ -1,6 +1,112 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Actual paired QA COMPLETE — candidate REJECTED; resources CLOSED
+## Active08:03 scope change — natural audio end to completed PLAYING scene
+
+Coordinator via parentc19 explicitly withdrew4169.8ms as athlete-visible acceptance:
+that old metric starts at hostedPlayEnd and ends at COUNTDOWN, neither the actual music
+end nor first playable scene. Historical250ms failures remain real. Same five tracker
+keys remain; the existing boundary requirement becomes <=250ms across the complete
+natural boundary AND <=5500ms audio-end→completed correct N1 PLAYING render with matching
+advancing audio. Pair scope is pending parent/Coordinator; measurement is pair-agnostic.
+
+Owned approved slice from33ca667: optional measurement in existing hosted runner, focused
+source-regression tests, docs, and one bounded existing-normal stage comparison. Original
+90/190 visual barriers/620refs/5%zeroMasks remain unchanged and separate. No product,
+SDK, generic validator/write path, dependency, build, browser, remote, new CPU profile,
+clock fake, audio skip, framework or source API change. SDK143 independently owns PCM/
+preview work; do not interrupt. Beadkpb9 stays OPEN/in_progress/assigned parentc19.
+
+Implemented source observers: authoritative AudioClock music-EOF crossing with explicit
+wall/context-clock mapping and uncertainty; retain graph/package/generation/audio/world/
+calibration guards through completed native callback in actual PLAYING state. Add an
+optional bounded stop at that endpoint, not countdown. If clock observation is missing,
+record the gap, never substitute hostedPlayEnd or fabricate a precise audio-end timestamp.
+Source-only measurement tests are NOT athlete/local-built/physical acceptance. Parent
+alone books a fresh natural run after combined SDK+measurement source is ready. All old
+hardware is closed/returned e3c54019/reminder50deleted; NO live grant/tunnel.
+
+Parallel helper70 owns ONE read-only comparison of already-local old5dd/new0f normal
+stages and source fallback path; no new profiling/research/design chain. Main owns runner,
+tests, same-row definition update, docs/Bead and one source-ready commit/push/report.
+
+## Source-ready measurement and bounded comparison —08:28 checkpoint
+
+Implemented only existing runner/test/docs. Optional `--stop-after-next-playable`
+requires `--performance-only --profile`, no capture barrier and no countdown stop.
+It reuses current graph AudioClock/source/status and completed native recorder callback.
+No source/API/audio mutation, new framework, context monkey-patch or product fix.
+
+Audio-end proof is explicitly an interval, NOT an exact timestamp: last matching
+running unsaturated AudioClock read→first music-duration crossing, before/after wall
+reads and complete clock/source/status metadata retained. Decoded music duration is
+separate from possible longer scoring tail. Derived context EOF is last context plus
+remaining music; no invented wall-time conversion. Worst-case upper latency is
+submittedAt minus earliest EOF bound; lower is submittedAt minus latest bound. Complete
+native window conservatively starts1500ms before earliest bound and uses inclusive
+`f.t >= start && f.t - f.dt <= end`. Raw private onended callback timestamp and physical
+speaker/headset output latency remain UNKNOWN; no acoustic claim. Missing matching
+clock observations are explicit unavailableReason, never hosted-end substitution.
+
+Completed N1 render must be PLAYING with positive timeline and advancing matching
+AudioClock/source/generation versus previous native callback. Package/content package,
+activation sessionGeneration/frameTimer1, original graph/app/XRsession/retained body,
+valid calibration/recentred, one app/worldbuild+reuse, requests1/ends0 are checked through
+callback completion. Whole-live end extends through this PLAYING callback. Original
+hosted-end/countdown values remain diagnostics only; original visual modes unchanged.
+
+Focused new source measurement tests8 cover EOF/scoring-tail separation, callback
+completion, countdown/frozen/wrong identities/graph/XR/calibration, missing EOF, worst-
+case5500 arithmetic, inclusive boundary straddles and optional mode wiring. Enrolled
+in existing test:unit list (no dependency or framework change; existing script enrolled
+the new test). Combined affected source tests50/50 PASS plus node--check and
+check:jsdoc/imports/components/docs and git diff--check PASS: FINALjob787 collected0
+after diagnostic/docs edit; earlier779 also50/50/fourgates0. Initial job777 was26/26
+tests then jsdoc rejected missing @ts-check; header fixed, no gate bypass.
+Full npm check still NOT claimed (known protected canonical provenance/browser
+boundary from prior slice); no new browser/build/profile/remote run this slice.
+
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b rev227221: SAMEfive keys/required levels.
+Golden evidence metadata corrected to actual cold foreground fallback (not map-id/API
+inference), statuses/PNGs/build/620refs unchanged; warm evidence also explicitly withdraws
+old4169.8 timing, retaining its actual valid foreground/finalrating PASS only.
+Native boundary+whole references/expected updated to Coordinator08:03 definition;
+old endpoint evidence INVALID, no current new-endpoint5500 proof. Real historical
+275.7/366.6ms250 failures remain. Normal1PASS3.08/normal2FAIL8.15/warmPASS unchanged on
+frozen currentdde7d45/0f/8401/86; no new build promoted. Pair scope still pendingparent.
+
+Helper70 bounded existing-normal result (LOCAL ONLY, completed, no further chain):
+- Largest added wall stage is prepareAdaptiveSong: old169415.9→182480.9=13.0650s;
+  new186812.9→229336.6=42.5237s, +29.4587s. Inner awaits are not split in saved profile;
+  not a claim of29.46s synchronous CPU or a specific decoder. Static index.js2852–2871
+  loads each difficulty, conditionally reprocesses Boxing, then loadSiblingPackages;
+  prepared-family fast branch2838–2848 is separate. Dominant inner call UNKNOWN.
+- Import62.2055→77.3497s (+15.1442) contains refresh15.8074→18.8064 (+2.9990),
+  selection6.5642→16.2947 (+9.7305), remaining39.8339→42.2486 (+2.4147). Do NOT
+  add nested refresh/selection twice. Within selection performSelectContent3.1994→
+  6.7565 (+3.5571); pre-call1.0753→4.0124 (+2.9371), post-call2.2895→5.5258
+  (+3.2363). Static selection4331loadPackage/4338performSelectContent/4345–4350
+  optional reprocess/replace are await candidates, not actual SDK CPU attribution.
+- Five worker conversion aggregate span8.6732→8.7093 (+0.0361); nested audio decode
+  .8982→1.0669 (+.1687) does not explain most selection/import regression.
+- Actual normal logs confirm1d436,849a and Samsung4.00444s then foreground849a
+  importBeatSaverById at end107206.9/109462.2 with five worker converts, full refresh
+  and selection, not prepared-snapshot consumption. No prepareNext/API-family rows.
+  Source app.js269/283–299 branches on provider marker (api-content.js411), not mapid;
+  normal actual cold vendor-authoring fallback differs from daily155 API Native warm
+  path. Saved playlist metadata still says daily155: this does NOT certify actual
+  maps' provider. Logs do not serialize each run-map.provider/failed API-prepare attempt;
+  cannot independently exclude an initial API-marked prepare returningnull.
+- Scene-ready163.1817→204.2545 is a separate SCENE-clock endpoint. Correct saved new
+  firstValidNextFrame.t229399.9000005722/submitted229407.6 vsold209396.4 PERFORMANCE
+  clock must NOT be equated to sceneReady or summed from overlapping stage spans.
+
+Next: parent integrates source-ready measurement with independently owned SDK143 PCM/
+preview, resolves natural pair gate scope with Coordinator, then books FRESH natural
+runtime. Use new optional stop, not old countdown flag, and original visual cases
+separately. No worker runtime permission/grant. Bead remains OPEN/parentc19; this source
+slice does not fix old250 failures or normal2late-seamFAIL, nor prove athlete acceptance.
+
+## Historical07:56 actual paired QA — REJECTED; old readiness definition withdrawn
 
 The new dde7d45/authoring0f/content8401/vendor86 candidate improves Native readiness to
 4169.8ms, but fails whole366.6ms and complete-boundary275.7ms against250ms. Normal first

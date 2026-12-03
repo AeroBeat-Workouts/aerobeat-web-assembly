@@ -76,7 +76,9 @@ const pageUrl = (query) => {
 };
 const profile = Boolean(flag('profile'));
 const performanceOnly = Boolean(flag('performance-only'));
+const stopAfterNextPlayable = Boolean(flag('stop-after-next-playable'));
 if (performanceOnly && (!profile || flag('capture-scene-starts'))) throw new Error('Plain live-preparation performance requires --profile and no visual clock barrier');
+if (stopAfterNextPlayable && (!performanceOnly || flag('stop-after-next-start'))) throw new Error('--stop-after-next-playable requires --performance-only --profile, no capture barrier and no countdown stop');
 const profileRows = [];
 // Observational wrappers only: invoke original methods with unchanged arguments/results.
 function installPhaseProfile() {
@@ -143,6 +145,75 @@ function installPhaseProfile() {
   observer.observe({ entryTypes: ['longtask'] });
 }
 
+/** Optional observation only. Music EOF is bracketed by real AudioClock reads, never hostedPlayEnd.
+ * No exact onended timestamp is exposed by the audio service: preserve that uncertainty, and gate
+ * the worst-case latency. This is an AudioClock/IWER scene observation, not acoustic output proof.
+ */
+function installPlayableMeasurement() {
+  const w = window, g = w.__game, r = w.__rec;
+  const m = r.athleteTransition = { definition: 'music AudioClock EOF → completed N1 PLAYING scene with advancing matching audio', audioEnd: null, firstPlayableNextFrame: null };
+  let baseline = null, beforeEnd = null, previousNext = null, rendered = null, inDisplay = false;
+  const sample = () => {
+    const beforeMs = performance.now(), graph = g.graph;
+    const clock = graph.audio.getClockSnapshot(), status = graph.audio.getStatus(), source = graph.audio.getSource();
+    const session = graph.gameplay.getSnapshot().session, content = graph.content.getSnapshot();
+    return { beforeMs, afterMs: performance.now(), clock, status, sourceId: source?.id, musicDurationSeconds: source?.durationSeconds, packageId: session?.packageId, contentPackageId: content?.packageId, sessionGeneration: g.sessionGeneration, state: session?.state, timelinePositionMs: session?.timelinePositionMs, frameTimer: g.frameTimer };
+  };
+  const sameWorld = () => {
+    const d = g.graph.renderer.describe();
+    return baseline && g.graph === baseline.graph && g.hostedVr?.app === baseline.app && g.hostedVr?.app?.xr?.session === baseline.xrSession && g.xrPresentation?.body === baseline.body && g.xrPresentation?.playCalibrationId != null && g.xrPresentation?.recentred === true && r.calls === 1 && r.ends === 0 && d.applicationsCreated === 1 && d.hosted?.worldBuilds === 1 && d.hosted?.worldReuses === 1;
+  };
+  const matchesNext = (s) => {
+    const expected = r.nextActivationReady;
+    return w.__run?.index === 1 && expected && sameWorld() && s.packageId === expected.packageId && s.contentPackageId === expected.packageId && s.sessionGeneration === expected.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${expected.packageId}:audio` && s.status.sourceId === s.sourceId;
+  };
+  const observeEnd = () => {
+    if (w.__run?.index !== 0 || m.audioEnd) return;
+    const s = sample();
+    if (!baseline && s.state === 'playing' && s.clock.playing && s.status.state === 'playing' && g.xrPresentation?.body && g.xrPresentation?.playCalibrationId != null && g.hostedVr?.app?.xr?.session) baseline = { graph: g.graph, app: g.hostedVr.app, xrSession: g.hostedVr.app.xr.session, body: g.xrPresentation.body, sourceId: s.sourceId, audioGeneration: s.status.generation, packageId: s.packageId, sessionGeneration: s.sessionGeneration };
+    if (!baseline || g.graph !== baseline.graph || s.sourceId !== baseline.sourceId || s.status.generation !== baseline.audioGeneration || s.sessionGeneration !== baseline.sessionGeneration || s.frameTimer !== 1 || s.status.contextState !== 'running' || !(s.musicDurationSeconds > 0)) return;
+    if (s.clock.playing && s.status.state === 'playing' && s.clock.positionSeconds < s.musicDurationSeconds) beforeEnd = s;
+    else if (beforeEnd && ['playing', 'completed'].includes(s.state) && ['playing', 'stopped'].includes(s.status.state) && s.clock.positionSeconds >= s.musicDurationSeconds && s.clock.contextTimeSeconds > beforeEnd.clock.contextTimeSeconds) {
+      m.audioEnd = { method: 'authoritative AudioClock music-EOF crossing bracket (not hosted event)', earliestMs: beforeEnd.beforeMs, latestMs: s.afterMs, uncertaintyMs: s.afterMs - beforeEnd.beforeMs, contextEndSeconds: beforeEnd.clock.contextTimeSeconds + beforeEnd.musicDurationSeconds - beforeEnd.clock.positionSeconds, before: beforeEnd, crossing: s };
+    }
+  };
+  const observe = (fn) => { try { fn(); } catch (error) { m.observationError ??= String(error); } };
+  const display = g.runDisplayFrame;
+  g.runDisplayFrame = function (...args) {
+    const outer = inDisplay; inDisplay = true;
+    try { observe(observeEnd); return display.apply(this, args); } finally { inDisplay = outer; }
+  };
+  const render = g.renderGameplay;
+  g.renderGameplay = function (...args) {
+    const result = render.apply(this, args);
+    if (inDisplay && !m.firstPlayableNextFrame) observe(() => { const s = sample(); if (matchesNext(s)) rendered = s; });
+    return result;
+  };
+  // Called by the existing native XR recorder only AFTER the original callback returns.
+  r.finishPlayableFrame = (callbackStartedAt, xrTime) => observe(() => {
+    if (m.firstPlayableNextFrame || !rendered || rendered.beforeMs < callbackStartedAt) return;
+    const s = sample(), prior = previousNext; previousNext = s;
+    if (!matchesNext(s) || !matchesNext(rendered)) { previousNext = null; return; }
+    if (prior && matchesNext(prior) && s.state === 'playing' && rendered.state === 'playing' && s.clock.playing && rendered.clock.playing && s.status.state === 'playing' && rendered.status.state === 'playing' && s.status.contextState === 'running' && rendered.status.contextState === 'running' && s.timelinePositionMs > 0 && prior.status.generation === s.status.generation && rendered.status.generation === s.status.generation && s.clock.contextTimeSeconds > prior.clock.contextTimeSeconds && rendered.clock.positionSeconds > prior.clock.positionSeconds && s.clock.positionSeconds >= rendered.clock.positionSeconds) {
+      m.firstPlayableNextFrame = { ...rendered, submittedAt: performance.now(), xrTime, previousAudio: prior, completedAudio: s, guards: { sameGraphWorldXrCalibration: true, correctPackageGenerationTimer: true, matchingAdvancingAudio: true } };
+    }
+  });
+}
+
+function summarizePlayableMeasurement() {
+  const r = window.__rec, m = r.athleteTransition, end = m.firstPlayableNextFrame?.submittedAt;
+  if (!m.audioEnd) m.unavailableReason = 'No matching running AudioClock pre-EOF/crossing pair; hostedPlayEnd is NOT an audio-end substitute';
+  else if (!Number.isFinite(end)) m.unavailableReason = 'No completed correct N1 PLAYING render with advancing matching audio and graph/XR/calibration guards';
+  else {
+    const start = m.audioEnd.earliestMs - 1500;
+    const intervals = r.xrFrames.filter((f) => f.t >= start && f.t - f.dt <= end);
+    m.boundary = { start, end, count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)) };
+    m.latencyMs = { lower: end - m.audioEnd.latestMs, upper: end - m.audioEnd.earliestMs };
+    m.passes = intervals.length > 0 && m.boundary.longest <= 250 && m.latencyMs.lower >= 0 && m.latencyMs.upper <= 5500;
+  }
+  return m;
+}
+
 /** Test-only recorder: every navigator.xr.requestSession, XRSession "end", and each rAF frame time. */
 function recorder() {
   const rec = { calls: 0, ends: 0, frames: [], xrFrames: [] };
@@ -163,6 +234,7 @@ function recorder() {
         // First completed native render callback whose activation was already ready.
         // No snapshot work on every frame, synthetic frame, or assigned song clock.
         if (!rec.firstValidNextFrame && rec.nextRendered?.t >= now) rec.firstValidNextFrame = { t: now, submittedAt: performance.now(), xrTime: time, ...rec.nextRendered };
+        rec.finishPlayableFrame?.(now, time);
       });
       return session;
     };
@@ -197,6 +269,7 @@ async function open(journey, query, xr) {
   await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); return Boolean(g?.graph && g.lifecycle === 'connected'); }, null, { timeout: 90000 });
   await page.waitForFunction(() => !(/** @type {any} */ (window).__menu?.moving), null, { timeout: 30000 }).catch(() => {});
   if (profile) await page.evaluate(installPhaseProfile);
+  if (stopAfterNextPlayable) await page.evaluate(installPlayableMeasurement);
   // Visual-only: the awaited identity seam is AFTER adaptive preparation and BEFORE requestStart.
   // Its post-await barrier aligns the actual advancing scene clock even when adaptive cache cost differs.
   // Never assign a clock, freeze animation, synthesize a render, or use this mode for latency acceptance.
@@ -218,7 +291,7 @@ async function open(journey, query, xr) {
   const shot = async (state) => { if (performanceOnly) return; const before = await actualClock(); const buf = await page.screenshot(); const after = await actualClock(); writeFileSync(path.join(outDir, `${state}-clock.json`), JSON.stringify({ before, after }, null, 2)); writeFileSync(path.join(outDir, `${state}.png`), buf); captures.push({ state, buf }); };
   const close = async () => {
     if (profile) {
-      const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, firstSongReady: window.__rec?.firstSongReady, nextActivationReady: window.__rec?.nextActivationReady, firstValidNextFrame: window.__rec?.firstValidNextFrame, livePreparation: window.__rec?.livePreparation, ends: window.__ends }));
+      const data = await page.evaluate(() => ({ url: location.href, proof: document.querySelector('meta[name="aerobeat-release-proof"]')?.content, build: window.__integration?.build, playlist: window.AEROBEAT_PROTOTYPE?.playlistOfTheDay, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), rows: window.__phaseRows, frames: window.__rec?.frames, xrFrames: window.__rec?.xrFrames, firstSongReady: window.__rec?.firstSongReady, nextActivationReady: window.__rec?.nextActivationReady, firstValidNextFrame: window.__rec?.firstValidNextFrame, livePreparation: window.__rec?.livePreparation, athleteTransition: window.__rec?.athleteTransition, ends: window.__ends }));
       profileRows.push(data); writeFileSync(path.join(outDir, 'phase-profile.json'), JSON.stringify(profileRows, null, 2));
       const completed = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve)); await cdp.send('Tracing.end');
       const { stream } = await completed; let trace = ''; for (;;) { const chunk = await cdp.send('IO.read', { handle: stream }); trace += chunk.data; if (chunk.eof) break; } await cdp.send('IO.close', { handle: stream });
@@ -270,6 +343,7 @@ async function journeyAdvance() {
     // through calibrating for a frame or two (no prompt) while the kept T-pose is applied, then counts down.
     await page.waitForFunction(() => { const g = /** @type {any} */ (document.querySelector('aero-game')); const st = g.graph.gameplay.getSnapshot().session?.state; return /** @type {any} */ (window).__run.index === 1 && g.hostedVr && ['countdown', 'playing'].includes(st) && !g.xrLoadingLabel; }, null, { timeout: flag('capture-scene-starts') ? 300000 : 120000 }).catch(() => {});
     if (performanceOnly) await page.waitForFunction(() => Boolean(window.__rec?.firstValidNextFrame), null, { timeout: 15000 }).catch(() => {});
+    if (stopAfterNextPlayable) await page.waitForFunction(() => Boolean(window.__rec?.athleteTransition?.firstPlayableNextFrame), null, { timeout: SONG1_TIMEOUT }).catch(() => {});
     const transition = await page.evaluate((endT) => { const r = /** @type {any} */ (window).__rec, frames = r.xrFrames?.length ? r.xrFrames : r.frames; const ready = performance.now(), around = frames.filter((f) => f.t >= endT - 1500 && f.t - f.dt <= ready), all = frames.filter((f) => f.t < endT - 1500).map((f) => f.dt).sort((a, b) => a - b), median = all[Math.floor(all.length / 2)] ?? 0; return { count: around.length, median: Math.round(median), longest: Math.max(0, ...around.map((f) => f.dt)), long: around.filter((f) => f.dt > 0).map((f) => Math.round(f.dt)).sort((a, b) => b - a).slice(0, 5) }; }, end1?.t ?? 0);
     s = await gameState(page);
     const ss = await page.evaluate(() => (/** @type {any} */ (window)).__run);
@@ -279,11 +353,16 @@ async function journeyAdvance() {
     step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) from 1.5 s before song 1 end through song 2 readiness)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
     must(`${j} 7 song 2 starts in the same session: hosted again, world reused (builds 1, reuses 1), no T-pose prompt (calibration kept)`, s.hostedVr && s.presenting && s.hosted.worldBuilds === 1 && s.hosted.worldReuses === 1 && s.state !== 'calibrating' && !s.hud.join(' ').includes('T-pose') && ss.index === 1, JSON.stringify({ s, run: ss }));
     if (performanceOnly) {
-      const live = await page.evaluate((endT) => {
-        const r = window.__rec, start = r.firstSongReady, end = r.firstValidNextFrame?.submittedAt;
+      const live = await page.evaluate(({ endT, playable }) => {
+        const r = window.__rec, start = r.firstSongReady, end = playable ? r.athleteTransition?.firstPlayableNextFrame?.submittedAt : r.firstValidNextFrame?.submittedAt;
         const intervals = (r.xrFrames ?? []).filter((f) => f.t >= start && f.t - f.dt <= end);
-        return r.livePreparation = { start, end, firstValidNextFrame: r.firstValidNextFrame, endToFirstValidMs: end - endT, count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)), top: intervals.map((f) => f.dt).sort((a, b) => b - a).slice(0, 10) };
-      }, end1?.t ?? 0);
+        return r.livePreparation = { start, end, firstValidNextFrame: r.firstValidNextFrame, endToFirstValidMs: (playable ? r.firstValidNextFrame?.submittedAt : end) - endT, ...(playable ? { endpoint: 'completed N1 PLAYING', firstPlayableNextFrame: r.athleteTransition?.firstPlayableNextFrame, hostedEndToPlayableDiagnosticMs: end - endT } : {}), count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)), top: intervals.map((f) => f.dt).sort((a, b) => b - a).slice(0, 10) };
+      }, { endT: end1?.t ?? 0, playable: stopAfterNextPlayable });
+      if (stopAfterNextPlayable) {
+        const athlete = await page.evaluate(summarizePlayableMeasurement);
+        console.log(`PROFILE natural audio-end/playable-scene (clock bracket, not acoustic): ${JSON.stringify(athlete)}`);
+        step(`${j} 7d COMPLETE natural boundary <=250ms AND music AudioClock EOF→completed PLAYING scene worst-case <=5500ms`, athlete.passes === true, JSON.stringify(athlete));
+      }
       if (flag('expect-family-warm')) {
         const warm = await page.evaluate(() => window.__phaseRows.filter((r) => r.phase === 'game.nextPackageFamily'));
         step(`${j} 7c validated next family finishes during current song without foreground mutation`, warm.some((r) => r.song === 0 && !r.error && r.end <= end1.t && r.foregroundUnchanged && ['countdown', 'playing'].includes(r.foregroundBefore?.state) && ['countdown', 'playing'].includes(r.foregroundAfter?.state)), JSON.stringify(warm));
@@ -292,6 +371,7 @@ async function journeyAdvance() {
       step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
     }
     await shot('hosted-advance-song2');
+    if (stopAfterNextPlayable) { console.log('PROFILE bounded natural run: stopped after PLAYING endpoint observation (or recorded missing observation); hosted-end/countdown timing is diagnostic ONLY, not athlete acceptance; final-song/exit assertions not run'); return; }
     if (flag('stop-after-next-start')) { console.log('PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
     const rec2 = await page.evaluate(() => { const r = /** @type {any} */ (window).__rec; return { calls: r.calls, ends: r.ends }; });
     must(`${j} 8 still one session (requestSession 1, ends 0) and one PlayCanvas application for the whole playlist`, rec2.calls === 1 && rec2.ends === 0 && s.apps === apps0, JSON.stringify({ rec2, apps: [apps0, s.apps] }));

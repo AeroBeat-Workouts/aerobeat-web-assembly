@@ -761,6 +761,34 @@ Raw `0.0.36` remains immutable failed physical evidence, and raw `0.0.37` throug
 
 ## Validation
 
+### Natural hosted next-song timing (developer QA)
+
+The existing `scripts/e2e-hosted-scene.mjs --journey=advance` runner has an optional
+`--performance-only --profile --stop-after-next-playable` mode. Supply the approved
+map pair separately; the measurement does not choose one. It takes no screenshots and
+rejects capture-clock barriers or the old `--stop-after-next-start` countdown stop.
+The original visual 90/190 scene-clock seams and comparison references are unchanged.
+
+`phase-profile.json` records `athleteTransition`. Music end is an interval between
+matching production AudioClock reads before and at decoded-music EOF (end of file),
+not the later hosted-play-end event and not a longer silent scoring tail. It records
+both performance-clock read brackets, audio context/position clocks, decoded duration,
+source/generation and uncertainty; `contextEndSeconds` is derived from the last
+unsaturated clock read, not invented as an exact wall timestamp. The private raw
+AudioBufferSourceNode `onended` timestamp and physical speaker/headset output latency
+are not exposed or claimed. Missing matching EOF observations produce an explicit gap,
+never a hosted-event substitute or timing pass.
+
+The endpoint is the first completed native callback that rendered the correct next
+package in PLAYING with matching advancing audio. Graph, session generation, frame
+timer, one app/world/XR session and retained calibration must still match. The bounded
+run stops there, not after the whole second song. The timing gate uses the worst-case
+latency from the EOF interval (<=5500ms) AND every inclusive native interval across
+the complete boundary (<=250ms); the whole-live <=250ms window also extends through
+that completed PLAYING callback. Old hosted-end→countdown values remain diagnostics
+only: the historical4169.8ms is withdrawn as athlete acceptance. Source-only checks
+in `test/hosted-playable-measurement.test.js` do not replace a fresh real natural run.
+
 ### Reproducible npm pack modes
 
 Release QA must pack only from an explicitly supplied clean detached worktree. Before packing, normalize tracked files from the Git index (`100644→0644`, `100755→0755`) and assert the result; never run the normalizer against the canonical checkout:
