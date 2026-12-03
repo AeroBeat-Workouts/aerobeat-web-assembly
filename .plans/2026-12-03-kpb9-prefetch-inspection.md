@@ -1,6 +1,41 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Active08:03 scope change — natural audio end to completed PLAYING scene
+## Current08:35 pair answer — REALdaily timing gate, cold natural diagnostic
+
+Parent relayed Coordinator43415 PAIRANSWER08:07 at08:35: REAL API DAILY155→849a is
+actual music-audio-end→completed first PLAYING/advancing-audio <=5500 AND worst native
+XR interval <=250 (complete boundary and whole-live). Cold4s1d436→849a also measured
+NATURALLY but DIAGNOSTIC ONLY, not a timing gate. Slow cold fallback gets a separate
+Bead if fresh evidence warrants. Generic pair ambiguity is resolved; measurements stay
+pair-agnostic and parent supplies actual expected maps.
+
+Original90/190 visual620refs/5% gates are NOT removed. SAME5required rows retained;
+golden2FAIL8.15 is not downgraded/dropped. Parent separately clarifies cold-time versus
+visual scope with Coordinator; do not infer a visual exemption from timing diagnostic.
+
+Source-readycb8cc72/treef4fc8a79 was pushed/verified08:33 and reported512e4f41 before
+this answer arrived. Minimal follow-up adds optional --playable-diagnostic-only,
+requiring existing natural --stop-after-next-playable mode. Still observes actual EOF
+and completed PLAYING/audio/world guards and records whole/boundary/latency numbers;
+omits legacy-relative/whole/complete TIMING assertions, emits gateApplied:false and
+NO athlete passes. Daily must use normal timing-gated playable mode, never diagnostic.
+No N0 stop or capture/clock barrier added. Old/default/visual modes unchanged.
+
+Tracker233531 updated SAMEtwo native expected/references to realdaily155→849a; old
+proof still INVALID, actual old250 failures remain real, old4.17 athletePASS withdrawn.
+Other three rows/statuses/build/refs untouched (normal1PASS/normal2FAIL/warmPASS,2/5).
+No new build/browser/native/profile/remote or SDK143/product modification authorized.
+Source check51/51 (9new +42existing), node--check, four static gates and diff--check
+PASS; job816 collected0. Cold-latency followup aerobeat-web-assembly-a5wa filed OPEN
+with discovered-from:kpb9, based explicitly on existing normal-capture119.9275s wall
+span, NOT a newly natural/physical acceptance claim. Next parent-owned check is fresh
+cold natural diagnostic; no source redesign approved or native timing blocker added.
+CLI created_by defaults to Derrick Barra; actual filing agent is QAchild15c and an
+explicit authored comment records that correction (no human-authored work claimed).
+Next commit/push and authoredBead handoff; parent alone booksFRESH after both source
+lanes ready. No local or remote runtime started by this child.
+
+## Prior08:03 scope change — natural audio end to completed PLAYING scene
 
 Coordinator via parentc19 explicitly withdrew4169.8ms as athlete-visible acceptance:
 that old metric starts at hostedPlayEnd and ends at COUNTDOWN, neither the actual music

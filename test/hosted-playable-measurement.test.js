@@ -24,7 +24,7 @@ function fixture() {
   const endMusic = () => { frame(1000); clock.contextTimeSeconds = 20.1; clock.positionSeconds = 10.1; frame(1100); };
   const next = () => { run.index = 1; game.sessionGeneration = 4; session.packageId = content.packageId = 'n1'; session.state = 'countdown'; session.timelinePositionMs = 0; source.id = status.sourceId = 'n1:audio'; source.durationSeconds = 20; status.generation = 2; status.state = 'paused'; clock.playing = false; clock.positionSeconds = 0; clock.contextTimeSeconds = 25; description.hosted.worldReuses = 1; rec.nextActivationReady = { packageId: 'n1', sessionGeneration: 4 }; frame(3000); };
   const playing = (position = 0.2) => { session.state = status.state = 'playing'; session.timelinePositionMs = position * 1000; clock.playing = true; clock.positionSeconds = position; clock.contextTimeSeconds = 25 + position; };
-  return { game, graph, clock, status, source, session, content, description, rec, run, frame, endMusic, next, playing, summarize: () => vm.runInContext('summarizePlayableMeasurement()', context), draws: () => draws };
+  return { game, graph, clock, status, source, session, content, description, rec, run, frame, endMusic, next, playing, summarize: (options) => { context.options = options; return vm.runInContext('summarizePlayableMeasurement(options)', context); }, draws: () => draws };
 }
 
 test('music EOF uses authoritative AudioClock crossing with uncertainty, not scoring tail or hosted end', () => {
@@ -97,6 +97,17 @@ test('complete boundary retains inclusive straddling intervals through completed
   f.rec.xrFrames = [{ t: 600, dt: 200 }, { t: 4200, dt: 300 }, { t: 4500, dt: 100 }];
   const result = f.summarize();
   assert.equal(result.boundary.start, 500); assert.equal(result.boundary.end, 4000); assert.equal(result.boundary.count, 2); assert.equal(result.boundary.longest, 300); assert.equal(result.passes, false);
+});
+
+test('cold natural diagnostic preserves measurements but cannot assert athlete timing acceptance', () => {
+  const f = fixture(); f.endMusic(); f.next(); f.playing(); f.frame(3200);
+  f.rec.athleteTransition.firstPlayableNextFrame.submittedAt = 20000;
+  f.rec.xrFrames = [{ t: 2000, dt: 1000 }];
+  const result = f.summarize({ diagnosticOnly: true });
+  assert.equal(result.gateApplied, false); assert.equal(result.passes, undefined);
+  assert.ok(result.latencyMs.upper > 5500); assert.equal(result.boundary.longest, 1000);
+  assert.match(runner, /playableDiagnosticOnly && !stopAfterNextPlayable/);
+  for (const name of ['6 the transition', '7b EVERY native', '7d COMPLETE natural']) assert.ok(runner.includes('if (!playableDiagnosticOnly) step(`${j} ' + name), name);
 });
 
 test('new mode is optional, natural/no-shot/no-barrier; old countdown stop and visual identity seam remain separate', () => {

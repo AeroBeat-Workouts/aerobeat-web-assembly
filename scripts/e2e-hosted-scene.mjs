@@ -77,6 +77,8 @@ const pageUrl = (query) => {
 const profile = Boolean(flag('profile'));
 const performanceOnly = Boolean(flag('performance-only'));
 const stopAfterNextPlayable = Boolean(flag('stop-after-next-playable'));
+const playableDiagnosticOnly = Boolean(flag('playable-diagnostic-only'));
+if (playableDiagnosticOnly && !stopAfterNextPlayable) throw new Error('--playable-diagnostic-only requires the natural --stop-after-next-playable measurement');
 if (performanceOnly && (!profile || flag('capture-scene-starts'))) throw new Error('Plain live-preparation performance requires --profile and no visual clock barrier');
 if (stopAfterNextPlayable && (!performanceOnly || flag('stop-after-next-start'))) throw new Error('--stop-after-next-playable requires --performance-only --profile, no capture barrier and no countdown stop');
 const profileRows = [];
@@ -200,8 +202,9 @@ function installPlayableMeasurement() {
   });
 }
 
-function summarizePlayableMeasurement() {
+function summarizePlayableMeasurement({ diagnosticOnly = false } = {}) {
   const r = window.__rec, m = r.athleteTransition, end = m.firstPlayableNextFrame?.submittedAt;
+  m.gateApplied = !diagnosticOnly;
   if (!m.audioEnd) m.unavailableReason = 'No matching running AudioClock pre-EOF/crossing pair; hostedPlayEnd is NOT an audio-end substitute';
   else if (!Number.isFinite(end)) m.unavailableReason = 'No completed correct N1 PLAYING render with advancing matching audio and graph/XR/calibration guards';
   else {
@@ -209,7 +212,7 @@ function summarizePlayableMeasurement() {
     const intervals = r.xrFrames.filter((f) => f.t >= start && f.t - f.dt <= end);
     m.boundary = { start, end, count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)) };
     m.latencyMs = { lower: end - m.audioEnd.latestMs, upper: end - m.audioEnd.earliestMs };
-    m.passes = intervals.length > 0 && m.boundary.longest <= 250 && m.latencyMs.lower >= 0 && m.latencyMs.upper <= 5500;
+    m.passes = diagnosticOnly ? undefined : intervals.length > 0 && m.boundary.longest <= 250 && m.latencyMs.lower >= 0 && m.latencyMs.upper <= 5500;
   }
   return m;
 }
@@ -350,7 +353,7 @@ async function journeyAdvance() {
     // The emulated headset renders with SwiftShader on a loaded machine (~7 fps): a "long" frame is relative to this run's own median frame.
     const limit = Math.max(LONG_FRAME_MS, LONG_FRAME_FACTOR * transition.median);
     console.log(`  frames from 1.5 s before song 1 end through song 2 readiness: ${transition.count}, median frame ${transition.median} ms, longest ${Math.round(transition.longest)} ms (top ${transition.long.join(', ')})`);
-    step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) from 1.5 s before song 1 end through song 2 readiness)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
+    if (!playableDiagnosticOnly) step(`${j} 6 the transition has no long frame (> ${Math.round(limit)} ms = max(${LONG_FRAME_MS}, ${LONG_FRAME_FACTOR} x median) from 1.5 s before song 1 end through song 2 readiness)`, transition.count > 0 && transition.longest <= limit, JSON.stringify(transition));
     must(`${j} 7 song 2 starts in the same session: hosted again, world reused (builds 1, reuses 1), no T-pose prompt (calibration kept)`, s.hostedVr && s.presenting && s.hosted.worldBuilds === 1 && s.hosted.worldReuses === 1 && s.state !== 'calibrating' && !s.hud.join(' ').includes('T-pose') && ss.index === 1, JSON.stringify({ s, run: ss }));
     if (performanceOnly) {
       const live = await page.evaluate(({ endT, playable }) => {
@@ -359,16 +362,16 @@ async function journeyAdvance() {
         return r.livePreparation = { start, end, firstValidNextFrame: r.firstValidNextFrame, endToFirstValidMs: (playable ? r.firstValidNextFrame?.submittedAt : end) - endT, ...(playable ? { endpoint: 'completed N1 PLAYING', firstPlayableNextFrame: r.athleteTransition?.firstPlayableNextFrame, hostedEndToPlayableDiagnosticMs: end - endT } : {}), count: intervals.length, longest: Math.max(0, ...intervals.map((f) => f.dt)), top: intervals.map((f) => f.dt).sort((a, b) => b - a).slice(0, 10) };
       }, { endT: end1?.t ?? 0, playable: stopAfterNextPlayable });
       if (stopAfterNextPlayable) {
-        const athlete = await page.evaluate(summarizePlayableMeasurement);
-        console.log(`PROFILE natural audio-end/playable-scene (clock bracket, not acoustic): ${JSON.stringify(athlete)}`);
-        step(`${j} 7d COMPLETE natural boundary <=250ms AND music AudioClock EOF→completed PLAYING scene worst-case <=5500ms`, athlete.passes === true, JSON.stringify(athlete));
+        const athlete = await page.evaluate(summarizePlayableMeasurement, { diagnosticOnly: playableDiagnosticOnly });
+        console.log(`PROFILE natural audio-end/playable-scene (clock bracket, not acoustic; ${playableDiagnosticOnly ? 'DIAGNOSTIC ONLY, no timing gates' : 'daily athlete timing gates'}): ${JSON.stringify(athlete)}`);
+        if (!playableDiagnosticOnly) step(`${j} 7d COMPLETE natural boundary <=250ms AND music AudioClock EOF→completed PLAYING scene worst-case <=5500ms`, athlete.passes === true, JSON.stringify(athlete));
       }
       if (flag('expect-family-warm')) {
         const warm = await page.evaluate(() => window.__phaseRows.filter((r) => r.phase === 'game.nextPackageFamily'));
         step(`${j} 7c validated next family finishes during current song without foreground mutation`, warm.some((r) => r.song === 0 && !r.error && r.end <= end1.t && r.foregroundUnchanged && ['countdown', 'playing'].includes(r.foregroundBefore?.state) && ['countdown', 'playing'].includes(r.foregroundAfter?.state)), JSON.stringify(warm));
       }
       console.log(`PROFILE actual full live-preparation/native-first-frame: ${JSON.stringify(live)}`);
-      step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
+      if (!playableDiagnosticOnly) step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
     }
     await shot('hosted-advance-song2');
     if (stopAfterNextPlayable) { console.log('PROFILE bounded natural run: stopped after PLAYING endpoint observation (or recorded missing observation); hosted-end/countdown timing is diagnostic ONLY, not athlete acceptance; final-song/exit assertions not run'); return; }

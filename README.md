@@ -765,9 +765,16 @@ Raw `0.0.36` remains immutable failed physical evidence, and raw `0.0.37` throug
 
 The existing `scripts/e2e-hosted-scene.mjs --journey=advance` runner has an optional
 `--performance-only --profile --stop-after-next-playable` mode. Supply the approved
-map pair separately; the measurement does not choose one. It takes no screenshots and
-rejects capture-clock barriers or the old `--stop-after-next-start` countdown stop.
-The original visual 90/190 scene-clock seams and comparison references are unchanged.
+map pair separately; the measurement does not choose one. Coordinator43415's timing
+gate is the REAL API daily155→849a run (`--maps=daily --expected-maps=155,849a`). The
+cold4s1d436→849a fallback must also be measured naturally, but add
+`--playable-diagnostic-only`: measurements/identity checks remain, timing assertions
+are omitted, `gateApplied:false` is recorded and no athlete `passes` is emitted. Slow
+cold fallback needs its own Bead, not a failed daily timing gate. This diagnostic flag
+requires the natural playable-stop mode; do not use it for daily acceptance.
+The runner takes no screenshots and rejects capture-clock barriers or the old
+`--stop-after-next-start` countdown stop. The original visual90/190 seams, references
+and5% gates remain unchanged; this cold timing distinction does NOT remove golden2FAIL.
 
 `phase-profile.json` records `athleteTransition`. Music end is an interval between
 matching production AudioClock reads before and at decoded-music EOF (end of file),
