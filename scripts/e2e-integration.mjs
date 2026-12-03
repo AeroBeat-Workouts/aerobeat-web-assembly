@@ -1721,7 +1721,9 @@ async function round5FirstVertical(J) {
       must(`${J.j} camera framing has not started gameplay calibration`, (await probe('before-continue')).session !== 'calibrating');
       await snapshot('webcam-framing');
       if (cameraOnly) { await sameWorld('camera framing'); noErrors(J, 'camera-only'); return; }
-      await select('camera-continue');
+      // Recorded wrists can complete native Continue while a remote screenshot is in flight.
+      // Never select a removed target or fabricate readiness; Home/live content is still checked below.
+      if (!await ev(() => window.__integration.round5.route === 'home')) await select('camera-continue');
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
