@@ -2,7 +2,7 @@
 
 Bead: aerobeat-web-assembly-zffk.3.10. Owning plan: `.plans/2026-12-02-round5-real-menu.md`.
 
-This opt-in journey is prepared source, not an executed account or fidelity result. It creates no accounts and changes no product/auth protocol. Backend and the Coordinator must first supply genuine fixtures, clear their use, and assign the actual auth/browser window. The clearance flag acknowledges that approval; it does not grant it.
+This opt-in journey is prepared source, not an executed account or fidelity result. It creates no accounts and changes no product/auth protocol. C4 cleared the existing Backend-owned genuine free/paid fixtures at14:36; Backend owns the secret-safe procedure and the parent assigns the actual cleared auth/browser slot. The clearance flag acknowledges that approval; it does not grant it. Results from this token hook are **fixture-authenticated states**, not proof of genuine hosted-login or device-login completion.
 
 ## Inputs and commands after approval
 
@@ -10,7 +10,11 @@ Use the existing `AEROBEAT_API_TOKEN_FREE` input for a genuine free account. Pai
 
 Both fixtures must already have genuinely completed birthday, handle and rights setup. Missing/blank inputs, absent clearance, a refused token, wrong server tier or incomplete setup must fail, not substitute guest/mock state or complete account setup silently.
 
-With the approved existing built-page URL and supplied environment:
+Run the Node client **on Pico**, with the existing `AEROBEAT_E2E_BROWSER_WS` connection to the assigned remote browser. Set that connection explicitly before an actual run: the generic driver's local Chromium fallback is **not allowed** for this protocol. No new runner or connection protocol is needed.
+
+Keep tokens, refresh secrets, credential handling and AWS on Pico. Never put bearer/refresh secrets in Spark environment files, systemd units, files or command arguments. The existing page token hook sends normal credentials only to the intended approved website; it does not require a secret-bearing remote process environment. This source task reads no credentials and launches no connection.
+
+With the approved existing built-page URL and supplied **Pico Node environment**:
 
 ```sh
 node scripts/e2e-integration.mjs <approved-built-page-url> --journey=round5-account-capture --round5-account=free --round5-account-cleared --round5-mode=flat
@@ -30,4 +34,4 @@ node scripts/e2e-integration.mjs <approved-built-page-url> --journey=round5-acco
 
 The journey reuses existing `target`, `select`, `route`, `probe` and `snapshot`; no capture observer or screenshot plumbing is added here. Prefixes are `round5-account-free-flat`, `round5-account-paid-flat` (or `-vr`); anchor labels are `signed-free-home` and `paid-options-fixed3`. Parent owns observer import/snapshot wiring and must label its native JSON scope `account-capture` rather than the legacy first-vertical fallback. Do not serialize the token-bearing configuration. Auth may legitimately replace the menu/theme; any observer must follow the current menu rather than retain the guest menu instance.
 
-Parent should add `test/integration-round5-account-capture-driver.test.js` to its explicitly listed ordinary unit command. Source checks exercise only configuration with opaque noncredential strings and inspect the actual driver; they do not claim authenticated server, native UI, screenshot or fidelity acceptance. No product rebuild is required for this driver-only change, but the genuine authorized account runs and registered comparison/observer evidence remain required.
+Parent should add `test/integration-round5-account-capture-driver.test.js` to its explicitly listed ordinary unit command. Source checks exercise only configuration with opaque noncredential strings and inspect the actual driver; they do not claim authenticated server, native UI, screenshot or fidelity acceptance. No product rebuild is required for this driver-only change, but the authorized fixture-authenticated UI runs and registered comparison/observer evidence remain required. Hosted/device-login completion proof is separate and remains unclaimed.
