@@ -1,6 +1,6 @@
 # Real menu from the approved Round 5 design
 
-Status: scope approved by Derrick, relayed by Coordinator on December 2 at19:04 ET. This is the proposed execution cutline for Coordinator review. Planning is active; production edits have NOT started. Targets0.1.3/0.1.4, after0.1.2 ships. Owner: menu integration Lead, session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Epic: **aerobeat-web-assembly-zffk**.
+Status: scope approved by Derrick, relayed by Coordinator on December 2 at19:04 ET. Coordinator confirmed the execution cutline at19:23 ET. Planning is active; production edits have NOT started. Targets0.1.3/0.1.4, after0.1.2 ships. Owner: menu integration Lead, session-4672642e-3b18-4eaa-b364-1df9269fb221. Coordinator: session-43415b9f-d800-4133-977e-393b093a76a8. Epic: **aerobeat-web-assembly-zffk**.
 
 ## Current decision and next check
 
@@ -24,7 +24,7 @@ Use the real API/controllers, actual content/score and genuine login. Round5's g
 
 Keep both bundled themes and existing reachable features. Aqua-only extraction is an intermediate check, not permission to remove or leave Aero unstyled. An unported screen remains its existing implementation temporarily; never run two renderers for the same screen or retain a permanent old/new fallback. Delete each replaced rendering path after its replacement passes. Delete the shared vendored mock kit only after its last consumer moves.
 
-## Proposed slices
+## Confirmed slices
 
 | Slice / Bead | Target | Product change and smallest genuine check |
 |---|---|---|
@@ -35,7 +35,7 @@ Keep both bundled themes and existing reachable features. Aqua-only extraction i
 | DMCA reader, **zffk.6** |0.1.4 kit port | Keep the whole notice and all pages readable with real flat/VR paging and Back; removed content remains unplayable. Reuse the approved reader/controller and owning API notice ID. No stored-message backfill. |
 | Documentation + release proof, **zffk.7** | each cut | Update owning README/root-vs-embed, mode/settings/login instructions and screen migration status. Register actual-build acceptance, reuse unaffected proof and run affected existing checks. Coordinator-led publication, then bounded exact-public-build smoke. Final cleanup removes unused mock-kit imports/files. |
 
-These are proposed release cutlines, not a promise that every screen is green by a date.0.1.3 is a partial migration; do not call it the complete Round5 menu. Keep remaining0.1.4 scope explicit rather than silently dropping it.
+These are confirmed release cutlines, not a promise that every screen is green by a date.0.1.3 is a partial migration; do not call it the complete Round5 menu. Keep remaining0.1.4 scope explicit rather than silently dropping it.
 
 **Previously approved0.1.3 features are not postponed by their later visual port:** merge Friends privacy5723980/product11d1a46 via **aerobeat-web-assembly-693c**, and DMCA reader4c92bc8/product7056ab3 plus owning API d35e2a5 via **aerobeat-web-assembly-tme9**, after0.1.2 ships. Preserve their existing real behavior while changing rendering. The Friends and DMCA kit-port Beads depend on those feature Beads. Root execution depends on **aerobeat-web-assembly-sndk** (0.1.2 release), not closure of the broader fo38 acceptance umbrella.
 
@@ -94,4 +94,4 @@ Reuse Release's already-prepared `.tmp/real-menu-signin.mjs` on assigned Spark, 
 
 ## Resume point
 
-Read-only worker00d4feec completed the root/mode/auth seam map and closed **zffk.1**; parent checked the actual mode and device-sign-in implementations. No product files, builds or browsers changed during planning. Next: send this committed slice plan to Coordinator; consume final green reference/kit handoff when available, without altering0.1.2. First execute the authorized published0.1.2 smoke when Release supplies actual staging and browser go. Then begin the approved future-menu cut only after its prerequisites clear.
+Read-only worker00d4feec completed the root/mode/auth seam map and closed **zffk.1**; parent checked the actual mode and device-sign-in implementations. No product files, builds or browsers changed during planning. Coordinator confirmed the cutline at19:23: no new auth model, and no edits before final green pin, kit contract and0.1.2 shipment. Next: consume those handoffs when available, without altering0.1.2. First execute the authorized published0.1.2 smoke when Release supplies actual staging and browser go. Then begin the approved future-menu cut only after its prerequisites clear.
