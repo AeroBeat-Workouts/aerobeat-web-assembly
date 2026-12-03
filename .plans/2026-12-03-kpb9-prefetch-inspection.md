@@ -169,7 +169,24 @@ warm/foreground/finalrating evidence. No outcome assumed while running.
 
 Grant arrived with only~12min left. Parent asked early for extension through03:55
 because native6–7min plus fresh90/190normalPAIR7–9min cannot fit remaining time.
-No extension authority yet. If denied/late, prioritize complete native and mark
-normal incomplete, retain43:30 auto-close/44cleanup. If granted, change ONLYowned
-deadline safely AFTERhealthy native by gracefulclose/relaunch, ONEbrowser atonce.
-Fresh90/190normal BEFORE+AFTER only afternative and budget review; no old45/140 reuse.
+Explicit extension received03:35:29: sameCPU4–7/8GiB/ONEsoftwareChromium/noGPU
+continuously THROUGH03:55, hardcleanup03:54, parentverify/report55.
+
+At03:38:27 ALL local managed-job handles vanished (job_list empty,613 unknown).
+Readback03:39:03: local19791/19793 andremote5173 gone; oldlauncher3413597 becamePPID1,
+browser3413609 alive. Old native log endsaftercountdown; NOcompletedprofile/metric.
+ReconnectedONLYtransport615 and queried existing browser CDP Target.getTargets:
+EMPTY. This confirmed no healthy page/context to cancel or salvage. No product
+performance verdict and no cause beyond observed controller/transport loss asserted.
+
+Gracefully closed targetless3413597; independently verified3413597/3413609 absent
+BEFOREnewlaunch.615cancelled. Newown directory `kpb9-prefetch-c19-20261203c`, launcher
+3445579/browser3445591, WS19801 UUIDbaa0fab6dfdd42bf521fa7e7a36c8c5f, local19803,
+reverseSUPPORTED5173. Jobs616launcher/617tunnel/618NATIVE owned. Effective new
+AUTO-CLOSE03:53:30 nowactuallylaunched; hardcleanup54/report55. Onebrowseratonce.
+
+618started03:41:55, unchanged0bb4754runner/frozen84076+/content8401/vendor86,
+actualnatural233s FIRST, nooverride/visualbarrier/screenshots. Output
+`.tmp/kpb9-api-cache-native-recovered`. No outcome assumed whilehealthy/running.
+Fresh90/190normal BEFORE+AFTER onlyafterNative andbudgetreview; old45/140invalid.
+Lostcontroller consumedtime; no deadlineoverrun or fake incompletepass to compensate.
