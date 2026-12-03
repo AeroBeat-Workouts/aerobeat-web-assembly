@@ -248,7 +248,8 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'built URL responds', response?.ok(), response?.status());
     await page.waitForFunction(() => document.querySelector('aero-game')?.graph, null, { timeout: 60000 });
     check(row, 'public full-record modifier API exists', await game.evaluate(g => typeof g.getWorkoutModifiersSnapshot === 'function' && typeof g.setWorkoutModifiers === 'function'));
-    row.build = await page.evaluate(async () => ({ scripts: [...document.querySelectorAll('script[type=module][src]')].map(s => s.src), version: await fetch(new URL('version.json', location.href)).then(r => r.ok ? r.json() : null).catch(() => null) }));
+    // Signed friend builds expose the actual module URL, not an optional version.json endpoint.
+    row.build = await page.evaluate(() => ({ scripts: [...document.querySelectorAll('script[type=module][src]')].map(s => s.src), version: null }));
     if (input === 'flat' && poseMode === 'landmarks') {
       await installLandmarkFeed(game);
       await page.waitForFunction(() => document.querySelector('aero-game')?.graph);
@@ -324,7 +325,10 @@ async function runCase(input, mode, hand, iwer) {
     row.nativeSources = await page.evaluate(() => window.__accessibilitySources.map(node => ({ duration: node.buffer?.duration, loop: node.loop, rate: node.playbackRate.value })));
     check(row, 'native music source playbackRate matches selected speed', row.nativeSources.some(node => !node.loop && node.duration > .01 && Math.abs(node.rate - settings.speed) < .001), row.nativeSources);
     row.media = await game.evaluate(g => ({ camera: g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t => ({ label: t.label, state: t.readyState })), cv: g.graph.cv.getStatus(), presenting: g.graph.renderer.describe().xr.presenting, lease: g.leaseSnapshotForGameplay()?.resources }));
-    if (input === 'flat') check(row, 'real fakecam track and real CV running', row.media.camera?.some(t => t.state === 'live') && row.media.cv.lifecycleState === 'running', row.media);
+    if (input === 'flat') {
+      row.measuredPose = await game.evaluate(g => ({ frame: g.graph.cv.getLatestPoseFrame(), calibration: g.graph.input.getSnapshot().calibration, visibility: g.graph.input.getSnapshot().visibility, equipmentRoles: g.currentEquipmentPoses.map(p => p.role) }));
+      check(row, 'real fakecam track and real CV running', row.media.camera?.some(t => t.state === 'live') && row.media.cv.lifecycleState === 'running', row.media);
+    }
     else check(row, 'IWER presents without camera lease', row.media.presenting && !row.media.lease.includes('camera'), row.media);
     if (controlled) check(row, 'missing inactive hand does not block calibration/play', started.session.state === 'playing', { equipment: started.equipment, inactive });
     const a = await game.evaluate(g => g.graph.audio.getClockSnapshot());
