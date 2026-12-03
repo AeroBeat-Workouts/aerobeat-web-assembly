@@ -1,17 +1,43 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Current: awaiting143 host-yield delta;1feb-only readiness WITHDRAWN
+## Ready QA: exact fe6 host-yield candidate staged; NO active grant or launch authority
 
-Coordinator05:18 approved using the EXISTING MessageChannel host-task yield during N,
-with8ms chunks/all abort+validation checks, instead of idle-only scheduler.postTask.
-Source143 is implementing the small delta atop1feb. Await its exact commit; cherry
-ONLY that delta onto22b0726/content8401/vendor86, then build and passively stage a
-NEW immutable directory and report ONE ready-QA milestone. No SDK/API/fixture/probe,
-framework, full-suite repeat, BEFORE rerun or weakened gate. All five gates/250ms remain.
-No grant/handles; parent returned slot9ae05:01. Do NOT book/launch1feb-only or use the
-closed slot. The completed1feb build below is retained, not the next QA candidate.
-Observed123/195s background deferral motivates the approved delta but does not prove
-all native pending stages or successful warming during N.
+Cherry-picked ONLY approvedfe6f53c30ac015b3f347e70f761042eb6f7f6f61 as84e9f91
+onto22b0726(1feb)/content8401/vendor86. Source identity/tree0f5f11627a1f0e335a248dee643190b20f8b6244
+matched the parent handoff. Optional docs-only270150c was NOT picked. The existing
+MessageChannel host-task yield replaces idle-only scheduler waits during N, retaining
+8ms chunks/all abort+validation checks, the same slot/promise and no duplicates.
+No SDK/vendor/API/fixture/probe edits, new framework, auditor or weakened gate.
+
+Own actual NEW Vite build exit0 (646), affected producer/next-song14/14 PASS exit0
+(647), no245/full-suite repeat. The compiled tuple is **assembly84e9f91+ /
+content8401eca / vendor86f9883**, not owner143's localvendor4c build. Main entry:
+`assets/integration-CbI0tvBG.js`; shared/API chunk:`assets/api-content-CMlTlORo.js`.
+Actual emitted API chunk contains MessageChannel and NO TaskController/postTask/
+setPriority branch. Temporary vendor alias restored; vendor86 worktree clean.
+
+NEW immutable build was checksum-rsynced (648) to existing owned Spark root:
+`/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/dist-kpb9-api-cache-hostyield-after`.
+Only byte-identical static assets reused old hardlinks. Existing manifest is present;
+real installed Playwright/Chromium/IWER paths passed existing `--check-setup`, exit0,
+NO browser launch. Historical ISO arguments were ONLY setup inputs, not a grant.
+No new `.tmp/hostyield-native-after/spark-owner.json`;5173/19801 ABSENT. Jobs646–648
+collected0, no active browser/controller/owner/tunnel/managed job. Earlier639–643
+were already collected. Passive staging is complete; no runtime measurement occurred.
+
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev152218, now targets this exact
+host-yield build:0/5 verified, prior evidence retained/stale. SAME five criteria,
+references/evidence levels/strict250 unchanged. Old native281.7subset/noN1 and passed
+normal3.14%/3.72% remain actual historical results; no regression erasure or relabeling.
+No native/warm/installed/public acceptance is claimed. Bead remains parent-owned OPEN.
+
+Parent alone books a FRESH grant after focusedfe6 review. Do not launch/request one,
+repeat BEFORE, use the closed slot, or run superseded1feb-only. Future BUILD above;
+Native OUT=.tmp/hostyield-native-after FIRST: full naturalAPI155→849a, warm during N/
+unchanged foreground/final-rated activation, strict250 whole-live AND end→actual next
+native frame. Then Normal OUT=.tmp/hostyield-normal90-after against SAME valid620
+normal90/190 refs. Source143's54affected/static/946ms build is separate source-only
+evidence, not QA86. Actual live pending stage/warm remain unproven until that case.
 
 ## Historical1feb readiness: staged, superseded before any native run
 
@@ -41,18 +67,17 @@ Historical ISO arguments were used ONLY in check mode, never as launch authority
 No new `.tmp/promote-native-after/spark-owner.json`;5173/19801 absent. Jobs639–641
 are all collected. No browser, controller, tunnel, owner PID or other active handle.
 
-Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b nowrev146290 targets this NEW
-build and reports0/5 verified (all prior evidence stale for the new build). ALL five
+Historical1feb tracker checkpoint owner15c61965-db0f-4194-88f5-7ad09ef4475b rev146290
+targeted the superseded1feb build and reported0/5 verified (all prior evidence stale). ALL five
 criteria/references/evidence levels and actual old pass/fail/invalid records remain
 unchanged. The prior845 native281.7ms/noN1 and3.14%/3.72% visual passes below were
 not erased or relabeled. No new installed/public/native/visual acceptance is claimed.
 
-Future parent-authorized checks use BUILD=dist-kpb9-api-cache-promote-after,
+Historical1feb launch preparation used BUILD=dist-kpb9-api-cache-promote-after,
 Native OUT=.tmp/promote-native-after then Normal OUT=.tmp/promote-normal90-after.
-Only a FRESH explicit parent grant supplies START/STOP. Do not launch or request one
-from this worker. Parent independently reviews1feb and books when both lanes ready.
+Those were NEVER launched and are NOW SUPERSEDED: DO NOT RUN that1feb-only case.
+The current host-yield candidate/OUT above require a fresh explicit parent grant.
 No BEFORE rerun, source suite, new framework, old-slot backfill or proof-scope expansion.
-Documentation/checkpoint complete; report ONE ready-QA milestone after push.
 Bead `aerobeat-web-assembly-kpb9` stays parent-owned OPEN.
 
 ## Dec3 04:40 grant: visual checks pass; native acceptance NOT achieved
