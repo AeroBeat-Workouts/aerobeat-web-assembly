@@ -24,6 +24,7 @@ import frutigerAero from "@aerobeat/theme-frutiger-aero";
 import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } from "../menu/index.js";
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
+import { createNextSongPreparation } from "./next-song.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic } from "./my-music.js";
@@ -66,6 +67,9 @@ const auth = createAuth();
 /** POST /v1/picks for a playlist song (bounded: a slow pick must not hold the song). */
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
+const nextSong = createNextSongPreparation(apiContent.prepare, async (selection) => {
+  if (selection) await game.refreshLibrary(undefined, { autoSelect: false });
+});
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
 /** The public site, for "Learn more" and message links (the review page may run on another origin). */
@@ -127,6 +131,8 @@ const switcher = createThemeSwitcher({
     overlays?.destroy(); overlays = null;
     kitHost?.setMenu(m);
     menu = m;
+    // Observe the real host playback, not a timer or a fabricated song duration.
+    m.app.on("update", prepareNextSong);
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
     mountPlaylistThemeToggle(m);
@@ -244,9 +250,23 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   if (state.mode !== "menu") return;
   // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
   const songs = queue.filter((m) => m && m.id);
+  nextSong.clear();
   state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
   if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
   await playSong(state.run);
+}
+
+/** Prepare only the next queue entry once the current song is actually playing.
+ * No library selection, adaptive planning, audio lease or scene attachment occurs here.
+ */
+function prepareNextSong() {
+  const run = state.run;
+  if (state.mode !== "game" || !run?.autoAdvance || !run.hostedStarted || run.prefetchPosition === run.position) return;
+  const next = run.queue[run.position + 1];
+  if (!next || !apiContent.isApiSong(next) || game.graph?.gameplay.getSnapshot().session.state !== "playing") return;
+  run.prefetchPosition = run.position;
+  const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
+  nextSong.start(run, next, via);
 }
 
 /**
@@ -254,6 +274,7 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
  * @param {Record<string, any>} run
  */
 async function playSong(run) {
+  run.hostedStarted = false;
   const { purpose, map, xr } = run;
   run.startedAt = Date.now();
   if (apiContent.isApiSong(map)) {
@@ -263,7 +284,7 @@ async function playSong(run) {
     say(`Loading ${map.songName}…`, 0);
     let selection = null;
     const via = run.playlist === content.playlistOfTheDay && content.sources?.playlistOfTheDay === "api-daily" ? "daily" : "playlist";
-    try { selection = await apiContent.prepare(map, via); } catch (error) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); return; }
+    try { selection = await nextSong.take(run, map, via); } catch (error) { if (state.run === run && run.map === map) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } return; }
     if (state.run !== run || run.map !== map) return;
     if (selection) { say(""); return playLibrarySong(run, selection); }
   }
@@ -272,7 +293,7 @@ async function playSong(run) {
     state.mode = "game";
     menu.setHidden(true);
     stopMenuCamera();
-    try { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }); }
+    try { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }); run.hostedStarted = true; }
     catch (error) { say(`Could not start VR play: ${message(error)}`); backToMenu(); }
     return;
   }
@@ -283,6 +304,7 @@ async function playSong(run) {
   say(`Loading ${map.songName}…`, 0);
   try {
     await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }, { purpose });
+    run.hostedStarted = true;
     if (state.run === run && run.map === map) say("");
   } catch (error) { if (state.run === run && run.map === map) { say(`Could not start ${map.songName}: ${message(error)}`); backToMenu(); } }
 }
@@ -294,9 +316,12 @@ async function playSong(run) {
 async function playLibrarySong(run, selection) {
   state.mode = "game";
   try {
-    if (run.xr) { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection); return; }
-    showHosted(true);
-    await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection, { purpose: run.purpose });
+    if (run.xr) await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection);
+    else {
+      showHosted(true);
+      await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection, { purpose: run.purpose });
+    }
+    run.hostedStarted = true;
   } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }
 
@@ -386,6 +411,7 @@ backButton.addEventListener("click", () => {
 });
 
 function backToMenu() {
+  nextSong.clear();
   const run = state.run;
   state.mode = "menu"; state.run = null;
   // Activity v3: the finished playlist (total points; partial when any song was stopped or the run

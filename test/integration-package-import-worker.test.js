@@ -131,6 +131,62 @@ test("prepareApiSong sends verified rendered assets to importConverted and prese
   assert.match(notes[1], /does not match.*BeatSaver import/);
 });
 
+test("background preparation yields between acquisition/render/import and preserves the real selection", async () => {
+  const { bundle, song } = fixture();
+  const events = [], store = capturingStore(events);
+  const controller = new AbortController();
+  const selection = await prepareApiSong(apiFor(bundle), apiMap, {
+    importPackages: null,
+    signal: controller.signal,
+    checkpoint: async () => { controller.signal.throwIfAborted(); events.push("yield"); await new Promise((resolve) => setImmediate(resolve)); },
+    acquireBeatSaverAudio: async (id, entry, signal) => { assert.equal(signal, controller.signal); events.push("acquire"); return song; },
+    importConverted: async (received, audio, source) => { events.push("import"); return materializeConvertedSong(received, audio, source, store); }
+  }, () => assert.fail("must not fall back"), "daily");
+  const expected = await persistPackages(capturingStore(), await exportConvertedPackages({ bundle, song }), { ...source, songName: bundle.packages[0].package.songName });
+  assert.deepEqual(selection, expected, "same collection/package/hash identity as foreground");
+  assert.ok(events.indexOf("acquire") > 0);
+  assert.ok(events.slice(events.indexOf("acquire") + 1, events.indexOf("import")).filter((e) => e === "yield").length >= 2);
+});
+
+test("cancel during signed upload URL lookup prevents subsequent audio acquisition", async () => {
+  const controller = new AbortController(), calls = [];
+  const api = createApiClient({ fetch: async (input, options) => {
+    const path = new URL(input).pathname; calls.push(path);
+    assert.equal(options.signal, controller.signal);
+    if (path.endsWith("/package")) return new Response(JSON.stringify({ audioManifest: { source: { serverDelivered: true } } }));
+    controller.abort();
+    return new Response(JSON.stringify({ url: "https://audio.example/abandoned" }));
+  } });
+  await assert.rejects(prepareApiSong(api, { ...apiMap, provider: "upload" }, {
+    signal: controller.signal, checkpoint: async () => controller.signal.throwIfAborted(),
+    acquireBeatSaverAudio: async () => assert.fail("not BeatSaver"), importPackages: null,
+    importConverted: async () => assert.fail("cancelled work must not import")
+  }, () => assert.fail("cancel is not a fallback")), { name: "AbortError" });
+  assert.equal(calls.length, 2, "no subsequent audio request after cancelled URL lookup");
+});
+
+test("background worker import leaves the current library selection untouched until advance", async () => {
+  const { bundle, song } = fixture();
+  const store = capturingStore(), worker = fakeWorker(store);
+  let refreshes = 0;
+  const selection = await importConvertedSong({ refreshLibrary: async () => { refreshes++; } }, bundle, song, source,
+    { deferRefresh: true, workerFactory: () => worker });
+  assert.ok(selection.collectionId);
+  assert.equal(store.batches.length, 1, "next song was genuinely imported into the existing store");
+  assert.equal(refreshes, 0, "even autoSelect:false refresh clears current library selection, so defer it");
+  assert.equal(worker.terminateCount, 1);
+});
+
+test("cancelled package worker terminates without refreshing or selecting a library", async () => {
+  const controller = new AbortController();
+  let terminated = 0, refreshes = 0;
+  const worker = { postMessage() { controller.abort(); }, terminate() { terminated++; } };
+  await assert.rejects(importConvertedSong({ refreshLibrary: async () => { refreshes++; } }, {}, new Uint8Array(4), source,
+    { signal: controller.signal, workerFactory: () => worker }), { name: "AbortError" });
+  assert.equal(terminated, 1);
+  assert.equal(refreshes, 0);
+});
+
 test("default buildSongPackages and prepareApiSong succeed without Worker or importConverted", async () => {
   const { bundle, song } = fixture();
   const expectedPackages = await exportConvertedPackages({ bundle, song });
