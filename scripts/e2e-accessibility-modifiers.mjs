@@ -13,6 +13,8 @@
 // controlled missing-hand tests are reported as gaps, never simulated passes.
 // AEROBEAT_IWER points at the project's iwer.min.js; screenshots/results in AEROBEAT_OUT.
 // Adapted from e2e-vr-visual-test.mjs (IWER setup, genuine map import, webcam CV seam).
+// Requires native pitch-preserving graph audio. A separate stopped-session 440Hz
+// Blob probe measures the real graph service; it is not imported-song pitch/scoring proof.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -47,6 +49,91 @@ const snapshot = (game) => game.evaluate(g => ({
   error: g.lastError ?? null,
 }));
 const stateWait = (page, states, timeout = 30000) => page.waitForFunction(expected => expected.includes(document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state), states, { timeout });
+const nativeMusicSample = game => game.evaluate(g => ({
+  clock: g.graph.audio.getClockSnapshot(), apiRate: g.graph.audio.getPlaybackRate(), sourceId: g.graph.audio.getSource()?.id,
+  media: (window.__accessibilityMedia ?? []).map((record, index) => ({ index,
+    contextTimeSeconds: record.context.currentTime, contextState: record.context.state,
+    mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate,
+    preservesPitch: record.element.preservesPitch, duration: record.element.duration,
+    paused: record.element.paused, ended: record.element.ended, readyState: record.element.readyState,
+    localBlob: record.element.src.startsWith('blob:'), errorCode: record.element.error?.code ?? null
+  }))
+}));
+const activeMedia = sample => sample.media.filter(media => !media.paused && !media.ended && media.contextState === 'running');
+
+// Separate stopped-session service probe, adapted from the real audio package's
+// 440Hz regression. Uses THIS graph's public audio API/context, never a replacement
+// AudioContext or service. This is not a BeatSaver chart, score or pitch-quality test.
+async function pitchProbe(game) {
+  return game.evaluate(async g => {
+    const audio = g.graph.audio;
+    const evidence = { kind: 'actual graph audio; local original 440Hz WAV, client-only Blob; no gameplay proof', results: [], error: null, restorationError: null };
+    const before = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
+    evidence.before = before;
+    let restoreBytes = null, changedSource = false;
+    const analysers = [];
+    const bounded = async operation => {
+      let timer;
+      try { return await Promise.race([operation, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Native graph-audio operation exceeded 20s')), 20000); })]); }
+      finally { clearTimeout(timer); }
+    };
+    try {
+      if (before.session !== 'stopped') throw new Error('Pitch probe requires an actually stopped gameplay session');
+      const content = g.graph.content.getSnapshot();
+      if (before.source?.kind !== 'array-buffer' || !content.song?.audio?.filePath) throw new Error('Imported source cannot be restored through public content asset/audio APIs');
+      const asset = g.graph.content.readAsset(content.song.audio.filePath);
+      restoreBytes = asset.buffer.slice(asset.byteOffset, asset.byteOffset + asset.byteLength);
+      const sampleRate = 44100, length = sampleRate * 3;
+      const wav = new ArrayBuffer(44 + length * 2), view = new DataView(wav);
+      const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+      text(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); text(8, 'WAVE'); text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, length * 2, true);
+      for (let i = 0; i < length; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / sampleRate) * 12000), true);
+      // Public audio lease lifecycle only, in this isolated stopped game context.
+      // This service probe does not stand in for the preceding real XR lease test.
+      if (before.status.leaseState !== 'active') await bounded(audio.activateLease());
+      for (const rate of [.75, 1.25]) {
+        await bounded(audio.stop());
+        audio.setPlaybackRate(rate);
+        const mark = window.__accessibilityMedia.length;
+        changedSource = true;
+        const loaded = await bounded(audio.load({ id: `accessibility-pitch-${rate}`, kind: 'blob', label: 'Local original 440Hz WAV', blob: new Blob([wav], { type: 'audio/wav' }), contentType: 'audio/wav' }));
+        if (loaded.status.state !== 'ready') throw new Error(`Pitch WAV load failed: ${JSON.stringify(loaded.status)}`);
+        const created = window.__accessibilityMedia.slice(mark);
+        if (created.length !== 1) throw new Error(`Expected exactly one actual native media source, got ${created.length}`);
+        const record = created[0], analyser = record.context.createAnalyser();
+        analysers.push(analyser);
+        analyser.fftSize = 32768; analyser.smoothingTimeConstant = 0;
+        record.source.connect(analyser); // Observe real audio samples, without rerouting the Music bus.
+        const playing = await bounded(audio.play());
+        if (playing.status.state !== 'playing') throw new Error(`Pitch WAV play failed: ${JSON.stringify(playing.status)}`);
+        const sample = () => ({ clock: audio.getClockSnapshot(), contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state });
+        const a = sample();
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const b = sample(), bins = new Float32Array(analyser.frequencyBinCount);
+        analyser.getFloatFrequencyData(bins);
+        let peakDb = -Infinity, peakIndex = 0;
+        for (let i = Math.floor(200 * analyser.fftSize / record.context.sampleRate); i < Math.ceil(800 * analyser.fftSize / record.context.sampleRate); i++) if (bins[i] > peakDb) { peakDb = bins[i]; peakIndex = i; }
+        evidence.results.push({ rate, a, b, sourceId: audio.getSource()?.id, peakDb: Number.isFinite(peakDb) ? peakDb : null, peakHz: peakIndex * record.context.sampleRate / analyser.fftSize, contextDelta: b.contextTimeSeconds - a.contextTimeSeconds, mediaRatio: (b.mediaPositionSeconds - a.mediaPositionSeconds) / (b.contextTimeSeconds - a.contextTimeSeconds), clockRatio: (b.clock.positionSeconds - a.clock.positionSeconds) / (b.clock.contextTimeSeconds - a.clock.contextTimeSeconds) });
+        await bounded(audio.stop()); analyser.disconnect();
+      }
+    } catch (error) { evidence.error = error.stack ?? String(error); }
+    finally {
+      try {
+        if (changedSource) {
+          await bounded(audio.stop()); audio.setPlaybackRate(before.rate);
+          const restored = await bounded(audio.load({ ...before.source, arrayBuffer: restoreBytes }, Number.isFinite(before.status.durationSeconds) ? { minimumDurationSeconds: before.status.durationSeconds } : {}));
+          if (restored.status.state !== 'ready') throw new Error(`Original imported audio restore failed: ${JSON.stringify(restored.status)}`);
+          await bounded(audio.stop());
+        }
+        if (before.status.leaseState === 'released') await audio.releaseLease();
+        else if (before.status.leaseState === 'inactive') await audio.pauseForLease();
+      } catch (error) { evidence.restorationError = error.stack ?? String(error); }
+      for (const analyser of analysers) analyser.disconnect();
+    }
+    evidence.after = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
+    return evidence;
+  });
+}
 
 // This is NOT a replacement camera/CV/audio/content service. Only getLatestPoseFrame
 // is adapted at the existing runner's CV-output seam. Missing wrists are omitted,
@@ -96,8 +183,8 @@ function chartChecks(row, data, base, settings) {
   const c = data.content, v = c.selectedVariant, events = c.resolvedEvents ?? [];
   check(row, 'real imported nonempty chart', events.length > 0 && Boolean(c.song?.audio?.filePath), { packageId: c.packageId, variant: v, events: events.length, audio: c.song?.audio });
   check(row, 'modified identity differs, unranked and local-only', v.ranked === false && v.localOnly === true && JSON.stringify(v.scoreIdentityHash) !== JSON.stringify(base.selectedVariant.scoreIdentityHash), v);
-  const expected = ['seated', `one_handed_${settings.oneHanded}`, 'mirror', settings.speed === .75 ? 'speed_slow' : 'speed_fast'];
-  check(row, 'all selected modifiers reach derived content', expected.every(id => v.modifierIds.includes(id)), v.modifierIds);
+  const expected = ['seated', `one_handed_${settings.oneHanded}`, settings.speed === .75 ? 'speed_slow' : 'speed_fast'];
+  check(row, 'legal seated/one-hand/speed modifiers reach content without mirror', expected.every(id => v.modifierIds.includes(id)) && !v.modifierIds.includes('mirror'), v.modifierIds);
   const bad = [], times = [];
   let targetCount = 0;
   for (const e of events) {
@@ -232,13 +319,19 @@ async function runCase(input, mode, hand, iwer) {
   page.on('pageerror', error => row.errors.push(error.stack ?? error.message));
   page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
   try {
-    // Observe native source nodes without replacing audio or its clock.
+    // Pure observation: preserve native receiver, arguments and exact result.
+    // No BufferSource fallback can satisfy the pitch-preserving music checks.
     await page.addInitScript(() => {
-      window.__accessibilitySources = [];
-      const prototype = window.AudioBufferSourceNode?.prototype;
-      if (!prototype) return;
-      const start = prototype.start;
-      prototype.start = function (...args) { window.__accessibilitySources.push(this); return start.apply(this, args); };
+      window.__accessibilityMedia = [];
+      for (const prototype of new Set([window.AudioContext?.prototype, window.webkitAudioContext?.prototype].filter(Boolean))) {
+        const original = prototype.createMediaElementSource;
+        if (typeof original !== 'function') continue;
+        prototype.createMediaElementSource = function (...args) {
+          const source = Reflect.apply(original, this, args);
+          window.__accessibilityMedia.push({ context: this, element: args[0], source });
+          return source;
+        };
+      }
     });
     if (input === 'vr') {
       const kinematics = readFileSync(path.join(repo, 'scripts/vr-boxing-kinematics.js'), 'utf8').replace(/^export /gmu, '');
@@ -261,8 +354,8 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'fixture offers requested real input/mode variant (no fallback)', Boolean(variantId), { ruleset });
     await game.evaluate((g, id) => g.selectVariant(id), variantId);
     const base = (await snapshot(game)).content;
-    // Test mirror alone, before combining with hand remapping, so the combination
-    // cannot hide a no-op mirror. Compare the actual authored beat projections.
+    // Mirror is tested separately; combining it with one-handed mode is illegal.
+    // Compare actual authored beat projections, not only the modifier ID.
     await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, mirror: true });
     const reflected = (await snapshot(game)).content;
     const projected = base.resolvedEvents.filter(e => e.authoredBeat);
@@ -288,7 +381,15 @@ async function runCase(input, mode, hand, iwer) {
       return bad.length ? [{ eventId: e.eventId, fields: bad }] : [];
     });
     check(row, 'mirror alone reflects real chart cells, physical demand and directions', comparedTargets > 0 && flipped.length === projected.length && mirrorBad.length === 0, { comparedTargets, errors: mirrorBad.slice(0, 20) });
-    const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: true };
+    const conflict = await game.evaluate(async (g, hand) => {
+      const before = { modifiers: g.getWorkoutModifiersSnapshot(), identity: g.graph.content.getSnapshot().selectedVariant.scoreIdentityHash, rate: g.graph.audio.getPlaybackRate() };
+      let error = null;
+      try { await g.setWorkoutModifiers({ seated: true, oneHanded: hand, speed: .75, mirror: true }); }
+      catch (cause) { error = { name: cause.name, message: cause.message }; }
+      return { error, before, after: { modifiers: g.getWorkoutModifiersSnapshot(), identity: g.graph.content.getSnapshot().selectedVariant.scoreIdentityHash, rate: g.graph.audio.getPlaybackRate() } };
+    }, hand);
+    check(row, 'mirror plus one-hand is rejected without partial modifier/content/rate mutation', conflict.error?.name === 'TypeError' && JSON.stringify(conflict.before) === JSON.stringify(conflict.after), conflict);
+    const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: false };
     const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
     check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
     chartChecks(row, await snapshot(game), base, settings);
@@ -322,8 +423,9 @@ async function runCase(input, mode, hand, iwer) {
     }
     chartChecks(row, started, base, settings);
     check(row, 'real transport plays the intended input', started.session.purpose === 'play' && await game.evaluate((g, input) => g.sessionInputKind === (input === 'vr' ? 'xr' : 'camera'), input), started.session);
-    row.nativeSources = await page.evaluate(() => window.__accessibilitySources.map(node => ({ duration: node.buffer?.duration, loop: node.loop, rate: node.playbackRate.value })));
-    check(row, 'native music source playbackRate matches selected speed', row.nativeSources.some(node => !node.loop && node.duration > .01 && Math.abs(node.rate - settings.speed) < .001), row.nativeSources);
+    row.nativeMusic = await nativeMusicSample(game);
+    const actualMusic = activeMedia(row.nativeMusic);
+    check(row, 'one actual playing native music element preserves pitch at selected speed', actualMusic.length === 1 && actualMusic[0].localBlob && actualMusic[0].preservesPitch === true && Number.isFinite(actualMusic[0].duration) && actualMusic[0].duration > .01 && Math.abs(actualMusic[0].rate - settings.speed) < .001 && row.nativeMusic.apiRate === settings.speed, row.nativeMusic);
     row.media = await game.evaluate(g => ({ camera: g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t => ({ label: t.label, state: t.readyState })), cv: g.graph.cv.getStatus(), presenting: g.graph.renderer.describe().xr.presenting, lease: g.leaseSnapshotForGameplay()?.resources }));
     if (input === 'flat') {
       row.measuredPose = await game.evaluate(g => ({ frame: g.graph.cv.getLatestPoseFrame(), calibration: g.graph.input.getSnapshot().calibration, visibility: g.graph.input.getSnapshot().visibility, equipmentRoles: g.currentEquipmentPoses.map(p => p.role) }));
@@ -331,13 +433,18 @@ async function runCase(input, mode, hand, iwer) {
     }
     else check(row, 'IWER presents without camera lease', row.media.presenting && !row.media.lease.includes('camera'), row.media);
     if (controlled) check(row, 'missing inactive hand does not block calibration/play', started.session.state === 'playing', { equipment: started.equipment, inactive });
-    const a = await game.evaluate(g => g.graph.audio.getClockSnapshot());
+    const a = await nativeMusicSample(game);
     await page.waitForTimeout(1500);
-    const b = await game.evaluate(g => g.graph.audio.getClockSnapshot());
-    check(row, 'real clock exposes finite contextTimeSeconds and positionSeconds', [a, b].every(clock => Number.isFinite(clock.contextTimeSeconds) && Number.isFinite(clock.positionSeconds) && typeof clock.playing === 'boolean'), { a, b });
-    const contextDelta = b.contextTimeSeconds - a.contextTimeSeconds;
-    const measuredRate = (b.positionSeconds - a.positionSeconds) / contextDelta;
-    check(row, 'real AudioContext song clock advances at selected rate', contextDelta > .5 && a.playing && b.playing && Math.abs(measuredRate - settings.speed) < .03 && started.rate === settings.speed, { a, b, measuredRate, apiRate: started.rate });
+    const b = await nativeMusicSample(game);
+    check(row, 'real clock exposes finite contextTimeSeconds and positionSeconds', [a.clock, b.clock].every(clock => Number.isFinite(clock.contextTimeSeconds) && Number.isFinite(clock.positionSeconds) && typeof clock.playing === 'boolean'), { a, b });
+    const first = activeMedia(a), second = activeMedia(b);
+    check(row, 'same unambiguous native song source remains active during rate observation', first.length === 1 && second.length === 1 && first[0].index === second[0].index && a.sourceId === b.sourceId, { a, b });
+    const mediaA = first[0], mediaB = second[0];
+    const contextDelta = b.clock.contextTimeSeconds - a.clock.contextTimeSeconds;
+    const measuredRate = (b.clock.positionSeconds - a.clock.positionSeconds) / contextDelta;
+    const mediaRatio = (mediaB.mediaPositionSeconds - mediaA.mediaPositionSeconds) / (mediaB.contextTimeSeconds - mediaA.contextTimeSeconds);
+    row.nativeRateObservation = { a, b, measuredRate, mediaRatio };
+    check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; return media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - media.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
     await shot('playing');
     if (input === 'vr') {
       row.scoredHit = await hitSelectedVrTarget(page, game, hand);
@@ -364,6 +471,11 @@ async function runCase(input, mode, hand, iwer) {
     const resetState = await snapshot(game);
     check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
     await shot('reset');
+    row.pitchProbe = await pitchProbe(game);
+    const probe = row.pitchProbe;
+    check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && probe.before.session === 'stopped' && probe.after.session === 'stopped' && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
+    check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
+    await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
   } catch (error) {
     row.failure = error.stack ?? String(error);
