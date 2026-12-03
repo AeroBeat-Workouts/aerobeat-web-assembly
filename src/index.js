@@ -183,6 +183,38 @@ function matchingNextFamily(game, handle) {
   return prepared.entries.some((entry) => entry.handle.namespace === handle.namespace && entry.handle.key === handle.key && entry.handle.packageId === handle.packageId && entry.handle.packageHash.value === handle.packageHash.value) ? prepared : null;
 }
 
+// Pure validated reads: never publish/select/render while the current song plays.
+async function readLibrarySnapshot(game, generation, graph, preparedCollections) {
+  const collectionsRequest = preparedCollections !== undefined ? Promise.resolve(preparedCollections)
+    : typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
+  const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
+  if (!game.isCurrent(generation, graph)) return null;
+  const reusableCollectionIds = [];
+  if (typeof graph.authoring.getCollectionReimportSource === "function") for (const collection of listedCollectionsValue ?? []) {
+    const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
+    if (!game.isCurrent(generation, graph)) return null;
+    const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
+    if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+  }
+  const packages = productLibraryPackages(listedPackages);
+  return Object.freeze({ packages, listedCollections: listedCollectionsValue ?? legacyLibraryCollections(packages), reusableCollectionIds: Object.freeze(reusableCollectionIds), storage: Object.freeze(storage) });
+}
+
+// Apply only at the existing foreground refresh boundary, after outgoing finalization.
+function applyLibrarySnapshot(game, snapshot, generation, graph, preferences, autoSelect) {
+  if (!game.isCurrent(generation, graph)) return;
+  const { packages, listedCollections, reusableCollectionIds, storage } = snapshot;
+  const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, game.desiredLibrarySelection?.packageId ?? game.libraryView.selectedPackageId ?? "") : "";
+  const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, game.desiredLibrarySelection?.collectionId ?? game.libraryView.selectedCollectionId ?? "") : "";
+  const collections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
+  const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
+  const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
+  game.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds, selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); game.renderPresenters();
+  if (!autoSelect || !selectedCollection || !selectedPackageId) return;
+  if (graph.content.getSnapshot().packageId === selectedPackageId) return;
+  return game.requestLibrarySelection(selectedCollection.collectionId, selectedPackageId);
+}
+
 /** Full-container, reconnectable AeroBeat game root. */
 export class AeroGame extends HTMLElement {
   constructor() {
@@ -2712,7 +2744,7 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph, generation = this.connectedGeneration;
     const family = graph?.content[nextContentFamily];
     if (!selection || !family) return;
-    const prepared = { graph, signal, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), entries: [], token: null, activatedPackageId: null };
+    const prepared = { graph, generation, signal, selection, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), libraryView: this.libraryView, librarySelectionGeneration: this.librarySelectionGeneration, authoringSnapshot: graph.authoring.getSnapshot?.(), librarySnapshot: null, entries: [], token: null, activatedPackageId: null };
     preparedNextFamilies.set(this, prepared);
     family.clear();
     // An abandoned run must not clear a newer run's preparation.
@@ -2720,7 +2752,7 @@ export class AeroGame extends HTMLElement {
     signal.addEventListener("abort", clear, { once: true });
     const check = () => {
       signal.throwIfAborted();
-      if (!this.isCurrent(generation, graph) || preparedNextFamilies.get(this) !== prepared || prepared.settings !== JSON.stringify(this.boxingReprocessSettings())) throw new DOMException("Song preparation stale", "AbortError");
+      if (!this.isCurrent(generation, graph) || preparedNextFamilies.get(this) !== prepared || prepared.settings !== JSON.stringify(this.boxingReprocessSettings()) || prepared.libraryView !== this.libraryView || prepared.librarySelectionGeneration !== this.librarySelectionGeneration || prepared.authoringSnapshot !== graph.authoring.getSnapshot?.()) throw new DOMException("Song preparation stale", "AbortError");
     };
     try {
       check(); await checkpoint(); check();
@@ -2749,6 +2781,10 @@ export class AeroGame extends HTMLElement {
         inputs.push({ ...wrapper, handle: loaded.handle, ...(inputs.length === 0 ? { assets } : {}) });
       }
       prepared.token = await family.prepare(inputs, { signal, checkpoint }); check();
+      // Reuse the already validated collection list; read the rest once, without applying it.
+      const librarySnapshot = await readLibrarySnapshot(this, generation, graph, collections); check();
+      if (!librarySnapshot) throw new DOMException("Song preparation stale", "AbortError");
+      prepared.librarySnapshot = librarySnapshot;
     } catch (error) { clear(); throw error; }
   }
 
@@ -4382,29 +4418,18 @@ export class AeroGame extends HTMLElement {
   async refreshLibrary(generation = this.connectedGeneration, preferences = {}) {
     const graph = this.graph; if (!graph) return;
     const autoSelect = dataValue(preferences, "autoSelect") !== false;
-    const collectionsRequest = typeof graph.authoring.listCollections === "function" ? graph.authoring.listCollections() : Promise.resolve(null);
-    const [listedPackages, listedCollectionsValue, storage] = await Promise.all([graph.authoring.listPackages(), collectionsRequest, graph.authoring.estimateStorage()]);
-    if (!this.isCurrent(generation, graph)) return;
-    const reusableCollectionIds = [];
-    if (typeof graph.authoring.getCollectionReimportSource === "function") for (const collection of listedCollectionsValue ?? []) {
-      const source = await graph.authoring.getCollectionReimportSource(collection.collectionId).catch(() => null);
-      if (!this.isCurrent(generation, graph)) return;
-      // BeatSaver songs reimport from the provider; local ZIP songs reimport from the source cache
-      // written at import time. Both need an exact, recorded source identity.
-      const exactSource = boundedString(source?.sourceId, "") !== "" && /^[a-f0-9]{40}$/iu.test(source?.sourceVersionHash ?? "");
-      if (exactSource && (source.sourceProvider === "beatsaver" || source.sourceProvider === "local" || source.sourceId === "local")) reusableCollectionIds.push(collection.collectionId);
+    const prepared = preparedNextFamilies.get(this);
+    let snapshot = null;
+    if (prepared?.librarySnapshot && dataValue(preferences, "preparedSelection") === prepared.selection && !autoSelect
+      && prepared.graph === graph && prepared.generation === generation && !prepared.signal.aborted
+      && prepared.libraryView === this.libraryView && prepared.librarySelectionGeneration === this.librarySelectionGeneration
+      && prepared.authoringSnapshot === graph.authoring.getSnapshot?.() && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
+      snapshot = prepared.librarySnapshot;
+      prepared.librarySnapshot = null; // Consume only this run's completed, fully checked read.
     }
-    const packages = productLibraryPackages(listedPackages); const listedCollections = listedCollectionsValue ?? legacyLibraryCollections(packages);
-    const requestedPackageId = autoSelect ? boundedString(preferences.preferredPackageId, this.desiredLibrarySelection?.packageId ?? this.libraryView.selectedPackageId ?? "") : "";
-    const requestedCollectionId = autoSelect ? boundedString(preferences.preferredCollectionId, this.desiredLibrarySelection?.collectionId ?? this.libraryView.selectedCollectionId ?? "") : "";
-    const collections = productLibraryCollections(listedCollections, requestedCollectionId, requestedPackageId);
-    const selectedCollection = autoSelect ? collections.find((entry) => entry.collectionId === requestedCollectionId) ?? collections.find((entry) => entry.difficulties.some((difficulty) => difficulty.packageId === requestedPackageId)) ?? collections[0] ?? null : null;
-    const selectedPackageId = selectedCollection?.difficulties.some((entry) => entry.packageId === requestedPackageId) ? requestedPackageId : selectedCollection?.activePackageId ?? null;
-    this.libraryView = Object.freeze({ packages, collections, songs: publicLibrarySongs(collections), reusableCollectionIds: Object.freeze(reusableCollectionIds), selectedCollectionId: selectedCollection?.collectionId ?? null, selectedPackageId, usedBytes: storage.usageBytes, quotaBytes: storage.quotaBytes, storage }); this.renderPresenters();
-    if (!autoSelect || !selectedCollection || !selectedPackageId) return;
-    const current = graph.content.getSnapshot();
-    if (current.packageId === selectedPackageId) return;
-    return this.requestLibrarySelection(selectedCollection.collectionId, selectedPackageId);
+    snapshot ??= await readLibrarySnapshot(this, generation, graph);
+    if (!snapshot) return;
+    return applyLibrarySnapshot(this, snapshot, generation, graph, preferences, autoSelect);
   }
 
   async exportLibraryPackage(target) {

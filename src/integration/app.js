@@ -68,7 +68,7 @@ const auth = createAuth();
 const pick = (/** @type {{provider: string, mapId: string}} */ song, /** @type {"daily" | "playlist"} */ via) => Promise.race([auth.api.request("/v1/picks", { method: "POST", body: { ...song, via } }), new Promise((resolve) => setTimeout(resolve, 10000))]);
 const apiContent = createApiContent({ game, say, getToken: auth.getToken, signedIn: () => auth.signedIn, tokenReady: auth.tokenReady, pick });
 const nextSong = createNextSongPreparation(apiContent.prepare, async (selection) => {
-  if (selection) await game.refreshLibrary(undefined, { autoSelect: false });
+  if (selection) await game.refreshLibrary(undefined, { autoSelect: false, preparedSelection: selection });
 });
 /** GET /v1/inbox, POST /v1/inbox/:id/read (signed in; null = no inbox shown). */
 const inbox = createInbox({ request: (path, o) => auth.api.request(path, o), signedIn: () => auth.signedIn });
