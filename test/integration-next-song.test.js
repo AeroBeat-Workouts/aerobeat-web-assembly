@@ -70,63 +70,45 @@ test("background failure retries the unchanged foreground fallback; unavailable 
   assert.deepEqual(calls, [["daily", true], ["daily", false]]);
 });
 
-test("scheduler dispatch is background priority and abortable; fallback yields to a host task", async () => {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, "scheduler"), calls = [];
-  Object.defineProperty(globalThis, "scheduler", { configurable: true, value: { postTask(callback, options) { calls.push(options); return Promise.resolve().then(callback); } } });
-  try {
-    const controller = new AbortController();
-    await backgroundSongTask(controller.signal);
-    assert.equal(calls[0].priority, "background");
-    assert.equal(calls[0].signal, controller.signal);
-    controller.abort();
-    assert.throws(() => backgroundSongTask(controller.signal), { name: "AbortError" });
-  } finally {
-    if (previous) Object.defineProperty(globalThis, "scheduler", previous); else delete globalThis.scheduler;
-  }
+test("cooperative yield is a real MessageChannel host task and remains abortable", async () => {
   const controller = new AbortController();
   let completed = false;
   const pending = backgroundSongTask(controller.signal).then(() => { completed = true; });
   await Promise.resolve();
-  assert.equal(completed, false, "MessageChannel fallback is not Promise.resolve yielding");
+  assert.equal(completed, false, "host yield is not Promise.resolve/microtask yielding");
   await pending;
+  controller.abort();
+  assert.throws(() => backgroundSongTask(controller.signal), { name: "AbortError" });
+  const cancelled = new AbortController(), inFlight = backgroundSongTask(cancelled.signal);
+  cancelled.abort();
+  await assert.rejects(inFlight, { name: "AbortError" });
 });
 
-test("advance promotes the same pending background work rather than waiting for idle forever", async () => {
+test("actual next preparation progresses DURING N even when idle scheduler withholds every task", { timeout: 2000 }, async (t) => {
   const previousScheduler = Object.getOwnPropertyDescriptor(globalThis, "scheduler");
-  const previousController = Object.getOwnPropertyDescriptor(globalThis, "TaskController");
-  const queued = [], priorities = [], entered = deferred();
-  const drain = () => {
-    for (const task of queued.splice(0)) {
-      if ((task.options.priority ?? task.options.signal.priority) === "background") queued.push(task);
-      else Promise.resolve().then(task.callback).then(task.resolve, task.reject);
-    }
-  };
-  class PriorityController extends AbortController {
-    constructor({ priority }) { super(); this.priority = priority; Object.defineProperty(this.signal, "priority", { get: () => this.priority }); }
-    setPriority(priority) { this.priority = priority; priorities.push(priority); drain(); }
-  }
-  Object.defineProperty(globalThis, "TaskController", { configurable: true, value: PriorityController });
-  Object.defineProperty(globalThis, "scheduler", { configurable: true, value: { postTask(callback, options) {
-    return new Promise((resolve, reject) => { queued.push({ callback, options, resolve, reject }); drain(); });
-  } } });
-  try {
-    let calls = 0;
-    const run = {}, map = {};
-    const next = createNextSongPreparation(async (_map, _via, options) => {
-      calls++; await options.checkpoint(); entered.resolve(); return "ready";
-    });
-    next.start(run, map, "daily");
-    await tick(); assert.equal(calls, 0, "during N preparation remains genuinely background priority");
-    const advance = next.take(run, map, "daily");
-    await tick();
-    assert.equal(calls, 1, "mandatory advance must release the same queued preparation even without idle time");
-    await entered.promise; assert.equal(await advance, "ready");
-    assert.deepEqual(priorities, ["user-visible"]);
-    assert.equal(calls, 1, "no foreground re-import is launched");
-  } finally {
+  let idleCalls = 0;
+  Object.defineProperty(globalThis, "scheduler", { configurable: true, value: { postTask() { idleCalls++; return new Promise(() => {}); } } });
+  t.after(() => {
     if (previousScheduler) Object.defineProperty(globalThis, "scheduler", previousScheduler); else delete globalThis.scheduler;
-    if (previousController) Object.defineProperty(globalThis, "TaskController", previousController); else delete globalThis.TaskController;
-  }
+  });
+  let calls = 0, consumes = 0;
+  const run = { phase: "playing", currentPackage: "N", rating: 2 }, before = structuredClone(run), map = {}, ready = deferred();
+  const next = createNextSongPreparation(async (_map, _via, options) => {
+    calls++;
+    await options.checkpoint();
+    await options.checkpoint();
+    await backgroundSongTask(options.signal); // The vendor's direct yield shares this path too.
+    ready.resolve(); return "ready";
+  }, async () => { consumes++; });
+  next.start(run, map, "daily"); next.start(run, map, "daily");
+  assert.equal(calls, 0, "preparation is not synchronous work on the frame callback");
+  await ready.promise; // Must finish BEFORE take, not only after a priority promotion at advance.
+  assert.deepEqual(run, before, "current N and final-rating inputs stay untouched");
+  assert.equal(consumes, 0, "no foreground refresh/select while N plays");
+  assert.equal(idleCalls, 0, "no idle-only scheduling branch can starve the pipeline");
+  assert.equal(await next.take(run, map, "daily"), "ready");
+  assert.equal(calls, 1, "same cached/in-flight work, no duplicate acquisition");
+  assert.equal(consumes, 1);
 });
 
 // Join the ACTUAL producer and hosted-start methods to the ACTUAL update callback.
