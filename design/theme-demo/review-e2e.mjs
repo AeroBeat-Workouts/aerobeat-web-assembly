@@ -22,7 +22,7 @@
 //
 // Rendering: Chromium with CPU SwiftShader, matching the VR visual-test runner.
 // The fake webcam file is built on first use with ffmpeg into design/theme-demo/.e2e-cache/
-// (git-ignored). Playwright and IWER come from the candidate's node_modules.
+// (git-ignored). Playwright uses the candidate; IWER uses the same env/shared fallback as the VR runner.
 import pw from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -32,7 +32,7 @@ import { execFileSync } from 'node:child_process';
 const here = dirname(fileURLToPath(import.meta.url));
 const projects = join(here, '../../..');
 const BASE = process.argv[2] ?? 'https://www.aerobeat-workouts.com/review/';
-const IWER = join(here, '../../node_modules/iwer/build/iwer.min.js');
+const IWER = process.env.AEROBEAT_IWER ?? join(projects, 'aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
 const FIXTURE = join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
 const CACHE = join(here, '.e2e-cache');
 const Y4M = join(CACHE, 'person-shifted.y4m');
