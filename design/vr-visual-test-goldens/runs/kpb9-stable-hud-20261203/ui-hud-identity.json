@@ -1,0 +1,19 @@
+{
+  "source": "scripts/validate-product-ui-browser.js",
+  "afterMeasuredEndpoint": true,
+  "startedAt": 325846.0999994278,
+  "finishedAt": 325855.5,
+  "checks": {
+    "deferred": true,
+    "scoreOnlyWrites": true,
+    "equivalentNoWrites": true,
+    "unrelatedNoWrites": true,
+    "comboProgressWrites": true,
+    "thresholdWrites": true,
+    "values": true,
+    "disconnectedNoWrites": true,
+    "reconnected": true,
+    "unchangedReconnectNoWrites": true,
+    "reset": true
+  }
+}

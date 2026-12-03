@@ -416,7 +416,22 @@ async function journeyAdvance() {
       if (!playableDiagnosticOnly) step(`${j} 7b EVERY native XR interval throughout first live song and next preparation is <=250ms`, live.count > 0 && Number.isFinite(live.endToFirstValidMs) && live.endToFirstValidMs >= 0 && live.longest <= 250, JSON.stringify(live));
     }
     await shot('hosted-advance-song2');
-    if (stopAfterNextPlayable) { console.log('PROFILE bounded natural run: stopped after PLAYING endpoint observation (or recorded missing observation); hosted-end/countdown timing is diagnostic ONLY, not athlete acceptance; final-song/exit assertions not run'); return; }
+    if (stopAfterNextPlayable) {
+      // Execute the existing UI producer regression only AFTER the fixed timed endpoint.
+      const hudRegressionSource = flag('ui-hud-regression-source');
+      if (hudRegressionSource) {
+        const source = readFileSync(path.resolve(repo, hudRegressionSource), 'utf8');
+        const marker = '  const stableHudEvidence = await page.evaluate(';
+        const begin = source.indexOf(marker), end = source.indexOf('\n  assert(Object.values(stableHudEvidence)', begin);
+        if (begin < 0 || end < 0) throw new Error('Existing stable-HUD regression body not found');
+        const body = source.slice(begin + marker.length, end).trim();
+        if (!body.endsWith(');')) throw new Error('Existing stable-HUD regression body is incomplete');
+        const evidence = await page.evaluate(`(() => { const startedAt = performance.now(); const checks = (${body.slice(0, -2)})(); return { startedAt, finishedAt: performance.now(), checks }; })()`);
+        writeFileSync(path.join(outDir, 'ui-hud-identity.json'), JSON.stringify({ source: hudRegressionSource, afterMeasuredEndpoint: true, ...evidence }, null, 2));
+        step(`${j} 8 existing UI HUD identity/value/lifecycle regression AFTER measured endpoint`, Object.keys(evidence.checks).length === 11 && Object.values(evidence.checks).every((value) => value === true), JSON.stringify(evidence));
+      }
+      console.log('PROFILE bounded natural run: stopped after PLAYING endpoint observation (or recorded missing observation); hosted-end/countdown timing is diagnostic ONLY, not athlete acceptance; final-song/exit assertions not run'); return;
+    }
     if (flag('stop-after-next-start')) { console.log(captureSongSeconds.length ? 'PROFILE bounded VISUAL run: stopped after completed own-audio-point song2 capture; NOT athlete timing acceptance; final-song/exit assertions not run' : 'PROFILE bounded run: stopped after observing next-song countdown; final-song/exit assertions not run'); return; }
     const rec2 = await page.evaluate(() => { const r = /** @type {any} */ (window).__rec; return { calls: r.calls, ends: r.ends }; });
     must(`${j} 8 still one session (requestSession 1, ends 0) and one PlayCanvas application for the whole playlist`, rec2.calls === 1 && rec2.ends === 0 && s.apps === apps0, JSON.stringify({ rec2, apps: [apps0, s.apps] }));

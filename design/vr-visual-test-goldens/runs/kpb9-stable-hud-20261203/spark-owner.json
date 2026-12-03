@@ -1,0 +1,31 @@
+{
+  "event": "driver settled; artifacts retained",
+  "at": "2026-12-03T19:47:17.551Z",
+  "ownerPID": 2163818,
+  "browserPID": 2163923,
+  "driverPID": 2164075,
+  "origin": "http://localhost:5173",
+  "ws": "ws://127.0.0.1:36915/019b921c43f30c6fc76c59144b59358b",
+  "startISO": "2026-12-03T14:35:00-05:00",
+  "stopISO": "2026-12-03T14:59:00-05:00",
+  "root": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached",
+  "out": "/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/.tmp/stable-hud-natural-1435",
+  "runnerArgs": [
+    "--integration",
+    "--integration-build=dist-kpb9-stable-hud",
+    "--journey=advance",
+    "--maps=daily",
+    "--expected-maps=155,849a",
+    "--quest2",
+    "--cpu-rate=4",
+    "--performance-only",
+    "--profile",
+    "--native-task-profile",
+    "--expect-family-warm",
+    "--stop-after-next-playable",
+    "--ui-hud-regression-source=scripts/validate-product-ui-browser.js",
+    "--song-timeout-ms=600000",
+    "--local-port=5173",
+    "--out-dir=.tmp/stable-hud-natural-1435"
+  ]
+}
