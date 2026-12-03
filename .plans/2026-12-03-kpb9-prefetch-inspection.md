@@ -1,5 +1,19 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
+## Current approved offline slice: compose ONLY promotion1feb, then await parent
+
+Parent approved cherry-picking ONLY1feb78b6f29265e74e750d5554e7b493e35d3ef4
+(parent8451f86) onto this ffae975/content8401/vendor86 candidate. Preserve all actual
+old failures and visual passes below. Build a NEW immutable vendor86 directory,
+`dist-kpb9-api-cache-promote-after`, not a relabeled local vendor4c artifact. Stage it
+in the existing owned Spark root with the existing manifest present; setup-check ONLY.
+No full-suite repeat, SDK/vendor/API edits, browser launch, new grant request or BEFORE
+rerun. Parent reviews1feb and books a fresh grant when ready. Bead remains OPEN.
+Milestones: preserve old results/trace checkpoint; integrate1feb/build exact tuple;
+stage/passive setup; document/push/ONE ready-QA report with no active handles.
+The owner143 reported helper counterfactual13/14FAIL→14/14PASS and245Node/staticPASS;
+that source evidence does NOT prove the live pending stage or warming during N.
+
 ## Dec3 04:40 grant: visual checks pass; native acceptance NOT achieved
 
 The exact immutable `dist-kpb9-api-cache-gatefix-after` was exercised, not relabeled:
@@ -30,6 +44,17 @@ ENOENT loaded the missing golden manifest at runner397 after profile/trace savin
 The existing manifest was copied unchanged before normal; no runner logic was edited.
 That omission is NOT a demonstrated cause of N1 absence.
 
+Offline follow-up extracted existing trace only (no runtime probe). With navigationStart
+4355218651218us, background/delay0 postTask IDs0/1/2 scheduled→ran at:
+59608.037→183161.145ms (123553.108ms wait),183162.909→377745.520 (194582.611ms),
+377746.576→431353.719 (53607.143ms). The first N1 package HTTP request849a starts
+431353.953ms,0.234ms after task2 runs, near trace end431364.836; no response/data/finish
+was captured. This is actual background scheduler deferral upstream of acquisition,
+not proof of a hung fetch/worker or a particular posting source function. The trace
+has no posting JS stack. No N1 audio/import/family completion is recorded. Full JSON
+and raw trace exist locally; the manifest error did not lose them. Source143 receives
+these existing files for diagnosis; do not claim a proven native root or warm during N.
+
 After exact native3695305/3695317/3695379 and5173/19801 absence was verified04:49:39,
 ONE sequential normal AFTER ran under the same grant/STOP. It finished04:54:14,
 actual driverexit1 (9/10: visual-case nativegap2069.2ms failed; not performance proof).
@@ -46,7 +71,9 @@ Readonly local trace helper70 finished. Passive owned Spark artifacts are intent
 retained; native profile/trace/logs and normal screenshots/clocks/profile/logs are local
 under `.tmp/gatefix-native-after` and `.tmp/gatefix-normal90-after`. Normal raw trace
 remains in the corresponding Spark OUT. No slot extension, expired restart or backfill.
-Parent owns independent verified return before05:05; do not claim it on their behalf.
+Parent subsequently reported independent05:00:17 verification of ALL six native/normal
+PIDs and both ports absent, returned the Center slot EARLY, and cancelled reminder37.
+The old grant is closed. No further launch or backfill is authorized.
 
 Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev137936, reports2/5 verified
 (40% local-built; no installed/public acceptance). All five required keys remain:
