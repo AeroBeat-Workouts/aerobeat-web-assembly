@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Report a playlist · AeroBeat design mock</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./report-form.css">
+  <script type="module" src="./report-form.js"></script>
+</head>
+<body data-form="report">
+  <main>
+    <header><p class="brand">AeroBeat <span>Design review</span></p><h1>Report a playlist</h1>
+      <p>Tell us what needs a closer look.</p></header>
+    <aside class="notice"><strong>Design mock — no report is sent.</strong> This form only demonstrates the flow. There is no report service, moderation action or real sign-in here.</aside>
+    <p id="link-error" role="alert" hidden></p>
+    <form id="issue-form" method="dialog">
+      <fieldset><legend>Playlist context</legend>
+        <p id="playlist-context"></p><p id="song-context" class="muted"></p>
+        <label for="category">Issue category</label>
+        <select id="category" name="category" required>
+          <option value="offensive/profanity">offensive/profanity</option>
+          <option value="broken map/song">broken map/song</option>
+          <option value="other">other</option>
+        </select>
+        <p>About ownership or permission? <a id="other-form" href="./copyright.html">Open the separate copyright form</a>.</p>
+      </fieldset>
+      <fieldset><legend>Your contact details</legend>
+        <p id="session-note" class="muted">Guests are welcome. Enter your contact details below.</p>
+        <label for="email">Email <span>(required)</span></label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <label for="handle">Profile / handle <span>(required)</span></label>
+        <input id="handle" name="handle" autocomplete="nickname" required>
+      </fieldset>
+      <label for="details">What happened? <span>(required)</span></label>
+      <textarea id="details" name="details" rows="6" required placeholder="Describe the issue and, if relevant, the song or map affected."></textarea>
+      <button type="submit">Simulate report</button>
+    </form>
+    <section id="confirmation" class="confirmation" tabindex="-1" role="status" hidden></section>
+    <footer><a href="./">Return to menu mockup</a><p>Local design demonstration. Contact details and form contents are not submitted or saved.</p></footer>
+  </main>
+</body>
+</html>

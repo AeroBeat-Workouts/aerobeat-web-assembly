@@ -1,12 +1,21 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--discovery-only | --test-mode-only]
+// Default runs every retained check plus discovery; --discovery-only uses genuine setup then new flows.
+// Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
 // Default url: a local server over design/. Pass https://www.aerobeat-workouts.com/review/menu-layouts/
 // to run on the published page. Each step clicks a named part where it is drawn (its projected
 // screen rectangle from the runtime's hit test) and checks the screen that follows. Exit 1 on failure.
 import { serve, pw, GPU_ARGS } from '../../components/serve.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
 
-const arg = process.argv[2];
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const discoveryOnly = process.argv.includes('--discovery-only');
+const testModeOnly = process.argv.includes('--test-mode-only');
+const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const shotsOut = process.env.SHOTS_OUT || join(dirname(fileURLToPath(import.meta.url)), '../shots');
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 // A launchServer endpoint keeps Chromium on the assigned Spark. Closing a connected
@@ -26,6 +35,12 @@ await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
   window.__mlInputClicks = [];
+  window.__mlOpenedIssues = [];
+  const open = window.open;
+  window.open = function (url, target, features) {
+    window.__mlOpenedIssues.push({ url: String(url), target, features });
+    return open.call(this, url, target, features);
+  };
   // Observe navigation at the end of the real click dispatch, not after an RPC wait
   // that might accidentally allow a 520ms hover hold to masquerade as immediate input.
   window.addEventListener('click', (e) => {
@@ -83,7 +98,8 @@ async function checkText() {
   const stateKey = await page.evaluate(() => {
     const p = window.__ml.nav.params, today = new Date();
     const birthdayGreeting = window.__screen === 'age' && p.confirm ? p.m === today.getMonth() && p.d === today.getDate() : undefined;
-    return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, birthdayGreeting, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab })}`;
+    const discovery = /^(official|community|discovery-|playlist-issue|playlist-reactions)/.test(window.__screen) ? { discoveryParams: p } : {};
+    return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, birthdayGreeting, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab, ...discovery })}`;
   });
   if (seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
@@ -303,11 +319,12 @@ async function birthdayToday() {
   ok(Number((await part('day'))?.text[0]) === today.d, 'day selector displays today for birthday greeting test');
 }
 
+const testMode = page.locator('#test-mode');
+if (!discoveryOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
 // browser mouse/touch input; the scene hooks only locate targets and read camera/navigation.
-const testMode = page.locator('#test-mode');
 async function targetPoint(name) {
   return page.evaluate((name) => {
     const it = [...window.__ml.kit.items].find((i) => i.key === name && i.alive && !i.removing);
@@ -436,8 +453,10 @@ await testMode.click(); await page.mouse.move(-10, -10);
 await testMode.click(); await page.mouse.move(-10, -10);
 ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles restore default Test mode before the retained journeys');
 
-// Optional focused local input smoke; default still runs every retained journey.
-if (!process.argv.includes('--test-mode-only')) {
+} // retained physical input checks (skipped only by --discovery-only)
+
+// Focus flags never alter the default full old + new gate.
+if (!testModeOnly && !discoveryOnly) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -782,6 +801,313 @@ await step('music-tab-shared', 'library');
 await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
+
+if (!testModeOnly) {
+console.log('Official / Community discovery (physical native targets)');
+if (discoveryOnly) {
+  await step('setup-webcam', 'setup-webcam');
+  await step('allow-camera', 'setup-webcam');
+  await click('mock-whole-body-in-view');
+  await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 20000 });
+  ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration');
+} else {
+  // The retained suite ends in a real workout. Retire it normally, never patch navigation/state.
+  await step('hud-pause', 'pause');
+  await step('pause-quit', 'confirm');
+  await step('confirm-yes', 'results');
+  await step('results-home', 'home');
+  await signout();
+}
+const params = () => page.evaluate(() => ({ ...window.__ml.nav.params }));
+const savedIds = () => page.evaluate(() => [...window.__ml.discoveryState.saved].sort());
+const reaction = () => page.evaluate(() => {
+  const key = `${window.__ml.state.handle}:${window.__ml.nav.params.id}`;
+  return { key, value: window.__ml.feedbackState.reactions[key] ?? null,
+    highlighted: [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && /^discovery-reaction-\d+$/.test(i.key ?? '') && i.accent).length };
+});
+async function lockedCommunity(tier) {
+  await click('discovery-community'); await settle();
+  ok(Boolean(await part('premium-tip')) && !['community-warning', 'community-create', 'discovery-preview'].includes(await screen()), `${tier} Community entry uses native Premium feedback, not browse/create/preview`);
+  ok(await page.evaluate(() => !window.__ml.discoveryState.acceptedWarning), `${tier} cannot accept the Community warning`);
+  await click('premium-close'); await settle();
+}
+await lockedCommunity('guest');
+await step('discovery-official', 'official');
+ok((await part('discovery-year'))?.text.join(' ').includes('2026'), 'Official opens its rendered 2026 year header');
+for (let m = 1; m <= 12; m++) ok(Boolean(await part('discovery-month-' + m)), `Official calendar has month ${m}`);
+await step('discovery-year-prev', 'official');
+ok((await params()).year === 2025, 'Previous changes the selected calendar year');
+await step('discovery-year-next', 'official');
+await step('discovery-month-1', 'official');
+await step('discovery-row-0', 'discovery-preview');
+ok((await params()).id === 'discovery-official-2026-01', 'calendar month opens the matching real playlist, not a fallback');
+ok(Boolean(await part('play') && await part('theme-toggle')), 'discovery preview reuses explicit Play and Use Theme');
+await step('back', 'official');
+ok((await params()).month === 0 && (await params()).year === 2026, 'preview Back preserves calendar month/year');
+await step('discovery-month-12', 'official');
+const officialSaved = await savedIds();
+await step('discovery-favourite-0', 'official');
+ok(JSON.stringify(await savedIds()) !== JSON.stringify(officialSaved), 'Official Favourite updates the shared saved Set');
+await step('discovery-favourite-0', 'official');
+ok(JSON.stringify(await savedIds()) === JSON.stringify(officialSaved), 'Official Favourite toggles back without a duplicate bookmark');
+await step('discovery-official-favourites', 'official');
+ok(Boolean(await part('discovery-row-0')), 'Official favourites contains the seeded saved playlist');
+await step('discovery-official-replay', 'official');
+await step('discovery-row-0', 'discovery-preview');
+ok(await page.evaluate(() => window.__ml.discoveryState.replay.has(window.__ml.nav.params.id)), 'Replay opens a playlist in the actual replay Set');
+await step('back', 'official');
+await step('discovery-official-month', 'official');
+await step('discovery-search', 'discovery-search');
+// Search actual catalogue artist and song text using the existing world keyboard.
+const searchTerms = await page.evaluate(() => {
+  const p = window.__ml.discoveryPlaylists.find((p) => p.id === 'discovery-official-2026-12');
+  return [p.songs[0].artist, p.songs[0].title].map((s) => s.toLowerCase().match(/[a-z]+/)[0]);
+});
+for (const [i, term] of searchTerms.entries()) {
+  if (i) await step('discovery-search', 'discovery-search');
+  await step('discovery-search-clear', 'discovery-search');
+  for (const key of term) await click('key-' + key);
+  await step('discovery-search-submit', 'official');
+  ok((await params()).q === term && Boolean(await part('discovery-row-0')), `${i ? 'song' : 'artist'} keyboard search returns actual matching catalogue rows`);
+  ok((await part('discovery-row-0'))?.text.join(' ').toLowerCase().includes(term), 'search result renders matching song/artist text');
+}
+await step('discovery-reset', 'official');
+await step('discovery-back', 'home');
+await guestSignin(); await returningSignin('hosted', 'account'); await step('back', 'home');
+await lockedCommunity('free athlete');
+await step('account-chip', 'account');
+await step('account-subscription', 'upgrade');
+await step('upgrade-vr', 'upgrade'); await step('pay-send-link', 'upgrade');
+await step('mock-paid-on-phone', 'upgrade-done'); await step('upgrade-home', 'home');
+await step('discovery-community', 'community-warning');
+ok((await part('discovery-warning'))?.text.join(' ').includes('unmoderated'), 'first Premium entry clearly warns about unmoderated content');
+await step('discovery-warning-continue', 'community');
+ok(await page.evaluate(() => window.__ml.discoveryState.acceptedWarning), 'Continue records first-use warning acceptance');
+await step('discovery-back', 'home'); await step('discovery-community', 'community');
+ok(await screen() === 'community', 'subsequent Community entry does not repeat the accepted warning');
+for (const tab of ['new', 'saved', 'trending']) {
+  await step('discovery-community-' + tab, 'community');
+  ok((await params()).tab === tab, `Community selects ${tab}`);
+}
+await step('discovery-page-more', 'community');
+ok((await params()).page === 1, 'Community More pages the real list');
+await step('discovery-page-up', 'community');
+await step('discovery-genre', 'community');
+ok((await params()).genre === 'Pop', 'Community genre filter selects Pop');
+await step('discovery-intensity', 'community');
+ok((await params()).intensity === 'Steady', 'Community intensity filter selects Steady');
+await step('discovery-reset', 'community');
+await step('discovery-creator-0', 'community-creator');
+const creator = (await params()).creator;
+await step('discovery-row-0', 'discovery-preview');
+ok(await page.evaluate((who) => window.__ml.discoveryPlaylists.find((p) => p.id === window.__ml.nav.params.id)?.creator === who, creator), 'creator page opens that creator’s real playlist');
+await step('back', 'community');
+ok((await params()).creator === creator, 'preview Back preserves the creator origin');
+await step('discovery-back', 'community');
+await step('discovery-row-0', 'discovery-preview');
+const previewId = (await params()).id;
+const beforeSave = await savedIds();
+await step('discovery-save-bookmark', 'discovery-preview');
+ok(JSON.stringify(await savedIds()) !== JSON.stringify(beforeSave), 'bookmark changes the shared saved Set');
+await step('discovery-save-star', 'discovery-preview');
+ok(JSON.stringify(await savedIds()) === JSON.stringify(beforeSave), 'star comparison toggles the same saved Set back, not a second favourite');
+const beforeTheme = await page.evaluate(() => window.__ml.state.prefs.useTheme);
+await step('theme-toggle', 'discovery-preview'); await checkThemeColour();
+ok(await page.evaluate(() => window.__ml.state.prefs.useTheme) === !beforeTheme, 'discovery Use Theme changes its real preference');
+await step('theme-toggle', 'discovery-preview');
+await step('discovery-heart', 'discovery-preview');
+ok((await reaction()).value === '❤️', 'heart stores one positive reaction for this handle + playlist');
+await step('discovery-heart', 'discovery-preview');
+ok((await reaction()).value === null, 'second heart click removes that reaction');
+await step('discovery-emojis', 'playlist-reactions');
+ok(Boolean(await part('discovery-reaction-popup') && await part('theme-toggle') && await part('discovery-heart'))
+  && (await part('play'))?.disabled === true, 'six emojis are a real popup over the preserved preview with underlying Play disabled');
+for (const [i, emoji] of ['❤️', '🔥', '👏', '🙌', '✨', '💪'].entries()) {
+  ok(Boolean(await part('discovery-reaction-' + i)), `positive popup exposes real choice ${i}`);
+  await step('discovery-reaction-' + i, 'playlist-reactions');
+  const r = await reaction();
+  ok(r.value === emoji && r.highlighted === 1, `emoji ${i} replaces the same account/playlist reaction and highlights exactly one real choice`);
+}
+await step('discovery-reaction-5', 'playlist-reactions');
+ok((await reaction()).value === null, 'reselecting the active popup emoji removes it');
+// Only handle switching is a fixture; edits/redraws use physical native controls.
+const firstHandle = await page.evaluate(() => window.__ml.state.handle);
+const secondHandle = 'qa_second#2468';
+const switchMockHandle = (handle) => page.evaluate((handle) => { window.__ml.state.handle = handle; }, handle);
+const accountReaction = (handle) => page.evaluate(([handle, id]) => window.__ml.feedbackState.reactions[`${handle}:${id}`] ?? null, [handle, previewId]);
+async function drawnReactionCount(index) {
+  const texts = (await part('discovery-reaction-' + index))?.text ?? [];
+  const number = texts.filter((s) => /^\d+$/.test(s)).at(-1);
+  return number === undefined ? NaN : Number(number);
+}
+const baseHeartCount = await drawnReactionCount(0), baseFireCount = await drawnReactionCount(1);
+ok(Number.isFinite(baseHeartCount) && Number.isFinite(baseFireCount), 'two-handle regression reads numeric counts drawn on the real popup');
+await step('discovery-reaction-0', 'playlist-reactions');
+ok(await drawnReactionCount(0) === baseHeartCount + 1 && await accountReaction(firstHandle) === '❤️', 'first mock handle adds one rendered heart');
+await switchMockHandle(secondHandle);
+await step('discovery-reactions-close', 'discovery-preview');
+ok((await reaction()).value === null && (await part('discovery-heart'))?.label === `♥ ${baseHeartCount + 1}`, 'second handle sees the first contribution but has no inherited selection');
+await step('discovery-heart', 'discovery-preview');
+ok((await part('discovery-heart'))?.label === `♥ ${baseHeartCount + 2}` && await accountReaction(firstHandle) === '❤️'
+  && await accountReaction(secondHandle) === '❤️', 'two genuine heart clicks from different mock handles accumulate in the rendered count');
+await step('discovery-emojis', 'playlist-reactions');
+ok(await drawnReactionCount(0) === baseHeartCount + 2, 'popup also renders both handles’ accumulated hearts');
+await step('discovery-reaction-1', 'playlist-reactions');
+ok(await drawnReactionCount(0) === baseHeartCount + 1 && await drawnReactionCount(1) === baseFireCount + 1
+  && await accountReaction(firstHandle) === '❤️' && await accountReaction(secondHandle) === '🔥', 'editing second handle replaces only its heart: first heart remains and fire count increases');
+await switchMockHandle(firstHandle);
+await step('discovery-reactions-close', 'discovery-preview');
+ok((await reaction()).value === '❤️', 'returning first handle retains its own chosen heart');
+await step('discovery-heart', 'discovery-preview');
+ok((await part('discovery-heart'))?.label === `♥ ${baseHeartCount}` && await accountReaction(firstHandle) === null
+  && await accountReaction(secondHandle) === '🔥', 'removing first handle’s heart leaves the second handle’s fire untouched');
+await step('discovery-emojis', 'playlist-reactions');
+ok(await drawnReactionCount(0) === baseHeartCount && await drawnReactionCount(1) === baseFireCount + 1,
+  'popup aggregate counts retain the other handle’s reaction after first-handle removal');
+// Remove the second synthetic contribution natively and restore the original identity.
+await switchMockHandle(secondHandle);
+await step('discovery-reactions-close', 'discovery-preview');
+await step('discovery-emojis', 'playlist-reactions');
+await step('discovery-reaction-1', 'playlist-reactions');
+ok(await drawnReactionCount(0) === baseHeartCount && await drawnReactionCount(1) === baseFireCount
+  && await accountReaction(firstHandle) === null && await accountReaction(secondHandle) === null, 'native cleanup restores both aggregate counts and independent empty selections');
+await switchMockHandle(firstHandle);
+await step('discovery-reactions-close', 'discovery-preview');
+ok((await params()).id === previewId, 'closing reactions preserves the current preview');
+const rankingPreviewParams = await params();
+await step('mock-ranking-alternatives', 'discovery-alternatives');
+for (const [i, label] of ['Recent activity', 'Most hearts this week', 'Completed workouts'].entries()) {
+  await step('discovery-ranking-' + i, 'discovery-alternatives');
+  ok(await page.evaluate(([index, label]) => {
+    const choices = [...window.__ml.kit.items].filter((it) => it.alive && !it.removing && /^discovery-ranking-\d+$/.test(it.key ?? ''));
+    return window.__ml.feedbackState.ranking === label && choices.length === 3
+      && choices.filter((it) => it.accent).length === 1
+      && choices.find((it) => it.key === 'discovery-ranking-' + index)?.accent === true;
+  }, [i, label]) && (await part('discovery-ranking-' + i))?.text.includes(label), `ranking choice ${i} stores ${label} and visibly highlights only its real control`);
+}
+await step('back', 'discovery-preview');
+ok(JSON.stringify(await params()) === JSON.stringify(rankingPreviewParams), 'ranking alternatives explicit Back preserves the full current playlist preview origin');
+
+async function formShot(formPage, name) {
+  mkdirSync(shotsOut, { recursive: true });
+  ok(await formPage.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `${name} has no horizontal document overflow`);
+  await formPage.screenshot({ path: join(shotsOut, `discovery-form-${name}.png`), fullPage: true });
+}
+async function issueForm(index, guest = false) {
+  const originParams = await params(), opens = await page.evaluate(() => window.__mlOpenedIssues.length);
+  const newPage = context.waitForEvent('page', { timeout: 10000 }).catch(() => null);
+  await click('discovery-issue-' + index);
+  const formPage = await newPage;
+  ok(Boolean(formPage), `Issue ${index} opens a genuine new browser tab`);
+  if (!formPage) return;
+  const submissions = [];
+  let formLoaded = false;
+  formPage.on('pageerror', (e) => errors.push(`form: ${e.message}`));
+  formPage.on('console', (m) => { if (m.type() === 'error') errors.push(`form: ${m.text()}`); });
+  // A regression must never deliver a real report while running this mock suite.
+  await formPage.route('**/*', (route) => {
+    const request = route.request();
+    if (!['GET', 'HEAD'].includes(request.method()) || new URL(request.url()).origin !== new URL(url).origin
+      || ['fetch', 'xhr'].includes(request.resourceType()) || (formLoaded && request.isNavigationRequest())) {
+      submissions.push(request.url()); return route.abort();
+    }
+    return route.continue();
+  });
+  try {
+    await formPage.waitForLoadState('load');
+    await formPage.locator('#email').waitFor();
+    formLoaded = true;
+    const target = new URL(formPage.url()), category = ['offensive/profanity', 'broken map/song', 'copyright', 'other'][index];
+    ok(target.pathname.endsWith(index === 2 ? '/copyright.html' : '/report.html') && target.searchParams.get('category') === category, `Issue ${index} opens its matching separate website route/category`);
+    ok([...target.searchParams.keys()].every((k) => ['playlist', 'song', 'category'].includes(k)) && target.searchParams.get('playlist') === originParams.id,
+      'report URL contains only current playlist/song/category, no contact data');
+    const expectedSongs = await page.evaluate((id) => window.__ml.discoveryPlaylists.find((p) => p.id === id).songs.map((s) => String(s.id)), originParams.id);
+    ok(JSON.stringify(target.searchParams.getAll('song')) === JSON.stringify(expectedSongs), 'report URL retains exactly the current playlist song IDs');
+    const opened = await page.evaluate((n) => window.__mlOpenedIssues[n], opens);
+    ok(opened?.target === '_blank' && opened?.features?.split(',').includes('noopener') && await formPage.evaluate(() => window.opener === null), 'real window.open uses _blank + noopener and tab has no opener');
+    ok(await screen() === 'playlist-issue' && JSON.stringify(await params()) === JSON.stringify(originParams), 'opening website form preserves the issue popup and current preview parameters');
+    ok(await formPage.locator('#email').inputValue() === (guest ? '' : 'review@example.test')
+      && await formPage.locator('#handle').inputValue() === (guest ? '' : await page.evaluate(() => window.__ml.state.handle)), guest ? 'guest form has editable empty contact fields' : 'signed-in form prefills contact from same-origin mock session, not URL');
+    if (index !== 2) ok(await formPage.locator('#category').inputValue() === category, 'ordinary native select shows requested category');
+    if (index === 0 || index === 2) await formShot(formPage, `${guest ? 'guest' : 'prefilled'}-${index === 2 ? 'copyright' : 'report'}`);
+    const submit = formPage.getByRole('button', { name: index === 2 ? 'Simulate copyright report' : 'Simulate report', exact: true });
+    await submit.click();
+    ok(await formPage.locator('#confirmation').isHidden(), 'native required fields reject empty submission without confirmation');
+    await formPage.locator('#email').fill('not-an-email');
+    await formPage.locator('#handle').fill(guest ? 'guest_qa#1234' : 'edited_qa#1234');
+    await formPage.locator('#details').fill('Synthetic design QA only. No report should leave this browser.');
+    await submit.click();
+    ok(await formPage.locator('#confirmation').isHidden() && await formPage.locator('#email').evaluate((e) => e.validity.typeMismatch), 'native email validity blocks invalid contact');
+    await formPage.locator('#email').fill('guest-qa@example.test');
+    if (index === 2) {
+      const songs = formPage.locator('#songs input[type="checkbox"]');
+      ok(await songs.count() === expectedSongs.length, 'copyright lists every playlist song as a genuine native checkbox');
+      await formPage.locator('#rights-holder').check();
+      await submit.click();
+      ok(await formPage.locator('#confirmation').isHidden() && await songs.first().evaluate((e) => !e.checkValidity()), 'copyright rejects zero songs even when rights declaration is checked');
+      await songs.first().check();
+      await formPage.locator('#rights-holder').uncheck(); await submit.click();
+      ok(await formPage.locator('#confirmation').isHidden(), 'copyright also requires the rights-holder declaration');
+      await formPage.locator('#rights-holder').check();
+    }
+    await submit.click();
+    ok(await formPage.locator('#confirmation').isVisible() && /Simulation complete/.test(await formPage.locator('#confirmation').innerText())
+      && /No .* (sent|saved)/.test(await formPage.locator('#confirmation').innerText()), 'valid native form submission clearly confirms simulation only');
+    ok(submissions.length === 0, 'mock submission makes no non-GET network request');
+    if (index === 0 || index === 2) {
+      await formPage.setViewportSize({ width: 390, height: 844 });
+      await formShot(formPage, `${guest ? 'guest' : 'prefilled'}-${index === 2 ? 'copyright' : 'report'}-mobile-confirmation`);
+    }
+  } finally { await formPage.close(); }
+}
+await step('discovery-issue', 'playlist-issue');
+for (let i = 0; i < 4; i++) await issueForm(i);
+await step('back', 'discovery-preview');
+ok((await params()).id === previewId, 'Issue Back returns to the same preview');
+await step('back', 'community');
+await step('discovery-community-saved', 'community');
+const savedBeforeRemove = await savedIds();
+await step('discovery-save-0', 'community');
+ok((await savedIds()).length === savedBeforeRemove.length - 1, 'Saved tab removes a playlist immediately from the common saved Set');
+await step('discovery-create', 'community-create');
+ok((await part('discovery-publish'))?.disabled === true, 'mock publish starts disabled with no name/songs');
+await step('discovery-draft-name', 'discovery-name');
+for (const key of 'qarun') await click('key-' + key);
+await step('discovery-name-done', 'community-create');
+await step('discovery-draft-song-0', 'community-create');
+ok((await part('discovery-publish'))?.disabled === true, 'one song is insufficient for mock creation');
+await step('discovery-draft-song-1', 'community-create');
+ok((await part('discovery-publish'))?.disabled === false, 'named draft with two ready songs enables immediate mock publishing');
+await step('discovery-publish', 'discovery-preview');
+const publishedId = (await params()).id;
+ok(await page.evaluate((id) => {
+  const p = window.__ml.discoveryPlaylists.find((p) => p.id === id);
+  return p?.mockPublished === true && p.name === 'qarun' && p.songs.length >= 2 && window.__ml.discoveryState.published.includes(id);
+}, publishedId), 'Publish now immediately creates the named mock playlist with selected songs, no review queue');
+await step('play', 'play');
+ok(await page.evaluate((id) => window.__ml.discoveryState.replay.has(id), publishedId), 'explicit discovery Play records this playlist in the common Replay Set');
+await step('hud-pause', 'pause'); await step('pause-quit', 'confirm');
+await step('confirm-yes', 'results'); await step('results-home', 'home');
+await step('discovery-community', 'community'); await step('discovery-community-new', 'community');
+await step('discovery-row-0', 'discovery-preview');
+ok((await params()).id === publishedId, 'newly published playlist is immediately first in New');
+await step('back', 'community'); await step('discovery-back', 'home'); await signout();
+await step('discovery-official', 'official'); await step('discovery-row-0', 'discovery-preview');
+await step('discovery-issue', 'playlist-issue');
+await issueForm(0, true); await issueForm(2, true);
+await step('back', 'discovery-preview');
+// Invalid links are a website boundary too: no canvas/state mutation or service submission.
+const badLinkPage = await context.newPage();
+try {
+  const bad = new URL('report.html', url); bad.search = '?playlist=qa&category=copyright';
+  await badLinkPage.goto(bad.href);
+  ok(await badLinkPage.locator('#link-error').isVisible() && await badLinkPage.locator('#issue-form').isHidden(), 'wrong category/form route shows a clear error instead of accepting a report');
+  await formShot(badLinkPage, 'invalid-route');
+  bad.search = '?playlist=qa&category=other&email=forbidden@example.test';
+  await badLinkPage.goto(bad.href);
+  ok(await badLinkPage.locator('#link-error').isVisible() && await badLinkPage.locator('#issue-form').isHidden(), 'contact-in-URL link is rejected, not silently prefilled');
+} finally { await badLinkPage.close(); }
+} // additive discovery journeys
 
 } finally {
   try { await context.close(); }

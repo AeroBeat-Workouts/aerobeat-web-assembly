@@ -1,0 +1,30 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #123c4b; background: #d8f3f4; line-height: 1.55; }
+* { box-sizing: border-box; }
+body { margin: 0; background: linear-gradient(145deg, #ddf8ff, #d6f2df); min-height: 100vh; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 24px; }
+header, form, .confirmation { background: #ffffffed; border: 1px solid #9abfc5; border-radius: 24px; padding: 28px; box-shadow: 0 8px 24px #19677912; }
+header { margin-bottom: 20px; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.2; margin: 12px 0; }
+p { overflow-wrap: anywhere; }
+.brand { font-size: 1.3rem; font-weight: 750; margin: 0; }
+.brand span { display: inline-block; font-size: .85rem; border-radius: 20px; padding: 4px 12px; background: #ddf5ec; margin-left: 8px; }
+.notice { padding: 18px 22px; border: 1px solid #af892c; border-radius: 16px; background: #fff7dc; margin: 20px 0; }
+.notice strong { display: block; }
+fieldset { border: 1px solid #a7c6c9; border-radius: 14px; padding: 18px; margin: 0 0 24px; min-width: 0; }
+legend { padding: 0 8px; font-weight: 700; }
+label { display: block; font-weight: 650; margin: 18px 0 6px; }
+label span, .muted { color: #45616d; font-weight: 400; }
+input:not([type=checkbox]), select, textarea { display: block; width: 100%; padding: 12px; font: inherit; color: #123c4b; background: white; border: 1px solid #638d97; border-radius: 8px; }
+textarea { resize: vertical; }
+.check { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 10px; background: #ecf8f9; font-weight: 400; overflow-wrap: anywhere; }
+.check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 3px 0; accent-color: #006574; }
+.declaration { margin: 24px 0; }
+button { background: #006574; color: white; border: 0; border-radius: 24px; font: inherit; font-weight: 700; padding: 13px 24px; margin-top: 22px; cursor: pointer; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+a { color: #005a77; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid #a34408; outline-offset: 4px; }
+footer { font-size: .9rem; padding: 24px 8px; }
+#link-error { background: #fff0eb; color: #8b260e; border: 1px solid #b9512c; padding: 16px; border-radius: 12px; }
+.confirmation { margin-top: 20px; border-color: #227549; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) { main { padding: 20px 12px; } header, form, .confirmation { padding: 20px 16px; } fieldset { padding: 14px; } .brand span { margin-left: 0; } }

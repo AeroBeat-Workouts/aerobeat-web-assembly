@@ -7,8 +7,10 @@ import { cover } from './data.js';
 import { gameplay } from './gameplay.js';
 import { accountScreens } from './screens-account.js';
 import { musicScreens } from './screens-music.js';
+import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-discovery.js';
+import { feedbackScreens } from './screens-feedback.js';
 
-const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared].map((p) => [p.id, p])) });
+const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
 const fmtScore = (n) => n.toLocaleString('en-US');
 /** In-world mockup controls (grey, labelled "Mock"): drive states the real APIs would. */
@@ -171,6 +173,8 @@ function home({ kit, nav, menu, state: st }) {
   // playlists friends shared ("Shared with me"); a guest sees the crown. Search (later).
   parts.push(kit.add({ kind: 'bubble', x: 300, y: 820, w: 210, label: 'Library', icon: 'library', name: 'library', locked: !signedIn(), onSelect: () => nav.go('library') }));
   parts.push(kit.add({ kind: 'bubble', x: 1300, y: 820, w: 210, label: 'Search', icon: 'search', name: 'search', locked: !paid, onSelect: () => nav.go('search') }));
+  parts.push(kit.add({ kind: 'pill', x: 650, y: 755, w: 230, h: 60, label: 'Official', name: 'discovery-official', onSelect: () => nav.go('official') }));
+  parts.push(kit.add({ kind: 'pill', x: 950, y: 755, w: 230, h: 60, label: 'Community', name: 'discovery-community', locked: !paid, onSelect: () => nav.go('community') }));
   if (!signedIn()) parts.push(mockPill(kit, 800, 860, 'sign in as Premium', () => { st.account = 'premium'; st.chrome.rebuild(); nav.refresh(); }, 260));
   return parts;
 }
@@ -182,7 +186,7 @@ function search({ kit, nav }) {
 // ---------------------------------------------------------------------------------------------
 // 3. Playlist detail
 // ---------------------------------------------------------------------------------------------
-function playlist({ kit, nav, state: st, params }) {
+export function playlist({ kit, nav, state: st, params }) {
   const p = playlistById(params.id), page = params.page ?? 0, per = 9, paid = isPaid();
   // per athlete: the last choices carry over to the next playlist as preferences
   const pref = st.prefs;
@@ -203,8 +207,8 @@ function playlist({ kit, nav, state: st, params }) {
     wrapLines(g, p.themeNote, W - 56, { size: 17 }).slice(0, 2).forEach((l, i) => T(g, l, 28, H - 46 + i * 22, { size: 17, weight: 400 }));
   } }));
   if (pages > 1) {
-    parts.push(kit.add({ kind: 'pill', x: 190, y: 715, w: 180, h: 50, label: page > 0 ? 'Up' : 'Top', size: 18, name: 'songs-up', disabled: page === 0, onSelect: () => nav.go('playlist', { ...params, page: page - 1 }) }));
-    parts.push(kit.add({ kind: 'pill', x: 390, y: 715, w: 180, h: 50, label: `More (${page + 1}/${pages})`, size: 18, name: 'songs-down', disabled: page >= pages - 1, onSelect: () => nav.go('playlist', { ...params, page: page + 1 }) }));
+    parts.push(kit.add({ kind: 'pill', x: 190, y: 715, w: 180, h: 50, label: page > 0 ? 'Up' : 'Top', size: 18, name: 'songs-up', disabled: page === 0, onSelect: () => nav.go(params.previewRoute ?? 'playlist', { ...params, page: page - 1 }) }));
+    parts.push(kit.add({ kind: 'pill', x: 390, y: 715, w: 180, h: 50, label: `More (${page + 1}/${pages})`, size: 18, name: 'songs-down', disabled: page >= pages - 1, onSelect: () => nav.go(params.previewRoute ?? 'playlist', { ...params, page: page + 1 }) }));
   }
   // centre: the art as a backdrop (not interactive), Flow or Boxing, Options, the theme toggle
   parts.push(kit.add({ kind: 'plate', x: 800, y: 250, w: 380, h: 300, depth: 2.1, draw: (g, W, H) => {
@@ -252,10 +256,10 @@ function playlist({ kit, nav, state: st, params }) {
     wrapLines(g, p.community, W - 56, { size: 19 }).slice(0, 2).forEach((l, i) => T(g, l, 28, H - 42 + i * 24, { size: 19, max: W - 56 }));
   } }));
   // Back and Play stay where they are today: Back is the left corner pill, Play the right one
-  parts.push(backCorner(kit, nav, params.from === 'library' ? 'My Music' : 'Home'));
+  parts.push(backCorner(kit, nav, params.from === 'library' ? 'My Music' : params.from === 'official' ? 'Official' : String(params.from).startsWith('community') ? 'Community' : 'Home'));
   const play = kit.add({ kind: 'pill', corner: true, x: 1300, y: 830, w: 340, h: 120, label: 'Play', sub: pref.mode === 'boxing' ? 'Boxing' : 'Flow', icon: 'play', accent: true, name: 'play', disabled: !p.songs.length,
     locked: !p.free && !paid && PLAYLISTS[p.id] && p.id !== 'daily',
-    onSelect: () => { gameplay.start(p, pref.mode); nav.go('play', { id: p.id }); } });
+    onSelect: () => { if (p.source === 'official' || p.source === 'community') discoveryState.replay.add(p.id); gameplay.start(p, pref.mode); nav.go('play', { id: p.id }); } });
   parts.push(play);
   return parts;
 }
@@ -303,8 +307,10 @@ export const screens = {
   home: { build: home },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
-  options: { build: options, back: (p) => ['playlist', { ...p }] },
+  options: { build: options, back: (p) => [p.previewRoute ?? 'playlist', { ...p }] },
   ...gameplay.screens,
   ...accountScreens,
   ...musicScreens,
+  ...discoveryScreens,
+  ...feedbackScreens,
 };

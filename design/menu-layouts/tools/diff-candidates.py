@@ -1,8 +1,12 @@
 """Compare round5 actual captures to preserved round3 candidates; not approved goldens."""
+import argparse
 import json
 from pathlib import Path
 from PIL import Image, ImageChops
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--actual-build', default='round5-followup/index-7QqpuDhh.js', help='Build that actually produced the current captures; never relabel older images.')
+args = parser.parse_args()
 shots = Path(__file__).resolve().parents[1] / 'shots'
 root = shots / 'round4-diffs'
 rows = []
@@ -21,7 +25,7 @@ for reference in sorted((root / 'reference').glob('*.jpg')):
     delta.point(lambda value: min(255, value * 4)).save(output)
     rows.append({'state': reference.stem, 'viewport': list(before.size), 'status': 'candidate',
                  'reference': str(reference.relative_to(shots)), 'referenceBuild': '6f285fe/round3',
-                 'actual': actual.name, 'actualBuild': 'round5-followup/index-7QqpuDhh.js',
+                 'actual': actual.name, 'actualBuild': args.actual_build,
                  'diff': output.name, 'changedPixelsPercent': round(changed, 3),
                  'channelThreshold': 24, 'defaultTolerancePercent': 5,
                  'withinDefaultTolerance': changed <= 5})

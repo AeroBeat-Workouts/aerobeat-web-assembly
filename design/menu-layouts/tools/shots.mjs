@@ -17,7 +17,8 @@ const out = process.env.SHOTS_OUT || join(here, '../shots');
 const checksOnly = process.env.SHOTS_CHECKS_ONLY === '1';
 mkdirSync(out, { recursive: true });
 const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
-const only = process.argv.slice(arg ? 3 : 2);
+const newFirst = process.argv.includes('--new-first');
+const only = process.argv.slice(arg ? 3 : 2).filter(a => a !== '--new-first');
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 
@@ -101,9 +102,29 @@ export const SHOTS = [
   ['playlist-theme-off', 'playlist', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.useTheme = false; window.__ml.nav.go('playlist', { id: 'daily' });"],
   ['options-fixed-level', 'options', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.options.difficulty = 3; window.__ml.nav.go('options', { id: 'daily' });"],
   ['fixed-level-play', 'play', { id: 'daily' }, { account: 'premium' }, "window.__ml.state.prefs.options.difficulty = 1; window.__mlStart('daily');"],
+  // Discovery is additive: retain all original72 IDs and validators; new mock candidates73–88.
+  ['official-calendar', 'official', { year: 2026, month: 11 }, { account: 'guest' }],
+  ['official-year-2025', 'official', { year: 2025, month: 0 }, { account: 'free' }],
+  ['official-search-artist', 'official', {}, { account: 'premium' }, "const p = window.__ml.discoveryPlaylists.find(p => p.id === 'discovery-official-2026-12'); window.__ml.nav.go('official', { year: 2026, month: 11, q: p.songs[0].artist.split(' ')[0] });"],
+  ['official-favourites', 'official', { tab: 'favourites' }, { account: 'premium' }],
+  ['official-replay', 'official', { tab: 'replay' }, { account: 'premium' }],
+  ['community-premium-locked', 'community', {}, { account: 'free' }],
+  ['community-first-warning', 'community-warning', {}, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = false; window.__ml.nav.go('community-warning', {});"],
+  ['community-trending', 'community', { tab: 'trending' }, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community', { tab: 'trending' });"],
+  ['community-new', 'community', { tab: 'new' }, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community', { tab: 'new' });"],
+  ['community-saved', 'community', { tab: 'saved' }, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community', { tab: 'saved' });"],
+  ['community-filtered', 'community', { genre: 'Pop', intensity: 'Steady' }, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community', { genre: 'Pop', intensity: 'Steady' });"],
+  ['community-creator', 'community-creator', { creator: 'sam#4821' }, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community-creator', { creator: 'sam#4821' });"],
+  ['community-create', 'community-create', {}, { account: 'premium' }, "window.__ml.discoveryState.acceptedWarning = true; window.__ml.nav.go('community-create', {});"],
+  ['discovery-preview-feedback', 'discovery-preview', { id: 'discovery-official-2026-12', from: 'official', fromParams: { year: 2026, month: 11 } }, { account: 'premium' }],
+  ['discovery-positive-reactions', 'playlist-reactions', { id: 'discovery-official-2026-12', from: 'official' }, { account: 'premium' }],
+  ['discovery-issue-categories', 'playlist-issue', { id: 'discovery-official-2026-12', from: 'official' }, { account: 'premium' }],
+  ['discovery-ranking-alternatives', 'discovery-alternatives', { id: 'discovery-official-2026-12', from: 'official', fromParams: { year: 2026, month: 11 } }, { account: 'premium' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
+// Inspect affected designs early without skipping baseline states or changing stable image IDs.
+if (newFirst) SHOTS.sort((a, b) => Number(ALL.indexOf(a[0]) < 72) - Number(ALL.indexOf(b[0]) < 72));
 
 const browser = process.env.BROWSER_WS
   ? await pw.chromium.connect(process.env.BROWSER_WS)
@@ -140,7 +161,7 @@ async function show(page, [, screen, params, patch, js]) {
   await page.waitForTimeout(500);
   const actual = await page.evaluate(() => window.__screen);
   if (actual !== screen) throw new Error(`Capture state mismatch: expected ${screen}, got ${actual}`);
-  if (screen === 'playlist' && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
+  if (['playlist', 'discovery-preview', 'playlist-reactions', 'playlist-issue'].includes(screen) && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
     throw new Error(`Capture playlist mismatch: expected ${params.id}`);
   if (screen === 'signin' && !await page.evaluate((isNew) => (window.__ml.nav.params.newAccount === true) === isNew, params.newAccount === true))
     throw new Error('Capture sign-in path mismatch');

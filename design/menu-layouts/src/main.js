@@ -13,6 +13,8 @@ import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
 import { drawMockAvatar } from './screens-account.js';
+import { discoveryState, discoveryPlaylists } from './screens-discovery.js';
+import { feedbackState, syncReviewSession } from './screens-feedback.js';
 
 const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
@@ -46,6 +48,7 @@ const nav = {
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
     if (!screens[id]) { console.warn('no screen', id); return false; }
+    syncReviewSession();
     kit.clear();
     nav.current = id; nav.params = params;
     const built = screens[id].build({ kit, nav, ctx, menu, state, params, pc }) ?? [];
@@ -226,7 +229,7 @@ nav.go(start && screens[start] ? start : 'setup', Q.get('params') ? JSON.parse(Q
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
-  nav, kit, menu, state, screens: Object.keys(screens),
+  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, screens: Object.keys(screens),
   get testMode() { return testMode; },
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
