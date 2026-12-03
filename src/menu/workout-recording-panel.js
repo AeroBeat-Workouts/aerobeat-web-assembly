@@ -98,7 +98,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       button("side", "Play side video", 1210, 880, "playback", { id: state.recordingId, view: "side" }, !state.sideAvailable);
       button("delete", "Delete workout", 1210, 790, "delete", state.recordingId, !state.recordingId);
     } else {
-      button("enable", "Enable recording mode", 800, 790, "enable-camera", { role: state.cameraRole ?? "front" }, !state.pro || state.busy);
+      button("enable", "Enable recording mode", 800, 790, "enable-camera", { role: state.cameraRole ?? "front" }, !state.pro || state.busy || state.cameraArmed);
       button("role", state.cameraRole === "side" ? "Camera: Side" : "Camera: Front", 1210, 790, "camera-role", state.cameraRole === "side" ? "front" : "side", state.busy || state.cameraArmed);
       button("play", "Play", 800, 880, "play", undefined, !state.pro || state.busy || !cameras.some((camera) => camera.status === "ready"));
       button("stop-camera", "Stop camera", 1210, 880, "stop-camera", undefined, !state.cameraArmed);

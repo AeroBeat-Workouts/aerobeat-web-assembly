@@ -47,6 +47,10 @@ test('camera role is explicit, readiness gates play, polling preserves existing 
   assert.equal(play.disabled, false); play.onSelect();
   s.live.get('recording-role').onSelect();
   assert.deepEqual(s.calls, [['play', undefined],['camera-role','side']]);
+  s.panel.update({cameraArmed:true});
+  assert.equal(s.live.get('recording-enable').disabled,true);
+  s.live.get('recording-enable').onSelect();
+  assert.equal(s.calls.length,2, 'arming again must not open and leak another camera stream');
 });
 
 test('recording and early-end feedback share panel without starting another recording', () => {

@@ -118,6 +118,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   }
   async function enableCamera() {
     if (!auth.athlete || !pro()) return false;
+    if (stream) return true;
     const c = capture(), token = generation;
     // Clone an existing webcam lease so the menu can stop its CV tracks at game
     // handoff without killing this explicitly consented recording track.
