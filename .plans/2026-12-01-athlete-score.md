@@ -2,7 +2,19 @@
 
 Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
 
-## Current execution — 2026-12-03 06:58 ET
+## Current handoff — 2026-12-03 07:50 ET
+
+**Isolated fixed-difficulty client is ready for Integration.** Branch `athlete-fixed-difficulty`, implementation `a4dea6a`, docs/tests `53cf3ba` + `a0824fb`, tested runner extension `06689b1`. Only feature branch was pushed; main, frozen0.1.2, API deployment and public release remain untouched. The parent ported the exact exercised runner copy (byte comparison passed). Final normal `npm run check` passes in the clean pinned QA assembly; all Node files pass210/210. Independent source QA passed33/33.
+
+Actual local-built game on assigned Spark-c: final fixed22/22 and weak-fixed22/22; original Automatic rise17/17 and fatigue16/16. These are77/77 applicable functional assertions across runs, not a single all-four green command. Fixed Play makes zero rating-store saves, preserves rating/doubt/sections/blend, posts one ordinary marked activity, and signout/downgrade starts the next genuine Automatic Play. Initial next-Play timeouts were a test assumption: repeated XR enters tracking recovery rather than calibration; normal controller T-pose resumes play. No product change was needed. Candidate-only calibration comparison differs0.06%; no accepted golden approval.
+
+Exact artifact: build source `a4dea6a07aa5d5f175c60de8fba919081c0bc356`, entry `index-DqcMDLMF.js`, index SHA256 `1c95e7ad2fb16983cce182346dc14c96df3d6dca0d54391da5d620f37e1ec9b7`. Fresh `npm run build` passed with unchanged10 producer commit/tree/status checks and private dependency install under `.vr-height-fix/athlete-fixed-qa`. Full normal `npm test` remains NOT green: its178 Node tests passed, then an existing isolated-layout provenance harness observed the shared renderer instead of the pinned sibling. No gate or pin was bypassed. Final browser logs retain2 resource404 messages with uncaptured URLs (likely absent version.json probe, not proven); no zero-error claim. Host entitlement/API were stand-ins, not real signed-in/server/installed proof.
+
+Evidence and exact commands: `/home/derrick/.dsh/projects/aerobeat/.athlete-fixed-evidence/qa-4d20d90e/RESULT.md`, `final-run.log`, `run.log`, `runner.patch`, and native screenshots in `attempt3/public` (fixed) / `attempt1/public` (Automatic). No worker/job/browser/server remains; Spark Center was notified of release at07:45. Own task evidence retained. Parent session `session-dda2cd23-21bd-417f-9011-c0a31f515d82` tracker: `fixed-client-built-routing` and `fixed-client-automatic-parity` both local-built PASS (2/2 for this slice); total open tracker2/4 because historical HUD row is stale against this runtime and visual approval remains pending. Existing HUD artifact evidence is still pinnedfc125b9, not invalidated as a design result or reassigned to this game build.
+
+Next: Integration consumes the feature commits, attaches existing Options preference and genuine `/me` paid tier, and owns eventual combined client/server/published acceptance after freeze clearance. This lane has no further verification run authorized or needed. HUD approval remains independent.
+
+## Implementation checkpoint — 2026-12-03 06:58 ET
 
 Coordinator cleared isolated **0.1.3 client implementation now**. Do not change frozen 0.1.2, deploy the API or publish until 0.1.2 ships. Use branch `athlete-fixed-difficulty`, worktree `/home/derrick/.dsh/projects/aerobeat/.athlete-fixed`, Bead `aerobeat-web-assembly-3r8t.8`. Coder child `8b3ad667-6bbd-4ffa-9813-be48e5a3e344` verified running at 06:59 owns `src/athlete-adaptive.js`, `src/index.js`, focused tests and hook documentation. Parent owns this execution note and contract/hardware handoffs. Push only the feature branch; hand tested client commit to Integration Lead.
 
