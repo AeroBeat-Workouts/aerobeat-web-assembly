@@ -1,47 +1,34 @@
-# 0.1.3 VR Boxing: earlier appearance and three height tiers
+# 0.1.3 VR Boxing: matched approach and three height tiers
 
-## Status and outcome
+## Current decision and next check
 
-**Narrow plan approved by Coordinator43415 at12:46 ET.** The20–40minute existing-recording measurement is authorized now; product implementation waits for kpb9. Publication is not authorized here. Keep the current punch-family classification; any replacement is a separate Derrick decision. Coordinator43415 relayed Derrick's Dec3 12:14 ET Quest feedback. The original height correction is accepted and Bead `aerobeat-web-assembly-m5ix.26` is closed. Keep that comfortable height and no-hop approach.
+Derrick14:25 ET resolved the old distance hold: approximately34 world units(WU), plus a target speed giving approximately1.1s Expert approach. At constant speed this is34/1100≈.03091WU/ms, not the old.006WU/ms/5.67s. Keep row-based shipping punch families and the accepted middle/no-hop behavior. High/middle/low spacing of±.40WU is approved; new-tier physical comfort is not yet accepted.
 
-Next, make live VR Boxing targets appear at one default distance at every difficulty, using ShadowBoxr recordings as the reference. Add high, middle and low target placements based on the observed conversion behavior. kpb9 remains the first priority: its new latency and visuals pass, but one whole-run292ms interval still fails250ms. This proposal does not clear that gate or start the next product change.
+Start after the kpb9 HUD counterfactual, which completed14:47. It passed latency5397.8ms/5500 and inclusive boundary126.6ms/250 but failed whole-session337.1ms/250. Coordinator43415 at14:58 stopped further SwiftShader spike chasing and handed the transition+stableHUD candidate to Integration for0.1.3. kpb9 stays open pending Derrick's real-Quest decision; no timing gate changed.
 
-Owner: C19. Owning assembly: `.vr-height-dec3`; related source owners: content-authoring and gameplay. Existing VR audit plan remains the parent execution record. Owned Beads: `aerobeat-web-assembly-m5ix.27` (measurement in progress) and `aerobeat-web-assembly-m5ix.28` (open). Both implementations depend on kpb9; do not reopen the accepted height defect. Read-only measurement worker0ae89c1f started the bounded existing-data pass at12:51 ET; its sole output is the measurement note, not runtime code.
+The next actual product check is the three-choice Infinite Expert Quest comparison. Parent plan `.plans/2026-12-03-vr-boxing-infinite-comparison.md`, Beadhjsk. Coordinator14:36 approved three side-by-side launch choices, one existing player at a time, and a documented reconstructed ShadowBoxr control with uppercut limits visible. All variants use common34WU/Expert1.1s/±.40tiers; no simultaneous worlds. Publish only the authorized existing bsgen folder after real checks, not a full release.
 
-## What the evidence actually establishes
+Owner:C19. Geometry coder0ae89c1f resumed15:08 and was verified running15:12 in an isolated consumer/SDK candidate. Parent owns conversion/review integration; a separate worker prepares the requested transition pickup. Canonical SDKs/main remain untouched. Related Beads:m5ix.27(distance/speed), m5ix.28(tiers), hjsk(comparison). Accepted height m5ix.26 stays closed, not reopened by new scope.
 
-Read-only research0ae89c1f located commit `c1824a19140aceab96f1e4442341cc8a8cb89d4a` and existing recordings/detections in the project's `.research/sbx` and `.research/sbx2` directories. The research's final correction says source rows affect height. Earlier claims that rows were ignored are superseded.
+## Existing evidence and limits
 
-The recordings show clear straight-punch height tiers: Crab Expert bottom/middle/top medians1.647/1.000/.343 target-size units below the horizon. That is roughly.65 target widths between tiers, **not metres**. Uppercut behavior has song-dependent exceptions; a universal exact clamp rule has not been recovered.
+The committed measurement note `.plans/2026-12-03-vr-boxing-spawn-measurement.md` is at recoveryebeadccc. Parent reproduced32contacts/355tracks and the arithmetic.34WU is an approximate appearance-distance estimate, not metres or a recovered ShadowBoxr setting. Keep the research uncertainty visible.
 
-Visible target lifetimes are about1.09–1.10s on the sampled Expert songs and1.26–1.36s on Hard. These are visible lifetimes, not proven configured spawn lead or absolute distance. The existing metric estimates assume a contact depth and carry about±20% uncertainty. Do not invent an exact ShadowBoxr distance or equate seconds with metres. AeroBeat world units must also not be mislabeled as metres.
+Researchc1824a19140aceab96f1e4442341cc8a8cb89d4a and existing `.research/sbx`/`.research/sbx2` detections establish that source rows affect height; earlier claims that rows were ignored are superseded. Crab Expert straight medians bottom/middle/top1.647/1.000/.343 target-size units below horizon imply roughly.65target widths between tiers. Song-dependent uppercut exceptions remain unrecovered; do not claim an exact universal clamp.
 
-## Slice A — one live VR Boxing default distance
+Current visible lifetimes:Expert1.09–1.10s, Hard1.26–1.36s. They are not proof of configured lead or a universal fixed lookahead. Check the existing detections once with matched types; no new media or measurement framework. The Expert-only comparison has the explicit1.1s requirement. Do not uniformly force that shipping lookahead across unsupported difficulties. The approved uniform34WU distance and unresolved all-difficulty speed policy are distinct; avoid silently creating5.67s approach outside the comparison.
 
-1. Spend one bounded20–40minute pass on the **existing** detections and recordings. Compare first-visible target size and fitted trajectory against a common contact-size reference, separated by type and difficulty. Record a candidate distance in AeroBeat world units, its assumptions and uncertainty. No new media or measurement framework is needed.
-2. Replace only the live VR Boxing default at `selectedNormalSpawnDistanceWorldUnits` in `src/gameplay-visual-runtime.js`. Today it derives distance from the selected chart's Beat Saber reaction time, so source BPM/note-jump settings can change appearance distance between difficulties.
-3. Apply the same constant to all five difficulties and adaptive chart swaps. Keep explicit custom overrides, recorded replay, Flow and webcam behavior unchanged. Use the existing presentation/timing seams, not a new setting or UI.
+## Bounded source work
 
-**Acceptance:** equal default distance and lead across all five difficulties and adaptive swaps; custom override still works; unrelated modes unchanged. Exercise the actual composed VR build and capture the visible approach. Derrick then confirms that targets no longer spawn too close. Describe this as recording-informed matching until an absolute ShadowBoxr scale is known.
+1. In assembly `src/gameplay-visual-runtime.js`, replace the relevant comparison/default distance/approach seam (`selectedNormalSpawnDistanceWorldUnits`) with approved geometry through existing configuration. Preserve explicit/custom overrides. Use the smallest private comparison override if a global speed policy is not yet supported.
+2. Apply±.40WU tiers around the accepted middle, preserving existing family anchors, left/right placement and no-hop approach. Parent preserves source rows0/1/2 through the comparison conversions.
+3. Keep `boxingHeightTuning`, `rendererFrame`, `atBoxingHeight` and gameplay `boxingTargetCenter` on one shared calculation for render/judge/aftermath. No parallel simulator, public UI setting or chart schema without an actual demonstrated need.
+4. Restrict this to live VR Boxing/comparison. Preserve Flow, webcam Boxing, replay, authored overrides, chart density, timing/contact floors, calibration and accepted middle behavior. Shipping families stay row-based; direction controls are explicitly review-only.
+5. Extend existing visual-runtime/xr-equipment-source/Boxing scoring tests. Build the affected real composition and exercise all three in Quest emulation before folder-only publication. Capture candidate screenshots; no relabeling prior build evidence as new geometry proof. Derrick's physical Quest comparison is final.
+6. Document actual source/build/configuration and reviewer instructions, commit/push explicit owned paths and hand off through Coordinator43415. Publication uses the existing bsgen owner/process after verifying its exact folder; no site-root changes.
 
-## Slice B — VR-only high/middle/low placements
+## Estimate and historical approval
 
-1. Write down a small deterministic row-placement policy using existing spatial-target cells. No new chart schema. Reuse the accepted upper-chest anchor as **middle**; derive high/low spacing from the recording-informed target-size ratio, then verify it in the real calibrated coordinate system.
-2. Update only VR conversion and its existing reprocess route. Preserve timings, density,200ms event floor,400ms same-hand floor, no knees and own-side hooks. Standard/webcam, knee and Flow conversions remain unchanged. Existing saved charts require explicit reimport/reprocess; do not silently rewrite them.
-3. Fix the actual flattening, not just the converter. Current assembly `boxingHeightTuning`/`rendererFrame`, gameplay `boxingTargetCenter`, and assembly aftermath `atBoxingHeight` replace authored rows with one family anchor. Use the same tier calculation for rendering, judging and aftermath. Preserve the accepted middle height and zero approach bounce.
+After the HUD counterfactual:4–8 engineering hours for shared presentation, conversions, reused page and focused checks;30–60minutes for folder-only publication verification when its owner is available. Hardware/Quest availability is extra, not a same-day0.1.3 promise.
 
-**Approved scope boundary:** retain current punch-family choices for this bounded slice. Current AeroBeat chooses families from source rows; ShadowBoxr research uses a different direction-based family mapping. Replacing that classification is a separate conversion-rule change, not merely adding heights. Coordinator12:46 accepted the retained-family, recording-informed tier-placement plan and will ask Derrick about classification replacement separately. Do not claim exact ShadowBoxr conversion parity. Amend the plan and estimate if that replacement is later approved. Name unresolved uppercut exceptions in the placement policy instead of disguising them as recovered constants.
-
-**Acceptance:** real high/middle/low targets are reachable and scored at exactly the displayed position across representative body sizes. Middle stays at the already accepted height. Approach stays hop-free. Reprocess works; original mode variants and timing floors remain unchanged. Actual built screenshots cover the three tiers and adaptive switching; preserve existing5% comparisons for unchanged states. Physical Quest comfort and reachability remain Derrick's acceptance, not an IWER claim.
-
-## Existing checks and documentation
-
-Extend the existing assembly visual-runtime checks and `test/xr-equipment-source.test.js` height/judge comparison, gameplay Boxing scoring checks, and authoring `validate-boxing-vr.js`. Use the existing real VR Boxing/pinned Boxing journey for composed-build proof, with Flow/webcam controls. No parallel simulator, new dashboard or added generic gate.
-
-Document the chosen distance, tier policy, uncertainty, source-Expert versus converted-chart distinction, and reimport requirement. Keep the native acceptance matrix in C19: add approved feature rows only when execution scope is agreed, with actual build/test/screenshot evidence. Publication belongs to the existing release owner after integration approval.
-
-## Estimate and next decision
-
-After kpb9 is cleared and this plan is approved: measurement20–40min; distance source/checks1–2h; cross-owner tier source/checks2–4h; composed-build/IWER regression45–90min. Total approximately4–8 engineering hours, plus hardware and Derrick's Quest availability. This is not a promise of a0.1.3 release today.
-
-Next: complete the approved bounded measurement and review its candidate values and uncertainty. C19 continues the one remaining kpb9 native-delay diagnosis in parallel, without speculative product changes or weakened timing limits. Implementation remains ordered after kpb9.
+Earlier12:46 approval covered a20–40minute measurement and deferred source work behind kpb9. At13:09 the34WU value was held because unchanged speed implied5.67s. Derrick's14:25 matched-speed decision resolves that hold; Coordinator's later sequence explicitly starts the comparison after the completed HUD counterfactual. Historical measurement remains unchanged, not rerun to obtain a favorable value.
