@@ -2,7 +2,19 @@
 
 Started 2026-11-30 as a research audit. Approved implementation and validation are now in progress. The current resume section supersedes the historical notes. Repo root: `/home/derrick/.dsh/projects/aerobeat`. Integration owner: `aerobeat-web-assembly`.
 
-## RESUME — 2026-12-03 08:33 ET
+## RESUME — 2026-12-03 09:13 ET
+
+**The new product build is real, and its daily performance check is running.** Parent built ONE immutable `dist-kpb9-pcm-preview-after`08:48/job839: Vite1424modulesPASS. Actual compiled assembly43eafafd/authoring14dab3e (executable2bd82a3), content8401/vendor86; all17other source stamps exactly match the prior actual run. Main `integration-238f7uf6.js`, API `api-content-CsCT0VV1.js` SHA256db4a23da042fbc34bebd2862ad9045ec9b1c5d88839d549120c5626288a8cdf3, importer `package-import-worker-Cd_-HYQ_.js` SHA256aad3deffa1263d4d1163180ebdaef6fce97a8266ddc361096bd10ed3b8c260cf. The emitted shared module contains the8ms MessageChannel/closed-port driver. Parent9/9 focused observer tests and parserPASS/job843. SDK source checks remain as recorded below; no runtime pass inferred.
+
+**The first attempt was a harness setup failure, not transition data.** It omitted the existing `--integration` flag and waited for the standalone wrapper's readiness marker. Exact diagnosis is recorded below. No product or timeout was changed. All3 old owned PIDs and both ports were absent before the corrected09:09 run. Corrected owner696471 uses the committed43e runner, real daily155→849a, performance-only/profile, family-warm guard and natural stop AFTER completed PLAYING, with no capture barrier. Its output is `.tmp/pcm-preview-native-integration-after`; no result yet. Preserve the failed `.tmp/pcm-preview-native-after` separately.
+
+**Required visual references are now explicitly designated.** Coordinator approved live accepted0.1.2, each daily song captured+1.000s from its own actual audio start, pinned as candidates with that reason, then unchanged5% comparison against the candidate. Old620 cold/absolute90/190 images are diagnostic, not relabeled. QA15 found no matching existing own-start pair and is finishing the optional existing-runner capture mode/tests/docs; its working-tree edits were NOT staged to the running natural case. Parent has explicitly forbidden another composition or overwrite of the existing immutable output. Same five QA keys remain required; obsolete reference results cannot count.
+
+**Fresh resources are LIVE and bounded.** Initial native claim was refused because Pico's local inventory was stale. Center's assigned DSH lane fixed it; ONE explicitly admitted retry succeeded09:00: claim7ade469188094268ab75e4348e28233c, spark-c/aerobeat/8GiB/GPUfalse. Center09:00–09:25ET, cores4–7, one Spark-local software browser/controller/static server; no Pico browser/tunnel. Owner hard stop09:24, cleanup reminder54 at09:23:30. Verify all current owned PIDs/groups and5173/19801 absent, release exact native claim and report Center by09:25. Previous returned windows remain closed.
+
+**Resume at the actual result.** Collect the corrected native artifacts once settled and inspect real EOF bracket, completed matching PLAYING endpoint, conservative<=5500ms latency and whole/inclusive-boundary<=250ms XR. Then run the separate cold diagnostic only with enough cleanup margin. Required daily visual references/comparison follow the approved protocol on a fresh allocation if they cannot fit. Main transition remains INVALID/unaccepted; prior366.6/275.7ms failures remain failures. No promotion, installed or physical-headset claim. Same active goal; stanceaqp2 and verified Integration handoff still follow daily acceptance.
+
+### Historical08:33 checkpoint
 
 **The athlete-visible gate is corrected, and still unverified.** Coordinator43415 explicitly settled the scope08:03–08:09: gate the real daily155→849a flow, from actual song-N audio end to song-N+1's first completed valid PLAYING frame, at most5.5s, plus worst XR interval at most250ms across preparation and the complete transition. The run must be natural, without capture barriers. The prior4.170s ended at a countdown frame and started at hostedPlayEnd, not proven audio end. It is withdrawn as athlete acceptance, retained only as historical readiness data. The observed366.6ms whole-run and275.7ms old-boundary failures remain failures; no promotion.
 
@@ -15,6 +27,32 @@ Started 2026-11-30 as a research audit. Approved implementation and validation a
 **Cold short-song behavior has its own non-gating issue.** New Bead `aerobeat-web-assembly-q5fa` is open/C19-owned/discovered fromkpb9, as Coordinator requested. The old actual4s1d436→849a case genuinely reached scene204.2545 rather than190. Import77.3497s versus62.2055s and nested refresh18.8064s versus15.8074s are overlapping wall spans, not additive CPU causes. Measure that flow naturally too, but its5.5s timing is NOT the daily gate. No separate cold-fallback product redesign is approved. The invalid8.15% old comparison remains recorded; it is not erased or turned into a visual pass.
 
 **Resources and durable state are safe.** All6 current PIDs,4 owned groups and5173/19801 were independently absent07:44:00; fresh Center30–55 allocation returned early44:23/e3c54019, reminder50 deleted. No live grant/browser/controller/server/tunnel. Never restart returned windows. Parent00f41d4/Beadfe79ffba and QA33ca667 are pushed/upstream verified; SDK14dab is separately verified above. Frozen old actual runtime remains dde7d45/authoring0f/content8401/vendor86/APIc65e0e29; the next combined product build is not yet made. Same active goal27, no pause/block/landing/promotion. Waits52/53 cancelledrev1; hourly16rev29 remains armed. Stanceaqp2 and final verified Integration handoff follow daily acceptance.
+
+### 09:08 startup diagnosis — harness configuration, not transition evidence
+
+**Exact failure:** first new-build attempt09:01:14–09:02:46 exited1 before any journey step: `page.waitForFunction: Timeout90000ms`, frozen43e runner line271. No song or transition was measured.
+
+**Expected behavior / execution path:** the actual integration HTML must use the existing `--integration` readiness/host adapter. The parent supplied `--integration-build` (static directory) but omitted that separate flag. `open()` therefore waited for the standalone wrapper's `window.__compReady`, which integration.html never sets, instead of adapting `window.__integration`.
+
+**Root cause / evidence:** the exact recorded args omit `--integration`; the runner explicitly branches on `flag('integration')`. Its failing line is the standalone wait. The page rendered WebGL and reported no application exception. This establishes an invocation error, not an SDK startup or performance regression.
+
+**Alternatives / previous fixes:** an SDK startup stall was initially plausible, but cannot explain selecting the wrong readiness contract. No product fix or timeout change was attempted. The previously withdrawn countdown metric remains unrelated.
+
+**Unknowns / minimal reproduction:** actual audio-EOF→PLAYING latency and worst XR stall remain unknown. Reproducing the recorded command selects the wrong readiness branch. The corrected check must use unchanged immutable43e/14dab bytes and committed43e runner, adding only the missing existing flag in a new output directory.
+
+**Verification / recommended correction:** require actual integration readiness, real daily155→849a, and then the original natural<=5500ms/<=250ms gates. Do not relax a timeout or alter product code. Preserve failed output `.tmp/pcm-preview-native-after` as a setup failure, not an athlete result.
+
+```text
+Problem: first combined-candidate run did not enter the integration journey.
+Observed symptom: standalone __compReady wait timed out after90s.
+Root cause: parent omitted existing --integration flag.
+Evidence: recorded invocation and explicit open() branch/failing line271.
+Failed approaches: none; no speculative code or timeout edits.
+Corrective action: add existing flag; preserve original artifacts.
+Verification test: real daily155→849a natural EOF-to-completed-PLAYING and whole/boundary XR gates.
+Related files/components: existing hosted runner and Spark owner arguments.
+Remaining uncertainty: all actual candidate transition performance, pending corrected run.
+```
 
 ### 07:58 actual-QA checkpoint — acceptance wording below is superseded
 
