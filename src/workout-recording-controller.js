@@ -1,0 +1,304 @@
+// @ts-check
+import { createWorkoutVideoRecorder } from "./workout-video-recorder.js";
+
+/**
+ * The ONE command-response adapter. Backend/client integration should change this
+ * boundary, not scatter aliases through the controller. Expected JSON:
+ * {sessionId, deviceId?, state, version, serverTimeMs, startAtMs?, reason?,
+ * cameras?: [{deviceId, role:'front'|'side', ready:boolean}]}.
+ * States: ready, scheduled, recording, paused, ended. Times are server epoch ms.
+ * Chunk declaration separately returns {uploadUrl, objectRef}; no other aliases.
+ * @param {object} value
+ * @returns {object}
+ */
+export function normalizeWorkoutRecordingResponse(value) {
+  if (!value || typeof value.sessionId !== "string" || !value.sessionId
+    || !Number.isSafeInteger(value.version) || value.version < 0
+    || !Number.isFinite(value.serverTimeMs)
+    || !["ready", "scheduled", "recording", "paused", "ended"].includes(value.state)
+    || (value.deviceId !== undefined && typeof value.deviceId !== "string")
+    || (value.startAtMs !== undefined && !Number.isFinite(value.startAtMs))) throw new Error("invalid_command");
+  const cameras = value.cameras ?? [];
+  if (!Array.isArray(cameras) || cameras.length > 2 || cameras.some((camera) =>
+    !camera || typeof camera.deviceId !== "string" || !["front", "side"].includes(camera.role)
+    || typeof camera.ready !== "boolean")) throw new Error("invalid_cameras");
+  return { sessionId: value.sessionId, deviceId: value.deviceId, state: value.state,
+    version: value.version, serverTimeMs: value.serverTimeMs, startAtMs: value.startAtMs,
+    reason: typeof value.reason === "string" ? value.reason : "complete",
+    cameras: cameras.map(({ deviceId, role, ready }) => ({ deviceId, role, ready })) };
+}
+
+/** Whole-playlist Play only. A one-item queue is valid ONLY as an explicit full playlist. */
+export function isRecordablePlaylist({ purpose, playlistId, fullPlaylist, queue } = {}) {
+  return purpose === "play" && fullPlaylist === true && typeof playlistId === "string"
+    && playlistId.length > 0 && Array.isArray(queue) && queue.length > 0;
+}
+
+/**
+ * Single-setup policy/synchronizer; create a new instance for the next workout.
+ * No host, DOM, automatic polling, camera discovery or gameplay mutations.
+ * Host calls poll() about once/second while active; concurrent polls coalesce.
+ * getAccount() MUST project actual authenticated account truth to
+ * {id:string,signedIn:true,pro:true}; never use query strings/local entitlement.
+ * api is createWorkoutRecordingApi's interface (injected; no tokens retained here).
+ * Server enforces membership, >=1/max2 cameras, atomic player claim and Pro.
+ * onState receives snapshots; subscriber errors never propagate into gameplay.
+ * createRecorder defaults to the silent recorder; recorderOptions permits browser
+ * dependencies, but upload/finalize cannot override this private transport.
+ * maxChunks=7200/maxDurationMs=2h are provisional safety bounds: reconcile with
+ * backend limits before launch. Manifest/pauses are bounded; no video is retained.
+ * Transport owns bounded deadlines/retries; each call gets AbortSignal.
+ * @param {object} options
+ * @returns {object}
+ */
+export function createWorkoutRecordingController({ api, getAccount, onState = () => {},
+  createRecorder = createWorkoutVideoRecorder, recorderOptions = {},
+  normalizeResponse = normalizeWorkoutRecordingResponse,
+  now = () => performance.now(), requestId = () => crypto.randomUUID(),
+  setTimer = setTimeout, clearTimer = clearTimeout,
+  maxChunks = 7200, maxDurationMs = 2 * 60 * 60 * 1000, maxStartLatenessMs = 5000
+}) {
+  if (!api || typeof getAccount !== "function" || !Number.isSafeInteger(maxChunks) || maxChunks < 1
+    || !Number.isFinite(maxDurationMs) || maxDurationMs <= 0
+    || !Number.isFinite(maxStartLatenessMs) || maxStartLatenessMs < 0) throw new TypeError("Invalid recording controller options");
+  const abort = new AbortController();
+  let alive = true, terminal = false, accountId = null;
+  let sessionId = null, deviceId = null, recorder = null;
+  let state = "idle", error = null, version = -1, cameras = [];
+  let offsetMs = null, uncertaintyMs = null, bestRtt = Infinity;
+  let scheduledStartMs = null, actualStartMs = null, actualEndMs = null;
+  let partial = false, stopReason = "complete", pauseSupported = true;
+  let startTimer, durationTimer, pollPromise, enablePromise, startPromise, endPromise, stopPromise;
+  const manifest = [], pauses = [];
+  let pauseStartMs = null;
+
+  const snapshot = () => ({ state, error, sessionId, deviceId, version,
+    cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
+    scheduledStartMs, actualStartMs, actualEndMs, partial, pauseSupported,
+    recordingState: recorder?.state ?? "idle" });
+  const emit = () => { try { onState(snapshot()); } catch { /* Host rendering cannot break capture. */ } };
+  const cancelTimers = () => { clearTimer(startTimer); clearTimer(durationTimer); };
+  const accountMatches = () => {
+    const account = getAccount();
+    if (!account?.signedIn || !account.pro || typeof account.id !== "string" || !account.id) return false;
+    if (accountId === null) accountId = account.id;
+    return account.id === accountId;
+  };
+  const allowed = () => alive && accountMatches();
+  const serverNow = () => now() + (offsetMs ?? 0);
+  const stopCapture = () => {
+    if (!stopPromise) {
+      actualEndMs = actualStartMs === null ? null : serverNow();
+      stopPromise = recorder ? recorder.stop(stopReason) : Promise.resolve(null);
+    }
+    return stopPromise;
+  };
+  const fail = (code) => {
+    if (!alive || state === "failed") return;
+    error = code; state = "failed"; terminal = true; partial = true;
+    cancelTimers();
+    // A failed command/transport must release camera resources, not just hide UI.
+    recorder?.dispose();
+    emit();
+  };
+  const requireAccount = () => {
+    if (allowed()) return true;
+    if (alive) { fail("account_required"); abort.abort(); }
+    return false;
+  };
+  const options = () => ({ signal: abort.signal });
+  // All command responses and clock samples pass through this boundary.
+  const timed = async (call) => {
+    if (!requireAccount()) throw new Error("account_required");
+    const sent = now();
+    const raw = await call();
+    const received = now();
+    if (!alive || abort.signal.aborted || !accountMatches()) throw new Error("stale_result");
+    const command = normalizeResponse(raw);
+    if (sessionId !== null && command.sessionId !== sessionId) throw new Error("wrong_session");
+    const rtt = Math.max(0, received - sent);
+    if (!terminal && rtt < bestRtt) {
+      bestRtt = rtt; uncertaintyMs = rtt / 2;
+      offsetMs = command.serverTimeMs - (sent + received) / 2;
+    }
+    return command;
+  };
+  const ensureSession = async () => {
+    if (sessionId) return;
+    const response = await timed(() => api.createSession({ requestId: requestId() }, options()));
+    if (terminal) throw new Error("stale_result");
+    sessionId = response.sessionId;
+  };
+  const startCapture = () => {
+    if (!alive || terminal || !recorder || actualStartMs !== null || !requireAccount()) return;
+    if (serverNow() - scheduledStartMs > maxStartLatenessMs) { fail("start_too_late"); return; }
+    actualStartMs = serverNow();
+    if (!recorder.start()) { fail("camera_start_failed"); return; }
+    state = "recording";
+    durationTimer = setTimer(() => { if (alive && !terminal) fail("duration_limit"); }, maxDurationMs);
+    emit();
+  };
+  const endLocally = (reason, isPartial) => {
+    if (terminal) return stopPromise ?? Promise.resolve(null);
+    terminal = true; partial = isPartial; stopReason = reason;
+    cancelTimers(); state = "saving"; emit();
+    return stopCapture();
+  };
+  const apply = (command) => {
+    if (!alive || terminal || command.sessionId !== sessionId || command.version <= version) return;
+    version = command.version; cameras = command.cameras;
+    clearTimer(startTimer);
+    if (Number.isFinite(command.startAtMs)) scheduledStartMs = command.startAtMs;
+    if (command.state === "ended") {
+      void endLocally(command.reason, command.reason !== "complete"); return;
+    }
+    if (!recorder) { state = command.state; emit(); return; }
+    if (command.state === "ready" && actualStartMs === null) { state = "ready"; scheduledStartMs = null; }
+    if (["scheduled", "recording", "paused"].includes(command.state) && actualStartMs === null) {
+      if (!Number.isFinite(command.startAtMs) || offsetMs === null) { fail("missing_start_time"); return; }
+      scheduledStartMs = command.startAtMs;
+      clearTimer(startTimer);
+      state = "scheduled";
+      const begin = () => {
+        if (command.version !== version || terminal || !alive) return;
+        startCapture();
+        if (!terminal && command.state === "paused") pauseCapture();
+      };
+      startTimer = setTimer(begin, Math.max(0, command.startAtMs - serverNow()));
+    } else if (actualStartMs !== null && command.state === "paused") pauseCapture();
+    else if (actualStartMs !== null && command.state === "recording" && state === "paused") {
+      if (!recorder.resume()) { fail("camera_resume_failed"); return; }
+      if (pauseStartMs !== null) pauses.push({ startMs: pauseStartMs, endMs: serverNow() });
+      pauseStartMs = null; state = "recording";
+    }
+    emit();
+  };
+  const pauseCapture = () => {
+    if (state === "paused") return;
+    if (pauses.length >= maxChunks) { fail("timeline_limit"); return; }
+    pauseSupported = recorder.pause();
+    pauseStartMs = serverNow(); state = "paused";
+    emit();
+  };
+  const watchRecorder = (local) => {
+    void local.done.then((result) => {
+      if (!alive || recorder !== local || state === "failed") return;
+      if (result.status === "failed") { fail(result.reason); return; }
+      if (terminal) { state = result.status === "complete" ? "saved" : "ended"; emit(); }
+    });
+  };
+  const upload = async ({ blob, index, elapsedMs, mimeType, signal }) => {
+    if (!allowed() || index >= maxChunks || index !== manifest.length) throw new Error("chunk_limit_or_stale");
+    const declared = await api.declareChunk(sessionId, deviceId,
+      { index, byteSize: blob.size, mimeType, elapsedMs }, { signal });
+    if (!allowed() || signal.aborted) throw new Error("stale_upload");
+    if (typeof declared?.uploadUrl !== "string" || typeof declared.objectRef !== "string"
+      || declared.objectRef.length > 2048) throw new Error("invalid_chunk_declaration");
+    // API uploadChunk deliberately sends no Authorization or cookies to presigned storage.
+    await api.uploadChunk(declared.uploadUrl, blob, { contentType: mimeType, signal });
+    if (!allowed() || signal.aborted) throw new Error("stale_upload");
+    manifest.push({ index, objectRef: declared.objectRef, byteSize: blob.size, elapsedMs });
+  };
+  const finalize = async ({ elapsedMs, mimeType, signal }) => {
+    if (!allowed() || signal.aborted) throw new Error("stale_finalize");
+    // Transport owns this small immutable-in-practice manifest snapshot after send.
+    const finalPauses = pauseStartMs === null ? [...pauses] : [...pauses, { startMs: pauseStartMs, endMs: actualEndMs }];
+    await api.finalize(sessionId, deviceId, { chunks: [...manifest], partial, reason: stopReason,
+      mimeType, elapsedMs, scheduledStartMs, actualStartMs, actualEndMs,
+      clockOffsetMs: offsetMs, clockUncertaintyMs: uncertaintyMs, pauses: finalPauses }, { signal });
+    if (!allowed() || signal.aborted) throw new Error("stale_finalize");
+    manifest.length = 0; pauses.length = 0;
+  };
+  const dispose = () => {
+    if (!alive) return;
+    alive = false; terminal = true; cancelTimers(); abort.abort();
+    recorder?.dispose(); manifest.length = 0; pauses.length = 0;
+    state = "disposed"; emit();
+  };
+
+  return {
+    get snapshot() { return snapshot(); },
+    /** Explicit consent precedes both camera permission and server registration. */
+    enableCamera({ userGesture, stream, role = "front" } = {}) {
+      if (enablePromise) return enablePromise;
+      if (!alive || terminal || !userGesture || !["front", "side"].includes(role)) return Promise.resolve(false);
+      if (!requireAccount()) return Promise.resolve(false);
+      enablePromise = (async () => {
+        try {
+          state = "arming"; emit();
+          recorder = createRecorder({ ...recorderOptions, upload, finalize });
+          watchRecorder(recorder);
+          await recorder.arm({ userGesture: true, stream });
+          if (!alive || terminal || !requireAccount()) return false;
+          await ensureSession();
+          if (!alive || terminal) return false;
+          const command = await timed(() => api.registerDevice(sessionId,
+            { role, consentVersion: 1, ready: true, mimeType: recorder.mimeType }, options()));
+          if (!alive || terminal) return false;
+          if (!command.deviceId) throw new Error("missing_device");
+          deviceId = command.deviceId; state = "ready"; apply(command); emit();
+          return !terminal;
+        } catch { if (alive && !terminal) fail("camera_enable_failed"); return false; }
+      })();
+      return enablePromise;
+    },
+    /** Filter before any API call; per-song notifications should not call endPlaylist. */
+    startPlaylist(playlist) {
+      if (!isRecordablePlaylist(playlist) || !alive || terminal) return Promise.resolve(false);
+      if (startPromise) return startPromise;
+      if (!requireAccount()) return Promise.resolve(false);
+      startPromise = (async () => {
+        try {
+          if (enablePromise) await enablePromise;
+          if (!alive || terminal) return false;
+          await ensureSession();
+          if (!alive || terminal) return false;
+          if (!deviceId) {
+            const registered = await timed(() => api.registerDevice(sessionId,
+              { role: "player", consentVersion: 1 }, options()));
+            if (!alive || terminal) return false;
+            if (!registered.deviceId) throw new Error("missing_device");
+            deviceId = registered.deviceId; apply(registered);
+          }
+          if (terminal) return false;
+          const command = await timed(() => api.start(sessionId,
+            { requestId: requestId(), playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue }, options()));
+          if (terminal) return false;
+          apply(command); return !terminal;
+        } catch { if (alive && !terminal) fail("playlist_start_failed"); return false; }
+      })();
+      return startPromise;
+    },
+    /** Local terminal latch is immediate: delayed starts cannot resurrect capture. */
+    endPlaylist({ partial: isPartial = false, reason = isPartial ? "early_end" : "complete" } = {}) {
+      if (endPromise) return endPromise;
+      if (!alive || terminal) return Promise.resolve(false);
+      const drained = endLocally(reason, Boolean(isPartial));
+      endPromise = (async () => {
+        try {
+          if (sessionId && requireAccount()) await timed(() => api.end(sessionId,
+            { requestId: requestId(), partial, reason }, options()));
+          await drained;
+          if (alive && !recorder && state !== "failed") { state = "ended"; emit(); }
+          return alive && state !== "failed";
+        } catch { if (alive) fail("playlist_end_failed"); return false; }
+      })();
+      return endPromise;
+    },
+    poll() {
+      if (pollPromise) return pollPromise;
+      if (!alive || terminal || !sessionId || !deviceId || !requireAccount()) return Promise.resolve(snapshot());
+      pollPromise = (async () => {
+        try {
+          const command = await timed(() => api.heartbeat(sessionId, deviceId,
+            { ready: !terminal, version, localTimeMs: now(), recordingState: recorder?.state ?? "none" }, options()));
+          apply(command);
+        } catch { if (alive && !terminal) fail("heartbeat_failed"); }
+        return snapshot();
+      })().finally(() => { pollPromise = null; });
+      return pollPromise;
+    },
+    signOut: dispose,
+    dispose
+  };
+}

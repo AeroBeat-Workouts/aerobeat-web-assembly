@@ -1,0 +1,297 @@
+// @ts-check
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createWorkoutRecordingController, isRecordablePlaylist, normalizeWorkoutRecordingResponse } from "../src/workout-recording-controller.js";
+import { createWorkoutVideoRecorder } from "../src/workout-video-recorder.js";
+
+const playlist = { purpose: "play", playlistId: "workout", fullPlaylist: true, queue: ["song-a", "song-b"] };
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+function deferred() { let resolve; const promise = new Promise((yes) => { resolve = yes; }); return { promise, resolve }; }
+class Track extends EventTarget {
+  constructor() { super(); this.readyState = "live"; this.stops = 0; }
+  stop() { this.readyState = "ended"; this.stops++; }
+}
+class Stream {
+  constructor(tracks = [new Track()]) { this.tracks = tracks; }
+  getTracks() { return this.tracks; }
+  getVideoTracks() { return this.tracks; }
+}
+class Media extends EventTarget {
+  static isTypeSupported(type) { return type === "video/webm"; }
+  constructor(stream, { mimeType }) { super(); this.stream = stream; this.mimeType = mimeType; this.state = "inactive"; this.starts = 0; this.stops = 0; }
+  start() { this.starts++; this.state = "recording"; }
+  pause() { this.state = "paused"; }
+  resume() { this.state = "recording"; }
+  chunk(text) { const e = new Event("dataavailable"); Object.defineProperty(e, "data", { value: new Blob([text]) }); this.dispatchEvent(e); }
+  stop() { this.stops++; this.state = "inactive"; this.chunk("tail"); this.dispatchEvent(new Event("stop")); }
+}
+function fixture(config = {}) {
+  let clock = 1000, account = { id: "athlete", signedIn: true, pro: true };
+  let media, recorder, permissions = 0, commandVersion = 1;
+  const calls = [], states = [], timers = new Map(), stream = new Stream();
+  const latencies = { createSession: 30, registerDevice: 20, heartbeat: 10, start: 20, end: 20 };
+  let timerId = 0;
+  const response = (extra = {}) => ({ sessionId: "session-a", deviceId: "camera-a", state: "ready",
+    version: commandVersion, serverTimeMs: clock + 10000,
+    cameras: [{ deviceId: "camera-a", role: "front", ready: true }], ...extra });
+  const command = (name, extra = {}) => {
+    const sent = clock; clock += latencies[name] ?? 0;
+    return response({ serverTimeMs: sent + (clock - sent) / 2 + 10000, ...extra });
+  };
+  const api = {
+    createSession: async (...args) => { calls.push(["createSession", ...args]); return command("createSession"); },
+    registerDevice: async (...args) => { calls.push(["registerDevice", ...args]); return command("registerDevice"); },
+    heartbeat: async (...args) => { calls.push(["heartbeat", ...args]); return command("heartbeat"); },
+    start: async (...args) => { calls.push(["start", ...args]); return command("start", { state: "scheduled", version: ++commandVersion, startAtMs: clock + 10000 + 100 }); },
+    end: async (...args) => { calls.push(["end", ...args]); return command("end", { state: "ended", version: ++commandVersion }); },
+    declareChunk: async (...args) => { calls.push(["declareChunk", ...args]); return { uploadUrl: "https://storage.invalid/signed", objectRef: `part-${args[2].index}` }; },
+    uploadChunk: async (...args) => { calls.push(["uploadChunk", ...args]); },
+    finalize: async (...args) => { calls.push(["finalize", ...args]); }
+  };
+  const controller = createWorkoutRecordingController({
+    api, getAccount: () => account, onState: (snapshot) => { states.push(snapshot); }, now: () => clock,
+    requestId: () => "synthetic-request",
+    setTimer: (callback, delay) => { const id = ++timerId; timers.set(id, { callback, due: clock + delay }); return id; },
+    clearTimer: (id) => timers.delete(id),
+    createRecorder: (options) => {
+      class InjectedMedia extends Media { constructor(...args) { super(...args); media = this; } }
+      recorder = createWorkoutVideoRecorder({ ...options, now: () => clock, MediaRecorderClass: InjectedMedia,
+        getUserMedia: async () => { permissions++; return stream; }, createVideoStream: (tracks) => new Stream(tracks) });
+      return recorder;
+    },
+    ...config
+  });
+  const flushTimers = () => {
+    for (const [id, timer] of [...timers]) if (timer.due <= clock) { timers.delete(id); timer.callback(); }
+  };
+  return { controller, api, calls, states, stream, timers, response, command, latencies,
+    get media() { return media; }, get recorder() { return recorder; }, get permissions() { return permissions; },
+    get clock() { return clock; }, advance(ms) { clock += ms; flushTimers(); }, flushTimers,
+    account(value) { account = value; } };
+}
+async function recording(f) {
+  assert.equal(await f.controller.enableCamera({ userGesture: true, role: "front" }), true);
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  f.advance(200);
+  assert.equal(f.media.starts, 1);
+}
+
+test("full playlist filter excludes visual tests and single-song play before API or permission", async () => {
+  const f = fixture();
+  for (const input of [{ ...playlist, purpose: "visual_test" }, { ...playlist, fullPlaylist: false },
+    { ...playlist, queue: [] }, { ...playlist, playlistId: null }, undefined]) {
+    assert.equal(isRecordablePlaylist(input), false);
+    assert.equal(await f.controller.startPlaylist(input), false);
+  }
+  assert.equal(isRecordablePlaylist({ ...playlist, queue: ["only-song-in-full-playlist"] }), true);
+  assert.equal(await f.controller.enableCamera({ userGesture: false }), false);
+  assert.equal(f.permissions, 0); assert.equal(f.calls.length, 0);
+  f.controller.dispose();
+});
+
+test("actual signed-in Pro guard blocks camera/API; no inferred URL entitlement", async () => {
+  for (const account of [null, { id: "a", signedIn: false, pro: true }, { id: "a", signedIn: true, pro: false }]) {
+    const f = fixture(); f.account(account);
+    assert.equal(await f.controller.enableCamera({ userGesture: true }), false);
+    assert.equal(await f.controller.startPlaylist(playlist), false);
+    assert.equal(f.calls.length, 0); assert.equal(f.permissions, 0);
+    assert.equal(f.controller.snapshot.error, "account_required");
+    f.controller.dispose();
+  }
+});
+
+test("permission precedes registration; same borrowed webcam survives sign-out", async () => {
+  const external = new Stream(); const f = fixture();
+  await f.controller.enableCamera({ userGesture: true, stream: external, role: "side" });
+  assert.equal(f.permissions, 0);
+  assert.equal(f.calls[1][2].role, "side");
+  assert.equal(f.media.starts, 0);
+  f.controller.signOut();
+  assert.equal(external.tracks[0].stops, 0);
+  assert.equal(f.controller.snapshot.state, "disposed");
+  const owned = fixture(); await owned.controller.enableCamera({ userGesture: true }); owned.controller.signOut();
+  assert.equal(owned.stream.tracks[0].stops, 1);
+});
+
+test("camera permission denial never registers a session/device", async () => {
+  const f = fixture({ createRecorder: () => ({ state: "idle", done: new Promise(() => {}),
+    arm: async () => { throw new Error("denied"); }, dispose() {} }) });
+  assert.equal(await f.controller.enableCamera({ userGesture: true }), false);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.controller.snapshot.error, "camera_enable_failed");
+  f.controller.dispose();
+});
+
+test("lowest RTT midpoint determines offset and scheduled start uses monotonic clock", async () => {
+  const f = fixture();
+  await f.controller.enableCamera({ userGesture: true });
+  assert.equal(f.controller.snapshot.offsetMs, 10000);
+  assert.equal(f.controller.snapshot.uncertaintyMs, 10);
+  await f.controller.poll();
+  assert.equal(f.controller.snapshot.uncertaintyMs, 5);
+  f.latencies.heartbeat = 200;
+  await f.controller.poll();
+  assert.equal(f.controller.snapshot.uncertaintyMs, 5);
+  await f.controller.startPlaylist(playlist);
+  const remaining = f.controller.snapshot.scheduledStartMs - (f.clock + 10000);
+  f.advance(remaining - 1); assert.equal(f.media.starts, 0);
+  f.advance(1); assert.equal(f.media.starts, 1);
+  assert.equal(f.controller.snapshot.actualStartMs, f.controller.snapshot.scheduledStartMs);
+  await f.controller.endPlaylist(); f.controller.dispose();
+});
+
+test("duplicate/old commands do not restart; pause/resume and whole-playlist early end run once", async () => {
+  const f = fixture(); await recording(f);
+  const version = f.controller.snapshot.version;
+  f.api.heartbeat = async () => f.response({ state: "scheduled", version, startAtMs: f.clock + 20000 });
+  await f.controller.poll(); f.advance(1000);
+  assert.equal(f.media.starts, 1);
+  f.api.heartbeat = async () => f.response({ state: "paused", version: version + 1 });
+  await f.controller.poll(); assert.equal(f.media.state, "paused");
+  f.advance(200);
+  f.api.heartbeat = async () => f.response({ state: "recording", version: version + 2 });
+  await f.controller.poll(); assert.equal(f.media.state, "recording");
+  // Song changes are not input to this module and cannot stop continuous footage.
+  f.media.chunk("song-a"); f.media.chunk("gap-and-song-b");
+  const first = f.controller.endPlaylist({ partial: true, reason: "early_end" });
+  assert.equal(f.controller.endPlaylist({ partial: false }), first);
+  assert.equal(await first, true);
+  assert.equal(f.media.stops, 1);
+  assert.equal(f.calls.filter((call) => call[0] === "end").length, 1);
+  const final = f.calls.find((call) => call[0] === "finalize")[3];
+  assert.equal(final.partial, true); assert.equal(final.reason, "early_end");
+  assert.equal(final.pauses.length, 1);
+  assert.equal(final.chunks.length, 3);
+  assert.equal(f.controller.snapshot.state, "saved");
+  assert.equal(await f.controller.startPlaylist(playlist), false);
+  f.controller.dispose();
+});
+
+test("declaration -> no-auth PUT transport -> ordered manifest, final fragment drains first", async () => {
+  const gate = deferred(); const f = fixture(); await recording(f);
+  let puts = 0;
+  f.api.uploadChunk = async (url, blob, options) => {
+    f.calls.push(["put-begin", await blob.text(), options]); puts++;
+    if (puts === 1) await gate.promise;
+    f.calls.push(["put-done"]);
+  };
+  f.media.chunk("first"); await tick();
+  const ending = f.controller.endPlaylist(); await tick();
+  assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+  gate.resolve(); await ending;
+  const transport = f.calls.filter((call) => ["declareChunk", "put-begin", "put-done", "finalize"].includes(call[0]));
+  assert.deepEqual(transport.map((call) => call[0]), ["declareChunk", "put-begin", "put-done", "declareChunk", "put-begin", "put-done", "finalize"]);
+  assert.equal(transport[1][2].signal instanceof AbortSignal, true);
+  assert.deepEqual(Object.keys(transport[1][2]).sort(), ["contentType", "signal"]);
+  assert.deepEqual(transport.at(-1)[3].chunks.map((chunk) => chunk.objectRef), ["part-0", "part-1"]);
+  f.controller.dispose();
+});
+
+test("poll requests coalesce and post-signout responses cannot change state or start", async () => {
+  const gate = deferred(); const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  let calls = 0, signal;
+  f.api.heartbeat = async (id, device, body, options) => { calls++; signal = options.signal; return gate.promise; };
+  const first = f.controller.poll(); const second = f.controller.poll();
+  assert.equal(first, second); assert.equal(calls, 1);
+  f.controller.signOut(); assert.equal(signal.aborted, true);
+  gate.resolve(f.response({ state: "scheduled", version: 100, startAtMs: f.clock + 10000 }));
+  await first; f.advance(1000);
+  assert.equal(f.media.starts, 0); assert.equal(f.controller.snapshot.state, "disposed");
+  assert.equal(f.timers.size, 0);
+});
+
+test("end latches before a pending start reply; no delayed start after end", async () => {
+  const gate = deferred(); const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  f.api.start = async () => gate.promise;
+  const starting = f.controller.startPlaylist(playlist);
+  await tick();
+  await f.controller.endPlaylist({ partial: true });
+  gate.resolve(f.response({ state: "scheduled", version: 100, startAtMs: f.clock + 10000 }));
+  assert.equal(await starting, false); f.advance(10000);
+  assert.equal(f.media.starts, 0); assert.equal(f.media.stops, 0);
+  assert.equal(f.controller.snapshot.partial, true);
+  assert.equal(f.controller.snapshot.state, "ended"); f.controller.dispose();
+});
+
+test("remote ended command stops once and later polls cannot resurrect camera", async () => {
+  const f = fixture(); await recording(f);
+  f.api.heartbeat = async () => f.response({ state: "ended", version: 30, reason: "early_end" });
+  await f.controller.poll(); await f.recorder.done;
+  assert.equal(f.media.stops, 1); assert.equal(f.controller.snapshot.partial, true);
+  f.api.heartbeat = async () => f.response({ state: "recording", version: 31, startAtMs: f.clock + 10000 });
+  await f.controller.poll(); f.advance(10000);
+  assert.equal(f.media.starts, 1); f.controller.dispose();
+});
+
+test("foreign-session and excessively late starts fail closed without throwing into game", async () => {
+  for (const foreign of [true, false]) {
+    const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+    f.api.heartbeat = async () => f.response({ sessionId: foreign ? "other" : "session-a",
+      state: "recording", version: 20, startAtMs: f.clock + 10000 - 10000 });
+    await f.controller.poll(); f.flushTimers();
+    assert.equal(f.media.starts, 0); assert.equal(f.controller.snapshot.state, "failed");
+    assert.equal(f.stream.tracks[0].stops, 1); f.controller.dispose();
+  }
+});
+
+test("bounded manifest and duration fail recording explicitly", async () => {
+  const f = fixture({ maxChunks: 1 }); await recording(f);
+  f.media.chunk("first"); await tick();
+  f.media.chunk("second"); await tick();
+  assert.equal(f.controller.snapshot.state, "failed");
+  assert.equal(f.calls.filter((call) => call[0] === "declareChunk").length, 1);
+  assert.equal(f.calls.filter((call) => call[0] === "finalize").length, 0);
+  f.controller.dispose();
+  const duration = fixture({ maxDurationMs: 500 }); await recording(duration);
+  duration.advance(500);
+  assert.equal(duration.controller.snapshot.error, "duration_limit");
+  assert.equal(duration.stream.tracks[0].stops, 1); duration.controller.dispose();
+});
+
+test("upload failure and account switch release capture without gameplay rejection", async () => {
+  const f = fixture(); await recording(f);
+  f.api.uploadChunk = async () => { throw new Error("network"); };
+  f.media.chunk("bytes"); await tick();
+  assert.equal(f.controller.snapshot.state, "failed");
+  assert.equal(f.stream.tracks[0].stops, 1); f.controller.dispose();
+  const switched = fixture(); await recording(switched);
+  switched.account({ id: "other", signedIn: true, pro: true });
+  await switched.controller.poll();
+  assert.equal(switched.controller.snapshot.error, "account_required");
+  assert.equal(switched.stream.tracks[0].stops, 1); switched.controller.dispose();
+});
+
+test("player-only headset starts via server claim without opening any camera", async () => {
+  const f = fixture();
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  assert.equal(f.calls.find((call) => call[0] === "registerDevice")[2].role, "player");
+  assert.equal(f.permissions, 0);
+  assert.equal(await f.controller.endPlaylist(), true);
+  assert.equal(f.controller.snapshot.state, "ended"); f.controller.dispose();
+});
+
+test("newer ready command invalidates a pending scheduled callback", async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  await f.controller.startPlaylist(playlist);
+  f.api.heartbeat = async () => f.response({ state: "ready", version: 40 });
+  await f.controller.poll(); f.advance(1000);
+  assert.equal(f.media.starts, 0);
+  const { signOut } = f.controller; signOut();
+  assert.equal(f.controller.snapshot.state, "disposed");
+});
+
+test("server rejects no-ready-camera start without opening a headset camera", async () => {
+  const f = fixture();
+  f.api.start = async () => { throw new Error("camera_required"); };
+  assert.equal(await f.controller.startPlaylist(playlist), false);
+  assert.equal(f.permissions, 0);
+  assert.equal(f.controller.snapshot.error, "playlist_start_failed");
+  f.controller.dispose();
+});
+
+test("single response boundary rejects malformed commands and more than two cameras", () => {
+  const f = fixture();
+  assert.throws(() => normalizeWorkoutRecordingResponse(f.response({ version: -1 })), /invalid_command/);
+  assert.throws(() => normalizeWorkoutRecordingResponse(f.response({ cameras: Array(3).fill({ deviceId: "x", role: "front", ready: true }) })), /invalid_cameras/);
+  f.controller.dispose();
+});
