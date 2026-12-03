@@ -1,6 +1,49 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Current approved slice: authoring5dd ONLY repin/build/passive staging; NO active grant
+## READY for fresh runtime QA: authoring5dd built and staged; NO active grant
+
+Approved pin commit: c9e69e7d89809d107f3536bec0afe0940da1b5db. ONLY authoring
+release commit/tree changed; `src`, integration config, runner and bootstrap are byte-
+unchanged from tested84e9f91. Actual Vite build670 exit0 created immutable
+`dist-kpb9-api-cache-idbread-after`; temporary authoring5dd/vendor86 package aliases
+restored by EXIT trap. Canonical authoring remains clean d500752; isolated5dd clean.
+No node_modules/SDK/API/fixture/probe edits or installation.
+
+Actual compiled tuple: **assemblyc9e69e7+ / authoring5dd0743 / content8401eca /
+vendor86f9883**. ALL emitted package stamps were compared to actual hostyield BEFORE:
+ONLY assembly checkpoint and authoring changed; every other SDK/theme stamp matches.
+Main `assets/integration-Dm75fkWS.js`; shared `assets/api-content-BmI63feN.js`;
+worker `assets/package-import-worker-DhdES1Lo.js`. Shared API SHA256:
+`56bccb7f195150c585df66aa3a3dd1d23991ccfe8f17ea96c07cd3ff788fbad6`.
+Compiled checks verify readonly `oncomplete` returns raw snapshots, THEN `At(Mt(...))`;
+package list also uses the cooperative driver. Driver `At` has8ms MessageChannel yield,
+`Wt` delegates canonical traversal through `yield*` inside records. API AND importer
+worker contain4generators/new8ms path; oldd500 API/worker had none. Not metadata-only.
+
+Own bounded validation helper70: FIVE existing SDK scripts PASS individually exit0,
+including10valid/18hostile/4cooperative bulk-read cases and within-record yields only
+AFTER readonly completion. Consumer next-song+package-import-worker Node29/29 PASS,
+0failed/cancelled/skipped. Helper jobs667/668 collected0, helperfinished/no furtherwork.
+Actual source tests are NOT native/visual acceptance; no unrelated full suite/auditor.
+
+Passive staging671 exit0: checksum rsync to existing Spark root
+`/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/dist-kpb9-api-cache-idbread-after`;
+second dry checksum comparison EMPTY. Only identical static files hardlinked to prior
+immutable build; existing exact golden manifest remains present. Existing bootstrap
+`--check-setup` passed0 and emitted NO browser launched; real installed Playwright/
+Chromium/IWER all found. Remote API SHA matches local. Historical ISO args were ONLY
+syntax/setup inputs, NOT reused authority. NO new native/normal owner records;5173/
+19801 ABSENT; no browser/controller/owner/tunnel created. Own670/671 collected0.
+
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b rev168644 now targets this exact
+newbuild:0/5 verified; prior actual results retained/stale, SAME five requirements,
+references, evidence levels,250 and5% unchanged. No native/installed/public acceptance.
+Parent's NEXT step is fresh20–25minute Center booking then direct natural native FIRST,
+NEW OUT `.tmp/idbread-native-after`; then matchednormal `.tmp/idbread-normal90-after`.
+Both BEFOREs already valid; never repeat. This worker sends ONE ready handoff after
+checkpoint push. No further source or runtime work authorized in this slice.
+
+### Approved composition boundary
 
 Parent authorized ONLY authoring5dd07438a85f63119502cacf838e095cfca3f9bc,
 tree14a6812850daff69957b4a35b98360c8f11104fa, onto the EXACT tested fe6/84e9f91
