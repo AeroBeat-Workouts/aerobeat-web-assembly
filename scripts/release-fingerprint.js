@@ -8,9 +8,9 @@ import { dirname, relative, resolve } from "node:path";
 export const releaseDependencyPins = Object.freeze([
   Object.freeze({ name: "@aerobeat/web-hash", directory: "aerobeat-web-hash", commit: "60de87b9b1b54c852dae79feb1162a7bd8c04fe6", tree: "2b4ca3ddb12cad8d2230adbd868af03e88dc4625" }),
   Object.freeze({ name: "@aerobeat/web-vendor-beatsaver", directory: "aerobeat-web-vendor-beatsaver", commit: "86f98830332253cf4fef596865e6e5deececeb8d", tree: "badb2f38d843f0bb7538b4e266d40c9f1e7ade81" }),
-  Object.freeze({ name: "@aerobeat/web-content-authoring", directory: "aerobeat-web-content-authoring", commit: "2bd82a3c2883f1866135f27a1631d96b30fa0468", tree: "82d9c226435707f62eb1a1e5d1f70d423470ae71" }),
+  Object.freeze({ name: "@aerobeat/web-content-authoring", directory: "aerobeat-web-content-authoring", commit: "8f345677b89e04b276f6f9d8bc0520463986a1d2", tree: "549c92e87e4bfa792708713b8f6ba2f83ee1e01a" }),
   Object.freeze({ name: "@aerobeat/web-content", directory: "aerobeat-web-content", commit: "8401eca1588839bc43afeb620bc60c3d51c51777", tree: "8bf39cf96fbe2a6be5f833b92261d060c125b68c" }),
-  Object.freeze({ name: "@aerobeat/web-audio", directory: "aerobeat-web-audio", commit: "c74fcb0c1fa31074cf764d807e9398a0de997b38", tree: "8d2e8b0359d7e6eb4162f67ab5bd68ebd1f63592" }),
+  Object.freeze({ name: "@aerobeat/web-audio", directory: "aerobeat-web-audio", commit: "0038445dcd6b5c32c2a512eeab08fe492dddf31d", tree: "3e53aef8382bfd74eb2e0cf17e54867e8ccf3c33" }),
   Object.freeze({ name: "@aerobeat/web-contracts", directory: "aerobeat-web-contracts", commit: "93da740fa80a6d77334279e2d5bd7b48816b848c", tree: "4864b721270b5170841aa35814c8373ce57a9db2" }),
   Object.freeze({ name: "@aerobeat/web-renderer", directory: "aerobeat-web-renderer", commit: "445e1d18801c522f1ce1a6e6ffc12d54ec23d0ba", tree: "a7c82cfb4be0ca37ac87818b757328dcc2b9655f" }),
   Object.freeze({ name: "@aerobeat/web-gameplay", directory: "aerobeat-web-gameplay", commit: "10b294c1784e412fa922813da5f52f4c01ee797f", tree: "7a2a8a3d4129aa9d098bb25a2b2743076ddd76e5" }),
