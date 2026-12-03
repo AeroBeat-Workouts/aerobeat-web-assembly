@@ -1,0 +1,40 @@
+{
+  "description": "Coordinator-designated LIVE 0.1.2 daily-playlist reference candidates. Coordinator approved these on 2026-12-03 at 08:49 ET because the old absolute-scene/countdown references do not match the required own-music-start capture points. These are genuine public-release captures, not copies of the failed candidate. They remain candidates; no copy to accepted/ or tolerance change was made.",
+  "threshold": 25,
+  "maxDiffRatio": 0.05,
+  "referenceUrl": "https://www.aerobeat-workouts.com/releases/0.1.2/?maps=daily",
+  "actualEntry": "integration-BPSfkvfe.js",
+  "actualAssembly": "78466004",
+  "actualRenderer": "445e1d1",
+  "legacyProofMetadata": "0.0.153 is the captured legacy proof label, not the release semver identity.",
+  "actualMapIds": ["155", "849a"],
+  "captureReason": "Coordinator08:49 accepted LIVE0.1.2 at each song's own actual production AudioClock +1s. No capture barriers, clock freezes/resets, masks, self-comparison or candidate-to-reference copy.",
+  "captureLimit": "The trigger is the first completed matching PLAYING callback at or after +1s, observed at 1.056s for both songs. Browser screenshot capture is asynchronous. Genuine before/after clock sidecars preserve the full live-clock span rather than claiming an instantaneous exact-1s image.",
+  "comparisonResult": "Unchanged43e/14dab candidate failed the unchanged unmasked 5% comparison: song1 8.84%, song2 9.29%. This does not promote that failed candidate or replace these expected images.",
+  "states": [
+    {
+      "state": "hosted-advance-song1",
+      "viewport": "1280x720",
+      "build": "accepted LIVE0.1.2; assembly78466004; renderer445e1d1",
+      "date": "2026-12-03",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [],
+      "what": "Daily155 Midnight City, emulated Quest2, native playing audio+1s trigger, actual1.056s. Screenshot clock spans1.205333–1.984s; see unchanged sidecar.",
+      "source": "e2e-hosted-scene; accepted012-own-start-1013; public release URL",
+      "history": [{"date":"2026-12-03","change":"Coordinator08:49 approved this genuine public own-start reference candidate; old cold/countdown references retained as diagnostics."}]
+    },
+    {
+      "state": "hosted-advance-song2",
+      "viewport": "1280x720",
+      "build": "accepted LIVE0.1.2; assembly78466004; renderer445e1d1",
+      "date": "2026-12-03",
+      "status": "candidate",
+      "compare": "loose",
+      "masks": [],
+      "what": "Daily849a Sandstorm, same XR world/calibration, native playing audio+1s trigger, actual1.056s. Screenshot clock spans1.141333–1.845333s; see unchanged sidecar.",
+      "source": "e2e-hosted-scene; accepted012-own-start-1013; public release URL",
+      "history": [{"date":"2026-12-03","change":"Coordinator08:49 approved this genuine public own-start reference candidate; old cold/countdown references retained as diagnostics."}]
+    }
+  ]
+}
