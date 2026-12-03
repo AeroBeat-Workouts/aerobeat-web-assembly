@@ -1,0 +1,4 @@
+PASS 1 actual Settings Sign in reaches genuine Cognito with PKCE and owned callback
+FAIL 2 genuine email/password flow exchanges authorization code for Cognito tokens
+FAIL flow at returned-menu
+ORACLE real-menu-signin FAIL (1/4 required checks); evidence /home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/real-menu-signin/staged-7846600-2026-12-03T02-23-06-324Z; browser connection closed

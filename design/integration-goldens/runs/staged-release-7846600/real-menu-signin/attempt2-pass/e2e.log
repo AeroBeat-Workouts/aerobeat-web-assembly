@@ -1,0 +1,5 @@
+PASS 1 actual Settings Sign in reaches genuine Cognito with PKCE and owned callback
+PASS 2 genuine email/password flow exchanges authorization code for Cognito tokens
+PASS 3 exact target returns to rendered logged-in paid menu
+PASS 4 real backend profile matches completed dev3 and zero page/console errors
+ORACLE real-menu-signin PASS (4/4 required checks); evidence /home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/real-menu-signin/staged-7846600-2026-12-03T02-28-35-412Z; browser connection closed

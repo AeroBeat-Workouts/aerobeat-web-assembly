@@ -1,0 +1,319 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/release/0.1.2/",
+  "journeys": [
+    "auth",
+    "friends"
+  ],
+  "journeySeconds": {
+    "auth": 73,
+    "friends": 53
+  },
+  "build": {
+    "@aerobeat/web-assembly": "78466004",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "93da740",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "b293a6d",
+  "date": "2026-12-03T02:49:05.467Z",
+  "steps": [
+    {
+      "journey": "auth",
+      "name": "auth 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 2 guest: themes locked, \"Sign in\" in Settings, Archive and For You locked (Premium)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 3 guest: picking the locked Archive shows the Premium note and stays on Library",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 3a no page errors",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 4 free (token): tier free, themes locked, \"Account\" (Free), Archive and For You locked",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 5 paid (token): tier paid, themes unlocked, \"Account\" (Premium), archive / For You unlocked when the API has them",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 5a paid: the archive item opens its place with the API playlists",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 5b no page errors",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 12 signed in: Settings lists Privacy after Sign out (4 items)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 13 Settings → Privacy opens the privacy place",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 13a Privacy shows \"Share my play data\" (= !captureSettings.optedOut) and \"Show my country\"",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 14 \"Share my play data\" flips Capture Data (PUT /v1/me/prefs captureOptOut; /v1/me capture follows)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 15 \"Show my country\" sets regionOptOut on the account (PUT /v1/me/prefs)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 15a both settings are back as they were",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 15b no page errors",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 8 paid with a personal theme: home resolves \"home\" to it (frutiger-aero)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 9 paid: the \"Play in this playlist's theme\" pill is on the preview",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 10 the pill turns the toggle off for this playlist (remembered per playlist)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 10a and back on",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 11a after switching to the free athlete Settings still shows Sign out and Privacy (signed in)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 11 free/guest: home is the default theme again and the preview has no pill",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth developer mode clears with the signed-in account",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 6 \"Sign in\" opens the Cognito hosted page (client_id, PKCE S256; redirect_uri this page when registered, else /auth/callback with this page in state)",
+      "pass": true
+    },
+    {
+      "journey": "auth",
+      "name": "auth 7 the page CSP lets sign-in reach the Cognito token endpoint (connect-src)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 0 Home shows the Friends card when signed in",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 0a the card sinks away off Home",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 1 Privacy → Friends opens the glass-kit tab",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 2 B requests A by code (API)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 3 A accepts by click; both are friends",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 4 B plays",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 5 A reacts 🔥 by click; B sees it on their own workout",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 5a Playlist detail shows friends' bests (Your progress)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 6 keypad types by click",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 7 Back returns to the menu (Privacy)",
+      "pass": true
+    },
+    {
+      "journey": "friends",
+      "name": "friends 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-home-card",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-code",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-requests",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-feed",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-preview-progress",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-add",
+      "pass": true
+    }
+  ],
+  "metrics": [
+    {
+      "state": "friends-home-card",
+      "golden": "design/integration-goldens/candidates/friends-home-card.png",
+      "compare": "strict",
+      "ratio": 0.0022,
+      "differing": 2056,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-home-card-diff.png"
+    },
+    {
+      "state": "friends-code",
+      "golden": "design/integration-goldens/candidates/friends-code.png",
+      "compare": "strict",
+      "ratio": 0.0128,
+      "differing": 11779,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-code-diff.png"
+    },
+    {
+      "state": "friends-requests",
+      "golden": "design/integration-goldens/candidates/friends-requests.png",
+      "compare": "strict",
+      "ratio": 0.0039,
+      "differing": 3595,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-requests-diff.png"
+    },
+    {
+      "state": "friends-feed",
+      "golden": "design/integration-goldens/candidates/friends-feed.png",
+      "compare": "strict",
+      "ratio": 0.0027,
+      "differing": 2530,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-feed-diff.png"
+    },
+    {
+      "state": "friends-preview-progress",
+      "golden": "design/integration-goldens/candidates/friends-preview-progress.png",
+      "compare": "loose",
+      "ratio": 0.0141,
+      "differing": 203,
+      "compared": 14400,
+      "note": "loose 160x90 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-preview-progress-diff.png"
+    },
+    {
+      "state": "friends-add",
+      "golden": "design/integration-goldens/candidates/friends-add.png",
+      "compare": "strict",
+      "ratio": 0.0019,
+      "differing": 1772,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-024652/friends-add-diff.png"
+    }
+  ],
+  "pageErrors": []
+}

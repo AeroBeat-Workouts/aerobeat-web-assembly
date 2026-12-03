@@ -1,0 +1,247 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/release/0.1.2/",
+  "journeys": [
+    "friends-setup"
+  ],
+  "journeySeconds": {
+    "friends-setup": 69
+  },
+  "build": {
+    "@aerobeat/web-assembly": "78466004",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "93da740",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "b293a6d",
+  "date": "2026-12-03T02:51:55.545Z",
+  "steps": [
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 1 first sign-in shows birthday editor",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 1a Cancel returns to guest without saving",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 2 steppers move (Feb, 11 years back)",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 2a confirmation has no editing controls and no save yet",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 2b Change returns to editor without saving",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 3 handle step after explicit birthday confirmation",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 3a handle Cancel returns to guest",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4 rights step follows handle, unchecked",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4a unchecked Continue cannot accept",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4b checkbox is explicitly checked",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4c accepted rights returns to visible Home Library target",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4d one explicit save persists rightsAcceptedAt",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 4e next sign-in skips accepted rights",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 5 live API: adult band, handle set, everything shared",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 6 Account opens Edit birthday",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 6a Cancel edit keeps account and saves nothing",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 6b explicit edit saves again and returns to Account",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 6c adult birthday edit preserves existing handle",
+      "pass": true
+    },
+    {
+      "journey": "friends-setup",
+      "name": "friends-setup 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-birthday",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-birthday-confirm",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-handle-cancellable",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-rights-unchecked",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-rights-checked",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-birthday-account",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-birthday-edit",
+      "pass": true
+    }
+  ],
+  "metrics": [
+    {
+      "state": "friends-birthday",
+      "golden": "design/integration-goldens/candidates/friends-birthday.png",
+      "compare": "strict",
+      "ratio": 0.0014,
+      "differing": 1276,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-birthday-diff.png"
+    },
+    {
+      "state": "friends-birthday-confirm",
+      "golden": "design/integration-goldens/candidates/friends-birthday-confirm.png",
+      "compare": "strict",
+      "ratio": 0.0019,
+      "differing": 1726,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-birthday-confirm-diff.png"
+    },
+    {
+      "state": "friends-handle-cancellable",
+      "golden": "design/integration-goldens/candidates/friends-handle-cancellable.png",
+      "compare": "strict",
+      "ratio": 0.0051,
+      "differing": 4656,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-handle-cancellable-diff.png"
+    },
+    {
+      "state": "friends-rights-unchecked",
+      "golden": "design/integration-goldens/candidates/friends-rights-unchecked.png",
+      "compare": "strict",
+      "ratio": 0.0124,
+      "differing": 11426,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-rights-unchecked-diff.png"
+    },
+    {
+      "state": "friends-rights-checked",
+      "golden": "design/integration-goldens/candidates/friends-rights-checked.png",
+      "compare": "strict",
+      "ratio": 0.0103,
+      "differing": 9469,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-rights-checked-diff.png"
+    },
+    {
+      "state": "friends-birthday-account",
+      "golden": "design/integration-goldens/candidates/friends-birthday-account.png",
+      "compare": "strict",
+      "ratio": 0.0234,
+      "differing": 21525,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-birthday-account-diff.png"
+    },
+    {
+      "state": "friends-birthday-edit",
+      "golden": "design/integration-goldens/candidates/friends-birthday-edit.png",
+      "compare": "strict",
+      "ratio": 0.0029,
+      "differing": 2658,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025038/friends-birthday-edit-diff.png"
+    }
+  ],
+  "pageErrors": []
+}

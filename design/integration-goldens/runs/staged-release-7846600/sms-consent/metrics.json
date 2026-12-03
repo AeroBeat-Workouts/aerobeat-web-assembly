@@ -1,0 +1,232 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/release/0.1.2/",
+  "journeys": [
+    "sms-consent"
+  ],
+  "journeySeconds": {
+    "sms-consent": 41
+  },
+  "build": {
+    "@aerobeat/web-assembly": "78466004",
+    "@aerobeat/theme-frutiger-aero": "9b5f2a1",
+    "@aerobeat/theme-frutiger-aqua": "39234ac",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "471902d",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "93da740",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "b293a6d",
+  "date": "2026-12-03T02:52:57.518Z",
+  "steps": [
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 0 supplied test phone is a valid US mobile-number shape",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 1 game and integration initialize",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 1 open the built page: menu home with the live BeatSaver playlists",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 1 live precondition: SMS off and available for this adult",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2a More opens",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2b Settings opens",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2c Settings offers Account",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2d normal Account navigation opens",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2e birthday remains Account bubble 1",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 2f birthday Cancel returns to Account",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3 SMS bubble 2 opens initially unchecked consent",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3 legal sms-terms opens its actual policy page",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3 legal sms-privacy opens its actual policy page",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3 legal links do not consent or submit",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3a Send disabled before phone and consent",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3b unchecked Send does not call start",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 3c consent alone cannot enable Send without a valid phone",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 4 phone editable but Send still disabled without consent",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 4a explicit consent plus valid phone and browser time zone enables Send",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 5 real SMS start sends explicit consent and tz; delivery stays sent:false",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 5a start opens the code step without enabling SMS",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 5b code screen offers input, Confirm, Change phone and Cancel",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 5c code is editable (partial input only; no confirmation)",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 5d code supports ordinary backspace",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 6 Cancel closes SMS and returns to Account",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 6a live SMS remains off; no confirmation request or bypass",
+      "pass": true
+    },
+    {
+      "journey": "sms-consent",
+      "name": "sms-consent 7 no page errors",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden friends-birthday-account",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden sms-consent-unchecked",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden sms-consent-checked",
+      "pass": true
+    },
+    {
+      "journey": "goldens",
+      "name": "golden sms-consent-code",
+      "pass": true
+    }
+  ],
+  "metrics": [
+    {
+      "state": "friends-birthday-account",
+      "golden": "design/integration-goldens/candidates/friends-birthday-account.png",
+      "compare": "strict",
+      "ratio": 0.0039,
+      "differing": 3607,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025212/friends-birthday-account-diff.png"
+    },
+    {
+      "state": "sms-consent-unchecked",
+      "golden": "design/integration-goldens/candidates/sms-consent-unchecked.png",
+      "compare": "strict",
+      "ratio": 0.0093,
+      "differing": 8555,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025212/sms-consent-unchecked-diff.png"
+    },
+    {
+      "state": "sms-consent-checked",
+      "golden": "design/integration-goldens/candidates/sms-consent-checked.png",
+      "compare": "strict",
+      "ratio": 0.0096,
+      "differing": 8880,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025212/sms-consent-checked-diff.png"
+    },
+    {
+      "state": "sms-consent-code",
+      "golden": "design/integration-goldens/candidates/sms-consent-code.png",
+      "compare": "strict",
+      "ratio": 0.0072,
+      "differing": 6672,
+      "compared": 921600,
+      "note": "strict 1280x720 channel>40",
+      "diff": ".tmp/integration-e2e/public-20261203-025212/sms-consent-code-diff.png"
+    }
+  ],
+  "pageErrors": []
+}

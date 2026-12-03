@@ -1,0 +1,7 @@
+PASS both global delivery flags OFF
+Observed exact owned residual keys: {"aid":"1ca6948b-2523-456f-ba11-a393f5cd71bb","keys":["rights"]}
+PASS exact owned fixture absent: {"email":"e2e-ui-birthday-1796266234-15853@aerobeat-workouts.com","sub":"64e814d8-e0e1-706a-8d32-82f96317d771","aid":"1ca6948b-2523-456f-ba11-a393f5cd71bb","indexes":["handle#merry_river#0027","code#MY5SJA"]}
+Observed exact owned residual keys: {"aid":"86eb7a69-a092-4603-945d-fc504a82787a","keys":["rights"]}
+PASS exact owned fixture absent: {"email":"e2e-ui-sms-1796266327-13976@aerobeat-workouts.com","sub":"f4281448-9051-70b4-0d62-87f44ce8168e","aid":"86eb7a69-a092-4603-945d-fc504a82787a","indexes":["handle#swift_19795#8089","code#GJ6MHV"]}
+PASS both global delivery flags OFF
+PASS cleanup-only recovery: both exact fixtures and indexes absent; original wrapper FAIL records preserved

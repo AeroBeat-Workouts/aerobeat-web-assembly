@@ -1,0 +1,22 @@
+{
+  "target": "https://www.aerobeat-workouts.com/review/release/0.1.2/",
+  "expectedBuild": "7846600",
+  "checks": [
+    {
+      "name": "1 actual Settings Sign in reaches genuine Cognito with PKCE and owned callback",
+      "pass": true
+    },
+    {
+      "name": "2 genuine email/password flow exchanges authorization code for Cognito tokens",
+      "pass": false
+    }
+  ],
+  "errors": [],
+  "exchanges": [
+    {
+      "status": 200,
+      "parseFailed": true
+    }
+  ],
+  "browserConnectionClosed": true
+}

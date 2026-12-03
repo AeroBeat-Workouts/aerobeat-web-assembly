@@ -1,0 +1,39 @@
+PASS both global delivery flags OFF
+target https://www.aerobeat-workouts.com/review/release/0.1.2/; journeys: sms-consent; out .tmp/integration-e2e/public-20261203-025212
+--- journey: sms-consent ---
+PASS sms-consent 0 supplied test phone is a valid US mobile-number shape
+PASS sms-consent 1 game and integration initialize :: {"ready":true,"lifecycle":"connected","error":null}
+PASS sms-consent 1 open the built page: menu home with the live BeatSaver playlists :: HTTP 200 content ok; December Kickoff (4), Linkin Park (13), Mega Man (10), Game Grumps (5); theme frutiger-aqua
+PASS sms-consent 1 live precondition: SMS off and available for this adult
+PASS sms-consent 2a More opens
+PASS sms-consent 2b Settings opens
+PASS sms-consent 2c Settings offers Account
+PASS sms-consent 2d normal Account navigation opens
+PASS sms-consent 2e birthday remains Account bubble 1
+PASS sms-consent 2f birthday Cancel returns to Account
+PASS sms-consent 3 SMS bubble 2 opens initially unchecked consent
+PASS sms-consent 3 legal sms-terms opens its actual policy page
+PASS sms-consent 3 legal sms-privacy opens its actual policy page
+PASS sms-consent 3 legal links do not consent or submit
+PASS sms-consent 3a Send disabled before phone and consent
+PASS sms-consent 3b unchecked Send does not call start
+PASS sms-consent 3c consent alone cannot enable Send without a valid phone
+PASS sms-consent 4 phone editable but Send still disabled without consent
+PASS sms-consent 4a explicit consent plus valid phone and browser time zone enables Send
+PASS sms-consent 5 real SMS start sends explicit consent and tz; delivery stays sent:false
+PASS sms-consent 5a start opens the code step without enabling SMS
+PASS sms-consent 5b code screen offers input, Confirm, Change phone and Cancel
+PASS sms-consent 5c code is editable (partial input only; no confirmation)
+PASS sms-consent 5d code supports ordinary backspace
+PASS sms-consent 6 Cancel closes SMS and returns to Account
+PASS sms-consent 6a live SMS remains off; no confirmation request or bypass
+PASS sms-consent 7 no page errors
+--- goldens ---
+PASS golden friends-birthday-account :: 0.39% differ (3607/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/friends-birthday-account.png; diff .tmp/integration-e2e/public-20261203-025212/friends-birthday-account-diff.png
+PASS golden sms-consent-unchecked :: 0.93% differ (8555/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/sms-consent-unchecked.png; diff .tmp/integration-e2e/public-20261203-025212/sms-consent-unchecked-diff.png
+PASS golden sms-consent-checked :: 0.96% differ (8880/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/sms-consent-checked.png; diff .tmp/integration-e2e/public-20261203-025212/sms-consent-checked-diff.png
+PASS golden sms-consent-code :: 0.72% differ (6672/921600, strict 1280x720 channel>40) vs design/integration-goldens/candidates/sms-consent-code.png; diff .tmp/integration-e2e/public-20261203-025212/sms-consent-code-diff.png
+ORACLE integration-e2e PASS (31/31 steps; journeys sms-consent; target https://www.aerobeat-workouts.com/review/release/0.1.2/; build 78466004; test @b293a6d; seconds {"sms-consent":41})
+FAIL owned cleanup: {"actor":{"email":"e2e-ui-sms-1796266327-13976@aerobeat-workouts.com","sub":"f4281448-9051-70b4-0d62-87f44ce8168e","aid":"86eb7a69-a092-4603-945d-fc504a82787a","indexes":["handle#swift_19795#8089","code#GJ6MHV"]},"failures":["owned social partition empty (including SMS pending)"]}
+PASS both global delivery flags OFF
+FAIL cleanup; owned locator email=e2e-ui-sms-1796266327-13976@aerobeat-workouts.com sub=f4281448-9051-70b4-0d62-87f44ce8168e aid=86eb7a69-a092-4603-945d-fc504a82787a
