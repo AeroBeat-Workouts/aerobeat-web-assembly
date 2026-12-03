@@ -41,6 +41,67 @@ Check all19 built stamps and actual API+worker PCM/preview cooperative bodies, g
 false-mode/after-tx validation and BOTH copies. Source143 independently reviewed; no
 extra SDK research/audit/patch needed. SDK docs-only newer tip must not replace2bd pin.
 
+### Runner + composition SOURCE READY09:24; actual runtime QA still parent-owned
+
+Executable assembly COMMIT4a30f2d830dc2a243d7376d09b429a508addd0fb,
+TREE704d3c48ba1f9b7e1a562bd760f45d8d6fdb7e0f, pushed/remote exact on
+qa/kpb9-prefetch-inspection, clean detached worktree. This following results update
+is documentation-only; it does NOT change that frozen executable/build stamp.
+Job865 PASS: parser,12/12 focused measurement/relative/reference regressions, FOUR
+static gates, diff--check; no repeated52-unaffected-consumer or fullcheck claim.
+
+Job869 actual Vite8.2.2 production build PASS1424modules/1.58s, fresh immutable
+`dist-kpb9-pcm-preview-relative-after`; source archives verify EXECauthoring2bd/tree82d9
+and vendor86/treebadb; existing node_modules only read through owned snapshot symlinks,
+no installs/canonical patches. Default config/owned assets retained. Emitted19stamps
+compared to frozenDDE: ONLY assembly4a30f2d8 and authoring2bd82a3 change. Other17 SAME,
+including content8401eca/vendor86f9883/renderer445e1d1/contracts5b6e536/audio c74fcb0.
+Fresh private scheduler callback checks2/2 PASS: forcedtrue and actual elapsed8ms
+budget both yield to caller before resuming, return value preserved; SDK unchanged.
+Warnings retained: existing PlayCanvas node:worker_threads browser-external warnings
+and >500k chunk-size warning. No browser/E2E/Quest/installed/acoustic PASS claimed.
+
+Actual emitted bytes (SHA256):
+- integration-DzEqg16K.js,3862678: db9098e1c4012597fd5e1f1c1c1f3e4879c938d5a4385561b503f4d89eea3e02
+- api-content-CsCT0VV1.js,106970: db4a23da042fbc34bebd2862ad9045ec9b1c5d88839d549120c5626288a8cdf3
+- package-import-worker-Cd_-HYQ_.js,80041: aad3deffa1263d4d1163180ebdaef6fce97a8266ddc361096bd10ed3b8c260cf
+- cooperative-DV0X-604.js,1511: c0bc018832b88f562bcad71b111386ab0fc1acd6d3c4ca38955c737ff6d1606d
+- vorbis-encoder-CIKbUnNl.js,1341:6266fd859e28108f5f7a871544452b91d1c6c61c8a2ae85d1f6a9b8fe02f847c
+
+Compiled checks PASS: API PCM generatorLn uses4096-frame yields and retained async
+caller awaits shared8ms driver; Vorbis interleave also4096-frame generator/awaitdriver.
+API Cn→En(false), wn→SAME En(true), Tn→driver(Ce canonical steps); generic/write false
+wrapper remains immediate return/no extraawait. Worker Rt→Bt(false), conditional
+canonical true/false remains in SAMEonebody. Preview MAIN imports API wn(O→h), BOTH
+reprocessBoxing validations callh(existing/updated). API Ot get/getForExport and worker
+$e both wait readonly transaction.oncomplete RAW{record,assets}, THEN cooperative full
+copy/validation; original error/abort/ownership/integrity paths retained.
+
+Inspection diagnosis: first ad-hoc compiled assertion expected TWO retained PCM
+callers but found ONE(1!==2); SOURCE has two, second exported path is unused/tree-shaken
+by this consumer. Worker does not edit/encode audio or host reprocessBoxing, so PCM/
+preview service likewise absent there. Verified actual retainedAPI/main/encoder path,
+BOTH API+worker generic validators and BOTH after-transaction get copies, not fictitious
+worker PCM execution. No product change or extra gate added for dead exports. Corrected
+consumer-scoped check PASS. SDK HEAD14dab3e/tree95fff290 is docs-only after2bd; src/
+package diffEMPTY, and fresh2bd API+worker chunks BYTEIDENTICAL to preexisting14dab
+composition. Do NOT relabel that older artifact: explicit pin/stamp remains2bd here.
+
+Tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev252363, SAMEfivekeys required:
+newcurrentBuild makes oldwarm evidence STALE; tool computes0/5 current-build acceptance.
+Both visual rows INVALID pending genuine daily+1s reference; old cold3.08/8.15 remain
+diagnostic with explicit scope reason. Other prior native250 failures/withdrawn4169.8
+are history, not replaced by source tests. No refs/masks/tolerances changed silently.
+
+NEXT EXECUTABLE CHECKS belong to parent after FRESH allocation/grant: realdaily155→849a
+natural --performance-only --profile --stop-after-next-playable (NO screenshots/barrier)
+for EOF→PLAYING5500 AND boundary/whole250; cold1d436→849a same natural endpoint plus
+--playable-diagnostic-only records no timingpass. SEPARATE normal-motion daily visual
+--profile --capture-song-seconds=1,1 --stop-after-next-start --expected-maps=155,849a
+with genuine designated-good --compare-dir and NEWowned output. Reference gap above
+must first be resolved by Coordinator, not by copying failed candidate/default620.
+Bead kpb9 remainsOPEN/in_progress/c19; no rollout/source-acceptance/installed claim.
+
 ### Source checks and immutable-output preflight09:11
 
 Job851:12/12 focused source tests, node--check, FOUR static gates and diff--check PASS.
