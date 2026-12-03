@@ -33,4 +33,8 @@ Failed approaches: original Node response.json observer; no product fix attempte
 Corrective action: read-only early browser Response.clone observer, original network/Response unchanged.
 Verification test: one unchanged full four-check genuine existing-dev3 login.
 Related files/components: .tmp/real-menu-signin.mjs; first safe result/log/screens.
-Remaining uncertainty: actual paid profile/dev flags and full four-check rerun result.
+Remaining uncertainty at the first attempt: actual paid profile/dev flags and full four-check rerun result.
+
+## Actual rerun outcome
+
+The unchanged four-check real-account journey passed4/4 at21:29 ET on the exact staged784/BPSfkvfe target. The real exchange provided ID/access/Bearer tokens; the exact returned menu rendered signed-in paid; actual backend profile was adult with handle/rights complete, API and game developer flags true, no setup open, and zero page/console errors. Safe result/profile and all four screenshots are preserved in `../attempt2-pass/`. Browser returned to Release. No product fix, response replacement, profile write or fixture-token injection was used. Exact CDP protocol cause remains unasserted; the successful minimal observer correction supports the timing diagnosis.
