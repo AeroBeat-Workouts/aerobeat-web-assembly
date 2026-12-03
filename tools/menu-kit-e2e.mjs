@@ -4,8 +4,10 @@
 // node tools/menu-kit-e2e.mjs --preflight
 // node tools/menu-kit-e2e.mjs --mode neutral --out /scratch/neutral-recheck
 // node tools/menu-kit-e2e.mjs --offline-visibility <saved-QA53-results-directory>
-// --mode (alias --theme): all | aqua (includes reference) | neutral | reference.
-// IWER is intentionally NOT wired: this runner never labels a flat resize as VR.
+// --mode (alias --theme): all | aqua (includes reference) | neutral | reference | aero.
+// all retains the historical Aqua/reference/neutral desktop scope.
+// --mode aero --xr: actual IWER Quest3 session,1280x800 mirror; --iwer <installed build> optional.
+// XR is a representative five-kind/corner capture + real controller select/disposal, NOT72appstates.
 // AEROBEAT_ROOT=/scratch/aerobeat node tools/menu-kit-e2e.mjs --out /scratch/evidence
 // Optional: --url https://.../review/theme-demo/aqua-360/ --source-root /scratch/aerobeat
 // Source root contains sibling assembly, contracts, Aqua, and menu-layouts repositories.
@@ -33,8 +35,9 @@ function visibleContent({ width, height, pixels, background, parts }) {
     // outside the actual content plane. At least hundreds of pixels per part.
     for (let v = 0.14; v <= 0.86; v += 0.012) for (let u = 0.14; u <= 0.86; u += 0.012) {
       if (p.round && Math.hypot(u - 0.5, v - 0.5) > 0.35) continue;
-      const x = Math.round((1-v)*((1-u)*tl[0]+u*tr[0])+v*((1-u)*bl[0]+u*br[0]));
-      const y = Math.round((1-v)*((1-u)*tl[1]+u*tr[1])+v*((1-u)*bl[1]+u*br[1]));
+      const weights=[(1-u)*(1-v)*(tl[2]??1),u*(1-v)*(tr[2]??1),(1-u)*v*(bl[2]??1),u*v*(br[2]??1)], denominator=weights.reduce((a,b)=>a+b,0);
+      const x = Math.round(p.quad.reduce((sum,q,j)=>sum+q[0]*weights[j],0)/denominator);
+      const y = Math.round(p.quad.reduce((sum,q,j)=>sum+q[1]*weights[j],0)/denominator);
       if (x < 0 || y < 0 || x >= width || y >= height) continue;
       const i = (y * width + x) * 4;
       samples++;
@@ -70,8 +73,9 @@ function labelOrientation({ width, height, pixels, labels }) {
       if (isInk(source.pixels,(sy*source.width+sx)*4)) {
         upright[at]=1; sourceInk++; left=Math.min(left,x); right=Math.max(right,x); top=Math.min(top,y); bottom=Math.max(bottom,y);
       }
-      const px=Math.round((1-v)*((1-u)*tl[0]+u*tr[0])+v*((1-u)*bl[0]+u*br[0]));
-      const py=Math.round((1-v)*((1-u)*tl[1]+u*tr[1])+v*((1-u)*bl[1]+u*br[1]));
+      const weights=[(1-u)*(1-v)*(tl[2]??1),u*(1-v)*(tr[2]??1),(1-u)*v*(bl[2]??1),u*v*(br[2]??1)], denominator=weights.reduce((a,b)=>a+b,0);
+      const px=Math.round(label.quad.reduce((sum,q,j)=>sum+q[0]*weights[j],0)/denominator);
+      const py=Math.round(label.quad.reduce((sum,q,j)=>sum+q[1]*weights[j],0)/denominator);
       if (px>=0 && py>=0 && px<width && py<height && isInk(pixels,(py*width+px)*4)) observed[at]=1;
     }
     // Restrict to glyph area plus its reflected location: no glass rim/world ink.
@@ -103,17 +107,31 @@ function labelOrientation({ width, height, pixels, labels }) {
   });
 }
 
+// One canonical primitive registry, unchanged from the accepted desktop captures.
+const DESCRIPTORS = [
+  { name:'panel', kind:'panel', x:400, y:300, w:300, h:140 },
+  { name:'pill', kind:'pill', x:1200, y:300, w:300, h:80, label:'Select', inset:32 },
+  { name:'bubble', kind:'bubble', x:400, y:600, w:180, label:'Aqua' },
+  { name:'ring', kind:'ring', x:1200, y:600, w:240, label:'Play' },
+  { name:'plate', kind:'plate', x:800, y:470, w:240, h:110 },
+  { name:'empty', kind:'bubble', x:800, y:720, w:100 },
+  { name:'back', kind:'pill', x:180, y:880, w:320, h:120, corner:true, label:'Back' },
+  { name:'play', kind:'pill', x:1420, y:880, w:320, h:120, corner:true, label:'Play', icon:'play' },
+];
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const option = (key, fallback) => { const i = argv.indexOf(key); if (i < 0) return fallback; if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw Error(`${key} requires a value`); return argv[i + 1]; };
 const selection = option('--mode', option('--theme', 'all'));
-if (!['all', 'aqua', 'neutral', 'reference'].includes(selection)) throw Error('--mode/--theme must be all, aqua, neutral or reference (IWER/Aero not wired)');
+const xrMode = argv.includes('--xr');
+if (xrMode && !['aqua','neutral','aero'].includes(selection)) throw Error('--xr requires --mode aqua, neutral or aero; no flat reference comparison is relabeled VR');
+const VIEW = xrMode ? { width:1280,height:800 } : { width:1600,height:1000 };
+if (!['all', 'aqua', 'neutral', 'reference', 'aero'].includes(selection)) throw Error('--mode/--theme must be all, aqua, neutral, reference or aero');
 // Offline only: reuse installed Pillow to decode saved PNGs, then run the SAME
 // pixel classifier as the browser path. No browser/server/dependency installation.
 if (argv.includes('--offline-visibility')) {
   const dir = resolve(option('--offline-visibility'));
   const old = JSON.parse(await readFile(join(dir, 'report.json'), 'utf8'));
-  const centers = { panel: [400,300], pill: [1200,300], bubble: [400,600], ring: [1200,600], plate: [800,470], empty: [800,720], back: [180,880], play: [1420,880] };
+  const centers = Object.fromEntries(DESCRIPTORS.map(d => [d.name,[d.x,d.y]]));
   const results = [];
   for (const mode of ['aqua', 'neutral']) {
     const state = old.states.find(s => s.state === mode + '-kit-primitives');
@@ -138,7 +156,9 @@ const aqua = join(root, 'aerobeat-theme-frutiger-aqua');
 const contracts = join(root, 'aerobeat-web-contracts');
 const reference = join(root, 'aerobeat-web-assembly-menu-layouts/design/menu-layouts/src/kit.js');
 const out = resolve(option('--out', process.env.MENU_KIT_OUTPUT ?? join(assembly, '.ui-fidelity/evidence/menu-kit-j1w4')));
-const url = new URL(option('--url', process.env.MENU_KIT_URL ?? 'https://www.aerobeat-workouts.com/review/theme-demo/aqua-360/'));
+const provider = selection === 'aero' ? 'aero' : 'aqua';
+const themeRoot = provider === 'aero' ? join(root,'aerobeat-theme-frutiger-aero') : aqua;
+const url = new URL(option('--url', process.env.MENU_KIT_URL ?? `https://www.aerobeat-workouts.com/review/theme-demo/${provider}-360/`));
 if (!url.pathname.endsWith('/')) throw Error('--url must name the existing aqua-360/ directory');
 const base = url.pathname;
 const PIN = 'fa016e5964c3b2751db6d864144b80d37be7b0ae';
@@ -148,7 +168,11 @@ const report = { schema: 'menu-kit-boundary/v1', generated_at: new Date().toISOS
   viewport: { width: 1600, height: 1000, deviceScaleFactor: 1 }, checks: [], states: [], residual_deltas: [],
   unrun: ['Integration screen journeys', 'Aero appearance', 'IWER1280x800', 'XR/hand controllers', 'performance', 'physical touch/webcam'] };
 const check = (pass, label, actual) => { report.checks.push({ label, pass: Boolean(pass), actual }); console.log(`${pass ? 'OK  ' : 'FAIL'} ${label}${actual === undefined ? '' : ': ' + JSON.stringify(actual)}`); };
-report.mode = selection;
+report.mode = selection; report.xr = xrMode;
+report.viewport = { ...VIEW, deviceScaleFactor:1 };
+if (selection==='aero') report.unrun=report.unrun.filter(s=>s!=='Aero appearance');
+if (xrMode) { report.unrun=report.unrun.filter(s=>!['IWER1280x800','XR/hand controllers'].includes(s)); report.unrun.push('Physical headset/hands; XR full native journey cross-product; Quest performance'); }
+if (selection==='aero') report.unrun.push('Aqua/reference/neutral (not selected)');
 if (selection === 'neutral') report.unrun.push('Aqua/reference (not selected in this run)');
 if (selection === 'reference' || selection === 'aqua') report.unrun.push('Neutral (not selected in this run)');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -162,7 +186,7 @@ async function modules(dir, prefix) {
 }
 await modules(join(assembly, 'src/menu'), base + 'lib/menu/');
 await modules(join(contracts, 'src'), base + 'lib/contracts/');
-await modules(join(aqua, 'src'), base + 'theme/src/');
+await modules(join(themeRoot, 'src'), base + 'theme/src/');
 // webcam.js imports three actual assembly siblings. Keep all other vendor/engine/assets on HTTPS.
 for (const name of ['production-cv-service.js', 'production-cv-profile.js', 'phone-cv-marker-window.js']) {
   const file = join(assembly, 'src', name); routes.set(base + 'lib/' + name, { file, body: await readFile(file, 'utf8') });
@@ -172,7 +196,7 @@ const refBlob = createHash('sha1').update(`blob ${refBytes.length}\0`).update(re
 if (refBlob !== PIN) throw Error(`Reference worktree is not approved810b438: blob ${refBlob}, expected ${PIN}`);
 const refPath = base + '__menu-kit-reference.js';
 routes.set(refPath, { file: reference, body: refBytes.toString().replaceAll('@aerobeat/theme-aqua/', new URL('theme/src/', url).href) });
-for (const path of ['lib/menu/index.js', 'lib/menu/kit/index.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', 'theme/src/parts.js']) {
+for (const path of ['lib/menu/index.js', 'lib/menu/kit/index.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', provider === 'aero' ? 'theme/src/kit-parts.js' : 'theme/src/parts.js']) {
   if (!routes.has(base + path)) throw Error(`Missing required candidate module ${path}`);
 }
 if (!routes.get(base + 'lib/menu/index.js').body.includes('createKit')) throw Error('Production menu index.js must export createKit before QA');
@@ -185,9 +209,20 @@ else {
   try { pw = (await import(pathToFileURL(req.resolve('playwright')).href)).default; }
   catch { pw = (await import('/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js')).default; }
 }
+let iwerCode, iwerFile;
+if (xrMode) {
+  const specified=option('--iwer',process.env.IWER);
+  for (const path of specified ? [specified] : [join(themeRoot,'node_modules/iwer/build/iwer.min.js'),join(aqua,'node_modules/iwer/build/iwer.min.js')]) {
+    try { iwerCode=await readFile(path,'utf8'); iwerFile=path; break; } catch(error) { if (specified) throw error; }
+  }
+  if (!iwerCode) throw Error('IWER unavailable: --iwer /actual/installed/iwer/build/iwer.min.js required; no emulator is installed automatically');
+  report.iwer={ file:iwerFile,sha256:sha(iwerCode), device:'metaQuest3', mirror:'actual XR eye viewport(s),1280x800 screenshot' };
+}
 if (argv.includes('--preflight')) {
   console.log(`PREFLIGHT OK: ${routes.size} candidate routes, approved reference blob ${refBlob}; Playwright loaded. NO browser launched.`);
   console.log(`Review import map: ./lib/menu/index.js, ./lib/contracts/menu-theme-contracts.js, ./theme/src/index.js; assets/engine remain at ${url.origin}`);
+  console.log(`Provider: ${provider}; existing review URL: ${url.href}; viewport ${VIEW.width}x${VIEW.height}.`);
+  if (xrMode) console.log(`IWER source loaded: ${iwerFile}. Actual session/eye projection/controller journey UNRUN in preflight.`);
   process.exit(0);
 }
 await mkdir(out, { recursive: true });
@@ -196,7 +231,8 @@ const browser = await pw.chromium.launch({ headless: !argv.includes('--headed'),
 let lastPage;
 
 async function boot(mode) {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  if (xrMode) await context.addInitScript({ content:iwerCode+`;(() => { const d=new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
   const p = await context.newPage(); lastPage = p;
   const errors = [], warnings = [], used = new Map(), routeErrors = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -218,10 +254,31 @@ async function boot(mode) {
   await p.goto(url.href, { waitUntil: 'load', timeout: 90000 });
   await p.waitForFunction(() => window.__compReady === true && window.__menu?.context?.pc, null, { timeout: 90000 });
   await p.waitForFunction(() => !window.__menu.moving, null, { timeout: 30000 });
+  if (xrMode) {
+    await p.waitForFunction(()=>window.__menu.xr.available,null,{timeout:15000});
+    await p.locator('button.aerobeat-vr-button').click();
+    await p.waitForFunction(()=>window.__menu.xr.active&&window.__menu.app.xr.views.list.some(v=>v.viewport.z>0),null,{timeout:20000});
+    await p.evaluate(()=>{ const p=-6*Math.PI/360; window.__xrDevice.quaternion.set(Math.sin(p),0,0,Math.cos(p)); });
+    await p.waitForTimeout(600);
+    check(await p.evaluate(()=>window.__menu.xr.active),'real IWER session entered (not a CSS resize)');
+  }
   await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
-  await p.evaluate(async ({ mode, refPath }) => {
+  await p.evaluate(async ({ mode, refPath, descriptors }) => {
     await document.fonts.ready;
     const menu = window.__menu, pc = menu.context.pc;
+    const xrView = () => menu.app.xr.views.list.filter(v=>v.viewport.z>0&&v.viewport.w>0).sort((a,b)=>b.viewport.z-a.viewport.z)[0];
+    const projectWorld = point => {
+      if (!menu.xr.active) return menu.context.camera.camera.worldToScreen(point);
+      // Use the actual rendered XR eye's world-offset view/projection and actual
+      // framebuffer viewport. Design-space hands rectangles are NOT mirror pixels.
+      const view=xrView(), matrix=view?.projViewOffMat?.data, vp=view?.viewport;
+      if (!matrix||!vp) throw Error('XR mirror projection unavailable: no actual rendered eye matrix/viewport; no flat-camera fallback');
+      const rect=menu.app.graphicsDevice.canvas.getBoundingClientRect(), canvas=menu.app.graphicsDevice.canvas;
+      const x=point.x,y=point.y,z=point.z,m=matrix, cw=m[3]*x+m[7]*y+m[11]*z+m[15];
+      if (!(cw>0)) throw Error('Kit content is behind actual XR eye');
+      const nx=(m[0]*x+m[4]*y+m[8]*z+m[12])/cw, ny=(m[1]*x+m[5]*y+m[9]*z+m[13])/cw;
+      return new pc.Vec3(rect.left+(vp.x+(nx+1)*vp.z/2)*rect.width/canvas.width,rect.top+(canvas.height-vp.y-(ny+1)*vp.w/2)*rect.height/canvas.height,cw);
+    };
     // Existing approved mockup uses these actual stock handles too. Never setHidden(true).
     const stock = () => {
       for (const o of menu.targets) { o.root.enabled = false; o.handle.disabled = true; }
@@ -250,25 +307,29 @@ async function boot(mode) {
     window.clearTimeout = id => { lifecycle.pending.delete(id); return clear(id); };
     const baseline = { targets: menu.hands.targets.length, updates: updateCount(), destroyListeners: lifecycle.destroyListeners };
     const kit = mod.createKit(menu, pc);
-    const descriptors = [
-      { name: 'panel', kind: 'panel', x: 400, y: 300, w: 300, h: 140 },
-      { name: 'pill', kind: 'pill', x: 1200, y: 300, w: 300, h: 80, label: 'Select', inset: 32 },
-      { name: 'bubble', kind: 'bubble', x: 400, y: 600, w: 180, label: 'Aqua' },
-      { name: 'ring', kind: 'ring', x: 1200, y: 600, w: 240, label: 'Play' },
-      { name: 'plate', kind: 'plate', x: 800, y: 470, w: 240, h: 110 },
-      { name: 'empty', kind: 'bubble', x: 800, y: 720, w: 100 },
-      { name: 'back', kind: 'pill', x: 180, y: 880, w: 320, h: 120, corner: true, label: 'Back' },
-      { name: 'play', kind: 'pill', x: 1420, y: 880, w: 320, h: 120, corner: true, label: 'Play', icon: 'play' },
-    ];
+
     const calls = [];
     const parts = descriptors.map(d => kit.add({ ...d, onSelect: d.name === 'empty' ? undefined : () => calls.push('old:' + d.name) }));
     // Native geometry/content observation, not expected values assigned to an observation store.
     const facts = () => ({
       tokens: kit.tokens ?? { palette: mod.C, typeface: mod.FONT, soft: mod.SOFT, hairline: 'rgba(11,69,102,0.55)', lockedOverlay: 'rgba(0,20,35,0.28)' },
       fonts: [...document.fonts].map(f => ({ family: f.family, status: f.status })),
-      fontCheck: document.fonts.check('20px "Aqua Sans"'),
+      fontCheck: document.fonts.check('20px ' + (kit.tokens?.typeface ?? mod.FONT)),
+      themeId: menu.theme.id, supplierTokens: menu.theme.parts?.tokens,
+      xr: menu.xr.active ? { active:true, space:menu.xr.space, eye:xrView().eye, viewport:[xrView().viewport.x,xrView().viewport.y,xrView().viewport.z,xrView().viewport.w],
+        projection:'actual rendered eye projViewOffMat; GL viewport mapped through actual canvas rect; quad third coordinate is clipW for perspective-correct normalized sampling',
+        matrix:[...xrView().projViewOffMat.data],
+        mirrorRect:(()=>{const v=xrView().viewport,c=menu.app.graphicsDevice.canvas,r=c.getBoundingClientRect();return{left:r.left+v.x*r.width/c.width,right:r.left+(v.x+v.z)*r.width/c.width,top:r.top+(c.height-v.y-v.w)*r.height/c.height,bottom:r.top+(c.height-v.y)*r.height/c.height};})(),
+        nativeBounds:parts.filter(it=>it.target).map(it=>{
+          const target=menu.hands.targets.find(t=>t.name===it.id), aabb=new pc.BoundingBox(); let first=true;
+          for (const r of target.entity.findComponents('render')) if (r.enabled&&r.entity.enabled) for (const mi of r.meshInstances) { if(first){aabb.copy(mi.aabb);first=false;}else aabb.add(mi.aabb); }
+          const lo=aabb.getMin(),hi=aabb.getMax(),points=Array.from({length:8},(_,i)=>projectWorld(new pc.Vec3(i&1?hi.x:lo.x,i&2?hi.y:lo.y,i&4?hi.z:lo.z)));
+          return { name:it.key, id:it.id, projectedNativeVisualAABB:{left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),bottom:Math.max(...points.map(p=>p.y))},
+            nativeDesignRect:menu.hands.targetsOnScreen()[it.id], inset:target.inset??0 };
+        }), limits:'Native hit rectangles/insets remain runtime design-space values, NOT mirror pixels. Projected native visual AABB uses real eye; no exact mirror-inset claim. One rendered eye checked; no physical headset claim.' } : null,
       parts: parts.map(it => ({ name: it.key, id: it.id, kind: it.kind, plateSize: it.plateSize, canvasSize: it.canvasSize,
         position: [it.root.getPosition().x, it.root.getPosition().y, it.root.getPosition().z],
+        projectedCenter: (() => { const s=projectWorld(it.root.getPosition()); return [s.x,s.y]; })(),
         contentRegion: (() => {
           // Find the actual texture-bearing entity; neutral deliberately has a
           // different entity name. Never infer its screen region from a descriptor.
@@ -276,7 +337,7 @@ async function boot(mode) {
           if (!render) return null;
           const matrix = render.entity.getWorldTransform(), camera = menu.context.camera.camera;
           const quad = [[-0.5,0.5],[0.5,0.5],[-0.5,-0.5],[0.5,-0.5]].map(([x,y]) => {
-            const s = camera.worldToScreen(matrix.transformPoint(new pc.Vec3(x,y,0))); return [s.x,s.y];
+            const s = projectWorld(matrix.transformPoint(new pc.Vec3(x,y,0))); return [s.x,s.y,menu.xr.active?s.z:1];
           });
           const palette = kit.tokens?.palette ?? mod.C;
           return { name: it.key, quad, decorative: it.kind === 'bubble' && !it.label && !it.icon && !it.draw,
@@ -295,7 +356,7 @@ async function boot(mode) {
       updates: updateCount(), destroyListeners: lifecycle.destroyListeners, pendingTimers: lifecycle.pending.size,
     });
     window.__kitQA = { menu, pc, mod, kit, parts, calls, lifecycle, baseline, updateCount, facts };
-  }, { mode, refPath });
+  }, { mode, refPath, descriptors:DESCRIPTORS });
   await p.mouse.move(20, 20);
   await p.waitForFunction(() => window.__kitQA.parts.every(it => it.show === 1 && it.root.enabled), null, { timeout: 20000 });
   await p.waitForTimeout(350);
@@ -355,7 +416,7 @@ async function capture(run) {
   }
   check(orientation.length === 5 && orientation.every(row => row.pass), `${mode}: five labels upright versus actual caller canvas`, orientation);
   check(regions.every(Boolean) && visibility.length === 7 && visibility.every(row => row.pass), `${mode}: seven content-bearing parts visibly rendered in PNG`, visibility.length ? visibility : { missingProjectedRegions: facts.parts.filter(p => !p.contentRegion).map(p => p.name) });
-  const entry = { state: `${mode}-kit-primitives`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, background_screenshot: backgroundPath,
+  const entry = { state: `${mode}-kit-primitives${xrMode?'-IWER1280x800':''}`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, background_screenshot: backgroundPath,
     facts, blank_guard: guard, visible_content: visibility, visible_content_pass: visibility.length === 7 && visibility.every(row => row.pass),
     label_orientation: orientation, label_orientation_pass: orientation.length === 5 && orientation.every(row => row.pass), source_canvas_artifacts: sourceArtifacts,
     errors: run.errors, warnings: run.warnings, renderer_warnings: run.warnings.filter(w => w.renderer), route_errors: run.routeErrors, routes_used: [...run.used.keys()] };
@@ -427,6 +488,38 @@ async function behavior(run) {
 
 // Same project-owned max-channel40 comparator as design/theme-demo/review-e2e.mjs.
 // PNG decoding/diff/composite use native canvas because pngjs/pixelmatch are not installed here.
+async function xrBehavior(run) {
+  const p=run.p, tag=`${run.mode} IWER`;
+  const trigger=value=>p.evaluate(value=>window.__xrDevice.controllers.right.updateButtonValue('trigger',value),value);
+  const aim=index=>p.evaluate(index=>{
+    const q=window.__kitQA, dev=window.__xrDevice,c=dev.controllers.right,R=q.menu.context.camera.parent.getPosition(),head=dev.position;
+    c.position.set(head.x+0.18,head.y-0.35,head.z-0.25);
+    const t=q.parts[index].root.getPosition(),x=t.x-R.x-c.position.x,y=t.y-R.y-c.position.y,z=t.z-R.z-c.position.z,L=Math.hypot(x,y,z);
+    let quat=[y/L,-x/L,0,1-z/L],n=Math.hypot(...quat); quat=quat.map(v=>v/n); c.quaternion.set(...quat);
+  },index);
+  await p.evaluate(()=>{const q=window.__kitQA;q.parts[1].set({onSelect:()=>q.calls.push('xr-current')});});
+  await aim(1);
+  await p.waitForFunction(()=>{const q=window.__kitQA;return q.menu.hands.targets.find(t=>t.name===q.parts[1].id)?.hovered;},null,{timeout:15000});
+  check(await p.evaluate(()=>window.__kitQA.calls.length===0),`${tag}: genuine controller ray hovers without selecting`);
+  await trigger(1);
+  await p.waitForFunction(()=>window.__kitQA.calls.includes('xr-current'),null,{timeout:15000});
+  await p.waitForTimeout(400);
+  check(await p.evaluate(()=>window.__kitQA.calls.filter(x=>x==='xr-current').length===1),`${tag}: genuine trigger-hold selects current callback exactly once`);
+  await trigger(0); await p.waitForTimeout(150);
+  const cleanup=await p.evaluate(()=>{const q=window.__kitQA;q.kit.dispose();return{targets:q.menu.hands.targets.length===q.baseline.targets,updates:q.updateCount()===q.baseline.updates,destroy:q.lifecycle.destroyListeners===q.baseline.destroyListeners,timers:q.lifecycle.pending.size};});
+  check(cleanup.targets&&cleanup.updates&&cleanup.destroy&&cleanup.timers===0,`${tag}: disposal restores actual native baseline`,cleanup);
+  await p.evaluate(()=>{const q=window.__kitQA;q.kit=q.mod.createKit(q.menu,q.pc);q.parts=[q.kit.add({name:'repeat-xr',kind:'pill',x:800,y:500,w:300,h:80,label:'Again',onSelect:()=>q.calls.push('xr-repeat')})];});
+  await p.waitForFunction(()=>window.__kitQA.parts[0].show===1,null,{timeout:10000});
+  await aim(0); await trigger(1);
+  await p.waitForFunction(()=>window.__kitQA.calls.includes('xr-repeat'),null,{timeout:15000});
+  await trigger(0);
+  check(await p.evaluate(()=>window.__kitQA.calls.filter(x=>x==='xr-repeat').length===1),`${tag}: repeat kit receives genuine XR selection`);
+  await p.evaluate(()=>{const q=window.__kitQA;q.kit.dispose();q.menu.xr.end();});
+  await p.waitForFunction(()=>!window.__kitQA.menu.xr.active,null,{timeout:10000});
+  check(await p.evaluate(()=>{const q=window.__kitQA;return q.menu.hands.targets.length===q.baseline.targets&&q.updateCount()===q.baseline.updates&&q.lifecycle.pending.size===0;}),`${tag}: repeat disposal and actual session exit restore baseline`);
+  await p.evaluate(()=>window.__kitQA.menu.destroy());
+  check(await p.evaluate(()=>window.__kitQA.menu.hands.targets.length===0),`${tag}: actual menu destruction clears native targets`);
+}
 async function compare(p, ref, real) {
   const images = await Promise.all([ref, real].map(x => readFile(x)));
   const r = await p.evaluate(async ([a, b]) => {
@@ -469,16 +562,36 @@ function parity(ref, real) {
 }
 try {
   let ref;
-  if (selection !== 'neutral') {
+  if (xrMode) {
+    const firstCheck=report.checks.length, run=await boot(selection), state=await capture(run);
+    state.residual_deltas=[{class:'intentional-view-delta',description:'Actual IWER Quest3 eye projection at1280x800; not desktop/Aqua pixel parity. Seven content regions and five source-canvas ink orientations use actual XR eye plus homogeneous quad coordinates.'}];
+    const native=state.facts.xr;
+    check(native?.active===true && native.nativeBounds.length===7,'IWER: actual eye projection and seven native registered bounds',native);
+    check(native?.nativeBounds.every(r=>r.nativeDesignRect&&Object.values(r.projectedNativeVisualAABB).every(Number.isFinite)),'IWER: finite actual-eye native visual bounds; native design hit rectangles reported separately');
+    const regions=state.facts.parts.map(p=>p.contentRegion).filter(p=>p&&!p.decorative);
+    const rect=native?.mirrorRect;
+    check(regions.length===7&&rect&&regions.every(r=>r.quad.every(p=>p[0]>=Math.max(0,rect.left)&&p[1]>=Math.max(0,rect.top)&&p[0]<Math.min(VIEW.width,rect.right)&&p[1]<Math.min(VIEW.height,rect.bottom))),'IWER: all seven content quads inside actual rendered eye viewport in1280x800 mirror',regions);
+    if (selection==='aero') {
+      const expected=state.facts.supplierTokens;
+      state.tokens=Object.entries(expected.palette).map(([property,value])=>({part:'Aero own palette',property,expected:value,actual:state.facts.tokens.palette[property],pass:value===state.facts.tokens.palette[property]}));
+      for (const key of ['typeface','soft','hairline','lockedOverlay']) state.tokens.push({part:'Aero own tokens',property:key,expected:expected[key],actual:state.facts.tokens[key],pass:expected[key]===state.facts.tokens[key]});
+      check(state.facts.themeId==='frutiger-aero'&&run.used.has(base+'theme/src/kit-parts.js')&&state.tokens.every(r=>r.pass),'IWER Aero: own actual descriptor/supplier and own tokens');
+    }
+    try { await xrBehavior(run); } catch(error) { check(false,'IWER: genuine native selection/disposal journey completed',error.message); state.behavior_error=error.stack; }
+    check(!run.errors.length&&!run.routeErrors.length,'IWER: no page/module errors',run.errors);
+    state.verdict=report.checks.slice(firstCheck).every(r=>r.pass)?'PASS':'FAIL';
+    await run.context.close();
+  }
+  if (!xrMode && !['neutral','aero'].includes(selection)) {
   const refRun = await boot('reference'); ref = await capture(refRun);
   check(refRun.errors.length === 0 && refRun.routeErrors.length === 0, 'reference: no console/module errors', refRun.errors);
   check(refRun.used.has(refPath), 'reference: approved renderer route actually used');
   ref.verdict = refRun.errors.length ? 'INVALID' : ref.visible_content_pass && ref.label_orientation_pass ? 'PASS' : 'FAIL';
   await refRun.context.close();
   }
-  if (['all', 'aqua'].includes(selection)) {
+  if (!xrMode && ['all', 'aqua'].includes(selection)) {
   const realRun = await boot('aqua'), real = await capture(realRun);
-  for (const name of ['lib/menu/runtime.js', 'lib/menu/kit/index.js', 'lib/menu/kit/neutral.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', 'theme/src/parts.js']) check(realRun.used.has(base + name), `aqua: candidate route used ${name}`);
+  for (const name of ['lib/menu/runtime.js', 'lib/menu/kit/index.js', 'lib/menu/kit/neutral.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', provider === 'aero' ? 'theme/src/kit-parts.js' : 'theme/src/parts.js']) check(realRun.used.has(base + name), `aqua: candidate route used ${name}`);
   real.tokens = parity(ref, real);
   real.pixel_diff = await compare(realRun.p, ref.screenshot, real.screenshot);
   real.artifacts = { reference: ref.screenshot, real: real.screenshot, diff: join(out, 'aqua-diff.png'), side_by_side: join(out, 'aqua-side-by-side.png') };
@@ -493,7 +606,37 @@ try {
   real.verdict = realRun.errors.length ? 'INVALID' : real.visible_content_pass && real.label_orientation_pass && real.tokens.every(t => t.pass) ? 'PASS' : 'FAIL';
   await realRun.context.close();
   }
-  if (['all', 'neutral'].includes(selection)) {
+  if (!xrMode && selection === 'aero') {
+    const firstCheck=report.checks.length, run=await boot('aero'), state=await capture(run), rows=[];
+    const add=(part,property,expected,actual,tolerance=0) => rows.push({ part,property,expected,actual,tolerance,pass: typeof expected==='number' ? Math.abs(expected-actual)<=tolerance : JSON.stringify(expected)===JSON.stringify(actual) });
+    for (const [key,value] of Object.entries(state.facts.supplierTokens.palette)) add('Aero own palette',key,value,state.facts.tokens.palette[key]);
+    for (const key of ['typeface','soft','hairline','lockedOverlay']) add('Aero own tokens',key,state.facts.supplierTokens[key],state.facts.tokens[key]);
+    // Approved round5 plate/layout contract; Aero's frost/soap shell is NOT an
+    // Aqua sphere-mesh/pixel reference. Keep identical canonical descriptors.
+    for (const d of DESCRIPTORS) {
+      const actual=state.facts.parts.find(p=>p.name===d.name), pw=d.kind==='bubble'?d.w*0.86:d.kind==='ring'?d.w*0.7:d.w;
+      const ph=['bubble','ring'].includes(d.kind)?pw:d.h??d.w;
+      add(d.name,'plateWidth',pw,actual.plateSize[0],1); add(d.name,'plateHeight',ph,actual.plateSize[1],1);
+      add(d.name,'kind',d.kind,actual.kind);
+      add(d.name,'designCenterX',d.x,actual.projectedCenter[0],1); add(d.name,'designCenterY',d.y,actual.projectedCenter[1],1);
+    }
+    state.tokens=rows; state.structural_reference={ commit:report.reference.commit, blob:PIN, scope:'canonical design centers, five kinds, round content ratios and h120 corners; ±1px' };
+    state.residual_deltas=[{ class:'intentional-theme-delta', description:'Aero supplier uses its own Selawik/typeface, own palette, frost/soap materials and shader-built shells. No Aqua color, sphere-mesh or appearance pixel golden is applied.' }];
+    if (!state.facts.fontCheck) state.residual_deltas.push({class:'capture-issue',description:'Aero Selawik font unavailable; actual source-canvas fallback is compared for orientation only. See font facts; no Selawik glyph appearance PASS inferred.'});
+    const geometry=rows.filter(r=>typeof r.expected==='number');
+    state.structural_metric={ compared:rows.length, mismatches:rows.filter(r=>!r.pass).length, max_geometry_delta_px:Math.max(0,...geometry.map(r=>Math.abs(r.actual-r.expected))), pixel_appearance_comparison:false };
+    const diffPath=join(out,'aero-structural-diff.json');
+    await writeFile(diffPath,JSON.stringify({ reference:state.structural_reference, actual:state.screenshot, metric:state.structural_metric, deltas:rows.map(r=>({...r,delta:typeof r.expected==='number'?r.actual-r.expected:null})), intentional_deltas:state.residual_deltas },null,2)+'\n');
+    state.artifacts={ reference:state.structural_reference, real:state.screenshot, diff:diffPath, metric:state.structural_metric };
+    check(state.facts.themeId==='frutiger-aero','aero: actual own theme descriptor',state.facts.themeId);
+    for (const path of ['lib/menu/runtime.js','lib/menu/kit/index.js','theme/src/index.js','theme/src/kit-parts.js']) check(run.used.has(base+path),`aero: own candidate route used ${path}`);
+    check(rows.every(r=>r.pass),'aero: own-token and round5 structural contract',rows.filter(r=>!r.pass));
+    try { await behavior(run); } catch(error) { check(false,'aero: native journey completed',error.message); state.behavior_error=error.stack; }
+    check(!run.errors.length&&!run.routeErrors.length,'aero: no console/module errors',run.errors);
+    state.verdict=run.errors.length?'INVALID':report.checks.slice(firstCheck).every(r=>r.pass)?'PASS':'FAIL';
+    await run.context.close();
+  }
+  if (!xrMode && ['all', 'neutral'].includes(selection)) {
   const neutralRun = await boot('neutral'), neutral = await capture(neutralRun);
   try { await behavior(neutralRun); }
   catch (error) { check(false, 'neutral: native behavior journey completed', error.message); neutral.behavior_error = error.stack; }
