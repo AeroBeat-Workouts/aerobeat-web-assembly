@@ -40,7 +40,7 @@ The first runnable release should focus on achievements plus the two existing ho
 
 Owner: this Lead with API6364dc40. Pending.
 
-Use stable achievement IDs, reward IDs, requirement text and optional explicit event windows. Store earned-at and the acquisition reason on the existing account. Reuse authenticated workout completion and the current free/paid/admin entitlement contract (Pro is the product label). Keep workout retries idempotent through the existing completion identity. Do not trust a client-supplied earned list, clock or paid flag. No new anti-cheat, receipt/provenance service or parallel progress database.
+Use stable achievement IDs, reward IDs, requirement text and optional explicit event windows. Store earned-at and the acquisition reason on the existing account. Reuse authenticated workout completion and the current free/paid/admin entitlement contract (Pro is the product label). Make each grant idempotent by account plus achievement ID. The inspected activity normalizer currently creates a fresh server timestamp/random event ID per submission, so do not assume retry-stable completion identity or add count-based milestones on that assumption. Completion is validated client-reported activity, not a server-observed physical workout; preserve that existing trust boundary rather than invent anti-cheat. Do not trust a client-supplied earned list, clock or paid flag. No new anti-cheat, receipt/provenance service or parallel progress database.
 
 Next acceptance check: focused service tests cover Free and Pro earning, guest behavior, repeated completion, event boundaries, persistent readback and entitlement transitions. API owner implements in its owning repo under a linked Bead.
 
