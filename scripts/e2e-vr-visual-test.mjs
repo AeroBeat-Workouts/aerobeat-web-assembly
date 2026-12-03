@@ -157,7 +157,7 @@ async function startServer(csp, mediapipe = null) {
   });
   await new Promise((resolve) => server.listen(Number(flag('local-port') ?? 0), '127.0.0.1', () => resolve(undefined)));
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
-  return { server, url: `http://127.0.0.1:${address.port}/review/vr-visual-test/index.html` };
+  return { server, url: `http://localhost:${address.port}/review/vr-visual-test/index.html` };
 }
 
 // ---------- --dev: Vite dev server on the working tree (no CSP) ----------

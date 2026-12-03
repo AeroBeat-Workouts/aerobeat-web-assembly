@@ -2,7 +2,15 @@
 
 Started 2026-11-30 as a research audit. Approved implementation and validation are now in progress. The current resume section supersedes the historical notes. Repo root: `/home/derrick/.dsh/projects/aerobeat`. Integration owner: `aerobeat-web-assembly`.
 
-## RESUME — 2026-12-03 16:44 ET — kpb9 accepted on Quest; comparison built
+## RESUME — 2026-12-03 17:23 ET — comparison committed; real three-choice QA running
+
+Candidate `afe7e96ed37aca1692cbd3b7ccc3d6549f8c0bfe` is pushed and remote-verified on `vr-dec3-recovery`: final52MB compiled folder plus source and runner,1383-module normal build/all10 provenance checks passed. Normal guest304ea default package is now200/6,434,238JSONbytes after ForYou filled genuinely missing provider metadata through the ordinary ActivityStore path, no pick/auth/gen/quota/catalog change. C19 independently matched its actual Expert source and audioManifest to owner cache after decoding normal gzip transport. No special stars recipe or bypass.
+
+The authoritative resource sequence is QA FIRST, then Center v48. Earlier crossed wait/cancellation messages are superseded by Center and43415. Fresh spark-c17:15–18:00 claim `a737efd4e3ca46369bf63bb4489ad5d9`,8GiB/gpu=false/cores4–7. Bash334 owns SSH loopback forwards36924/5184 and retained-runtime software Playwright server, remoteNodePID2883576/Chrome2883588. Bash335 runs ONLY the3comparison journeys on actual compiled source via Pico's existing driver, one game/world/context. First Original choice passed normal import/Expert/VR/settings, all3 actual approach/render-judge tiers, and a real scored controller punch. Full run/current/proposed/screenshots remain pending. Log `.tmp/boxing-comparison-input/actual-three-journeys-1.log`; images `.tmp/vr-e2e/local-fixed/`. Reminder65at17:54: stop/collect/verify exactPIDs+ports absent/release exactclaim/reportCenter BEFORE18:00. No v48 work, hardwareGPU or profiling. Old unusedAclaim was released16:50; reminder64deleted.
+
+Current native candidate has0/7current verified and2/7ever-proven historical; do not retag prior evidence. After genuine checks only6364 may publish the exact `design/boxing-comparison/` folder;467owns indexcard; no root deploy. Two knee videos are copied read-only in ignored scratch, neverGit and not inspected yet; knee plan follows Infinite. Active plan/Beadhjsk carry the details.
+
+### Historical16:44 checkpoint — kpb9 accepted on Quest; comparison built
 
 Derrick16:32, relayed by43415, explicitly closed kpb9: he noticed no stutter on his Quest and will reopen if it recurs. Bead closed16:42 with the actual assigned session actor; no force override. The native tracker retains the emulator337.1/250.1ms failure as non-required history under that explicit scope decision. Actual transition5320.1–5397.8ms and inclusive126.6ms passed; no timing/visual threshold changed, no native cause guessed, and no new combined-build runtime pass claimed. Integration consumed minimalccfc24 as c0b66884, with229 source checks and actual0.1.3 build passed; their combined runtime proof remains separate. Dolt push was interrupted once by a tool timeout, then resumed in bash258.
 
