@@ -35,12 +35,13 @@ function safeUrl(value, origin, upload = false) {
  * Each method takes a final {signal} option; POST bodies are supplied by the caller.
  * apiBase is the API root, not the workout-recordings prefix. origin defaults to
  * the page origin; an explicit origin enables same-origin local tests in Node.
+ * timeoutMs (default 30000) bounds the entire request, including token and JSON.
  * signOut() permanently closes this instance and aborts all active requests.
  * uploadChunk(uploadUrl, bytes, {contentType, signal}) sends ONE declared chunk,
  * not a manifest or base64. The caller supplies the declaration's URL and MIME.
  */
-export function createWorkoutRecordingApi({ apiBase = "", getAccessToken, fetchImpl = globalThis.fetch?.bind(globalThis), origin = globalThis.location?.origin } = {}) {
-  if (typeof getAccessToken !== "function" || typeof fetchImpl !== "function") throw failure("invalid_configuration");
+export function createWorkoutRecordingApi({ apiBase = "", getAccessToken, fetchImpl = globalThis.fetch?.bind(globalThis), origin = globalThis.location?.origin, timeoutMs = 30000 } = {}) {
+  if (typeof getAccessToken !== "function" || typeof fetchImpl !== "function" || !Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) throw failure("invalid_configuration");
   let base = "";
   if (apiBase) {
     const url = safeUrl(apiBase, origin);
@@ -60,19 +61,16 @@ export function createWorkoutRecordingApi({ apiBase = "", getAccessToken, fetchI
     const cancel = () => controller.abort();
     signal?.addEventListener("abort", cancel, { once: true });
     active.add(controller);
-    try {
+    let timedOut = false;
+    let onAbort;
+    const interruption = new Promise((_resolve, reject) => {
+      onAbort = () => reject(aborted());
+      controller.signal.addEventListener("abort", onAbort, { once: true });
+    });
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    const work = async () => {
       let token;
-      try {
-        token = await new Promise((resolve, reject) => {
-          const onAbort = () => reject(aborted());
-          controller.signal.addEventListener("abort", onAbort, { once: true });
-          Promise.resolve().then(getAccessToken).then(resolve, () => reject(failure("signed_out", 401)))
-            .finally(() => controller.signal.removeEventListener("abort", onAbort));
-        });
-      } catch (error) {
-        if (controller.signal.aborted) throw aborted();
-        throw error;
-      }
+      try { token = await getAccessToken(); } catch { throw failure("signed_out", 401); }
       if (signedOut) throw failure("signed_out", 401);
       if (controller.signal.aborted) throw aborted();
       if (typeof token !== "string" || !token.trim()) throw failure("signed_out", 401);
@@ -101,12 +99,20 @@ export function createWorkoutRecordingApi({ apiBase = "", getAccessToken, fetchI
       if (signedOut) throw failure("signed_out", 401);
       if (controller.signal.aborted) throw aborted();
       return data;
+    };
+    try {
+      // Race the whole operation: injected transports may ignore native abort.
+      return await Promise.race([interruption, work()]);
     } catch (error) {
       if (signedOut) throw failure("signed_out", 401);
+      if (signal?.aborted) throw aborted();
+      if (timedOut) throw failure("timeout");
       if (controller.signal.aborted) throw aborted();
       if (error instanceof WorkoutRecordingApiError) throw error;
       throw failure("network_error");
     } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener("abort", onAbort);
       signal?.removeEventListener("abort", cancel);
       active.delete(controller);
     }

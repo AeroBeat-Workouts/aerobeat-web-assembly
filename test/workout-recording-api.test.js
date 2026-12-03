@@ -193,6 +193,96 @@ test("sign-out suppresses a late response body", async () => {
   await assert.rejects(pending, { code: "signed_out" });
 });
 
+test("deadline bounds a stalled token provider and never starts a late fetch", async () => {
+  let resolveToken;
+  const { api, calls } = harness({ timeoutMs: 10, getAccessToken: () => new Promise((resolve) => { resolveToken = resolve; }) });
+  await assert.rejects(api.start("s", {}), { code: "timeout", status: 0, message: "Workout recording request failed (timeout)." });
+  resolveToken("late");
+  await Promise.resolve();
+  assert.equal(calls.length, 0);
+});
+
+test("deadline bounds abort-ignoring control and upload fetches", async () => {
+  for (const upload of [false, true]) {
+    let nativeSignal;
+    let calls = 0;
+    const { api } = harness({ timeoutMs: 10, fetchImpl: async (_url, { signal }) => {
+      calls++; nativeSignal = signal; return new Promise(() => {});
+    } });
+    await assert.rejects(upload ? api.uploadChunk("https://objects.test/chunk", new Uint8Array(1)) : api.end("s", {}), { code: "timeout", status: 0 });
+    assert.equal(nativeSignal.aborted, true);
+    assert.equal(calls, 1);
+  }
+});
+
+test("deadline bounds successful and error response JSON parsing", async () => {
+  for (const status of [200, 403]) {
+    let nativeSignal;
+    const { api } = harness({ timeoutMs: 10, fetchImpl: async (_url, { signal }) => {
+      nativeSignal = signal;
+      return { ok: status === 200, status, json: () => new Promise(() => {}) };
+    } });
+    await assert.rejects(api.feedback("r"), { code: "timeout", status: 0 });
+    assert.equal(nativeSignal.aborted, true);
+  }
+});
+
+test("caller abort and signout retain precedence with an abort-ignoring fetch", async () => {
+  for (const signOut of [false, true]) {
+    let ready;
+    const started = new Promise((resolve) => { ready = resolve; });
+    const { api } = harness({ timeoutMs: 100, fetchImpl: async () => { ready(); return new Promise(() => {}); } });
+    const controller = new AbortController();
+    const pending = api.list({ signal: controller.signal });
+    await started;
+    controller.abort();
+    if (signOut) api.signOut();
+    await assert.rejects(pending, { code: signOut ? "signed_out" : "aborted" });
+  }
+});
+
+test("caller abort and signout take precedence when deadline fires in the same turn", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const signOut of [false, true]) {
+    const { api } = harness({ timeoutMs: 10, getAccessToken: () => new Promise(() => {}) });
+    const controller = new AbortController();
+    const pending = api.list({ signal: controller.signal });
+    const checked = assert.rejects(pending, { code: signOut ? "signed_out" : "aborted" });
+    t.mock.timers.tick(10);
+    controller.abort();
+    if (signOut) api.signOut();
+    await checked;
+  }
+});
+
+test("deadline defaults to 30 seconds and timer is cleared on success", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clear = t.mock.method(globalThis, "clearTimeout");
+  let nativeSignal;
+  const success = harness({ fetchImpl: async (_url, { signal }) => { nativeSignal = signal; return json({}); } });
+  await success.api.list();
+  assert.equal(clear.mock.callCount(), 1);
+  t.mock.timers.tick(30000);
+  assert.equal(nativeSignal.aborted, false);
+
+  const stalled = harness({ getAccessToken: () => new Promise(() => {}) });
+  let settled = false;
+  const pending = stalled.api.list();
+  const checked = assert.rejects(pending, { code: "timeout" }).then(() => { settled = true; });
+  t.mock.timers.tick(29999);
+  await Promise.resolve();
+  assert.equal(settled, false);
+  t.mock.timers.tick(1);
+  await checked;
+  assert.equal(clear.mock.callCount(), 2);
+});
+
+test("timeout configuration must be positive, finite and within native timer range", () => {
+  for (const timeoutMs of [0, -1, NaN, Infinity, "10", 2147483648]) {
+    assert.throws(() => harness({ timeoutMs }), { code: "invalid_configuration" });
+  }
+});
+
 test("nonserializable request fails without leaking payload", async () => {
   const { api, calls } = harness();
   const body = {}; body.self = body;
