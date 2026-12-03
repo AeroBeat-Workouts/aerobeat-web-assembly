@@ -247,6 +247,25 @@ for (const reason of ["stopped", "restart", "disconnected", "completed"]) test(`
   assert.equal(saves, 0);
 });
 
+test("later entitlement/settings changes cannot relabel a captured fixed song or enable its controller", async () => {
+  let saves = 0;
+  const store = { load: emptyAthleteRatingState, save: () => { saves++; } };
+  const s = song(() => true), entitlement = { paid: true };
+  let nextDifficulty = effectiveAthleteDifficulty(4, entitlement);
+  const plan = live(planAdaptiveSong({ store, nowMs: 0, mode: "flow", input: "xr", collection: s.collection, difficulty: nextDifficulty }));
+  const runner = run(s, plan);
+  entitlement.paid = false;
+  nextDifficulty = effectiveAthleteDifficulty(4, entitlement);
+  assert.deepEqual(nextDifficulty, { mode: "automatic" });
+  await s.playTo(runner, 70000);
+  const result = counted(recordAdaptiveSong(store, plan, runner.finish("stopped"), 70000, "stopped"));
+  assert.deepEqual(result.difficulty, { mode: "fixed", level: "Expert" });
+  assert.deepEqual(runner.snapshot().difficulty, result.difficulty);
+  assert.equal(plan.controller, null); assert.equal(saves, 0); assert.deepEqual(s.swaps, []);
+  const nextPlan = live(planAdaptiveSong({ store, nowMs: 80000, mode: "flow", input: "xr", collection: s.collection, difficulty: nextDifficulty }));
+  assert.equal(nextPlan.start.difficultyId, "Easy"); assert.ok(nextPlan.controller);
+});
+
 test("fixed accuracy keeps normal judgement weights and Boxing hazard contacts without rating sections", () => {
   const s = song(() => true), store = { load: emptyAthleteRatingState, save: () => assert.fail("no fixed save") };
   const plan = live(planAdaptiveSong({ store, nowMs: 0, mode: "boxing", input: "camera", collection: s.collection, difficulty: { mode: "fixed", level: "Hard" } }));
