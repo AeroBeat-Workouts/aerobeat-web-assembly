@@ -293,11 +293,11 @@ test("VR Boxing T-pose with a headset: targets at the athlete's shoulders even w
 // above the local-floor: drawn through the real renderer scene model under the real VR rig, judged by
 // bisecting where level jabs stop hitting in the real coordinator (the target's vertical hit band is
 // symmetric about its centre).
-/** One level jab at `heightM` (metres) through the lane of cell 5 in camera-free XR Play; true when it hits. */
-function levelJabHits(cal, tuningY, heightM) {
+/** One level jab at `heightM` (metres) through the lane of `cell` (column 1) in camera-free XR Play; true when it hits. */
+function levelJabHits(cal, tuningY, heightM, cell = 5) {
   const g = createAeroGameplaySessionCoordinator({ sessionId: "jab", instanceId: INSTANCE, countdownStepMs: 1, reprojectEquipmentPose: xrIdentityEquipmentProjector });
   const selectedVariant = { ...variant("boxing"), rulesetId: "boxing_collider_vr_v1" };
-  g.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["s"], eventId: "jab", centerTimestampMs: 1000, type: "straight_left", spatialTarget: { targetCell: 5, acceptedSubcells: [], sourceCell: -1 } }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: defaultBoxingColliderSettings });
+  g.configureContent({ packageId: "xr-fixture", selectedVariant, resolvedEvents: [{ schema: "aerobeat/resolved_content_event", version: 3, variantId: selectedVariant.variantId, chartId: selectedVariant.chartId, sourceEventIds: ["s"], eventId: "jab", centerTimestampMs: 1000, type: "straight_left", spatialTarget: { targetCell: cell, acceptedSubcells: [], sourceCell: -1 } }], profileIdentity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: HASH, class: "between_run_ruleset", regenerationRequired: false }, boxingColliderSettings: defaultBoxingColliderSettings });
   g.setLeaseSnapshot(AUDIO_ONLY_LEASE);
   g.requestStart(WALL_OFFSET_MS, { schema: "aerobeat/gameplay_session_start", version: 1, purpose: "play", input: "xr" });
   g.setBoxingHeightTuning({ shoulderWorldY: tuningY, offsets: { straight: 0, hook: 0, uppercut: 0, guard: 0, knee: 0 } });
@@ -315,9 +315,9 @@ function levelJabHits(cal, tuningY, heightM) {
   return hit;
 }
 /** Judged target centre (m): midpoint of the bisected top and bottom edges of the level-jab hit band. */
-function judgedTargetHeightM(cal, tuningY, guessM) {
-  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
-  assert.ok(levelJabHits(cal, tuningY, guessM), "a level jab at the target height hits");
+function judgedTargetHeightM(cal, tuningY, guessM, cell = 5) {
+  const edge = (outward) => { let inside = guessM, outside = guessM + outward * 0.8; for (let i = 0; i < 9; i += 1) { const mid = (inside + outside) / 2; if (levelJabHits(cal, tuningY, mid, cell)) inside = mid; else outside = mid; } return (inside + outside) / 2; };
+  assert.ok(levelJabHits(cal, tuningY, guessM, cell), `a level jab at the target height hits (cell ${cell})`);
   const top = edge(1), bottom = edge(-1);
   assert.ok(top - bottom > 0.2 && top - bottom < 1.2, `hit band ${bottom.toFixed(3)}..${top.toFixed(3)} m`);
   return { centreM: (top + bottom) / 2, top, bottom };
@@ -344,10 +344,12 @@ test("VR Boxing target height: upper chest; drawn = judged in metres for every p
     assert.equal(icons.length, targets.length);
     for (const icon of icons) assert.ok(Math.abs(floorM(rig, icon.position.y) - afterM) < 0.002, `eye ${eye} ${icon.targetId}: drawn at ${floorM(rig, icon.position.y)} m`);
     // Judged: the real coordinator's hit band, for the two extreme eye heights (bisection is slow).
-    if (eye === 1.5 || eye === 1.78) {
-      const judged = judgedTargetHeightM(cal, anchorY, afterM);
-      console.log(`# eye ${eye}: drawn ${afterM} m; judged hit band ${judged.bottom.toFixed(3)}..${judged.top.toFixed(3)} m, centre ${judged.centreM.toFixed(4)} m`);
-      assert.ok(Math.abs(judged.centreM - afterM) < 0.01, `eye ${eye}: judged centre ${judged.centreM.toFixed(3)} m vs drawn ${afterM}`);
+    // Every converter row (cells 1, 5, 9 = rows 0, 1, 2) is judged at the same height in VR: the tuning replaces
+    // the reach rows (row 0 would otherwise be shoulder + topRowReachWU, row 2 shoulder - bottomRowReachWU).
+    if (eye === 1.5 || eye === 1.78) for (const cell of [1, 5, 9]) {
+      const judged = judgedTargetHeightM(cal, anchorY, afterM, cell);
+      console.log(`# eye ${eye} row ${Math.floor(cell / 4)}: drawn ${afterM} m; judged hit band ${judged.bottom.toFixed(3)}..${judged.top.toFixed(3)} m, centre ${judged.centreM.toFixed(4)} m`);
+      assert.ok(Math.abs(judged.centreM - afterM) < 0.01, `eye ${eye} row ${Math.floor(cell / 4)}: judged centre ${judged.centreM.toFixed(3)} m vs drawn ${afterM}`);
     }
   }
 });
