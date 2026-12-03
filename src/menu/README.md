@@ -65,7 +65,9 @@ menu.addTarget(name, entity, { onSelect });  // a host-owned hand target (for ex
 menu.destroy();       // removes every listener, destroys the app and releases the WebGL context
 ```
 
-**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that ends the hold, which the Quest browser treats as a user activation. A WebXR session belongs to one WebGL context, so a host that plays in its own renderer ends the menu's session there and starts its own in the same task:
+**Play and handing VR to gameplay.** `onPlay(item)` is called once each time Play is selected on a playlist preview, with `{ index, playlist, name, xr }`: `playlist` is the entry from `content` as given (ids, maps), and `index` is 0 for the playlist of the day, 1–3 for the recommendations. In VR it runs inside the WebXR `select` event of the trigger or pinch release that ends the hold, which the Quest browser treats as a user activation. **AeroBeat production keeps menu, gameplay and results in one theme world and one XR session.** Do not end or recreate XR during a normal play transition.
+
+**Standalone SDK hosts only:** a host that deliberately uses a separate renderer must end the menu's WebXR session and start its own in the same activation task. The example below demonstrates that generic SDK case, not AeroBeat's production handoff:
 
 ```js
 onPlay: (item) => {

@@ -2,6 +2,10 @@
 // Library-boundary QA only. Uses the existing review page and genuine native menu inputs.
 // No server, product DOM, mock menu or alternate input controller is created.
 // node tools/menu-kit-e2e.mjs --preflight
+// node tools/menu-kit-e2e.mjs --mode neutral --out /scratch/neutral-recheck
+// node tools/menu-kit-e2e.mjs --offline-visibility <saved-QA53-results-directory>
+// --mode (alias --theme): all | aqua (includes reference) | neutral | reference.
+// IWER is intentionally NOT wired: this runner never labels a flat resize as VR.
 // AEROBEAT_ROOT=/scratch/aerobeat node tools/menu-kit-e2e.mjs --out /scratch/evidence
 // Optional: --url https://.../review/theme-demo/aqua-360/ --source-root /scratch/aerobeat
 // Source root contains sibling assembly, contracts, Aqua, and menu-layouts repositories.
@@ -10,10 +14,70 @@ import { resolve, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+
+// Regression diagnosis (QA53/55eaaf5): a background-only neutral PNG passed the
+// whole-frame diversity guard. Textures/entities existed, but were not rendered.
+// The guard tested scene health, not kit visibility. No prior correction attempted.
+// Production shader cause remains parent-owned; compare actual projected content
+// pixels plus a same-load parts-hidden capture, not source strings or entity flags.
+// Saved-PNG regression below is detection proof, NOT a corrected-build acceptance.
+function visibleContent({ width, height, pixels, background, parts }) {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return parts.filter(p => !p.decorative).map(p => {
+    const cloud = rgb(p.cloud), ink = rgb(p.ink);
+    let samples = 0, mat = 0, glyph = 0, changed = 0;
+    const [tl, tr, bl, br] = p.quad;
+    const bounds = { left: Math.min(...p.quad.map(v => v[0])), right: Math.max(...p.quad.map(v => v[0])), top: Math.min(...p.quad.map(v => v[1])), bottom: Math.max(...p.quad.map(v => v[1])) };
+    // Sample central content, excluding glass rims/rounded corners and any world
+    // outside the actual content plane. At least hundreds of pixels per part.
+    for (let v = 0.14; v <= 0.86; v += 0.012) for (let u = 0.14; u <= 0.86; u += 0.012) {
+      if (p.round && Math.hypot(u - 0.5, v - 0.5) > 0.35) continue;
+      const x = Math.round((1-v)*((1-u)*tl[0]+u*tr[0])+v*((1-u)*bl[0]+u*br[0]));
+      const y = Math.round((1-v)*((1-u)*tl[1]+u*tr[1])+v*((1-u)*bl[1]+u*br[1]));
+      if (x < 0 || y < 0 || x >= width || y >= height) continue;
+      const i = (y * width + x) * 4;
+      samples++;
+      if (cloud.every((c,k) => Math.abs(c-pixels[i+k]) <= 48)) mat++;
+      if (ink.every((c,k) => Math.abs(c-pixels[i+k]) <= 48)) glyph++;
+      if (background && Math.max(...[0,1,2].map(k => Math.abs(pixels[i+k]-background[i+k]))) > 40) changed++;
+    }
+    const matFraction = mat / samples, inkFraction = glyph / samples, changedFraction = background ? changed / samples : null;
+    const pass = samples >= 100 && matFraction >= 0.65 && (!p.label || (glyph >= 8 && inkFraction >= 0.002)) && (!background || changedFraction >= 0.45);
+    return { name: p.name, pass, bounds, samples, matFraction, inkFraction, changedFraction,
+      thresholds: { matFraction: 0.65, minInkSamplesForLabel: 8, minInkFractionForLabel: 0.002, changedFraction: background ? 0.45 : null },
+      signal: pass ? 'visible-content' : 'missing rendered mat/label pixels in projected content region' };
+  });
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const option = (key, fallback) => { const i = argv.indexOf(key); if (i < 0) return fallback; if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw Error(`${key} requires a value`); return argv[i + 1]; };
+const selection = option('--mode', option('--theme', 'all'));
+if (!['all', 'aqua', 'neutral', 'reference'].includes(selection)) throw Error('--mode/--theme must be all, aqua, neutral or reference (IWER/Aero not wired)');
+// Offline only: reuse installed Pillow to decode saved PNGs, then run the SAME
+// pixel classifier as the browser path. No browser/server/dependency installation.
+if (argv.includes('--offline-visibility')) {
+  const dir = resolve(option('--offline-visibility'));
+  const old = JSON.parse(await readFile(join(dir, 'report.json'), 'utf8'));
+  const centers = { panel: [400,300], pill: [1200,300], bubble: [400,600], ring: [1200,600], plate: [800,470], empty: [800,720], back: [180,880], play: [1420,880] };
+  const results = [];
+  for (const mode of ['aqua', 'neutral']) {
+    const state = old.states.find(s => s.state === mode + '-kit-primitives');
+    const decoded = execFileSync('python3', ['-c', 'from PIL import Image; import sys,struct; i=Image.open(sys.argv[1]).convert("RGBA"); sys.stdout.buffer.write(struct.pack(">II",*i.size)+i.tobytes())', join(dir, mode + '.png')], { maxBuffer: 32 * 1024 * 1024 });
+    const parts = state.facts.parts.map(p => {
+      const [x,y] = centers[p.name], [w,h] = p.plateSize;
+      return { name: p.name, decorative: p.name === 'empty', round: ['bubble','ring'].includes(p.kind), label: ['pill','bubble','ring','back','play'].includes(p.name), cloud: state.facts.tokens.palette.cloud, ink: state.facts.tokens.palette.ink,
+        quad: [[x-w/2,y-h/2],[x+w/2,y-h/2],[x-w/2,y+h/2],[x+w/2,y+h/2]] };
+    });
+    const rows = visibleContent({ width: decoded.readUInt32BE(0), height: decoded.readUInt32BE(4), pixels: decoded.subarray(8), parts });
+    results.push({ mode, geometry: 'Legacy report lacks projected quads: canonical unchanged1600x1000 descriptor projection. Offline detection regression only, not new acceptance; no parts-hidden PNG existed.', rows });
+  }
+  console.log(JSON.stringify(results, null, 2));
+  const good = results[0].rows.every(r => r.pass), bad = results[1].rows.every(r => !r.pass);
+  console.log(`${good && bad ? 'REGRESSION DETECTED' : 'REGRESSION CHECK FAILED'}: saved Aqua ${results[0].rows.filter(r=>r.pass).length}/7 visible; saved bad neutral ${results[1].rows.filter(r=>r.pass).length}/7 visible. No browser launched.`);
+  process.exit(good && bad ? 0 : 1);
+}
 const root = resolve(option('--source-root', process.env.AEROBEAT_ROOT ?? join(here, '../..')));
 const assembly = join(root, 'aerobeat-web-assembly');
 const aqua = join(root, 'aerobeat-theme-frutiger-aqua');
@@ -30,6 +94,9 @@ const report = { schema: 'menu-kit-boundary/v1', generated_at: new Date().toISOS
   viewport: { width: 1600, height: 1000, deviceScaleFactor: 1 }, checks: [], states: [], residual_deltas: [],
   unrun: ['Integration screen journeys', 'Aero appearance', 'IWER1280x800', 'XR/hand controllers', 'performance', 'physical touch/webcam'] };
 const check = (pass, label, actual) => { report.checks.push({ label, pass: Boolean(pass), actual }); console.log(`${pass ? 'OK  ' : 'FAIL'} ${label}${actual === undefined ? '' : ': ' + JSON.stringify(actual)}`); };
+report.mode = selection;
+if (selection === 'neutral') report.unrun.push('Aqua/reference (not selected in this run)');
+if (selection === 'reference' || selection === 'aqua') report.unrun.push('Neutral (not selected in this run)');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const routes = new Map();
 async function modules(dir, prefix) {
@@ -77,9 +144,12 @@ let lastPage;
 async function boot(mode) {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const p = await context.newPage(); lastPage = p;
-  const errors = [], used = new Map(), routeErrors = [];
+  const errors = [], warnings = [], used = new Map(), routeErrors = [];
   p.on('pageerror', e => errors.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('console', m => {
+    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'warning') warnings.push({ text: m.text(), location: m.location(), renderer: /shader|renderer|webgl|linkprogram|compile|varying|precision/i.test(m.text()) });
+  });
   // Register BEFORE navigation. Every matching module uses owning source, not generated review copies.
   await p.route('**/*', async route => {
     const u = new URL(route.request().url());
@@ -145,9 +215,25 @@ async function boot(mode) {
       fontCheck: document.fonts.check('20px "Aqua Sans"'),
       parts: parts.map(it => ({ name: it.key, id: it.id, kind: it.kind, plateSize: it.plateSize, canvasSize: it.canvasSize,
         position: [it.root.getPosition().x, it.root.getPosition().y, it.root.getPosition().z],
+        contentRegion: (() => {
+          // Find the actual texture-bearing entity; neutral deliberately has a
+          // different entity name. Never infer its screen region from a descriptor.
+          const render = it.inner.findComponents('render').find(r => r.meshInstances.some(mi => mi.material.getParameter('uTex')?.data === it.tex));
+          if (!render) return null;
+          const matrix = render.entity.getWorldTransform(), camera = menu.context.camera.camera;
+          const quad = [[-0.5,0.5],[0.5,0.5],[-0.5,-0.5],[0.5,-0.5]].map(([x,y]) => {
+            const s = camera.worldToScreen(matrix.transformPoint(new pc.Vec3(x,y,0))); return [s.x,s.y];
+          });
+          const palette = kit.tokens?.palette ?? mod.C;
+          return { name: it.key, quad, decorative: it.kind === 'bubble' && !it.label && !it.icon && !it.draw,
+            round: ['bubble','ring'].includes(it.kind), label: Boolean(it.label || it.icon), cloud: palette.cloud, ink: palette.ink };
+        })(),
         plateScale: (() => { const v = it.inner.findByName('plate')?.getLocalScale(); return v && [v.x, v.y, v.z]; })(),
         contentSample: (() => { const c = it.canvas, g = c.getContext('2d'); return [...g.getImageData(Math.floor(c.width / 2), Math.floor(c.height * 0.12), 1, 1).data]; })(),
         geometry: it.inner.findComponents('render').map(r => ({ name: r.entity.name, scale: (() => { const s = r.entity.getLocalScale(); return [s.x, s.y, s.z]; })(),
+          shaders: r.meshInstances.flatMap(mi => [...mi.material.variants.values()].map(s => ({ name: s.name, ready: s.ready, failed: s.failed,
+            programLog: s.impl?.glProgram ? menu.app.graphicsDevice.gl.getProgramInfoLog(s.impl.glProgram) : null,
+            vertex: s.failed ? s.definition.vshader : undefined, fragment: s.failed ? s.definition.fshader : undefined }))),
           bounds: r.meshInstances.map(mi => { const a = mi.mesh.aabb; return { center: [a.center.x, a.center.y, a.center.z], halfExtents: [a.halfExtents.x, a.halfExtents.y, a.halfExtents.z] }; }) })),
         enabled: it.root.enabled, shown: it.show, alive: it.alive })),
       textBounds: kit.textBounds(), overflow: kit.diagnostics?.overflow ?? window.__mlOverflow ?? [],
@@ -159,7 +245,7 @@ async function boot(mode) {
   await p.mouse.move(20, 20);
   await p.waitForFunction(() => window.__kitQA.parts.every(it => it.show === 1 && it.root.enabled), null, { timeout: 20000 });
   await p.waitForTimeout(350);
-  return { p, context, errors, used, routeErrors, mode };
+  return { p, context, errors, warnings, used, routeErrors, mode };
 }
 async function capture(run) {
   const { p, mode } = run;
@@ -176,7 +262,31 @@ async function capture(run) {
   }, bytes.toString('base64'));
   check(guard.distinctColors > 20 && guard.litSamples > 100 && facts.parts.length === 8, `${mode}: nonblank real capture`, guard);
   check(!facts.overflow.length, `${mode}: no content overflow`, facts.overflow);
-  const entry = { state: `${mode}-kit-primitives`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, facts, blank_guard: guard, errors: run.errors, route_errors: run.routeErrors, routes_used: [...run.used.keys()] };
+  // A healthy water/sky is not proof of kit content. Capture a same-load
+  // parts-hidden frame to reject coincidentally matching world colors as well.
+  const backgroundPath = join(out, `${mode}-without-parts.png`);
+  let backgroundBytes;
+  try {
+    await p.evaluate(() => { const q = window.__kitQA; q.hideForCapture = () => { for (const it of q.parts) it.root.enabled = false; }; q.menu.app.on('update', q.hideForCapture); q.hideForCapture(); });
+    await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    backgroundBytes = await p.screenshot({ path: backgroundPath });
+  } finally {
+    await p.evaluate(() => { const q = window.__kitQA; q.menu.app.off('update', q.hideForCapture); delete q.hideForCapture; for (const it of q.parts) it.root.enabled = it.show > 0.001 && !it.hidden; });
+  }
+  const decoded = await p.evaluateHandle(async ([actual, background]) => {
+    const decode = async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = new OffscreenCanvas(i.width,i.height), g = c.getContext('2d'); g.drawImage(i,0,0); return { width: i.width, height: i.height, pixels: g.getImageData(0,0,i.width,i.height).data }; };
+    const a = await decode(actual), b = await decode(background);
+    if (a.width !== b.width || a.height !== b.height) throw Error('Parts-hidden screenshot dimensions changed');
+    return { ...a, background: b.pixels };
+  }, [bytes.toString('base64'), backgroundBytes.toString('base64')]);
+  const regions = facts.parts.map(part => part.contentRegion);
+  const input = await p.evaluateHandle(({ decoded, parts }) => ({ ...decoded, parts }), { decoded, parts: regions });
+  const visibility = regions.every(Boolean) ? await p.evaluate(visibleContent, input) : [];
+  await input.dispose(); await decoded.dispose();
+  check(regions.every(Boolean) && visibility.length === 7 && visibility.every(row => row.pass), `${mode}: seven content-bearing parts visibly rendered in PNG`, visibility.length ? visibility : { missingProjectedRegions: facts.parts.filter(p => !p.contentRegion).map(p => p.name) });
+  const entry = { state: `${mode}-kit-primitives`, tier: mode === 'neutral' ? 'freeform' : 'structural', screenshot, background_screenshot: backgroundPath,
+    facts, blank_guard: guard, visible_content: visibility, visible_content_pass: visibility.length === 7 && visibility.every(row => row.pass),
+    errors: run.errors, warnings: run.warnings, renderer_warnings: run.warnings.filter(w => w.renderer), route_errors: run.routeErrors, routes_used: [...run.used.keys()] };
   report.states.push(entry); return entry;
 }
 async function click(p, index, hold = false) {
@@ -286,10 +396,15 @@ function parity(ref, real) {
   return rows;
 }
 try {
-  const refRun = await boot('reference'), ref = await capture(refRun);
+  let ref;
+  if (selection !== 'neutral') {
+  const refRun = await boot('reference'); ref = await capture(refRun);
   check(refRun.errors.length === 0 && refRun.routeErrors.length === 0, 'reference: no console/module errors', refRun.errors);
   check(refRun.used.has(refPath), 'reference: approved renderer route actually used');
+  ref.verdict = refRun.errors.length ? 'INVALID' : ref.visible_content_pass ? 'PASS' : 'FAIL';
   await refRun.context.close();
+  }
+  if (['all', 'aqua'].includes(selection)) {
   const realRun = await boot('aqua'), real = await capture(realRun);
   for (const name of ['lib/menu/runtime.js', 'lib/menu/kit/index.js', 'lib/menu/kit/neutral.js', 'lib/contracts/menu-theme-contracts.js', 'theme/src/index.js', 'theme/src/parts.js']) check(realRun.used.has(base + name), `aqua: candidate route used ${name}`);
   real.tokens = parity(ref, real);
@@ -303,15 +418,18 @@ try {
   try { await behavior(realRun); }
   catch (error) { check(false, 'aqua: native behavior journey completed', error.message); real.behavior_error = error.stack; }
   check(realRun.errors.length === 0 && realRun.routeErrors.length === 0, 'aqua: no console/module errors', realRun.errors);
+  real.verdict = realRun.errors.length ? 'INVALID' : real.visible_content_pass && real.tokens.every(t => t.pass) ? 'PASS' : 'FAIL';
   await realRun.context.close();
+  }
+  if (['all', 'neutral'].includes(selection)) {
   const neutralRun = await boot('neutral'), neutral = await capture(neutralRun);
   try { await behavior(neutralRun); }
   catch (error) { check(false, 'neutral: native behavior journey completed', error.message); neutral.behavior_error = error.stack; }
   check(neutralRun.errors.length === 0 && neutralRun.routeErrors.length === 0, 'neutral: no console/module errors', neutralRun.errors);
-  neutral.verdict = neutralRun.errors.length ? 'INVALID' : neutral.blank_guard.distinctColors > 20 ? 'PASS' : 'INVALID';
-  // This is structural source-module evidence only, not the canonical installed journey.
-  real.verdict = realRun.errors.length ? 'INVALID' : real.tokens.every(t => t.pass) ? 'PASS' : 'FAIL';
+  neutral.verdict = neutralRun.errors.length ? 'INVALID' : neutral.visible_content_pass ? 'PASS' : 'FAIL';
+  // Source-module boundary only, not the canonical installed journey.
   await neutralRun.context.close();
+  }
 } catch (error) {
   report.fatal = error.stack;
   check(false, 'runner completed genuine boundary', error.message);
