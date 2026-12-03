@@ -53,6 +53,8 @@ Native acceptance tracker owner is session-53427342-c9e4-4297-bb43-5ed2d7b4ba29.
 
 ## Observed results and resume point
 
+- Paired real local service/client boundary PASS17:55: service4690541 actual Node HTTP handler with local durable stores -> client318db017 collection loader -> existing picker helpers. Five authenticated synthetic workout-end writes count5/Aero; repeated run ID deduplicated; actual DTO parsed; Free earned/equip blocked, paid allowed, downgrade retains/default Aqua, other-account immediately clears/no awards, signout clears. Temp server/stores cleaned. No fake response or collection. This is local API/client proof, NOT game run wiring, browser/webcam/IWER, AWS or installed acceptance. Backend2 reports348 service tests,107 vendor tests (AWS emulators skipped) and paired Lambda bundle/import passes; pins service4690541/vendor1a81875 on review/backend2-achievements. Deployment remains6364; C4 host pickup remains467. Actual product acceptance0/4.
+
 - Plan initially pushed a0ff6940, trust-boundary correction f8d84afd, approval checkpoint b4f7897d. Memory lookup healthy local-vector; no authoritative achievements decision found there.
 - Actual integration build: ./node_modules/.bin/vite build --config vite.integration.config.js in .achievements-client succeeded1438 modules, renderer archive pinned445e1d18801c522f1ce1a6e6ffc12d54ec23d0ba. Job bash-252 collected exit0. This build has no wired collection/grant UI; it is not feature acceptance.
 - API request dbcc45fc/973400c6; approved Annual Return/Aero/date update32bc4358. Integration467 confirmed base and owns UI. Mapping/options sent to Coordinator989c38fa; Aero recommendations38e4f6e.
