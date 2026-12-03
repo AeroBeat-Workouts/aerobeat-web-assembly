@@ -198,21 +198,23 @@ test("host wiring only starts next preparation during actual playing and clears 
 
 // Execute the actual game methods without the HTMLElement/browser bootstrap. The SDK's own
 // family validation is tested by its owner; spies here protect assembly ordering and fallback.
-function familyConsumer() {
+function familyConsumer(audio = null) {
   const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
   const methods = [
     between('  async [Symbol.for("aerobeat.web-assembly.internal-next-package-family")]', '  /** Lane settings'),
     between('  boxingReprocessSettings()', '  /**\n   * Athlete score'),
     between('  async performSelectContent(', '  /** After content'),
+    between('  async loadSelectedAudio(', '  /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>'),
     between('  async selectLibraryPackage(', '  async clearStaleLibrarySelection('),
     between('  async prepareAdaptiveSong(', '  /** Before a run'),
     between('  async refreshLibrary(', '  async exportLibraryPackage(')
   ].join('\n');
   const flow = "flow", events = [], stored = new Map();
   const entries = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"].map((difficultyId) => ({ packageId: `next-${difficultyId}`, packageKey: `key-${difficultyId}`, difficultyId }));
-  for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId }, assetPaths: ["song.ogg"] });
-  let snapshot = { packageId: "current", packageHash: { value: "current" }, selectedVariant: { variantId: "flow", mode: "flow", rulesetId: flow }, variants: [{ variantId: "flow", rulesetId: flow }] };
+  const song = Object.freeze({ name: "Prepared song", audio: Object.freeze({ filePath: "song.ogg", contentHash: "sha256:" + "a".repeat(64) }) });
+  for (const entry of entries) stored.set(entry.packageId, { handle: { namespace: "test", key: entry.packageKey, packageId: entry.packageId, packageHash: { value: `stored-${entry.packageId}` } }, package: { packageId: entry.packageId, song }, assetPaths: ["song.ogg"] });
+  let snapshot = { song, packageId: "current", packageHash: { value: "current" }, selectedVariant: { variantId: "flow", mode: "flow", rulesetId: flow }, variants: [{ variantId: "flow", rulesetId: flow }] };
   let token = null, stale = false, renders = 0, authoringSnapshot = Object.freeze({ state: "idle" });
   const reads = { packages: 0, collections: 0, storage: 0, sources: [] };
   const selection = Object.freeze({ collectionId: "next", packageId: entries[0].packageId });
@@ -227,8 +229,10 @@ function familyConsumer() {
     activateSiblings(value) { assert.equal(value, token); events.push("siblings"); }
   };
   const graph = {
+    ...(audio ? { audio } : {}),
     content: {
       getSnapshot: () => snapshot,
+      readAsset: () => new Uint8Array([1, 2]),
       [Symbol.for("aerobeat.web-content.internal-next-package-family")]: family,
       async loadPersistenceHandle(handle) { events.push(["normal-load", handle.packageId]); snapshot = { ...snapshot, packageId: handle.packageId }; },
       async replaceBoxingPackage() { events.push("replace"); },
@@ -241,7 +245,7 @@ function familyConsumer() {
       async estimateStorage() { reads.storage += 1; return Object.freeze({ usageBytes: 10, quotaBytes: 100 }); },
       async getCollectionReimportSource(id) { reads.sources.push(id); return Object.freeze({ sourceId: id, sourceProvider: "beatsaver", sourceVersionHash: "a".repeat(40) }); },
       async loadPackage(handle) { events.push(["load", handle.packageId]); const loaded = stored.get(handle.packageId); if (!loaded) throw new Error("deleted"); return loaded; },
-      async reprocessBoxing(handle, settings) { events.push(["reprocess", handle.packageId, settings]); return { package: { packageId: handle.packageId, warm: true }, packageHash: { value: `warm-${handle.packageId}` } }; },
+      async reprocessBoxing(handle, settings) { events.push(["reprocess", handle.packageId, settings]); return { package: { packageId: handle.packageId, song, warm: true }, packageHash: { value: `warm-${handle.packageId}` } }; },
       async readAsset(handle, path) { events.push(["asset", handle.packageId, path]); return new Uint8Array([1, 2]); }
     }
   };
@@ -263,7 +267,7 @@ function familyConsumer() {
     athleteRatingStore: createGuestAthleteRatingStore(null),
     assertConnected() {}, isCurrent: (generation, current) => generation === game.connectedGeneration && current === graph, isLifecycleIntentOwner: (owner) => owner.graph === graph,
     getSnapshot: () => snapshot, contentLoadOptions: () => ({}),
-    async loadSelectedAudio() { events.push("audio"); }, synchronizeConverterProvenance() { events.push("provenance"); },
+    ...(audio ? { activeAbort: new AbortController(), selectedScoringClockMinimum: () => 240 } : { async loadSelectedAudio() { events.push("audio"); } }), synchronizeConverterProvenance() { events.push("provenance"); },
     configureGameplayFromContent() { events.push("configure"); }, syncContentPlayback() {}, publish() {}, renderPresenters() { renders += 1; }
   });
   const warm = (controller = new AbortController(), checkpoint = async () => {}) => game[Symbol.for("aerobeat.web-assembly.internal-next-package-family")](selection, { signal: controller.signal, checkpoint });
@@ -294,6 +298,66 @@ test("actual assembly warms without changing current content; late rating choose
   assert.ok(f.events.includes("siblings"));
   assert.ok(!f.events.includes("normal-siblings"));
   assert.equal(f.events.filter((e) => Array.isArray(e) && e[0] === "reprocess").length, 0);
+});
+
+test("actual family wiring stages the final encoded audio without loading N, then consumes once after persisted selection", async () => {
+  const calls = [], token = Object.freeze({});
+  let available = false;
+  const seam = {
+    clear() { available = false; },
+    async prepare(source, options) {
+      calls.push(["prepare", source]); available = true;
+      assert.equal(options.signal.aborted, false);
+      assert.deepEqual([...new Uint8Array(source.arrayBuffer)], [1, 2]);
+      assert.equal(source.expectedHash.value, "a".repeat(64));
+      return token;
+    },
+    async consume(value, source, options) {
+      calls.push(["consume", source, options]);
+      assert.equal(value, token); assert.equal(available, true); available = false;
+      return Object.freeze({}); // Consumer treats the producer's operation result as opaque.
+    }
+  };
+  const audio = { [Symbol.for("aerobeat.web-audio.internal-next-source")]: seam, async load(source) { calls.push(["load", source]); } };
+  const f = familyConsumer(audio), current = f.graph.content.getSnapshot(), rating = f.game.athleteRatingStore.load();
+  await f.warm();
+  assert.deepEqual(calls.map((call) => call[0]), ["prepare"], "warm must never call active audio.load");
+  assert.equal(f.graph.content.getSnapshot(), current); assert.deepEqual(f.game.athleteRatingStore.load(), rating);
+  assert.ok(!f.events.includes("configure"));
+  await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+  assert.deepEqual(calls.map((call) => call[0]), ["prepare", "consume"]);
+  assert.ok(f.events.some((event) => event[0] === "load"), "persisted deleted/replaced check remains before reuse");
+  assert.equal(calls[1][1].id, `${f.entries[0].packageId}:audio`);
+  assert.equal(calls[1][2].minimumDurationSeconds, 240, "clock minimum is chosen at activation, not warming");
+  await f.game.loadSelectedAudio();
+  assert.deepEqual(calls.map((call) => call[0]), ["prepare", "consume", "load"], "consumer cannot replay the opaque token");
+});
+
+test("actual audio wiring falls back normally for failed warm or rejected producer token", async () => {
+  for (const failWarm of [true, false]) {
+    const calls = [], seam = {
+      clear() {},
+      async prepare() { calls.push("prepare"); if (failWarm) throw new Error("decode unavailable"); return Object.freeze({}); },
+      async consume() { calls.push("consume"); return null; }
+    };
+    const f = familyConsumer({ [Symbol.for("aerobeat.web-audio.internal-next-source")]: seam, async load() { calls.push("load"); } });
+    await f.warm();
+    await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+    assert.deepEqual(calls, failWarm ? ["prepare", "load"] : ["prepare", "consume", "load"]);
+    assert.ok(f.events.some((event) => event[0] === "activate"), "audio warm failure must not discard validated content family");
+  }
+});
+
+test("deleted persisted selection and cancelled family never consume a staged audio token", async () => {
+  for (const cancel of [false, true]) {
+    const calls = [], seam = { clear() { calls.push("clear"); }, async prepare() { return Object.freeze({}); }, async consume() { calls.push("consume"); return Object.freeze({}); } };
+    const f = familyConsumer({ [Symbol.for("aerobeat.web-audio.internal-next-source")]: seam, async load() { calls.push("load"); } });
+    const abort = new AbortController(); await f.warm(abort); calls.length = 0;
+    if (cancel) abort.abort(); else f.stored.delete(f.entries[0].packageId);
+    const selection = f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
+    if (cancel) { await selection; assert.deepEqual(calls, ["clear", "load"]); }
+    else { await assert.rejects(selection, /deleted/); assert.deepEqual(calls, []); }
+  }
 });
 
 test("actual warm reads the complete library once without applying it, and advance consumes that checked snapshot once", async () => {
@@ -383,7 +447,7 @@ test("failed or mutating during-N reads are never applied and use ordinary foreg
 });
 
 test("actual selection falls back for changed settings/stale tokens and still rejects deleted persisted packages", async () => {
-  for (const invalidate of [(f) => { f.game.desiredGameSetup.guardSpacing = 2; }, (f) => f.stale()]) {
+  for (const invalidate of [(f) => { f.game.desiredGameSetup.guardSpacing = 2; }, (f) => f.stale(), (f) => f.mutateAuthoring()]) {
     const f = familyConsumer(); await f.warm(); f.events.length = 0; invalidate(f);
     await f.game.selectLibraryPackage({ collectionId: "next", ...f.entries[0] }, 1, f.owner);
     assert.ok(f.events.some((e) => e[0] === "normal-load"));

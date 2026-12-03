@@ -176,10 +176,17 @@ function equipmentConfigCandidate(config, path, value) {
 // One private, run-local next family. No prepared packages leak into the public game snapshot.
 const preparedNextFamilies = new WeakMap();
 const nextContentFamily = Symbol.for("aerobeat.web-content.internal-next-package-family");
+const nextAudioSource = Symbol.for("aerobeat.web-audio.internal-next-source");
+
+// The same final encoded asset descriptor is used for private preparation and normal loading.
+function songAudioSource(packageId, song, bytes) {
+  const hash = typeof song.audio.contentHash === "string" ? song.audio.contentHash.replace(/^sha256:/u, "") : "";
+  return { id: `${packageId}:audio`, kind: "array-buffer", label: song.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}) };
+}
 
 function matchingNextFamily(game, handle) {
   const prepared = preparedNextFamilies.get(game);
-  if (!prepared || prepared.graph !== game.graph || prepared.settings !== JSON.stringify(game.boxingReprocessSettings()) || prepared.signal.aborted) return null;
+  if (!prepared || prepared.graph !== game.graph || prepared.generation !== game.connectedGeneration || prepared.settings !== JSON.stringify(game.boxingReprocessSettings()) || prepared.signal.aborted || prepared.authoringSnapshot !== game.graph.authoring.getSnapshot?.()) return null;
   return prepared.entries.some((entry) => entry.handle.namespace === handle.namespace && entry.handle.key === handle.key && entry.handle.packageId === handle.packageId && entry.handle.packageHash.value === handle.packageHash.value) ? prepared : null;
 }
 
@@ -1946,9 +1953,15 @@ export class AeroGame extends HTMLElement {
     const audio = content.song?.audio;
     if (!audio || typeof audio.filePath !== "string") return;
     const bytes = graph.content.readAsset(audio.filePath);
-    const hash = typeof audio.contentHash === "string" ? audio.contentHash.replace(/^sha256:/u, "") : "";
+    const source = songAudioSource(content.packageId, content.song, bytes);
     const minimumDurationSeconds = this.selectedScoringClockMinimum(content, this.desiredGameSetup);
-    await graph.audio.load({ id: `${content.packageId}:audio`, kind: "array-buffer", label: content.song?.name ?? "AeroBeat song", arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), contentType: "application/octet-stream", ...(hash ? { expectedHash: { algorithm: "SHA-256", value: hash } } : {}) }, { signal: this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) });
+    const options = { signal: this.activeAbort.signal, ...(minimumDurationSeconds === undefined ? {} : { minimumDurationSeconds }) };
+    const prepared = preparedNextFamilies.get(this);
+    if (prepared?.audioToken && prepared.graph === graph && !prepared.signal.aborted && prepared.activatedPackageId === content.packageId && prepared.settings === JSON.stringify(this.boxingReprocessSettings())) {
+      const token = prepared.audioToken; prepared.audioToken = null;
+      if (await graph.audio[nextAudioSource]?.consume(token, source, options)) return;
+    }
+    await graph.audio.load(source, options);
   }
 
   /** @param {ReturnType<ReturnType<typeof import("@aerobeat/web-content").createAeroContentRuntime>["getSnapshot"]>} content @param {import("./game-setup-coordinator.js").AeroGameSetupSnapshot} setup */
@@ -2744,11 +2757,12 @@ export class AeroGame extends HTMLElement {
     const graph = this.graph, generation = this.connectedGeneration;
     const family = graph?.content[nextContentFamily];
     if (!selection || !family) return;
-    const prepared = { graph, generation, signal, selection, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), libraryView: this.libraryView, librarySelectionGeneration: this.librarySelectionGeneration, authoringSnapshot: graph.authoring.getSnapshot?.(), librarySnapshot: null, entries: [], token: null, activatedPackageId: null };
+    const audioPreparation = graph.audio?.[nextAudioSource];
+    const prepared = { graph, generation, signal, selection, collectionId: selection.collectionId, settings: JSON.stringify(this.boxingReprocessSettings()), libraryView: this.libraryView, librarySelectionGeneration: this.librarySelectionGeneration, authoringSnapshot: graph.authoring.getSnapshot?.(), librarySnapshot: null, entries: [], token: null, audioToken: null, activatedPackageId: null };
     preparedNextFamilies.set(this, prepared);
-    family.clear();
+    family.clear(); audioPreparation?.clear();
     // An abandoned run must not clear a newer run's preparation.
-    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); } };
+    const clear = () => { if (preparedNextFamilies.get(this) === prepared) { preparedNextFamilies.delete(this); family.clear(); audioPreparation?.clear(); } };
     signal.addEventListener("abort", clear, { once: true });
     const check = () => {
       signal.throwIfAborted();
@@ -2781,6 +2795,16 @@ export class AeroGame extends HTMLElement {
         inputs.push({ ...wrapper, handle: loaded.handle, ...(inputs.length === 0 ? { assets } : {}) });
       }
       prepared.token = await family.prepare(inputs, { signal, checkpoint }); check();
+      // Decode only the final encoded asset AFTER the normal family/hash checks. Never load N+1
+      // into the active audio service here; the private slot cannot change N's source or clock.
+      const first = inputs[0], song = first.package.song;
+      const audioAsset = first.assets?.find((asset) => asset.path === song?.audio?.filePath);
+      if (audioPreparation && audioAsset) {
+        await checkpoint(); check();
+        try { prepared.audioToken = await audioPreparation.prepare(songAudioSource(first.handle.packageId, song, audioAsset.bytes), { signal }); }
+        catch { signal.throwIfAborted(); } // A failed warm decode uses ordinary foreground loading.
+        check();
+      }
       // Reuse the already validated collection list; read the rest once, without applying it.
       const librarySnapshot = await readLibrarySnapshot(this, generation, graph, collections); check();
       if (!librarySnapshot) throw new DOMException("Song preparation stale", "AbortError");
