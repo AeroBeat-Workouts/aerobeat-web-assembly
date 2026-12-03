@@ -2,6 +2,28 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## In development: approved A personal-best ghost
+
+Plan `.plans/2026-12-03-ghosts-runtime.md`, Bead `aerobeat-web-assembly-7s3p`.
+The existing configuration drawer has Ghost Off / Personal best (Free) and Clear
+saved ghosts. Default is Off. Personal best opts into retaining completed numeric
+movement locally; no video/audio is stored or motion shared. Captures must match
+song, chart, mode, modifiers, input kind and run settings. Only a higher score
+replaces the best. Seeked or adaptively spliced runs do not replace it.
+
+Retention is origin-local IndexedDB: at most 8 bests and 32 MiB total compressed
+capture bytes, oldest saved evicted first. Browser eviction/quota can make a best
+unavailable without preventing Play. Imported webcam playback uses the existing
+bounded disk reader; XR decoding has a 64 MiB expanded-file limit. The mannequin
+is render-only and uses the song clock, never a second scoring replay. Webcam
+head position is an estimate from calibrated landmarks with unknown depth; VR
+uses the recorded calibration/headset. Torso and legs are cosmetic inference.
+
+Source tests pass, but this is not yet built Play/IWER or Quest2 acceptance.
+Friend/leaderboard ghosts remain a Pro account/backend integration dependency;
+the local selector does not claim those unavailable sources are implemented.
+Existing diagnostic capture upload consent does not authorize sharing a ghost.
+
 ## BeatSaver import compatibility
 
 Beat Saber V4 is supported, but V4.1 maps carrying relative note-jump-speed

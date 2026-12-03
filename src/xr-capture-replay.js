@@ -66,7 +66,7 @@ export function xrCaptureFramePoses(capture, row) {
 }
 
 /** Rebuild one xrEquipmentFrame call from its row. */
-function rebuildXrFrame(/** @type {ParsedXrCapture} */ capture, /** @type {number} */ row) {
+export function xrCaptureEquipmentFrame(/** @type {ParsedXrCapture} */ capture, /** @type {number} */ row) {
   const { header, xr } = capture, poses = xrCaptureFramePoses(capture, row);
   const pick = (/** @type {"left"|"right"} */ side) => poses.sources[side] === "controller" ? poses.grips[side] : poses.sources[side] === "hand" ? poses.hands[side] : null;
   const calibrationRef = xr(row, "calibration"), scale = xr(row, "scale"), readiness = XR_READINESS[xr(row, "readiness")];
@@ -106,7 +106,7 @@ export function replayXrCapture(capture, { createCoordinator = createAeroGamepla
   if (g.getSnapshot().generation !== header.coordinatorGeneration) problems.push(`preamble: coordinator generation ${g.getSnapshot().generation} != recorded ${header.coordinatorGeneration}`);
   const frames = new Map();
   // Rebuilt frames are kept briefly so an advance that re-sends held poses gets the same objects, as live.
-  const xrFrame = (/** @type {number} */ row) => { if (!frames.has(row)) { if (frames.size >= 64) frames.delete(frames.keys().next().value); frames.set(row, rebuildXrFrame(capture, row)); } return frames.get(row); };
+  const xrFrame = (/** @type {number} */ row) => { if (!frames.has(row)) { if (frames.size >= 64) frames.delete(frames.keys().next().value); frames.set(row, xrCaptureEquipmentFrame(capture, row)); } return frames.get(row); };
   let ci = 0, firstDivergence = null, nonXrPoses = 0;
   const calls = header.calls;
   const rows = header.tables.advances.rows;

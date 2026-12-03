@@ -1,13 +1,13 @@
 # Ghosts: recording reuse and mannequin proposal
 
-Status: static design candidate prepared; awaiting Coordinator/Derrick review before runtime implementation.
+Status: design-only delivery complete. Derrick approved A (cyan rim/bands and held equipment) through Coordinator on 2026-12-03 at16:32 ET. Runtime continues in `.plans/2026-12-03-ghosts-runtime.md` (Bead7s3p); static QA is not runtime acceptance.
 Owner: Ghosts Task Lead, session-ac7c7ec8-461f-4036-a216-16f142311665, reporting to Coordinator session-43415b9f-d800-4133-977e-393b093a76a8.
 Bead: aerobeat-web-assembly-i8bl.
 
 ## Current decision
 Recommend one featureless humanoid with a soft luminous rim and sparse horizontal light bands. Hands hold the actual mode equipment. Personal-best ghost is Free; friend/leaderboard ghosts are Pro. These are gameplay actors, never theme scenery.
 
-Next decision: approve candidate A (recommended rim/bands), B (frosted fill), or C (dotted outline), plus lateral gameplay placement. Next product check after approved implementation: real webcam/IWER Play with a render-only ghost and unchanged scoring. No approved golden exists. ui_fidelity: not yet registered; all artwork is candidate design, not product proof.
+Decision: A approved; B and C are not implementation directions. Next product check is real webcam/IWER Play with a render-only ghost and unchanged scoring. Freeform concept fidelity is registered in the runtime plan; screenshots of the static board do not prove runtime behavior.
 
 Acceptance tracker owner: session-ac7c7ec8-461f-4036-a216-16f142311665; source-only deliverable rows recording-inventory and candidate-artifact. No screenshot-backed product acceptance is claimed.
 

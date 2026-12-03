@@ -24,6 +24,8 @@ import { appMetadata } from "./release-metadata.js";
 import { abCaptureFilename, abCaptureReadiness, buildAbJudgementCapture } from "./ab-judgement-capture.js";
 import { createPlayMovementRecorder } from "./play-movement-recording.js";
 import { parsePlayMovementFile } from "./play-movement-replay.js";
+import { createGhostSession } from "./ghost-session.js";
+import { ghostBestKey } from "./ghost-playback.js";
 import { assertRecordedContentMatches, prepareRecordedTest, createRecordedTestPlayback, recordedTestContentOptions } from "./recorded-test-source.js";
 import {
   defaultEnvironmentAssetId,
@@ -242,6 +244,9 @@ export class AeroGame extends HTMLElement {
     /** @type {ReturnType<typeof createPlayMovementRecorder> | null} */
     this.playMovementRecorder = null;
     this.playMovementRecordingSessionGeneration = -1;
+    this.ghost = createGhostSession({ onStatus: () => this.renderGhostControls() });
+    this.ghostRunKey = null;
+    this.ghostRunEligible = false;
     /** Capture Data (m5ix.17): the VR run being recorded, and where finished captures go. @type {ReturnType<typeof createXrCaptureRecorder> | null} */
     this.xrCapture = null;
     /** Signed-in athletes' captures upload in idle time unless they opted out (src/capture-upload.js). */
@@ -722,6 +727,9 @@ export class AeroGame extends HTMLElement {
         graph.gameplay.setLeaseSnapshot(aeroGameMediaLeaseCoordinator.snapshot());
         this.sessionStartRequested = true; this.activeSessionAction = action; gameplayStartAttempted = true;
         this.sessionInputKind = xrInput ? "xr" : "camera";
+        this.ghostRunKey = purpose === "play" ? ghostBestKey(graph.content.getSnapshot(), this.sessionInputKind, this.activeSessionSetup ?? this.desiredGameSetup) : null;
+        this.ghostRunEligible = purpose === "play";
+        void this.ghost.prepare(this.ghostRunKey, this.sessionInputKind);
         if (this.xrPresentation) { this.xrPresentation.playCalibrationId = null; this.xrPresentation.tposeSinceMs = null; this.xrPresentation.lostSinceMs = null; }
         if (action === "test") { this.testEquipmentVisible = true; this.resetTestEquipmentAuthoringState({ render:false }); }
         if (action === "test") this.visualTestTransportArmedOrdinal = this.sessionActionIntentOrdinal;
@@ -864,6 +872,7 @@ export class AeroGame extends HTMLElement {
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return;
     const connectionGeneration = this.connectedGeneration; const sessionGeneration = this.sessionGeneration; const graph = this.graph;
     if (!graph || !(this.isVisualTestTransportCurrent(connectionGeneration, sessionGeneration, graph) || this.isPlayTransportCurrent(connectionGeneration, sessionGeneration, graph))) return;
+    this.ghostRunEligible = false; // A seeked/practice run cannot replace a complete best.
     this.desiredTransportSeekMs = value;
     if (this.transportSeekQueued) return;
     this.transportSeekQueued = true;
@@ -2249,7 +2258,7 @@ export class AeroGame extends HTMLElement {
     const recorder = this.playMovementRecorder;
     recorder?.finish(state);
     this.playMovementUnsubscribe?.(); this.playMovementUnsubscribe = null;
-    if (dispose && recorder) { this.playMovementRecorder = null; void recorder.dispose().catch(() => {}); }
+    if (dispose && recorder) { this.playMovementRecorder = null; void this.ghost.saveTail.then(() => recorder.dispose()).catch(() => {}); }
     if (!this.playMovementRecorder) this.playMovementRecordingSessionGeneration = -1;
   }
 
@@ -2346,7 +2355,7 @@ export class AeroGame extends HTMLElement {
             const resultState = graph.gameplay.getSnapshot().session.state;
             const recorded = this.playMovementFrameContext(graph, advanceTimestampMs, input, movementSurface);
             if (recorded) this.playMovementRecorder.record({ ...recorded, clock: audioClock, equipmentPoses: equipmentMode === null ? null : advanceEquipmentPoses, renderTimelineMs: Number(poseFrame?.nowMs ?? audioClock.positionSeconds * 1000), sessionState: beforeAdvance.state, resultState });
-            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") this.queueWebcamCapture(graph); }
+            if (this.playMovementRecordingSessionGeneration === this.sessionGeneration && ["completed", "stopped"].includes(resultState)) { this.endPlayMovementRecording(resultState); if (resultState === "completed") { this.savePersonalBestGhost(graph, "camera", this.playMovementRecorder); this.queueWebcamCapture(graph); } }
           }
           const equipmentCounts = this.privatePlayEquipmentCounters;
           if (equipmentCounts && equipmentCounts.graph === graph && equipmentCounts.sessionGeneration === this.sessionGeneration && !visualTest && beforeAdvance.purpose === "play" && beforeAdvance.state === "playing" && freshPlayPose) {
@@ -2926,6 +2935,7 @@ export class AeroGame extends HTMLElement {
     const recorder = this.xrCapture; if (!recorder) return;
     recorder.finish(); this.lastXrCapture = recorder; this.xrCapture = null;
     const meta = recorder.describe();
+    if (this.graph && this.xrCaptureSessionGeneration === this.sessionGeneration) this.savePersonalBestGhost(this.graph, "xr", recorder);
     if (meta.purpose !== "play" || meta.summary.judgements === 0) return;
     this.captureSink.enqueueWhenIdle(async () => ({ blob: await recorder.toBlob(), meta: { ...meta, input: "vr" } }));
   }
@@ -2939,6 +2949,50 @@ export class AeroGame extends HTMLElement {
     const meta = { capturedAt: capture.capturedAt, purpose: "play", input: "webcam", map: { packageId: capture.song.id, songName: capture.song.name, beatSaverMapId: capture.song.sourceId, beatSaverVersionHash: capture.song.sourceVersionHash, difficulty: capture.song.difficulty, variantId: capture.song.variantId, chartId: capture.song.chartId, rulesetId: capture.song.rulesetId, mode: variant?.mode ?? null }, summary: capture.summary, durationSec: startedAt === null ? null : Math.max(0, (performance.now() - startedAt) / 1000) };
     // Copy the export into memory: the recorder's temporary files go when the next run starts.
     this.captureSink.enqueueWhenIdle(async () => { const { file } = await recorder.exportFile(capture); return { blob: new Blob([await file.arrayBuffer()], { type: "application/gzip" }), meta }; });
+  }
+
+  /** Completed, unseeked, unchanged-chart runs only; local numeric storage never changes score or uploads motion. */
+  savePersonalBestGhost(graph, inputKind, recorder) {
+    if (!recorder || !this.ghostRunEligible || !this.ghostRunKey || this.captureSink.settings.optedOut) return;
+    const snapshot = graph.gameplay.getSnapshot(), session = snapshot.session;
+    if (session.purpose !== "play" || session.state !== "completed" || this.adaptiveContentDirty) return;
+    const content = graph.content.getSnapshot();
+    if (ghostBestKey(content, inputKind, this.activeSessionSetup ?? this.desiredGameSetup) !== this.ghostRunKey) return;
+    const score = Number(snapshot.scorePartitions?.[0]?.score);
+    if (!Number.isFinite(score) || score < 0) return;
+    try {
+      const capture = inputKind === "camera" ? buildAbJudgementCapture({ build: { version: appMetadata.packageVersion, buildStamp: appMetadata.buildStamp }, gameplay: snapshot, content, colliderSettings: this.activeSessionSetup ?? getGameSetupSnapshot() }) : null;
+      this.ghost.retain({ key: this.ghostRunKey, score, inputKind,
+        metadata: { mode: content.selectedVariant?.mode, packageId: content.packageId, chartId: content.selectedVariant?.chartId },
+        exportBlob: async () => inputKind === "xr" ? recorder.toBlob() : (await recorder.exportFile(capture)).file });
+    } catch { /* Optional local ghost storage must never interrupt Results. */ }
+  }
+
+  /** Free local personal-best control in the existing configuration drawer. Remote sources require the account/API integration. */
+  renderGhostControls() {
+    const drawer = this.drawerElement();
+    if (!drawer || !this.ghost) return;
+    let group = drawer.querySelector("[data-role='ghost-controls']");
+    if (!group) {
+      group = document.createElement("fieldset"); group.dataset.role = "ghost-controls";
+      const legend = document.createElement("legend"); legend.textContent = "Ghost";
+      const label = document.createElement("label"); label.textContent = "Show ghost ";
+      const select = document.createElement("select"); select.setAttribute("aria-label", "Show ghost"); select.dataset.role = "ghost-mode";
+      for (const [value, text] of [["off", "Off"], ["personal_best", "Personal best · Free"]]) { const option = document.createElement("option"); option.value = value; option.textContent = text; select.append(option); }
+      select.addEventListener("change", () => {
+        this.ghost.setMode(select.value);
+        this.graph?.renderer.setGhostFrame?.(null);
+        if (this.graph && this.ghostRunKey) void this.ghost.prepare(this.ghostRunKey, this.sessionInputKind);
+      });
+      label.append(select);
+      const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "Clear saved ghosts";
+      clear.addEventListener("click", () => { this.graph?.renderer.setGhostFrame?.(null); void this.ghost.clear().catch(() => {}); });
+      const output = document.createElement("output"); output.dataset.role = "ghost-status"; output.setAttribute("role", "status");
+      const note = document.createElement("p"); note.textContent = "Numeric movement stays on this device. Up to 8 bests (32 MiB total); old bests may be evicted. No camera video or audio is saved.";
+      group.append(legend, label, clear, output, note); drawer.append(group);
+    }
+    const select = group.querySelector("select"); if (select) select.value = this.ghost.mode;
+    const output = group.querySelector("output"); if (output) output.textContent = this.ghost.status;
   }
 
   /** True while a run is in motion: capture uploads and serialization wait. */
@@ -3566,6 +3620,8 @@ export class AeroGame extends HTMLElement {
     const validNose = nose?.valid === true && Number.isFinite(nose.x) && nose.x >= 0 && nose.x <= 1 && Number.isFinite(nose.y) && nose.y >= 0 && nose.y <= 1 && Number.isFinite(nose.confidence) && nose.confidence >= 0.5;
     const cursors = visualSetup.noseMarkerVisible && validNose ? Object.freeze([Object.freeze({ role: "nose", x: nose.x, y: nose.y, confidence: nose.confidence })]) : Object.freeze([]);
     const cursorOptions = { grid: GAMEPLAY_CURSOR_GRID, minConfidence: 0.5, sizeCssPx: 32, noseMarkerVisible: visualSetup.noseMarkerVisible, noseMarkerScale: visualSetup.noseMarkerScale };
+    const ghostVisible = session.purpose === "play" && !this.menuOpen && ["playing", "paused_manual", "paused_tracking", "paused_safety"].includes(session.state);
+    graph.renderer.setGhostFrame?.(ghostVisible ? this.ghost.render(Number(session.timelinePositionMs ?? 0)) : null);
     return graph.renderer.renderGameplayFrameWithCursorsAndEquipment(frame, cursors, cursorOptions, equipment, { grid: GAMEPLAY_CURSOR_GRID });
   }
 
@@ -4076,6 +4132,7 @@ export class AeroGame extends HTMLElement {
 
   renderPresenters() {
     if (!this.graph) return;
+    this.renderGhostControls();
     const versionLabel=this.shadowRoot?.querySelector("[data-role='app-version']");if(versionLabel instanceof HTMLElement&&versionLabel.textContent!==appMetadata.packageVersion)versionLabel.textContent=appMetadata.packageVersion;
     this.renderInteractionShell(); this.renderGameSetupControls(); this.renderCameraPoseControls(); this.renderColliderVolumeControls(); this.syncCameraPresentation(); this.syncDebugCameraPresentation();
     const content = this.graph.content.getSnapshot();
@@ -4929,6 +4986,8 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.ghost.reset(); this.ghostRunKey = null; this.ghostRunEligible = false;
+    if (finalState === "destroyed") this.ghost.dispose();
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();

@@ -24,6 +24,8 @@
     "test:movement-replay": "AEROBEAT_AB_SIGNED_DIR=dist-friend-game AEROBEAT_AB_TEST_REPLAY=1 node scripts/validate-ab-capture-browser.js && AEROBEAT_DIRECTION_SIGNED_DIR=dist-friend-game AEROBEAT_DIRECTION_RECORDING_DIR=.tmp/movement-native-replay-recordings AEROBEAT_DIRECTION_INCLUDE_LATE=1 AEROBEAT_DIRECTION_TEST_REPLAY=1 AEROBEAT_DIRECTION_RECORDING_COST=1 AEROBEAT_DIRECTION_OUTPUT=.tmp/direction-native-replay.json node scripts/validate-flow-direction-reversal-browser.js",
     "test:bomb-core": "AEROBEAT_BOMB_SIGNED_DIR=dist-friend-game node scripts/validate-bomb-core-browser.js",
     "test:movement-storage": "node scripts/validate-movement-chunk-store-browser.js && node scripts/validate-movement-record-bound-browser.js",
+    "test:ghosts": "node --test test/ghost-best-store.test.js test/ghost-playback.test.js test/ghost-session.test.js",
+    "test:ghost-storage-browser": "AEROBEAT_GHOST_STORE_BROWSER=1 node --test test/ghost-best-store.test.js",
     "test:disk-recording": "npm run test:movement-storage && npm run test:movement-replay",
     "test:playtest-bug-batch": "AEROBEAT_SIGNED_NJS_DIR=dist-friend-game node scripts/validate-sonic-heroes-import-browser.js && AEROBEAT_SIGNED_BOXING_DIR=dist-friend-game AEROBEAT_REPETITION_TEST=1 node scripts/validate-same-hand-reimport-browser.js && npm run test:movement-replay",
     "perf:vr-judge": "node scripts/perf-vr-judge.mjs --seconds=20 --budget-p95-ms=8",
