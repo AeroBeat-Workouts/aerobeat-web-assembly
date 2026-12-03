@@ -1,6 +1,90 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Ready QA: exact fe6 host-yield candidate staged; NO active grant or launch authority
+## Actual QA complete: warm+visual PASS / strict250 FAIL; ALL owned resources closed
+
+NEW explicit Center grant Dec3 05:35–06:00ET, Spark-c cores4–7/8GiB/ONE software
+browser/noGPU, read-only runtime/owned scratch. Absolute STOP05:58:30, cleanup05:59,
+parent independent report06:00. Parent ALREADY launched this exact host-yield native
+at05:35; verified live05:35:51 and passive snapshot05:37 confirms correct155→849a,
+continuousCPU4/profile/performance-only/expect-family-warm, actual countdown/playing.
+Owner3943184/PGID3943184, browser3943203, driver3943270; detached Bashwrapper3943182
+PPID1 must ALSO exit after owner. Latest spark-owner.json is authoritative. This worker
+ONLY monitors/collects the existing case; no duplicate, restart, new probe or screenshot.
+
+After native completion AND all owned PIDs/wrapper/ports absent, ONE sequential normal
+90/190 AFTER is approved if it can finish by05:59, same START05:35/STOP05:58:30,
+new OUT=.tmp/hostyield-normal90-after, SAME valid620 BEFORE refs (never rerun).
+Detach only nohup/setsid/taskset command, not cd&&mkdir compound. Natural native first
+must establish warm during N/nonmutation/final rating, valid next frame, whole-live250
+and end→valid; CLI alone is not that proof. Collect all jobs/latest closure handles,
+retain all prior results, update tracker/plan; report ONE actual outcome/cleanup milestone
+(or early genuine native next-stage failure requiring parent action). No extension/backfill.
+
+### Actual native result and sequential normal handoff
+
+Native completed05:40:08, actualdriver1 (8/10), no manifest error/timeout/restart.
+Exact84e9f91+/8401/86; full natural155→849a233.7359375s. N0finalrating countedtrue,
+2→-0.135795215; finishAdaptive283546.1→283548.6, N0end285268.8. ACTUAL familywarm
+93255.4→116434.3ms (23.1789s), N0playing before/after, noerror/foregroundUnchanged:
+package/chart/sessionPackageId/sessionGen2/audioSourceId/frameTimer1 ALL unchanged.
+N1 NOW starts sameworld/app/XR session/calibration (builds1/reuses1), Sandstorm/gen4/
+frameTimer1, realnative render290714.1/completedcallbacksubmitted290729.3. End→valid
+5460.5ms. Inclusive whole-live46571.2→290729.3,2523intervals, max965.2ms FAIL250.
+Complete boundary[end-1500,valid]68intervals same965.2; CLI broaderreadiness69intervals.
+Other whole-live952ms whilewarm/744.4ms postend and several>250 remain actual failures.
+No screenshot/barrier/override in native. Warm PASS does NOT make performance pass.
+
+Remaining measured path: postN refreshLibrary285268.8→288952.3=3683.5ms;
+playInHostedVr1745.7, requestLibrarySelection1686.9, selectedaudio794.3/decode749.7;
+N1cachedprepareAdaptiveSong3.7ms. These are actual enclosing spans, not dominant CPU
+function attribution. Full nativeJSON/rawtrace/logs/metadata collected locally under
+`.tmp/hostyield-native-after` (653/655). Existing readonly helper70f6e177-9459-4381-9006-ca0c023560e5
+reused for ONLY local965/952ms CPU sample attribution; no new runtime probe/auditor.
+
+EXACT native wrapper3943182/owner3943184/browser3943203/driver3943270 +5173/19801
+ABSENT05:40:53. Only then ONE approved normal AFTER launched05:41:28 (654), using
+correct detached simple command, sameBUILD/grant/STOP and unchanged620 refs.
+Actualowner3967334/PGID3967334/PPID1; browser3967358, driver3967419 (656 metadata).
+No retained compound wrapper this time. Normal finished05:44:59, actualdriver1(9/10)
+solely because its visual-clockcase nativegap2078.9ms failed; NOT performance evidence.
+CorrectAPI1d436→849a, sameapp/world/session/calibration PASS, builds1/reuses1.
+BOTH actual golden comparisons PASS5% with ZERO masks against SAME valid620 refs:
+song1=3.16%, song2=3.63%. Original awaited identity seam ready13.3618/151.9462 scene
+seconds, released90.0154/190.0133. Actual shots91.5693→92.2476 and190.4041→191.0923,
+songMs0; no replacement clock, synthetic render or BEFORE rerun.
+
+Final closure05:45:37 (657): ALL native wrapper3943182/owner3943184/browser3943203/
+driver3943270 AND normal3967334/3967358/3967419 ABSENT;5173/19801 ABSENT.
+ALL651–657 jobs collected0. Helper70 finished readonly/local, no further work. No active
+browser, owner, controller, tunnel, runtime PID or managed job. Native fullJSON/rawtrace/
+logs and normal images/clocks/profile/logs/metadata are local in `.tmp/hostyield-native-after`
+and `.tmp/hostyield-normal90-after`. Normal rawtrace intentionally retained ONLY in
+Spark OUT; passive build/artifacts retained, not deleted. Parent owns independent
+Center verification/return before06:00. No claim of that return on parent's behalf.
+No further launch/restart/backfill, source suite, product/SDK/vendor change or new probe.
+
+Actual local CPU helper isolated the SAME authoring-persistence record copy/canonical
+serialization callback in BOTH965.2 and952ms gaps, unlike old845's unattributed task.
+Correct integration navigationStart4358517236562us, pid/tid3943484; Profile0x1start
+4358517264954us. FunctionCall286580.097/902.921ms and95281.877/857.600ms; actual
+longtasks286579.9/904 and95281.2/859ms. APIchunk`api-content-CMlTlORo.js` human
+entry2:59137→anon2:36156→anon2:36176→copyRecord2:44161→clonewrapper2:12929 OR
+canonicalJson2:11246(recursive). Exclusive sampled gap estimates canonical384.603/
+392.004ms, clone206.907/208.479, copyRecord76.765/79.054, GC79.045/33.193; `(program)`
+only59.519/76.830ms (~6–8%). No vendor hash/inflate or adaptive planning hot ancestor.
+Async parent above callback is NOT captured: do not invent its higher-level caller.
+Sampling overlap estimates are not separate exact wall timers; GC/program stay distinct.
+No source patch/test/probe/framework was added for this attribution.
+
+Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev162372:3/5 verified
+(60% local-built; installed/public0). Normal1PASS, normal2PASS, familywarmPASS;
+native boundaryFAIL and whole-liveFAIL. SAME five requirements/references/250/5%
+unchanged; no overall acceptance/release. Bead remains parent-owned OPEN. Old845
+281.7subset/noN1/normal3.14–3.72% remain historical, not erased or relabeled.
+Native immediate failure was reported once for source action; the final outcome/cleanup
+milestone follows committed checkpoint/push, with all work collected.
+
+## Frozen host-yield build readiness (completed before current grant)
 
 Cherry-picked ONLY approvedfe6f53c30ac015b3f347e70f761042eb6f7f6f61 as84e9f91
 onto22b0726(1feb)/content8401/vendor86. Source identity/tree0f5f11627a1f0e335a248dee643190b20f8b6244
