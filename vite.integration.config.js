@@ -17,9 +17,9 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 const packages = Object.entries(pkg.dependencies ?? {}).filter(([, spec]) => typeof spec === "string" && spec.startsWith("file:")).map(([name, spec]) => {
   let path = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
-  // Themes and the renderer are consumed at their release pin, not from a live sibling.
+  // Themes, renderer and content SDK are consumed at their release pin, not from a live sibling.
   // A stale renderer can bundle successfully but fail startup on a required runtime API.
-  if (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer") {
+  if (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer" || name === "@aerobeat/web-content") {
     const pin = releaseDependencyPins.find((p) => p.name === name);
     if (!pin) throw new Error(`Integration theme has no release pin: ${name}`);
     const snapshot = fileURLToPath(new URL(`.tmp/theme-snapshots/${pin.directory}/`, root));
