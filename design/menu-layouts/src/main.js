@@ -48,6 +48,13 @@ const nav = {
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
     if (!screens[id]) { console.warn('no screen', id); return false; }
+    // Legacy playlist/options/play aliases must obey the same Community entry rules.
+    const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
+    if (communityPlaylist && state.account !== 'premium') { id = 'community'; params = {}; }
+    else if (communityPlaylist && !discoveryState.acceptedWarning) {
+      params = { next: 'discovery-preview', nextParams: { ...params, id: communityPlaylist.id } };
+      id = 'community-warning';
+    }
     syncReviewSession();
     kit.clear();
     nav.current = id; nav.params = params;

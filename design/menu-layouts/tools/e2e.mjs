@@ -818,6 +818,56 @@ if (discoveryOnly) {
   await step('results-home', 'home');
   await signout();
 }
+// Regression for the observed generic-route Community bypass. These direct-route fixtures
+// call the real canonical navigation boundary, never a screen builder or assigned handler.
+const gateSourceState = await page.evaluate(() => ({ account: window.__ml.state.account,
+  acceptedWarning: window.__ml.discoveryState.acceptedWarning, route: window.__ml.nav.current, params: { ...window.__ml.nav.params } }));
+try {
+  for (const account of ['guest', 'free']) for (const route of ['playlist', 'options', 'play', 'discovery-preview', 'playlist-reactions', 'playlist-issue']) {
+    for (const spoof of [false, true]) {
+      const immediate = await page.evaluate(([account, route, spoof]) => {
+        const { state, discoveryState, nav, kit } = window.__ml;
+        state.account = account; discoveryState.acceptedWarning = false;
+        const start = window.__screenLog.length;
+        nav.go(route, { id: 'discovery-community-1', ...(spoof ? { previewRoute: 'playlist', from: 'official', fromParams: { year: 2026, month: 11 } } : {}) });
+        return { current: nav.current, log: window.__screenLog.slice(start), exposed: [...kit.items]
+          .filter((it) => it.alive && !it.removing && (['songs', 'play', 'hud-panel', 'hud-pause', 'discovery-heart', 'discovery-issue-0', 'discovery-reaction-0'].includes(it.key) || String(it.key).startsWith('opt-')))
+          .map((it) => it.key) };
+      }, [account, route, spoof]);
+      ok(immediate.current === 'community' && immediate.log.length > 0 && immediate.log.every((s) => s === 'community') && immediate.exposed.length === 0,
+        `${account} direct ${route}${spoof ? ' with previewRoute/origin spoof' : ''} is gated before any Community song/options/reaction/gameplay build: ${JSON.stringify(immediate)}`);
+      await settle();
+      ok(await screen() === 'community' && await part('songs') === null && await part('hud-panel') === null && await part('play') === null
+        && await page.evaluate(() => !window.__ml.discoveryState.acceptedWarning), `${account} direct ${route}${spoof ? ' spoof' : ''} remains gated after settling; no Community songs, Play or warning acceptance`);
+    }
+  }
+  const premiumGate = await page.evaluate(() => {
+    const { state, discoveryState, nav, kit } = window.__ml;
+    state.account = 'premium'; discoveryState.acceptedWarning = false;
+    const start = window.__screenLog.length;
+    nav.go('playlist', { id: 'discovery-community-1', previewRoute: 'playlist', from: 'official', fromParams: { year: 2026, month: 11 } });
+    return { route: nav.current, next: nav.params.next, id: nav.params.nextParams?.id,
+      log: window.__screenLog.slice(start), exposed: [...kit.items].some((it) => it.alive && !it.removing && ['songs', 'play', 'hud-panel'].includes(it.key)) };
+  });
+  ok(premiumGate.route === 'community-warning' && premiumGate.next === 'discovery-preview' && premiumGate.id === 'discovery-community-1'
+    && premiumGate.log.every((s) => s === 'community-warning') && !premiumGate.exposed,
+    'Premium unaccepted generic playlist is warned before rendering and its continuation is canonical discovery-preview');
+  await settle();
+  await step('discovery-warning-continue', 'discovery-preview');
+  ok(await page.evaluate(() => window.__ml.discoveryState.acceptedWarning && window.__ml.nav.params.id === 'discovery-community-1')
+    && Boolean(await part('songs') && await part('play')), 'genuine warning Continue accepts once and opens the requested Community discovery preview');
+} finally {
+  await page.evaluate((saved) => {
+    window.__ml.state.account = saved.account;
+    window.__ml.discoveryState.acceptedWarning = saved.acceptedWarning;
+    window.__ml.nav.go(saved.route, saved.params);
+    window.__ml.state.chrome.rebuild();
+  }, gateSourceState);
+  await settle();
+}
+ok(await page.evaluate((saved) => window.__ml.state.account === saved.account && window.__ml.discoveryState.acceptedWarning === saved.acceptedWarning
+  && window.__ml.nav.current === saved.route && JSON.stringify(window.__ml.nav.params) === JSON.stringify(saved.params), gateSourceState),
+  'direct-route regression restores source account, warning state and navigation before the existing discovery journeys');
 const params = () => page.evaluate(() => ({ ...window.__ml.nav.params }));
 const savedIds = () => page.evaluate(() => [...window.__ml.discoveryState.saved].sort());
 const reaction = () => page.evaluate(() => {
