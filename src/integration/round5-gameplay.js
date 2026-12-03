@@ -1,3 +1,4 @@
+// @ts-check
 // Production presenters for registered Round5 PAUSE and BETWEEN-A, design810b438.
 // No prototype imports, run state, timers, input controller, audio or game mutation.
 // All images are decoded CanvasImageSource|null supplied by the host.

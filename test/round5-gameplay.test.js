@@ -1,3 +1,4 @@
+// @ts-check
 // Source-only presenter + production createKit contract tests. Fake canvas/scene
 // supplier: not actual browser/native-input, built-flow or fidelity acceptance.
 import test from 'node:test';
