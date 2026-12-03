@@ -170,12 +170,34 @@ function cacheHeaders(headers) {
   return safe;
 }
 
+/** @typedef {Partial<Record<'requestTime' | 'dnsStart' | 'dnsEnd' | 'connectStart' | 'connectEnd' | 'sendStart' | 'sendEnd' | 'receiveHeadersStart' | 'receiveHeadersEnd', number>>} ChromeTiming */
+
+/**
+ * Existing response.timing only: requestTime is monotonic seconds; the other offsets are already ms.
+ * Chrome uses -1 for unavailable phases. Do not infer wire time from renderer event timestamps.
+ * @param {ChromeTiming} [timing]
+ */
+export function resourceTiming(timing) {
+  if (!timing) return null;
+  /** @type {Record<string, number | null>} */
+  const safe = {};
+  for (const name of /** @type {const} */ (['requestTime', 'dnsStart', 'dnsEnd', 'connectStart', 'connectEnd', 'sendStart', 'sendEnd', 'receiveHeadersStart', 'receiveHeadersEnd'])) {
+    const value = timing[name];
+    safe[name === 'requestTime' ? 'requestTimeMs' : name] = typeof value === 'number' && Number.isFinite(value) && value >= 0
+      ? name === 'requestTime' ? diagnosticMs(value) : value : null;
+  }
+  return safe;
+}
+
+/** @param {string | undefined} value */
+const safeMime = (value) => typeof value === 'string' && value.length <= 100 && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/iu.test(value) ? value : null;
+
 /**
  * Passive request ledger. Redirect hops get separate rows; unfinished requests keep null durations.
  * Only explicit safe fields and whitelisted cache summaries are copied, never raw headers, bodies or failure text.
  */
 export function requestTimings() {
-  /** @typedef {{ origin: string | null, path: string | null, startMs: number | null, responseMs: number | null, durationMs: number | null, status: number | null, encodedBytes: number | null, servedFromCache: boolean, fromDiskCache: boolean, fromServiceWorker: boolean, cacheHeaders: Record<string, string>, outcome: string }} RequestTiming */
+  /** @typedef {{ origin: string | null, path: string | null, startMs: number | null, responseMs: number | null, durationMs: number | null, status: number | null, encodedBytes: number | null, servedFromCache: boolean, fromDiskCache: boolean, fromServiceWorker: boolean, cacheHeaders: Record<string, string>, mimeType: string | null, networkTiming: ReturnType<typeof resourceTiming>, outcome: string }} RequestTiming */
   /** @type {RequestTiming[]} */
   const requests = [];
   /** @type {Map<string, { row: RequestTiming, timestamp: number }>} */
@@ -191,17 +213,18 @@ export function requestTimings() {
     if (Number.isFinite(bytes)) entry.row.encodedBytes = Number(bytes);
     active.delete(id);
   };
-  /** @param {{ requestId: string, response: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown> }, timestamp: number }} event */
+  /** @param {{ requestId: string, response: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown>, timing?: ChromeTiming, mimeType?: string }, timestamp: number }} event */
   const response = (event) => {
     const entry = active.get(event.requestId);
     if (!entry) return;
     Object.assign(entry.row, { responseMs: diagnosticMs(event.timestamp - entry.timestamp), status: event.response.status,
-      fromDiskCache: Boolean(event.response.fromDiskCache), fromServiceWorker: Boolean(event.response.fromServiceWorker), cacheHeaders: cacheHeaders(event.response.headers) });
+      fromDiskCache: Boolean(event.response.fromDiskCache), fromServiceWorker: Boolean(event.response.fromServiceWorker), cacheHeaders: cacheHeaders(event.response.headers),
+      mimeType: safeMime(event.response.mimeType), networkTiming: resourceTiming(event.response.timing) });
   };
   return {
     requests,
     response,
-    /** @param {{ requestId: string, timestamp: number, request: { url: string }, redirectResponse?: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown> } }} event */
+    /** @param {{ requestId: string, timestamp: number, request: { url: string }, redirectResponse?: { status: number, fromDiskCache?: boolean, fromServiceWorker?: boolean, headers?: Record<string, unknown>, timing?: ChromeTiming, mimeType?: string } }} event */
     started(event) {
       if (event.redirectResponse) {
         response({ ...event, response: event.redirectResponse });
@@ -209,7 +232,7 @@ export function requestTimings() {
       }
       first ??= event.timestamp;
       const row = { ...requestIdentity(event.request.url), startMs: diagnosticMs(event.timestamp - first), responseMs: null,
-        durationMs: null, status: null, encodedBytes: null, servedFromCache: false, fromDiskCache: false, fromServiceWorker: false, cacheHeaders: {}, outcome: 'pending' };
+        durationMs: null, status: null, encodedBytes: null, servedFromCache: false, fromDiskCache: false, fromServiceWorker: false, cacheHeaders: {}, mimeType: null, networkTiming: null, outcome: 'pending' };
       requests.push(row);
       active.set(event.requestId, { row, timestamp: event.timestamp });
     },
@@ -313,7 +336,7 @@ async function main() {
     const network = requestTimings();
     const diagnostics = { networkEnabled: false, instrumentationErrors: 0, requests: network.requests,
       scripting: /** @type {ReturnType<typeof scriptingTiming>[]} */ ([]),
-      note: 'Request startMs is relative to first observed request; pending durations are unknown. Scripting snapshots are cumulative CDP time at existing menu/after-run heap reads, after GC; TaskDuration includes ScriptDuration.' };
+      note: 'Request startMs is relative to first observed request; pending durations are unknown. networkTiming requestTimeMs is monotonic ms; phase fields are ms offsets from that anchor (-1 becomes null), not renderer event elapsed times. Scripting snapshots are cumulative CDP time at existing menu/after-run heap reads, after GC; TaskDuration includes ScriptDuration.' };
     details.diagnostics = diagnostics;
     /** @template T @param {(event: T) => void} fn */
     const passive = (fn) => (/** @type {T} */ event) => { try { fn(event); } catch { diagnostics.instrumentationErrors++; } };

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixtureFor, keyLines, parseArgs, parseGoldens, pinStatus, planGates, playlistGroups, renderReport } from "../scripts/release/gates.mjs";
-import { intervals, judge, percentiles, requestIdentity, requestTimings, scriptingTiming, shortestMap } from "../scripts/release/perf-release.mjs";
+import { intervals, judge, percentiles, requestIdentity, requestTimings, resourceTiming, scriptingTiming, shortestMap } from "../scripts/release/perf-release.mjs";
 
 const fixtures = JSON.parse(readFileSync(new URL("../releases/fixtures.json", import.meta.url), "utf8"));
 
@@ -121,7 +121,7 @@ test("perf diagnostics: finished requests retain safe cache, response and total 
   n.response({ requestId: "SECRET", timestamp: 10.12, response: { status: 200, fromDiskCache: true, fromServiceWorker: true } });
   n.finished({ requestId: "SECRET", timestamp: 10.25, encodedDataLength: 123 });
   assert.deepEqual(n.requests, [{ origin: "https://site.test", path: "/assets/app-a.js", startMs: 0, responseMs: 120,
-    durationMs: 250, status: 200, encodedBytes: 123, servedFromCache: true, fromDiskCache: true, fromServiceWorker: true, cacheHeaders: {}, outcome: "finished" }]);
+    durationMs: 250, status: 200, encodedBytes: 123, servedFromCache: true, fromDiskCache: true, fromServiceWorker: true, cacheHeaders: {}, mimeType: null, networkTiming: null, outcome: "finished" }]);
   assert.ok(!JSON.stringify(n.requests).includes("SECRET"));
   // Late/unmatched events cannot change the completed row.
   n.failed({ requestId: "SECRET", timestamp: 11 });
@@ -144,6 +144,37 @@ test("perf diagnostics: only bounded scalar cache headers survive mixed-case loo
     "cache-control": "a".repeat(250), age: "not-seconds", "x-cache": ["SECRET"], "cf-cache-status": "HIT\nSECRET"
   } } });
   assert.deepEqual(n.requests[0].cacheHeaders, { "cache-control": "a".repeat(200) });
+});
+
+test("perf diagnostics: Chrome response timing keeps only finite available phase numbers", () => {
+  assert.equal(resourceTiming(), null);
+  assert.deepEqual(resourceTiming({}), { requestTimeMs: null, dnsStart: null, dnsEnd: null, connectStart: null, connectEnd: null,
+    sendStart: null, sendEnd: null, receiveHeadersStart: null, receiveHeadersEnd: null });
+  const timing = { requestTime: 12.345, dnsStart: -1, dnsEnd: -1, connectStart: 0, connectEnd: 1.25,
+    sendStart: 1.5, sendEnd: 2, receiveHeadersStart: 33.3, receiveHeadersEnd: 34.5, extra: "SECRET" };
+  assert.deepEqual(resourceTiming(timing), { requestTimeMs: 12345, dnsStart: null, dnsEnd: null, connectStart: 0, connectEnd: 1.25,
+    sendStart: 1.5, sendEnd: 2, receiveHeadersStart: 33.3, receiveHeadersEnd: 34.5 });
+  const invalid = resourceTiming({ requestTime: -1, dnsStart: NaN, dnsEnd: Infinity, connectStart: -Infinity, sendStart: -2 });
+  assert.ok(invalid && Object.values(invalid).every((value) => value === null));
+});
+
+test("perf diagnostics: existing response events supply bounded MIME and network timing without rewriting elapsed times", () => {
+  const n = requestTimings();
+  n.started({ requestId: "r", timestamp: 10, request: { url: "https://site.test/unidentified" } });
+  n.response({ requestId: "r", timestamp: 13.36, response: { status: 200, mimeType: "application/wasm",
+    timing: { requestTime: 10, sendStart: 1, sendEnd: 2, receiveHeadersStart: 5, receiveHeadersEnd: 6 } } });
+  n.finished({ requestId: "r", timestamp: 13.35, encodedDataLength: 100 });
+  assert.equal(n.requests[0].path, null);
+  assert.equal(n.requests[0].mimeType, "application/wasm");
+  assert.equal(n.requests[0].networkTiming?.requestTimeMs, 10000);
+  assert.equal(n.requests[0].networkTiming?.receiveHeadersEnd, 6);
+  assert.equal(n.requests[0].responseMs, 3360);
+  assert.equal(n.requests[0].durationMs, 3350);
+  for (const mimeType of ["text/html; token=SECRET", "text/" + "a".repeat(100), "text/html\nSECRET"]) {
+    n.started({ requestId: "m", timestamp: 14, request: { url: "https://site.test/" } });
+    n.response({ requestId: "m", timestamp: 15, response: { status: 200, mimeType } });
+    assert.equal(n.requests.at(-1)?.mimeType, null);
+  }
 });
 
 test("perf diagnostics: redirect hops, failures, cancellation and pending requests stay distinct", () => {
