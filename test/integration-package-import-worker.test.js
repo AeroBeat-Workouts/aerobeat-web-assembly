@@ -1,0 +1,301 @@
+// @ts-check
+// Source-only worker-boundary regressions. The fake Worker does not detach buffers;
+// real browser responsiveness and transferable ownership are separate product checks.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { exportConvertedPackages, renderGeneratedSong } from "@aerobeat/web-content-authoring";
+import { persistPackages } from "../src/integration/library-import.js";
+import { buildSongPackages, createApiClient, prepareApiSong, toMenuPlaylist } from "../src/integration/api-content.js";
+import { materializeConvertedSong } from "../src/integration/package-import-worker.js";
+import { importConvertedSong } from "../src/integration/package-import-client.js";
+
+const original = JSON.parse(readFileSync(new URL("../design/integration-research/b2b-shadowboxr.json", import.meta.url), "utf8"));
+const source = { sourceProvider: "beatsaver", sourceId: "32ca9", songName: "Worker regression" };
+const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+function fixture() {
+  const bundle = structuredClone(original);
+  const song = new Uint8Array(128);
+  song.set([0x4f, 0x67, 0x67, 0x53]);
+  song.set(new TextEncoder().encode("vorbis"), 30);
+  bundle.audioManifest.verify = { kind: "sha256", sha256: hash(song).slice(7) };
+  bundle.audioContentHash = hash(song);
+  const second = structuredClone(bundle.packages[0]);
+  second.difficulty = "Hard";
+  second.package.packageId += "-hard";
+  second.packageId = second.package.packageId;
+  bundle.packages.push(second);
+  return { bundle, song };
+}
+
+const apiMap = toMenuPlaylist({ id: "worker-regression", songs: [{ provider: source.sourceProvider, mapId: source.sourceId, title: source.songName }] }).maps[0];
+function apiFor(bundle) {
+  return createApiClient({ fetch: async (input) => {
+    assert.equal(new URL(input).pathname, "/v1/maps/beatsaver/32ca9/package");
+    return new Response(JSON.stringify(bundle), { status: 200 });
+  } });
+}
+
+function capturingStore(events = []) {
+  const batches = [];
+  return {
+    schemaVersion: 9,
+    batches,
+    async putCollection(batch) {
+      events.push("commit");
+      batches.push(batch);
+    }
+  };
+}
+
+// Wall-clock publication fields do not participate in collection/package identity.
+function withoutClock(batch) {
+  const copy = structuredClone(batch);
+  for (const row of [copy.collection, ...copy.packages]) {
+    delete row.createdAtMs;
+    delete row.writeToken;
+  }
+  return copy;
+}
+
+function fakeWorker(store, events = []) {
+  return {
+    onmessage: null,
+    onerror: null,
+    messages: [],
+    terminateCount: 0,
+    postMessage(message, transfer) {
+      this.messages.push({ message, transfer });
+      // Keep event delivery asynchronous like a real Worker. Use production export
+      // and persistence logic, not a parallel fake implementation of finalization.
+      queueMicrotask(async () => {
+        try {
+          const selection = await materializeConvertedSong(message.bundle, message.song, message.source, store);
+          this.onmessage({ data: { ok: true, selection } });
+        } catch (error) {
+          this.onmessage({ data: { ok: false, error: { message: error.message, code: error.code, stage: error.stage } } });
+        }
+      });
+    },
+    terminate() {
+      this.terminateCount += 1;
+      events.push("terminate");
+    }
+  };
+}
+
+test("prepareApiSong sends verified rendered assets to importConverted and preserves export versus persistence failures", async () => {
+  const { bundle, song } = fixture();
+  const selection = { collectionId: "collection:worker-test", packageId: "worker-test" };
+  const notes = [];
+  let imports = 0;
+  let failure = null;
+  const ports = {
+    acquireBeatSaverAudio: async (mapId, entry) => {
+      assert.equal(mapId, source.sourceId);
+      assert.equal(entry, bundle.audioManifest.source.entry);
+      return song;
+    },
+    importPackages: null,
+    decode: async () => { throw new Error("unedited Vorbis must not decode"); },
+    encodeVorbis: async () => { throw new Error("unedited Vorbis must not encode"); },
+    async importConverted(receivedBundle, renderedSong, receivedSource) {
+      imports += 1;
+      assert.deepEqual(receivedBundle, bundle);
+      assert.deepEqual(renderedSong, song);
+      assert.deepEqual(receivedSource, { ...source, songName: bundle.packages[0].package.songName });
+      if (failure) throw failure;
+      return selection;
+    }
+  };
+  const say = (note) => notes.push(note);
+  assert.deepEqual(await prepareApiSong(apiFor(bundle), apiMap, ports, say), selection);
+  assert.equal(imports, 1);
+  assert.deepEqual(notes, []);
+
+  failure = Object.assign(new Error("invalid converted chart"), { stage: "export" });
+  assert.equal(await prepareApiSong(apiFor(bundle), apiMap, ports, say), null);
+  assert.match(notes[0], /invalid converted chart.*BeatSaver import/);
+  const persistenceError = new Error("persistence unavailable");
+  failure = persistenceError;
+  await assert.rejects(prepareApiSong(apiFor(bundle), apiMap, ports, say), (error) => error === persistenceError);
+  assert.equal(notes.length, 1, "persistence failures must not offer BeatSaver fallback");
+  assert.equal(imports, 3);
+
+  const mismatch = song.slice();
+  mismatch[mismatch.length - 1] ^= 1;
+  assert.equal(await prepareApiSong(apiFor(bundle), apiMap, { ...ports, acquireBeatSaverAudio: async () => mismatch }, say), null);
+  assert.equal(imports, 3, "audio mismatch must be refused before importConverted");
+  assert.match(notes[1], /does not match.*BeatSaver import/);
+});
+
+test("default buildSongPackages and prepareApiSong succeed without Worker or importConverted", async () => {
+  const { bundle, song } = fixture();
+  const expectedPackages = await exportConvertedPackages({ bundle, song });
+  const selection = { collectionId: "collection:direct-test", packageId: "direct-test" };
+  let imports = 0;
+  const ports = {
+    acquireBeatSaverAudio: async () => song,
+    async importPackages(packages, receivedSource) {
+      imports += 1;
+      assert.deepEqual(packages, expectedPackages);
+      assert.ok(packages.every((p) => p.bytes instanceof Uint8Array));
+      assert.deepEqual(receivedSource, { ...source, songName: bundle.packages[0].package.songName });
+      return selection;
+    }
+  };
+  assert.equal(typeof globalThis.Worker, "undefined", "Node run has no browser Worker fallback");
+  const built = await buildSongPackages(apiFor(bundle), apiMap, ports);
+  assert.equal(built.ok, true);
+  assert.deepEqual(built.packages, expectedPackages);
+  assert.equal(imports, 0, "buildSongPackages returns packages without importing");
+  assert.deepEqual(await prepareApiSong(apiFor(bundle), apiMap, ports, () => assert.fail("no fallback expected")), selection);
+  assert.equal(imports, 1);
+});
+
+test("generated finalization preserves real package hashes, difficulty order and deduplicated audio", async () => {
+  const { bundle, song } = fixture();
+  const before = structuredClone(bundle);
+  const rendered = await renderGeneratedSong({ bundle, audio: song });
+  assert.deepEqual(rendered.song, song, "synthetic source audio genuinely matches its manifest");
+  const exported = await exportConvertedPackages({ bundle, song });
+  const directStore = capturingStore();
+  const expected = await persistPackages(directStore, exported, source);
+  const workerStore = capturingStore();
+  const selection = await materializeConvertedSong(bundle, song, source, workerStore);
+  assert.deepEqual(selection, expected);
+  assert.equal(workerStore.batches.length, 1);
+  const batch = workerStore.batches[0];
+  assert.deepEqual(withoutClock(batch), withoutClock(directStore.batches[0]));
+  assert.deepEqual(batch.packages.map((p) => p.packageHash), exported.map((p) => p.packageHash));
+  assert.deepEqual(batch.collection.packages.map((p) => p.difficultyId), ["Expert", "Hard"]);
+  assert.equal(batch.collection.sourceProvider, "aerobeat-api-beatsaver");
+  assert.equal(batch.collection.sourceId, source.sourceId);
+  assert.equal(batch.collection.songName, source.songName);
+  assert.equal(batch.collection.schemaVersion, 9);
+  assert.equal(batch.assets.length, 1);
+  assert.equal(batch.assets[0].contentHash, hash(song));
+  assert.deepEqual(batch.assets[0].bytes, song);
+  for (const row of batch.packages) {
+    assert.equal(row.schemaVersion, 9);
+    assert.deepEqual(row.assetRefs, [{ path: bundle.songFilename, contentHash: hash(song) }]);
+    assert.equal(row.package.song.audio.contentHash, hash(song));
+  }
+  assert.deepEqual(bundle, before, "finalization must not mutate input chart bundle");
+});
+
+test("invalid second converted chart rejects at export before any collection is written", async () => {
+  const { bundle, song } = fixture();
+  bundle.packages[1].package.packageId = "";
+  const store = capturingStore();
+  await assert.rejects(materializeConvertedSong(bundle, song, source, store), (error) => {
+    assert.equal(error.stage, "export");
+    assert.match(error.message, /validation|invalid/i);
+    return true;
+  });
+  assert.equal(store.batches.length, 0);
+});
+
+test("a corrupted second AEROPKG1 export is rejected before persistence publishes anything", async () => {
+  const { bundle, song } = fixture();
+  const exported = await exportConvertedPackages({ bundle, song });
+  exported[1].bytes = exported[1].bytes.slice();
+  exported[1].bytes[exported[1].bytes.length - 1] ^= 1;
+  const store = capturingStore();
+  await assert.rejects(persistPackages(store, exported, source));
+  assert.equal(store.batches.length, 0);
+});
+
+test("client posts rendered audio for transfer, refreshes only after commit and always terminates", async () => {
+  const { bundle, song } = fixture();
+  const events = [];
+  const store = capturingStore(events);
+  const worker = fakeWorker(store, events);
+  const game = { async refreshLibrary(...args) {
+    assert.equal(store.batches.length, 1);
+    assert.deepEqual(args, [undefined, { autoSelect: false }]);
+    events.push("refresh");
+  } };
+  const selection = await importConvertedSong(game, bundle, song, source, { workerFactory: (...args) => {
+    assert.deepEqual(args, [], "worker factory takes no arguments");
+    return worker;
+  } });
+  assert.deepEqual(selection, { collectionId: store.batches[0].collection.collectionId, packageId: store.batches[0].collection.packages[0].packageId });
+  assert.equal(worker.messages.length, 1);
+  assert.deepEqual(worker.messages[0].message, { bundle, song, source });
+  assert.deepEqual(worker.messages[0].transfer, [song.buffer]);
+  assert.equal(events.filter((e) => e === "refresh").length, 1);
+  assert.ok(events.indexOf("refresh") > events.indexOf("commit"));
+  assert.equal(worker.terminateCount, 1);
+});
+
+test("client preserves export validation errors, terminates and does not refresh", async () => {
+  const { bundle, song } = fixture();
+  bundle.packages[1].package.packageId = "";
+  const store = capturingStore();
+  const worker = fakeWorker(store);
+  let refreshes = 0;
+  await assert.rejects(importConvertedSong({ async refreshLibrary() { refreshes += 1; } }, bundle, song, source, { workerFactory: () => worker }), (error) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.stage, "export");
+    assert.match(error.message, /validation|invalid/i);
+    return true;
+  });
+  assert.equal(store.batches.length, 0);
+  assert.equal(refreshes, 0);
+  assert.equal(worker.terminateCount, 1);
+});
+
+for (const eventName of ["onerror", "onmessageerror"]) {
+  test(`client cleans up ${eventName} failures without refreshing the library`, async () => {
+    const { bundle, song } = fixture();
+    let refreshes = 0;
+    const worker = {
+      onmessage: null,
+      onerror: null,
+      onmessageerror: null,
+      terminateCount: 0,
+      postMessage() {
+        queueMicrotask(() => this[eventName]({ message: `synthetic ${eventName} failure`, preventDefault() {} }));
+      },
+      terminate() { this.terminateCount += 1; }
+    };
+    await assert.rejects(importConvertedSong({ async refreshLibrary() { refreshes += 1; } }, bundle, song, source, { workerFactory: () => worker }), (error) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.length > 0);
+      assert.equal(error.stage, undefined);
+      return true;
+    });
+    assert.equal(refreshes, 0);
+    assert.equal(worker.terminateCount, 1);
+  });
+}
+
+test("client terminates even when the post-commit library refresh fails", async () => {
+  const { bundle, song } = fixture();
+  const store = capturingStore();
+  const worker = fakeWorker(store);
+  await assert.rejects(importConvertedSong({ async refreshLibrary() {
+    assert.equal(store.batches.length, 1);
+    throw new Error("synthetic refresh failure");
+  } }, bundle, song, source, { workerFactory: () => worker }), /synthetic refresh failure/);
+  assert.equal(worker.terminateCount, 1);
+});
+
+test("client preserves persistence failure message and code without mislabeling it as export", async () => {
+  const { bundle, song } = fixture();
+  const store = { async putCollection() { throw Object.assign(new Error("synthetic quota failure"), { code: "quota_test" }); } };
+  const worker = fakeWorker(store);
+  let refreshes = 0;
+  await assert.rejects(importConvertedSong({ async refreshLibrary() { refreshes += 1; } }, bundle, song, source, { workerFactory: () => worker }), (error) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, "synthetic quota failure");
+    assert.equal(error.code, "quota_test");
+    assert.equal(error.stage, undefined);
+    return true;
+  });
+  assert.equal(refreshes, 0);
+  assert.equal(worker.terminateCount, 1);
+});
