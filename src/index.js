@@ -2700,7 +2700,7 @@ export class AeroGame extends HTMLElement {
           if (await freshNextFamily(this) !== prepared) return;
           if (!ready() || owner.ending) return;
           owner.ending = true;
-          this.hostedContinuationFeedback = { graph, generation, sessionGeneration, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };
+          this.hostedContinuationFeedback = { graph, generation, countdownGeneration: null, host, prepared, score: Number(graph.gameplay.getSnapshot().scorePartitions?.[0]?.score ?? 0) };
           void this.endHostedPlay("completed");
         } catch {} // Missing/failed freshness retains the normal terminal dwell.
       }, 0);
@@ -2719,14 +2719,20 @@ export class AeroGame extends HTMLElement {
     if (!feedback) return null;
     const prepared = feedback.prepared;
     if (!this.isCurrent(feedback.generation, graph) || feedback.graph !== graph || !host || host.app !== feedback.host.app || host.camera !== feedback.host.camera
-      || prepared.signal.aborted || session.purpose !== "play" || this.sessionGeneration > feedback.sessionGeneration + 1
-      || session.state === "playing" || session.state === "stopped") {
+      || prepared.signal.aborted || session.purpose !== "play"
+      || (feedback.countdownGeneration !== null && this.sessionGeneration !== feedback.countdownGeneration)
+      || session.state === "playing") {
       this.hostedContinuationFeedback = null;
       return null;
     }
-    return this.sessionGeneration === feedback.sessionGeneration + 1 && session.state === "countdown"
-      && this.libraryView.selectedCollectionId === prepared.collectionId
-      && prepared.entries.some((entry) => entry.handle.packageId === this.libraryView.selectedPackageId) ? feedback : null;
+    if (session.state !== "countdown") return null;
+    if (this.libraryView.selectedCollectionId !== prepared.collectionId || !prepared.entries.some((entry) => entry.handle.packageId === this.libraryView.selectedPackageId)) {
+      this.hostedContinuationFeedback = null;
+      return null;
+    }
+    // Selection and adaptive sibling installs legitimately retire one or more generations before Start.
+    feedback.countdownGeneration ??= this.sessionGeneration;
+    return feedback;
   }
 
   /**
