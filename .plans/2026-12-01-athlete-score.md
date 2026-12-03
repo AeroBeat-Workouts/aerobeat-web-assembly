@@ -2,7 +2,17 @@
 
 Status: **APPROVED; implementation in progress.** Epic Bead `aerobeat-web-assembly-3r8t`; slice Beads `3r8t.1`–`3r8t.7`.
 
-## Latest checkpoint — 2026-12-02 15:58 ET
+## Latest checkpoint — 2026-12-02 21:58 ET
+
+Published release-candidate panel QA is finished; no further browser runs are authorized from this lane. Exact staged target is `/review/release/0.1.2/`, full root `78466004896aa5b2e85f691d6e5749bd26d7a7a6`, runtime marker `78466004`, bundle `integration-BPSfkvfe.js`. Final bounded runner passed 16/17 assertions: real browser account response paid=true and devMode strictly true enables the game; guests/menu have no panel; actual flat Play with the approved five-chart Bad Hatter source shows four rating rows, blend, served chart and next decision; reading is rating-neutral; signout clears the panel. Native screenshot and exact result: `/home/derrick/.dsh/projects/aerobeat/.athlete-public-devmode/run-2026-12-03T02-38-43-345Z/flat-dev-panel.png`, `result.json`, `RESULT.md` in the same directory.
+
+**Remaining gap:** VR menu ray navigation timed out before hosted Play/presenting XR, so the actual published VR panel is NOT proven. This is not a diagnosed product defect. Coordinator accepted this as a nonblocking developer/admin-only known issue; Release Lead owns filing/linking it under the release before publication. Existing local component 25/25 remains separate evidence, not a public VR pass. The original 15/17 single-chart-fixture attempt and earlier setup/pin-format failures remain in separate evidence directories, not rewritten as green.
+
+All runner-created remote contexts and Pico clients exited by 21:39:27; Release browser/tunnel/default tabs were untouched. Credentials were not logged or persisted. Final fixture-only execution reused Release's approved token privately in memory, with no AWS, account writes or auth configuration changes. Do not rerun the obsolete first loader: its Pico account preflight failed before assertions, and generic error handling discarded the cause. No auth denial was established. Use the owner's established fixture if a future QA task is approved.
+
+Open product work still awaits explicit freeze clearance and HUD visual approval. No workers are active. Next implementation remains the approved 0.1.3 fixed-difficulty amendment after clearance, not another browser proof loop.
+
+## Earlier checkpoint — 2026-12-02 15:58 ET
 
 - No active workers at this checkpoint. Webcam journey and dev overlay are on main; current open conditions are Derrick's HUD visual review and explicit clearance of the 0.1.2 freeze before the fixed-difficulty amendment. Do not reactivate completed workers just because their registry state says ready.
 - HUD final menu-aligned revision is `fc125b9`, superseding `9ffa5c6`. Folder-only publication completed. Public worker QA matched index/chunks to that exact build and passed 58 desktop, phone portrait/landscape and IWER VR checks across both themes; no load/page/console errors or text overflow. Evidence: `/home/derrick/.dsh/projects/aerobeat/.hud-public-qa/run.log`, `public-flow.mjs`, and 14 real public captures in its `shots/`. These are SwiftShader/IWER results, not physical-headset results. Calibration and recentring remain explicitly unwired demo notes.
