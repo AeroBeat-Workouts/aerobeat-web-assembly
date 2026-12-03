@@ -13,3 +13,4 @@
 - Friend privacy controls coming: on/off controls and choices about what is shared are not available yet.
 - Email and SMS notification sending remain disabled.
 - Updated chart-generation rules apply to newly generated or reprocessed songs, not every stored song automatically.
+- The developer-only panel works in flat play. Its VR display has not yet been verified on the published build.
