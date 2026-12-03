@@ -33,7 +33,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     used.add(definition.name);
     const current = parts.get(definition.name);
     if (current) { current.set(definition); return current; }
-    const part = kit.add(definition); parts.set(definition.name, part); return part;
+    const part = kit.add({ ...definition, key: definition.name }); parts.set(definition.name, part); return part;
   };
   const prune = () => { for (const [name, part] of parts) if (!used.has(name)) { kit.remove(part); parts.delete(name); } };
   const button = (name, label, x, y, action, data, disabled = false) => add({
@@ -73,11 +73,12 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       draw(g, width) {
         const { T, wrapLines } = kit.draw;
         T(g, isFeedback ? "Workout feedback" : WORKOUT_RECORDING_COPY.title, 36, 58, { size: 32, max: width - 72 });
+        const textWidth = state.mediaVisible ? 520 : width - 72;
         let y = 104;
         for (const line of lines) {
-          for (const wrapped of wrapLines(g, line, width - 72, { size: 23, weight: 400 }).slice(0, 2)) {
+          for (const wrapped of wrapLines(g, line, textWidth, { size: 23, weight: 400 }).slice(0, 2)) {
             if (y > 566) break;
-            T(g, wrapped, 36, y, { size: 23, weight: 400, max: width - 72 });
+            T(g, wrapped, 36, y, { size: 23, weight: 400, max: textWidth });
             y += 31;
           }
           y += 10;
@@ -91,6 +92,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       return;
     }
     if (isFeedback) {
+      if (state.playback) button("video-pause", state.playbackPaused ? "Resume video" : "Pause video", 390, 790, "pause-playback", undefined);
       button("refresh", "Refresh feedback", 800, 790, "refresh", state.recordingId);
       button("front", "Play front video", 800, 880, "playback", { id: state.recordingId, view: "front" }, !state.frontAvailable);
       button("side", "Play side video", 1210, 880, "playback", { id: state.recordingId, view: "side" }, !state.sideAvailable);

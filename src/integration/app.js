@@ -25,6 +25,7 @@ import { createMenu, createThemeRegistry, createThemeSwitcher, mountVrButton } f
 import { mountCameraButton } from "../menu/webcam.js";
 import { createApiContent, fetchPremiumPlaylists, toMenuPlaylist } from "./api-content.js";
 import { createNextSongPreparation } from "./next-song.js";
+import { createWorkoutRecordingFeature } from "./workout-recording.js";
 import { DAILY_SWAPPED_TEXT, captionCanvas, cardCanvas, createInbox, inboxItem, inboxPlace, isRemovedSong, markReadLocally, messagePageCard, messagePlace, mountMenuQuad, removedPlaylistCard, removedPlaylistItem, removedPlaylistPlace, removedSongCard, removedSongItem, removedSongPlace, withIconArt } from "./dmca-ui.js";
 import { createAuth } from "./auth.js";
 import { createMyMusic } from "./my-music.js";
@@ -131,6 +132,16 @@ let menu = null;
 let dailyCaption = null;
 /** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
 let camera = null;
+// One opt-in feature on the existing authenticated menu/game host; never per-song.
+const workoutRecording = createWorkoutRecordingFeature({ auth,
+  getTier: () => state.athleteTier, getMenu: () => menu,
+  getCameraStream: () => camera?.video?.srcObject,
+  navigate: (route) => { if (state.mode === "menu") showRound5(route); },
+  playPlaylist: () => { const p = vertical.playlist ?? content.playlistOfTheDay; return startRun("play", p, p.maps[0], Boolean(menu?.xr.active), p.maps, true); },
+  quitPlaylist: () => { if (state.mode === "game" && state.run) backButton.click(); },
+  onChange: () => { if (round5Host?.active && ["workout-recording", "workout-feedback"].includes(vertical.route)) round5Host.update({}); }
+});
+window.addEventListener("pagehide", () => workoutRecording.suspend());
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
 /** @type {ReturnType<typeof createKitHost> | null} */ let kitHost = null;
 /** @type {ReturnType<typeof createFriendsOverlays> | null} */ let overlays = null;
@@ -492,6 +503,7 @@ function showRound5(route, supplied = null, actions = null) {
       setUseTheme: (on) => { if (vertical.playlist) savePlaylistThemeToggle(pickerStorage(), { tier: state.athleteTier, playlistId: vertical.playlist.id, on }); refreshRound5(); },
       setPage: (page) => { vertical.page = page; refreshRound5(); },
     });
+    else if (route === "workout-recording" || route === "workout-feedback") screen = workoutRecording.render(kit, route === "workout-feedback");
     else if (route === "issue") screen = renderIssueChooser(kit, {
       back: () => showRound5("preview"),
       choose: (category) => {
@@ -535,7 +547,8 @@ function showRound5(route, supplied = null, actions = null) {
       { kind: "bubble", name: "enter-vr", x: 800, y: 470, w: 260, icon: "headset", label: menu.xr.active ? "Continue" : "Enter VR", onSelect: () => { if (menu.xr.active) showRound5("home"); else void menu.xr.enter().catch((e) => say(message(e))); } }, round5Back("setup")]);
     else if (route === "more") screen = basicScreen(kit, [round5Heading(kit, "More"),
       { kind: "bubble", name: "more-settings", x: 610, y: 440, w: 240, icon: "settings", label: "Settings", onSelect: () => showRound5("settings") },
-      { kind: "bubble", name: "more-library", x: 990, y: 440, w: 240, icon: "library", label: "Library", onSelect: () => legacyPlace("library") }, round5Back()]);
+      { kind: "bubble", name: "more-library", x: 990, y: 440, w: 240, icon: "library", label: "Library", onSelect: () => legacyPlace("library") },
+      { kind: "pill", name: "more-workout-recording", x: 800, y: 675, w: 680, h: 100, label: "Form Tips + Record Workout", sub: "Pro · 3 private workout slots", onSelect: () => workoutRecording.open() }, round5Back()]);
     else screen = basicScreen(kit, [round5Heading(kit, "Search", "Coming later: find any song or playlist.", 300), round5Back()]);
     if (route === "preview") {
       const panel = screen.parts.find((p) => p.key === "your-progress"), draw = panel.draw;
@@ -635,7 +648,7 @@ let starting = false;
  * Imports the map through the game (BeatSaver, real network) and starts a real session.
  * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
  */
-async function startRun(purpose, playlist, map, xr, queue = [map]) {
+async function startRun(purpose, playlist, map, xr, queue = [map], recordingRequired = false) {
   if (state.mode !== "menu" || !map || starting) return;
   // The playlist's theme first (a flat switch rebuilds the menu); one start at a time meanwhile.
   starting = true;
@@ -646,9 +659,17 @@ async function startRun(purpose, playlist, map, xr, queue = [map]) {
   const songs = queue.filter((m) => m && m.id);
   state.lastResult = null;
   nextSong.clear();
-  state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [] };
+  const fullPlaylist = purpose === "play" && queue === playlist.maps;
+  const run = state.run = { purpose, map, playlist, xr, queue: songs, position: Math.max(0, songs.indexOf(map)), songs: [], fullPlaylist, workoutRecording: false };
   if (purpose === "play" && songs.length === playlist.maps.length) apiContent.playlistStarted(playlist);
-  await playSong(state.run);
+  if (fullPlaylist) {
+    starting = true;
+    try { run.workoutRecording = await workoutRecording.startPlaylist({ purpose, playlistId: playlist.id, fullPlaylist, queue: songs.map((song) => song.id) }); }
+    finally { starting = false; }
+    if (recordingRequired && !run.workoutRecording) { state.run = null; showRound5("workout-recording"); return; }
+  }
+  if (state.run !== run || state.mode !== "menu") return;
+  await playSong(run);
 }
 
 /** Prepare only the next queue entry once the current song is actually playing.
@@ -828,13 +849,15 @@ function backToMenu() {
   // ended early). Friends' playlist bests come only from a non-partial one.
   if (run && run.purpose === "play") {
     const partial = run.songs.length < run.queue.length || run.songs.some((/** @type {Record<string, any>} */ r) => r.end !== "completed");
+    if (run.workoutRecording) void workoutRecording.endPlaylist({ partial, reason: partial ? "early_end" : "complete" });
     apiContent.playlistFinished(run.playlist, { partial, points: run.songs.reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + (r.score ?? 0), 0), durationSec: run.startedAt ? (Date.now() - run.startedAt) / 1000 : null });
   }
   if (run) dispatchEvent(new CustomEvent("aerobeat-integration-run-end", { detail: { end: run.songs.at(-1)?.end ?? "stopped", songs: run.songs.map((r) => ({ map: r.map.id, end: r.end, score: r.score })), playlist: run.playlist.id } }));
   showHosted(false);
   menu.setHidden(false);
   refreshLibraryPlace();
-  if (state.lastResult && run) void showResults();
+  if (run?.workoutRecording) showRound5("workout-feedback");
+  else if (state.lastResult && run) void showResults();
   else showRound5("home");
 }
 
@@ -1001,6 +1024,7 @@ async function applyHomeTheme() {
  */
 async function applyAthlete() {
   state.athleteTier = auth.tier;
+  workoutRecording.accountChanged();
   vertical.progress = undefined; vertical.progressMine = null;
   syncDifficulty();
   if (round5Host?.active && ["home", "preview", "options", "settings", "account"].includes(vertical.route)) {
@@ -1590,7 +1614,7 @@ function placeholderContent() {
 // Hooks for scripts/e2e-integration.mjs. `build`: the commit of this branch and of every linked
 // package the bundle was built from (vite.integration.config.js), so a run on a deployed copy
 // records what it tested.
-Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
+Object.assign(window, { __integration: { get auth() { return auth; }, get sms() { return Object.freeze({ ...sms }); }, setup, friends: friendsCtl, get kitHost() { return kitHost; }, openFriends, get menu() { return menu; }, get camera() { return camera; }, get workoutRecording() { return workoutRecording.view(); }, get content() { return content; }, game, state, registry, contentReady, /** Test hook: a run over `maps` (e.g. a short two-song Test run for the advance E2E). */ startRun: (/** @type {"play" | "visual_test"} */ purpose, /** @type {CatalogPlaylist} */ playlist, /** @type {CatalogMap[]} */ maps, xr = false) => startRun(purpose, playlist, maps[0], Boolean(xr), maps), contentShown, build,
   /** Read-only real native-part observations; QA selects through menu.hands, not a routing shortcut. */
   round5: { get route() { return round5Host?.active ? round5Host.route : null; }, get kit() { return round5Host?.kit; }, get difficulty() { return vertical.difficulty; }, get playlistId() { return vertical.playlist?.id ?? null; } },
   /** E2E-only override: an AeroBeat ID token for API calls (memory only, never persisted or logged). Resolves to the athlete tier once the page applied it. */
