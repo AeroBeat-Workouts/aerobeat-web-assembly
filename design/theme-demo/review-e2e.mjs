@@ -20,10 +20,10 @@
 //      Diff images go to goldens/diff/ (git-ignored). A missing golden is written as a candidate and
 //      recorded in goldens/manifest.json with status "candidate" (Derrick accepts goldens).
 //
-// Rendering: Chromium with --use-angle=vulkan (on a machine without a GPU this is Mesa llvmpipe).
+// Rendering: Chromium with CPU SwiftShader, matching the VR visual-test runner.
 // The fake webcam file is built on first use with ffmpeg into design/theme-demo/.e2e-cache/
-// (git-ignored). IWER comes from the frutiger-aqua theme repo's node_modules.
-import pw from '/home/derrick/.local/share/agent-orchestration-machine/npm-global/lib/node_modules/playwright/index.js';
+// (git-ignored). Playwright and IWER come from the candidate's node_modules.
+import pw from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ import { execFileSync } from 'node:child_process';
 const here = dirname(fileURLToPath(import.meta.url));
 const projects = join(here, '../../..');
 const BASE = process.argv[2] ?? 'https://www.aerobeat-workouts.com/review/';
-const IWER = join(projects, 'aerobeat-theme-frutiger-aqua/node_modules/iwer/build/iwer.min.js');
+const IWER = join(here, '../../node_modules/iwer/build/iwer.min.js');
 const FIXTURE = join(projects, 'aerobeat-input-camera-tracking/.testbed/assets/fixtures/flow/swings/left-and-right-hands/same-direction/lr6->lr12/flow_swing_lr6->lr12_repeat_04_take_01.mp4');
 const CACHE = join(here, '.e2e-cache');
 const Y4M = join(CACHE, 'person-shifted.y4m');
@@ -56,7 +56,7 @@ if (!existsSync(Y4M)) {
 }
 
 const browser = await pw.chromium.launch({
-  args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
     '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${Y4M}`],
 });
 const iwer = readFileSync(IWER, 'utf8');
