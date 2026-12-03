@@ -1,5 +1,63 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
+## Focused observer correction — SOURCE READY 09:51 ET
+
+Changed ONLY existing observer and focused regressions, plus this record. Numeric
+activation timestamp is checked as a timestamp; existing completed native countdown
+frame supplies identity, not a PLAYING endpoint. PLAYING still requires completed
+native render, matching package/source/session/audio generations, actual audio/context
+advance and unchanged graph/world/XR/calibration guards. Optional own-song+1s captures
+remain intact.
+
+EOF now observes both sides of the existing display call and before existing hosted
+teardown. N0's captured identity, not the host's already-advanced index, binds it.
+Running clocks must truly cross decoded duration; stopped natural completion may
+retain only arithmetic-scale roundoff (4×EPSILON×largest clock operand, ~2.8e-13s at
+the actual313s context). Actual context advance must cover the remaining music.
+Pause, early/manual rewind stop, identity changes and missing evidence still reject.
+The measured wall bracket and its uncertainty remain; upper latency still uses its
+EARLIEST edge, never a predicted EOF or hosted/countdown timestamp.
+
+Validation: final `node --test test/hosted-playable-measurement.test.js`18/18 PASS,
+`node --check scripts/e2e-hosted-scene.mjs`PASS; imports/components/docs and diff-check
+PASS. Initial four static checks all passed. Final JSDoc rerun encountered a foreign
+new `test/hosted-spark-owner.test.js` lacking ts-check; this worker did not alter that
+file or the concurrently edited Spark wrapper. Those changes are excluded from this
+slice. No full-suite, build, browser, remote or runtime acceptance claimed.
+
+NEXT is parent's fresh natural daily155→849a gate on SAME immutable
+`dist-kpb9-pcm-preview-after` (43e/SDK14dab, executable2bd). No rebuild or replacement
+artifact. Both5500ms and whole/inclusive-boundary250ms remain unchanged. Previous
+partial actual286.3/254.3/251.9ms FAIL remains; corrected full-window endpoints and
+latency remain unverified. All previous captures/source/outputs preserved.
+
+## Focused observer correction diagnosis — 09:46 ET, before edits
+
+Owner: replacement focused worker c0d7006c; parent c19 retains Bead kpb9 and runtime QA.
+No build, browser, remote work or product/SDK edits are authorized in this slice.
+
+- **Exact observed failure:** actual `.tmp/pcm-preview-native-integration-after/phase-profile.json` array[0] has numeric `nextActivationReady=323621`, genuine `firstValidNextFrame` Sandstorm Easy/gen4/timer1 at323637.3/submitted323653.3, and BOTH athlete endpoints null. `runner.log` line8 shows decoded duration233.7359375, position233.73593749999998, stopped/suspended/playingfalse. The observer subsequently waited into later songs.
+- **Expected behavior:** bracket actual decoded-music EOF conservatively, then require completed matching N1 PLAYING render and advancing production audio. COUNTDOWN identity establishes identity only, never the endpoint. Keep5500ms and whole/boundary250ms unchanged.
+- **Execution path:** phase wrapper records playInHostedVr return time as a NUMBER; existing render/recorder records identity in firstValidNextFrame after callback return. matchesNext incorrectly dereferences the number. Separately AudioBufferSource.onended calls finishNaturalPlayback→clock.seek(duration,contextTime)→pause(contextTime)→stopped; clock arithmetic offset+context-start can round one ULP below duration. Completed gameplay stops frameTimer; releaseLease preserves stopped and suspends context. Host songEnded increments run.position synchronously before the next frame.
+- **Root causes:** invented readiness shape in observer/test; EOF demands running context, timer1, run.index0 and exact >=duration, excluding the real terminal shape and ordering. Evidence: audio-service.js823–834/899–904/696–704, playback-clock.js50–52/86–88, index.js3255–3270, integration/app.js384–392, existing runner107–124/253–256.
+- **Alternatives (ranked):** real product transition stalls remain demonstrated but do not explain dereferencing a number; missing native frames cannot explain the recorded completed countdown identity; scoring-tail EOF is a different boundary and must not replace source.durationSeconds.
+- **Why previous checks failed:**9/9 and12/12 source fixtures invented object readiness and a running exact/overshooting EOF. They did not represent runtime success. No performance fix is claimed.
+- **Unknowns:** exact first N1 PLAYING callback/full-window maximum remain unknown until parent fresh daily gate. No exact music-end wall timestamp is present; preserve observed bracket, not predicted event time.
+- **Minimal reproduction / proposed verification:** numeric activation + existing completed countdown identity, then advancing PLAYING; stopped/suspended one-ULP terminal audio with timer0 and index1, bounded context progression from a real running pre-EOF sample. Mismatched identity/source/generation, early stop, paused or missing/progression-free evidence must reject.
+- **Recommended minimal fix:** use finite numeric activation and existing firstValidNextFrame identity. Observe EOF before/after existing display and before existing endHostedPlay call; identify N0 by captured source/package/session generations, not mutable host index after capture. Permit only real running crossing or natural completed/stopped terminal shape; bound roundoff by floating-point arithmetic scale and require sufficient actual context advance. Never mutate clock/globals or substitute host-event/countdown timestamps.
+
+```text
+Problem: existing observer misses real N0 EOF and N1 playable endpoint.
+Observed symptom: both endpoints null in actual daily raw capture.
+Root cause: readiness shape mismatch; impossible exact/running-only EOF guards.
+Evidence: raw profile array[0], runner.log8, runtime clock/natural-end/lease/host ordering.
+Failed approaches: unrealistic source fixtures passed without runtime contract coverage.
+Corrective action: existing identity plus conservative observed natural EOF bracket.
+Verification test: focused measurement regressions, parser and existing nonbrowser static checks.
+Related files/components: scripts/e2e-hosted-scene.mjs; test/hosted-playable-measurement.test.js.
+Remaining uncertainty: actual fresh daily latency/full-window performance; parent owns rerun.
+```
+
 ## Current08:44 visual scope and08:48 composition assignment
 
 Coordinator43415 VISUALSCOPEANSWER08:09 via parent08:44: SAMEtwo golden keys stay

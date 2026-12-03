@@ -15,14 +15,14 @@ function fixture(measurementOptions) {
   const session = { packageId: 'n0', state: 'playing', timelinePositionMs: 9900 };
   const content = { packageId: 'n0' }, description = { applicationsCreated: 1, hosted: { worldBuilds: 1, worldReuses: 0 } };
   const graph = { audio: { getClockSnapshot: () => ({ ...clock }), getStatus: () => ({ ...status }), getSource: () => ({ ...source }) }, gameplay: { getSnapshot: () => ({ session: { ...session } }) }, content: { getSnapshot: () => ({ ...content }) }, renderer: { describe: () => description } };
-  const game = { graph, sessionGeneration: 2, frameTimer: 1, hostedVr: { app: { xr: { session: {} } } }, xrPresentation: { body: {}, playCalibrationId: 'kept-tpose', recentred: true }, renderGameplay(...args) { draws++; assert.deepEqual(args, ['unchanged']); return 17; }, runDisplayFrame(...args) { assert.equal(this.renderGameplay(...args), 17); return 23; } };
+  const game = { graph, sessionGeneration: 2, frameTimer: 1, hostedVr: { app: { xr: { session: {} } } }, xrPresentation: { body: {}, playCalibrationId: 'kept-tpose', recentred: true }, endHostedPlay(reason) { assert.equal(reason, 'completed'); run.index = 1; return 29; }, renderGameplay(...args) { draws++; assert.deepEqual(args, ['unchanged']); return 17; }, runDisplayFrame(...args) { assert.equal(this.renderGameplay(...args), 17); return 23; } };
   const rec = { calls: 1, ends: 0, xrFrames: [] }, run = { index: 0 };
   const window = { __game: game, __rec: rec, __run: run, __ends: [{ t: 999999 }] };
   const context = vm.createContext({ window, measurementOptions, performance: { now: () => (now += 0.01) } });
   vm.runInContext(`${probe}\ninstallPlayableMeasurement(measurementOptions);`, context);
   const frame = (at, beforeComplete = () => {}) => { now = at; assert.equal(game.runDisplayFrame('unchanged'), 23); beforeComplete(); rec.finishPlayableFrame(at, at - 0.5); };
   const endMusic = () => { frame(1000); clock.contextTimeSeconds = 20.1; clock.positionSeconds = 10.1; frame(1100); };
-  const next = () => { run.index = 1; game.sessionGeneration = 4; session.packageId = content.packageId = 'n1'; session.state = 'countdown'; session.timelinePositionMs = 0; source.id = status.sourceId = 'n1:audio'; source.durationSeconds = 20; status.generation = 2; status.state = 'paused'; clock.playing = false; clock.positionSeconds = 0; clock.contextTimeSeconds = 25; description.hosted.worldReuses = 1; rec.nextActivationReady = { packageId: 'n1', sessionGeneration: 4 }; frame(3000); };
+  const next = () => { run.index = 1; game.sessionGeneration = 4; session.state = 'countdown'; session.timelinePositionMs = 0; source.durationSeconds = 20; status.generation = 2; status.state = 'paused'; clock.playing = false; clock.positionSeconds = 0; clock.contextTimeSeconds = 25; description.hosted.worldReuses = 1; rec.nextActivationReady = 2990; rec.firstValidNextFrame = { t: 2995, submittedAt: 2999, xrTime: 2990, packageId: 'ab-songpkg-sandstorm-7dfda3d3aaf3-easy', sessionGeneration: 4, frameTimer: 1 }; session.packageId = content.packageId = rec.firstValidNextFrame.packageId; source.id = status.sourceId = `${session.packageId}:audio`; frame(3000); };
   const playing = (position = 0.2) => { session.state = status.state = 'playing'; session.timelinePositionMs = position * 1000; clock.playing = true; clock.positionSeconds = position; clock.contextTimeSeconds = 25 + position; };
   return { game, graph, clock, status, source, session, content, description, rec, run, frame, endMusic, next, playing, summarize: (options) => { context.options = options; return vm.runInContext('summarizePlayableMeasurement(options)', context); }, draws: () => draws };
 }
@@ -40,6 +40,83 @@ test('music EOF uses authoritative AudioClock crossing with uncertainty, not sco
   assert.equal(f.clock.playing, true, 'observer does not stop/seek/mutate audio');
 });
 
+// Reproduce the actual N0 final shape, including one-ULP clock arithmetic and terminal frameTimer0.
+function naturalTerminal(f) {
+  f.source.durationSeconds = f.clock.durationSeconds = 233.7359375;
+  f.clock.contextTimeSeconds = 312.9; f.clock.positionSeconds = 233.6; f.frame(1000);
+  f.clock.contextTimeSeconds = 313.1306666666667; f.clock.positionSeconds = 233.73593749999998;
+  f.clock.playing = false; f.status.state = 'stopped'; f.status.contextState = 'suspended';
+  f.session.state = 'completed'; f.game.frameTimer = 0;
+}
+
+test('real rounded stopped/suspended EOF is bracketed even after host index advances, without mutating clocks', () => {
+  const f = fixture(); naturalTerminal(f); f.run.index = 1;
+  const original = structuredClone(f.clock); f.frame(1100);
+  const end = f.rec.athleteTransition.audioEnd;
+  assert.ok(end); assert.deepEqual(f.clock, original);
+  assert.ok(end.earliestMs >= 1000 && end.earliestMs < 1001);
+  assert.ok(end.latestMs >= 1100 && end.latestMs < 1101);
+  assert.ok(end.roundoffSeconds < 1e-10);
+  assert.ok(end.crossing.clock.positionSeconds < end.crossing.musicDurationSeconds);
+  assert.equal(end.crossing.status.contextState, 'suspended');
+});
+
+test('existing endHostedPlay observation catches EOF before teardown without borrowing its timestamp', () => {
+  const f = fixture(); naturalTerminal(f);
+  assert.equal(f.game.endHostedPlay('completed'), 29);
+  assert.equal(f.run.index, 1);
+  const end = f.rec.athleteTransition.audioEnd;
+  assert.ok(end); assert.ok(end.earliestMs < end.latestMs);
+  assert.notEqual(end.latestMs, 999999);
+});
+
+test('terminal EOF rejects pause, early/manual stop, missing context progression, identity and duration changes', () => {
+  const mutations = [
+    (f) => { f.status.state = 'paused'; },
+    (f) => { f.clock.positionSeconds = 233.7; },
+    (f) => { f.clock.positionSeconds = 0; }, // audio.stop rewinds, unlike natural completion
+    (f) => { f.clock.contextTimeSeconds = 312.95; }, // advanced, but insufficient to reach music EOF
+    (f) => { f.clock.contextTimeSeconds = 312.9; },
+    (f) => { f.status.generation++; }, (f) => { f.status.sourceId = 'wrong'; },
+    (f) => { f.source.id = 'wrong'; }, (f) => { f.content.packageId = 'wrong'; },
+    (f) => { f.game.sessionGeneration++; }, (f) => { f.source.durationSeconds += 1; }
+  ];
+  for (const mutate of mutations) { const f = fixture(); naturalTerminal(f); mutate(f); f.frame(1100); assert.equal(f.rec.athleteTransition.audioEnd, null, mutate.toString()); }
+  const f = fixture(); f.clock.playing = false; f.status.state = 'stopped'; f.session.state = 'completed'; f.frame(1100);
+  assert.equal(f.rec.athleteTransition.audioEnd, null, 'no real running pre-EOF evidence');
+});
+
+test('roundoff is not an early-running crossing or a bridge over observed pause', () => {
+  const f = fixture(); naturalTerminal(f);
+  f.session.state = 'playing'; f.game.frameTimer = 1; f.status.state = 'playing'; f.status.contextState = 'running'; f.clock.playing = true; f.frame(1100);
+  assert.equal(f.rec.athleteTransition.audioEnd, null, 'still-running sub-EOF position is not a crossing');
+  f.clock.playing = false; f.status.state = 'paused'; f.status.contextState = 'suspended'; f.frame(1150);
+  f.status.state = 'stopped'; f.session.state = 'completed'; f.clock.contextTimeSeconds += 0.1; f.frame(1200);
+  assert.equal(f.rec.athleteTransition.audioEnd, null, 'observed pause invalidates earlier pre-EOF pair');
+});
+
+test('real numeric activation timestamp and completed countdown identity lead to PLAYING only after advancing native render', () => {
+  const f = fixture(); f.endMusic(); f.next();
+  f.rec.nextActivationReady = 323621;
+  Object.assign(f.rec.firstValidNextFrame, { t: 323637.29999923706, submittedAt: 323653.29999923706, xrTime: 323624.29999923706 });
+  f.frame(323700); assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null);
+  f.playing(0); f.frame(326700); assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null);
+  f.playing(0.2); f.frame(326900);
+  assert.equal(f.rec.athleteTransition.firstPlayableNextFrame.state, 'playing');
+  assert.ok(f.rec.athleteTransition.firstPlayableNextFrame.submittedAt >= 326900);
+});
+
+test('missing/mismatched completed identity and nonnumeric readiness cannot qualify', () => {
+  for (const mutate of [
+    (f) => { f.rec.firstValidNextFrame = null; },
+    (f) => { f.rec.firstValidNextFrame.packageId = 'wrong'; },
+    (f) => { f.rec.firstValidNextFrame.sessionGeneration++; },
+    (f) => { f.rec.firstValidNextFrame.frameTimer = 0; },
+    (f) => { f.rec.firstValidNextFrame.t = 1; },
+    (f) => { f.rec.nextActivationReady = { packageId: f.session.packageId, sessionGeneration: 4 }; }
+  ]) { const f = fixture(); f.endMusic(); f.next(); mutate(f); f.playing(); f.frame(3200); assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null, mutate.toString()); }
+});
+
 test('countdown and frozen audio do not qualify; completed PLAYING render with matching advance does', () => {
   const f = fixture(); f.endMusic(); f.next();
   assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null);
@@ -47,7 +124,7 @@ test('countdown and frozen audio do not qualify; completed PLAYING render with m
   assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null);
   f.playing(); f.frame(3200, () => assert.equal(f.rec.athleteTransition.firstPlayableNextFrame, null, 'not complete until native callback returns'));
   const first = f.rec.athleteTransition.firstPlayableNextFrame;
-  assert.equal(first.state, 'playing'); assert.equal(first.packageId, 'n1'); assert.equal(first.sessionGeneration, 4); assert.equal(first.frameTimer, 1);
+  assert.equal(first.state, 'playing'); assert.equal(first.packageId, 'ab-songpkg-sandstorm-7dfda3d3aaf3-easy'); assert.equal(first.sessionGeneration, 4); assert.equal(first.frameTimer, 1);
   assert.ok(first.submittedAt >= 3200); assert.ok(first.completedAudio.clock.positionSeconds > first.previousAudio.clock.positionSeconds);
   assert.equal(first.guards.sameGraphWorldXrCalibration, true);
 });
@@ -123,7 +200,7 @@ test('both visual points use each own production AudioClock+1s and completed adv
   assert.ok(f.rec.athleteTransition.firstPlayableNextFrame); assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined);
   f.playing(1.03); f.frame(4030, () => assert.equal(f.rec.athleteTransition.ownStartCaptures[1], undefined));
   const second = f.rec.athleteTransition.ownStartCaptures[1];
-  assert.equal(second.targetSeconds, 1); assert.equal(second.packageId, 'n1'); assert.equal(second.clock.positionSeconds, 1.03);
+  assert.equal(second.targetSeconds, 1); assert.equal(second.packageId, 'ab-songpkg-sandstorm-7dfda3d3aaf3-easy'); assert.equal(second.clock.positionSeconds, 1.03);
   assert.equal(second.state, 'playing'); assert.equal(second.sessionGeneration, 4); assert.ok(second.previousAudio.clock.positionSeconds < 1);
   assert.equal(f.clock.positionSeconds, 1.03, 'capture observes real clock, never assigns/freezes it');
 });

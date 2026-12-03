@@ -169,27 +169,37 @@ function installPlayableMeasurement({ capturePositions = [] } = {}) {
     return baseline && g.graph === baseline.graph && g.hostedVr?.app === baseline.app && g.hostedVr?.app?.xr?.session === baseline.xrSession && g.xrPresentation?.body === baseline.body && g.xrPresentation?.playCalibrationId != null && g.xrPresentation?.recentred === true && r.calls === 1 && r.ends === 0 && d.applicationsCreated === 1 && d.hosted?.worldBuilds === 1 && d.hosted?.worldReuses === song;
   };
   const matchesNext = (s) => {
-    const expected = r.nextActivationReady;
-    return w.__run?.index === 1 && expected && sameWorld() && s.packageId === expected.packageId && s.contentPackageId === expected.packageId && s.sessionGeneration === expected.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${expected.packageId}:audio` && s.status.sourceId === s.sourceId;
+    // Activation readiness is a timestamp; identity comes from the existing completed native frame.
+    const expected = r.firstValidNextFrame;
+    return w.__run?.index === 1 && Number.isFinite(r.nextActivationReady) && expected?.t >= r.nextActivationReady && Number.isFinite(expected.submittedAt) && expected.frameTimer === 1 && sameWorld() && s.packageId === expected.packageId && s.contentPackageId === expected.packageId && s.sessionGeneration === expected.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${expected.packageId}:audio` && s.status.sourceId === s.sourceId;
   };
   const matchesCapture = (s, song) => song === 1 ? matchesNext(s) : w.__run?.index === 0 && sameWorld(0) && s.packageId === baseline.packageId && s.contentPackageId === baseline.packageId && s.sessionGeneration === baseline.sessionGeneration && s.frameTimer === 1 && s.sourceId === `${baseline.packageId}:audio` && s.status.sourceId === s.sourceId && s.status.generation === baseline.audioGeneration;
   const advancing = (s, rendered, prior) => prior && s.state === 'playing' && rendered.state === 'playing' && s.clock.playing && rendered.clock.playing && s.status.state === 'playing' && rendered.status.state === 'playing' && s.status.contextState === 'running' && rendered.status.contextState === 'running' && s.timelinePositionMs > 0 && prior.status.generation === s.status.generation && rendered.status.generation === s.status.generation && s.clock.contextTimeSeconds > prior.clock.contextTimeSeconds && rendered.clock.positionSeconds > prior.clock.positionSeconds && s.clock.positionSeconds >= rendered.clock.positionSeconds;
   const observeEnd = () => {
-    if (w.__run?.index !== 0 || m.audioEnd) return;
+    if (m.audioEnd || (!baseline && w.__run?.index !== 0)) return;
     const s = sample();
     if (!baseline && s.state === 'playing' && s.clock.playing && s.status.state === 'playing' && g.xrPresentation?.body && g.xrPresentation?.playCalibrationId != null && g.hostedVr?.app?.xr?.session) baseline = { graph: g.graph, app: g.hostedVr.app, xrSession: g.hostedVr.app.xr.session, body: g.xrPresentation.body, sourceId: s.sourceId, audioGeneration: s.status.generation, packageId: s.packageId, sessionGeneration: s.sessionGeneration };
-    if (!baseline || g.graph !== baseline.graph || s.sourceId !== baseline.sourceId || s.status.generation !== baseline.audioGeneration || s.sessionGeneration !== baseline.sessionGeneration || s.frameTimer !== 1 || s.status.contextState !== 'running' || !(s.musicDurationSeconds > 0)) return;
-    if (s.clock.playing && s.status.state === 'playing' && s.clock.positionSeconds < s.musicDurationSeconds) beforeEnd = s;
-    else if (beforeEnd && ['playing', 'completed'].includes(s.state) && ['playing', 'stopped'].includes(s.status.state) && s.clock.positionSeconds >= s.musicDurationSeconds && s.clock.contextTimeSeconds > beforeEnd.clock.contextTimeSeconds) {
-      m.audioEnd = { method: 'authoritative AudioClock music-EOF crossing bracket (not hosted event)', earliestMs: beforeEnd.beforeMs, latestMs: s.afterMs, uncertaintyMs: s.afterMs - beforeEnd.beforeMs, contextEndSeconds: beforeEnd.clock.contextTimeSeconds + beforeEnd.musicDurationSeconds - beforeEnd.clock.positionSeconds, before: beforeEnd, crossing: s };
-    }
+    // The host may advance its index before another display frame. N0 identity does not change.
+    if (!baseline || g.graph !== baseline.graph || s.sourceId !== baseline.sourceId || s.status.sourceId !== baseline.sourceId || s.packageId !== baseline.packageId || s.contentPackageId !== baseline.packageId || s.status.generation !== baseline.audioGeneration || s.sessionGeneration !== baseline.sessionGeneration || !Number.isFinite(s.clock.contextTimeSeconds) || !Number.isFinite(s.clock.positionSeconds) || !Number.isFinite(s.musicDurationSeconds) || !(s.musicDurationSeconds > 0)) return;
+    const running = s.state === 'playing' && s.frameTimer === 1 && s.clock.playing && s.status.state === 'playing' && s.status.contextState === 'running';
+    // Four rounded clock additions/subtractions, bounded by their operand scale, not a time allowance.
+    const roundoffSeconds = 4 * Number.EPSILON * Math.max(1, Math.abs(s.clock.contextTimeSeconds), Math.abs(beforeEnd?.clock.contextTimeSeconds ?? 0), s.musicDurationSeconds, Math.abs(s.clock.positionSeconds));
+    // A running clock must actually cross. Only natural stopped clocks can retain a rounded EOF.
+    const reached = s.clock.positionSeconds >= s.musicDurationSeconds - (running ? 0 : roundoffSeconds);
+    if (running && !reached) beforeEnd = s;
+    else if (beforeEnd && beforeEnd.musicDurationSeconds === s.musicDurationSeconds && reached && (running || (['playing', 'completed'].includes(s.state) && s.status.state === 'stopped' && !s.clock.playing && ['running', 'suspended'].includes(s.status.contextState))) && s.clock.contextTimeSeconds > beforeEnd.clock.contextTimeSeconds && s.clock.contextTimeSeconds - beforeEnd.clock.contextTimeSeconds >= s.musicDurationSeconds - beforeEnd.clock.positionSeconds - roundoffSeconds) {
+      m.audioEnd = { method: 'authoritative AudioClock music-EOF crossing bracket (not hosted event)', earliestMs: beforeEnd.beforeMs, latestMs: s.afterMs, uncertaintyMs: s.afterMs - beforeEnd.beforeMs, roundoffSeconds, contextEndSeconds: beforeEnd.clock.contextTimeSeconds + beforeEnd.musicDurationSeconds - beforeEnd.clock.positionSeconds, before: beforeEnd, crossing: s };
+    } else if (!running) beforeEnd = null;
   };
   const observe = (fn) => { try { fn(); } catch (error) { m.observationError ??= String(error); } };
   const display = g.runDisplayFrame;
   g.runDisplayFrame = function (...args) {
     const outer = inDisplay; inDisplay = true;
-    try { observe(observeEnd); return display.apply(this, args); } finally { inDisplay = outer; }
+    try { observe(observeEnd); return display.apply(this, args); } finally { observe(observeEnd); inDisplay = outer; }
   };
+  // Catch terminal audio before hosted teardown changes selection/calibration or advances the host.
+  const endHostedPlay = g.endHostedPlay;
+  if (typeof endHostedPlay === 'function') g.endHostedPlay = function (...args) { observe(observeEnd); return endHostedPlay.apply(this, args); };
   const render = g.renderGameplay;
   g.renderGameplay = function (...args) {
     const result = render.apply(this, args);
