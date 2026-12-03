@@ -1,18 +1,46 @@
 # kpb9: next-song preparation — actual QA checkpoint
 
-## Current approved offline slice: compose ONLY promotion1feb, then await parent
+## Ready QA: exact promotion1feb candidate staged; NO active grant or launch authority
 
-Parent approved cherry-picking ONLY1feb78b6f29265e74e750d5554e7b493e35d3ef4
-(parent8451f86) onto this ffae975/content8401/vendor86 candidate. Preserve all actual
-old failures and visual passes below. Build a NEW immutable vendor86 directory,
-`dist-kpb9-api-cache-promote-after`, not a relabeled local vendor4c artifact. Stage it
-in the existing owned Spark root with the existing manifest present; setup-check ONLY.
-No full-suite repeat, SDK/vendor/API edits, browser launch, new grant request or BEFORE
-rerun. Parent reviews1feb and books a fresh grant when ready. Bead remains OPEN.
-Milestones: preserve old results/trace checkpoint; integrate1feb/build exact tuple;
-stage/passive setup; document/push/ONE ready-QA report with no active handles.
-The owner143 reported helper counterfactual13/14FAIL→14/14PASS and245Node/staticPASS;
-that source evidence does NOT prove the live pending stage or warming during N.
+Committed the prior actual QA/scheduler/returned-slot checkpoint asb2e9fdd FIRST, then
+cherry-picked ONLY1feb78b6f29265e74e750d5554e7b493e35d3ef4 (parent8451f86)
+as22b0726 atop ffae975/content8401/vendor86. It changes only the next-song helper,
+its focused regression and source-owner plan. No SDK/vendor/API edits or check skips.
+
+Own NEW immutable `dist-kpb9-api-cache-promote-after` Vite build exited0 (job639).
+Actual compiled tuple: assembly22b0726+/content8401eca/vendor86f9883. Entry is
+`assets/integration-BMAa8PXq.js`; the promotion implementation is correctly emitted
+in shared `assets/api-content-CeNxs3O7.js`, not assumed to reside in the entry. Actual
+compiled setPriority(user-visible)/TaskController and tuple were checked. A first
+entry-only assertion missed that split; this was an inspection assumption, not a
+product/build failure. Temporary vendor file alias restored; no node_modules edits.
+Own affected producer regression14/14 PASS, actualexit0 (job640). No full suite repeat.
+The owner143 separately reported helper counterfactual13/14FAIL→14/14PASS and
+245Node/staticPASS; none of these source checks proves the native pending stage,
+whole-live responsiveness, or successful warming during N.
+
+Job641 staged those actual new bytes via checksum rsync/link-dest reuse of identical
+old static assets, NOT a relabeled vendor4c artifact, at the existing owned Spark root:
+`/home/derrick/aerobeat-menu-int/kpb9-prefetch-c19-spark-detached/dist-kpb9-api-cache-promote-after`.
+The copied EXACT existing matcher manifest is present. Existing installed Playwright,
+Chromium and IWER paths passed real `--check-setup`, actualexit0, without a browser.
+Historical ISO arguments were used ONLY in check mode, never as launch authority.
+No new `.tmp/promote-native-after/spark-owner.json`;5173/19801 absent. Jobs639–641
+are all collected. No browser, controller, tunnel, owner PID or other active handle.
+
+Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b nowrev146290 targets this NEW
+build and reports0/5 verified (all prior evidence stale for the new build). ALL five
+criteria/references/evidence levels and actual old pass/fail/invalid records remain
+unchanged. The prior845 native281.7ms/noN1 and3.14%/3.72% visual passes below were
+not erased or relabeled. No new installed/public/native/visual acceptance is claimed.
+
+Future parent-authorized checks use BUILD=dist-kpb9-api-cache-promote-after,
+Native OUT=.tmp/promote-native-after then Normal OUT=.tmp/promote-normal90-after.
+Only a FRESH explicit parent grant supplies START/STOP. Do not launch or request one
+from this worker. Parent independently reviews1feb and books when both lanes ready.
+No BEFORE rerun, source suite, new framework, old-slot backfill or proof-scope expansion.
+Documentation/checkpoint complete; report ONE ready-QA milestone after push.
+Bead `aerobeat-web-assembly-kpb9` stays parent-owned OPEN.
 
 ## Dec3 04:40 grant: visual checks pass; native acceptance NOT achieved
 
@@ -75,8 +103,10 @@ Parent subsequently reported independent05:00:17 verification of ALL six native/
 PIDs and both ports absent, returned the Center slot EARLY, and cancelled reminder37.
 The old grant is closed. No further launch or backfill is authorized.
 
-Live tracker owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev137936, reports2/5 verified
-(40% local-built; no installed/public acceptance). All five required keys remain:
+Historical845 tracker snapshot owner15c61965-db0f-4194-88f5-7ad09ef4475b, rev137936,
+reported2/5 verified (40% local-built; no installed/public acceptance). That evidence
+remains recorded on the old build, stale for the new promotion candidate above.
+All five required keys remain:
 `kpb9-normal-song1`, `kpb9-normal-song2`, `kpb9-native-xr-250ms`,
 `kpb9-whole-live-native-xr-250ms`, `kpb9-next-family-ready-during-current-song`.
 The tracker owns current results, not a duplicate plan matrix. Whole-live is FAIL;
