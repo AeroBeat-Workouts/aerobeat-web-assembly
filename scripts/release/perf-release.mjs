@@ -15,8 +15,11 @@
 //
 //   node scripts/release/perf-release.mjs --build=<dir|url> [--seconds=12] [--baseline=releases/perf-baseline.json]
 //        [--map=<fixture mapId, default the shortest>] [--write-baseline --version=<v>] [--out=<file.json>]
+// From 0.1.3: --paired-stable=<previous stable dir|url> --version=<v> runs S1,C1,S2,C2,S3,C3.
+// Individual results remain raw; the paired report compares load medians and retains every other verdict.
 // Output: the result JSON, PASS/FAIL per gated metric, a final ORACLE line; exit 1 on failure.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -129,6 +132,68 @@ export function judge(metrics, file) {
     rows.push({ metric, value, baseline, ceiling, pass, note: notes.join('; ') });
   }
   return { pass: rows.every((r) => r.pass), rows, baselineVersion: file.baseline?.version ?? null };
+}
+
+/** Paired load is approved from 0.1.3 only; legacy invocations remain unchanged. @param {string} version */
+export function pairedLoadAllowed(version) {
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) return false;
+  const [major, minor, patch] = version.split('.').map(Number);
+  return major > 0 || minor > 1 || (minor === 1 && patch >= 3);
+}
+
+/** Cheap target equivalence only, not build/version provenance. @param {string} a @param {string} b */
+export function samePerfTarget(a, b) {
+  const normalize = (/** @type {string} */ target) => {
+    if (/^https?:/iu.test(target)) {
+      const url = new URL(target);
+      // Fragments and cache-busting query strings do not make a different release reference.
+      url.hash = ''; url.search = ''; url.pathname = url.pathname.replace(/\/+$/u, '') || '/';
+      return url.href;
+    }
+    return path.resolve(target);
+  };
+  return normalize(a) === normalize(b);
+}
+
+/**
+ * @typedef {{ metrics: Metrics, verdict: ReturnType<typeof judge>, errors: string[], environment?: { note: string, renderer: string, device: string } }} PerfSample
+ * @typedef {{ code: number | null, result: PerfSample | null }} PerfRun
+ */
+
+/**
+ * All six observations are binding. Only historical load regression is replaced, not measurement
+ * failures, errors or any other metric. EACH stable/candidate observation must be <=60000 ms,
+ * even when its group's median passes. Individual native verdicts remain in their original files.
+ * @param {PerfRun[]} stable @param {PerfRun[]} candidate
+ */
+export function judgePaired(stable, candidate) {
+  /** @type {JudgeRow[]} */
+  const rows = [];
+  const invalidRuns = [];
+  for (const [role, runs] of /** @type {const} */ ([['stable', stable], ['candidate', candidate]])) {
+    if (runs.length !== 3) invalidRuns.push(`${role}: expected exactly 3 observations`);
+    for (const [i, run] of runs.entries()) {
+      const result = run.result, label = `${role}${i + 1}`;
+      const other = Object.keys(GATED).filter((key) => key !== 'loadMs');
+      const valid = result && Array.isArray(result.errors) && result.errors.length === 0
+        && Object.keys(GATED).every((key) => typeof result.metrics?.[key] === 'number' && Number.isFinite(result.metrics[key]) && Number(result.metrics[key]) >= 0)
+        && Number(result.metrics.loadMs) > 0 && Number(result.metrics.loadMs) <= DEFAULT_CEILINGS.loadMs
+        && Array.isArray(result.verdict?.rows) && other.every((key) => result.verdict.rows.some((row) => row.metric === key && row.pass))
+        && (run.code === 0 || (run.code === 1 && result.verdict.pass === false && result.verdict.rows.some((row) => row.metric === 'loadMs' && !row.pass)
+          && result.verdict.rows.every((row) => row.pass || row.metric === 'loadMs')));
+      if (!valid) invalidRuns.push(`${label}: missing/failed measurement, error, ceiling or non-load gate failure`);
+      if (Array.isArray(result?.verdict?.rows)) rows.push(...result.verdict.rows.filter((row) => row.metric !== 'loadMs').map((row) => ({ ...row, metric: `${label}.${row.metric}` })));
+    }
+  }
+  /** @param {PerfRun[]} runs */
+  const median = (runs) => runs.length === 3 && runs.every((run) => typeof run.result?.metrics?.loadMs === 'number' && Number.isFinite(run.result.metrics.loadMs))
+    ? /** @type {number[]} */ (runs.map((run) => run.result?.metrics.loadMs)).sort((a, b) => a - b)[1] : null;
+  const stableMedianMs = median(stable), candidateMedianMs = median(candidate);
+  const loadPass = stableMedianMs !== null && stableMedianMs > 0 && candidateMedianMs !== null
+    && candidateMedianMs <= stableMedianMs * 1.20 && candidateMedianMs <= 60000;
+  rows.unshift({ metric: 'loadMs', value: candidateMedianMs, baseline: stableMedianMs, ceiling: 60000, pass: loadPass,
+    note: 'median of 3 fresh runs each; candidate <= stable × 1.20 and <= 60000 ms' });
+  return { pass: invalidRuns.length === 0 && loadPass && rows.every((row) => row.pass), rows, baselineVersion: 'paired stable (same window)', stableMedianMs, candidateMedianMs, invalidRuns };
 }
 
 /**
@@ -285,6 +350,56 @@ function recordXrFrames() {
 
 /** @param {string} name @param {string | undefined} fallback */
 const flag = (name, fallback = undefined) => { const hit = process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`)); return hit === undefined ? fallback : hit.includes('=') ? hit.slice(hit.indexOf('=') + 1) : 'true'; };
+
+/**
+ * Explicit opt-in batch around the unchanged raw runner. A new browser process/context per run;
+ * S1,C1,S2,C2,S3,C3, sequentially with identical map/seconds/baseline. No retries or best selection.
+ */
+async function pairedMain() {
+  const stableTarget = flag('paired-stable'), candidateTarget = flag('build'), version = flag('version', '');
+  if (!pairedLoadAllowed(version ?? '') || !stableTarget || stableTarget === 'true' || !candidateTarget || candidateTarget === 'true') {
+    console.log('FAIL setup :: paired mode requires --version >=0.1.3, --paired-stable=<previous stable dir|url> and --build=<candidate dir|url>'); return 1;
+  }
+  if (samePerfTarget(stableTarget, candidateTarget)) { console.log('FAIL setup :: stable and candidate must be distinct targets'); return 1; }
+  if (flag('write-baseline') !== undefined) { console.log('FAIL setup :: paired mode never writes a historical baseline'); return 1; }
+  // Resolve the existing default once, so all six runs use the same fixture even if CDN routing changes.
+  const fixtures = JSON.parse(readFileSync(path.join(tooling, 'releases/fixtures.json'), 'utf8'));
+  const map = flag('map') ?? (await importableShortest(fixtures))?.mapId;
+  if (!map) { console.log('FAIL setup :: no importable fixture map for paired perf'); return 1; }
+  const stamp = new Date().toISOString().replace(/[-:]/gu, '').replace('T', '-').slice(0, 15);
+  const out = path.resolve(flag('out', path.join(tooling, '.tmp/perf-release', `${stamp}-paired.json`)) ?? '');
+  mkdirSync(path.dirname(out), { recursive: true });
+  // A fresh directory prevents an early failed child from being mistaken for an old result.
+  const runDir = mkdtempSync(`${out}.runs-`), started = new Date().toISOString();
+  /** @type {{ stable: PerfRun[], candidate: PerfRun[] }} */
+  const runs = { stable: [], candidate: [] };
+  const files = [];
+  for (let i = 1; i <= 3; i++) for (const role of /** @type {const} */ (['stable', 'candidate'])) {
+    const target = role === 'stable' ? stableTarget : candidateTarget, file = path.join(runDir, `${role}-${i}.json`);
+    const args = [fileURLToPath(import.meta.url), `--build=${target}`, `--out=${file}`, `--seconds=${flag('seconds', '12')}`, `--map=${map}`,
+      ...(flag('baseline') ? [`--baseline=${flag('baseline')}`] : [])];
+    console.log(`INFO paired run ${role} ${i}/3; individual report ${file}`);
+    /** @type {number | null} */
+    const code = await new Promise((resolve) => {
+      const child = spawn(process.execPath, args, { stdio: 'inherit', env: process.env });
+      child.once('error', () => resolve(null)); child.once('close', (exit) => resolve(exit));
+    });
+    /** @type {PerfSample | null} */
+    let result = null;
+    try { result = JSON.parse(readFileSync(file, 'utf8')); } catch { /* Missing/malformed native result fails the paired verdict. */ }
+    runs[role].push({ code, result }); files.push({ role, index: i, code, file });
+  }
+  const verdict = judgePaired(runs.stable, runs.candidate);
+  const environment = runs.candidate[0]?.result?.environment ?? { device: 'not measured', renderer: 'not measured', note: 'Missing native measurement.' };
+  const result = { schema: 'aerobeat/release_perf_paired_result', version, build: candidateTarget, stable: stableTarget, started, date: new Date().toISOString(),
+    metrics: { loadMs: verdict.candidateMedianMs }, environment, verdict, baselineNote: `Paired load: stable median ${verdict.stableMedianMs} ms, candidate median ${verdict.candidateMedianMs} ms (3 each; <=20% and <=60000 ms). All six individual non-load gates, errors and absolute ceilings remain binding.`,
+    details: { pairedRuns: files }, errors: verdict.invalidRuns };
+  writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+  for (const row of verdict.rows) console.log(`${row.pass ? 'PASS' : 'FAIL'} perf ${row.metric} ${row.value ?? '-'} (${row.note})`);
+  for (const error of verdict.invalidRuns) console.log(`FAIL paired measurement :: ${error}`);
+  console.log(`ORACLE perf-release-paired ${verdict.pass ? 'PASS' : 'FAIL'} (stable median ${verdict.stableMedianMs}; candidate median ${verdict.candidateMedianMs}; 3+3 fresh runs; out ${out})`);
+  return verdict.pass ? 0 : 1;
+}
 
 async function main() {
   const { chromium } = await import('playwright');
@@ -444,4 +559,4 @@ async function main() {
   return verdict.pass ? 0 : 1;
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) process.exit(await main());
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) process.exit(await (flag('paired-stable') !== undefined ? pairedMain() : main()));

@@ -26,6 +26,19 @@ cancellation and a subsequent supported V4 import.
 
 The website checkout supplies legal/help/auth pages alongside the game. Set `WEBSITE` to the approved website checkout when its current main contains held work. Never overwrite the kept release to fix a deployment. Publisher regression checks run with `npm run test:release`.
 
+### Paired load check from0.1.3
+
+For release0.1.3 onward, performance verification requires an explicit previous-stable target: `--perf-stable=<dir-or-url>` on `gates.mjs`, or `AEROBEAT_PERF_STABLE` for the unchanged publisher. The runner makes six fresh, sequential measurements, stable1/candidate1 through stable3/candidate3. Candidate load median must be at most20% above stable median. Every individual load must stay within60000ms. All individual frame/heap checks and errors remain binding; missing/failed controls do not pass. All six raw results are kept beside the aggregate report.
+
+Before promotion, the live root may be the previous-stable control. After promotion, root is the candidate: use the kept previous version, never root against itself. For example, when verifying a future0.1.3 root whose previous stable was0.1.2:
+
+```sh
+AEROBEAT_PERF_STABLE=https://www.aerobeat-workouts.com/releases/0.1.2/ \
+  bash scripts/release/publish.sh verify-stable 0.1.3 --apply
+```
+
+Keep the existing baseline file, map and browser protocol unchanged. This method does not apply retroactively to frozen0.1.2; its load-only human acceptance is recorded in its release plan. See `.plans/2026-12-01-release-process.md` for the checklist and `.plans/2026-12-03-paired-load-check.md` for actual implementation/validation status.
+
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 
 Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.

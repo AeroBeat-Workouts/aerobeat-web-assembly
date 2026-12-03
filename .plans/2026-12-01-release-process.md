@@ -33,6 +33,19 @@ Status: DRAFT for Derrick's approval (2026-12-01). Owner: Pico (Coordinator, ses
 6. **Publish:** promote staging to the live site at the root path through the publish script, never by manual upload. Invalidate the CDN.
 7. **Post-publish check:** a public E2E against the live URL, and a check that the version shown in the game matches the release.
 
+## Load regression from0.1.3 (Derrick approved,2026-12-03 07:58 ET)
+
+Use a paired, same-window previous-stable control for the load metric only. Run stable and candidate three times each, fresh and sequential, interleaved under the same existing emulated Quest/CPU4x protocol. Preserve every individual result. Candidate load median must be at most120% of stable median. Keep the existing60000ms hard ceiling on each observation; no best-run selection, incomplete measurement, page error or unrelated metric failure becomes aPASS. All other performance baselines/ceilings and functional/visual gates remain unchanged.
+
+Release checklist:
+
+- Record the actual previous stable target before promotion. During staged verification, the current stable root can be the control. After promotion, root is the candidate: use the kept previous release as control, never root against itself.
+- Pass that stable target explicitly to the existing runner/gates; do not guess it from whichever version happens to be at root. Keep the same map, phase duration, baseline file and browser environment for both targets.
+- Retain all six native outputs and the median comparison. A historical single-run load-baseline miss is superseded ONLY by this approved paired load comparison. Missing/failed measurements or non-load failures invalidate the batch.
+- Still run full live-root functional/performance checks after promotion and genuine sign-in checks. A failing new paired load comparison is a failure, not an automatic human waiver.
+
+This starts with0.1.3. Frozen0.1.2 keeps its original oracle: Derrick's separate07:58 human acceptance of its morning load evidence is recorded only in that release record. See `.plans/2026-12-03-paired-load-check.md`, Beadi4g3, for implementation and actual validation status.
+
 ## Frozen dependency verification (Derrick approved, 2026-12-02 17:54 ET)
 
 For an already-frozen release tuple, run the existing gates with `AEROBEAT_FROZEN_RELEASE=1`. Public `main` may advance after the freeze only if the pinned commit remains its ancestor. The exact checked-out commit and tree, cached freeze reference, clean status and canonical public origin checks remain mandatory. Divergent, unrelated or rewound public history fails. The default mode still requires the pinned commit to equal current public `main`. This changes no pins, visual tolerance or other gate; it is not a waiver of a failed check. The Release Lead records the tuple and actual rerun result.

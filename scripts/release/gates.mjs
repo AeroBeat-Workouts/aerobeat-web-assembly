@@ -12,6 +12,9 @@
 //   node scripts/release/gates.mjs --version=<v> [--repo=<candidate dir>] [--url=<deployed base>]
 //        [--only=checks,build,e2e,perf] [--skip=...] [--gates=name,name] [--e2e-journeys=home,vr]
 //        [--perf-seconds=12] [--perf-map=<fixture mapId>] [--write-baseline] [--dry-run]
+// From 0.1.3 the perf gate requires --perf-stable=<previous stable dir|url> or explicit
+// AEROBEAT_PERF_STABLE fallback (3+3 paired runs); CLI takes precedence. No target is guessed.
+// The stable target must still be the previous release, not an already-promoted candidate.
 // --url (public mode) skips checks and build; suites that need a page the release build does not carry
 // are reported N/A with the reason. Output: .tmp/release-gates/<v>/<local|public>-<stamp>/report.{md,json}
 // plus one log per gate. Exit 1 when a required gate fails.
@@ -20,7 +23,7 @@ import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameS
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FIXED_CSP, serveDir } from './perf-release.mjs';
+import { FIXED_CSP, pairedLoadAllowed, samePerfTarget, serveDir } from './perf-release.mjs';
 
 const tooling = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const GROUPS = ['checks', 'build', 'e2e', 'perf'];
@@ -28,7 +31,7 @@ export const GROUPS = ['checks', 'build', 'e2e', 'perf'];
 /**
  * @typedef {{ mapId: string, versionHash: string, title: string, seconds: number, id: string, suites?: Record<string, Record<string, unknown>> }} FixtureMap
  * @typedef {{ maps: FixtureMap[], daily: { url: string, fallbackFixture: string } }} Fixtures
- * @typedef {{ version: string, repo: string, url: string | null, only: string[], gates: string[] | null, journeys: string | null, perfSeconds: number, perfMap: string | null, writeBaseline: boolean, dryRun: boolean }} Options
+ * @typedef {{ version: string, repo: string, url: string | null, only: string[], gates: string[] | null, journeys: string | null, perfSeconds: number, perfMap: string | null, perfStable: string | null, writeBaseline: boolean, dryRun: boolean }} Options
  * @typedef {{ opts: Options, fixtures: Fixtures, buildDir: string, designBase: string, reportDir: string, token: boolean, buildFailed?: boolean, daily?: { maps: string[], note: string } }} Context
  * @typedef {{ status: 'fail' | 'n/a', reason: string }} Verdict
  * @typedef {{ status: 'pass' | 'fail', lines: string[] }} FnResult
@@ -52,7 +55,13 @@ export function parseArgs(argv) {
   const unknown = [...only, ...skip].filter((g) => !GROUPS.includes(g));
   if (unknown.length) throw new Error(`unknown group(s) ${unknown.join(', ')} (${GROUPS.join(', ')})`);
   only = only.filter((g) => !skip.includes(g) && !(url && (g === 'checks' || g === 'build')));
-  return { version, repo: path.resolve(get('repo') ?? process.cwd()), url: url && !url.endsWith('/') ? `${url}/` : url, only, gates: list(get('gates')), journeys: list(get('e2e-journeys'))?.join(',') ?? null, perfSeconds: Number(get('perf-seconds') ?? 12), perfMap: get('perf-map') ?? '1dcf4' /* the 0.1.0 baseline's map: perf compares like with like */, writeBaseline: get('write-baseline') === 'true', dryRun: get('dry-run') === 'true' };
+  const gates = list(get('gates')), perfSelected = only.includes('perf') && (!gates || gates.includes('perf'));
+  const perfStable = get('perf-stable') ?? (pairedLoadAllowed(version) && perfSelected ? process.env.AEROBEAT_PERF_STABLE || null : null);
+  if (perfStable && (!pairedLoadAllowed(version) || perfStable === 'true')) throw new Error('--perf-stable=<previous stable dir|url> is valid only from version 0.1.3');
+  if (pairedLoadAllowed(version) && perfSelected && !perfStable) throw new Error('from 0.1.3 perf requires --perf-stable=<previous stable dir|url> or AEROBEAT_PERF_STABLE for the 3+3 paired load check');
+  if (perfStable && perfSelected && url && samePerfTarget(perfStable, url)) throw new Error('stable and candidate must be distinct targets');
+  if (perfStable && get('write-baseline') === 'true') throw new Error('paired perf never writes a historical baseline');
+  return { version, repo: path.resolve(get('repo') ?? process.cwd()), url: url && !url.endsWith('/') ? `${url}/` : url, only, gates, perfStable, journeys: list(get('e2e-journeys'))?.join(',') ?? null, perfSeconds: Number(get('perf-seconds') ?? 12), perfMap: get('perf-map') ?? '1dcf4' /* the 0.1.0 baseline's map: perf compares like with like */, writeBaseline: get('write-baseline') === 'true', dryRun: get('dry-run') === 'true' };
 }
 
 /**
@@ -173,7 +182,7 @@ export function planGates(ctx) {
     applies: async () => (!pub || (await fetch(`${pub}theme-demo/index.html`, { method: 'HEAD' }).then((r) => r.ok, () => false)) ? null : { status: 'n/a', reason: `the release build has no theme review pages (${pub}theme-demo/ not found)` }) });
   // (5) perf
   const perfTarget = pub ?? (existsSync(ctx.buildDir) || opts.only.includes('build') ? ctx.buildDir : path.join(repo, 'dist-integration'));
-  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(process.env.AEROBEAT_PERF_BASELINE ? [`--baseline=${pub ? process.env.AEROBEAT_PERF_BASELINE.replace(/\.json$/u, '-public.json') : process.env.AEROBEAT_PERF_BASELINE}`] : []), ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
+  add({ name: 'perf', group: 'perf', required: true, cwd: tooling, port: pub ? undefined : 5173, script: 'scripts/release/perf-release.mjs', args: ['node', 'scripts/release/perf-release.mjs', `--build=${perfTarget}`, `--seconds=${opts.perfSeconds}`, ...(opts.perfStable ? [`--paired-stable=${opts.perfStable}`, `--version=${v}`] : []), ...(opts.perfMap ? [`--map=${opts.perfMap}`] : []), `--out=${path.join(ctx.reportDir, 'perf.json')}`, ...(process.env.AEROBEAT_PERF_BASELINE ? [`--baseline=${pub ? process.env.AEROBEAT_PERF_BASELINE.replace(/\.json$/u, '-public.json') : process.env.AEROBEAT_PERF_BASELINE}`] : []), ...(opts.writeBaseline ? ['--write-baseline', `--version=${v}`] : [])], applies: pub ? undefined : mustBuild });
   return gates.filter((g) => opts.only.includes(g.group) && (!opts.gates || opts.gates.includes(g.name)));
 }
 
@@ -336,7 +345,7 @@ export function renderReport(r) {
   const cell = (/** @type {string} */ s) => s.replace(/\|/gu, '\\|').replace(/\n/gu, ' ');
   const lines = [`# Release gates ${r.version} (${r.mode}): ${r.pass ? 'PASS' : 'FAIL'}`, '', `Candidate \`${r.repo}\` @${r.commit}${r.url ? `; URL ${r.url}` : ''}. Groups: ${r.groups.join(', ')}. ${r.started} -> ${r.finished}.`, '',
     '| Gate | Group | Required | Result | Seconds | Notes |', '|---|---|---|---|---|---|'];
-  for (const g of r.gates) lines.push(`| ${g.name} | ${g.group} | ${g.required ? 'yes' : 'no'} | ${g.status.toUpperCase()} | ${g.durationSec} | ${cell(g.reason || g.keyLines.find((l) => l.startsWith('ORACLE')) || g.keyLines.at(-1) || '')} |`);
+  for (const g of r.gates) lines.push(`| ${g.name} | ${g.group} | ${g.required ? 'yes' : 'no'} | ${g.status.toUpperCase()} | ${g.durationSec} | ${cell(g.reason || g.keyLines.find((l) => l.startsWith('ORACLE perf-release-paired ')) || g.keyLines.find((l) => l.startsWith('ORACLE')) || g.keyLines.at(-1) || '')} |`);
   const goldens = r.gates.filter((g) => g.goldens.length);
   if (goldens.length) {
     lines.push('', '## Goldens (5% of compared pixels may differ; diffed by each suite)', '', '| Suite | State | Status | Differ % | Pass |', '|---|---|---|---|---|');

@@ -1,10 +1,11 @@
 // @ts-check
 // Pure helpers of scripts/release/gates.mjs and perf-release.mjs (Beads aerobeat-web-assembly-otnf.4, .5).
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixtureFor, keyLines, parseArgs, parseGoldens, pinStatus, planGates, playlistGroups, renderReport } from "../scripts/release/gates.mjs";
-import { intervals, judge, percentiles, requestIdentity, requestTimings, resourceTiming, scriptingTiming, shortestMap } from "../scripts/release/perf-release.mjs";
+import { intervals, judge, judgePaired, pairedLoadAllowed, percentiles, requestIdentity, requestTimings, resourceTiming, samePerfTarget, scriptingTiming, shortestMap } from "../scripts/release/perf-release.mjs";
 
 const fixtures = JSON.parse(readFileSync(new URL("../releases/fixtures.json", import.meta.url), "utf8"));
 
@@ -17,6 +18,65 @@ test("parseArgs: groups, public mode drops checks/build, unknown group rejected"
   assert.throws(() => parseArgs(["--version=0.1.0", "--only=nope"]), /unknown group/u);
   assert.throws(() => parseArgs([]), /--version/u);
   assert.equal(parseArgs(["--version=1", "--e2e-journeys=home,vr", "--dry-run"]).journeys, "home,vr");
+});
+
+test("paired CLI: requires explicit stable target from 0.1.3; leaves frozen 0.1.2 raw mode", () => {
+  assert.equal(pairedLoadAllowed("0.1.2"), false);
+  for (const version of ["0.1.3", "0.1.10", "0.2.0", "1.0.0"]) assert.equal(pairedLoadAllowed(version), true);
+  assert.throws(() => parseArgs(["--version=0.1.3", "--only=perf", "--perf-stable="]), /requires --perf-stable/u);
+  assert.throws(() => parseArgs(["--version=0.1.2", "--perf-stable=/stable"]), /only from version 0.1.3/u);
+  assert.throws(() => parseArgs(["--version=0.1.3", "--perf-stable=/stable", "--write-baseline"]), /never writes/u);
+  assert.equal(parseArgs(["--version=0.1.3", "--only=checks"]).perfStable, null);
+  const ctx = { fixtures, buildDir: "/tmp/candidate", designBase: "http://127.0.0.1:1/review/", reportDir: "/tmp/report", token: false,
+    opts: parseArgs(["--version=0.1.3", "--only=perf", "--url=https://candidate.test/", "--perf-stable=https://stable.test/"]) };
+  const paired = planGates(ctx)[0].args ?? [];
+  assert.ok(paired.includes("--paired-stable=https://stable.test/"));
+  assert.ok(paired.includes("--version=0.1.3"));
+  assert.ok(paired.includes("--build=https://candidate.test/"));
+  const legacy = planGates({ ...ctx, opts: parseArgs(["--version=0.1.2", "--only=perf", "--url=https://candidate.test/"]) })[0].args ?? [];
+  assert.ok(!legacy.some((arg) => arg.startsWith("--paired-stable=") || arg.startsWith("--version=")));
+});
+
+test("paired publisher invocation: explicit environment fallback, CLI precedence and legacy isolation", () => {
+  const previous = process.env.AEROBEAT_PERF_STABLE;
+  try {
+    delete process.env.AEROBEAT_PERF_STABLE;
+    assert.throws(() => parseArgs(["--version=0.1.3", "--url=https://candidate.test/"]), /requires --perf-stable/u);
+    process.env.AEROBEAT_PERF_STABLE = "https://site.test/releases/0.1.2/";
+    const opts = parseArgs(["--version=0.1.3", "--url=https://site.test/"]); // Existing publisher passes only these flags.
+    assert.equal(opts.perfStable, process.env.AEROBEAT_PERF_STABLE);
+    const perf = planGates({ opts, fixtures, buildDir: "/tmp/candidate", designBase: "http://127.0.0.1:1/review/", reportDir: "/tmp/report", token: false }).find((g) => g.name === "perf");
+    assert.ok(perf?.args?.includes("--paired-stable=https://site.test/releases/0.1.2/"));
+    assert.equal(parseArgs(["--version=0.1.3", "--url=https://site.test/", "--perf-stable=/explicit-stable"]).perfStable, "/explicit-stable");
+    assert.equal(parseArgs(["--version=0.1.2", "--url=https://site.test/"]).perfStable, null);
+    assert.equal(parseArgs(["--version=0.1.3", "--only=checks"]).perfStable, null);
+    process.env.AEROBEAT_PERF_STABLE = "https://SITE.test:443/?cache=1#menu";
+    assert.throws(() => parseArgs(["--version=0.1.3", "--url=https://site.test/"]), /distinct targets/u);
+  } finally {
+    if (previous === undefined) delete process.env.AEROBEAT_PERF_STABLE;
+    else process.env.AEROBEAT_PERF_STABLE = previous;
+  }
+});
+
+test("paired target comparison: cheap URL/path normalization, no identity fetch", () => {
+  assert.equal(samePerfTarget("https://SITE.test:443/review/latest/?cache=1#menu", "https://site.test/review/latest"), true);
+  assert.equal(samePerfTarget("/tmp/stable/../candidate/", "/tmp/candidate"), true);
+  assert.equal(samePerfTarget("https://site.test/", "https://site.test/releases/0.1.2/"), false);
+  assert.equal(samePerfTarget("https://site.test/releases/0.1.3/", "https://site.test/releases/0.1.2/"), false);
+});
+
+test("paired CLI setup: rejects legacy release, self-comparison and baseline writes before browser/network", () => {
+  const runner = new URL("../scripts/release/perf-release.mjs", import.meta.url).pathname;
+  for (const [args, message] of [
+    [["--version=0.1.2", "--build=/candidate", "--paired-stable=/stable"], /version >=0.1.3/u],
+    [["--version=0.1.3", "--build=/same", "--paired-stable=/same"], /distinct targets/u],
+    [["--version=0.1.3", "--build=https://site.test/review/", "--paired-stable=https://SITE.test:443/review?cache=1#menu"], /distinct targets/u],
+    [["--version=0.1.3", "--build=/candidate", "--paired-stable=/stable", "--write-baseline"], /never writes/u]
+  ]) {
+    const result = spawnSync(process.execPath, [runner, .../** @type {string[]} */ (args)], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /** @type {RegExp} */ (message));
+  }
 });
 
 test("playlistGroups: fixture maps grouped by modes/full", () => {
@@ -91,6 +151,14 @@ test("renderReport lists every gate with its status", () => {
   assert.match(md, /\| integration \| e2e \| yes \| FAIL \| 3 \| ORACLE integration-e2e FAIL \|/u);
   assert.match(md, /\| vr-visual-test \| e2e \| yes \| N\/A \| 0 \| no page \|/u);
   assert.match(md, /\| integration \| home \| compared \| 1 \| yes \|/u);
+});
+
+test("paired report: headline uses aggregate oracle while retaining raw load-only failures", () => {
+  const md = renderReport({ version: "0.1.3", mode: "public", repo: "/c", commit: "abc", url: null, groups: ["perf"], started: "s", finished: "f", pass: true, perf: null,
+    gates: [{ name: "perf", group: "perf", required: true, status: "pass", durationSec: 3, command: "node x", log: "/l", reason: "", goldens: [],
+      keyLines: ["ORACLE perf-release FAIL (historical load)", "ORACLE perf-release-paired PASS (3+3)"] }] });
+  assert.match(md, /\| perf \| perf \| yes \| PASS \| 3 \| ORACLE perf-release-paired PASS/u);
+  assert.ok(md.includes("ORACLE perf-release FAIL (historical load)"));
 });
 
 test("perf helpers: percentiles, intervals, shortest map", () => {
@@ -199,6 +267,63 @@ test("perf diagnostics: scripting/task snapshots use existing cumulative CDP met
   { timestampMs: 10000, scriptDurationMs: 250, taskDurationMs: 800 });
   assert.deepEqual(scriptingTiming([]), { timestampMs: null, scriptDurationMs: null, taskDurationMs: null });
   assert.equal(scriptingTiming([{ name: "TaskDuration", value: NaN }]).taskDurationMs, null);
+});
+
+/** Pure verdict fixtures, not installed or browser acceptance. @param {number | null} loadMs */
+function perfObservation(loadMs) {
+  const metrics = { loadMs, menuFrameP95Ms: 30, playFrameP95Ms: 40, heapMenuMB: 300, heapAfterRunMB: 400 };
+  const verdict = judge(metrics, { baseline: { version: "historical", date: "d", metrics: { ...metrics, loadMs: 1000 } } });
+  return { code: verdict.pass ? 0 : 1, result: { metrics, verdict, errors: /** @type {string[]} */ ([]) } };
+}
+
+test("paired load: exact median-of-three and 20% boundary, not best-run selection", () => {
+  const stable = [3000, 1000, 2000].map(perfObservation);
+  const candidate = [2400, 100, 2500].map(perfObservation);
+  const verdict = judgePaired(stable, candidate);
+  assert.equal(verdict.stableMedianMs, 2000);
+  assert.equal(verdict.candidateMedianMs, 2400);
+  assert.equal(verdict.pass, true); // Historical load-only FAILs do not defeat the approved comparison.
+  assert.equal(judgePaired(stable, [2401, 2401, 2401].map(perfObservation)).pass, false);
+  assert.equal(judgePaired(stable, [100, 5000, 5001].map(perfObservation)).pass, false);
+});
+
+test("paired load: EACH stable/candidate observation must be <=60000ms, not just the median", () => {
+  const stable = [50000, 50000, 50000].map(perfObservation);
+  assert.equal(judgePaired(stable, [60000, 60000, 60000].map(perfObservation)).pass, true);
+  assert.equal(judgePaired(stable, [60001, 60001, 60001].map(perfObservation)).pass, false);
+  // A single over-ceiling observation invalidates either group even when both medians pass.
+  assert.equal(judgePaired(stable, [1000, 1000, 60001].map(perfObservation)).pass, false);
+  assert.equal(judgePaired([1000, 1000, 60001].map(perfObservation), [1000, 1000, 1000].map(perfObservation)).pass, false);
+});
+
+test("paired load: missing, nonfinite, failed process and page-error observations never pass", () => {
+  const stable = [2000, 2000, 2000].map(perfObservation);
+  for (const load of [null, NaN, Infinity, -1, 0]) {
+    assert.equal(judgePaired(stable, [perfObservation(2000), perfObservation(load), perfObservation(2000)]).pass, false);
+  }
+  assert.equal(judgePaired(stable, stable.slice(1)).pass, false);
+  assert.equal(judgePaired([...stable, perfObservation(2000)], stable).pass, false);
+  for (const code of [null, 2, 137]) {
+    assert.equal(judgePaired(stable, [stable[0], { code, result: stable[1].result }, stable[2]]).pass, false);
+  }
+  assert.equal(judgePaired(stable, [stable[0], { code: 1, result: null }, stable[2]]).pass, false);
+  const error = perfObservation(2000); error.result.errors.push("page failed");
+  assert.equal(judgePaired(stable, [error, stable[1], stable[2]]).pass, false);
+  assert.equal(judgePaired([error, stable[1], stable[2]], stable).pass, false);
+});
+
+test("paired load: every individual non-load metric failure stays binding", () => {
+  const stable = [2000, 2000, 2000].map(perfObservation);
+  for (const key of ["menuFrameP95Ms", "playFrameP95Ms", "heapMenuMB", "heapAfterRunMB"]) {
+    const failed = perfObservation(2000);
+    const row = failed.result.verdict.rows.find((r) => r.metric === key);
+    assert.ok(row); row.pass = false; row.note = "non-load regression";
+    failed.result.verdict.pass = false; failed.code = 1;
+    const verdict = judgePaired(stable, [stable[0], failed, stable[2]]);
+    assert.equal(verdict.pass, false);
+    assert.ok(verdict.rows.some((r) => r.metric === `candidate2.${key}` && !r.pass));
+    assert.equal(judgePaired([failed, stable[1], stable[2]], stable).pass, false);
+  }
 });
 
 test("perf judge: ceilings, 20% regression, no baseline, unmeasured", () => {
