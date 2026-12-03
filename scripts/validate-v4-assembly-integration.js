@@ -51,6 +51,25 @@ try {
     catch (error) { const after = await element.graph.authoring.listPackages(); return { rejected: error?.code === "integrity", code: error?.code, message: error?.message, before: before.length, after: after.length }; }
   }, goldenV4Hash);
   assert.deepEqual(tamper, { rejected: true, code: "integrity", message: "BeatSaver map-content hash does not match selected provider version", before: 0, after: 0 });
+  const failedProgress = await game.evaluate((element) => ({
+    state: element.importProgressSnapshot().state,
+    code: element.importProgressSnapshot().errorCode,
+    text: element.shadowRoot.querySelector("aero-content-import-progress").shadowRoot.querySelector("section").textContent
+  }));
+  assert.equal(failedProgress.state, "failed", "acquisition rejection must replace idle/queued authoring progress");
+  assert.equal(failedProgress.code, "integrity");
+  assert.match(failedProgress.text, /BeatSaver map-content hash does not match/u);
+  const cancelledAcquisition = await game.evaluate(async (element) => {
+    let release;
+    const pending = element.enqueueImportIntent("cancel-acquisition-test", () => new Promise((resolve) => { release = resolve; }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const during = element.importProgressSnapshot().state;
+    element.cancelImport();
+    const cancelled = element.importProgressSnapshot().state;
+    release(null); await pending;
+    return { during, cancelled, settled: element.importProgressSnapshot().state };
+  });
+  assert.deepEqual(cancelledAcquisition, { during: "acquiring", cancelled: "cancelled", settled: "cancelled" });
 
   await game.evaluate((element, fixture) => { globalThis.__v4AssemblyFixture.archive = Uint8Array.from(fixture.archive); }, { archive: [...archives.v4] });
   const inspectedGolden = await game.evaluate(async (element) => { const acquired = await element.graph.vendor.importLocalArchive(globalThis.__v4AssemblyFixture.archive); return { sourceHash: acquired.sourceHash, hashInputPaths: acquired.source.manifest.hashInputPaths, hashInputs: acquired.source.manifest.hashInputPaths.map((path) => new TextDecoder().decode(acquired.source.readEntry(path))) }; });

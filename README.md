@@ -2,6 +2,24 @@
 
 Deployable composition shell for the full-parent, reconnectable `<aero-game>` Web Component.
 
+## BeatSaver import compatibility
+
+Beat Saber V4 is supported, but V4.1 maps carrying relative note-jump-speed
+(NJS) events are not yet supported. Map `4687d` (Gawr Gura — Ash Again) uses
+that feature in every Standard difficulty. Its download succeeds; source
+inspection rejects it before conversion in both Flow and Boxing. Do not remove
+the vendor check or ignore those events to make the song appear playable.
+Acquisition errors now use the existing import-status panel rather than leaving
+it at the converter's initial Queued 0% state. This source change still needs
+release integration and a public rerun before it is considered shipped.
+
+Focused real-network check (run under the project browser lock):
+`node scripts/e2e-beatsaver-acquisition-failure.mjs --url=<game-entry-url>`.
+For a local production build, use `--build=<Vite-output-directory>` instead.
+Use `--baseline` only to verify the old misleading state on an unchanged public
+build. The existing V4 assembly regression also checks failed acquisition,
+cancellation and a subsequent supported V4 import.
+
 ## In development: the game picks the difficulty (athlete score, slice 3a)
 
 Plan `.plans/2026-12-01-athlete-score.md`, Bead `aerobeat-web-assembly-3r8t.4`. Not yet on a review page.

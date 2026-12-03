@@ -308,6 +308,7 @@ export class AeroGame extends HTMLElement {
     this.fullscreenError = null;
     this.container = containerSnapshot(0, 0, 1, true, false);
     this.lastError = null;
+    this.importAcquisitionSnapshot = null;
     this.menuOpen = false;
     this.menuPauseArmed = false;
     this.menuDisposition = "none";
@@ -554,6 +555,29 @@ export class AeroGame extends HTMLElement {
     this.lifecycleIntentTail = result.catch(() => null);
     return result;
   }
+
+  /** Import acquisition precedes authoring; its failures must not leave the authoring idle/queued status on screen. */
+  enqueueImportIntent(kind, operation) {
+    return this.enqueueLifecycleIntent(kind, async (owner) => {
+      this.importAcquisitionSnapshot = Object.freeze({ ...owner.graph.authoring.getSnapshot(), jobId: `acquisition-${owner.generation}`, state: "acquiring", progress: 0, errorCode: null, errorMessage: null, result: null });
+      this.lastError = null;
+      this.renderPresenters();
+      try {
+        const result = await operation(owner);
+        if (this.isLifecycleIntentOwner(owner)) { this.importAcquisitionSnapshot = null; this.renderPresenters(); }
+        return result;
+      } catch (error) {
+        if (this.isLifecycleIntentOwner(owner)) {
+          this.importAcquisitionSnapshot = Object.freeze({ ...this.importProgressSnapshot(), state: "failed", progress: 1, errorCode: errorCode(error, "assembly_error"), errorMessage: errorMessage(error), result: null });
+          this.renderPresenters();
+          this.emitGameEvent("import_changed", { snapshot: this.importProgressSnapshot() });
+        }
+        throw error;
+      }
+    });
+  }
+
+  importProgressSnapshot() { return this.importAcquisitionSnapshot ?? this.graph.authoring.getSnapshot(); }
 
   isLifecycleIntentOwner(owner) { return this.lifecycleIntentActiveGeneration === owner.generation && this.lifecycleIntentGeneration >= owner.generation && this.isCurrent(owner.connectionGeneration, owner.graph); }
   isActionIntentOwner(owner, sessionGeneration, actionGeneration) { return this.sessionActionGeneration === actionGeneration && this.isLifecycleIntentOwner(owner) && this.isSessionCurrent(sessionGeneration, owner.connectionGeneration, owner.graph); }
@@ -1329,7 +1353,7 @@ export class AeroGame extends HTMLElement {
   async importBeatSaver(map, versionIdentifier, authoringOptions) {
     this.assertConnected(); this.invalidatePendingSessionStart(); this.stopPreview();
     const safeMap = safeData(map, 0, 64); const safeVersion = typeof versionIdentifier === "string" ? versionIdentifier : undefined;
-    return this.enqueueLifecycleIntent("beatsaver-import", async (owner) => {
+    return this.enqueueImportIntent("beatsaver-import", async (owner) => {
       let acquired;
       try { acquired = await owner.graph.vendor.acquireVersion(safeMap, safeVersion, { signal: this.activeAbort.signal, onProgress: (progress) => { if (this.isLifecycleIntentOwner(owner)) this.emitGameEvent("import_changed", { phase: progress.phase, loadedBytes: progress.loadedBytes, totalBytes: progress.totalBytes ?? null }); } }); }
       catch (error) { if (!this.isLifecycleIntentOwner(owner)) return null; throw error; }
@@ -1343,7 +1367,7 @@ export class AeroGame extends HTMLElement {
     const safeMapId = boundedIdentifier(mapId, "BeatSaver map ID"); const safeVersion = typeof versionIdentifier === "string" ? versionIdentifier : undefined;
     const browsedMap = this.browsedMaps.get(safeMapId.toUpperCase());
     if (browsedMap && this.importBeatSaver !== AeroGame.prototype.importBeatSaver) return this.importBeatSaver(browsedMap, safeVersion, authoringOptions);
-    return this.enqueueLifecycleIntent("beatsaver-id-import", async (owner) => {
+    return this.enqueueImportIntent("beatsaver-id-import", async (owner) => {
       let map = this.browsedMaps.get(safeMapId.toUpperCase());
       if (!map && requireBrowsed) throw new Error("Iframe import must reference a child-browsed BeatSaver map");
       if (!map) { try { map = await owner.graph.vendor.getMapById(safeMapId, { signal: this.activeAbort.signal }); } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return null; throw error; } }
@@ -1357,7 +1381,7 @@ export class AeroGame extends HTMLElement {
   async importLocalZip(input, authoringOptions) {
     this.assertConnected(); this.invalidatePendingSessionStart(); this.stopPreview();
     if (!(input instanceof Blob || input instanceof ArrayBuffer || input instanceof Uint8Array)) throw new TypeError("Local import requires Blob, ArrayBuffer, or Uint8Array");
-    return this.enqueueLifecycleIntent("local-import", async (owner) => {
+    return this.enqueueImportIntent("local-import", async (owner) => {
       let acquired;
       try { acquired = await owner.graph.vendor.importLocalArchive(input, { signal: this.activeAbort.signal }); }
       catch (error) { if (!this.isLifecycleIntentOwner(owner)) return null; throw error; }
@@ -1369,7 +1393,17 @@ export class AeroGame extends HTMLElement {
     });
   }
 
-  cancelImport() { this.assertConnected(); if (this.bulkReimportTask) this.bulkReimportCancelled = true; this.invalidatePendingSessionStart(); this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0; return this.graph.authoring.cancel(); }
+  cancelImport() {
+    this.assertConnected();
+    if (this.bulkReimportTask) this.bulkReimportCancelled = true;
+    this.invalidatePendingSessionStart(); this.lifecycleIntentGeneration += 1; this.lifecycleIntentActiveGeneration = 0;
+    this.importAcquisitionSnapshot = this.importAcquisitionSnapshot?.state === "acquiring"
+      ? Object.freeze({ ...this.importAcquisitionSnapshot, state: "cancelled", errorCode: null, errorMessage: null }) : null;
+    const result = this.graph.authoring.cancel();
+    this.renderPresenters();
+    this.emitGameEvent("import_changed", { snapshot: this.importProgressSnapshot() });
+    return result;
+  }
   async deletePackage(handle) { this.assertConnected(); this.invalidatePendingSessionStart(); this.stopPreview(); const safeHandle = safeData(handle, 0, 16); return this.enqueueLifecycleIntent("package-delete", async (owner) => { const deleted = await owner.graph.authoring.deletePackage(safeHandle); if (!this.isLifecycleIntentOwner(owner)) return deleted; this.desiredLibrarySelection = null; await this.refreshLibrary(owner.connectionGeneration, { autoSelect: false }); if (this.isLifecycleIntentOwner(owner)) this.publish("content_changed"); return deleted; }); }
   /** 0.0.87 (Derrick): bulk library actions. */
   async deleteAllLibraryCollections() {
@@ -1405,7 +1439,7 @@ export class AeroGame extends HTMLElement {
     const collectionId = boundedString(collectionIdValue, "");
     if (!collectionId || collectionId !== this.libraryView.selectedCollectionId || !this.libraryView.collections.some((entry) => entry.collectionId === collectionId)) return null;
     this.invalidatePendingSessionStart(); this.stopPreview();
-    return this.enqueueLifecycleIntent("collection-reimport", async (owner) => {
+    return this.enqueueImportIntent("collection-reimport", async (owner) => {
       const graph = owner.graph;
       const source = await graph.authoring.getCollectionReimportSource(collectionId);
       if (!this.isLifecycleIntentOwner(owner)) return null;
@@ -1781,6 +1815,7 @@ export class AeroGame extends HTMLElement {
     const raw = options === undefined ? Object.freeze({}) : safeData(options, 0, 32);
     const converter = graph.profiles.getActive("converter_regeneration");
     let result;
+    this.importAcquisitionSnapshot = null;
     try { result = await graph.authoring.convertAllStandardAndPersist(acquired.source, {
       sourceProvider: dataValue(raw, "sourceProvider") === "local" ? "local" : "beatsaver",
       sourceId: boundedString(dataValue(raw, "sourceId"), boundedString(acquired.map?.mapId, "local")),
@@ -4056,7 +4091,7 @@ export class AeroGame extends HTMLElement {
     const selectorSnapshot = profilePresenterSnapshot(this.graph.profiles.getSnapshot(), selectorVariant, session.state);
     const gameplaySelector=this.shadowRoot?.querySelector("aero-prototype-selector[scope='gameplay']");if(gameplaySelector instanceof HTMLElement){const modifiers=content.selectedVariant?.modifierIds??[];gameplaySelector.setAttribute("obstacle-mode",modifiers.includes("no_obstacles")||modifiers.includes("obstacle_visual_only")?"no_obstacles":"default");}
     setPresenter(this, "aero-prototype-selector[scope='gameplay']", selectorSnapshot);
-    setPresenter(this, "aero-content-import-progress", { ...this.graph.authoring.getSnapshot(), bulkReimport: this.bulkReimport });
+    setPresenter(this, "aero-content-import-progress", { ...this.importProgressSnapshot(), bulkReimport: this.bulkReimport });
     setPresenter(this, "aero-content-library", { ...this.libraryView, selectedPackageId: this.libraryView.selectedPackageId, preview: this.previewView, bulkReimport: this.bulkReimport });
     setPresenter(this, "aero-beatsaver-browser", { ...this.beatSaverView, preview: this.previewView });
     setPresenter(this, "aero-background-environment", content.background ?? { kind: "css-fallback" });
@@ -4832,7 +4867,7 @@ export class AeroGame extends HTMLElement {
   snapshotForType(type) {
     const snapshot = this.getSnapshot();
     if (type === "content_changed") return contentEventTelemetry(snapshot.services?.content ?? null);
-    if (type === "import_changed") return snapshot.services?.authoring ?? null;
+    if (type === "import_changed") return this.graph ? this.importProgressSnapshot() : null;
     if (type === "calibration_changed" || type === "tracking_changed") return snapshot.services?.input ?? null;
     if (type === "session_changed" || type === "score_changed") return snapshot.services?.gameplay ?? null;
     if (type === "profiles_changed") return snapshot.services?.profiles ?? null;
@@ -4894,6 +4929,7 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }
     this.adaptiveRun = null; this.adaptivePrepared = null; this.adaptiveContentDirty = false; this.hideAthleteDevOverlay();
     this.stopPreview({ render: false });
