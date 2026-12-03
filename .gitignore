@@ -46,3 +46,7 @@ design/integration/
 releases/*/build/
 releases/*/*.zip
 !scripts/release/
+
+# Fidelity originals stay at recorded source paths; commit reports/diff images only.
+.ui-fidelity/evidence/round5-a232-first-pairs/*/actual.png
+.ui-fidelity/evidence/round5-a232-first-pairs/*/reference.png

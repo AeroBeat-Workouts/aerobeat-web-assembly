@@ -1,0 +1,1521 @@
+{
+  "scope": "settings-version-only",
+  "cameraLaunch": {
+    "fakeDevice": true,
+    "fakePermission": true,
+    "recordedFile": true
+  },
+  "cameraEvents": [
+    {
+      "ms": 3939,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "",
+      "busy": false,
+      "session": false,
+      "video": 0,
+      "allowFlash": false
+    },
+    {
+      "ms": 7523,
+      "kind": "delegated-dom-click",
+      "controller": 1,
+      "buttons": 1,
+      "status": "",
+      "busy": false,
+      "session": false,
+      "video": 0,
+      "allowFlash": true
+    },
+    {
+      "ms": 7523,
+      "kind": "after-dom-click",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Asking for the camera…",
+      "busy": true,
+      "session": false,
+      "video": 0,
+      "allowFlash": true
+    },
+    {
+      "ms": 7524,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Asking for the camera…",
+      "busy": true,
+      "session": false,
+      "video": 0,
+      "allowFlash": true
+    },
+    {
+      "ms": 7939,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Asking for the camera…",
+      "busy": true,
+      "session": false,
+      "video": 0,
+      "allowFlash": false
+    },
+    {
+      "ms": 8079,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Asking for the camera…",
+      "busy": true,
+      "session": false,
+      "video": 4,
+      "allowFlash": false
+    },
+    {
+      "ms": 8152,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Loading body tracking…",
+      "busy": true,
+      "session": false,
+      "video": 4,
+      "allowFlash": false
+    },
+    {
+      "ms": 8776,
+      "kind": "state",
+      "controller": 1,
+      "buttons": 1,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "busy": false,
+      "session": true,
+      "video": 4,
+      "allowFlash": false
+    },
+    {
+      "kind": "actual-click",
+      "ms": 4703,
+      "trusted": true,
+      "x": 610,
+      "y": 480,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "setup-webcam#0:1",
+          "left": 444.87403671223814,
+          "top": 323.3515690850209,
+          "right": 745.385816510513,
+          "bottom": 617.501610923798
+        },
+        {
+          "name": "setup-vr#0:2",
+          "left": 854.6068350507534,
+          "top": 333.6996537971065,
+          "right": 1155.067707711892,
+          "bottom": 627.7534225539625
+        },
+        {
+          "name": "setup-signin#0:3",
+          "left": 660.1758274923228,
+          "top": 687.519078713244,
+          "right": 939.8241725076771,
+          "bottom": 774.7652892467878
+        }
+      ],
+      "before": {
+        "id": "setup-webcam#0:1",
+        "show": 1,
+        "want": 1,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "setup-webcam#0:1",
+        "show": 1,
+        "want": 1,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "setup-webcam#0:1",
+        "show": 0.8959375000000023,
+        "want": 0,
+        "disabled": false,
+        "removing": true,
+        "flash": 0.9167500000000018,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 7523,
+      "trusted": true,
+      "x": 800,
+      "y": 690,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "allow-camera#0:6",
+          "left": 628.9038319708421,
+          "top": 635.6368672572432,
+          "right": 971.0961680291579,
+          "bottom": 727.3516477083303
+        },
+        {
+          "name": "back#0:9",
+          "left": 98.84298242711695,
+          "top": 749.1596341188146,
+          "right": 481.94761858921316,
+          "bottom": 918.9923038049952
+        }
+      ],
+      "before": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0.9167499999999995,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 7523,
+      "trusted": false,
+      "x": 0,
+      "y": 0,
+      "targetTags": [
+        "BUTTON",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": false,
+      "rects": [
+        {
+          "name": "allow-camera#0:6",
+          "left": 628.9038319708421,
+          "top": 635.6368672572432,
+          "right": 971.0961680291579,
+          "bottom": 727.3516477083303
+        },
+        {
+          "name": "back#0:9",
+          "left": 98.84298242711695,
+          "top": 749.1596341188146,
+          "right": 481.94761858921316,
+          "bottom": 918.9923038049952
+        }
+      ],
+      "before": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 1,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 1,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "allow-camera#0:6",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0.9167499999999995,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 11377,
+      "trusted": true,
+      "x": 800,
+      "y": 690,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "camera-continue#0:8",
+          "left": 628.9313987404714,
+          "top": 645.1799063168248,
+          "right": 971.0686012595286,
+          "bottom": 737.4370618527554
+        },
+        {
+          "name": "back#0:9",
+          "left": 98.84298242711695,
+          "top": 749.1596341188146,
+          "right": 481.94761858921316,
+          "bottom": 918.9923038049952
+        }
+      ],
+      "before": {
+        "id": "camera-continue#0:8",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "camera-continue#0:8",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "camera-continue#0:8",
+        "show": 0.84375,
+        "want": 0,
+        "hidden": false,
+        "disabled": false,
+        "removing": true,
+        "flash": 0.875,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 13828,
+      "trusted": true,
+      "x": 904,
+      "y": 958,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "daily#0:10",
+          "left": 128.32563054234222,
+          "top": 134.5113155908822,
+          "right": 689.1010879506108,
+          "bottom": 678.1574331505623
+        },
+        {
+          "name": "foryou-recommended#0:11",
+          "left": 873.6755137284559,
+          "top": 244.13728292461826,
+          "right": 1045.1047754069984,
+          "bottom": 416.9706695133717
+        },
+        {
+          "name": "foryou-popular#0:12",
+          "left": 1095.9449600017663,
+          "top": 244.13728292461826,
+          "right": 1305.9092766372153,
+          "bottom": 416.9706695133717
+        },
+        {
+          "name": "foryou-newToYou#0:13",
+          "left": 1318.214395441928,
+          "top": 244.13728292461826,
+          "right": 1566.7137651561309,
+          "bottom": 416.9706695133717
+        },
+        {
+          "name": "library#0:14",
+          "left": 142.55531185995292,
+          "top": 695.4885820264901,
+          "right": 434.1815340234968,
+          "bottom": 965.0993383459454
+        },
+        {
+          "name": "search#0:15",
+          "left": 1165.8184659765031,
+          "top": 695.4885820264901,
+          "right": 1457.444688140047,
+          "bottom": 965.0993383459454
+        },
+        {
+          "name": "strip-fullscreen#0:16",
+          "left": 589.4001200734475,
+          "top": 911.0104173599926,
+          "right": 797.0777059696483,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "strip-settings#0:17",
+          "left": 802.9222940303517,
+          "top": 911.0104173599926,
+          "right": 1010.5998799265525,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "account-chip#0:18",
+          "left": 1211.1919817859623,
+          "top": 9.769198913059995,
+          "right": 1580.3053160637937,
+          "bottom": 118.83372200581965
+        }
+      ],
+      "before": {
+        "id": "strip-settings#0:17",
+        "show": 1,
+        "want": 1,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "strip-settings#0:17",
+        "show": 1,
+        "want": 1,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "strip-settings#0:17",
+        "show": 0.84375,
+        "want": 0,
+        "removing": true,
+        "flash": 0.875,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 15696,
+      "trusted": true,
+      "x": 300,
+      "y": 830,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "settings-theme#0:20",
+          "left": 374.4360281400431,
+          "top": 194.58142199737222,
+          "right": 643.1110776913624,
+          "bottom": 444.5307431951174
+        },
+        {
+          "name": "settings-account#0:21",
+          "left": 679.9691361420635,
+          "top": 194.58142199737222,
+          "right": 920.0308638579365,
+          "bottom": 444.5307431951174
+        },
+        {
+          "name": "settings-input#0:22",
+          "left": 956.8889223086377,
+          "top": 194.58142199737222,
+          "right": 1225.5639718599568,
+          "bottom": 444.5307431951174
+        },
+        {
+          "name": "settings-more#0:23",
+          "left": 374.3769865120556,
+          "top": 478.88625799614096,
+          "right": 643.0926691419196,
+          "bottom": 724.8174518701625
+        },
+        {
+          "name": "back#0:26",
+          "left": 98.84298242711695,
+          "top": 749.1596341188146,
+          "right": 481.94761858921316,
+          "bottom": 918.9923038049952
+        },
+        {
+          "name": "strip-fullscreen#0:27",
+          "left": 589.4001200734475,
+          "top": 911.0104173599926,
+          "right": 797.0777059696483,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "strip-settings#0:28",
+          "left": 802.9222940303517,
+          "top": 911.0104173599926,
+          "right": 1010.5998799265525,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "account-chip#0:29",
+          "left": 1211.1919817859623,
+          "top": 9.769198913059995,
+          "right": 1580.3053160637937,
+          "bottom": 118.83372200581965
+        }
+      ],
+      "before": {
+        "id": "back#0:26",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "back#0:26",
+        "show": 1,
+        "want": 1,
+        "hidden": false,
+        "disabled": false,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "back#0:26",
+        "show": 0.84375,
+        "want": 0,
+        "hidden": false,
+        "disabled": false,
+        "removing": true,
+        "flash": 0.875,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    },
+    {
+      "kind": "actual-click",
+      "ms": 16764,
+      "trusted": true,
+      "x": 904,
+      "y": 958,
+      "targetTags": [
+        "CANVAS",
+        "DIV",
+        "BODY",
+        "HTML"
+      ],
+      "nativeCanvas": true,
+      "rects": [
+        {
+          "name": "daily#0:30",
+          "left": 128.32563594715367,
+          "top": 134.51182471635298,
+          "right": 689.1010887173125,
+          "bottom": 678.157933564427
+        },
+        {
+          "name": "foryou-recommended#0:31",
+          "left": 873.6755137284559,
+          "top": 244.13728292461826,
+          "right": 1045.1047754069984,
+          "bottom": 416.9706695133717
+        },
+        {
+          "name": "foryou-popular#0:32",
+          "left": 1095.9449705447987,
+          "top": 244.1343211133672,
+          "right": 1305.9093018485896,
+          "bottom": 416.9681547833497
+        },
+        {
+          "name": "foryou-newToYou#0:33",
+          "left": 1318.214395441928,
+          "top": 244.13728292461826,
+          "right": 1566.7137651561309,
+          "bottom": 416.9706695133717
+        },
+        {
+          "name": "library#0:34",
+          "left": 142.55531185995292,
+          "top": 695.4885820264901,
+          "right": 434.1815340234968,
+          "bottom": 965.0993383459454
+        },
+        {
+          "name": "search#0:35",
+          "left": 1165.8184659765031,
+          "top": 695.4885820264901,
+          "right": 1457.444688140047,
+          "bottom": 965.0993383459454
+        },
+        {
+          "name": "strip-fullscreen#0:36",
+          "left": 589.4001200734475,
+          "top": 911.0104173599926,
+          "right": 797.0777059696483,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "strip-settings#0:37",
+          "left": 802.9222940303517,
+          "top": 911.0104173599926,
+          "right": 1010.5998799265525,
+          "bottom": 1007.4443149936054
+        },
+        {
+          "name": "account-chip#0:38",
+          "left": 1211.1919817859623,
+          "top": 9.769198913059995,
+          "right": 1580.3053160637937,
+          "bottom": 118.83372200581965
+        }
+      ],
+      "before": {
+        "id": "strip-settings#0:37",
+        "show": 1,
+        "want": 1,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "afterCaptureMicrotask": {
+        "id": "strip-settings#0:37",
+        "show": 1,
+        "want": 1,
+        "flash": 0,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      },
+      "nextFrame": {
+        "id": "strip-settings#0:37",
+        "show": 0.84375,
+        "want": 0,
+        "removing": true,
+        "flash": 0.875,
+        "live": true,
+        "blocked": false,
+        "menuMoving": false
+      }
+    }
+  ],
+  "mode": "flat",
+  "playMode": "flow",
+  "input": "mouse",
+  "cameraFixture": "/home/derrick/aerobeat-release/aerobeat-web-assembly-release-candidate/.tmp/release-camera/held-tpose.y4m",
+  "physicalHeadset": false,
+  "fidelityVerdict": "not assessed: PNG captures need registered reference comparison/token checks",
+  "inputs": [
+    {
+      "type": "mouse",
+      "key": "setup-webcam",
+      "id": "setup-webcam#0:1",
+      "x": 610.0000107067716,
+      "y": 480.00012160720235,
+      "disabled": false
+    },
+    {
+      "type": "mouse",
+      "key": "allow-camera",
+      "id": "allow-camera#0:6",
+      "x": 800,
+      "y": 690.0001571090972,
+      "disabled": false
+    },
+    {
+      "type": "mouse",
+      "key": "camera-continue",
+      "id": "camera-continue#0:8",
+      "x": 800,
+      "y": 690.0001571090972,
+      "disabled": false
+    },
+    {
+      "type": "mouse",
+      "key": "strip-settings",
+      "id": "strip-settings#0:17",
+      "x": 903.9999958048109,
+      "y": 958.0000699651166,
+      "disabled": false
+    },
+    {
+      "type": "mouse",
+      "key": "back",
+      "id": "back#0:26",
+      "x": 300.0000136498876,
+      "y": 830.0001322198003,
+      "disabled": false
+    },
+    {
+      "type": "mouse",
+      "key": "strip-settings",
+      "id": "strip-settings#0:37",
+      "x": 903.9999958048109,
+      "y": 958.0000699651166,
+      "disabled": false
+    }
+  ],
+  "probes": [
+    {
+      "label": "initial",
+      "route": "setup",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": false,
+        "readyState": 0,
+        "poses": 0,
+        "busy": false,
+        "status": "",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 190,
+          "w": 471,
+          "h": 104
+        },
+        {
+          "key": "setup-webcam",
+          "disabled": false,
+          "locked": false,
+          "x": 610,
+          "y": 480,
+          "w": 260,
+          "h": 260
+        },
+        {
+          "key": "setup-vr",
+          "disabled": false,
+          "locked": false,
+          "x": 990,
+          "y": 480,
+          "w": 260,
+          "h": 260
+        },
+        {
+          "key": "setup-signin",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 730,
+          "w": 260,
+          "h": 60
+        }
+      ]
+    },
+    {
+      "label": "setup",
+      "route": "setup",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": false,
+        "readyState": 0,
+        "poses": 0,
+        "busy": false,
+        "status": "",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 190,
+          "w": 471,
+          "h": 104
+        },
+        {
+          "key": "setup-webcam",
+          "disabled": false,
+          "locked": false,
+          "x": 610,
+          "y": 480,
+          "w": 260,
+          "h": 260
+        },
+        {
+          "key": "setup-vr",
+          "disabled": false,
+          "locked": false,
+          "x": 990,
+          "y": 480,
+          "w": 260,
+          "h": 260
+        },
+        {
+          "key": "setup-signin",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 730,
+          "w": 260,
+          "h": 60
+        }
+      ]
+    },
+    {
+      "label": "webcam-permission",
+      "route": "setup-webcam",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": false,
+        "readyState": 0,
+        "poses": 0,
+        "busy": false,
+        "status": "",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 140,
+          "w": 423,
+          "h": 104
+        },
+        {
+          "key": "camera-preview",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 440,
+          "w": 560,
+          "h": 340
+        },
+        {
+          "key": "allow-camera",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 690,
+          "w": 320,
+          "h": 66
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        }
+      ]
+    },
+    {
+      "label": "camera-ready",
+      "route": "setup-webcam",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 4,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 140,
+          "w": 423,
+          "h": 104
+        },
+        {
+          "key": "camera-preview",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 440,
+          "w": 560,
+          "h": 340
+        },
+        {
+          "key": "camera-continue",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 690,
+          "w": 320,
+          "h": 66
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        }
+      ]
+    },
+    {
+      "label": "before-continue",
+      "route": "setup-webcam",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 4,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 140,
+          "w": 423,
+          "h": 104
+        },
+        {
+          "key": "camera-preview",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 440,
+          "w": 560,
+          "h": 340
+        },
+        {
+          "key": "camera-continue",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 690,
+          "w": 320,
+          "h": 66
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        }
+      ]
+    },
+    {
+      "label": "webcam-framing",
+      "route": "setup-webcam",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 5,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 140,
+          "w": 423,
+          "h": 104
+        },
+        {
+          "key": "camera-preview",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 440,
+          "w": 560,
+          "h": 340
+        },
+        {
+          "key": "camera-continue",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 690,
+          "w": 320,
+          "h": 66
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        }
+      ]
+    },
+    {
+      "label": "home",
+      "route": "home",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 13,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "daily",
+          "disabled": false,
+          "locked": false,
+          "x": 430,
+          "y": 420,
+          "w": 500,
+          "h": 500
+        },
+        {
+          "key": "foryou-recommended",
+          "disabled": false,
+          "locked": true,
+          "x": 950,
+          "y": 340,
+          "w": 210,
+          "h": 210
+        },
+        {
+          "key": "foryou-popular",
+          "disabled": false,
+          "locked": true,
+          "x": 1190,
+          "y": 340,
+          "w": 210,
+          "h": 210
+        },
+        {
+          "key": "foryou-newToYou",
+          "disabled": false,
+          "locked": true,
+          "x": 1430,
+          "y": 340,
+          "w": 210,
+          "h": 210
+        },
+        {
+          "key": "library",
+          "disabled": false,
+          "locked": true,
+          "x": 300,
+          "y": 820,
+          "w": 210,
+          "h": 210
+        },
+        {
+          "key": "search",
+          "disabled": false,
+          "locked": true,
+          "x": 1300,
+          "y": 820,
+          "w": 210,
+          "h": 210
+        },
+        {
+          "key": "strip-fullscreen",
+          "disabled": false,
+          "locked": false,
+          "x": 696,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "strip-settings",
+          "disabled": false,
+          "locked": false,
+          "x": 904,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "account-chip",
+          "disabled": false,
+          "locked": false,
+          "x": 1390,
+          "y": 66,
+          "w": 320,
+          "h": 70
+        }
+      ]
+    },
+    {
+      "label": "settings-version",
+      "route": "settings",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 21,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "account-heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 120,
+          "w": 222,
+          "h": 70
+        },
+        {
+          "key": "settings-theme",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-account",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-input",
+          "disabled": false,
+          "locked": false,
+          "x": 1080,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-more",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 600,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-version",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 850,
+          "w": 640,
+          "h": 48
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        },
+        {
+          "key": "strip-fullscreen",
+          "disabled": false,
+          "locked": false,
+          "x": 696,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "strip-settings",
+          "disabled": false,
+          "locked": false,
+          "x": 904,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "account-chip",
+          "disabled": false,
+          "locked": false,
+          "x": 1390,
+          "y": 66,
+          "w": 320,
+          "h": 70
+        }
+      ]
+    },
+    {
+      "label": "settings-version-remount",
+      "route": "settings",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 46,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "account-heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 120,
+          "w": 222,
+          "h": 70
+        },
+        {
+          "key": "settings-theme",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-account",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-input",
+          "disabled": false,
+          "locked": false,
+          "x": 1080,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-more",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 600,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-version",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 850,
+          "w": 640,
+          "h": 48
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        },
+        {
+          "key": "strip-fullscreen",
+          "disabled": false,
+          "locked": false,
+          "x": 696,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "strip-settings",
+          "disabled": false,
+          "locked": false,
+          "x": 904,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "account-chip",
+          "disabled": false,
+          "locked": false,
+          "x": 1390,
+          "y": 66,
+          "w": 320,
+          "h": 70
+        }
+      ]
+    },
+    {
+      "label": "final-or-failure",
+      "route": "settings",
+      "mode": "menu",
+      "guest": true,
+      "xr": false,
+      "session": "idle",
+      "purpose": "play",
+      "difficulty": "auto",
+      "obstaclesEnabled": true,
+      "camera": {
+        "session": true,
+        "readyState": 4,
+        "poses": 50,
+        "busy": false,
+        "status": "Camera on: raise both wrists onto a target and hold",
+        "controllerButtons": 1
+      },
+      "xrSessions": null,
+      "parts": [
+        {
+          "key": "account-heading",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 120,
+          "w": 222,
+          "h": 70
+        },
+        {
+          "key": "settings-theme",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-account",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-input",
+          "disabled": false,
+          "locked": false,
+          "x": 1080,
+          "y": 330,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-more",
+          "disabled": false,
+          "locked": false,
+          "x": 520,
+          "y": 600,
+          "w": 220,
+          "h": 220
+        },
+        {
+          "key": "settings-version",
+          "disabled": false,
+          "locked": false,
+          "x": 800,
+          "y": 850,
+          "w": 640,
+          "h": 48
+        },
+        {
+          "key": "back",
+          "disabled": false,
+          "locked": false,
+          "x": 300,
+          "y": 830,
+          "w": 320,
+          "h": 120
+        },
+        {
+          "key": "strip-fullscreen",
+          "disabled": false,
+          "locked": false,
+          "x": 696,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "strip-settings",
+          "disabled": false,
+          "locked": false,
+          "x": 904,
+          "y": 958,
+          "w": 190,
+          "h": 58
+        },
+        {
+          "key": "account-chip",
+          "disabled": false,
+          "locked": false,
+          "x": 1390,
+          "y": 66,
+          "w": 320,
+          "h": 70
+        }
+      ]
+    }
+  ],
+  "popupChecks": []
+}

@@ -1,0 +1,175 @@
+{
+  "state": "home-free",
+  "evidenceStatus": "PARTIAL/INVALID; NO PASS/FAIL/ACCEPTANCE DISPOSITION",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/08-home-free-flat.png",
+      "bytes": 1155604,
+      "sha256": "926203d97f08d267e5f7ed9ff7a69c68bf72925c3f5a1b7039da002727597f12"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/round5-settings-version-flat-home.png",
+      "bytes": 1158983,
+      "sha256": "99f3390c04b7807e9861dfb003db57d9534b32ffd5bd4cdbdee35482be196e21"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/08-home-free-flat.json",
+      "bytes": 78728,
+      "sha256": "00d2c8f98fd3d4e4a6a3d599228878089f306d7aa7b355774acdd3b3cd260c6c"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/round5-settings-version-flat-native.json",
+      "bytes": 34672,
+      "sha256": "01def950e9ae8e635a562551a2d7acf132105e4f326fca6cd5f4c08bbd43d204"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/metrics.json",
+      "bytes": 6414,
+      "sha256": "c7da9e331ae0fc67d4311ac471c1151c58cdc78e2169b14bb88c71aa76c5644f"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "referenceObservation": {
+    "width": 1600,
+    "height": 1000,
+    "dpr": 1
+  },
+  "actualBuild": {
+    "@aerobeat/web-assembly": "a232899e",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "273bd95",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualRunDate": "2026-12-03T18:20:44.161Z",
+  "actualHost": "dgx-spark-a: parent assignment attestation; not embedded in native probe",
+  "actualViewport": "1600x1000 measured PNG dimensions; actual runtime DPR is UNKNOWN",
+  "actualProbeLabel": "home",
+  "actualProbe": {
+    "label": "home",
+    "route": "home",
+    "mode": "menu",
+    "guest": true,
+    "xr": false,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": true,
+      "readyState": 4,
+      "poses": 13,
+      "busy": false,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "controllerButtons": 1
+    },
+    "xrSessions": null,
+    "parts": [
+      {
+        "key": "daily",
+        "disabled": false,
+        "locked": false,
+        "x": 430,
+        "y": 420,
+        "w": 500,
+        "h": 500
+      },
+      {
+        "key": "foryou-recommended",
+        "disabled": false,
+        "locked": true,
+        "x": 950,
+        "y": 340,
+        "w": 210,
+        "h": 210
+      },
+      {
+        "key": "foryou-popular",
+        "disabled": false,
+        "locked": true,
+        "x": 1190,
+        "y": 340,
+        "w": 210,
+        "h": 210
+      },
+      {
+        "key": "foryou-newToYou",
+        "disabled": false,
+        "locked": true,
+        "x": 1430,
+        "y": 340,
+        "w": 210,
+        "h": 210
+      },
+      {
+        "key": "library",
+        "disabled": false,
+        "locked": true,
+        "x": 300,
+        "y": 820,
+        "w": 210,
+        "h": 210
+      },
+      {
+        "key": "search",
+        "disabled": false,
+        "locked": true,
+        "x": 1300,
+        "y": 820,
+        "w": 210,
+        "h": 210
+      },
+      {
+        "key": "strip-fullscreen",
+        "disabled": false,
+        "locked": false,
+        "x": 696,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "strip-settings",
+        "disabled": false,
+        "locked": false,
+        "x": 904,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "account-chip",
+        "disabled": false,
+        "locked": false,
+        "x": 1390,
+        "y": 66,
+        "w": 320,
+        "h": 70
+      }
+    ]
+  },
+  "binding": "Unique matching native snapshot label and PNG name in same run; existing snapshot(label) calls probe(label) then J.shot in the same page. No per-image timeOrigin/hash/timestamp, viewport/DPR/font/freeze observation was recorded. Geometry below is named native PROBE data, not measured screenshot pixels or atomic image-frame proof.",
+  "stateMismatch": "Registered/reference signed-in free Home versus actual native guest:true Home. Account chip and data differ. INVALID state alignment; not silently relabeled guest reference.",
+  "protocolGaps": [
+    "Actual runtime DPR/font readiness/CSS freeze/fallback/native palette/radii/material not recorded.",
+    "Native world/video JS animation not frozen; reference CSS freeze does not freeze shader animation.",
+    "Native probe geometry is same-run label-bound, not atomic screenshot binding.",
+    "Parent functional33/33 result is independent; these image pairs do not prove functionality."
+  ]
+}

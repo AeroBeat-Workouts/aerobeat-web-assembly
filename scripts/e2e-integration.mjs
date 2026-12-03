@@ -71,6 +71,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -102,6 +103,7 @@ function accountCaptureConfig(names, readFlag, env) {
   return { tier, free, paid };
 }
 const accountCapture = accountCaptureConfig(journeys, flag, process.env);
+const round5CaptureObservation = flag('round5-capture-observation') === true;
 const updateFlag = flag('update-candidates');
 const updateCandidates = (state) => updateFlag === true || (typeof updateFlag === 'string' && updateFlag.split(',').includes(state));
 const updateReason = typeof flag('update-reason') === 'string' ? String(flag('update-reason')) : null;
@@ -131,7 +133,7 @@ const must = (name, pass, detail = '') => { if (!step(name, pass, detail)) throw
 // ---------- local static server: dist-integration under /review/integration/ with the public CSP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.ply': 'application/octet-stream', '.task': 'application/octet-stream', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.otf': 'font/otf', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2' };
 async function startServer() {
-  const root = path.join(repo, 'dist-integration');
+  const root = path.resolve(repo, process.env.AEROBEAT_E2E_DIST ?? 'dist-integration');
   if (!existsSync(path.join(root, 'integration.html'))) { console.log('FAIL setup :: dist-integration/integration.html missing: npx vite build --config vite.integration.config.js'); process.exit(1); }
   const server = http.createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://local');
@@ -279,6 +281,15 @@ const expectedApiAnswer = (m) => /^Failed to load resource: the server responded
 /** One fresh browser context per journey. */
 async function openJourney(journey, { touch = false, xr = false, camera = false, captureViewport = viewport } = {}) {
   const context = await browser.newContext({ viewport: captureViewport, reducedMotion: 'reduce', ...(touch ? { hasTouch: true } : {}) });
+  if (round5CaptureObservation) {
+    await context.addInitScript(installRound5CanvasObserver);
+    await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.dataset.round5CaptureFreeze = 'css-only';
+      style.textContent = '* { animation: none !important; transition: none !important; }';
+      document.head.append(style);
+    }, { once: true }));
+  }
   if (camera || journey === 'flat-play' || journey === 'flat-test' || journey === 'library') await context.grantPermissions(['camera', 'microphone'], { origin: new URL(url).origin }).catch(() => {});
   if (xr) {
     if (!existsSync(iwerPath)) throw new Error(`IWER emulator not found at ${iwerPath} (set AEROBEAT_IWER)`);
@@ -293,9 +304,17 @@ async function openJourney(journey, { touch = false, xr = false, camera = false,
   const sleep = (ms) => page.waitForTimeout(ms);
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const shot = async (state) => {
-    let buf = Buffer.alloc(0);
-    for (let i = 0; i < 40; i++) { buf = await page.screenshot(); if (buf.length > 30000) break; await sleep(100); }
+    let buf = Buffer.alloc(0), observation = null;
+    for (let i = 0; i < 40; i++) {
+      if (round5CaptureObservation) {
+        const captured = await captureRound5Snapshot(page, () => page.screenshot(), { label: state });
+        buf = Buffer.from(captured.png); observation = captured.observation;
+      } else buf = await page.screenshot();
+      if (buf.length > 30000) break;
+      await sleep(100);
+    }
     writeFileSync(path.join(outDir, `${state}.png`), buf);
+    if (observation) writeFileSync(path.join(outDir, `${state}.observation.json`), JSON.stringify({ ...observation, screenshot: `${state}.png`, build: buildInfo }, null, 2));
     captures.push({ state, buf });
   };
   return { context, page, errors, sleep, ev, shot, j: journey };
@@ -1492,8 +1511,11 @@ async function round5FirstVertical(J) {
       const cdp = await browser.newBrowserCDPSession();
       try {
         const { arguments: args } = await cdp.send('Browser.getBrowserCommandLine');
+        // Pico can serve/control a Spark browser: compare its real fixture path,
+        // not the copied client's path. All three actual Chrome guards remain required.
+        const browserY4m = process.env.AEROBEAT_E2E_BROWSER_WS ? process.env.AEROBEAT_E2E_BROWSER_CAMERA_Y4M ?? y4m : y4m;
         cameraLaunch = { fakeDevice: args.includes('--use-fake-device-for-media-stream'),
-          fakePermission: args.includes('--use-fake-ui-for-media-stream'), recordedFile: args.includes(`--use-file-for-fake-video-capture=${y4m}`) };
+          fakePermission: args.includes('--use-fake-ui-for-media-stream'), recordedFile: args.includes(`--use-file-for-fake-video-capture=${browserY4m}`) };
       } finally { await cdp.detach(); }
       must(`${J.j} actual browser uses recorded fake camera, never a physical fallback`, Object.values(cameraLaunch).every(Boolean), JSON.stringify(cameraLaunch));
     }
@@ -1608,6 +1630,7 @@ async function round5FirstVertical(J) {
         must(`${J.j} actual server ${tier} identity applied with completed setup; no implicit Play`, stable && applied.tier === tier && applied.rightsAccepted
           && state.signedIn && state.serverTier === tier && state.authTier === tier && state.appliedTier === tier
           && !state.ageRequired && !state.overlay && state.mode === 'menu' && !state.run && state.session === 'idle', JSON.stringify(state));
+        await sameWorld(`actual ${tier} identity applied`);
         return state;
       };
       await applyAccount(accountCapture.tier, 'home');
@@ -1805,7 +1828,7 @@ async function round5FirstVertical(J) {
     await world?.dispose();
     const rayEvents = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return o?.events ?? []; }).catch(() => []);
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, probes, popupChecks }, null, 2));
   }
 }
 

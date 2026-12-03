@@ -1,0 +1,130 @@
+{
+  "state": "setup-webcam-framing",
+  "evidenceStatus": "PARTIAL/INVALID; NO PASS/FAIL/ACCEPTANCE DISPOSITION",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.png",
+      "bytes": 895790,
+      "sha256": "ca8b59eafc23798dc4a35555b82b4f22359d171a9da2292a857c8a3a9e25d572"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/round5-settings-version-flat-webcam-framing.png",
+      "bytes": 1027334,
+      "sha256": "14d7c2d9d6de05d2a774296215533485ecc8b9f7b04ceb92531960f5937b04dc"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.json",
+      "bytes": 27386,
+      "sha256": "9f3c896c89f43c3ac426a925120b8177df54dafe2ecf287cacf3db23037ac827"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/round5-settings-version-flat-native.json",
+      "bytes": 34672,
+      "sha256": "01def950e9ae8e635a562551a2d7acf132105e4f326fca6cd5f4c08bbd43d204"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-native-runs/local-20261203-182025/metrics.json",
+      "bytes": 6414,
+      "sha256": "c7da9e331ae0fc67d4311ac471c1151c58cdc78e2169b14bb88c71aa76c5644f"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "referenceObservation": {
+    "width": 1600,
+    "height": 1000,
+    "dpr": 1
+  },
+  "actualBuild": {
+    "@aerobeat/web-assembly": "a232899e",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "273bd95",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualRunDate": "2026-12-03T18:20:44.161Z",
+  "actualHost": "dgx-spark-a: parent assignment attestation; not embedded in native probe",
+  "actualViewport": "1600x1000 measured PNG dimensions; actual runtime DPR is UNKNOWN",
+  "actualProbeLabel": "webcam-framing",
+  "actualProbe": {
+    "label": "webcam-framing",
+    "route": "setup-webcam",
+    "mode": "menu",
+    "guest": true,
+    "xr": false,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": true,
+      "readyState": 4,
+      "poses": 5,
+      "busy": false,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "controllerButtons": 1
+    },
+    "xrSessions": null,
+    "parts": [
+      {
+        "key": "heading",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 140,
+        "w": 423,
+        "h": 104
+      },
+      {
+        "key": "camera-preview",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 440,
+        "w": 560,
+        "h": 340
+      },
+      {
+        "key": "camera-continue",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 690,
+        "w": 320,
+        "h": 66
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      }
+    ]
+  },
+  "binding": "Unique matching native snapshot label and PNG name in same run; existing snapshot(label) calls probe(label) then J.shot in the same page. No per-image timeOrigin/hash/timestamp, viewport/DPR/font/freeze observation was recorded. Geometry below is named native PROBE data, not measured screenshot pixels or atomic image-frame proof.",
+  "stateMismatch": "Reference drawn body/Mock framing choices versus actual recorded-camera video/CV and Continue; no real image substitution or mask.",
+  "protocolGaps": [
+    "Actual runtime DPR/font readiness/CSS freeze/fallback/native palette/radii/material not recorded.",
+    "Native world/video JS animation not frozen; reference CSS freeze does not freeze shader animation.",
+    "Native probe geometry is same-run label-bound, not atomic screenshot binding.",
+    "Parent functional33/33 result is independent; these image pairs do not prove functionality."
+  ]
+}

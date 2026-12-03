@@ -1,0 +1,1194 @@
+{
+  "source": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "bundle": "index-CCDNW_zl.js",
+  "driverHost": "dgx-spark-a",
+  "captureHost": "dgx-spark-a",
+  "browserVersion": "151.0.7922.34",
+  "id": "04-setup-webcam-framing",
+  "mode": "flat",
+  "image": "/home/derrick/aerobeat-release/round5-4672642e-c12a231a/.tmp/private-reference-810-1320/04-setup-webcam-framing-flat.png",
+  "regeneration": "Original author tool converted PNG to JPEG then deleted PNG. Fresh lossless PNG retained; not a JPEG conversion.",
+  "observation": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322059026.8,
+    "sampledAt": 5663,
+    "screen": "setup-webcam",
+    "route": "setup-webcam",
+    "params": {
+      "step": "framing"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "xrActive": false,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ],
+    "parts": [
+      {
+        "key": "heading",
+        "id": "heading#4",
+        "kind": "panel",
+        "x": 800,
+        "y": 140,
+        "w": 423,
+        "h": 104,
+        "depth": 1.9,
+        "shown": 1,
+        "want": 1,
+        "canvasSize": [
+          423,
+          104
+        ],
+        "plateSize": [
+          423,
+          104
+        ],
+        "textBounds": [],
+        "canvas": {
+          "width": 846,
+          "height": 208
+        },
+        "fontAvailability": [
+          {
+            "font": "bold 38px \"Aqua Sans\"",
+            "check": true
+          },
+          {
+            "font": "21px \"Aqua Sans\"",
+            "check": true
+          }
+        ],
+        "drawing": {
+          "operations": [
+            {
+              "operation": "roundRect",
+              "args": [
+                2,
+                2,
+                419,
+                100,
+                26
+              ],
+              "font": "10px sans-serif",
+              "fill": "#000000",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                2.5,
+                2.5,
+                418,
+                99,
+                26
+              ],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Webcam setup",
+                211.5,
+                50
+              ],
+              "font": "bold 38px \"Aqua Sans\"",
+              "fill": "#0b4566",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Camera, then framing, then a T-pose",
+                211.5,
+                84
+              ],
+              "font": "21px \"Aqua Sans\"",
+              "fill": "#0b4566",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "capped": false
+        }
+      },
+      {
+        "key": "camera-preview",
+        "id": "camera-preview#5",
+        "kind": "panel",
+        "x": 800,
+        "y": 440,
+        "w": 560,
+        "h": 340,
+        "depth": 1.8,
+        "shown": 1,
+        "want": 1,
+        "canvasSize": [
+          560,
+          340
+        ],
+        "plateSize": [
+          560,
+          340
+        ],
+        "textBounds": [],
+        "canvas": {
+          "width": 1120,
+          "height": 680
+        },
+        "fontAvailability": [
+          {
+            "font": "bold 17px \"Aqua Sans\"",
+            "check": true
+          }
+        ],
+        "drawing": {
+          "operations": [
+            {
+              "operation": "roundRect",
+              "args": [
+                2,
+                2,
+                556,
+                336,
+                26
+              ],
+              "font": "10px sans-serif",
+              "fill": "#000000",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                2.5,
+                2.5,
+                555,
+                335,
+                26
+              ],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                20,
+                20,
+                520,
+                244,
+                18
+              ],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#3c5a6b",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#3c5a6b",
+              "stroke": "rgba(255, 255, 255, 0.85)",
+              "lineWidth": 6,
+              "transform": [
+                1.6233184337615967,
+                0,
+                0,
+                0,
+                0,
+                1.6233184337615967,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                560,
+                297.7982177734375,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#3c5a6b",
+              "stroke": "rgba(255, 255, 255, 0.85)",
+              "lineWidth": 6,
+              "transform": [
+                1.6233184337615967,
+                0,
+                0,
+                0,
+                0,
+                1.6233184337615967,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                560,
+                297.7982177734375,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                150,
+                34,
+                260,
+                216,
+                14
+              ],
+              "font": "10px sans-serif",
+              "fill": "#3c5a6b",
+              "stroke": "#ffd978",
+              "lineWidth": 3,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#3c5a6b",
+              "stroke": "#ffd978",
+              "lineWidth": 3,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                126.94999999999999,
+                278,
+                306.1,
+                31,
+                15.5
+              ],
+              "font": "bold 17px \"Aqua Sans\"",
+              "fill": "#3c5a6b",
+              "stroke": "#ffd978",
+              "lineWidth": 3,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "bold 17px \"Aqua Sans\"",
+              "fill": "#ffd978",
+              "stroke": "#ffd978",
+              "lineWidth": 3,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Step back until your body is in view",
+                280,
+                299.62
+              ],
+              "font": "bold 17px \"Aqua Sans\"",
+              "fill": "#0b4566",
+              "stroke": "#ffd978",
+              "lineWidth": 3,
+              "transform": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "capped": false
+        }
+      },
+      {
+        "key": "mock-whole-body-in-view",
+        "id": "mock-whole-body-in-view#6",
+        "kind": "pill",
+        "x": 680,
+        "y": 690,
+        "w": 290,
+        "h": 46,
+        "depth": 1.9,
+        "shown": 1,
+        "want": 1,
+        "canvasSize": [
+          290,
+          46
+        ],
+        "plateSize": [
+          290,
+          46
+        ],
+        "textBounds": [],
+        "canvas": {
+          "width": 870,
+          "height": 138
+        },
+        "fontAvailability": [
+          {
+            "font": "bold 16px \"Aqua Sans\"",
+            "check": true
+          }
+        ],
+        "drawing": {
+          "operations": [
+            {
+              "operation": "roundRect",
+              "args": [
+                2,
+                2,
+                286,
+                42,
+                21
+              ],
+              "font": "10px sans-serif",
+              "fill": "#000000",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#e4ecf1",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#e4ecf1",
+              "stroke": "#4e7a93",
+              "lineWidth": 1.399999976158142,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Mock · whole body in view",
+                145,
+                29
+              ],
+              "font": "bold 16px \"Aqua Sans\"",
+              "fill": "#4e7a93",
+              "stroke": "#4e7a93",
+              "lineWidth": 1.399999976158142,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "capped": false
+        }
+      },
+      {
+        "key": "mock-only-torso-in-view",
+        "id": "mock-only-torso-in-view#7",
+        "kind": "pill",
+        "x": 1000,
+        "y": 690,
+        "w": 290,
+        "h": 46,
+        "depth": 1.9,
+        "shown": 1,
+        "want": 1,
+        "canvasSize": [
+          290,
+          46
+        ],
+        "plateSize": [
+          290,
+          46
+        ],
+        "textBounds": [],
+        "canvas": {
+          "width": 870,
+          "height": 138
+        },
+        "fontAvailability": [
+          {
+            "font": "bold 16px \"Aqua Sans\"",
+            "check": true
+          }
+        ],
+        "drawing": {
+          "operations": [
+            {
+              "operation": "roundRect",
+              "args": [
+                2,
+                2,
+                286,
+                42,
+                21
+              ],
+              "font": "10px sans-serif",
+              "fill": "#000000",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#e4ecf1",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#e4ecf1",
+              "stroke": "#4e7a93",
+              "lineWidth": 1.399999976158142,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Mock · only torso in view",
+                145,
+                29
+              ],
+              "font": "bold 16px \"Aqua Sans\"",
+              "fill": "#4e7a93",
+              "stroke": "#4e7a93",
+              "lineWidth": 1.399999976158142,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "capped": false
+        }
+      },
+      {
+        "key": "back",
+        "id": "back#8",
+        "kind": "pill",
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120,
+        "depth": 1.75,
+        "shown": 1,
+        "want": 1,
+        "canvasSize": [
+          320,
+          120
+        ],
+        "plateSize": [
+          320,
+          120
+        ],
+        "textBounds": [
+          {
+            "role": "label",
+            "text": "Back",
+            "left": 116.5,
+            "right": 203.5,
+            "top": 45.68000000000001,
+            "bottom": 73.68
+          }
+        ],
+        "canvas": {
+          "width": 960,
+          "height": 360
+        },
+        "fontAvailability": [
+          {
+            "font": "bold 38px \"Aqua Sans\"",
+            "check": true
+          }
+        ],
+        "drawing": {
+          "operations": [
+            {
+              "operation": "roundRect",
+              "args": [
+                2,
+                2,
+                316,
+                116,
+                58
+              ],
+              "font": "10px sans-serif",
+              "fill": "#000000",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fill",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "#000000",
+              "lineWidth": 1,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "roundRect",
+              "args": [
+                2.5,
+                2.5,
+                315,
+                115,
+                57.5
+              ],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "10px sans-serif",
+              "fill": "#f6f9fc",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "stroke",
+              "args": [],
+              "font": "bold 38px \"Aqua Sans\"",
+              "fill": "#0b4566",
+              "stroke": "#0b4566",
+              "lineWidth": 4.104000091552734,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "operation": "fillText",
+              "args": [
+                "Back",
+                158.5,
+                73.68
+              ],
+              "font": "bold 38px \"Aqua Sans\"",
+              "fill": "#0b4566",
+              "stroke": "rgba(11, 69, 102, 0.55)",
+              "lineWidth": 1.600000023841858,
+              "transform": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "capped": false
+        }
+      }
+    ]
+  }
+}

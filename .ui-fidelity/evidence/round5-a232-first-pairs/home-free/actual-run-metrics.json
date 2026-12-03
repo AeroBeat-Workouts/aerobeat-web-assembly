@@ -1,0 +1,201 @@
+{
+  "url": "http://localhost:5173/review/integration/",
+  "journeys": [
+    "round5-settings-version"
+  ],
+  "journeySeconds": {
+    "round5-settings-version": 18
+  },
+  "build": {
+    "@aerobeat/web-assembly": "a232899e",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "c74fcb0",
+    "@aerobeat/web-content": "273bd95",
+    "@aerobeat/web-content-authoring": "d500752",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "efa45a6",
+    "@aerobeat/web-vendor-beatsaver": "4c5d08d",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "test": "?",
+  "date": "2026-12-03T18:20:44.161Z",
+  "steps": [
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version actual browser uses recorded fake camera, never a physical fallback",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version actual built page initializes at Setup",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version fresh actual guest, no pre-Home calibration or fabricated readiness",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version recorded camera fixture exists (no replacement pose/readiness)",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part setup-webcam is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version setup-webcam projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version mouse hovers setup-webcam",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native Webcam presentation",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part allow-camera is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version allow-camera projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version mouse hovers allow-camera",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version actual production video frame and CV poses, not a timer",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version camera framing has not started gameplay calibration",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part camera-continue is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version camera-continue projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native Continue reaches Home with real content",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version Setup to Home: one app/camera/root/rig/theme",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part strip-settings is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version strip-settings projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native Settings opens",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part settings-version is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version version footer is genuinely rendered and noninteractive",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version Settings version footer: one app/camera/root/rig/theme",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part back is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version back projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version Settings Back returns Home",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version footer retires on Home",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part strip-settings is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version strip-settings projects inside the genuine viewport/native target",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version Settings remounts normally",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version native part settings-version is ready",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version Settings remount: one app/camera/root/rig/theme",
+      "pass": true
+    },
+    {
+      "journey": "round5-settings-version",
+      "name": "round5-settings-version settings-version no page errors",
+      "pass": true
+    }
+  ],
+  "metrics": [],
+  "pageErrors": []
+}

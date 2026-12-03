@@ -1,0 +1,16 @@
+[
+  {
+    "state": "home-free",
+    "rawPercent": 55.7159375,
+    "channel40Percent": 10.722625,
+    "regions": 1200,
+    "stateMismatch": "Registered/reference signed-in free Home versus actual native guest:true Home. Account chip and data differ. INVALID state alignment; not silently relabeled guest reference."
+  },
+  {
+    "state": "setup-webcam-framing",
+    "rawPercent": 51.794,
+    "channel40Percent": 12.45,
+    "regions": 881,
+    "stateMismatch": "Reference drawn body/Mock framing choices versus actual recorded-camera video/CV and Continue; no real image substitution or mask."
+  }
+]

@@ -49,3 +49,15 @@ test('opt-in uses sanctioned hook, real server tier and native selection, never 
   assert.doesNotMatch(flow, /\.tier\s*=(?!=)|\.athlete\s*=(?!=)|\.difficulty\s*=(?!=)|\.fulfill\(|setAthleteDifficulty\(|startRun\(|select\('play'\)|console\./);
   assert.match(flow, /noErrors\(J, 'paid-options-and-free-switch'\); return;/);
 });
+test('remote fixture path comparison preserves all actual-browser recording guards', () => {
+  // Execute only the real path/argv check, not a simulated browser or product flow.
+  const code = source.slice(source.indexOf('const browserY4m ='), source.indexOf('} finally { await cdp.detach(); }'));
+  const check = (args, env) => vm.runInNewContext(`(() => { let cameraLaunch; ${code}; return cameraLaunch; })()`, { args, env, process: { env }, y4m: '/pico/fixture.y4m' });
+  const flags = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+  const remote = { AEROBEAT_E2E_BROWSER_WS: 'ws://owned.invalid/browser', AEROBEAT_E2E_BROWSER_CAMERA_Y4M: '/spark/fixture.y4m' };
+  const recorded = [...flags, '--use-file-for-fake-video-capture=/spark/fixture.y4m'];
+  assert.ok(Object.values(check(recorded, remote)).every(Boolean));
+  assert.equal(check([...flags, '--use-file-for-fake-video-capture=/pico/fixture.y4m'], remote).recordedFile, false);
+  assert.ok(Object.values(check([...flags, '--use-file-for-fake-video-capture=/pico/fixture.y4m'], { AEROBEAT_E2E_BROWSER_CAMERA_Y4M: '/ignored/fixture.y4m' })).every(Boolean));
+  for (const missing of recorded) assert.ok(!Object.values(check(recorded.filter(value => value !== missing), remote)).every(Boolean));
+});
