@@ -3,7 +3,13 @@
 Status: package-worker correction ready for integration; residual adaptive stall remains open.
 Bead: `aerobeat-web-assembly-kpb9`; parent VR Lead retains claim.
 
-## Follow-up adaptive validation slice
+## Follow-up adaptive validation slice — HOLD pending owner approval
+
+The queued Coordinator direction arrived after this isolated candidate was prepared.
+Explicit content-SDK ownership/scope approval is still pending. Do not consume or
+repin SDK273bd95 until granted. No further SDK edits are permitted meanwhile.
+Its SDK plan records candidate evidence, not current integration authorization.
+The independently reviewed assembly worker8d920f1 is not held by this SDK question.
 
 Content SDK candidate **273bd95** (`fix/kpb9-cooperative-validation`) adds only
 budgeted task yields between existing runtime checks, after cloning/freezing input.
