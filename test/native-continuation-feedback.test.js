@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { ghostBestKey } from "../src/ghost-playback.js";
+import { createGhostSession } from "../src/ghost-session.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const between = (start, end) => {
@@ -31,7 +33,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     Symbol, JSON, performance: { now: () => now }, document: { hidden: false },
     setTimeout: (callback) => { tasks.push(callback); },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
-    comboMultiplierLabel: () => "x1",
+    comboMultiplierLabel: () => "x1", ghostBestKey,
     // Parent owns the actual freshness implementation; this stub supplies its record-or-null contract.
     freshNextFamily: async (current) => { assert.equal(current, game); freshnessCalls++; const result = await freshness(); return result === true ? prepared : result || null; },
     gameplayRulesetIds: { flow: "flow", boxingColliderKnee: "knee" }, isBoxingColliderRulesetId: () => false,
@@ -55,6 +57,8 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
   const presentation = { generation: 1, recentred: true, mode: "flow", fadeInFromMs: null, playCalibrationId: null };
   Object.assign(game, {
     graph, connectedGeneration: 1, sessionGeneration: 2, hostedAttachSessionGeneration: 1,
+    // Real default-Off prepare/reset lifecycle performs no storage or media reads.
+    ghost: createGhostSession(),
     hostedVr: xr ? host : null, hostedFlat: xr ? null : host, hostedPlayEnding: false,
     hostedCompletedAtMs: null, hostedCompletion: null, hostedContinuationFeedback: null,
     libraryView: { selectedCollectionId: "current", selectedPackageId: "current" }, librarySelectionGeneration: 3,

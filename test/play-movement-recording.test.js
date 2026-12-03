@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPlayMovementRecorder as createDiskRecorder, recordedEquipmentPair } from "../src/play-movement-recording.js";
 import { createUnitMovementStore } from "./movement-store-unit-fixture.js";
+import { createGhostSession } from "../src/ghost-session.js";
 // Small in-memory stores are unit fixtures only; production has one disk path.
 const fixtures = new WeakMap();
 function createPlayMovementRecorder(options = {}) {
@@ -148,6 +149,8 @@ function lifecycleFixture(initialState = "calibrating") {
   const owner = new Owner();
   Object.assign(owner, {
     graph, sessionGeneration: 1, playMovementRecordingSessionGeneration: -1, playMovementRecorder: null,
+    // Real default-Off lifecycle supplies the save tail without opening storage.
+    ghost: createGhostSession(),
     desiredGameSetup: { kneeStrikesEnabled: false }, activeSessionSetup: { timingWindowMs: 180 },
     activeGameplayConfiguration: { chart: { id: "unchanged" } }, equipmentConfig: { scale: 1 }, equipmentConfigIdentity: identity,
     kneePadRotationTuning: {}, lastCameraIdentity: "camera", lastKnownShoulderPivot: {}, lastValidEquipmentPoses: [],
