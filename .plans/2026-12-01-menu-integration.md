@@ -2,7 +2,13 @@
 
 Status: slices1and2 COMPLETE; QA-only0.1.2 is active, with full public acceptance still pending. Approved by Derrick via Pico (Coordinator, session-43415b9f) 2026-12-01. Task Lead: menu integration Lead. Verification: `.plans/2026-11-30-aerobeat-verification-standard.md` (binding).
 
-## CURRENT — 2026-12-02 18:21 ET
+## CURRENT — 2026-12-02 19:21 ET
+
+**No public0.1.2 smoke go yet.** Release19:18 reports finalQA failed early in phaseA; it is collecting the actual error and adjusting the earlier approximately19:45 staging estimate. Exact staging URL/build and sequential browser handoff are still pending. Athlete Leaddda2 has accepted the published dev-panel check first; this lane then owns genuine real-login/menu smoke using Release's already-prepared existing-dev3 runner, not a duplicate fixture. No AWS/new user, extra browser, consent bypass or token injection called login. Preparation is not acceptance.
+
+**Derrick has approved the real Round5 menu after0.1.2 ships.** Proposed0.1.3/0.1.4 screen cutlines, ownership, pending final design/kit pin, structural fidelity and existing real mode/device-auth seams are in `.plans/2026-12-02-round5-real-menu.md`; epic **aerobeat-web-assembly-zffk**. No production menu edits have started. This later shared-kit migration does not defer the already-approved0.1.3 Friends privacy/DMCA reader features. Read-only seam worker00d4feec completed and closedzffk.1; no active parent worker/job/browser/server remains.
+
+### Previous dependency checkpoint — 18:21 (historical)
 
 **The rebuilt0.1.2 candidate0833ef4 passes the functional theme/auth checks, with live Friends targets after both replacements and zero page errors.** Overall integration is162/163: the sole failure is the Aero Home image at5.27%, because the old reference lacked the restored Friends card. Parent viewed both1280×720 images. Candidate-only7803400 is carried asfb7ee8f, with no runtime change. Coordinator approved recording that candidate, not Derrick's design acceptance. Keep the original162/163 failure; the unchanged5% comparison and human acceptance are not waived. The native golden row is pending, not passed against the replacement image.
 
