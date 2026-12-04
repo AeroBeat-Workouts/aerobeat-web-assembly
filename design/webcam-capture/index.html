@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webcam Capture</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #11151c; color: #fff; font: 1.15rem/1.45 system-ui, sans-serif; }
+  main { max-width: 1500px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+  h1 { margin: 0; font-size: clamp(28px, 3vw, 44px); }
+  .privacy { margin: 8px 0 24px; color: #d9e5f3; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border: 2px solid #65758b; border-radius: 10px; }
+  .guide { background: #202b3a; border: 2px solid #65758b; border-radius: 10px; padding: 20px; }
+  #step { margin: 0; min-height: 4.3em; font-size: clamp(24px, 2.6vw, 38px); font-weight: 750; line-height: 1.2; }
+  #timer { display: block; margin: 12px 0; color: #ffe16a; font-size: clamp(64px, 7vw, 100px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0; }
+  button { min-height: 64px; padding: 14px 26px; border: 2px solid transparent; border-radius: 9px; background: #ffe16a; color: #11151c; font: 750 1.25rem system-ui, sans-serif; cursor: pointer; }
+  button[data-recording="true"] { background: #ffb5ae; }
+  button:disabled { background: #384457; color: #c0cada; cursor: not-allowed; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+  #download { text-transform: uppercase; }
+  #status { min-height: 3em; margin: 0; }
+  h2 { margin: 24px 0 8px; font-size: 1.35rem; }
+  ol { margin-top: 0; padding-left: 28px; }
+  li { margin: 6px 0; }
+  @media (max-width: 850px) { .layout { grid-template-columns: 1fr; } #step { min-height: 0; } }
+</style>
+<script src="./capture.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Webcam Capture</h1>
+  <p class="privacy">No upload. Your video stays on this device. Download a local WebM when finished.</p>
+  <div class="layout">
+    <section aria-label="Live camera preview">
+      <video id="preview" autoplay muted playsinline aria-label="Live front webcam preview"></video>
+      <div class="controls">
+        <button id="record" type="button" disabled>Record</button>
+        <button id="download" type="button" disabled>Download video</button>
+      </div>
+      <p id="status" role="status">Opening your front webcam…</p>
+    </section>
+    <section class="guide" aria-label="Recording guide">
+      <p id="step" aria-live="polite" aria-atomic="true">Step back until your head, feet and knees are in frame.</p>
+      <output id="timer" role="timer" aria-live="off" aria-label="Seconds left in this step">—</output>
+      <h2>What to record</h2>
+      <ol>
+        <li>Step back: head to feet, including knees, in frame.</li>
+        <li>T-pose: arms straight out. Hold <strong>STILL for 4 seconds</strong>.</li>
+        <li>Flow movements for 15 seconds.</li>
+        <li>Boxing: jabs, hooks and uppercuts for 15 seconds.</li>
+        <li>5 knee raises <strong>on each side</strong> (20 seconds).</li>
+        <li>Arms down for 3 seconds.</li>
+      </ol>
+      <p>Keep this page visible. The guide stops recording automatically. You can press Stop early. Instructions appear here, not in your video.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
