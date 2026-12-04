@@ -44,6 +44,48 @@ test('local Front Stop uses existing native target selection without focus or pr
   assert.doesNotMatch(local, /bringToFront|dispatchEvent|\.action\(|endPlaylist\(|\.dispose\(|\.click\(/);
 });
 
+// Execute the same read-only predicate passed to the real browser. These are source checks, not captures.
+const quietStoppedSource = source.match(/function quietStoppedCameraPage\(\) \{[\s\S]*?\n {8}\}/)?.[0];
+assert.ok(quietStoppedSource, 'actual native-render predicate is present');
+const drawnPart = (key) => ({ key, alive: true, removing: false, hidden: false, want: 1, show: 1, disabled: key === 'recording-stop-camera' });
+const stoppedPage = () => ({ workoutRecording: { cameraOnly: true, cameraMode: 'front-only', cameraArmed: false, state: 'uploading' },
+  state: { mode: 'menu', run: null }, round5: { route: 'workout-recording', kit: { items: ['recording-content', 'recording-stop-camera'].map(drawnPart) } } });
+const isQuietStoppedPage = (x) => vm.runInNewContext(`(${quietStoppedSource})()`, { window: { __integration: x } });
+
+test('actual native predicate requires the quiet stopped-page render, not just a retained camera role and route', () => {
+  for (const state of ['saving', 'uploading']) {
+    const x = stoppedPage(); x.workoutRecording.state = state;
+    assert.equal(isQuietStoppedPage(x), true);
+  }
+  // The actual a188 failure: role/route stayed correct, but ordinary setup controls returned.
+  const oldLayout = stoppedPage();
+  oldLayout.round5.kit.items.push(...['recording-enable', 'recording-role', 'recording-back', 'strip-settings', 'strip-fullscreen', 'account-chip'].map(drawnPart));
+  assert.equal(isQuietStoppedPage(oldLayout), false);
+  for (const key of ['recording-enable', 'recording-role', 'recording-back', 'recording-play', 'strip-settings', 'strip-fullscreen', 'account-chip']) {
+    const x = stoppedPage(); x.round5.kit.items.push(drawnPart(key));
+    assert.equal(isQuietStoppedPage(x), false, key);
+  }
+});
+
+test('quiet stopped-page predicate rejects live/terminal/gameplay states and missing or unrevealed disabled Stop', () => {
+  for (const change of [
+    (x) => { x.workoutRecording.cameraArmed = true; },
+    (x) => { x.workoutRecording.cameraMode = 'play-front'; },
+    (x) => { x.workoutRecording.cameraOnly = false; },
+    (x) => { x.workoutRecording.state = 'saved'; },
+    (x) => { x.state.mode = 'game'; },
+    (x) => { x.round5.route = 'home'; },
+    (x) => { x.round5.kit.items.pop(); },
+    (x) => { x.round5.kit.items[1].disabled = false; },
+    (x) => { x.round5.kit.items[1].show = 0.5; },
+    (x) => { x.round5.kit.items[0].show = 0.5; }
+  ]) {
+    const x = stoppedPage(); change(x); assert.equal(isQuietStoppedPage(x), false);
+  }
+  const retiring = stoppedPage(); retiring.round5.kit.items.push({ ...drawnPart('recording-back'), removing: true });
+  assert.equal(isQuietStoppedPage(retiring), true, 'retired setup is not an active render target');
+});
+
 test('paired local Stop retains one Front manifest and exact existing partial reason and ordered drain checks', () => {
   const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
   assert.match(footer, /event\.status === 200 && event\.participant === 'front'\)/);

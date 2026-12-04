@@ -2052,10 +2052,23 @@ async function round5FirstVertical(J) {
         await ev(() => { window.__workoutQuietObservation.watchAfterLocalStop = true; });
         // Background native pointer only: never activate the camera tab or override XR interruption.
         await select('recording-stop-camera');
-        must(`${J.j} native local Front Stop stops only its encoder without leaving the quiet screen`, await until(page, () => {
+        must(`${J.j} native local Front Stop ends one encoder and retains its camera role and route`, await until(page, () => {
           const x = window.__integration, s = x.workoutRecording, media = window.__workoutMedia.recorders;
           return media.length === 1 && media[0].stops === 1
             && s.cameraOnly === true && s.cameraMode === 'front-only' && x.round5.route === 'workout-recording';
+        }, null, 30000));
+        // Check the actual rendered kit, not merely the role/route: a188 restored ordinary setup here.
+        must(`${J.j} stopped Front retains the actual quiet native page without setup or chrome controls`, await until(page, function quietStoppedCameraPage() {
+          const x = window.__integration, s = x.workoutRecording;
+          const parts = [...x.round5.kit.items].filter((part) => part.alive && !part.removing && !part.hidden && part.want === 1);
+          const stop = parts.find((part) => part.key === 'recording-stop-camera');
+          return s.cameraOnly === true && s.cameraMode === 'front-only' && s.cameraArmed === false
+            && ['saving', 'uploading'].includes(s.state) && x.state.mode === 'menu' && !x.state.run
+            && x.round5.route === 'workout-recording'
+            && parts.some((part) => part.key === 'recording-content' && part.show >= 0.99)
+            && stop?.show >= 0.99 && stop.disabled === true
+            && parts.every((part) => !part.key?.startsWith('recording-') || ['recording-content', 'recording-stop-camera'].includes(part.key))
+            && !parts.some((part) => ['strip-fullscreen', 'strip-settings', 'account-chip'].includes(part.key));
         }, null, 30000));
         must(`${J.j} borrowed CV tracks survive local Stop and moving body input stays quiet`, await until(page, (before) => {
           const x = window.__integration, session = x.camera?.session, tracks = x.camera?.video.srcObject?.getVideoTracks() ?? [];
