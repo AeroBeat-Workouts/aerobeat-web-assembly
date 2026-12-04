@@ -41,7 +41,7 @@ async function installUpperBodyFeed(game, hand) {
         const points = { nose: [.5, .2], left_shoulder: [.35, .4], right_shoulder: [.65, .4], left_elbow: [.2, .4], right_elbow: [.8, .4], left_wrist: [.05, .4], right_wrist: [.95, .4] };
         const session = graph.gameplay.getSnapshot().session;
         const event = g.activeGameplayConfiguration?.resolvedEvents.find(e => e.kneeHandSequence);
-        const bounds = graph.input.getSnapshot().calibration?.bounds;
+        const bounds = graph.input.getCalibrationModel().bounds;
         if (event && bounds && session.state === 'playing') {
           // Ordinary resting arms before the visible cue; no repeated T-pose hold.
           points.left_wrist[1] = points.right_wrist[1] = .58;
@@ -104,7 +104,7 @@ try {
       await page.waitForFunction(() => document.querySelector('aero-game')?.activeGameplayConfiguration?.resolvedEvents.some(e => e.kneeHandSequence), null, { timeout: 90000 });
       row.bound = await game.evaluate(g => {
         const event = g.activeGameplayConfiguration.resolvedEvents.find(e => e.kneeHandSequence);
-        return { event, variant: g.activeGameplayConfiguration.selectedVariant, input: g.graph.input.getSnapshot(), model: g.sessionInputKind === 'xr' ? g.xrPresentation.calibration : g.graph.input.getCalibrationModel() };
+        return { event, variant: g.activeGameplayConfiguration.selectedVariant, input: g.graph.input.getSnapshot(), model: g.preparedKneeForContent()?.inputKind === 'xr' ? { calibrationId: g.xrPresentation.playCalibrationId, calibration: g.xrPresentation.calibration } : g.graph.input.getCalibrationModel() };
       });
       assert.deepEqual(row.bound.event.hands, hand === 'both' ? ['left', 'right'] : [hand]);
       assert.ok(row.bound.variant.modifierIds.includes('knee_drop_upper_body_v1') && row.bound.variant.localOnly && row.bound.variant.ranked === false);
@@ -137,7 +137,7 @@ try {
       const after = await game.evaluate(g => g.graph.gameplay.getSnapshot());
       row.judgements = after.judgements.filter(j => j.eventId === row.bound.event.eventId);
       row.scoreDelta = after.scorePartitions.reduce((sum,p)=>sum+Number(p.score??0),0)-prepared.score;
-      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.ok(row.scoreDelta >=100,'real hold/path did not produce normal score');
+      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit'); assert.ok(row.scoreDelta >=100,'real hold/path did not produce normal score');
       row.checks.push('shared native render stream, no legs/Flow ghost, real native-clock hold/path scored exactly once');
       const scoredShot=path.join(output,`${id}-scored.png`); await page.screenshot({path:scoredShot}); row.screenshots.push(scoredShot);
       row.noise = noise; assert.deepEqual(noise,[],'unexpected built browser noise');
