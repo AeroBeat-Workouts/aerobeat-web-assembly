@@ -1981,7 +1981,11 @@ async function checkSearchV2() {
   await page.evaluate(() => Object.assign(window.__ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
     query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' }));
   await change('v2-nav-search');
-  const searchState = () => page.evaluate(() => structuredClone(window.__ml.searchV2State));
+  // Sets do not survive page.evaluate serialisation; hand back `saved` as an array-backed Set.
+  const searchState = async () => {
+    const s = await page.evaluate(() => ({ ...structuredClone(window.__ml.searchV2State), saved: [...window.__ml.searchV2State.saved] }));
+    return { ...s, saved: new Set(s.saved) };
+  };
   const rows = prefix => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key?.startsWith(prefix))
     .map(i => ({ key: i.key, text: window.__mlDrawnText.get(i.canvas) || [], strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })), prefix);
   ok((await v2()).panel === 'search' && await part('v2-stats') === null && await part('v2-community') === null, 'Search footer opens its own three-panel body without Home sidebars');
@@ -2051,9 +2055,9 @@ async function checkSearchV2() {
   await change('search-tab-search'); await click('search-field');
   await page.keyboard.insertText('Little'); await page.keyboard.press('Enter'); await checkpoint();
   ok((await searchState()).query.search === 'Little' && (await rows('search-result-')).length === 1, 'native playlist/song search narrows actual results');
-  await step('search-workout', 'play');
-  ok(await screen() === 'play', 'Search Workout CTA starts the selected playlist through the existing gameplay journey');
-  await step('hud-pause', 'pause'); await step('pause-quit', 'confirm'); await step('confirm-yes', 'results');
+  const chosen = await page.evaluate(() => window.__ml.searchV2State.selected ?? window.__ml.searchV2Results()[0]?.id);
+  await step('search-workout', 'playlist');
+  ok(await screen() === 'playlist' && await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Search Workout CTA opens the selected playlist screen, never gameplay directly');
   await backToHome();
 }
 async function backToHome() {
