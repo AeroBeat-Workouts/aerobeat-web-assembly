@@ -27,35 +27,37 @@ GP9531 `evaluateKneeHandSequences`2138–2148 advances that reducer using wall t
 
 **Confirmed fixture score expectation defect:**>=100 wrongly rejected the valid actual late good/+50 hit. The temporary exact good/+50 expectation in5f45 is also too narrow for valid early great/+100 contact. My earlier explanation that the knee route supplied null depth was incorrect; complete inspection of GP2148 shows explicit front/back classification. This record supersedes that explanation. Correct the test to require the exact native contact-sign→tier→points mapping, not change product scoring.
 
-**Current intermittent native MISS:** cause is not established. Cadence/sample-gap, stale evidence, a path/progress jump, incomplete sustained hold, or contact expiry under software rendering remain hypotheses. The two checkpoints prove correct wrist positions and an initial hold, not the entire downstroke. The current runner did not retain enough frames to distinguish these causes.
+**0635 native MISS — established mechanism:** the unchanged9531 reducer reproduces every phase/progress view in96 replay candidates from98 public publications (two had no active view), with zero mismatches. First failure is at song3242.666667ms: a new measured frame arrives7.1ms later with age0, but the song clock has not moved. The reducer's `songMs <= lastSongTimeMs` check labels equality `clock_rollback` and permanently fails the descent. Hold completed; safety, calibration and source stayed valid. This failure is not a missing contact sample or established software frame-rate limit. Earlier untraced failures remain unclassified. C4 explicitly identified this as a product bug and approved C19's bounded GP patch/tests, including replay of this exact trace, followed by71 integration and an actual rerun. Equal song time must award no additional hold/path/contact credit; genuine backwards time and every freshness/identity/geometry gate remain enforced.
 
 ## Alternative hypotheses
 
-1. Variable sample cadence or freshness during hold/descent is plausible at the observed14–17fps. Need actual frame timestamps/IDs and first sequence-phase transition.
-2. Fixture motion follows the last published native song clock; its lag relative to the next coordinator update could cause a path step or late contact. Need pose/evidence time and native timeline together, not a guessed offset.
-3. Safety, calibration or source identity could change later. Initial genuine calibration and hold do not prove continuity; retain those public fields.
-4. Wrong transport or equipment kind is contradicted by the actual native hit and normal selected content. Timed knees consume measured named wrist evidence, not glove collider geometry.
-5. The corrected score assertion cannot explain the latest miss: it fails the native hit assertion first.
+The0635 trace rules out loss, source/calibration changes, stale evidence and excessive sample gaps at its first failed frame. Its native phase/progress trajectory is reproduced exactly by the unchanged reducer; the reason is a stationary song timestamp, not a late contact sample. The actual failed screenshot shows25fps, but that number is not the diagnosed cause. Earlier untraced failures cannot be attributed retrospectively. The real camera inverse and score-expectation defects were separate, already corrected fixture issues.
 
 ## Why previous corrections were insufficient
 
-Transport/import/storage fixes addressed earlier distinct failures and now work in the real component. The X correction closed a genuine motion-inverse defect. It did not establish cadence stability. Score-expectation corrections affect only the runner's final assertion, not native judgement. No product timing/tolerance/scoring fix or further retry is justified from current data.
+Transport/import/storage and camera-X corrections resolved genuine earlier defects. Score-expectation changes only affect the final assertion. None changes the SDK's mistaken equality-as-rollback condition. The new frame trace finally supplied the actual measured clocks needed to identify it without changing product gates.
 
-## Unknowns
+## Remaining unknowns
 
-No frame-by-frame measured evidence or full sequence trajectory was retained. The first failed state/reason cannot be reconstructed reliably from a single hold checkpoint. Public sequence views expose phase/progress, not private reducer reason. Record public native snapshots and input evidence during the existing reservation, then replay the unchanged public reducer locally to test whether the captured frames explain the transition. Any mismatch between replay and captured native views must be reported, not silently treated as truth.
-
-Physical comfort/reach, untouched-camera behavior, VR, other hand profiles and future/adaptive journeys remain separate pending QA.
+The fixed SDK has not yet been rebuilt and exercised through the real app. Earlier untraced failures, physical comfort/reach, untouched-camera behavior, VR, other hand profiles and future/adaptive journeys remain separate pending QA. The private native reason is not claimed as exposed: the exported reducer's reason is supported by96/96 matching actual public phase/progress observations.
 
 ## Minimal reproduction
 
-The actual flatBoth case on retained da35 with corrected motion has produced both HIT/+50 and MISS on separate runs. This is intermittent, not a deterministic root-cause reproduction. The original inverse defect remains deterministically reproducible with the actual public configuration. Do not replace the current missing actual frame record with a parallel simulation.
+The immutable0635 trace contains the original new measured frame at wall14456.7ms, song3242.666667ms, following wall14449.6ms at the same song position. The unchanged9531 reducer fails there. The approved regression replays the exact98 public observations, without retiming or changing input, and the corrected reducer preserves descent/progress at that sample then contacts once near3360ms after the clock resumes. This source replay is not a new browser or physical-device pass.
 
-## Proposed verification
+## Verification and approved correction
 
-Add a bounded, read-only subscription to the existing public GP snapshot stream. During the action's reservation retain native wall/song time, calibration/readiness, the current measured input evidence/source identity and the shared sequence view. Save this even when an assertion fails. Do not change progression, inject evidence into GP, inspect private state or advance a second clock. Use the actual trace with the same public reducer to locate the first divergence and distinguish the leading hypotheses. One newly granted real diagnostic run is the next product check; no current slot or claim may be reused.
+C4 approved a bounded SDK change. C19's private commitdfe2c3dc01a9168e142e58b8fa63723233de6426 changes five reducer diff lines: strict backward time still fails; equal song time still validates every evidence, identity, freshness/gap and geometry/early-terminal constraint, but grants no extra hold/path/terminal credit. The exact trace and focused plateau negatives are in the existing validator. Final normal `npm test` passes all four source checks,49/49 knee coordinator/sequence tests, the complete ordinary unit chain and public integration. Worker4f31 completed one focused test task; no further review chain.
 
-## Latest actual attempt — 06:20 slot
+71 now owns combined SDK integration. C19 then updates the pin/fingerprint, builds the normal app and obtains a NEW grant/live claim for the same affected actual journey. No tolerance, timing, confidence, scoring or physical-acceptance requirement was weakened.
+
+## Latest actual attempt — 06:35 slot
+
+The proven postlaunch all-owned-thread pin recipe passed in one pass; actual cgroup/8GiB and every current thread's4–7 mask were verified before context. FirstBoth again produced a native MISS, committed3445.333ms. All98 public observations, results, prepare/failed screenshots and local unchanged-source replay are retained in `.tmp/knee-scored-play-0635/`. The failed screenshot was inspected: combo0/score0/25fps, SHA770949b33fc10eb43ffb1d2d13ca59bc0017e0c23d33cd23a31efaf3673cdf44.
+
+Job287 is collected exit1. Exact0635unit/cgroup, parent690664, browser690682, profileRshBSs and both listeners were independently absent06:37:37. C4 released912f14189cd4451b87e6ee6c6cd7b6d0 at06:38:42. No other case, retry, extension or carryover. No compute remains.
+
+## Historical containment-only attempt — 06:20 slot
 
 Job285 never created a browser context. The actual cgroup and8GiB limit matched, but16 of99 owned thread masks were0–3 instead of assigned4–7. The new guard correctly stopped before any application case. This is a separate staging failure, not a new knee result or evidence of the intermittent knee's cause. Full containment JSON and independent cleanup are retained in `.tmp/knee-scored-play-0620/`. The0620 unit/cgroup, parent689372, browser689390, profilenRfWRp and both listeners were independently absent06:24:00. C4 released claim855a99f3700443eda1071ff0004c8b3c at06:24:36. No retry occurred.
 
@@ -71,7 +73,7 @@ For the next assigned launch, the existing containment helper checks kernel affi
 
 ## Recommended next change
 
-Fixture diagnostics only: retain the public frame record and correct expected native score by actual contact timing. Keep the camera inverse, real public importer/menu guard, hands, phases, confidence, all tolerances and product/SDK code unchanged. Only after the actual failure mechanism is observed should a product correction be proposed.
+Consume71's accepted combined SDK pin containing C19's approved clock correction, then rebuild and run the real guarded importer/menu/calibration/native-scoring boundary. Keep the camera inverse, contact-sign score expectation, hands/phases, confidence and all tolerances unchanged. The owning source record is SDK Beadyvn and its plan; the actual app follow-up is assembly17ymz.
 
 ## Compute disposition
 
@@ -82,11 +84,11 @@ Jobs260,266,275 were collected exit1. Both0540 units/cgroups, exact parents63843
 ```text
 Problem: native knee hit/miss varies across the same actual controlled-camera case.
 Observed symptom: one native HIT/good/+50 followed by a repeat MISS after correct positions/initial hold.
-Root cause: current intermittency unknown; earlier camera inverse and score-expectation defects identified separately.
-Evidence: retained actual results, inspected score50 screenshot, native hold view, exact unchanged GP policy.
-Failed approaches: correcting fixture X enables a hit but does not prove stability; score assertion does not control native result.
-Corrective action: bounded public frame diagnostics and exact native tier/points expectation; no speculative product fix.
-Verification test: newly granted actual guarded-Start attempt with retained frame record, then local exact-reducer replay.
+Root cause:0635 new measured frame at equal song time is incorrectly classified as clock rollback; earlier untraced failures remain unclassified.
+Evidence:98 actual public observations; unchanged9531 reducer matches96/96 native views; first failure newmeasurement+7.1ms/age0/songdelta0 at3242.666667ms. Inspected failed HUD0score/25fps.
+Failed approaches: camera inverse and score assertion fixes addressed distinct earlier defects, not the SDK equality guard.
+Corrective action: C4-approved five-line SDK correctiondfe2c3d; equal time earns no extra hold/path/contact credit while every genuine safety/identity/freshness/geometry/backwards-clock gate remains enforced.
+Verification test: normal SDK npmtestPASS,49/49 knee tests including exact actual trace and plateau negatives;71 integration then actual affected app rebuild/rerun pending.
 Related components: existing browser driver, body-grid projection, native knee reducer/coordinator.
-Remaining uncertainty: first failing frame, input cadence/path/clock/safety continuity, unrun cases and physical QA.
+Remaining uncertainty: fixed actual build, other profiles/VR/future paths and physical comfort/timing. Source replay is not built/device acceptance.
 ```
