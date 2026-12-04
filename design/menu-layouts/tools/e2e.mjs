@@ -581,6 +581,21 @@ await step('signin-account-path', 'signin');
 await step('signin-flat', 'handle');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest setup');
+// A real under-13 registration attempt must stop before weekly-goal onboarding.
+await step('setup-signin', 'signin'); await step('signin-account-path', 'signin');
+await step('signin-flat', 'handle'); await handleAndAvatar();
+await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
+await step('age-confirm', 'age');
+ok((await params()).result === 'under13' && (await part('heading'))?.text.join(' ').includes('accounts are for 13 and over')
+  && (await part('age-guest'))?.interactive && await part('age-confirm') === null && await part('weekly-goal-save') === null,
+  'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
+ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
+  && JSON.stringify(window.__ml.state.birthday) === before.birthday && window.__ml.weeklyGoalState.days === before.goal, under13Before),
+  'under-13 rejection does not persist the refused birthday or change/enter weekly goal');
+await step('age-guest', 'setup');
+ok(await page.evaluate(() => window.__ml.state.account === 'guest' && !window.__ml.state.calibrated), 'native under-13 guest recovery restores uncalibrated guest setup');
 await step('setup-webcam', 'setup-webcam');
 await step('mock-camera-blocked', 'setup-webcam');
 ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
@@ -764,6 +779,18 @@ await step('day-next', 'age');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('back', 'account');
 ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'canceling an existing athlete birthday edit keeps the signed-in account');
+// Saving an eligible birthday edit skips new-account weekly-goal onboarding.
+await step('account-birthday', 'age');
+await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 25));
+await step('day-next', 'age');
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+const editedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
+const ageEditBefore = await page.evaluate(() => ({ log: window.__screenLog.length, goal: window.__ml.weeklyGoalState.days }));
+await step('age-confirm', 'account');
+ok(await page.evaluate(birthday => ['m', 'd', 'y'].every(k => window.__ml.state.birthday?.[k] === birthday[k])
+  && window.__ml.state.account === 'free', editedBirthday), 'eligible birthday-edit Confirm persists the edited full DOB and signed-in account');
+ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
+  && window.__ml.weeklyGoalState.days === before.goal, ageEditBefore), 'eligible birthday-edit Confirm returns directly to Account without entering or changing weekly goal');
 await step('back', 'home');
 
 console.log('My Music (free): Library opens on Shared with me, the rest crowned');
@@ -1611,9 +1638,9 @@ await checkWebcamBounds(page, 'Settings green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }); await checkpoint();
 await page.waitForFunction(() => window.__screen === 'next-settings', null, { timeout: 15000 }); await checkpoint();
 ok(await screen() === 'next-settings', 'Settings recalibration returns to Settings, not unrelated Home');
-await step('settings-4', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'next-settings');
+await step('next-settings-4', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'next-settings');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Save commits shared goal and preserves its origin');
-await step('settings-4', 'weekly-goal'); await change('weekly-goal-1'); await step('weekly-goal-back', 'next-settings');
+await step('next-settings-4', 'weekly-goal'); await change('weekly-goal-1'); await step('weekly-goal-back', 'next-settings');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Back cancels without changing shared goal');
 await step('next-settings-1', 'next-themes');
 ok(await textHas('next-themes-status', 'Current: Aqua') && (await part('next-themes-aqua'))?.label === 'Current theme', 'Aqua is default without an achievement');
@@ -1648,6 +1675,8 @@ ok(await textHas('next-ghosts-withdrawal-note', '1 hour') && await textHas('next
 await change('next-ghosts-manage-close'); await step('next-ghosts-back', 'next-settings');
 // Form tests continue below: explicit camera consent, retention and owner controls.
 await step('next-settings-3', 'next-form');
+// Prior shared Free state is intentional; choose the native Pro/cameras-off baseline, not implicit consent.
+await change('next-form-fixture-0');
 let f = await nextForm();
 ok(f.account === 'paid' && Object.keys(f.consent).length === 0 && !f.compare, 'Form Pro fixture begins with per-camera consent and same-setup comparison OFF');
 const frontPermissionBefore = (await nextForm()).permission.front;
