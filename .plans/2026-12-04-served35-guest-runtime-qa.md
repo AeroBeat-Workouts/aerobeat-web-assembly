@@ -1,8 +1,24 @@
 # One served35 guest VR runtime check
 
-Status: **14:09:44 ET: attempt ABORTED BEFORE CONTEXT; claim released. Guest case NOT RUN, still pending. No product PASS/FAIL.**
+Status December4,15:24 ET: **R3 operational attempt started as managed job90 after C4 approved explicit retained full Chromium. No product result claimed yet. R1/R2 both aborted before context; exact cleanup passed. C4 standing claim stays held.**
 
-## Current disposition — December4,14:42 ET
+## Latest run — R3
+
+C4 explicitly approved15:21 a private generic owner with only executablePath pointing at retained full Chromium1234, then the SAME unchanged guest case in freshR3. Actual private helper6500e3fe differs by exactly that one property from original4852; Node syntax and exact source-delta test pass. Parent wrote fresh `.tmp/run-served35-r3.py` and `served35-owner-launch-r3.sh`; Python/Bash syntax pass and AST test proves actual driver URL/journey/mode/input/Between/observation command identical to R2. All frozen originals and R1/R2 evidence remain unchanged.
+
+Fresh native claim extraction by worker5ca before R3 confirms f54952b6c61c43f79c91ed2b1958f83a/C4-pico/AeroBeat/GPUfalse/reachable; created19:48:42.980054Z, memory_gib not a supplied field. C4 assigned CPUs8–15, same16GiB/swap0. R3 computes one660s hard deadline at invocation, preserves minimum480s fit before owner and driver, full ALLPID/TID precontext admission and strict cleanup. No Center booking/release needed. Run root `/home/derrick/c19s35r3`, owner `aerobeat-c19-served35-r3.service`, Pico driver `aerobeat-c19-served35-driver-r3.service`; no foreign-unit action.
+
+R2 actual resolver/API succeeded(Node22.23.5), proving PWroot `/home/derrick/aerobeat-menu-int/aerobeat-web-assembly-release-candidate/node_modules/playwright`. Its frozen owner defaulted to absent headless-shell1234 and exited1 before endpoint/context/driver. Job75 collected0 is an operational collector, NOT productPASS. Diagnosis `.plans/2026-12-04-served35-r2-startup-diagnosis.md`. Job80 fresh exact absence20:16:24.776896Z PASS: MainPID0/emptyCG/no-rootPIDs, failedunitstate retainedtruthfully, noPicoDriver/socket/forward. R2root retainedfor diagnosis; no process remains.
+
+Next: collect job90; verify actual independent absence/raw LOCAL BEFORE opening product logs. If no admission, perform exact fresh fallback absence as forR2. Do not repeat or invent a PASS from operational exit0. Report actual count/time/native/PNGs to C4 and integration467. The existing case, fixture, product pins and strict errors remain unchanged.
+
+## Current resource authority — December4,14:52 ET
+
+C4 relays Derrick's new rule14:50: the Sparks are AeroBeat's for the rest of this session. Standing spark-c claim `f54952b6c61c43f79c91ed2b1958f83a` is explicitly assigned to C19 on CPUs8–15; Ghosts uses0–7. No Center GO or claim request is needed. The native registry independently shows the exact live AeroBeat claim owned by C4 at14:52, GPUfalse, created19:48:42.980Z. Run the one guest case whenever the corrected operational launch is ready. Same16GiB/swap0/user-cgroup limits and complete per-run PID/TID/WS/profile/listener cleanup remain. Do not release the Coordinator's standing claim. Finish each run's exact independent absence proof before opening product logs; retaining the standing claim is not a reason to wait indefinitely for an owner release.
+
+The expired14:05–14:20 reservation and its time constants below are historical, not a current deadline or booking requirement. Preserve failed R1 unchanged. Worker2686 is drafting R2 resolver-only repair locally; parent must review it and replace its deliberately expired draft timing with a bounded per-run budget under this new authority before execution. No new remote attempt or browser has started yet. Knee concept page46884bef is source/QA complete and handed to solepublisher193c87db; concept/model human approvals still bind. Resource availability does NOT approve a knee model or playable build.
+
+## Preserved abort disposition — December4,14:42 ET
 
 The14:06 operational attempt (`bash-8`, collected exit0) failed in preflight because it required a literal package.json file used only as a `createRequire` resolution anchor. No owner/browser/context/driver/WS/root was created. The actual Playwright resolver/API was never tried; do not label the runtime missing. Node and Chrome were present. Independent fresh absence `.tmp/served35-r1/no-start-absence.json`19:08:06.949743Z proves remote unit not-found/inactive/MainPID0/empty cgroup/root absent/no matching processes, plus Pico driver/socket absence. C4 ACTUALLY released claim4cfde3ff6d654b66b5c59cf18ae0e531 at14:09:44; Center was told early done. No off-slot probes or retry.
 
