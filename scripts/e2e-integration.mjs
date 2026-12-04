@@ -2082,6 +2082,8 @@ async function round5FirstVertical(J) {
         return s.cameraArmed && s.cameras.some((camera) => camera.status === 'ready') && records.length === 1 && records[0].starts === 0;
       }, null, 30000));
       const armed = await readRecording();
+      if (workoutBudgetPaused) must(`${J.j} actual monthly budget warning reaches the native camera view BEFORE capture`,
+        armed.analysis?.reason === 'monthly_compute_budget' && armed.analysis?.message === 'Analysis is paused this month.');
       must(`${J.j} actual armed recorder contains one video and zero microphone tracks`, armed.media[0].videoTracks === 1 && armed.media[0].audioTracks === 0);
       const surface = await ev(() => {
         const menu = window.__integration.menu, root = menu.app.root.findByName('workout-private-video');
