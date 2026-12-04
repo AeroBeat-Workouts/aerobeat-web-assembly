@@ -289,6 +289,8 @@ async function show(page, [label, screen, params, patch, js]) {
     if (runScreens.includes(ml.nav.current) && !runScreens.includes(screen) && screen !== 'results')
       ml.nav.go('results', { played: 0, quit: true });
     Object.assign(ml.state, patch); ml.state.chrome.rebuild();
+    // Match each standalone weekly-goal fixture's origin, not the preceding Lobby capture.
+    if (screen === 'weekly-goal') ml.homeV2State.panel = params.edit ? 'settings' : 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
   }, [screen, params, patch, js ?? null]);

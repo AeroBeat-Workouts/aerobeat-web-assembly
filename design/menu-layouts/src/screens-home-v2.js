@@ -288,9 +288,10 @@ function workouts(ctx, narrow = false, library = false) {
       const r = (two ? homeV2State.firstRow : 0) + slot;
       text(g, library ? ['Saved workouts', 'Recently played', 'Your playlists'][r] : rows[r], firstLeft - (800 - width / 2), 32, { size: 23 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
+    // Leave projection margin beyond the24px real-target clearance, not just nominal metadata.
     const arrows = [
-      chevron(ctx, `v2-row-prev-${slot}`, 800 - width / 2 + 30, v.y + cardH / 2, 'left', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(-1)),
-      chevron(ctx, `v2-row-next-${slot}`, 800 + width / 2 - 30, v.y + cardH / 2, 'right', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(1)),
+      chevron(ctx, `v2-row-prev-${slot}`, 800 - width / 2 + 28, v.y + cardH / 2, 'left', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(-1)),
+      chevron(ctx, `v2-row-next-${slot}`, 800 + width / 2 - 28, v.y + cardH / 2, 'right', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(1)),
     ];
     slots.push({ title, arrows }); out.push(title, ...arrows);
   });
