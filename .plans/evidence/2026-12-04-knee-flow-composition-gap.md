@@ -1,4 +1,18 @@
-# Flow knee composition: diagnosis before the source correction
+# Flow knee composition: diagnosis and observed resolution
+
+## Resolution — Dec4, 12:49 ET
+
+The approved minimal renderer fix resolved the observed Flow failure. Renderer0d254f1 removes only the Flow exclusion; the existing visual regression now enforces Flow/Boxing parity, single-hand/progress/Seated and unchanged negative safeguards. Assemblyc4b6da19 pins it with unchanged GPb8/content294. Existing source checks passed; the normal build passed1376modules/1.69s.
+
+The ONE affected actual Flow VR Both Normal case then passed (job103 exit0, service14.072s). Normal binary import, persisted Flow/flow_colliders_v1 selection, upper-body modifier/local identity, real XR calibration and guarded Start reached shared native rendering and native hold/path scoring. Exactly one non-shadow Great hit at3328ms, center3317ms (+11), Score100/Combo1, noise[]. Parent inspected both actual images: normal Flow paired blue/green shields and trails/endpoint in preparation, then Score100/Combo1 without ghost legs or an ordinary-note substitute. The prior failed R1 image/result remain preserved, not retagged.
+
+Raw result, two images, containment and independent absence are LOCAL `.tmp/knee-flow-r2`. Prepare SHA25654ad5372e1ccbde5a40b6ac3e76c55f705761fa1071d2ad9740ca060267c1ef5; scored04d08ec10481ab336b09e631cc92282a3730a22d4d17e83ec96efc6f319bfbdd. All77 actual startup IDs/threads had4–7 masks, cgroup8GiB before context. Exact unit/CG/all77IDs/profile/process/listeners absent12:34:34.812886ET; C4 released claim07238d4eeba541159b878cbd33f4e52e at12:36:43, both owners done, Center completion94c9f5bd accepted. No extra case/retry/carryover; no peak-memory claim from the systemd footer.
+
+This is bounded locally built play with emulated XR controllers. New Flow camera/onehand/Seated, broader negatives/transforms and physical comfort/timing are not accepted by this one result. Native all-mode row remains pending with observed positive evidence, not full pass. Bead8 is closed for its explicit one-Flow-case scope. C4 approved the next private Flow+Boxing review build and review-index button; private build1377/1.82s is ready and handed to authorized publisher6364, awaiting actual HTTP publication proof. Public0.1.3 remains unchanged.
+
+The four-repo search also filed non-blocking P3.10 (possible Flow expiry omission at a supported authored mode cut; contract/repro unknown) and.11 (old leg-row calibration wording). C4 accepted these as non-blocking; no speculative extra GP/UI patch was bundled.
+
+## Preserved diagnoses before their respective edits
 
 ## Dec4, 12:03 ET — missing Flow visuals: diagnosis completed before renderer edits
 
