@@ -29,6 +29,8 @@ C19's current Flow-knee case FAILED because native rendered knee objects were mi
 
 ## UI Fidelity
 
+**Latest scope clarification from C4, Dec4:** use the game's real existing Frutiger Aero/Aqua theme only. Winter/NewYear were mockup sign variants, not confirmed engine environments. One real theme over the real playfield is sufficient for this review. Do not invent environments or theme UI. The two other palettes remain explicitly untested in engine. This overrides earlier three-theme acceptance wording below; approved artwork/timing and five required states are unchanged.
+
 ```yaml
 ui_fidelity:
   design_truth:
@@ -54,7 +56,23 @@ Structural tier preserves the component hierarchy, frame shapes, art and pose. T
 
 Coverage inventory: five named states are visual anchors; the other two themes and intermediate poses are rule-covered by the same real renderer and captured representative worst-case long labels. True event dispatch, modes, headings, pause/seek/restart and target stance are interaction-covered by actual playback. Physical Quest is an explicit gap until actually exercised. Required artifact set: actual screenshots, per-token parity table, comparison images plus metric and tolerance, and an explicit residual-delta list. Mask only documented changing playfield/background regions, not the sign. Existing project Playwright/native Canvas tools are sufficient; no new framework or generic proof layer.
 
-## Current checkpoint —12:31 ET
+## Current checkpoint —13:33 ET
+
+Product source is ready and pushed: assembly70294ccc31d686183dae27a8cbb077505b3d6974 (including parent pin commit0cc7a2c6), renderer1f0a9c2d8d872c71546861fa8f0862756564bf9c, SDK8212b7481482b6bedff38808c765d18330a469bc, authoring76d2b3e1318c6e135d9fa2a56c0cbb17859579b5 and contentc82990d68cb12485a2a083d3d0a3fc57b6d90267. Source checks pass, including56 affected runtime cases. The sole lane hook is `frame.gameplayLaneFrame={pivot,yawDegrees}`; all gameplay and signs turn together, never camera/head/world. Earlier `transitionLaneFrame` and cueTheme options were removed. Native default late demand is at least1000ms, not the180ms hit-window value.
+
+The real normal build has been attempted, not yet accepted. First build bash-161 failed because owned staging omitted the existing MediaPipe dependency scope. Actual staged-versus-canonical module-resolution probes confirmed the cause. Diagnosis is in `.plans/evidence/2026-12-04-engine-build.md`. Existing scope linked in owned staging only; corrected actual build bash-3 PASSED exit0 against latest assembly70294ccc:1380modules,1.35s. All normal fingerprint and asset gates remained intact. Only existing PlayCanvas worker_threads/chunk-size warnings remain. No browser/device/five-event pass yet.
+
+Genuine304ea Hard was fully converted with unchanged original audio and2750events across its four profiles. Full Flow1107 plus normal Boxing475 has no1000ms safe gap; even hypothetical late0 gives at most1500ms, below a2400ms mode cue. A Boxing-only placement cannot prove actual two-variant Mixed. At13:19 C4 APPROVED choosing a genuinely sparse Easy/Normal real chart from the existing curated BeatSaver catalog, with original audio/natural gaps and no chart rewrite. Worker311 owns this next content step; record the chosen song/map key here. It also owns minimal explicit v3 per-plan timing: mode2400ms, turn600ms, stance1000ms, old v1/v2 unchanged. Do not encode600ms metadata for a2400ms animation or weaken full demand guards.
+
+Next: finish actual normal build; obtain genuine five-event package; exercise normal binary import→persisted library→Start, actual modes/headings/gear/geometry/scoring and lifecycle, capture five-state fidelity on real Aqua, then request C4 Spark window. Publisher6364 adds a clearly labelled private engine link on the existing review page only after QA. Original six requirements remain separate. Live tracker owner/session and all11required keys are unchanged; latest revision244666. V6 public proof and21captures are committed/pushed53ee0e16; parent.9 is closed. No production/root promotion or paid generation.
+
+### Service restart checkpoint —13:41 ET
+
+C4 requested a checkpoint before the13:40–13:55 DSH service restart and no new long jobs until its confirmation. Actual build is complete. Local compiled preview reported127.0.0.1:4187 and was stopped (bash-5 collected, killed); no browser was launched. The temporary normal startup script `.tmp/normal-engine-boot-70294ccc.mjs` passes Node syntax check but has NOT run. Worker311's current turn was interrupted to prevent queued long work during restart; its only remaining tracked edit is its own `.plans/2026-12-04-engine-stance.md`, preserved on disk. Content is clean. Do not stage or discard that worker edit. All completed implementation pins above are already pushed.
+
+Resume only after C4 confirms restart complete: restart owned preview using `../node_modules/.bin/vite preview --host 127.0.0.1 --port4187 --strictPort` from staged assembly; run actual normal startup helper; resume311 with the latest approved sparse-chart/per-type timing instructions, ignoring superseded304ea/180ms questions. Keep this same goal and ownership.
+
+### Earlier checkpoint —12:31 ET (superseded source pins below)
 
 Parent.10 is claimed. Pre-code plan82756b51 is pushed. The isolated normal assembly starts atc060a4a8 (0408 plus this plan). V6 source/public QA is complete:8a155b34,30,764bytes, exact published bytes; all eight public/local world comparisons have0 changed pixels out of1,041,760 each. Parent.9 is complete; source/art history remains unchanged.
 
