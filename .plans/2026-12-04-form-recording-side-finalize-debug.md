@@ -1,6 +1,14 @@
 # Side recording failure: captured upload error, unresolved connection cause
 
-## Current diagnostic checkpoint — Dec4,12:39 ET
+## Current diagnostic checkpoint — Dec4,13:38 ET
+
+The simplified adapter now has one real native partial run, not full acceptance. QA83b3/runner47f221/API82 `local-20261204-180329` reached genuine playing and retained535 Front files/151,842,400 bytes plus536 Side files/151,886,029 bytes. All1071 declared files exist with matching sizes; each camera reached about1116.9 seconds. No player End, camera manifest or saved slot exists. The original socket initiator remains unknown; this run must not be used to claim a TCP fix.
+
+The observed new interruption was loss of the Pico DSH jobs/wrapper across the wait, not a recorded product failure. C4 attributes it to the known DSH host memory problem and plans a fix/restart around13:45. Parent recovered the partial store and took FIRST final UNMODIFIED113-thread/kernel/full-group proof before cleanup. Exact service stop13:32:42/root deletion13:32:52/independent ALLabsence13:33:36 preceded C4's actual13:34:40 release. Private source artifacts, raw media and pre/post profiles remain separate and retained. No native authority survives.
+
+Next: keep the product and approved test assertions unchanged. Run the next Pico Node driver plus final-proof/cleanup wrapper as a standalone user systemd service, using the existing service pattern, so DSH restart cannot kill it. Preserve the same full935-second case and1560-second budget. This is the smallest response to a demonstrated runner-host loss, not another transport investigation or product patch. No new Spark booking before the restart is healthy and C4 releases the hold around14:00; obtain a genuinely new window/claim/assignment afterward. All six acceptance rows remain required/current0/6/installed0. No cloud retry before true deployment-owner grant/readback.
+
+## Previous diagnostic checkpoint — Dec4,12:39 ET
 
 The historical socket initiator remains unknown. Parent fully read the initial176-line diagnosis and all216 updated lines. Initial11-section record was publishedc1; the one completed78-request local replay did not reproduce a reset. The independently simpler test-only local upload/control path was checkpointedbe856 BEFOREcoding, implementedcae0 and fully reviewed/independently tested243/243 by Parent. Beads24/24.2 remain open;24.3 is closed SOURCE ONLY. The failed browser used appa9/runnerb3/API82; the clean new83b3 app build has not run natively. Details1–8 below preserve the actual failed-case facts, not the new path. No new native authority exists.
 
