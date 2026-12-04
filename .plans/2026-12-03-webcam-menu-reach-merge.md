@@ -1,10 +1,10 @@
 # Webcam menu comfort reach and merge confirmation
 
-Status: NOT IMPLEMENTED. Two-hand Option A APPROVED; one-hand gesture/visual PROPOSAL. Next release, NOT 0.1.3.
-Beads: aerobeat-web-assembly-zffk.9 (original); .10 (one-hand follow-up). Owner: Lead4672642e; worker84f6bff9; Coordinator43415.
-Authority: C4 relays Derrick's Dec3 23:52 ET approval: Option A, Merge default, Settings520ms Dwell fallback.
-Decision now: preserve approved two-hand behavior; review the NEW one-handed candidates and single-pointer mock tomorrow.
-Next check: Derrick chooses the one-hand gesture/visual; input owner confirms per-hand calibrated-span handoff.
+Status: APPROVED FOR NEXT RELEASE, NOT IMPLEMENTED. One-hand Option A and its ring/latch visual are now approved. NOT 0.1.3.
+Beads: aerobeat-web-assembly-zffk.9 and .10 (completed proposal deliveries); .11 (approved implementation/comparison, blocked on0.1.3 umbrella.3). Owner: Lead4672642e; worker84f6bff9; Coordinator43415.
+Authority: C4 relayed Derrick's Dec4 07:11 ET decision: approve one-hand Option A—hover, ring fills during a brief hold, button locks, then a small downward wrist flick confirms—with the mocked ring/latch visual. If reliable, this may REPLACE the previously approved two-hand merge as the default. Dwell remains the Settings fallback.
+Decision now: preserve the 0.1.3 cutline. Build and measure the one-hand gesture against the two-hand merge in the NEXT release, using real recordings. The Dec3 two-hand approval remains the comparison baseline, not an unchangeable default.
+Next check after 0.1.3: confirm the producer's per-hand calibrated-span handoff, implement the approved one-hand gesture/visual, and measure reliability and tuning on real recordings before selecting the default.
 Mock: `.plans/mockups/webcam-menu-reach-merge.svg` (diagram, NOT a runtime capture or approved golden).
 Keep this proposal separate from the active 0.1.3 startup replay; no runtime or release work in this proposal.
 
@@ -43,7 +43,7 @@ Keep this proposal separate from the active 0.1.3 startup replay; no runtime or 
 - Dwell: one reliable wrist holds an eligible target using existing520ms hold duration; preserve leave-to-rearm.
 - Loss of the required wrist(s), stale input, disabled target or moving menu cancels the relevant confirmation path.
 
-## NEW one-handed accessibility mode — PROPOSAL for tomorrow's review
+## One-hand Option A — APPROVED Dec4 07:11 for the next release
 - ONE available wrist owns each gesture until completion/cancel. No second-hand gate, ghost wrist or two-wrist merge detector.
 - Retain that hand's own-shoulder FULL-grid box and per-hand R/fallback above. Dwell remains available without a second hand.
 - Public signal check: sibling `aerobeat-web-contracts/src/pose-shapes.js:4–17` exposes x/y/confidence and frame timestamp, NOT size/depth/openness.
