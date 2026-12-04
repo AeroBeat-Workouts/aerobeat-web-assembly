@@ -1,6 +1,20 @@
 # One served35 guest VR runtime check
 
-Status: **approved; preparing locally, no runtime attempt yet.** Owner C19, Bead `aerobeat-web-assembly-f8q9q`, reporting to C4 `session-43415b9f-d800-4133-977e-393b093a76a8` and integration Lead `session-4672642e-3b18-4eaa-b364-1df9269fb221`.
+Status: **14:09:44 ET: attempt ABORTED BEFORE CONTEXT; claim released. Guest case NOT RUN, still pending. No product PASS/FAIL.**
+
+## Current disposition — December4,14:42 ET
+
+The14:06 operational attempt (`bash-8`, collected exit0) failed in preflight because it required a literal package.json file used only as a `createRequire` resolution anchor. No owner/browser/context/driver/WS/root was created. The actual Playwright resolver/API was never tried; do not label the runtime missing. Node and Chrome were present. Independent fresh absence `.tmp/served35-r1/no-start-absence.json`19:08:06.949743Z proves remote unit not-found/inactive/MainPID0/empty cgroup/root absent/no matching processes, plus Pico driver/socket absence. C4 ACTUALLY released claim4cfde3ff6d654b66b5c59cf18ae0e531 at14:09:44; Center was told early done. No off-slot probes or retry.
+
+C4 approved only the operational resolver correction to the proven `createRequire` path and then a NEW booking/claim. However, Derrick's knee review rejection and new concept-first deliverable explicitly take priority. Continue `.plans/2026-12-04-knee-design-first-review.md`/cj4yw.12 FIRST. No guest attempt is currently booked or running.
+
+The R1 orchestrator/owner/absence artifacts are retained unchanged as the failed attempt record. Future correction must resolve/import Playwright and use its actual module location, not assume the virtual anchor file or its parent/node_modules exists. Source runner/helper/fixture and served35 product pins remain unchanged. Later2–3 Boxing follow-ups also wait behind this knee priority.
+
+All preparation/launch paragraphs below are HISTORICAL, not authority to retry the expired14:05–14:20 window.
+
+C4 assigned new native claim `4cfde3ff6d654b66b5c59cf18ae0e531`, created19:05:22Z, ownerpico/C4, projectaerobeat,16GiB/GPUfalse. C19 independently saw it LIVE in the native registry at19:05:51Z, with the exact owner and f8q9q task. At14:06, after the14:05 start, C19 launched the frozen orchestrator ONCE with this claim ID. Its operational output alone may be collected before owner release; product driver/native logs remain unopened. Mandatory cleanup/deadlines remain as below. This is an attempt, not yet proof that the browser admitted or the case passed.
+
+C4 confirmed Pico healthy13:47:55. Parent and worker completed/read all operational helpers: orchestrator28ebe3b1, owner2047b23d, admissionabdc9385, absencea57bbabb. Product runner/helper/neutral remain unchanged. C4 accepted claim-request07b495e6 and will claimC14:04:45, release14:19:40 or early on done. Actual claim ID is not supplied yet. Driver runs in fresh user unit `aerobeat-c19-served35-driver-r1.service`; no long-lived driver depends on DSH's process. All below preparation checkpoints are historical where superseded by this current status. Owner C19, Bead `aerobeat-web-assembly-f8q9q`, reporting to C4 `session-43415b9f-d800-4133-977e-393b093a76a8` and integration Lead `session-4672642e-3b18-4eaa-b364-1df9269fb221`.
 
 ## Scope and next step
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1000" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Beadstream — paired falling light</title>
+  <desc id="desc">Transparent two-dimensional trail concept. Two cyan and mint dotted streams begin at overhead grip anchors (200,0) and (400,0), curve gently inward, and end at strike anchors (250,1000) and (350,1000). Small downward chevrons suggest pull direction. No body, guard plane, timing or scoring is represented.</desc>
+  <defs>
+    <linearGradient id="beadFade" x1="0" y1="0" x2="0" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="#eaffff" stop-opacity=".35"/><stop offset=".35" stop-color="#68eaff" stop-opacity=".85"/><stop offset="1" stop-color="#c2fff0" stop-opacity=".35"/></linearGradient>
+  </defs>
+  <path d="M200 0 C180 280 248 700 250 1000" stroke="#40d6ff" stroke-opacity=".12" stroke-width="22" stroke-linecap="round" stroke-dasharray="1 49"/>
+  <path d="M400 0 C420 280 352 700 350 1000" stroke="#72ffc6" stroke-opacity=".12" stroke-width="22" stroke-linecap="round" stroke-dasharray="1 49"/>
+  <path d="M200 0 C180 280 248 700 250 1000" stroke="#73eaff" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 49"/>
+  <path d="M400 0 C420 280 352 700 350 1000" stroke="#95ffda" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 49"/>
+  <g stroke="url(#beadFade)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m176 190 22 20 22-20 M380 190l22 20 22-20"/>
+    <path d="m193 440 22 20 22-20 M363 440l22 20 22-20"/>
+    <path d="m217 690 22 20 22-20 M339 690l22 20 22-20"/>
+    <path d="m226 900 23 21 23-21 M328 900l23 21 23-21"/>
+  </g>
+</svg>

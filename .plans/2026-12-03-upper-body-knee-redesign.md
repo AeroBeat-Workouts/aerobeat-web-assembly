@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 12:59 ET: private review is live; physical feedback remains open
+## Current checkpoint — Dec4,14:20 ET: human review rejected; concept-first work only
+
+Derrick's actual review was NOT READY: reused guard-style cues moved toward a knee target, no working human-playable gesture for him, and no meaningful real-song integration. The IWER fixture scoring pass below is not a human-ready experience. C19 explained this gap to C4 in51133dbe and corrected the prior-art history in1903185c. The October hover-shell target was approved “for now”; no dedicated overhead-grabber design approval was found. That old target is now reference-only, not the new proposal.
+
+Publisher6364 removed ONLY the Play knee-strike review index anchor; nine other buttons and the entire knee folder/public root remain byte-identical. Actual HTTP200/index SHA5e48ed6c and narrow invalidation are complete; proof4c526f28b45c43be9f5f86514c63a5bc9f4a587c is pushed. No new playable build.
+
+Current task `cj4yw.12` and `.plans/2026-12-04-knee-design-first-review.md`: CONCEPTS for three NEW elements (grabber, target, trail),2–3 options each, composed real-scale VR/webcam framing, indexed review page. Derrick approves concepts BEFORE new 3D models. Then require a turntable SPIN VIDEO and actual real-scale in-scene VR/webcam images for approval BEFORE any playable review. Only after that may a real-song/human-scoring candidate be built. Served35 resolver repair/rebooking and the Boxing follow-ups wait behind this priority.
+
+## Historical checkpoint — Dec4, 12:59 ET: private review was published; not accepted
 
 [Play knee-strike review](https://www.aerobeat-workouts.com/review/knee-strike/) is LIVE. The [review index](https://www.aerobeat-workouts.com/review/) has the exact `Play knee-strike review` button pointing to this folder. Normal theme, genuine Flow selected with Knee strikes enabled, native Boxing choice and calibration/Start/VR Play remain available. This is published static delivery, not physical Quest or new published-gameplay acceptance.
 

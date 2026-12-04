@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+  <title id="title">Webcam composition — mirrored physical-scale concept</title>
+  <desc id="desc">STATIC 2D CONCEPT, not a webcam image, engine screenshot, body, tracking, calibration success, comfort or scoring proof. World metres measured from standing athlete origin: grabber envelope width0.44 height0.24 centered(0,1.85,0.85); new target width0.30 height0.22 centered(0,1.10,0.85); center drop0.75m. Level webcam at y=1.25,z=3.00, facing toward the origin; objects are 0.85m toward the camera from origin, so positive camera depth Z=3.00-0.85=2.15m, not3.85m. Horizontal FOV62deg, viewport1000x650, f=1000/(2tan(31deg))=832.139741px. Mirrored X=-x, Y=y-1.25; u=500+fX/Z,v=325-fY/Z. Project all four physical envelope corners: grabber bbox(414.850817,46.329947)-(585.149183,139.219965); target bbox(441.943739,340.481670)-(558.056261,425.630852). Images stretch concept drawings to these bounding envelopes, not perspective model renders. Trail is illustrative between projected centers(500,92.774956) and(500,383.056261). Optional dashed reference rectangle is an abstract1.10m-wide by1.45m-high frame at the same z=0.85, spanning y0.50 to1.95; it is NOT an athlete or detected landmarks. Independent1m ruler spans y0.50 to1.50 at the same depth. Grid/horizon are illustrative context, not camera pixels.</desc>
+  <defs>
+    <linearGradient id="camSky" x2="0" y2="1"><stop stop-color="#062d43"/><stop offset=".5" stop-color="#1b6777"/><stop offset="1" stop-color="#063746"/></linearGradient>
+    <radialGradient id="camLight"><stop stop-color="#b0fff0" stop-opacity=".18"/><stop offset="1" stop-color="#b0fff0" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1000" height="650" rx="20" fill="url(#camSky)"/>
+  <ellipse cx="500" cy="280" rx="490" ry="280" fill="url(#camLight)"/>
+  <g fill="none" stroke="#a0ece4" stroke-opacity=".12">
+    <path d="M0 325H1000 M0 358H1000 M0 410H1000 M0 490H1000 M0 610H1000"/>
+    <path d="M500 325 0 650 M500 325 200 650 M500 325 400 650 M500 325 600 650 M500 325 800 650 M500 325 1000 650"/>
+  </g>
+  <!-- Optional calibration-reference geometry only; never a tracked silhouette. -->
+  <g data-reference="calibration" fill="none" stroke="#b6fff3" stroke-width="1" stroke-dasharray="6 9" opacity=".23">
+    <rect x="287.127043" y="54.070782" width="425.745914" height="561.210523" rx="3"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#e0fff8">
+    <text x="28" y="34" font-size="17" font-weight="700" letter-spacing="2">CONCEPT / WEBCAM</text>
+    <text x="28" y="58" font-size="13" opacity=".8">Mirrored 2D scale study</text>
+    <text x="28" y="80" font-size="13" opacity=".8">No person or tracking shown</text>
+  </g>
+  <image data-art="trail" href="trail-1.svg" x="414.850817" y="92.774956" width="170.298366" height="290.281305" preserveAspectRatio="none"/>
+  <image data-art="grabber" href="grabber-1.svg" x="414.850817" y="46.329947" width="170.298366" height="92.890018" preserveAspectRatio="none"/>
+  <image data-art="target" href="target-1.svg" x="441.943739" y="340.481670" width="116.112522" height="85.149182" preserveAspectRatio="none"/>
+  <g fill="none" stroke="#dffff6" stroke-width="1.5" opacity=".75">
+    <path d="M349.054 92.775V383.056 M341.054 92.775h16 M341.054 383.056h16"/>
+    <path d="M414.851 152H585.149 M414.851 147v10 M585.149 147v10 M441.944 440H558.056 M441.944 435v10 M558.056 435v10"/>
+    <path d="M780 228.240V615.281 M772 228.240h16 M772 421.761h10 M772 615.281h16"/>
+    <path d="M357 92.775H500 M357 383.056H500" stroke-dasharray="3 7" opacity=".35"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#e0fff6" font-size="13">
+    <text x="315" y="224" text-anchor="end">0.75 m</text><text x="315" y="244" text-anchor="end" opacity=".7">center drop</text>
+    <text x="500" y="173" text-anchor="middle">0.44 × 0.24 m</text>
+    <text x="500" y="463" text-anchor="middle">0.30 × 0.22 m</text>
+    <text x="800" y="415">1 m reference</text><text x="800" y="438" opacity=".7">not tracking</text>
+    <text x="500" y="582" text-anchor="middle" opacity=".6">Dashed rectangle: optional reference only</text>
+    <text x="28" y="607">Camera 1.25 m high · 3 m from athlete origin · 62° horizontal FOV</text>
+    <text x="28" y="632" opacity=".75">Object depth 2.15 m · mirrored x · provisional dimensions, not comfort proof</text>
+  </g>
+</svg>

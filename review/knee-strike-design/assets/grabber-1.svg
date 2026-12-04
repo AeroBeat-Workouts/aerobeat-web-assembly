@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="a1-title a1-desc">
+<title id="a1-title">Halo Grips — grabber concept 1</title>
+<desc id="a1-desc">Unapproved standalone 2D concept, not a 3D model. Two short, thick open-centre grip rings joined by a slim white bridge, shown in three-quarter perspective. White ceramic surfaces, cyan glass inner rims and mint pickup accents. No hands or body.</desc>
+<defs>
+<linearGradient id="a1-white" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#f0fcff"/><stop offset="1" stop-color="#83c8df"/></linearGradient>
+<linearGradient id="a1-edge" x2=".3" y2="1"><stop stop-color="#4b91b9"/><stop offset="1" stop-color="#183c72"/></linearGradient>
+<linearGradient id="a1-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8fff4"/><stop offset=".5" stop-color="#50eadb"/><stop offset="1" stop-color="#2a93cf"/></linearGradient>
+<radialGradient id="a1-light"><stop stop-color="#fff"/><stop offset="1" stop-color="#b8fff1"/></radialGradient>
+</defs>
+<!-- Slim bridge recedes toward the upper right; its blue lower edge shows thickness. -->
+<path d="M207 164 364 143Q382 143 387 156L390 177 223 201Z" fill="url(#a1-edge)" stroke="#285a88" stroke-width="2"/>
+<path d="M205 151 361 130Q376 128 383 143L386 160 219 184Z" fill="url(#a1-white)" stroke="#6eb7d0" stroke-width="2"/>
+<path d="M232 155 351 139" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M251 171 338 159" fill="none" stroke="#63dfd5" stroke-width="4" stroke-linecap="round"/>
+<!-- Rear thickness and fully open holes, not filled disks or shields. -->
+<ellipse cx="192" cy="225" rx="65" ry="82" transform="rotate(-25 192 225)" fill="none" stroke="url(#a1-edge)" stroke-width="28"/>
+<ellipse cx="183" cy="209" rx="65" ry="82" transform="rotate(-25 183 209)" fill="none" stroke="url(#a1-white)" stroke-width="29"/>
+<ellipse cx="183" cy="209" rx="48" ry="64" transform="rotate(-25 183 209)" fill="none" stroke="url(#a1-glass)" stroke-width="7"/>
+<path d="M125 189Q127 142 162 132" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="406" cy="194" rx="65" ry="82" transform="rotate(-25 406 194)" fill="none" stroke="url(#a1-edge)" stroke-width="28"/>
+<ellipse cx="397" cy="178" rx="65" ry="82" transform="rotate(-25 397 178)" fill="none" stroke="url(#a1-white)" stroke-width="29"/>
+<ellipse cx="397" cy="178" rx="48" ry="64" transform="rotate(-25 397 178)" fill="none" stroke="url(#a1-glass)" stroke-width="7"/>
+<path d="M340 158Q341 111 377 100" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<path d="M158 283 181 292M372 252 395 261" stroke="url(#a1-light)" stroke-width="11" stroke-linecap="round"/>
+</svg>

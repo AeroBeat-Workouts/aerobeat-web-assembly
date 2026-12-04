@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="b3-title b3-desc">
+<title id="b3-title">Impact Arch — knee-strike target concept 3</title>
+<desc id="b3-desc">Unapproved 2D concept, not a model or engine screenshot. Two offset, rounded open arches in white and cyan cradle a separate bright lime underside impact face. The three-quarter composition has open air through both arches and a low forward-facing strike surface. No wearable straps, shield, dome, human or leg.</desc>
+<defs>
+<linearGradient id="b3-white" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#e7faff"/><stop offset="1" stop-color="#8fbad6"/></linearGradient>
+<linearGradient id="b3-edge" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#5999c1"/><stop offset="1" stop-color="#1d4175"/></linearGradient>
+<linearGradient id="b3-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d7fff6" stop-opacity=".85"/><stop offset=".6" stop-color="#48dfd3" stop-opacity=".8"/><stop offset="1" stop-color="#258fc9" stop-opacity=".9"/></linearGradient>
+<linearGradient id="b3-lime" x1=".2" y1="0" x2=".5" y2="1"><stop stop-color="#fbffd2"/><stop offset=".52" stop-color="#d4ff4a"/><stop offset="1" stop-color="#74d65d"/></linearGradient>
+</defs>
+<!-- Rear open arch is shifted up and right; negative space is deliberately not filled. -->
+<path d="M259 231 269 162Q277 112 325 106L384 98Q434 92 460 143L493 208" fill="none" stroke="url(#b3-edge)" stroke-width="30" stroke-linecap="round"/>
+<path d="M250 217 260 148Q268 98 316 92L375 84Q425 78 451 129L484 194" fill="none" stroke="#78b4cc" stroke-width="30" stroke-linecap="round"/>
+<path d="M250 217 260 148Q268 98 316 92L375 84Q425 78 451 129L484 194" fill="none" stroke="url(#b3-white)" stroke-width="25" stroke-linecap="round"/>
+<path d="M270 143Q281 105 318 101L375 93" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M454 143 477 186" fill="none" stroke="url(#b3-glass)" stroke-width="7" stroke-linecap="round"/>
+<!-- Front arch has a different lean; both end in blunt rounded feet. -->
+<path d="M133 263 132 190Q134 137 181 125L243 108Q291 96 322 143L370 221" fill="none" stroke="url(#b3-edge)" stroke-width="35" stroke-linecap="round"/>
+<path d="M124 249 123 176Q125 123 172 111L234 94Q282 82 313 129L361 207" fill="none" stroke="#72abc7" stroke-width="35" stroke-linecap="round"/>
+<path d="M124 249 123 176Q125 123 172 111L234 94Q282 82 313 129L361 207" fill="none" stroke="url(#b3-white)" stroke-width="29" stroke-linecap="round"/>
+<path d="M136 158Q145 129 177 121L236 105" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<path d="M137 185 138 226M323 156 347 195" fill="none" stroke="url(#b3-glass)" stroke-width="8" stroke-linecap="round"/>
+<!-- Forward low underside: a luminous flattened impact face, not a closed body shell. -->
+<path d="M163 270 309 233Q322 230 336 235L423 271 420 291 290 337Q277 341 264 335L169 295Z" fill="url(#b3-edge)" stroke="#37658b" stroke-width="2" stroke-linejoin="round"/>
+<path d="M158 254 305 217Q319 214 332 219L418 254Q431 260 418 269L287 316Q275 320 262 314L164 276Q149 269 158 254Z" fill="url(#b3-glass)" stroke="#8de5e4" stroke-width="3"/>
+<path d="M177 264 309 231Q318 228 327 232L397 260 281 302Q274 305 266 302Z" fill="url(#b3-lime)" stroke="#d6fba1" stroke-width="2" stroke-linejoin="round"/>
+<path d="M198 267 312 240 374 262 279 293Z" fill="#efffb9" opacity=".5"/>
+<path d="M190 270 275 303 387 264" fill="none" stroke="#f9ffdc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

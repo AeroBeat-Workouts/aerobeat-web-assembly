@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1000" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Pulse ladder — sparse descending arches</title>
+  <desc id="desc">Transparent two-dimensional trail concept. Sparse soft cross-arches taper from paired upper grip anchors near (200,0) and (400,0) toward lower strike anchors (250,1000) and (350,1000). Four open arches and small down chevrons imply a descending pulse without filling the view or obscuring other objects. No solid guard, timing state, body or scoring claim.</desc>
+  <defs><linearGradient id="archColor"><stop stop-color="#5ddfff"/><stop offset=".5" stop-color="#edffff"/><stop offset="1" stop-color="#8dffd1"/></linearGradient></defs>
+  <g stroke="url(#archColor)" stroke-linecap="round">
+    <g stroke-width="18" opacity=".08"><path d="M201 155 Q300 199 399 155 M211 375 Q300 419 389 375 M228 600 Q300 644 372 600 M244 825 Q300 869 356 825"/></g>
+    <g stroke-width="4" opacity=".65"><path d="M201 155 Q300 199 399 155 M211 375 Q300 419 389 375 M228 600 Q300 644 372 600 M244 825 Q300 869 356 825"/></g>
+    <g stroke-width="4" stroke-linejoin="round" opacity=".8"><path d="m287 195 13 12 13-12 M287 415l13 12 13-12 M289 640l11 11 11-11 M291 865l9 9 9-9"/></g>
+    <g stroke-width="3" opacity=".35"><path d="M200 0v24 M400 0v24 M250 976v24 M350 976v24"/></g>
+  </g>
+</svg>

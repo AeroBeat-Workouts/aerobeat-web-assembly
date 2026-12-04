@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="a3-title a3-desc">
+<title id="a3-title">Split Hooks — grabber concept 3</title>
+<desc id="a3-desc">Unapproved 2D pseudo-three-dimensional concept, not a model. Two separated upright grip loops curl inward at their lower ends, with generous open entries and soft capsule tips, never sharp hooks. An airy cyan linking rail and white caps unify the pair without a shield or body depiction.</desc>
+<defs>
+<linearGradient id="a3-shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#edfaff"/><stop offset="1" stop-color="#8eb9d9"/></linearGradient>
+<linearGradient id="a3-side" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#4d99c5"/><stop offset="1" stop-color="#254475"/></linearGradient>
+<linearGradient id="a3-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dcfff7" stop-opacity=".85"/><stop offset=".5" stop-color="#48e5d2" stop-opacity=".75"/><stop offset="1" stop-color="#2b9ed9" stop-opacity=".8"/></linearGradient>
+</defs>
+<path d="M205 109 367 87 397 105 234 129Z" fill="url(#a3-glass)" stroke="#6bc6d7" stroke-width="2"/>
+<path d="M217 108 363 90" stroke="#efffff" stroke-width="4" stroke-linecap="round"/>
+<!-- Separated upright hooks with an unmistakable open entry above each rounded tip. -->
+<path d="M230 172C256 118 191 85 151 126C122 154 124 218 138 261C151 306 214 319 238 277L246 259" fill="none" stroke="url(#a3-side)" stroke-width="37" stroke-linecap="round"/>
+<path d="M220 158C246 104 181 71 141 112C112 140 114 204 128 247C141 292 204 305 228 263L236 245" fill="none" stroke="#629bbc" stroke-width="37" stroke-linecap="round"/>
+<path d="M220 158C246 104 181 71 141 112C112 140 114 204 128 247C141 292 204 305 228 263L236 245" fill="none" stroke="url(#a3-shell)" stroke-width="32" stroke-linecap="round"/>
+<path d="M140 161Q130 202 144 245Q156 280 192 277" fill="none" stroke="url(#a3-glass)" stroke-width="8" stroke-linecap="round"/>
+<path d="M142 117Q161 97 187 103" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M432 145C458 91 393 58 353 99C324 127 326 191 340 234C353 279 416 292 440 250L448 232" fill="none" stroke="url(#a3-side)" stroke-width="37" stroke-linecap="round"/>
+<path d="M422 131C448 77 383 44 343 85C314 113 316 177 330 220C343 265 406 278 430 236L438 218" fill="none" stroke="#629bbc" stroke-width="37" stroke-linecap="round"/>
+<path d="M422 131C448 77 383 44 343 85C314 113 316 177 330 220C343 265 406 278 430 236L438 218" fill="none" stroke="url(#a3-shell)" stroke-width="32" stroke-linecap="round"/>
+<path d="M342 134Q332 175 346 218Q358 253 394 250" fill="none" stroke="url(#a3-glass)" stroke-width="8" stroke-linecap="round"/>
+<path d="M344 90Q363 70 389 76" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="235" cy="245" rx="10" ry="13" transform="rotate(23 235 245)" fill="#bbffe6" stroke="#57cdbb" stroke-width="2"/>
+<ellipse cx="437" cy="218" rx="10" ry="13" transform="rotate(23 437 218)" fill="#bbffe6" stroke="#57cdbb" stroke-width="2"/>
+</svg>

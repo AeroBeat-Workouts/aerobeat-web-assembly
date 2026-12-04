@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+  <title id="title">VR composition — declared physical-scale concept</title>
+  <desc id="desc">STATIC 2D CONCEPT, not an engine screenshot or human comfort, tracking or scoring proof. World metres: standing camera eye y=1.65, objects at z=0.85 forward, x=0; grabber envelope width0.44 height0.24 centered y=1.85; new target width0.30 height0.22 centered y=1.10. Center drop0.75m. Pinhole horizontal FOV100deg, viewport1000x650, principal point(500,325), downward pitch10deg, f=1000/(2tan(50deg))=419.549816px. Camera transform X=x, Y=(y-1.65)cos(10deg)+z sin(10deg), Z=z cos(10deg)-(y-1.65)sin(10deg); u=500+fX/Z,v=325-fY/Z. All four envelope corners are projected and enclosed by each image rectangle, every depth positive. Grabber bbox(381.895464,76.583518)-(618.104536,209.620223); target bbox(431.107785,456.223346)-(568.892215,546.468312). Images stretch concept drawings into their declared envelope; this is a bounding-envelope study, not a perspective model render. Trail is a planar illustrative connection between projected centers(500,144.829400) and(500,502.270024), not a volumetric projection. Ground grid and horizon provide illustrative spatial context only.</desc>
+  <defs>
+    <linearGradient id="vrSky" x2="0" y2="1"><stop stop-color="#052639"/><stop offset=".52" stop-color="#0e5065"/><stop offset="1" stop-color="#073144"/></linearGradient>
+    <radialGradient id="vrAtmosphere"><stop stop-color="#9affec" stop-opacity=".21"/><stop offset="1" stop-color="#9affec" stop-opacity="0"/></radialGradient>
+    <linearGradient id="vrFloor" x2="0" y2="1"><stop stop-color="#247f8b" stop-opacity=".12"/><stop offset="1" stop-color="#002d3b" stop-opacity=".85"/></linearGradient>
+  </defs>
+  <rect width="1000" height="650" rx="20" fill="url(#vrSky)"/>
+  <ellipse cx="500" cy="250" rx="490" ry="235" fill="url(#vrAtmosphere)"/>
+  <path d="M0 251.02H1000V650H0Z" fill="url(#vrFloor)"/>
+  <g fill="none" stroke="#8be7df" stroke-opacity=".13" stroke-width="1">
+    <path d="M0 251.02H1000 M0 285H1000 M0 332H1000 M0 405H1000 M0 515H1000 M0 645H1000"/>
+    <path d="M500 251.02 0 650 M500 251.02 180 650 M500 251.02 340 650 M500 251.02 500 650 M500 251.02 660 650 M500 251.02 820 650 M500 251.02 1000 650"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#d9fff8">
+    <text x="32" y="38" font-size="17" font-weight="700" letter-spacing="2">CONCEPT / VR</text>
+    <text x="32" y="63" font-size="13" opacity=".8">2D scale study · not an engine screenshot</text>
+  </g>
+  <!-- Trail first: components remain unobscured in front. -->
+  <image data-art="trail" href="trail-1.svg" x="381.895464" y="144.829400" width="236.209072" height="357.440624" preserveAspectRatio="none"/>
+  <image data-art="grabber" href="grabber-1.svg" x="381.895464" y="76.583518" width="236.209072" height="133.036705" preserveAspectRatio="none"/>
+  <image data-art="target" href="target-1.svg" x="431.107785" y="456.223346" width="137.784430" height="90.244966" preserveAspectRatio="none"/>
+  <g fill="none" stroke="#e0fff6" stroke-width="1.5" opacity=".75">
+    <path d="M703.930 144.829 675.451 502.270 M695.930 144.829h16 M667.451 502.270h16"/>
+    <path d="M381.895 221.620H618.105 M381.895 216.620v10 M618.105 216.620v10 M431.108 560.468H568.892 M431.108 555.468v10 M568.892 555.468v10"/>
+    <path d="M500 144.829H695 M500 502.270H667" stroke-dasharray="3 7" opacity=".35"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#e0fff6" font-size="13">
+    <text x="726" y="308">0.75 m</text><text x="726" y="330" opacity=".7">center drop</text>
+    <text x="500" y="242" text-anchor="middle">0.44 m wide × 0.24 m high</text>
+    <text x="500" y="583" text-anchor="middle">0.30 m wide × 0.22 m high</text>
+    <text x="32" y="605">Eye 1.65 m · forward distance 0.85 m</text>
+    <text x="32" y="628" opacity=".75">100° horizontal FOV · gaze pitched down 10° · all sizes provisional</text>
+  </g>
+</svg>

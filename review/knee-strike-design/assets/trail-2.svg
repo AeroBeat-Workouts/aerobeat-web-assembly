@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1000" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Glass ribbon — two open air channels</title>
+  <desc id="desc">Transparent two-dimensional trail concept. Separate translucent narrow glass ribbons run from grip anchors (200,0) and (400,0) toward (250,1000) and (350,1000). Cross-ribbon gradients fade the edges; the broad center between ribbons remains completely open. This is a directional connection, not a guard plane, solid barrier or scoring volume.</desc>
+  <defs>
+    <linearGradient id="cyanGlass"><stop stop-color="#53d8ff" stop-opacity="0"/><stop offset=".3" stop-color="#53d8ff" stop-opacity=".12"/><stop offset=".52" stop-color="#d4fcff" stop-opacity=".42"/><stop offset=".7" stop-color="#77e8ff" stop-opacity=".13"/><stop offset="1" stop-color="#53d8ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="mintGlass"><stop stop-color="#7dffcd" stop-opacity="0"/><stop offset=".3" stop-color="#7dffcd" stop-opacity=".12"/><stop offset=".52" stop-color="#e1fff3" stop-opacity=".42"/><stop offset=".7" stop-color="#9dffdb" stop-opacity=".13"/><stop offset="1" stop-color="#7dffcd" stop-opacity="0"/></linearGradient>
+    <linearGradient id="edgeFade" x1="0" y1="0" x2="0" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="white" stop-opacity=".12"/><stop offset=".5" stop-color="white" stop-opacity=".7"/><stop offset="1" stop-color="white" stop-opacity=".08"/></linearGradient>
+  </defs>
+  <path d="M177 0 C157 300 222 720 227 1000 L273 1000 C268 720 203 300 223 0Z" fill="url(#cyanGlass)"/>
+  <path d="M377 0 C397 300 332 720 327 1000 L373 1000 C378 720 443 300 423 0Z" fill="url(#mintGlass)"/>
+  <g stroke="url(#edgeFade)" stroke-width="2">
+    <path d="M190 0 C170 300 235 720 240 1000 M210 0 C190 300 255 720 260 1000"/>
+    <path d="M390 0 C410 300 345 720 340 1000 M410 0 C430 300 365 720 360 1000"/>
+  </g>
+  <g stroke-linecap="round" stroke-width="4" opacity=".65"><path d="m197 372 14 14 14-14 M231 768l14 14 14-14" stroke="#b0f5ff"/><path d="m375 372 14 14 14-14 M341 768l14 14 14-14" stroke="#baffdf"/></g>
+</svg>

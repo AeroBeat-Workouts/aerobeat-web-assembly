@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="b1-title b1-desc">
+<title id="b1-title">Strike Cradle — knee-strike target concept 1</title>
+<desc id="b1-desc">Unapproved 2D design study, not a 3D asset. A floating, open white V-shaped cradle has separated swept arms, blue bevels, cyan glass edges and a bright lime concave underside strike face. The centre is open to the background. Not a dome, wearable pad, shield or anatomical knee.</desc>
+<defs>
+<linearGradient id="b1-white" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#ecfcff"/><stop offset="1" stop-color="#91bed5"/></linearGradient>
+<linearGradient id="b1-blue" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#5aa7ca"/><stop offset="1" stop-color="#20447e"/></linearGradient>
+<linearGradient id="b1-lime" x1=".2" y1="0" x2=".5" y2="1"><stop stop-color="#f7ffc0"/><stop offset=".48" stop-color="#d2ff56"/><stop offset="1" stop-color="#65d65f"/></linearGradient>
+<linearGradient id="b1-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e2fff7" stop-opacity=".9"/><stop offset=".6" stop-color="#41e3d2" stop-opacity=".8"/><stop offset="1" stop-color="#138bc8" stop-opacity=".9"/></linearGradient>
+</defs>
+<!-- Offset lower bevels give the two swept, separate arms visible thickness. -->
+<path d="M103 159 134 148 299 234 318 264 291 286 114 192Q98 181 103 159Z" fill="url(#b1-blue)" stroke="#31648b" stroke-width="2"/>
+<path d="M294 239 449 113 479 119 485 147 318 283 291 286Z" fill="url(#b1-blue)" stroke="#31648b" stroke-width="2"/>
+<path d="M99 141Q101 125 120 131L289 211 314 242 288 262 111 172Q96 165 99 141Z" fill="url(#b1-white)" stroke="#83b6cb" stroke-width="2"/>
+<path d="M285 214 440 91Q450 82 464 90L479 118 310 257 288 262 309 239Z" fill="url(#b1-white)" stroke="#83b6cb" stroke-width="2"/>
+<path d="M120 140 276 214M321 222 450 113" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<!-- Concave underside receives the final pull; it is a cradle surface, not a closed shell. -->
+<path d="M132 189Q229 265 294 258Q354 248 451 145L443 183Q355 292 294 302Q223 311 136 229Z" fill="url(#b1-glass)" stroke="#61cbd4" stroke-width="2"/>
+<path d="M150 206Q230 272 295 275Q354 263 430 177L424 195Q349 282 295 291Q225 295 151 224Z" fill="url(#b1-lime)" stroke="#b4ed6c" stroke-width="2"/>
+<path d="M164 217Q238 276 294 281Q349 268 417 193" fill="none" stroke="#f4ffc9" stroke-width="4" stroke-linecap="round"/>
+<path d="M113 153 142 166M445 111 459 99" stroke="#a5fff0" stroke-width="6" stroke-linecap="round"/>
+<path d="M280 306 301 312 320 301" fill="none" stroke="#b2ffe1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

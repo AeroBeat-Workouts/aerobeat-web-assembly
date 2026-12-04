@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="b2-title b2-desc">
+<title id="b2-title">Prism Bloom — knee-strike target concept 2</title>
+<desc id="b2-desc">Unapproved standalone 2D concept illustration, not a 3D render or model. Three short, separated white prism petals frame a luminous lime underside impact core. Cyan glass seams and blue bevels give the floating three-quarter form depth. Not a wearable, guard shield or recycled hover dome.</desc>
+<defs>
+<linearGradient id="b2-white" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#edfaff"/><stop offset="1" stop-color="#92bed7"/></linearGradient>
+<linearGradient id="b2-side" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#579fca"/><stop offset="1" stop-color="#223e70"/></linearGradient>
+<linearGradient id="b2-lime" x1=".2" y1="0" x2=".6" y2="1"><stop stop-color="#fbffd1"/><stop offset=".5" stop-color="#d8ff52"/><stop offset="1" stop-color="#86e855"/></linearGradient>
+<linearGradient id="b2-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b6fff0" stop-opacity=".85"/><stop offset="1" stop-color="#31b5d6" stop-opacity=".85"/></linearGradient>
+</defs>
+<!-- Rear petal, then the two lateral petals: spaces between them remain transparent. -->
+<path d="M269 113 311 91 348 121 345 183 299 209 275 184Z" fill="url(#b2-side)" stroke="#39658c" stroke-width="2"/>
+<path d="M263 97Q263 89 272 85L305 68Q312 65 319 71L344 94Q350 99 347 108L334 163 291 187 268 161Z" fill="url(#b2-white)" stroke="#89bbd0" stroke-width="2"/>
+<path d="M279 96 309 80 333 101" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M280 133 306 118 322 132 313 160 294 172Z" fill="url(#b2-glass)" stroke="#77d5d9" stroke-width="2"/>
+<path d="M110 188 150 167 242 188 261 220 215 248 119 225Z" fill="url(#b2-side)" stroke="#39658c" stroke-width="2"/>
+<path d="M104 170Q102 163 111 159L141 144Q147 141 155 143L229 163Q239 166 245 175L254 194 208 222 117 201Q106 198 104 189Z" fill="url(#b2-white)" stroke="#89bbd0" stroke-width="2"/>
+<path d="M120 169 147 155 218 174" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M146 185 179 177 222 190 206 206 157 196Z" fill="url(#b2-glass)" stroke="#77d5d9" stroke-width="2"/>
+<path d="M380 186 462 143 495 173 476 223 396 250 369 223Z" fill="url(#b2-side)" stroke="#39658c" stroke-width="2"/>
+<path d="M375 169 454 128Q463 122 470 128L489 145Q497 151 492 162L469 197 391 225 365 202Z" fill="url(#b2-white)" stroke="#89bbd0" stroke-width="2"/>
+<path d="M391 173 458 139 478 152" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M402 184 451 161 467 167 451 185 404 205 390 197Z" fill="url(#b2-glass)" stroke="#77d5d9" stroke-width="2"/>
+<!-- A separate luminous underside core, visibly lower than the three white facets. -->
+<path d="M236 220 309 187 376 223 367 253 298 293 237 256Z" fill="url(#b2-side)" stroke="#375d86" stroke-width="2"/>
+<path d="M229 210 306 176 380 212 301 258Z" fill="url(#b2-glass)" stroke="#89eee3" stroke-width="3" stroke-linejoin="round"/>
+<path d="M245 224 307 197 362 225 300 270 246 245Z" fill="url(#b2-lime)" stroke="#c7ef7f" stroke-width="2" stroke-linejoin="round"/>
+<path d="M260 228 307 207 346 226 300 257Z" fill="#edffad" opacity=".6"/>
+<path d="M254 231 299 259 352 229" fill="none" stroke="#f9ffd4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
