@@ -26,6 +26,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createProfileBrowserNoiseCollector } from './profile-browser-noise-policy.mjs';
+import { isExpectedReadPixelsWarning } from './readpixels-console-policy.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
@@ -466,7 +468,14 @@ async function runCase(input, mode, hand, iwer) {
   page.setDefaultTimeout(30000);
   const shot = async label => { const file = path.join(out, `${row.id}-${label}.png`); await page.screenshot({ path: file }); row.screenshots.push(file); };
   page.on('pageerror', error => row.errors.push(error.stack ?? error.message));
-  page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
+  const consoleNoise = createProfileBrowserNoiseCollector({ allowUnknownReadPixels: false });
+  page.on('console', message => {
+    const type = message.type(), text = message.text(), location = message.location();
+    if (isExpectedReadPixelsWarning(type, text, location.url, location.lineNumber, location.columnNumber, url)) return;
+    const before = consoleNoise.snapshot().length;
+    consoleNoise.observeConsole(type, text, location.url ? new URL(location.url).pathname : 'unknown');
+    row.errors.push(...consoleNoise.snapshot().slice(before));
+  });
   try {
     // Pure observation: preserve native receiver, arguments and exact result.
     // No BufferSource fallback can satisfy the pitch-preserving music checks.
@@ -552,14 +561,32 @@ async function runCase(input, mode, hand, iwer) {
     }, hand);
     check(row, 'mirror plus one-hand is rejected without partial modifier/content/rate mutation', conflict.error?.name === 'TypeError' && JSON.stringify(conflict.before) === JSON.stringify(conflict.after), conflict);
     const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: false };
+    row.kneeBeforeSeated = await game.evaluate(g => g.desiredGameSetup.kneeStrikesEnabled);
     const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
     check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
     row.seatedKnee = await game.evaluate(g => {
       const control = g.shadowRoot?.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
       return { enabled: g.desiredGameSetup?.kneeStrikesEnabled, control: control ? { disabled: control.disabled, checked: control.checked, title: control.title, label: control.closest('label')?.textContent ?? null } : null };
     });
-    check(row, 'Seated turns off real knee setting', row.seatedKnee.enabled === false, row.seatedKnee);
-    if (row.seatedKnee.control) check(row, 'existing Seated knee control is disabled with explanation', row.seatedKnee.control.disabled && !row.seatedKnee.control.checked && /seated/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`) && /unavailable|disabled/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`), row.seatedKnee.control);
+    check(row, 'Seated preserves the independent knee choice', typeof row.kneeBeforeSeated === 'boolean' && row.seatedKnee.enabled === row.kneeBeforeSeated, row.seatedKnee);
+    if (row.seatedKnee.control) check(row, 'Seated does not disable the existing knee control or add an unavailable reason', !row.seatedKnee.control.disabled && row.seatedKnee.control.checked === row.kneeBeforeSeated && !/unavailable|disabled/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`), row.seatedKnee.control);
+    if (mode === 'boxing') {
+      row.kneeChoiceChanges = await game.evaluate(async (g, value) => {
+        const control = g.shadowRoot.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
+        if (!control) return { unavailable: 'existing knee control missing' };
+        const before = g.desiredGameSetup.kneeStrikesEnabled;
+        control.click();
+        const changedWhileSeated = g.desiredGameSetup.kneeStrikesEnabled;
+        await g.setWorkoutModifiers({ ...value, seated: false });
+        const standing = g.desiredGameSetup.kneeStrikesEnabled;
+        await g.setWorkoutModifiers(value);
+        const seatedAgain = g.desiredGameSetup.kneeStrikesEnabled;
+        control.click();
+        return { before, changedWhileSeated, standing, seatedAgain, restored: g.desiredGameSetup.kneeStrikesEnabled };
+      }, settings);
+      const choice = row.kneeChoiceChanges;
+      check(row, 'native knee checkbox can change while Seated and its choice survives standing/seated transitions', !choice.unavailable && choice.changedWhileSeated === !choice.before && choice.standing === choice.changedWhileSeated && choice.seatedAgain === choice.changedWhileSeated && choice.restored === choice.before, choice);
+    }
     chartChecks(row, await snapshot(game), base, settings);
     const controlled = input === 'vr' || poseMode === 'landmarks';
     const inactive = hand === 'left' ? 'right' : 'left';
