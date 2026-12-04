@@ -239,7 +239,7 @@ async function actualWorkoutBackend() {
             scheduledStartMs: type === 'start' ? result.body?.startAtMs : undefined,
             playlistId: type === 'start' ? data?.playlistId : undefined, queue: type === 'start' ? data?.queue : undefined,
             fullPlaylist: type === 'start' ? data?.fullPlaylist : undefined,
-            ending: type === 'end' ? { partial: data?.partial, reason: data?.reason } : undefined,
+            ending: type === 'end' ? { reason: data?.reason } : undefined,
             manifest: type === 'finalize' ? data : undefined }) });
       if (url.pathname.endsWith('/sessions') && result.status === 200) backend.sessionId = result.body.sessionId;
       res.writeHead(result.status, result.headers ?? {});
@@ -2505,8 +2505,8 @@ async function pairedWorkoutRecording(J) {
       && events.filter((event) => event.type === 'put').every((event) => event.status === 204 && event.bytes > 0 && event.noAuthorization && event.noCookie));
     if (workoutNatural) {
       const ending = events.filter((event) => event.type === 'end' && event.status === 200);
-      must(`${J.j} actual backend accepted exactly one natural complete non-partial end`, ending.length === 1
-        && ending[0].ending?.partial === false && ending[0].ending?.reason === 'complete');
+      must(`${J.j} actual backend accepted exactly one natural complete End with the approved DTO`, ending.length === 1
+        && ending[0].ending?.reason === 'complete');
       const observed = J.naturalObservation, lastSong = observed.songEnds.at(-1);
       must(`${J.j} both native encoders remained continuous across all songs until natural completion`, cameras.every((camera) => {
         const records = camera.recordingMedia, media = records?.[0];
