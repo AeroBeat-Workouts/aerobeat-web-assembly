@@ -1,0 +1,45 @@
+{
+  "case": "between-vr",
+  "referenceId": "16-between-stats-a",
+  "tier": "structural",
+  "pairing": "VALID",
+  "verdict": "GO WITH FOLLOW-UPS — scoped observable structure under approved deltas; not full fidelity PASS",
+  "referenceStatus": "Original rev1 retained with previously approved native-countdown delta",
+  "basis": "Shared panel/Resume/Exit geometry/fonts/paint match; real3-count/hiddenStartNow/unknownstats deltas retained. Foreground blades/footer and unmeasured projection/materials not masked or silently passed.",
+  "actualPartCount": 3,
+  "propertyRowsNotAcceptanceCounts": 218,
+  "propertyStatusesNotAcceptanceCounts": {
+    "APPROVED-DELTA": 19,
+    "N/A": 13,
+    "OBSERVED": 3,
+    "PASS": 161,
+    "RESIDUAL": 5,
+    "UNKNOWN": 17
+  },
+  "rawPixels": 1021578,
+  "rawPercent": 99.7634765625,
+  "threshold40Pixels": 371502,
+  "threshold40Percent": 36.2794921875,
+  "regions": 1302,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 967,
+    "pixels": 1369,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "action-bindings.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}

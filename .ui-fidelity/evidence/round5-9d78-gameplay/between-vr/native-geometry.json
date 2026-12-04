@@ -1,0 +1,169 @@
+[
+  {
+    "part": "between-panel",
+    "actualPart": "between-panel",
+    "referenceIndex": 0,
+    "actualIndex": 0,
+    "reference": {
+      "x": 800,
+      "y": 430,
+      "w": 720,
+      "h": 460,
+      "depth": 1.6,
+      "canvasSize": [
+        720,
+        460
+      ],
+      "plateSize": [
+        720,
+        460
+      ]
+    },
+    "actual": {
+      "x": 800,
+      "y": 430,
+      "w": 720,
+      "h": 460,
+      "depth": 1.6,
+      "canvasSize": [
+        720,
+        460
+      ],
+      "plateSize": [
+        720,
+        460
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0"
+  },
+  {
+    "part": "between-pause",
+    "actualPart": "between-pause",
+    "referenceIndex": 1,
+    "actualIndex": 1,
+    "reference": {
+      "x": 550,
+      "y": 720,
+      "w": 220,
+      "h": 70,
+      "depth": 1.75,
+      "canvasSize": [
+        220,
+        70
+      ],
+      "plateSize": [
+        220,
+        70
+      ]
+    },
+    "actual": {
+      "x": 550,
+      "y": 720,
+      "w": 220,
+      "h": 70,
+      "depth": null,
+      "canvasSize": [
+        220,
+        70
+      ],
+      "plateSize": [
+        220,
+        70
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1"
+  },
+  {
+    "part": "between-next",
+    "actualPart": "between-next",
+    "referenceIndex": 2,
+    "actualIndex": null,
+    "reference": {
+      "x": 800,
+      "y": 720,
+      "w": 240,
+      "h": 70,
+      "depth": 1.75,
+      "canvasSize": [
+        240,
+        70
+      ],
+      "plateSize": [
+        240,
+        70
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts"
+  },
+  {
+    "part": "between-exit",
+    "actualPart": "between-exit",
+    "referenceIndex": 3,
+    "actualIndex": 2,
+    "reference": {
+      "x": 1060,
+      "y": 720,
+      "w": 240,
+      "h": 70,
+      "depth": 1.75,
+      "canvasSize": [
+        240,
+        70
+      ],
+      "plateSize": [
+        240,
+        70
+      ]
+    },
+    "actual": {
+      "x": 1060,
+      "y": 720,
+      "w": 240,
+      "h": 70,
+      "depth": null,
+      "canvasSize": [
+        240,
+        70
+      ],
+      "plateSize": [
+        240,
+        70
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/2"
+  },
+  {
+    "part": "mock-stats-option",
+    "actualPart": "mock-stats-option",
+    "referenceIndex": 4,
+    "actualIndex": null,
+    "reference": {
+      "x": 1400,
+      "y": 960,
+      "w": 300,
+      "h": 44,
+      "depth": 1.9,
+      "canvasSize": [
+        300,
+        44
+      ],
+      "plateSize": [
+        300,
+        44
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts"
+  }
+]

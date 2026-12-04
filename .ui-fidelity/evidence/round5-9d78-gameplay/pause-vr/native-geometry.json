@@ -1,0 +1,765 @@
+[
+  {
+    "part": "pause-panel",
+    "actualPart": "pause-panel",
+    "referenceIndex": 0,
+    "actualIndex": 0,
+    "reference": {
+      "x": 560,
+      "y": 470,
+      "w": 720,
+      "h": 620,
+      "depth": 1.6,
+      "canvasSize": [
+        720,
+        620
+      ],
+      "plateSize": [
+        720,
+        620
+      ]
+    },
+    "actual": {
+      "x": 560,
+      "y": 470,
+      "w": 720,
+      "h": 620,
+      "depth": 1.6,
+      "canvasSize": [
+        720,
+        620
+      ],
+      "plateSize": [
+        720,
+        620
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0"
+  },
+  {
+    "part": "rewind",
+    "actualPart": "rewind",
+    "referenceIndex": 1,
+    "actualIndex": 1,
+    "reference": {
+      "x": 310,
+      "y": 362,
+      "w": 140,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        140,
+        50
+      ],
+      "plateSize": [
+        140,
+        50
+      ]
+    },
+    "actual": {
+      "x": 310,
+      "y": 362,
+      "w": 140,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        140,
+        50
+      ],
+      "plateSize": [
+        140,
+        50
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1"
+  },
+  {
+    "part": "seek-25",
+    "actualPart": "seek-25",
+    "referenceIndex": 2,
+    "actualIndex": 2,
+    "reference": {
+      "x": 485,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "actual": {
+      "x": 485,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts/2"
+  },
+  {
+    "part": "seek-50",
+    "actualPart": "seek-50",
+    "referenceIndex": 3,
+    "actualIndex": 3,
+    "reference": {
+      "x": 611,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "actual": {
+      "x": 611,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/3"
+  },
+  {
+    "part": "seek-75",
+    "actualPart": "seek-75",
+    "referenceIndex": 4,
+    "actualIndex": 4,
+    "reference": {
+      "x": 737,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "actual": {
+      "x": 737,
+      "y": 362,
+      "w": 110,
+      "h": 50,
+      "depth": 1.56,
+      "canvasSize": [
+        110,
+        50
+      ],
+      "plateSize": [
+        110,
+        50
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/4"
+  },
+  {
+    "part": "jump-0",
+    "actualPart": "pause-song-0",
+    "referenceIndex": 5,
+    "actualIndex": 5,
+    "reference": {
+      "x": 512,
+      "y": 451,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "actual": {
+      "x": 512,
+      "y": 451,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/5",
+    "actualSource": "actual-observation.json#/before/parts/5"
+  },
+  {
+    "part": "jump-1",
+    "actualPart": "pause-song-1",
+    "referenceIndex": 6,
+    "actualIndex": 6,
+    "reference": {
+      "x": 512,
+      "y": 517,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "actual": {
+      "x": 512,
+      "y": 517,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/6",
+    "actualSource": "actual-observation.json#/before/parts/6"
+  },
+  {
+    "part": "jump-2",
+    "actualPart": "pause-song-2",
+    "referenceIndex": 7,
+    "actualIndex": 7,
+    "reference": {
+      "x": 512,
+      "y": 583,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "actual": {
+      "x": 512,
+      "y": 583,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/7",
+    "actualSource": "actual-observation.json#/before/parts/7"
+  },
+  {
+    "part": "jump-3",
+    "actualPart": "pause-song-3",
+    "referenceIndex": 8,
+    "actualIndex": 8,
+    "reference": {
+      "x": 512,
+      "y": 649,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "actual": {
+      "x": 512,
+      "y": 649,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/8",
+    "actualSource": "actual-observation.json#/before/parts/8"
+  },
+  {
+    "part": "jump-4",
+    "actualPart": "pause-song-4",
+    "referenceIndex": 9,
+    "actualIndex": null,
+    "reference": {
+      "x": 512,
+      "y": 715,
+      "w": 580,
+      "h": 58,
+      "depth": 1.56,
+      "canvasSize": [
+        580,
+        58
+      ],
+      "plateSize": [
+        580,
+        58
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/9",
+    "actualSource": "actual-observation.json#/before/parts"
+  },
+  {
+    "part": "pause-up",
+    "actualPart": "pause-up",
+    "referenceIndex": 10,
+    "actualIndex": null,
+    "reference": {
+      "x": 858,
+      "y": 466,
+      "w": 76,
+      "h": 84,
+      "depth": 1.56,
+      "canvasSize": [
+        76,
+        84
+      ],
+      "plateSize": [
+        76,
+        84
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/10",
+    "actualSource": "actual-observation.json#/before/parts"
+  },
+  {
+    "part": "pause-down",
+    "actualPart": "pause-down",
+    "referenceIndex": 11,
+    "actualIndex": null,
+    "reference": {
+      "x": 858,
+      "y": 700,
+      "w": 76,
+      "h": 84,
+      "depth": 1.56,
+      "canvasSize": [
+        76,
+        84
+      ],
+      "plateSize": [
+        76,
+        84
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/11",
+    "actualSource": "actual-observation.json#/before/parts"
+  },
+  {
+    "part": "unkeyed-range@12",
+    "actualPart": "pause-range",
+    "referenceIndex": 12,
+    "actualIndex": null,
+    "reference": {
+      "x": 858,
+      "y": 583,
+      "w": 76,
+      "h": 40,
+      "depth": 1.58,
+      "canvasSize": [
+        76,
+        40
+      ],
+      "plateSize": [
+        76,
+        40
+      ]
+    },
+    "actual": "ABSENT content-conditional or approved prototype part",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/12",
+    "actualSource": "actual-observation.json#/before/parts"
+  },
+  {
+    "part": "pause-resume",
+    "actualPart": "pause-resume",
+    "referenceIndex": 13,
+    "actualIndex": 9,
+    "reference": {
+      "x": 1150,
+      "y": 200,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 200,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/13",
+    "actualSource": "actual-observation.json#/before/parts/9"
+  },
+  {
+    "part": "pause-restart",
+    "actualPart": "pause-restart",
+    "referenceIndex": 14,
+    "actualIndex": 10,
+    "reference": {
+      "x": 1150,
+      "y": 284,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 284,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/14",
+    "actualSource": "actual-observation.json#/before/parts/10"
+  },
+  {
+    "part": "pause-calibrate",
+    "actualPart": "pause-calibrate",
+    "referenceIndex": 15,
+    "actualIndex": 11,
+    "reference": {
+      "x": 1150,
+      "y": 368,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 368,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/15",
+    "actualSource": "actual-observation.json#/before/parts/11"
+  },
+  {
+    "part": "pause-recenter",
+    "actualPart": "pause-recenter",
+    "referenceIndex": 16,
+    "actualIndex": 12,
+    "reference": {
+      "x": 1150,
+      "y": 452,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 452,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/16",
+    "actualSource": "actual-observation.json#/before/parts/12"
+  },
+  {
+    "part": "pause-exitvr",
+    "actualPart": "pause-exitvr",
+    "referenceIndex": 17,
+    "actualIndex": 13,
+    "reference": {
+      "x": 1150,
+      "y": 536,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 536,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/17",
+    "actualSource": "actual-observation.json#/before/parts/13"
+  },
+  {
+    "part": "pause-quit",
+    "actualPart": "pause-quit",
+    "referenceIndex": 18,
+    "actualIndex": 14,
+    "reference": {
+      "x": 1150,
+      "y": 620,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 620,
+      "w": 300,
+      "h": 64,
+      "depth": null,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/18",
+    "actualSource": "actual-observation.json#/before/parts/14"
+  },
+  {
+    "part": "vol-music",
+    "actualPart": "vol-music",
+    "referenceIndex": 19,
+    "actualIndex": 15,
+    "reference": {
+      "x": 1150,
+      "y": 716,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 716,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/19",
+    "actualSource": "actual-observation.json#/before/parts/15"
+  },
+  {
+    "part": "vol-sfx",
+    "actualPart": "vol-sfx",
+    "referenceIndex": 20,
+    "actualIndex": 16,
+    "reference": {
+      "x": 1150,
+      "y": 800,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "actual": {
+      "x": 1150,
+      "y": 800,
+      "w": 300,
+      "h": 64,
+      "depth": 1.75,
+      "canvasSize": [
+        300,
+        64
+      ],
+      "plateSize": [
+        300,
+        64
+      ]
+    },
+    "status": "MAPPED",
+    "referenceSource": "reference-observation.json#/observation/parts/20",
+    "actualSource": "actual-observation.json#/before/parts/16"
+  }
+]

@@ -1,0 +1,19 @@
+[
+  {
+    "state":"between-stats-a",
+    "originalReference":"810b438a658032a76ecb5c4f4aae176bb31f3aec / index-CCDNW_zl.js / revision1 /16-between-stats-a-vr",
+    "approval":"C4 Dec3 10:50, explicitly reiterated in3.25 assignment",
+    "delta":"Real incoming3-count, cancelled paused counter/fresh3onResume, hiddenStartNow, blankunknownstatistics, actual outgoing song instead of mock rest10/fake stats/new rest-skip flow.",
+    "effectiveRevision":"Parent owns approved-delta/revision record; no locally invented revision or golden retarget.",
+    "evidence":"between-vr/token-parity.json and residual-deltas.json"
+  },
+  {
+    "state":"pause",
+    "originalReference":"810b438a658032a76ecb5c4f4aae176bb31f3aec / index-CCDNW_zl.js / revision1 /19-pause-vr",
+    "approval":"C4 Dec4 05:04:35, explicitly reiterated in3.25 assignment and current owning plan lines11-13",
+    "delta":"Unsupported XR restart/recalibration/recenter/seek/song-jump stay visible and disabled WITH reason. Main labels/glyphs shift within unchanged outer geometry to make room; reason font/paint captured explicitly. Eleven actual disabled parts have painted explanations; supported Resume/ExitVR/Exitworkout/volume parts remain enabled in native probe.",
+    "staleReferenceScope":"Affected original control states have no reason captions; literal original label baselines/available-font set cannot be asserted unchanged under this approved update. Original overall glass layout remains the coordinate/structure anchor.",
+    "effectiveRevision":"Parent plan records effective mockup revision2 for this availability/reason delta (C4 Dec4 05:04:35); stale-mockup update Bead3.26. Original source810/revision1 PNG/JSON remain immutable comparison inputs. Context designRevision1 describes those originals, not the updated requirements; no source/reference retarget or tolerance change.",
+    "evidence":"pause-vr/action-bindings.json, token-parity.json, native-geometry.json and residual-deltas.json"
+  }
+]

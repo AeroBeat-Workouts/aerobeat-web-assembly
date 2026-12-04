@@ -1,0 +1,45 @@
+{
+  "case": "pause-vr",
+  "referenceId": "19-pause",
+  "tier": "structural",
+  "pairing": "VALID",
+  "verdict": "GO WITH FOLLOW-UPS — scoped observable structure under approved deltas; not full fidelity PASS",
+  "referenceStatus": "STALE for approved unsupported-reason UI; parent owns effective revision/mockup update",
+  "basis": "Approved glass Pause panel/4real song rows/seek area/six controls/two volumes now mounted with matching native layout. Unsupported controls remain disabled WITH painted reasons perC4; new caption/label positions are not unapproved drift. Entry fade, foreground occlusion/footer, projection/material/fallback unknowns retained.",
+  "actualPartCount": 17,
+  "propertyRowsNotAcceptanceCounts": 840,
+  "propertyStatusesNotAcceptanceCounts": {
+    "APPROVED-DELTA": 54,
+    "N/A": 52,
+    "OBSERVED": 6,
+    "PASS": 654,
+    "RESIDUAL": 21,
+    "UNKNOWN": 53
+  },
+  "rawPixels": 1021029,
+  "rawPercent": 99.70986328125,
+  "threshold40Pixels": 374776,
+  "threshold40Percent": 36.59921875,
+  "regions": 1329,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 1077,
+    "pixels": 1489,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "action-bindings.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "referencePart": "between-panel",
+    "actualPart": "between-panel",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/21/parts/0/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "between-pause",
+    "actualPart": "between-pause",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/21/parts/1/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "between-exit",
+    "actualPart": "between-exit",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/21/parts/2/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  }
+]

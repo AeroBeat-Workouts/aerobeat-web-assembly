@@ -1,0 +1,193 @@
+[
+  {
+    "referencePart": "pause-panel",
+    "actualPart": "pause-panel",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/0/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "rewind",
+    "actualPart": "rewind",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/1/disabled",
+    "reasonPaint": [
+      {
+        "text": "No seek API",
+        "source": "actual-observation.json#/before/parts/1/drawing/operations/6/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "seek-25",
+    "actualPart": "seek-25",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/2/disabled",
+    "reasonPaint": [
+      {
+        "text": "No seek API",
+        "source": "actual-observation.json#/before/parts/2/drawing/operations/3/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "seek-50",
+    "actualPart": "seek-50",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/3/disabled",
+    "reasonPaint": [
+      {
+        "text": "No seek API",
+        "source": "actual-observation.json#/before/parts/3/drawing/operations/3/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "seek-75",
+    "actualPart": "seek-75",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/4/disabled",
+    "reasonPaint": [
+      {
+        "text": "No seek API",
+        "source": "actual-observation.json#/before/parts/4/drawing/operations/3/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "jump-0",
+    "actualPart": "pause-song-0",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/5/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public song-jump action · Bring Me The Horizon",
+        "source": "actual-observation.json#/before/parts/5/drawing/operations/5/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "jump-1",
+    "actualPart": "pause-song-1",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/6/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public song-jump action · Three Days Grace",
+        "source": "actual-observation.json#/before/parts/6/drawing/operations/5/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "jump-2",
+    "actualPart": "pause-song-2",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/7/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public song-jump action · Paramore",
+        "source": "actual-observation.json#/before/parts/7/drawing/operations/5/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "jump-3",
+    "actualPart": "pause-song-3",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/8/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public song-jump action · Huey Lewis",
+        "source": "actual-observation.json#/before/parts/8/drawing/operations/5/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "pause-resume",
+    "actualPart": "pause-resume",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/9/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "pause-restart",
+    "actualPart": "pause-restart",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/10/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public restart action",
+        "source": "actual-observation.json#/before/parts/10/drawing/operations/7/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "pause-calibrate",
+    "actualPart": "pause-calibrate",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/11/disabled",
+    "reasonPaint": [
+      {
+        "text": "XR: use controller stick",
+        "source": "actual-observation.json#/before/parts/11/drawing/operations/9/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "pause-recenter",
+    "actualPart": "pause-recenter",
+    "nativeDisabled": true,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/12/disabled",
+    "reasonPaint": [
+      {
+        "text": "No public recenter action",
+        "source": "actual-observation.json#/before/parts/12/drawing/operations/8/args/0"
+      }
+    ],
+    "approval": "C4 Dec4 05:04:35 visible disabled WITH reason"
+  },
+  {
+    "referencePart": "pause-exitvr",
+    "actualPart": "pause-exitvr",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/13/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "pause-quit",
+    "actualPart": "pause-quit",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/14/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "vol-music",
+    "actualPart": "vol-music",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/15/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  },
+  {
+    "referencePart": "vol-sfx",
+    "actualPart": "vol-sfx",
+    "nativeDisabled": false,
+    "disabledSource": "actual-native-run.json#/probes/22/parts/16/disabled",
+    "reasonPaint": [],
+    "approval": "Existing supported part; no approval change"
+  }
+]

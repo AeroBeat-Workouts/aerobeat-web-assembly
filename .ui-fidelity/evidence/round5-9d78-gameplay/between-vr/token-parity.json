@@ -1,0 +1,3175 @@
+[
+  {
+    "part": "between-panel",
+    "property": "presence",
+    "reference": true,
+    "actual": true,
+    "tolerance": "structure",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0",
+    "note": "",
+    "derivation": "presence"
+  },
+  {
+    "part": "between-panel",
+    "property": "semantic mapping",
+    "reference": "between-panel",
+    "actual": "between-panel",
+    "tolerance": "semantic identity",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/key",
+    "actualSource": "actual-observation.json#/before/parts/0/key",
+    "note": "Song row maps by slot, not mock song identity.",
+    "derivation": "mapping"
+  },
+  {
+    "part": "between-panel",
+    "property": "native disabled",
+    "reference": "UNKNOWN",
+    "actual": false,
+    "tolerance": "approved supported/unsupported action availability",
+    "status": "OBSERVED",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-native-run.json#/probes/21/parts/0/disabled",
+    "note": "No fake reference disabled flag. Actual public native probe, not shader inference.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-panel",
+    "property": "x",
+    "reference": 800,
+    "actual": 800,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/x",
+    "actualSource": "actual-observation.json#/before/parts/0/x",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "y",
+    "reference": 430,
+    "actual": 430,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/y",
+    "actualSource": "actual-observation.json#/before/parts/0/y",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "w",
+    "reference": 720,
+    "actual": 720,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/w",
+    "actualSource": "actual-observation.json#/before/parts/0/w",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "h",
+    "reference": 460,
+    "actual": 460,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/h",
+    "actualSource": "actual-observation.json#/before/parts/0/h",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "depth",
+    "reference": 1.6,
+    "actual": 1.6,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/depth",
+    "actualSource": "actual-observation.json#/before/parts/0/depth",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "kind",
+    "reference": "panel",
+    "actual": "panel",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/kind",
+    "actualSource": "actual-observation.json#/before/parts/0/kind",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/shown",
+    "actualSource": "actual-observation.json#/before/parts/0/shown",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/want",
+    "actualSource": "actual-observation.json#/before/parts/0/want",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "canvasSize",
+    "reference": [
+      720,
+      460
+    ],
+    "actual": [
+      720,
+      460
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/0/canvasSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "plateSize",
+    "reference": [
+      720,
+      460
+    ],
+    "actual": [
+      720,
+      460
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/0/plateSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "canvas",
+    "reference": {
+      "width": 1440,
+      "height": 920
+    },
+    "actual": {
+      "width": 1440,
+      "height": 920
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvas",
+    "actualSource": "actual-observation.json#/before/parts/0/canvas",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "18px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 28px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "17px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 60px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "15px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "16px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 17px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 34px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "18px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 28px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "17px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 60px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "15px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "16px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 17px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 34px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/0/fontAvailability",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      716,
+      456,
+      26
+    ],
+    "actual": [
+      2,
+      2,
+      716,
+      456,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      715,
+      455,
+      26
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      715,
+      455,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[0].font",
+    "reference": "18px \"Aqua Sans\"",
+    "actual": "18px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[0].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[0].position",
+    "reference": [
+      32,
+      46
+    ],
+    "actual": [
+      32,
+      46
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[0].content",
+    "reference": "Up next",
+    "actual": "Up next",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[1].font",
+    "reference": "bold 28px \"Aqua Sans\"",
+    "actual": "bold 28px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/6/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/6/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[1].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/6/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/6/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[1].position",
+    "reference": [
+      124,
+      94
+    ],
+    "actual": [
+      124,
+      94
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/6/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/6/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[1].content",
+    "reference": "Blue Horizon",
+    "actual": "Animal I Have Become",
+    "tolerance": "dynamic content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/6/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/6/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[2].font",
+    "reference": "17px \"Aqua Sans\"",
+    "actual": "17px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/7/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/7/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[2].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/7/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/7/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[2].position",
+    "reference": [
+      124,
+      122
+    ],
+    "actual": [
+      124,
+      122
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/7/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/7/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[2].content",
+    "reference": "Lumen Choir · 3:07",
+    "actual": "Three Days Grace",
+    "tolerance": "dynamic content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/7/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/7/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[3].font",
+    "reference": "bold 60px \"Aqua Sans\"",
+    "actual": "bold 60px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/11/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/10/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[3].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/11/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/10/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[3].position",
+    "reference": [
+      616,
+      118
+    ],
+    "actual": [
+      616,
+      118
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/11/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/10/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[3].content",
+    "reference": "10",
+    "actual": "—",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/11/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/10/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[4].font",
+    "reference": "15px \"Aqua Sans\"",
+    "actual": "15px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/12/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/11/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[4].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/12/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/11/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[4].position",
+    "reference": [
+      616,
+      184
+    ],
+    "actual": [
+      616,
+      184
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/12/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/11/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[4].content",
+    "reference": "Paused",
+    "actual": "Paused · Resume sta…",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/12/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/11/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[5].font",
+    "reference": "bold 20px \"Aqua Sans\"",
+    "actual": "bold 20px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/14/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/13/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[5].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/14/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/13/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[5].position",
+    "reference": [
+      32,
+      232
+    ],
+    "actual": [
+      32,
+      232
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/14/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/13/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[5].content",
+    "reference": "Song 2 of 20",
+    "actual": "Song 2 of 4",
+    "tolerance": "dynamic content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/14/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/13/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[6].font",
+    "reference": "16px \"Aqua Sans\"",
+    "actual": "16px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/15/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/14/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[6].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/15/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/14/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[6].position",
+    "reference": [
+      688,
+      232
+    ],
+    "actual": [
+      688,
+      232
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/15/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/14/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[6].content",
+    "reference": "Morning Mix",
+    "actual": "Rock Arena",
+    "tolerance": "dynamic content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/15/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/14/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[7].font",
+    "reference": "bold 17px \"Aqua Sans\"",
+    "actual": "bold 17px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/38/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/21/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[7].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/38/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/21/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[7].position",
+    "reference": [
+      32,
+      316
+    ],
+    "actual": [
+      32,
+      316
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/38/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/21/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[7].content",
+    "reference": "Last song: Sunrise Run",
+    "actual": "Last song: Mantra",
+    "tolerance": "dynamic content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/38/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/21/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[8].font",
+    "reference": "14px \"Aqua Sans\"",
+    "actual": "14px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/39/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/22/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[8].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/39/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/22/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[8].position",
+    "reference": [
+      688,
+      316
+    ],
+    "actual": [
+      688,
+      316
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/39/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/22/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[8].content",
+    "reference": "Stats option A · Workout",
+    "actual": "Stats option A · Workout",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/39/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/22/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[9].font",
+    "reference": "15px \"Aqua Sans\"",
+    "actual": "15px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/40/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/23/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[9].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/40/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/23/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[9].position",
+    "reference": [
+      32,
+      352
+    ],
+    "actual": [
+      32,
+      352
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/40/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/23/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[9].content",
+    "reference": "Minutes so far",
+    "actual": "Minutes so far",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/40/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/23/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[10].font",
+    "reference": "bold 34px \"Aqua Sans\"",
+    "actual": "bold 34px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/41/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/24/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[10].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/41/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/24/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[10].position",
+    "reference": [
+      32,
+      398
+    ],
+    "actual": [
+      32,
+      398
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/41/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/24/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[10].content",
+    "reference": "3",
+    "actual": "",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/41/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/24/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[11].font",
+    "reference": "15px \"Aqua Sans\"",
+    "actual": "15px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/42/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/25/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[11].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/42/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/25/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[11].position",
+    "reference": [
+      250.66666666666666,
+      352
+    ],
+    "actual": [
+      250.66666666666666,
+      352
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/42/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/25/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[11].content",
+    "reference": "Swings this song",
+    "actual": "Swings this song",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/42/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/25/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[12].font",
+    "reference": "bold 34px \"Aqua Sans\"",
+    "actual": "bold 34px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/43/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/26/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[12].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/43/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/26/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[12].position",
+    "reference": [
+      250.66666666666666,
+      398
+    ],
+    "actual": [
+      250.66666666666666,
+      398
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/43/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/26/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[12].content",
+    "reference": "135",
+    "actual": "",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/43/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/26/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[13].font",
+    "reference": "15px \"Aqua Sans\"",
+    "actual": "15px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/44/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/27/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[13].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/44/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/27/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[13].position",
+    "reference": [
+      469.3333333333333,
+      352
+    ],
+    "actual": [
+      469.3333333333333,
+      352
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/44/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/27/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[13].content",
+    "reference": "Calories (estimate)",
+    "actual": "Calories (estimate)",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/44/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/27/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[14].font",
+    "reference": "bold 34px \"Aqua Sans\"",
+    "actual": "bold 34px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/45/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/28/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[14].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/45/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/28/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[14].position",
+    "reference": [
+      469.3333333333333,
+      398
+    ],
+    "actual": [
+      469.3333333333333,
+      398
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/45/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/28/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[14].content",
+    "reference": "26",
+    "actual": "",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/45/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/28/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[15].font",
+    "reference": "14px \"Aqua Sans\"",
+    "actual": "14px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/46/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/29/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[15].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/46/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/29/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[15].position",
+    "reference": [
+      32,
+      436
+    ],
+    "actual": [
+      32,
+      436
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/46/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/29/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-panel",
+    "property": "text[15].content",
+    "reference": "Workout numbers only: no hits or misses here.",
+    "actual": "Song complete",
+    "tolerance": "dynamic content",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/46/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/29/args/0",
+    "note": "Real count/unknown stats/outgoing metadata perC4; Pause mock strings/score not forced onto live data. Approved reason appended in song artist row.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-panel",
+    "property": "native mesh radius / material suppliers",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.05,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "reference private/unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/0/materials",
+    "note": "Public actual rows retained; reference/private closure unobserved.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-panel",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/0/fontAvailability",
+    "note": "Loaded/check fonts are not selected fallback.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-pause",
+    "property": "presence",
+    "reference": true,
+    "actual": true,
+    "tolerance": "structure",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1",
+    "note": "",
+    "derivation": "presence"
+  },
+  {
+    "part": "between-pause",
+    "property": "semantic mapping",
+    "reference": "between-pause",
+    "actual": "between-pause",
+    "tolerance": "semantic identity",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/key",
+    "actualSource": "actual-observation.json#/before/parts/1/key",
+    "note": "Song row maps by slot, not mock song identity.",
+    "derivation": "mapping"
+  },
+  {
+    "part": "between-pause",
+    "property": "native disabled",
+    "reference": "UNKNOWN",
+    "actual": false,
+    "tolerance": "approved supported/unsupported action availability",
+    "status": "OBSERVED",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-native-run.json#/probes/21/parts/1/disabled",
+    "note": "No fake reference disabled flag. Actual public native probe, not shader inference.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-pause",
+    "property": "x",
+    "reference": 550,
+    "actual": 550,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/x",
+    "actualSource": "actual-observation.json#/before/parts/1/x",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "y",
+    "reference": 720,
+    "actual": 720,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/y",
+    "actualSource": "actual-observation.json#/before/parts/1/y",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "w",
+    "reference": 220,
+    "actual": 220,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/w",
+    "actualSource": "actual-observation.json#/before/parts/1/w",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "h",
+    "reference": 70,
+    "actual": 70,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/h",
+    "actualSource": "actual-observation.json#/before/parts/1/h",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1/depth",
+    "actualSource": "actual-observation.json#/before/parts/1/depth",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/kind",
+    "actualSource": "actual-observation.json#/before/parts/1/kind",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/shown",
+    "actualSource": "actual-observation.json#/before/parts/1/shown",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/want",
+    "actualSource": "actual-observation.json#/before/parts/1/want",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "canvasSize",
+    "reference": [
+      220,
+      70
+    ],
+    "actual": [
+      220,
+      70
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/1/canvasSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "plateSize",
+    "reference": [
+      220,
+      70
+    ],
+    "actual": [
+      220,
+      70
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/1/plateSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "canvas",
+    "reference": {
+      "width": 660,
+      "height": 210
+    },
+    "actual": {
+      "width": 660,
+      "height": 210
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvas",
+    "actualSource": "actual-observation.json#/before/parts/1/canvas",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/1/fontAvailability",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      216,
+      66,
+      33
+    ],
+    "actual": [
+      2,
+      2,
+      216,
+      66,
+      33
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      215,
+      65,
+      32.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      215,
+      65,
+      32.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "text[0].font",
+    "reference": "bold 22px \"Aqua Sans\"",
+    "actual": "bold 22px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/5/font",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "text[0].position",
+    "reference": [
+      85.6,
+      42.92
+    ],
+    "actual": [
+      85.6,
+      42.92
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/5/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-pause",
+    "property": "text[0].content",
+    "reference": "Resume",
+    "actual": "Resume",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/5/args/0",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-pause",
+    "property": "native mesh radius / material suppliers",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 5.32708432101777e-09,
+            "uHead": 0,
+            "uHover": 0.999999594135625,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "reference private/unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/1/materials",
+    "note": "Public actual rows retained; reference/private closure unobserved.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-pause",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/1/fontAvailability",
+    "note": "Loaded/check fonts are not selected fallback.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-next",
+    "property": "presence",
+    "reference": true,
+    "actual": false,
+    "tolerance": "structure",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "C4native3-count/hiddenStartNow.",
+    "derivation": "presence"
+  },
+  {
+    "part": "between-next",
+    "property": "x",
+    "reference": 800,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/x",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "y",
+    "reference": 720,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/y",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "w",
+    "reference": 240,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/w",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "h",
+    "reference": 70,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/h",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/depth",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/kind",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "shown",
+    "reference": 1,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/shown",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "want",
+    "reference": 1,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/want",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "canvasSize",
+    "reference": [
+      240,
+      70
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "plateSize",
+    "reference": [
+      240,
+      70
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/plateSize",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "canvas",
+    "reference": {
+      "width": 720,
+      "height": 210
+    },
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/canvas",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "APPROVED-DELTA",
+    "referenceSource": "reference-observation.json#/observation/parts/2/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "between-next",
+    "property": "native mesh radius / material suppliers",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference private/unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Public actual rows retained; reference/private closure unobserved.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-next",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/2/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Loaded/check fonts are not selected fallback.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-exit",
+    "property": "presence",
+    "reference": true,
+    "actual": true,
+    "tolerance": "structure",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/2",
+    "note": "",
+    "derivation": "presence"
+  },
+  {
+    "part": "between-exit",
+    "property": "semantic mapping",
+    "reference": "between-exit",
+    "actual": "between-exit",
+    "tolerance": "semantic identity",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/key",
+    "actualSource": "actual-observation.json#/before/parts/2/key",
+    "note": "Song row maps by slot, not mock song identity.",
+    "derivation": "mapping"
+  },
+  {
+    "part": "between-exit",
+    "property": "native disabled",
+    "reference": "UNKNOWN",
+    "actual": false,
+    "tolerance": "approved supported/unsupported action availability",
+    "status": "OBSERVED",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-native-run.json#/probes/21/parts/2/disabled",
+    "note": "No fake reference disabled flag. Actual public native probe, not shader inference.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-exit",
+    "property": "x",
+    "reference": 1060,
+    "actual": 1060,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/x",
+    "actualSource": "actual-observation.json#/before/parts/2/x",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "y",
+    "reference": 720,
+    "actual": 720,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/y",
+    "actualSource": "actual-observation.json#/before/parts/2/y",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "w",
+    "reference": 240,
+    "actual": 240,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/w",
+    "actualSource": "actual-observation.json#/before/parts/2/w",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "h",
+    "reference": 70,
+    "actual": 70,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/h",
+    "actualSource": "actual-observation.json#/before/parts/2/h",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/3/depth",
+    "actualSource": "actual-observation.json#/before/parts/2/depth",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/kind",
+    "actualSource": "actual-observation.json#/before/parts/2/kind",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/shown",
+    "actualSource": "actual-observation.json#/before/parts/2/shown",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/want",
+    "actualSource": "actual-observation.json#/before/parts/2/want",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "canvasSize",
+    "reference": [
+      240,
+      70
+    ],
+    "actual": [
+      240,
+      70
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/2/canvasSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "plateSize",
+    "reference": [
+      240,
+      70
+    ],
+    "actual": [
+      240,
+      70
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/2/plateSize",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "canvas",
+    "reference": {
+      "width": 720,
+      "height": 210
+    },
+    "actual": {
+      "width": 720,
+      "height": 210
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/canvas",
+    "actualSource": "actual-observation.json#/before/parts/2/canvas",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/2/fontAvailability",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      236,
+      66,
+      33
+    ],
+    "actual": [
+      2,
+      2,
+      236,
+      66,
+      33
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      235,
+      65,
+      32.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      235,
+      65,
+      32.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/3/operation",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/3/args",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/3/fill",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/3/stroke",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/3/lineWidth",
+    "note": "Observed Canvas shell, not native material closure.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "text[0].font",
+    "reference": "bold 22px \"Aqua Sans\"",
+    "actual": "bold 22px \"Aqua Sans\"",
+    "tolerance": "requested family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/font",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/font",
+    "note": "Selected fallback UNKNOWN.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/fill",
+    "note": "",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "text[0].position",
+    "reference": [
+      73.1,
+      42.92
+    ],
+    "actual": [
+      73.1,
+      42.92
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/args",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/args",
+    "note": "",
+    "derivation": "text-position"
+  },
+  {
+    "part": "between-exit",
+    "property": "text[0].content",
+    "reference": "Exit workout",
+    "actual": "Exit workout",
+    "tolerance": "dynamic content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/args/0",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/args/0",
+    "note": "Live playlist/song/time/score/status content, not mock identity.",
+    "derivation": "exact"
+  },
+  {
+    "part": "between-exit",
+    "property": "native mesh radius / material suppliers",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 9.627706448099991e-12,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "reference private/unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/materials",
+    "note": "Public actual rows retained; reference/private closure unobserved.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "between-exit",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/3/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/2/fontAvailability",
+    "note": "Loaded/check fonts are not selected fallback.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "presence",
+    "reference": true,
+    "actual": false,
+    "tolerance": "structure",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Prototype-only mock switch.",
+    "derivation": "presence"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "x",
+    "reference": 1400,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/x",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "y",
+    "reference": 960,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/y",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "w",
+    "reference": 300,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/w",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "h",
+    "reference": 44,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "length/radius ±1px",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/h",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "depth",
+    "reference": 1.9,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/depth",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/kind",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "shown",
+    "reference": 1,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/shown",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "want",
+    "reference": 1,
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/want",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "canvasSize",
+    "reference": [
+      300,
+      44
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "plateSize",
+    "reference": [
+      300,
+      44
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/plateSize",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "canvas",
+    "reference": {
+      "width": 900,
+      "height": 132
+    },
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvas",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 15px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": "ABSENT approved/dynamic part",
+    "tolerance": "observed equality",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/4/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Native layout, not projected bounds; null depth UNKNOWN.",
+    "derivation": "missing"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "native mesh radius / material suppliers",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference private/unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Public actual rows retained; reference/private closure unobserved.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "mock-stats-option",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Loaded/check fonts are not selected fallback.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "palette",
+    "reference": "UNKNOWN",
+    "actual": {
+      "ink": "#0B4566",
+      "cloud": "#F6F9FC",
+      "sun": "#FFD978",
+      "sea": "#D1D5DB",
+      "sky": "#F3F4F6",
+      "lagoon": "#2EC9CF",
+      "zenith": "#3C78BE",
+      "shallow": "#3FDDB0",
+      "deep": "#1C9DBE"
+    },
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/palette",
+    "note": "Suppliers are not proof of native shader/DOM-footer values.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "typeface",
+    "reference": "UNKNOWN",
+    "actual": "Aqua Sans",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/typeface",
+    "note": "Suppliers are not proof of native shader/DOM-footer values.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "soft",
+    "reference": "UNKNOWN",
+    "actual": "#4E7A93",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/soft",
+    "note": "Suppliers are not proof of native shader/DOM-footer values.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "hairline",
+    "reference": "UNKNOWN",
+    "actual": "rgba(11,69,102,0.55)",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/hairline",
+    "note": "Suppliers are not proof of native shader/DOM-footer values.",
+    "derivation": "unknown"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "lockedOverlay",
+    "reference": "UNKNOWN",
+    "actual": "rgba(0,20,35,0.28)",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/lockedOverlay",
+    "note": "Suppliers are not proof of native shader/DOM-footer values.",
+    "derivation": "unknown"
+  }
+]
