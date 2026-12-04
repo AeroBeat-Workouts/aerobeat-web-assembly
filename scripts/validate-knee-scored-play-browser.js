@@ -18,13 +18,15 @@ assert.ok(url && packageUrl && (ws || cdp), 'Provide the assigned built URL, pla
 const inputs = (env.AEROBEAT_INPUTS ?? 'flat').split(',');
 const hands = (env.AEROBEAT_HANDS ?? 'both,left,right').split(',');
 const seatedCases = (env.AEROBEAT_SEATED_CASES ?? 'normal').split(',');
+const mode = env.AEROBEAT_KNEE_MODE ?? 'boxing';
+assert.ok(['boxing', 'flow'].includes(mode), 'Unsupported actual knee mode');
 assert.ok(inputs.every(x => ['flat', 'vr'].includes(x)) && hands.every(x => ['both', 'left', 'right'].includes(x)) && seatedCases.every(x => ['normal', 'seated'].includes(x)), 'Unsupported case selection');
 assert.ok(!inputs.includes('vr') || env.AEROBEAT_IWER, 'VR requires the existing project IWER bundle');
 const output = path.resolve(env.AEROBEAT_OUT ?? '.tmp/knee-scored-play'); mkdirSync(output, { recursive: true });
 const playwrightModule = await import(env.AEROBEAT_PLAYWRIGHT_MODULE ? pathToFileURL(path.resolve(env.AEROBEAT_PLAYWRIGHT_MODULE)).href : 'playwright');
 const chromium = playwrightModule.chromium ?? playwrightModule.default?.chromium;
 const browser = cdp ? await chromium.connectOverCDP(cdp) : await chromium.connect(ws);
-const report = { builtUrl: url, packageUrl, evidence: 'actual built fresh Start; controlled CV output / IWER input, not physical or untouched-camera proof', cases: [] };
+const report = { builtUrl: url, packageUrl, mode, evidence: 'actual built fresh Start; controlled CV output / IWER input, not physical or untouched-camera proof', cases: [] };
 
 async function installUpperBodyFeed(game, hand) {
   await game.evaluate((g, hand) => {
@@ -111,15 +113,15 @@ try {
         await g.refreshLibrary(undefined, { preferredCollectionId: imported.collection.collectionId });
         const annotations = await g.graph.content.getMusicalVariants();
         if (annotations?.schemaVersion !== 2 || !Array.isArray(annotations.kneePlans)) throw new Error('Normal binary loader did not expose closed v2 knee plans');
-        const ruleset = options.input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1';
-        const variant = g.graph.content.getSnapshot().variants.find(v => v.rulesetId === ruleset && !v.modifierIds.length);
+        const ruleset = options.mode === 'flow' ? 'flow_colliders_v1' : options.input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1';
+        const variant = g.graph.content.getSnapshot().variants.find(v => v.mode === options.mode && v.rulesetId === ruleset && !v.modifierIds.length);
         if (!variant) throw new Error(`No genuine ${ruleset} chart (no relabel/fallback)`);
         await g.selectVariant(variant.variantId);
         await g.setWorkoutModifiers({ seated: options.seating === 'seated', oneHanded: options.hand === 'both' ? null : options.hand, speed: 1, mirror: false });
         const toggle = g.shadowRoot.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
         if (!toggle) throw new Error('Existing knee choice control missing');
         if (!toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true })); await g.lifecycleIntentTail; }
-      }, { packageUrl, input, hand, seating });
+      }, { packageUrl, input, hand, seating, mode });
       assert.equal(await game.evaluate(g => g.downloadedPlayable()), true, 'real imported library selection must satisfy normal downloaded Start');
       if (input === 'vr') {
         await page.evaluate(hand => { if (hand !== 'both') window.__kneeXrDevice.controllers[hand === 'left' ? 'right' : 'left'].connected = false; }, hand);
@@ -130,6 +132,8 @@ try {
         const event = g.activeGameplayConfiguration.resolvedEvents.find(e => e.kneeHandSequence);
         return { event, variant: g.activeGameplayConfiguration.selectedVariant, input: g.graph.input.getSnapshot(), model: g.preparedKneeForContent()?.inputKind === 'xr' ? { calibrationId: g.xrPresentation.playCalibrationId, calibration: g.xrPresentation.calibration } : g.graph.input.getCalibrationModel() };
       });
+      assert.equal(row.bound.variant.mode, mode, 'bound knee must retain the genuine selected mode');
+      assert.equal(row.bound.variant.rulesetId, mode === 'flow' ? 'flow_colliders_v1' : input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1', 'bound knee must retain its actual mode ruleset');
       assert.deepEqual(row.bound.event.hands, hand === 'both' ? ['left', 'right'] : [hand]);
       assert.ok(row.bound.variant.modifierIds.includes('knee_drop_upper_body_v1') && row.bound.variant.localOnly && row.bound.variant.ranked === false);
       assert.ok(!Object.hasOwn(row.bound.event, 'authoredBeat'));
@@ -173,6 +177,7 @@ try {
       row.judgements = after.judgements.filter(j => j.eventId === row.bound.event.eventId);
       row.scoreDelta = after.scorePartitions.reduce((sum,p)=>sum+Number(p.score??0),0)-prepared.score;
       assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit');
+      assert.equal(row.judgements[0].rulesetId, row.bound.variant.rulesetId, 'native contact must score under the genuine selected ruleset');
       const expectedTier = row.judgements[0].timingOffsetMs <= 0 ? 'great' : 'good';
       assert.equal(row.judgements[0].tier,expectedTier,'native knee tier must match contact before/after center');
       assert.equal(row.scoreDelta,expectedTier === 'great' ? 100 : 50,'first native knee hit must award the unchanged tier score');

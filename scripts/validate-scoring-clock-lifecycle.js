@@ -186,6 +186,32 @@ function futureApp() {
   return { app, coordinator, configuration, content, select, setAnnotations(value) { annotations = value; } };
 }
 
+test("production knee composition accepts the genuine Flow and unchanged Boxing pairs", async () => {
+  for (const [mode, rulesetId] of [["flow", "flow_colliders_v1"], ["boxing", "boxing_collider_v1"], ["boxing", "boxing_collider_vr_v1"]]) {
+    const { app, select } = futureApp();
+    const base = select({ ...rawVariant(`ordinary-${rulesetId}`, rulesetId), mode });
+    const composed = await app.composeSelectedKneeContent(base);
+    assert.notEqual(composed, base);
+    assert.equal(composed.selectedVariant.mode, mode);
+    assert.equal(composed.selectedVariant.rulesetId, rulesetId);
+    assert.equal(composed.selectedVariant.localOnly, true);
+    assert.equal(composed.selectedVariant.ranked, false);
+    assert.deepEqual(composed.resolvedEvents.map(event => ({ ...event.phases })), [cue("held-drop").phases, cue("future-drop", 2000).phases]);
+    assert(composed.resolvedEvents.every(event => event.chartId === base.selectedVariant.chartId && event.hands.join(",") === "left,right"));
+  }
+});
+
+test("production knee composition cannot cross mode/ruleset pairs or enable a disabled choice", async () => {
+  for (const [mode, rulesetId] of [["flow", "boxing_collider_v1"], ["flow", "boxing_collider_vr_v1"], ["boxing", "flow_colliders_v1"], ["flow", "unsupported_ruleset"]]) {
+    const { app, select } = futureApp();
+    const base = select({ ...rawVariant("mismatched", rulesetId), mode });
+    assert.equal(await app.composeSelectedKneeContent(base), base);
+  }
+  const { app, select } = futureApp();
+  const base = select({ ...rawVariant("disabled-flow", "flow_colliders_v1"), mode: "flow" });
+  assert.equal(await app.composeSelectedKneeContent(base, { ...app.desiredGameSetup, kneeStrikesEnabled: false }), base);
+});
+
 test("production paused future composition binds only incoming actions and retains original cancelled geometry", async () => {
   const { app, coordinator, select } = futureApp();
   coordinator.pause(520);

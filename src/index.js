@@ -207,7 +207,9 @@ export class AeroGame extends HTMLElement {
   /** The same canonical compositor is used for fresh Start and future selections. */
   async composeSelectedKneeContent(base, setup = this.desiredGameSetup) {
     const variant = base.selectedVariant, annotations = this.graph.content.getMusicalVariants();
-    if (!setup.kneeStrikesEnabled || variant?.mode !== "boxing" || !["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId) || annotations?.schemaVersion !== 2) return base;
+    const supportsKnee = (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId))
+      || (variant?.mode === "flow" && variant.rulesetId === "flow_colliders_v1");
+    if (!setup.kneeStrikesEnabled || !supportsKnee || annotations?.schemaVersion !== 2) return base;
     const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
     const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
     if (!plan) return base;
