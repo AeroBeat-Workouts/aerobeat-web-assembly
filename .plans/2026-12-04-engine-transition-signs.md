@@ -70,7 +70,7 @@ Next: finish actual normal build; obtain genuine five-event package; exercise no
 
 C4 requested a checkpoint before the13:40–13:55 DSH service restart and no new long jobs until its confirmation. Actual build is complete. Local compiled preview reported127.0.0.1:4187 and was stopped (bash-5 collected, killed); no browser was launched. The temporary normal startup script `.tmp/normal-engine-boot-70294ccc.mjs` passes Node syntax check but has NOT run. Worker311's current turn was interrupted to prevent queued long work during restart; its only remaining tracked edit is its own `.plans/2026-12-04-engine-stance.md`, preserved on disk. Content is clean. Do not stage or discard that worker edit. All completed implementation pins above are already pushed.
 
-Resume only after C4 confirms restart complete: restart owned preview using `../node_modules/.bin/vite preview --host 127.0.0.1 --port4187 --strictPort` from staged assembly; run actual normal startup helper; resume311 with the latest approved sparse-chart/per-type timing instructions, ignoring superseded304ea/180ms questions. Keep this same goal and ownership.
+Resume only after C4 confirms restart complete: restart owned preview using `../node_modules/.bin/vite preview --host 127.0.0.1 --port 4187 --strictPort` from staged assembly; run actual normal startup helper; resume311 with the latest approved sparse-chart/per-type timing instructions, ignoring superseded304ea/180ms questions. Keep this same goal and ownership.
 
 ### Earlier checkpoint —12:31 ET (superseded source pins below)
 
