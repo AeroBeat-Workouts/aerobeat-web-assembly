@@ -73,3 +73,11 @@ Corrective action: Review one existing genuine T-pose-then-motion source; no syn
 Verification test: NEW approved original case, real hold→calibration/countdown→playing, then unchanged downstream guards.
 Related components: Input calibrationStatus/updateCalibration/advanceTime; gameplay requestStart/commitInput; assembly checklist/start handoff; e2e1867.
 Remaining uncertainty: Per-frame ratios/confidences/gaps, candidate suitability and downstream flat gameplay/Between/Pause/Results.
+
+## Final bounded source verdict — Dec4 10:47 ET
+
+The recovered producer-original inverse-arm video was inspected in full-duration timestamped phases, not inferred from its extracted three-second still. Source SHA256 is52342d4536e94b38d606bcb96a429ca9bc3a71fc850f0055c84191528ca350a1;5,895,289bytes;1920×1080/H.264High/yuv420p/SAR1:1/30fps;457decoded frames;15.233333seconds of video and15.253seconds container/AAC audio. Full probe exited0 and the source rehash was unchanged.
+
+The32actual viewed phases show arm-out peaks around3–3.5,6.5–7,10–11 and14–14.5seconds. Nonqualifying bent/crossed/lowered poses bracket them within1.5,1.5,2.0 and1.5seconds respectively; even the optimistic third bracket has failing endpoints two seconds apart. No continuous qualifying two-second physical hold is demonstrated, much less a three-second margin. The parent also viewed the complete inspection sheet `.tmp/013-flat-motion32/lookup-inverse-producer-phases.png`. Actual model ratios/confidence/cadence were not tested on this source.
+
+This source, the previously inspected opposite-arm source and the historical frozen still are rejected for the current request. No playable fixture, reframe, browser run or resource action followed. The bounded lookup is finished, not a claim that no unnamed suitable recording exists anywhere. C4 received the final gap before11:00 and the stated request for one short real three-second T-pose followed by normal movement. No additional corpus search or guard change is proposed. Bead3.30 remains open awaiting that genuine input; the independent Preview correction/build work continues.
