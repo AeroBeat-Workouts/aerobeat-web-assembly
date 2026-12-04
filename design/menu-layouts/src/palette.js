@@ -14,7 +14,7 @@ export const TOKEN_SETS = {
     panelFill: C.ink,                 // coloured inner background of panels
     panelOutline: null,               // inner-fill border: null = none, else stroke colour
     text: C.cloud,                    // body/title text on panel, row, card and avatar fills
-    mutedText: '#A6BAC6',             // secondary text
+    mutedText: '#B4C5CF',             // secondary text; Derrick18:30, 4.73:1 on translucent rows
     highlight: C.sun,                 // selected labels/icons, progress strokes, focus caret
     cta: C.sun,                       // filled call-to-action background
     ctaText: C.ink,                   // label on a filled call-to-action
