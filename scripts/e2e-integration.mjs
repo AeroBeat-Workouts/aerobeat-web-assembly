@@ -1442,7 +1442,10 @@ async function round5FirstVertical(J) {
       const hit = m.hands.targetsOnScreen()[p.id];
       // Baseline this attempt in the existing readiness read, before mouse movement.
       const attemptStartedAt = performance.now();
-      if (window.__round5RayObservation) window.__round5RayObservation.attempt = { id: p.id, startedAt: attemptStartedAt, consumed: false };
+      if (window.__round5RayObservation) {
+        window.__round5RayObservation.attempt = { id: p.id, startedAt: attemptStartedAt, consumed: false };
+        window.__round5RayObservation.record('last-read');
+      }
       window.__round5DiagnosticKey = key;
       return { key, id: p.id, attemptStartedAt, disabled: Boolean(p.disabled), locked: Boolean(p.locked),
         x: bounds.left + point.x * bounds.width / canvas.width, y: bounds.top + point.y * bounds.height / canvas.height,
@@ -1505,26 +1508,23 @@ async function round5FirstVertical(J) {
         let tracking = false;
         if (!allowDisabled) {
           mark('tracking-read-start');
-          tracking = await ev(() => window.__integration.menu.hands.tracking);
+          tracking = await ev(() => {
+            window.__round5RayObservation?.record('last-read');
+            return window.__integration.menu.hands.tracking;
+          });
           mark('tracking-read-resolved');
           if (!tracking) {
-            mark('hover-wait-start');
-            must(`${J.j} mouse hover or fresh dwell selects ${key}`, await until(page, ({ id, attemptStartedAt }) => {
-              const attempt = window.__round5RayObservation?.attempt;
-              return window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true
-                || (attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed);
+            // One genuine gesture: never queue a click after a non-atomic dwell read.
+            mark('dwell-wait-start');
+            must(`${J.j} fresh native mouse dwell selects ${key}`, await until(page, ({ id, attemptStartedAt }) => {
+              const observation = window.__round5RayObservation, attempt = observation?.attempt;
+              observation?.record('last-read');
+              return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed === true;
             }, p, 6000));
-            mark('hover-wait-resolved');
+            mark('native-dwell-consumed');
           }
         }
-        // A real native mouse dwell can retire this target during a remote await.
-        // Recheck after the hover wait and skip the click if consumption is already observed.
-        const consumedByDwell = !allowDisabled && !tracking && await ev(({ id, attemptStartedAt }) => {
-          const attempt = window.__round5RayObservation?.attempt;
-          return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed === true;
-        }, p);
-        if (consumedByDwell) mark('native-dwell-consumed');
-        else await page.mouse.click(p.x, p.y, { delay: 80 });
+        if (allowDisabled || tracking) await page.mouse.click(p.x, p.y, { delay: 80 });
         await rest(J);
       }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
@@ -1573,6 +1573,7 @@ async function round5FirstVertical(J) {
           targetTags: e.composedPath().filter((n) => n.tagName).slice(0, 5).map((n) => n.tagName),
           nativeCanvas: e.composedPath().includes(canvas), rects: window.__round5DiagnosticRects ?? [], before: pack() };
         window.__round5ClickEvents.push(event);
+        if (event.nativeCanvas) window.__round5RayObservation?.record('click');
         queueMicrotask(() => { event.afterCaptureMicrotask = pack(); });
         requestAnimationFrame(() => { event.nextFrame = pack(); });
       }, true);
@@ -1589,7 +1590,24 @@ async function round5FirstVertical(J) {
       const events = [], x = window.__integration;
       let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null;
       // Constant-space attempt latch continues after the diagnostic history reaches its cap.
-      const observation = { events, attempt: null, dispose: null };
+      const observation = { events, attempt: null, dispose: null,
+        // Only discrete consumption/click events and explicit driver read checks.
+        // Keep one bounded attempt after the frame-history cap, never full snapshots.
+        record(kind) {
+          const attempt = observation.attempt;
+          if (!attempt) return;
+          const g = x.game?.graph?.gameplay?.getSnapshot();
+          const p = [...x.round5.kit.items].find((p) => p.id === attempt.id);
+          const entry = { kind, ms: performance.now(), epochMs: Date.now(), route: x.round5.route,
+            consumed: attempt.consumed, session: g?.session?.state ?? null,
+            countdown: { state: g?.countdown?.state ?? null, value: g?.countdown?.value ?? null },
+            label: p?.label ?? null, disabled: p?.disabled ?? null };
+          if (kind === 'last-read') attempt.lastRead = entry;
+          else {
+            const timeline = attempt.timeline ??= [];
+            timeline.push(entry); if (timeline.length > 8) timeline.shift();
+          }
+        } };
       const off = x.menu.hands.onState((s) => {
         frames++;
         window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r }));
@@ -1597,7 +1615,9 @@ async function round5FirstVertical(J) {
         const p = [...x.round5.kit.items].find((p) => p.id === id);
         const consumed = s.consumed?.name ?? null, attempt = observation.attempt;
         if (consumed && consumed !== lastConsumed && attempt?.id === consumed
-          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && !s.ray && !s.tracked) attempt.consumed = true;
+          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && !s.ray && !s.tracked) {
+          attempt.consumed = true; observation.record('consume');
+        }
         lastConsumed = consumed;
         arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
@@ -1883,9 +1903,9 @@ async function round5FirstVertical(J) {
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
     await world?.dispose();
-    const rayEvents = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return o?.events ?? []; }).catch(() => []);
+    const { events: rayEvents, attempt: lastAttempt } = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return { events: o?.events ?? [], attempt: o?.attempt ?? null }; }).catch(() => ({ events: [], attempt: null }));
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, lastAttempt, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
