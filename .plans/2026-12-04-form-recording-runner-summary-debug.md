@@ -59,6 +59,10 @@ Select successful API device-registration records before applying camera/player 
 
 Helper cleanup02:12:27; Parent independent02:14:02 verified exact browser2111988/launcher2111968/tunnel2165142+2165147, unit/cgroup/root/profile and all four ports absent. Claimb67d9db480ed465c9f7e089af68a5c0f released02:14:16.016ET. Jobs109/112/121 collected; lifecycleymd40 closed. No live browser, tunnel, claim or remote leftovers. Evidence remains private local scratch under HOST `.tmp/integration-e2e/local-20261204-070648`; no private endpoint or credentials belong in this report.
 
+## Verification after the small source repair
+
+At02:28ET the existing helper suite passed4/4, including the mixed actual-event shape and the old unsafe filter's TypeError counterexample. The real captured collection replay passed camera/player kind-role selection, two distinct camera IDs, one player Start/End, two accepted manifests and55 credential-free PUTs. JSDoc/import/script-syntax/diff checks passed. At02:33ET both normal and synthetic-monthly-paused actual-handler HTTP readiness checks passed. No browser was started for these checks. The new predicate does not change production code or any existing assertion. A fresh full real journey is still required.
+
 ## Debugging record
 
 ```text

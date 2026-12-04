@@ -73,7 +73,7 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
-import { workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
+import { successfulWorkoutDeviceEvents, workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -2485,10 +2485,10 @@ async function pairedWorkoutRecording(J) {
     const starts = events.filter((event) => event.type === 'start');
     must(`${J.j} only the actual player participant ever requests Start`, starts.length === 1
       && starts[0].participant === 'player' && starts[0].status === 200);
-    const devices = events.filter((event) => event.path.endsWith('/devices') && event.status === 200 && ['front', 'side'].includes(event.role));
+    const registrations = successfulWorkoutDeviceEvents(events);
+    const devices = registrations.filter((event) => ['front', 'side'].includes(event.role));
     must(`${J.j} explicit wire kinds keep quiet cameras separate from the camera-less player`, devices.every((event) => event.kind === 'camera')
-      && events.some((event) => event.path.endsWith('/devices') && event.status === 200
-        && event.participant === 'player' && event.kind === 'player' && event.role === 'player'));
+      && registrations.some((event) => event.participant === 'player' && event.kind === 'player' && event.role === 'player'));
     must(`${J.j} actual account paired distinct front/side devices in one session`, devices.length === 2
       && new Set(devices.map((event) => event.deviceId)).size === 2 && devices.every((event) => event.sessionId === pairedBackend.sessionId));
     must(`${J.j} actual account has one native player start/end and two accepted manifests`, events.filter((event) => event.type === 'start' && event.status === 200).length === 1
