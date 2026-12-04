@@ -38,6 +38,8 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
   const prune = () => { for (const [name, part] of parts) if (!used.has(name)) { kit.remove(part); parts.delete(name); } };
   const button = (name, label, x, y, action, data, disabled = false) => add({
     name: `recording-${name}`, kind: "pill", x, y, w: 350, h: 76, label,
+    // The quiet panel overlaps Stop: keep its text plane in front, even when reused from setup.
+    depth: name === "stop-camera" ? 1.65 : undefined,
     disabled, onSelect: () => {
       if (disposed || !shown || disabled || !used.has(`recording-${name}`)) return;
       // A pending old target cannot start or leave a newly armed camera-only screen.

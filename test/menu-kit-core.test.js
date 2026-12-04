@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createKit } from '../src/menu/kit/index.js';
 import { createDrawing } from '../src/menu/kit/drawing.js';
+import { createWorkoutRecordingPanel } from '../src/menu/workout-recording-panel.js';
 
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -21,8 +22,8 @@ class Entity {
   destroy() { this.destroyed = true; for (const child of this.children) child.destroy(); }
 }
 function canvasContext() {
-  const fills = [];
-  return new Proxy({ fills, measureText(s) { return { width: String(s).length * 10,
+  const fills = [], texts = [];
+  return new Proxy({ fills, texts, fillText(text, x, y) { texts.push({ text, x, y }); }, measureText(s) { return { width: String(s).length * 10,
     actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(s).length * 10,
     actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }; },
   fill() { fills.push(this.fillStyle); }, fillRect() { fills.push(this.fillStyle); } },
@@ -70,6 +71,32 @@ function setup(t, partsTokens = {}) {
     tick(n = 6) { for (let i = 0; i < n; i++) app.emit('update', 0.1); } };
 }
 const part = { kind: 'pill', x: 800, y: 500, w: 320, h: 120, name: 'action', label: 'Back', corner: true };
+
+for (const cameraRole of ['front', 'side']) for (const fromSetup of [false, true]) {
+  test(`quiet ${cameraRole} stop text stays in front of its panel (${fromSetup ? 'reused setup target' : 'direct entry'})`, (t) => {
+    const s = setup(t), calls = [];
+    const panel = createWorkoutRecordingPanel({ kit: s.kit, onAction: (...args) => calls.push(args) });
+    const find = (key) => [...s.kit.items].find((it) => it.key === key && !it.removing);
+    const state = { pro: true, cameraOnly: true, cameraRole, cameraMode: `${cameraRole}-only`, state: 'ready' };
+    panel.show({ ...state, cameraArmed: !fromSetup });
+    const stop = find('recording-stop-camera');
+    if (fromSetup) panel.update({ cameraArmed: true });
+    assert.equal(find('recording-stop-camera'), stop, 'polling/reuse retains the same native target');
+    for (const [state, label] of [['ready', 'Stop camera'], ['recording', 'End camera recording']]) {
+      panel.update({ state }); s.tick();
+      const content = find('recording-content');
+      assert.ok(stop.canvas.g.texts.some((row) => row.text === label), 'real kit drawing receives the visible caption');
+      assert.ok(stop.base.z < content.base.z - 0.05,
+        'stop texture must be in front of the overlapping depth-writing panel, not just later in draw order');
+      assert.equal(stop.root.getPosition().z, stop.base.z);
+      assert.equal(stop.w, 350); assert.equal(stop.h, 76);
+    }
+    s.extras.get(stop.id).onSelect();
+    assert.deepEqual(calls, [['stop-camera', undefined]], 'native pointer target still stops only this camera');
+    assert.equal([...s.kit.items].some((it) => !it.removing && it.key === 'recording-play'), false);
+    panel.dispose();
+  });
+}
 
 test('malformed supplier/view reports a clear shape error without falling back or leaking a root', (t) => {
   const s = setup(t), pc = { Entity, Vec3 };
