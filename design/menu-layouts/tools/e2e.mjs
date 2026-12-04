@@ -615,7 +615,8 @@ ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted pat
 await step('signin-flat', 'handle');
 await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'weekly-goal');
+await step('age-confirm', 'multiplayer-options');
+await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes Handle→Avatar→Birthday but still requires setup');
 await step('setup-switch', 'signin');
@@ -804,7 +805,8 @@ await step('age-change', 'age');
 await step('day-prev', 'age');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-await step('age-confirm', 'weekly-goal');
+await step('age-confirm', 'multiplayer-options');
+await step('multiplayer-save', 'weekly-goal');
 await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
 ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.state.birthday?.[k] === birthday[k]), selectedBirthday), 'Confirm saves the full selected month/day/year');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#') && window.__ml.state.avatar === 'leaf'), 'new Handle→Avatar→Birthday signup returns signed-in to its Account origin');
@@ -1650,6 +1652,10 @@ async function checkUtilities() {
   await checkSettingsUtility('home-v2-calibration', 'Calibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Calibrate preserves the selected input without reselection');
   await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'v2-calibrate-again']);
+  await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'tpose-ring' && i.done), null, { timeout: 5000 });
+  ok(await screen() === 'home-v2-calibration' && (await part('tpose-ring'))?.text.includes('Calibrated'), 'existing mockup progress completes in Settings>Calibrate without leaving the page');
+  await change('v2-calibrate-again');
+  ok((await part('tpose-ring'))?.text.includes('Hold a T-pose'), 'native Calibrate again refreshes the existing progress path');
   await backToHome();
   await step('v2-utility-sound', 'home-v2-audio'); await checkpoint();
   await checkSettingsUtility('home-v2-audio', 'Audio');
@@ -1674,6 +1680,77 @@ async function checkUtilities() {
   ok(await page.evaluate(() => window.__ml.state.audio.music === 10 && window.__ml.state.audio.sfx === 10), 'audio values persist across native navigation');
   await backToHome();
 }
+async function checkMultiplayer() {
+  const keys = ['presence', 'movement', 'friendsCanJoin', 'voice'];
+  const draft = () => page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
+  for (const [band, years, expected] of [['adult', 30, true], ['teen', 15, false]]) {
+    await setupV2();
+    await page.evaluate(years => {
+      const now = new Date(); window.__ml.state.birthday = { y: now.getFullYear() - years, m: now.getMonth(), d: now.getDate() };
+      window.__ml.multiplayerState.preferences = {}; window.__ml.multiplayerState.initializedBand = null;
+    }, years);
+    await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
+    const initial = await draft();
+    ok(keys.every(key => initial[key] === expected), `${band} starts with four independent ${expected ? 'ON' : 'OFF'} preferences`);
+    const media = await page.evaluate(() => window.__mlMediaRequests.length);
+    for (const key of keys) {
+      const before = await draft(); await change(`multiplayer-${key}`); const after = await draft();
+      ok(keys.every(k => after[k] === (k === key ? !before[k] : before[k])), `${band} ${key} toggle changes only its own choice`);
+    }
+    if (band === 'teen') await change('multiplayer-voice');
+    const selected = await draft();
+    await step('multiplayer-privacy', 'privacy-policy'); await step('privacy-policy-back', 'settings-multiplayer');
+    ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'Privacy policy returns without losing unsaved choices');
+    await step('multiplayer-save', 'home-v2'); await checkpoint();
+    ok(await page.evaluate(n => window.__mlMediaRequests.length === n, media), 'saving multiplayer preferences opens neither microphone nor camera');
+    await step('v2-settings-multiplayer', 'settings-multiplayer');
+    ok(JSON.stringify(await draft()) === JSON.stringify(selected), `${band} saved choices including explicit false survive reopening`);
+    await change('multiplayer-presence'); await step('multiplayer-cancel', 'home-v2');
+    await step('v2-settings-multiplayer', 'settings-multiplayer');
+    ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'Cancel discards the unsaved preference change');
+    await demoAction('multiplayer-save-failure'); await checkpoint();
+    ok(await screen() === 'settings-multiplayer' && !!await part('multiplayer-save-error') && JSON.stringify(await draft()) === JSON.stringify(selected), 'save error retains draft and stays on preferences');
+    await step('multiplayer-save', 'home-v2');
+    if (band === 'teen') {
+      // Explicit fixture age correction tests the no-automatic18-opt-in rule, not a clock claim.
+      await page.evaluate(() => { window.__ml.state.birthday.y -= 3; });
+      await step('v2-settings-multiplayer', 'settings-multiplayer');
+      ok(JSON.stringify(await draft()) === JSON.stringify(selected), 'turning18 never changes saved teen preferences');
+      await step('multiplayer-cancel', 'home-v2');
+    }
+    await backToHome();
+  }
+  for (const years of [null, 10]) {
+    await setupV2();
+    await page.evaluate(years => { const t = new Date(); window.__ml.state.birthday = years === null ? null : { y: t.getFullYear() - years, m: t.getMonth(), d: t.getDate() }; }, years);
+    await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer');
+    ok(await part('multiplayer-presence') === null && await part('multiplayer-save') === null && !!await part('multiplayer-age'), `${years === null ? 'unknown age' : 'under13'} cannot access multiplayer toggles or save`);
+    await backToHome();
+  }
+}
+async function checkSafetyAndData() {
+  await setupV2(); await change('v2-nav-settings');
+  await step('v2-settings-safety', 'settings-safety'); await checkpoint();
+  const before = (await part('safety-mute'))?.label;
+  await change('safety-mute'); ok((await part('safety-mute'))?.label !== before, 'native Mute changes the selected athlete only');
+  await change('safety-mute'); ok((await part('safety-mute'))?.label === before, 'native Unmute restores the selected athlete');
+  await step('safety-block', 'safety-confirm'); await step('safety-confirm-cancel', 'settings-safety');
+  ok((await part('safety-block'))?.label === 'Block', 'cancelled Block leaves athlete unblocked');
+  await step('safety-block', 'safety-confirm'); await step('safety-confirm-yes', 'settings-safety');
+  ok((await part('safety-block'))?.label === 'Unblock', 'confirmed Block updates the review-local athlete');
+  await step('safety-report', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
+  ok((await part('safety-confirm-body'))?.text.includes('Harassment'), 'Report confirmation retains the selected reason');
+  await step('safety-confirm-yes', 'settings-safety');
+  ok((await part('safety-history'))?.text.some(t => t.includes('1 reports saved') && t.includes('No report has been sent')), 'report is honestly saved only in the review, not submitted');
+  await change('v2-nav-settings'); await step('v2-settings-data', 'settings-data');
+  await step('data-download', 'account-data-download');
+  ok((await part('account-rights-explanation'))?.text.some(t => t.includes('cannot export a real account')), 'Download my data honestly explains review-only availability');
+  await step('account-rights-back', 'settings-data'); await step('data-delete', 'account-data-delete');
+  ok(await part('data-delete-confirm') === null, 'Delete requires a separate native review before confirmation');
+  await step('data-delete-review', 'account-data-delete'); await change('data-delete-confirm');
+  ok(!!await part('data-delete-unavailable') && await page.evaluate(() => window.__ml.state.account === 'free'), 'confirmed review deletion reports unavailable and never deletes the real account');
+  await step('account-rights-back', 'settings-data'); await backToHome();
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -1685,6 +1762,9 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
   await demoAction(`account-${account === 'premium' ? 'free' : 'premium'}`); await checkpoint();
   ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
 }
+await checkUtilities();
+await checkMultiplayer();
+await checkSafetyAndData();
 await setupV2();
 await checkFrozenRowArrows();
 await checkStatsBaseline();
@@ -1761,7 +1841,27 @@ async function scrollFeed(feed) {
 await change('v2-community-activity');
 ok((await v2()).community === 'activity', 'native Activity tab changes selected community state');
 await checkCommunityRows('activity');
+for (const [id, expected] of [[0, 'Level up 18 → 24'], [1, 'Achievement earned'], [2, 'New High Score']]) {
+  const text = (await part(`v2-activity-${id}`))?.text || [];
+  ok(text.includes(expected) && text.filter(t => /^(Level up|Achievement earned|New High Score|Finished playlist)/.test(t)).length === 1, `activity${id} draws exactly one priority event: ${expected}`);
+}
+const icons = [];
+for (const [type, glyph] of [['heart', '♥'], ['applause', '👏'], ['fire', '🔥']]) {
+  const s = await surface(`v2-react-0-${type}`), ink = s?.ink.find(r => r.text === glyph);
+  ok(!!ink && (type !== 'heart' || String(ink.color).toLowerCase() === '#ff78b0'), `${type} uses the actual approved icon/heart colour`);
+  if (ink) icons.push({ width: (ink.right - ink.left) / 2, height: (ink.bottom - ink.top) / 2 });
+}
+ok(icons.length === 3 && icons.every(r => Math.abs(r.width - 24) <= 0.5 && Math.abs(r.height - 24) <= 0.5), `three reaction icons have equal24px actual rendered ink: ${JSON.stringify(icons)}`);
+await step('v2-activity-cover-0', 'playlist'); await checkpoint();
+ok(await page.evaluate(() => !!window.__ml.nav.params.id), 'right Activity cover opens its actual playlist preview');
+await backToHome(); await change('v2-community-activity');
+await step('v2-activity-achievement-1', 'next-themes'); await checkpoint();
+ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps' && window.__ml.nav.params.animateAchievement === true), 'native achievement icon opens Achievements with the specific earned item');
+await backToHome(); await change('v2-community-activity');
 await scrollFeed('activity');
+await change('v2-activity-down'); await change('v2-activity-down');
+ok((await part('v2-activity-3'))?.text.includes('Finished playlist'), 'no qualifying level/achievement/highscore falls back to Finished playlist');
+await change('v2-activity-up'); await change('v2-activity-up');
 await change('v2-activity-down');
 const scrolledActivity = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-activity-\d+$/.test(i.key)).sort((a, b) => a.y - b.y).at(-1)?.key);
 if (!scrolledActivity) throw new Error('Scrolled Activity must expose an absolute entry identity');
@@ -1933,7 +2033,8 @@ await click('signin-account-path'); await settle();
 ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'native Demo selects new-account return');
 await step('signin-flat', 'handle'); await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'weekly-goal');
+await step('age-confirm', 'multiplayer-options');
+await step('multiplayer-save', 'weekly-goal');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
 // The separately published review also delivers its browsable image gallery.
@@ -1941,12 +2042,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 29 && await page.locator('#screens img').count() === 48, 'public gallery contains the intended29 states and48 actual images');
+  ok(await page.locator('#screens > section').count() === 39 && await page.locator('#screens img').count() === 68, 'public gallery contains the intended39 states and68 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all48 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all68 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });

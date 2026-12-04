@@ -227,6 +227,16 @@ export const SHOTS = [
   ['home-v2-calibrate-vr', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'vr', calibrated: true }],
   ['home-v2-audio-limits', 'home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' }, "Object.assign(window.__ml.state.audio, { music: 0, sfx: 10 }); window.__ml.nav.go('home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } });"],
 ];
+// Explicit drafts are visual fixtures, not evidence of saved/default preferences.
+SHOTS.push(
+  ['home-v2-signup-multiplayer-adult', 'multiplayer-options', { draft: { presence: true, movement: true, friendsCanJoin: true, voice: true }, next: 'account' }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }],
+  ['home-v2-signup-multiplayer-teen', 'multiplayer-options', { draft: { presence: false, movement: false, friendsCanJoin: false, voice: false }, next: 'account' }, { account: 'free', age: 'teen', birthday: { y: 2011, m: 4, d: 1 } }],
+  ['home-v2-settings-multiplayer', 'settings-multiplayer', { draft: { presence: true, movement: false, friendsCanJoin: true, voice: false }, from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', age: 'adult', birthday: { y: 1994, m: 4, d: 1 } }],
+  ['home-v2-settings-safety', 'settings-safety', {}, { account: 'free' }],
+  ['home-v2-settings-data', 'settings-data', {}, { account: 'free' }],
+  ['home-v2-safety-block-confirm', 'safety-confirm', { action: 'block', handle: 'sam#4821', fromParams: { panel: 'settings' } }, { account: 'free' }],
+  ['home-v2-data-delete-confirm', 'account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }, { account: 'free' }],
+);
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
 if (!SHOTS.length) throw new Error('No matching capture states');
@@ -499,6 +509,32 @@ for (const xr of [false, true]) {
         return live.some(i => i.key?.startsWith('v2-')) && live.some(i => (window.__mlShotText.get(i.canvas) || []).some(Boolean));
       });
       if (!meaningful) throw new Error(`Empty Home v2 capture: ${s[0]} ${mode}`);
+    }
+    if (s[0] === 'home-v2-activity') {
+      // The existing Activity anchor already contains Rio's achievement event;
+      // do not add a redundant feed screenshot for the same visible state.
+      const valid = await page.evaluate(() => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const row = live.find(i => i.key === 'v2-activity-1');
+        return row && (window.__mlShotText.get(row.canvas) || []).includes('Achievement earned')
+          && live.some(i => i.key === 'v2-activity-achievement-1' && i.target && !i.disabled);
+      });
+      if (!valid) throw new Error(`Activity achievement anchor missing: ${mode}`);
+    }
+    if (['home-v2-calibration', 'home-v2-audio', 'multiplayer-options', 'settings-multiplayer', 'settings-safety', 'settings-data', 'safety-confirm', 'account-data-delete'].includes(s[1])) {
+      const valid = await page.evaluate(([screen, params]) => {
+        const ml = window.__ml, live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const expected = screen === 'home-v2-calibration' ? ['v2-calibrate-panel']
+          : screen === 'home-v2-audio' ? ['v2-audio-panel', 'v2-audio-music-value', 'v2-audio-sfx-value']
+          : ['multiplayer-options', 'settings-multiplayer'].includes(screen) ? ['multiplayer-panel', 'multiplayer-presence', 'multiplayer-movement', 'multiplayer-friendsCanJoin', 'multiplayer-voice']
+          : screen === 'settings-safety' ? ['safety-mute', 'safety-block', 'safety-report']
+          : screen === 'settings-data' ? ['data-download', 'data-delete', 'data-policy']
+          : screen === 'safety-confirm' ? ['safety-confirm-cancel', 'safety-confirm-yes'] : ['data-delete-confirm', 'account-rights-back'];
+        return expected.every(key => live.some(i => i.key === key))
+          && ml.homeV2State.panel === (screen === 'multiplayer-options' ? 'home' : 'settings')
+          && (!params.draft || Object.entries(params.draft).every(([key, value]) => ml.nav.params.draft[key] === value));
+      }, [s[1], s[2]]);
+      if (!valid) throw new Error(`Round3 capture contract missing: ${s[0]} ${mode}`);
     }
     if (['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
       const feed = s[0].includes('friends') ? 'friends' : 'activity';
