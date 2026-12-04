@@ -527,7 +527,8 @@ for (const xr of [false, true]) {
         await nativeXrScroll(page, 'v2-row-prev-0', ['v2-card-0-'], 'v2-card-0-1', 'x', 1, viewport);
       }
       const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
-      const viewport = { x: x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 };
+      // Same clip windows as screens-home-v2.js (Friends285/402, Activity276/492).
+      const viewport = { x: x - 146, y: feed === 'friends' ? 285 : 276, w: 292, h: feed === 'friends' ? 402 : 492 };
       const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
       const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
       await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
