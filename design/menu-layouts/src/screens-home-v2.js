@@ -200,7 +200,7 @@ function community({ kit, nav }, x = 1380) {
     const y = 354 + i * 168;
     out.push(part(kit, `v2-activity-${i}`, x, y, 292, 148, (g) => {
       avatar(g, a.name, 29, 26, 17); text(g, a.name, 56, 30, { size: 20 });
-      text(g, a.title, 17, 69, { size: 19 }); text(g, a.detail, 17, 96, { size: 14, color: MUTED, weight: 400 });
+      text(g, a.title, 17, 63, { size: 19 }); text(g, a.detail, 17, 84, { size: 14, color: MUTED, weight: 400 });
     }, undefined, { depth: 1.75 }));
     ['heart', '100', 'fire'].forEach((type, k) => {
       const key = `${i}-${type}`, label = type === 'heart' ? '♥' : type === '100' ? '100' : '🔥';

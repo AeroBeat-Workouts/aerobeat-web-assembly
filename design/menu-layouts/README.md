@@ -12,7 +12,7 @@ The last correction tightens only the three Home hit regions through the existin
 
 ## Home v2 candidate (December 3–4, mhmnw)
 
-Source implementation is integrated under `.plans/2026-12-03-home-v2.md`; the first complete build succeeds. Browser/visual checks and publication are pending. Do not treat the prior candidate's results below as Home v2 acceptance.
+Source candidate `86964190` / `index-D33CeJfe.js` completed the existing Home native suite **613 passed, 0 failed**, then all **25 states / 40 actual images** (15 wide flat+IWER pairs and10 portrait states), with no page errors. Image review caught Activity details underneath reaction-button glass; the only subsequent product change moves two text baselines. That corrected `index-DVFQ-90h.js` builds and its existing affected Activity flat/IWER pair passes; the actual flat image shows all three subtitles clear. Prior613/0 belongs toD33, not silently relabelled. Retained shared suites, current final gallery and publication remain pending. Earlier historical results below are not Home v2 acceptance.
 
 Home v2 compares three workout rows with two visible rows plus scrolling. Its personal progress panel, community tabs and bottom navigation share the existing Aqua world. Demo selects account/data variants and the three narrow-screen comparisons: camera pan, camera rotation or panel tabs. In pan/rotation mode, Left/Right or A/D move the **preview** body position; Down/S centres it. These controls demonstrate camera layout, not webcam/head tracking. Weekly goals have one shared review-local value, selected during signup and editable from Settings; Back cancels an unsaved change.
 
@@ -96,7 +96,7 @@ Revision 5 adds ordinary Aqua glass pill/panel corner buttons to Derrick's 2026-
    - The panel sits lower left: playlist rows, the current song's timeline, 5 level dots, song score and combo top right.
    - Under it, one large **Pause workout** button. Every control lives on the pause panel, front and centre.
    - The panel is semi-transparent until a pointer is over it.
-5. **Between songs.** Front and centre: the next song, playlist progress ("Song 3 of 20"), a **10 s countdown** that starts the next song, **Pause/Resume**, **Start now** and **Exit workout**, and workout stats for the song just played. Three stat options to compare (Mock · stats option):
+5. **Between songs.** Front and centre: the next song, playlist progress ("Song 3 of 20"), a **10 s countdown** that starts the next song, **Pause/Resume**, **Start now** and **Exit workout**, and workout stats for the song just played. Three stat options to compare (Demo → Between songs):
    - **A Workout:** minutes so far, punches (Boxing) or swings (Flow) this song, estimated calories.
    - **B Streak & score:** day streak, athlete score change so far, minutes.
    - **C Effort:** level reached, moves this song, active time.
@@ -108,7 +108,7 @@ Revision 5 adds ordinary Aqua glass pill/panel corner buttons to Derrick's 2026-
 8. **Settings.** Group bubbles: Personal theme, Account, Comfort, Audio, Input, and Dev mode (dev/admin only).
    - Personal theme: a grid of each theme's world with no UI, crowned for free athletes. Choosing one shows the swap: a fade to black in VR, a crossfade flat.
 9. **Account.** Sign in/out, tier, handle, friend code, subscription, privacy (capture opt-out, friends and share switches, teen 18+ locks), notifications (email switches, SMS opt-in with consent and a 6-digit code, time zone).
-10. **Sign-in.** Flat: **Continue to sign in** represents hosted login; no real popup opens in this mock. **Mock · returning / new account** chooses which hosted return to demonstrate.
+10. **Sign-in.** Flat: **Continue to sign in** represents hosted login; no real popup opens in this mock. **Demo → New account / Returning account** chooses which hosted return to demonstrate.
     - Returning athletes sign in and return to their origin screen or Home (setup until input is chosen and calibrated), without Handle, Avatar or Birthday.
     - Only a new account, after hosted signup returns, follows **Handle → Avatar → Birthday → return**. Device-code approval honours the same mock choice. Back from any registration step cancels to guest.
     - Avatar offers premade **Pets, Icons, Shapes and Nature** choices, explicitly placeholder art, never photos or uploads. The selection appears in Account and the account chip. The eight finished assets still needed are listed below.
@@ -135,7 +135,7 @@ Revision 5 adds ordinary Aqua glass pill/panel corner buttons to Derrick's 2026-
 
 - **The gameplay highway and notes** are a quick drawing, not the real renderer. The arrows on the notes point the wrong way, the highway scrolls the wrong way, and the playfield sits on the water's surface where it looks underwater. The real game keeps AeroBeat's renderer, note shapes and playfield; themes set colours only.
 - **All data is fake:** playlists, scores, friends, stats, the device code and the payment link.
-- **Grey dashed "Mock · …" pills** stand in for an API or for the athlete (for example "approved on phone", "whole body in view", "stats option").
+- **The single Demo picker** selects local account/data/workout states, including phone approval, upper-body framing and between-song stats. These choices do not call a real service or claim actual camera tracking. Inline developer-state controls have been removed.
 - **Only Frutiger Aqua is built.** The theme swap shows the transition and returns.
 - **Avatar art is placeholder canvas geometry**, not finished production art. Needed set: Pets — Aqua cat (`cat`), Lagoon pup (`dog`); Icons — Energy bolt (`bolt`), Sun star (`star`); Shapes — Glass orb (`orb`), Aqua gem (`diamond`); Nature — Fresh leaf (`leaf`), Sun bloom (`flower`). Eight consistent finished avatar assets are still needed. There is no photo/upload path.
 
@@ -191,7 +191,7 @@ BROWSER_WS="$SPARK_BROWSER_WS" node design/menu-layouts/tools/e2e.mjs [url]
 
 Still open. The mockup takes the choice in *italics* for now.
 
-1. **Between-songs stats.** Which option: *A Workout* (minutes, punches or swings, calories), *B Streak & score*, or *C Effort* (level, moves, active time)? Try "Mock · stats option".
+1. **Between-songs stats.** Which option: *A Workout* (minutes, punches or swings, calories), *B Streak & score*, or *C Effort* (level, moves, active time)? Try "Demo → Between songs".
 2. **System strip position.** *Bottom centre; hidden in setup, gameplay and pause.* Should wide flat screens move it to a corner?
 3. **Use Theme for free athletes.** *On and crowned; free athletes get the playlist's theme.* Correct?
 4. **Seated option.** Does the playlist option duplicate the Comfort setting?
