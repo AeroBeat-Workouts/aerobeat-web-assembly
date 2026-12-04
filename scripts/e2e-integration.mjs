@@ -73,7 +73,7 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
-import { successfulWorkoutDeviceEvents, workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
+import { forwardWorkoutRecordingRequest, successfulWorkoutDeviceEvents, workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -1590,14 +1590,8 @@ async function workoutRecordingFixture(J) {
     serverTimeMs: Date.now(), ...(startAtMs ? { startAtMs } : {}), reason: ended ? 'early_end' : 'complete',
     cameras: [{ deviceId: 'qa-front', role: 'front', ready: true }] });
   await J.page.addInitScript(observeWorkoutMedia);
-  const forwardActual = async (route) => {
-    const request = route.request();
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' } });
-    const source = new URL(request.url());
-    const response = await route.fetch({ url: pairedBackend.browserOrigin + source.pathname + source.search,
-      headers: { ...await request.allHeaders(), 'x-e2e-participant': J.recordingRole }, maxRedirects: 0 });
-    await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });
-  };
+  const forwardActual = (route) => forwardWorkoutRecordingRequest(route, {
+    browserOrigin: pairedBackend.browserOrigin, participant: J.recordingRole, events: pairedBackend.events });
   if (workoutPaired) await J.page.route(`${origin}/local-workout-media/*`, forwardActual);
   if (!workoutPaired) await J.page.route(`${origin}/__e2e-workout-put/*`, async (route) => {
     const req = route.request(), index = Number(new URL(req.url()).pathname.split('/').at(-1));
