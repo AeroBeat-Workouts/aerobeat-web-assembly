@@ -430,7 +430,15 @@ export function createKit(menu, pc) {
     // Advance only group owners. Interiors consume exactly the same progress,
     // even when the owner was built after its content or is being dismissed.
     for (const it of items) if (it.revealPanel === it) {
-      it.show = it.want > it.show ? Math.min(it.want, it.show + dt / 0.375) : Math.max(it.want, it.show - dt / 0.32);
+      // Per-panel reveal delay is counted here, not by timers, so the small ordered
+      // stagger survives slow frames (two timers can otherwise fire in one frame).
+      let step = dt;
+      if (it.want > it.show && it.revealDelay > 0) {
+        it.revealDelay -= dt;
+        if (it.revealDelay > 0) continue;
+        step = -it.revealDelay; it.revealDelay = 0;
+      }
+      it.show = it.want > it.show ? Math.min(it.want, it.show + step / 0.375) : Math.max(it.want, it.show - dt / 0.32);
     }
     for (const it of [...items]) {
       const owner = it.revealPanel;
@@ -514,9 +522,8 @@ export function createKit(menu, pc) {
           : [...owners].sort((a, b) => distance(a, it) - distance(b, it)))[0];
         it.show = 0; it.want = 0;
       }
-      owners.forEach((owner, i) => setTimeout(() => {
-        for (const it of parts) if (it.revealPanel === owner && it.alive && !it.removing) it.want = 1;
-      }, (delay + i * stagger) * 1000));
+      owners.forEach((owner, i) => { owner.revealDelay = delay + i * stagger; });
+      for (const it of parts) it.want = 1;
     },
   };
 }
