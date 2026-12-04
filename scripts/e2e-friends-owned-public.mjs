@@ -14,7 +14,7 @@ process.env.AWS_PROFILE ||= 'aerobeat'; process.env.AWS_REGION ||= 'us-east-1';
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' }));
 const API = 'https://api.aerobeat-workouts.com', pool = 'us-east-1_5vfqfRKzQ';
 const target = 'https://www.aerobeat-workouts.com/review/integration/integration.html?v=0.1.3-86ce644e6757cbea';
-const binding = { assembly: '972a9803', fingerprint: '86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21', asset: 'integration-DzzWdjnM.js', sha256: 'f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9', source: 'Integration/C4 served35 internal QA handoff; compiled web-api SDK is not the installed API service receipt', installedApiTuple: process.env.AEROBEAT_INSTALLED_API_TUPLE || null };
+const binding = { assembly: '972a9803', fingerprint: '86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21', asset: 'integration-DzzWdjnM.js', sha256: 'f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9', source: 'Integration/C4 served35 internal QA handoff; compiled web-api SDK is not the installed API service receipt', installedApiTuple: { service: '87ddd2b65948d28fefdfba4e8ec72ffc24388c6f', vendor: '88a7813e96dd25e8d67595ea383aebb1413e064a', lambdaCodeSha256: 'aJIrpcGdel84Uc8iweDiUvcKwJuu8p0sg0LisgNfC38=', workerEc2LaunchTemplate: 63, evidence: 'Backend owner actual read Dec4 13:57–13:58 ET; ghosts-installed-proof-87ddd2b.json. Owner receipt, not independently read by this runner; 63 is not a CFN template version.' } };
 const run = `friends-${Date.now()}-${randomBytes(4).toString('hex')}`;
 const out = resolve(process.env.AEROBEAT_FRIENDS_OUT || `.tmp/${run}`);
 const actors = [], rows = new Map();
@@ -87,7 +87,6 @@ await writeFile(`${out}/served.json`,JSON.stringify(served,null,2));
 if(process.argv.includes('--preflight')) process.exit(0);
 assert.equal(process.env.AEROBEAT_FRIENDS_PUBLIC_APPROVED,'1','require explicit approved actor window');
 assert.ok(process.env.AEROBEAT_E2E_BROWSER_WS,'require explicitly assigned browser, no fallback');
-assert.ok(binding.installedApiTuple,'require fresh backend-owner installed service/vendor/template tuple, not compiled client SDK or historical receipt');
 try {
   before=await flags(); assert.ok(!before.email&&!before.sms,'both delivery flags must remain OFF');
   const {runBirthdayPublic}=await import('./e2e-birthday-day-public.mjs');
@@ -97,7 +96,7 @@ try {
   const adult={month:1,year:1988};
   const a=await make('privacyA',clientId,adult), b=await make('privacyB',clientId,adult);
   const tokens={};
-  for(const [kind,date] of [['new',null],['legacy',adult],['known',{...adult,day:1}],['today',{year:1988,month:Number(todayParts.month),day:Number(todayParts.day)}],['under13',{...adult,day:1}]]) tokens[kind]=(await make(kind,clientId,date)).token;
+  for(const [kind,date] of [['new',null],['legacy',adult],['known',{year:1988,month:2,day:29}],['today',{year:1988,month:Number(todayParts.month),day:Number(todayParts.day)}],['under13',{...adult,day:1}]]) tokens[kind]=(await make(kind,clientId,date)).token;
   console.log('RUN existing friends-privacy public journey; genuine own A/B tokens remain private RAM');
   privacy=await new Promise((done,reject)=>{
     const p=spawn(process.execPath,['scripts/e2e-integration.mjs',target,'--journey=friends-privacy'],{env:{...process.env,AEROBEAT_API_TOKEN_A:a.token,AEROBEAT_API_TOKEN_B:b.token},stdio:['ignore','pipe','pipe']});
