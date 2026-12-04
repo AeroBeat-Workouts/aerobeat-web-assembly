@@ -1,0 +1,42 @@
+{
+  "case": "home-free-vr",
+  "referenceId": "08-home-free",
+  "tier": "structural",
+  "designRevision": 1,
+  "pairing": "VALID",
+  "actualPartCount": 10,
+  "verdict": "GO WITH FOLLOW-UPS — scoped observable structure; not full fidelity PASS",
+  "basis": "Registered layout and restored account-summary roles match; dynamic real data/accepted placeholders, approved Coming soon, capture/context and below-tier residuals retained.",
+  "rawPixels": 1010972,
+  "rawPercent": 98.727734375,
+  "threshold40Pixels": 235923,
+  "threshold40Percent": 23.03935546875,
+  "regions": 1486,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 1425,
+    "pixels": 2024,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "propertyRowsNotAcceptanceCounts": 345,
+  "propertyStatusesNotAcceptanceCounts": {
+    "PASS": 295,
+    "RESIDUAL": 10,
+    "UNKNOWN": 40
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "action-bindings.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}

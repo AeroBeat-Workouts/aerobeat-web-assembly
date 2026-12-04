@@ -1,0 +1,1237 @@
+[
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "x",
+    "value": 430,
+    "source": "reference-observation.json#/observation/parts/0/x"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "y",
+    "value": 420,
+    "source": "reference-observation.json#/observation/parts/0/y"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "w",
+    "value": 500,
+    "source": "reference-observation.json#/observation/parts/0/w"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "h",
+    "value": 500,
+    "source": "reference-observation.json#/observation/parts/0/h"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/0/depth"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "canvasSize",
+    "value": [
+      500,
+      500
+    ],
+    "source": "reference-observation.json#/observation/parts/0/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "plateSize",
+    "value": [
+      350,
+      350
+    ],
+    "source": "reference-observation.json#/observation/parts/0/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "daily",
+    "property": "canvas",
+    "value": {
+      "width": 1050,
+      "height": 1050
+    },
+    "source": "reference-observation.json#/observation/parts/0/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "x",
+    "value": 950,
+    "source": "reference-observation.json#/observation/parts/1/x"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "y",
+    "value": 340,
+    "source": "reference-observation.json#/observation/parts/1/y"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "w",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/1/w"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "h",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/1/h"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/1/depth"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "reference-observation.json#/observation/parts/1/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "reference-observation.json#/observation/parts/1/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-recommended",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "reference-observation.json#/observation/parts/1/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "x",
+    "value": 1190,
+    "source": "reference-observation.json#/observation/parts/2/x"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "y",
+    "value": 340,
+    "source": "reference-observation.json#/observation/parts/2/y"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "w",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/2/w"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "h",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/2/h"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/2/depth"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "reference-observation.json#/observation/parts/2/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "reference-observation.json#/observation/parts/2/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-popular",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "reference-observation.json#/observation/parts/2/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "x",
+    "value": 1430,
+    "source": "reference-observation.json#/observation/parts/3/x"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "y",
+    "value": 340,
+    "source": "reference-observation.json#/observation/parts/3/y"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "w",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/3/w"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "h",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/3/h"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/3/depth"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "reference-observation.json#/observation/parts/3/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "reference-observation.json#/observation/parts/3/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "foryou-newToYou",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "reference-observation.json#/observation/parts/3/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "x",
+    "value": 300,
+    "source": "reference-observation.json#/observation/parts/4/x"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "y",
+    "value": 820,
+    "source": "reference-observation.json#/observation/parts/4/y"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "w",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/4/w"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "h",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/4/h"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/4/depth"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "reference-observation.json#/observation/parts/4/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "reference-observation.json#/observation/parts/4/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "library",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "reference-observation.json#/observation/parts/4/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "x",
+    "value": 1300,
+    "source": "reference-observation.json#/observation/parts/5/x"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "y",
+    "value": 820,
+    "source": "reference-observation.json#/observation/parts/5/y"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "w",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/5/w"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "h",
+    "value": 210,
+    "source": "reference-observation.json#/observation/parts/5/h"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/5/depth"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "reference-observation.json#/observation/parts/5/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "reference-observation.json#/observation/parts/5/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "search",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "reference-observation.json#/observation/parts/5/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "x",
+    "value": 696,
+    "source": "reference-observation.json#/observation/parts/6/x"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "y",
+    "value": 958,
+    "source": "reference-observation.json#/observation/parts/6/y"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "w",
+    "value": 190,
+    "source": "reference-observation.json#/observation/parts/6/w"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "h",
+    "value": 58,
+    "source": "reference-observation.json#/observation/parts/6/h"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "depth",
+    "value": 1.6,
+    "source": "reference-observation.json#/observation/parts/6/depth"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "canvasSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "reference-observation.json#/observation/parts/6/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "plateSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "reference-observation.json#/observation/parts/6/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "strip-exitvr",
+    "property": "canvas",
+    "value": {
+      "width": 570,
+      "height": 174
+    },
+    "source": "reference-observation.json#/observation/parts/6/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "x",
+    "value": 904,
+    "source": "reference-observation.json#/observation/parts/7/x"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "y",
+    "value": 958,
+    "source": "reference-observation.json#/observation/parts/7/y"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "w",
+    "value": 190,
+    "source": "reference-observation.json#/observation/parts/7/w"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "h",
+    "value": 58,
+    "source": "reference-observation.json#/observation/parts/7/h"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "depth",
+    "value": 1.6,
+    "source": "reference-observation.json#/observation/parts/7/depth"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "canvasSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "reference-observation.json#/observation/parts/7/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "plateSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "reference-observation.json#/observation/parts/7/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "strip-settings",
+    "property": "canvas",
+    "value": {
+      "width": 570,
+      "height": 174
+    },
+    "source": "reference-observation.json#/observation/parts/7/canvas"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "x",
+    "value": 1390,
+    "source": "reference-observation.json#/observation/parts/8/x"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "y",
+    "value": 96,
+    "source": "reference-observation.json#/observation/parts/8/y"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "w",
+    "value": 320,
+    "source": "reference-observation.json#/observation/parts/8/w"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "h",
+    "value": 130,
+    "source": "reference-observation.json#/observation/parts/8/h"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "depth",
+    "value": 1.75,
+    "source": "reference-observation.json#/observation/parts/8/depth"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "canvasSize",
+    "value": [
+      320,
+      130
+    ],
+    "source": "reference-observation.json#/observation/parts/8/canvasSize"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "plateSize",
+    "value": [
+      320,
+      130
+    ],
+    "source": "reference-observation.json#/observation/parts/8/plateSize"
+  },
+  {
+    "side": "reference",
+    "part": "account-chip",
+    "property": "canvas",
+    "value": {
+      "width": 960,
+      "height": 390
+    },
+    "source": "reference-observation.json#/observation/parts/8/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "x",
+    "value": 430,
+    "source": "actual-observation.json#/before/parts/0/x"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "y",
+    "value": 420,
+    "source": "actual-observation.json#/before/parts/0/y"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "w",
+    "value": 500,
+    "source": "actual-observation.json#/before/parts/0/w"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "h",
+    "value": 500,
+    "source": "actual-observation.json#/before/parts/0/h"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/0/depth"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "canvasSize",
+    "value": [
+      500,
+      500
+    ],
+    "source": "actual-observation.json#/before/parts/0/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "plateSize",
+    "value": [
+      350,
+      350
+    ],
+    "source": "actual-observation.json#/before/parts/0/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "daily",
+    "property": "canvas",
+    "value": {
+      "width": 1050,
+      "height": 1050
+    },
+    "source": "actual-observation.json#/before/parts/0/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "x",
+    "value": 950,
+    "source": "actual-observation.json#/before/parts/1/x"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "y",
+    "value": 340,
+    "source": "actual-observation.json#/before/parts/1/y"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "w",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/1/w"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "h",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/1/h"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/1/depth"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "actual-observation.json#/before/parts/1/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "actual-observation.json#/before/parts/1/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-recommended",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "actual-observation.json#/before/parts/1/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "x",
+    "value": 1190,
+    "source": "actual-observation.json#/before/parts/2/x"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "y",
+    "value": 340,
+    "source": "actual-observation.json#/before/parts/2/y"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "w",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/2/w"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "h",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/2/h"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/2/depth"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "actual-observation.json#/before/parts/2/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "actual-observation.json#/before/parts/2/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-popular",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "actual-observation.json#/before/parts/2/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "x",
+    "value": 1430,
+    "source": "actual-observation.json#/before/parts/3/x"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "y",
+    "value": 340,
+    "source": "actual-observation.json#/before/parts/3/y"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "w",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/3/w"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "h",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/3/h"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/3/depth"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "actual-observation.json#/before/parts/3/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "actual-observation.json#/before/parts/3/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "foryou-newToYou",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "actual-observation.json#/before/parts/3/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "x",
+    "value": 300,
+    "source": "actual-observation.json#/before/parts/4/x"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "y",
+    "value": 820,
+    "source": "actual-observation.json#/before/parts/4/y"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "w",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/4/w"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "h",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/4/h"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/4/depth"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "actual-observation.json#/before/parts/4/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "actual-observation.json#/before/parts/4/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "library",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "actual-observation.json#/before/parts/4/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "x",
+    "value": 1300,
+    "source": "actual-observation.json#/before/parts/5/x"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "y",
+    "value": 820,
+    "source": "actual-observation.json#/before/parts/5/y"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "w",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/5/w"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "h",
+    "value": 210,
+    "source": "actual-observation.json#/before/parts/5/h"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "depth",
+    "value": null,
+    "source": "actual-observation.json#/before/parts/5/depth"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "canvasSize",
+    "value": [
+      210,
+      210
+    ],
+    "source": "actual-observation.json#/before/parts/5/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "plateSize",
+    "value": [
+      180.6,
+      180.6
+    ],
+    "source": "actual-observation.json#/before/parts/5/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "search",
+    "property": "canvas",
+    "value": {
+      "width": 542,
+      "height": 542
+    },
+    "source": "actual-observation.json#/before/parts/5/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "x",
+    "value": 1190,
+    "source": "actual-observation.json#/before/parts/6/x"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "y",
+    "value": 585,
+    "source": "actual-observation.json#/before/parts/6/y"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "w",
+    "value": 520,
+    "source": "actual-observation.json#/before/parts/6/w"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "h",
+    "value": 150,
+    "source": "actual-observation.json#/before/parts/6/h"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "depth",
+    "value": 1.85,
+    "source": "actual-observation.json#/before/parts/6/depth"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "canvasSize",
+    "value": [
+      520,
+      150
+    ],
+    "source": "actual-observation.json#/before/parts/6/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "plateSize",
+    "value": [
+      520,
+      150
+    ],
+    "source": "actual-observation.json#/before/parts/6/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "home-friends",
+    "property": "canvas",
+    "value": {
+      "width": 1040,
+      "height": 300
+    },
+    "source": "actual-observation.json#/before/parts/6/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "x",
+    "value": 696,
+    "source": "actual-observation.json#/before/parts/7/x"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "y",
+    "value": 958,
+    "source": "actual-observation.json#/before/parts/7/y"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "w",
+    "value": 190,
+    "source": "actual-observation.json#/before/parts/7/w"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "h",
+    "value": 58,
+    "source": "actual-observation.json#/before/parts/7/h"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "depth",
+    "value": 1.6,
+    "source": "actual-observation.json#/before/parts/7/depth"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "canvasSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "actual-observation.json#/before/parts/7/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "plateSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "actual-observation.json#/before/parts/7/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "strip-fullscreen",
+    "property": "canvas",
+    "value": {
+      "width": 570,
+      "height": 174
+    },
+    "source": "actual-observation.json#/before/parts/7/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "x",
+    "value": 904,
+    "source": "actual-observation.json#/before/parts/8/x"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "y",
+    "value": 958,
+    "source": "actual-observation.json#/before/parts/8/y"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "w",
+    "value": 190,
+    "source": "actual-observation.json#/before/parts/8/w"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "h",
+    "value": 58,
+    "source": "actual-observation.json#/before/parts/8/h"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "depth",
+    "value": 1.6,
+    "source": "actual-observation.json#/before/parts/8/depth"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "canvasSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "actual-observation.json#/before/parts/8/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "plateSize",
+    "value": [
+      190,
+      58
+    ],
+    "source": "actual-observation.json#/before/parts/8/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "strip-settings",
+    "property": "canvas",
+    "value": {
+      "width": 570,
+      "height": 174
+    },
+    "source": "actual-observation.json#/before/parts/8/canvas"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "x",
+    "value": 1390,
+    "source": "actual-observation.json#/before/parts/9/x"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "y",
+    "value": 96,
+    "source": "actual-observation.json#/before/parts/9/y"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "w",
+    "value": 320,
+    "source": "actual-observation.json#/before/parts/9/w"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "h",
+    "value": 130,
+    "source": "actual-observation.json#/before/parts/9/h"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "depth",
+    "value": 1.75,
+    "source": "actual-observation.json#/before/parts/9/depth"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "canvasSize",
+    "value": [
+      320,
+      130
+    ],
+    "source": "actual-observation.json#/before/parts/9/canvasSize"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "plateSize",
+    "value": [
+      320,
+      130
+    ],
+    "source": "actual-observation.json#/before/parts/9/plateSize"
+  },
+  {
+    "side": "actual",
+    "part": "account-chip",
+    "property": "canvas",
+    "value": {
+      "width": 960,
+      "height": 390
+    },
+    "source": "actual-observation.json#/before/parts/9/canvas"
+  }
+]

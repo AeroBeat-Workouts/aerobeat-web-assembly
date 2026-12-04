@@ -1,0 +1,43 @@
+{
+  "case": "options-fixed-level-vr",
+  "referenceId": "71-options-fixed-level",
+  "tier": "structural",
+  "designRevision": 1,
+  "pairing": "VALID",
+  "actualPartCount": 10,
+  "verdict": "GO WITH FOLLOW-UPS — scoped observable structure; not full fidelity PASS",
+  "basis": "Registered layout and restored account-summary roles match; dynamic real data/accepted placeholders, approved Coming soon, capture/context and below-tier residuals retained.",
+  "rawPixels": 1016546,
+  "rawPercent": 99.2720703125,
+  "threshold40Pixels": 228820,
+  "threshold40Percent": 22.345703125,
+  "regions": 1435,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 1325,
+    "pixels": 1907,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "propertyRowsNotAcceptanceCounts": 365,
+  "propertyStatusesNotAcceptanceCounts": {
+    "APPROVED-DELTA": 6,
+    "PASS": 318,
+    "RESIDUAL": 4,
+    "UNKNOWN": 37
+  },
+  "artifacts": [
+    "reference.png",
+    "actual.png",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png",
+    "metric.json",
+    "token-parity.md",
+    "token-parity.json",
+    "native-geometry.json",
+    "paint-inventory.json",
+    "action-bindings.json",
+    "pair-context.json",
+    "residual-deltas.json"
+  ]
+}

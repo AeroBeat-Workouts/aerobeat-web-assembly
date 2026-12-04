@@ -1,0 +1,525 @@
+{
+  "state": "71-options-fixed-level",
+  "registeredState": "options-fixed-level",
+  "mode": "vr",
+  "tier": "structural",
+  "designRevision": 1,
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/71-options-fixed-level-vr.png",
+      "bytes": 722343,
+      "sha256": "fdfc5fe44426c7c8e7474fae87cfa5d8236736725eb9b9479097555c57533626"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/71-options-fixed-level-vr.json",
+      "bytes": 82907,
+      "sha256": "c6075eb5772b0d51e05cb9158649e65681356d0c10e356d93e58a51fe2a3c78b"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-122923/round5-account-paid-vr-paid-options-fixed3.png",
+      "bytes": 705035,
+      "sha256": "6c556a44cd11132ade85274e48baf090a95f67f53be529c1dd0a87f5a27f4641"
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-122923/round5-account-paid-vr-paid-options-fixed3.observation.json",
+      "bytes": 195143,
+      "sha256": "90a976ec9493ec83f3812bd2aef36e4b2bc82e0dd488603cf13e339c6bcfb5f9"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-122923/metrics.json",
+      "bytes": 12821,
+      "sha256": "a21a1c57d6105f620815b78c40fd9bba698502f551f62066184c9f28abf5dee3"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-122923/round5-account-paid-vr-native.json",
+      "bytes": 327697,
+      "sha256": "863fbee5612c673108130101bb625dabe1e9cea1963d74a94024b06371dfbca7"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "actualCaptureHostParentReported": "dgx-spark-a",
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "9d782df1",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualTestRevision": "64ef0f8f",
+  "actualProductCommitParentReported": "9d782df1ad20b132663d221213549d869d248293",
+  "actualBundleParentReported": "integration-CMNZcwUp.js",
+  "actualBundleShaParentReported": "8134397fc8c41c4fe6215168fbfcd8905db8e446a4d4e769252483a35f71dbc5",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "beforeAfterPartDeltas": [
+    {
+      "path": "/1/materials/rows/1/parameters/uHover",
+      "before": 0.9999999999999735,
+      "after": 0.9999999999999999
+    },
+    {
+      "path": "/1/materials/rows/1/parameters/uProg",
+      "before": 5.786665294961332e-13,
+      "after": 2.0736595224670315e-17
+    },
+    {
+      "path": "/5/materials/rows/1/parameters/uHover",
+      "before": 8.178543540898747e-38,
+      "after": 2.449808424861651e-41
+    }
+  ],
+  "sampleSpanMilliseconds": 666.3000001907349,
+  "actualBeforeContext": {
+    "label": "round5-account-paid-vr-paid-options-fixed3",
+    "phase": "before",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796387364569.9,
+    "sampledAt": 29101.300000190735,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": "options",
+    "difficulty": 3,
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualAfterContext": {
+    "label": "round5-account-paid-vr-paid-options-fixed3",
+    "phase": "after",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796387364569.9,
+    "sampledAt": 29767.60000038147,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": "options",
+    "difficulty": 3,
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": false,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "referenceContext": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322087773.2,
+    "sampledAt": 24646.800000190735,
+    "screen": "options",
+    "route": "options",
+    "params": {
+      "id": "daily"
+    },
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "xrActive": true,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "nativeProbe": {
+    "label": "paid-options-fixed3",
+    "route": "options",
+    "mode": "menu",
+    "guest": false,
+    "xr": true,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": 3,
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": false,
+      "readyState": 0,
+      "poses": 0,
+      "busy": false,
+      "status": "",
+      "controllerButtons": 1
+    },
+    "xrSessions": {
+      "requests": 1,
+      "ends": 0
+    },
+    "parts": [
+      {
+        "key": "heading",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 150,
+        "w": 508,
+        "h": 104
+      },
+      {
+        "key": "opt-difficulty",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 290,
+        "w": 520,
+        "h": 84
+      },
+      {
+        "key": "opt-obstaclesOff",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 400,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-oneHanded",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 500,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-seated",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 600,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-done",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 720,
+        "w": 260,
+        "h": 64
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      },
+      {
+        "key": "strip-fullscreen",
+        "disabled": false,
+        "locked": false,
+        "x": 696,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "strip-settings",
+        "disabled": false,
+        "locked": false,
+        "x": 904,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "account-chip",
+        "disabled": false,
+        "locked": false,
+        "x": 1390,
+        "y": 96,
+        "w": 320,
+        "h": 130
+      }
+    ]
+  },
+  "nativeProbeSource": "actual-native-run.json#/probes/3",
+  "laterFinalProbe": {
+    "label": "final-or-failure",
+    "route": "options",
+    "mode": "menu",
+    "guest": false,
+    "xr": true,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": false,
+      "readyState": 0,
+      "poses": 0,
+      "busy": false,
+      "status": "",
+      "controllerButtons": 1
+    },
+    "xrSessions": {
+      "requests": 1,
+      "ends": 0
+    },
+    "parts": [
+      {
+        "key": "heading",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 150,
+        "w": 508,
+        "h": 104
+      },
+      {
+        "key": "opt-difficulty",
+        "disabled": false,
+        "locked": true,
+        "x": 800,
+        "y": 290,
+        "w": 520,
+        "h": 84
+      },
+      {
+        "key": "opt-obstaclesOff",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 400,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-oneHanded",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 500,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-seated",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 600,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-done",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 720,
+        "w": 260,
+        "h": 64
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      },
+      {
+        "key": "strip-fullscreen",
+        "disabled": false,
+        "locked": false,
+        "x": 696,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "strip-settings",
+        "disabled": false,
+        "locked": false,
+        "x": 904,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "account-chip",
+        "disabled": false,
+        "locked": false,
+        "x": 1390,
+        "y": 96,
+        "w": 320,
+        "h": 130
+      }
+    ],
+    "startup": {
+      "requested": false,
+      "lifecycle": "connected",
+      "menuStarting": false,
+      "documentHidden": false,
+      "video": {
+        "state": "connected",
+        "lease": "inactive",
+        "readability": "not-required",
+        "error": null
+      },
+      "cv": {
+        "state": "idle",
+        "model": null,
+        "running": false,
+        "poses": 0,
+        "error": null
+      }
+    },
+    "error": null,
+    "note": ""
+  },
+  "functionalRunContextOnly": {
+    "passes": 76,
+    "total": 76,
+    "pageErrors": []
+  },
+  "pairing": "VALID canonical source/state/tier/viewport/DPR/XR/PNG identity, same-load bracket; not atomic GPU/shader-frame equivalence. Camera/head matrices and fallback unmeasured.",
+  "snapshotBinding": "Paid Fixed3 snapshot is BEFORE genuine free downgrade; final global free/auto state is NOT the captured tier/difficulty.",
+  "cleanupParentReported": "Exact stop07:30:05/independent absence07:31:29/C4 OWNERrelease07:32:05 BEFORE first productanalysis07:33:31. No live resource/token/claim acquired here.",
+  "effectiveDesign": "Home/Options original revision1; Pause-only availability revision2 does NOT apply. Existing independent C4 Coming soon approval retained for One-handed/Seated."
+}

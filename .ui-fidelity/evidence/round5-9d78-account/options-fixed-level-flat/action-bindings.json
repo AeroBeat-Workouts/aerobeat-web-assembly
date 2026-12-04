@@ -1,0 +1,152 @@
+[
+  {
+    "part": "heading",
+    "observationSource": "actual-observation.json#/before/parts/0/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/0",
+    "native": {
+      "key": "heading",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 150,
+      "w": 508,
+      "h": 104
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "opt-difficulty",
+    "observationSource": "actual-observation.json#/before/parts/1/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/1",
+    "native": {
+      "key": "opt-difficulty",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 290,
+      "w": 520,
+      "h": 84
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "opt-obstaclesOff",
+    "observationSource": "actual-observation.json#/before/parts/2/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/2",
+    "native": {
+      "key": "opt-obstaclesOff",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 400,
+      "w": 460,
+      "h": 80
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "opt-oneHanded",
+    "observationSource": "actual-observation.json#/before/parts/3/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/3",
+    "native": {
+      "key": "opt-oneHanded",
+      "disabled": true,
+      "locked": false,
+      "x": 800,
+      "y": 500,
+      "w": 460,
+      "h": 80
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "opt-seated",
+    "observationSource": "actual-observation.json#/before/parts/4/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/4",
+    "native": {
+      "key": "opt-seated",
+      "disabled": true,
+      "locked": false,
+      "x": 800,
+      "y": 600,
+      "w": 460,
+      "h": 80
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "opt-done",
+    "observationSource": "actual-observation.json#/before/parts/5/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/5",
+    "native": {
+      "key": "opt-done",
+      "disabled": false,
+      "locked": false,
+      "x": 800,
+      "y": 720,
+      "w": 260,
+      "h": 64
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "back",
+    "observationSource": "actual-observation.json#/before/parts/6/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/6",
+    "native": {
+      "key": "back",
+      "disabled": false,
+      "locked": false,
+      "x": 300,
+      "y": 830,
+      "w": 320,
+      "h": 120
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "strip-fullscreen",
+    "observationSource": "actual-observation.json#/before/parts/7/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/7",
+    "native": {
+      "key": "strip-fullscreen",
+      "disabled": false,
+      "locked": false,
+      "x": 696,
+      "y": 958,
+      "w": 190,
+      "h": 58
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "strip-settings",
+    "observationSource": "actual-observation.json#/before/parts/8/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/8",
+    "native": {
+      "key": "strip-settings",
+      "disabled": false,
+      "locked": false,
+      "x": 904,
+      "y": 958,
+      "w": 190,
+      "h": 58
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  },
+  {
+    "part": "account-chip",
+    "observationSource": "actual-observation.json#/before/parts/9/key",
+    "nativeSource": "actual-native-run.json#/probes/6/parts/9",
+    "native": {
+      "key": "account-chip",
+      "disabled": false,
+      "locked": false,
+      "x": 1390,
+      "y": 96,
+      "w": 320,
+      "h": 130
+    },
+    "note": "Snapshot checkpoint before later free downgrade; locked is distinct from disabled. No exact runtime click claim from presence alone."
+  }
+]

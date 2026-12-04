@@ -1,0 +1,90 @@
+[
+  {
+    "classification": "resolved old structural defect / legitimate live data and accepted placeholder",
+    "description": "Account summary is now320x130 at(1390,96), with handle/tier/score-circle/text-slot/Mon–Sun roles and original20/14/22/11px fonts/positions. Actual FixtureFree/Free or FixtureDev2/Premium is not mock tidal_fox. Score text is blank and no weekday completion marks are painted: actual score/week facts are not observed here, not asserted0 or copied54/mock streak. These missing data values do not erase the restored role geometry. Generic person avatar differs from prototype colored placeholder; accepted avatar placeholders are explicit in original contract. Paint count differences11→4fills/7→2strokes are retained. Score-circle paint is matched by role, not mistaken for the reference-avatar stroke. No claim of final avatar art or complete profile-data integration.",
+    "sources": [
+      "native-geometry.json:account-chip",
+      "token-parity.json:account-chip",
+      "paint-inventory.json:account-chip",
+      "actual.png",
+      "reference.png",
+      "active plan UI Fidelity rules:accepted placeholder avatars;dynamic content"
+    ]
+  },
+  {
+    "classification": "below tier / non-atomic native world and capture context",
+    "description": "World/water/glass animation and reticle/progress appearance remain live. CSS freeze/fonts-ready do not freeze native shaders or world phase. Before/after bracket is666.3000001907349ms with3exact part-field changes. Stable IDs/hash/bracket are not an atomic GPU-frame guarantee. No mask/crop/alignment/resize/tolerance change; no cause inferred from a single frame.",
+    "sources": [
+      "pair-context.json:sampleSpanMilliseconds/beforeAfterPartDeltas",
+      "actual-observation.json#/binding",
+      "actual-observation.json#/before/cssFreeze",
+      "actual-observation.json#/before/nativeAnimationFreeze",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "unmeasured material / projection supplier / fallback UNKNOWN",
+    "description": "Requested loaded Aqua Sans/font checks are observed, but selected rendered fallback remains UNKNOWN. Null action depth, private native mesh radii/gradient stops/material supplier closure and absent reference material measurements stay UNKNOWN. Actual public shader/supplier rows and complete Canvas paints are retained, not treated as exact material parity or filled from source defaults. Internal unobserved arc geometry is not inferred from the score-circle pixels.",
+    "sources": [
+      "token-parity.json:UNKNOWN rows",
+      "native-geometry.json",
+      "paint-inventory.json",
+      "actual-observation.json#/before/runtimeTokens"
+    ]
+  },
+  {
+    "classification": "prototype-only N/A / pixels retained",
+    "description": "Prototype Test mode badge and mockup/fake-data footer are not athlete product requirements under original plan. Original reference pixels remain in full unmasked image/diff. No production debug badge or mock values imported.",
+    "sources": [
+      "reference.png",
+      "metric.json:masks/maskedPixels",
+      "active plan lines338-339"
+    ]
+  },
+  {
+    "classification": "existing approved Coming soon delta / not Pause revision2",
+    "description": "One-handed and Seated are visible and natively disabled with Coming soon, per independent C4/Coordinator09:01 approval already in active plan. Same outer geometry; main label baseline48→36 and added15px soft-color subtitle at60/font-availability difference explicit. Original Options PNG/JSON remain revision1. This pre-existing approved delta does not apply Pause-only availability revision2 to Home/Options. Difficulty/Obstacles remain live, not relabelled as future.",
+    "sources": [
+      "token-parity.json:opt-oneHanded/opt-seated APPROVED-DELTA rows",
+      "action-bindings.json",
+      "actual.png",
+      "reference.png",
+      "active plan line382"
+    ]
+  },
+  {
+    "classification": "correct snapshot-state binding / later downgrade is NOT anchor mismatch",
+    "description": "Both bracketing observations are signedIn=true/tier=paid/difficulty3 and native labelled paid-options-fixed3 checkpoint is difficulty3. Original anchor genuinely draws Fixed level/Level3/three filled pips. Later final-or-failure native checkpoint is free-downgrade auto/locked state after actual Fixed1–5 and downgrade checks; it does not retroactively make this image free or Auto. No literal mock identity substituted; full parent functional acceptance remains separate.",
+    "sources": [
+      "actual-observation.json#/before/tier",
+      "actual-observation.json#/before/difficulty",
+      "actual-observation.json#/after/difficulty",
+      "actual-native-run.json#/probes/3",
+      "pair-context.json:laterFinalProbe",
+      "actual-run-metrics.json#/steps"
+    ]
+  },
+  {
+    "classification": "below tier / observed XR projection and world/ray differences",
+    "description": "Actual menu projects lower than reference despite equal shared native x/y/w/h. Real IWER cubes/world/ray/reticle remain, with different cube phase/ray position; no foreground blade scenario is invented for these menu frames. Ray is near Home middle gap or Options Difficulty. No required control is absent/reordered; real native journey passed. Matched head pose/camera matrices/world phase unmeasured, cause UNKNOWN, physical/both-eye usability not established. No image alignment, mask or pose-source-only PASS.",
+    "sources": [
+      "actual.png",
+      "reference.png",
+      "native-geometry.json",
+      "actual-observation.json#/before/xrActive",
+      "actual-native-run.json#/probes/3"
+    ]
+  },
+  {
+    "classification": "separate additional native Exit VR footer / below tier",
+    "description": "A separate Exit VR footer appears BELOW the menu Fullscreen-keyed Exit VR/Settings strip. It does not replace or overlap required layout controls and is not a missing Options/Home part. Original has only menu strip; extra actual affordance retained in raw diff. Observer covers menu parts, not footer DOM bounds/font/material, which remain UNKNOWN. No claim this capture run clicked footer or needs its removal; no new UI/API proposed.",
+    "sources": [
+      "actual.png",
+      "reference.png",
+      "actual-observation.json#/before/parts",
+      "action-bindings.json:strip-fullscreen",
+      "pair-context.json:nativeProbe"
+    ]
+  }
+]

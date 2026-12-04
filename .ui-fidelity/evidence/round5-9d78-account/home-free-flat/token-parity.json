@@ -1,0 +1,5663 @@
+[
+  {
+    "part": "daily",
+    "property": "semantic mapping",
+    "reference": "daily",
+    "actual": "daily",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/key",
+    "actualSource": "actual-observation.json#/before/parts/0/key"
+  },
+  {
+    "part": "daily",
+    "property": "x",
+    "reference": 430,
+    "actual": 430,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/x",
+    "actualSource": "actual-observation.json#/before/parts/0/x"
+  },
+  {
+    "part": "daily",
+    "property": "y",
+    "reference": 420,
+    "actual": 420,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/y",
+    "actualSource": "actual-observation.json#/before/parts/0/y"
+  },
+  {
+    "part": "daily",
+    "property": "w",
+    "reference": 500,
+    "actual": 500,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/w",
+    "actualSource": "actual-observation.json#/before/parts/0/w"
+  },
+  {
+    "part": "daily",
+    "property": "h",
+    "reference": 500,
+    "actual": 500,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/h",
+    "actualSource": "actual-observation.json#/before/parts/0/h"
+  },
+  {
+    "part": "daily",
+    "property": "kind",
+    "reference": "ring",
+    "actual": "ring",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/kind",
+    "actualSource": "actual-observation.json#/before/parts/0/kind"
+  },
+  {
+    "part": "daily",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/depth",
+    "actualSource": "actual-observation.json#/before/parts/0/depth"
+  },
+  {
+    "part": "daily",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/shown",
+    "actualSource": "actual-observation.json#/before/parts/0/shown"
+  },
+  {
+    "part": "daily",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/want",
+    "actualSource": "actual-observation.json#/before/parts/0/want"
+  },
+  {
+    "part": "daily",
+    "property": "canvasSize",
+    "reference": [
+      500,
+      500
+    ],
+    "actual": [
+      500,
+      500
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/0/canvasSize"
+  },
+  {
+    "part": "daily",
+    "property": "plateSize",
+    "reference": [
+      350,
+      350
+    ],
+    "actual": [
+      350,
+      350
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/0/plateSize"
+  },
+  {
+    "part": "daily",
+    "property": "canvas",
+    "reference": {
+      "width": 1050,
+      "height": 1050
+    },
+    "actual": {
+      "width": 1050,
+      "height": 1050
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvas",
+    "actualSource": "actual-observation.json#/before/parts/0/canvas"
+  },
+  {
+    "part": "daily",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 40px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "24px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 40px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "24px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "22px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/0/fontAvailability"
+  },
+  {
+    "part": "daily",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/fill"
+  },
+  {
+    "part": "daily",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/stroke"
+  },
+  {
+    "part": "daily",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "daily",
+    "property": "stroke[1].stroke",
+    "reference": "rgba(11, 69, 102, 0.3)",
+    "actual": "rgba(11, 69, 102, 0.3)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/stroke"
+  },
+  {
+    "part": "daily",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.2000000476837158,
+    "actual": 1.2000000476837158,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/lineWidth"
+  },
+  {
+    "part": "daily",
+    "property": "text[0].font",
+    "reference": "bold 40px \"Aqua Sans\"",
+    "actual": "bold 40px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/font"
+  },
+  {
+    "part": "daily",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/fill"
+  },
+  {
+    "part": "daily",
+    "property": "text[0].position",
+    "reference": [
+      175,
+      228
+    ],
+    "actual": [
+      175,
+      228
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/args"
+  },
+  {
+    "part": "daily",
+    "property": "text[0].content",
+    "reference": "Morning Mix",
+    "actual": "Rock Arena",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "RESIDUAL",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/args/0"
+  },
+  {
+    "part": "daily",
+    "property": "text[1].font",
+    "reference": "24px \"Aqua Sans\"",
+    "actual": "24px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/font"
+  },
+  {
+    "part": "daily",
+    "property": "text[1].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/fill"
+  },
+  {
+    "part": "daily",
+    "property": "text[1].position",
+    "reference": [
+      175,
+      266
+    ],
+    "actual": [
+      175,
+      266
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args"
+  },
+  {
+    "part": "daily",
+    "property": "text[1].content",
+    "reference": "Today's playlist",
+    "actual": "Today's playlist",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args/0"
+  },
+  {
+    "part": "daily",
+    "property": "text[2].font",
+    "reference": "22px \"Aqua Sans\"",
+    "actual": "22px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/font"
+  },
+  {
+    "part": "daily",
+    "property": "text[2].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/fill"
+  },
+  {
+    "part": "daily",
+    "property": "text[2].position",
+    "reference": [
+      175,
+      300
+    ],
+    "actual": [
+      175,
+      300
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/args"
+  },
+  {
+    "part": "daily",
+    "property": "text[2].content",
+    "reference": "20 songs · 63 min",
+    "actual": "4 songs · ",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "RESIDUAL",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/args/0"
+  },
+  {
+    "part": "daily",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials"
+  },
+  {
+    "part": "daily",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials"
+  },
+  {
+    "part": "daily",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ring",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 34,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 0,
+            "uRefl": 0,
+            "uBase": 0.45,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "semantic mapping",
+    "reference": "foryou-recommended",
+    "actual": "foryou-recommended",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/key",
+    "actualSource": "actual-observation.json#/before/parts/1/key"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "x",
+    "reference": 950,
+    "actual": 950,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/x",
+    "actualSource": "actual-observation.json#/before/parts/1/x"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "y",
+    "reference": 340,
+    "actual": 340,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/y",
+    "actualSource": "actual-observation.json#/before/parts/1/y"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "w",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/w",
+    "actualSource": "actual-observation.json#/before/parts/1/w"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "h",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/h",
+    "actualSource": "actual-observation.json#/before/parts/1/h"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "kind",
+    "reference": "bubble",
+    "actual": "bubble",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/kind",
+    "actualSource": "actual-observation.json#/before/parts/1/kind"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/depth",
+    "actualSource": "actual-observation.json#/before/parts/1/depth"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/shown",
+    "actualSource": "actual-observation.json#/before/parts/1/shown"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/want",
+    "actualSource": "actual-observation.json#/before/parts/1/want"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "canvasSize",
+    "reference": [
+      210,
+      210
+    ],
+    "actual": [
+      210,
+      210
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/1/canvasSize"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "plateSize",
+    "reference": [
+      180.6,
+      180.6
+    ],
+    "actual": [
+      180.6,
+      180.6
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/1/plateSize"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "canvas",
+    "reference": {
+      "width": 542,
+      "height": 542
+    },
+    "actual": {
+      "width": 542,
+      "height": 542
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvas",
+    "actualSource": "actual-observation.json#/before/parts/1/canvas"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/1/fontAvailability"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/fill"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "fill[1].fill",
+    "reference": "#ffffff",
+    "actual": "#ffffff",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/6/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/fill"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "fill[2].fill",
+    "reference": "#ffc93c",
+    "actual": "#ffc93c",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/8/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/7/fill"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/stroke"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[1].stroke",
+    "reference": "rgba(11, 69, 102, 0.3)",
+    "actual": "rgba(11, 69, 102, 0.3)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/stroke"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.2000000476837158,
+    "actual": 1.2000000476837158,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/lineWidth"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/7/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/6/stroke"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/7/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/6/lineWidth"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/9/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/8/stroke"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.7597664594650269,
+    "actual": 1.7597664594650269,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/9/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/8/lineWidth"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "fillRect[0].fill",
+    "reference": "rgba(0, 20, 35, 0.28)",
+    "actual": "rgba(0, 20, 35, 0.28)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/10/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/9/fill"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "text records",
+    "reference": [
+      {
+        "text": "Lagoon",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "Drive",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          124
+        ]
+      },
+      {
+        "text": "Recommended",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          148
+        ]
+      }
+    ],
+    "actual": [
+      {
+        "text": "Linkin Park",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          126
+        ]
+      }
+    ],
+    "tolerance": "dynamic content and wrapping",
+    "status": "RESIDUAL",
+    "note": "Live catalog titles/art, empty category subtitle and content-dependent wrap retained; no mock strings or misleading raw-index pairing.",
+    "derivation": "text-records",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "text font values",
+    "reference": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "actual": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:font",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "text fill values",
+    "reference": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "actual": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:fill",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials"
+  },
+  {
+    "part": "foryou-recommended",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ball",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              0.48,
+              0.55,
+              0.6
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.07,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "semantic mapping",
+    "reference": "foryou-popular",
+    "actual": "foryou-popular",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/key",
+    "actualSource": "actual-observation.json#/before/parts/2/key"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "x",
+    "reference": 1190,
+    "actual": 1190,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/x",
+    "actualSource": "actual-observation.json#/before/parts/2/x"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "y",
+    "reference": 340,
+    "actual": 340,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/y",
+    "actualSource": "actual-observation.json#/before/parts/2/y"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "w",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/w",
+    "actualSource": "actual-observation.json#/before/parts/2/w"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "h",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/h",
+    "actualSource": "actual-observation.json#/before/parts/2/h"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "kind",
+    "reference": "bubble",
+    "actual": "bubble",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/kind",
+    "actualSource": "actual-observation.json#/before/parts/2/kind"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/depth",
+    "actualSource": "actual-observation.json#/before/parts/2/depth"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/shown",
+    "actualSource": "actual-observation.json#/before/parts/2/shown"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/want",
+    "actualSource": "actual-observation.json#/before/parts/2/want"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "canvasSize",
+    "reference": [
+      210,
+      210
+    ],
+    "actual": [
+      210,
+      210
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/2/canvasSize"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "plateSize",
+    "reference": [
+      180.6,
+      180.6
+    ],
+    "actual": [
+      180.6,
+      180.6
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/2/plateSize"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "canvas",
+    "reference": {
+      "width": 542,
+      "height": 542
+    },
+    "actual": {
+      "width": 542,
+      "height": 542
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/canvas",
+    "actualSource": "actual-observation.json#/before/parts/2/canvas"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/2/fontAvailability"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/0/fill"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "fill[1].fill",
+    "reference": "#ffffff",
+    "actual": "#ffffff",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/5/fill"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "fill[2].fill",
+    "reference": "#ffc93c",
+    "actual": "#ffc93c",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/7/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/7/fill"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/stroke"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[1].stroke",
+    "reference": "rgba(11, 69, 102, 0.3)",
+    "actual": "rgba(11, 69, 102, 0.3)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/stroke"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.2000000476837158,
+    "actual": 1.2000000476837158,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/2/lineWidth"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/6/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/6/stroke"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/6/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/6/lineWidth"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/8/stroke",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/stroke"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.7597664594650269,
+    "actual": 1.7597664594650269,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/8/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/8/lineWidth"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "fillRect[0].fill",
+    "reference": "rgba(0, 20, 35, 0.28)",
+    "actual": "rgba(0, 20, 35, 0.28)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations/9/fill",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations/9/fill"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "text records",
+    "reference": [
+      {
+        "text": "Cloud Steps",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "Popular",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          126
+        ]
+      }
+    ],
+    "actual": [
+      {
+        "text": "Mega Man",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          126
+        ]
+      }
+    ],
+    "tolerance": "dynamic content and wrapping",
+    "status": "RESIDUAL",
+    "note": "Live catalog titles/art, empty category subtitle and content-dependent wrap retained; no mock strings or misleading raw-index pairing.",
+    "derivation": "text-records",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "text font values",
+    "reference": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "actual": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:font",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "text fill values",
+    "reference": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "actual": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:fill",
+    "referenceSource": "reference-observation.json#/observation/parts/2/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing/operations"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts/2/materials"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts/2/materials"
+  },
+  {
+    "part": "foryou-popular",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ball",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              0.48,
+              0.55,
+              0.6
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.07,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts/2/materials"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "semantic mapping",
+    "reference": "foryou-newToYou",
+    "actual": "foryou-newToYou",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/key",
+    "actualSource": "actual-observation.json#/before/parts/3/key"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "x",
+    "reference": 1430,
+    "actual": 1430,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/x",
+    "actualSource": "actual-observation.json#/before/parts/3/x"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "y",
+    "reference": 340,
+    "actual": 340,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/y",
+    "actualSource": "actual-observation.json#/before/parts/3/y"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "w",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/w",
+    "actualSource": "actual-observation.json#/before/parts/3/w"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "h",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/h",
+    "actualSource": "actual-observation.json#/before/parts/3/h"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "kind",
+    "reference": "bubble",
+    "actual": "bubble",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/kind",
+    "actualSource": "actual-observation.json#/before/parts/3/kind"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/depth",
+    "actualSource": "actual-observation.json#/before/parts/3/depth"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/shown",
+    "actualSource": "actual-observation.json#/before/parts/3/shown"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/want",
+    "actualSource": "actual-observation.json#/before/parts/3/want"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "canvasSize",
+    "reference": [
+      210,
+      210
+    ],
+    "actual": [
+      210,
+      210
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/3/canvasSize"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "plateSize",
+    "reference": [
+      180.6,
+      180.6
+    ],
+    "actual": [
+      180.6,
+      180.6
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/3/plateSize"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "canvas",
+    "reference": {
+      "width": 542,
+      "height": 542
+    },
+    "actual": {
+      "width": 542,
+      "height": 542
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/canvas",
+    "actualSource": "actual-observation.json#/before/parts/3/canvas"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/3/fontAvailability"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/fill"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "fill[1].fill",
+    "reference": "#ffffff",
+    "actual": "#ffffff",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/6/fill"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "fill[2].fill",
+    "reference": "#ffc93c",
+    "actual": "#ffc93c",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/7/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/8/fill"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/stroke"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[1].stroke",
+    "reference": "rgba(11, 69, 102, 0.3)",
+    "actual": "rgba(11, 69, 102, 0.3)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/stroke"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.2000000476837158,
+    "actual": 1.2000000476837158,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/lineWidth"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/6/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/7/stroke"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/6/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/7/lineWidth"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/9/stroke"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.7597664594650269,
+    "actual": 1.7597664594650269,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/8/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/9/lineWidth"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "fillRect[0].fill",
+    "reference": "rgba(0, 20, 35, 0.28)",
+    "actual": "rgba(0, 20, 35, 0.28)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations/9/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/10/fill"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "text records",
+    "reference": [
+      {
+        "text": "Night Lights",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "New To You",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          126
+        ]
+      }
+    ],
+    "actual": [
+      {
+        "text": "Game",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          102
+        ]
+      },
+      {
+        "text": "Grumps",
+        "font": "bold 20px \"Aqua Sans\"",
+        "fill": "#0b4566",
+        "position": [
+          90.3,
+          124
+        ]
+      },
+      {
+        "text": "",
+        "font": "14px \"Aqua Sans\"",
+        "fill": "#4e7a93",
+        "position": [
+          90.3,
+          148
+        ]
+      }
+    ],
+    "tolerance": "dynamic content and wrapping",
+    "status": "RESIDUAL",
+    "note": "Live catalog titles/art, empty category subtitle and content-dependent wrap retained; no mock strings or misleading raw-index pairing.",
+    "derivation": "text-records",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "text font values",
+    "reference": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "actual": [
+      "14px \"Aqua Sans\"",
+      "bold 20px \"Aqua Sans\""
+    ],
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:font",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "text fill values",
+    "reference": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "actual": [
+      "#0b4566",
+      "#4e7a93"
+    ],
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-set:fill",
+    "referenceSource": "reference-observation.json#/observation/parts/3/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/3/materials"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/3/materials"
+  },
+  {
+    "part": "foryou-newToYou",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ball",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              0.48,
+              0.55,
+              0.6
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.07,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts/3/materials"
+  },
+  {
+    "part": "library",
+    "property": "semantic mapping",
+    "reference": "library",
+    "actual": "library",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/key",
+    "actualSource": "actual-observation.json#/before/parts/4/key"
+  },
+  {
+    "part": "library",
+    "property": "x",
+    "reference": 300,
+    "actual": 300,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/x",
+    "actualSource": "actual-observation.json#/before/parts/4/x"
+  },
+  {
+    "part": "library",
+    "property": "y",
+    "reference": 820,
+    "actual": 820,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/y",
+    "actualSource": "actual-observation.json#/before/parts/4/y"
+  },
+  {
+    "part": "library",
+    "property": "w",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/w",
+    "actualSource": "actual-observation.json#/before/parts/4/w"
+  },
+  {
+    "part": "library",
+    "property": "h",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/h",
+    "actualSource": "actual-observation.json#/before/parts/4/h"
+  },
+  {
+    "part": "library",
+    "property": "kind",
+    "reference": "bubble",
+    "actual": "bubble",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/kind",
+    "actualSource": "actual-observation.json#/before/parts/4/kind"
+  },
+  {
+    "part": "library",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/depth",
+    "actualSource": "actual-observation.json#/before/parts/4/depth"
+  },
+  {
+    "part": "library",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/shown",
+    "actualSource": "actual-observation.json#/before/parts/4/shown"
+  },
+  {
+    "part": "library",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/want",
+    "actualSource": "actual-observation.json#/before/parts/4/want"
+  },
+  {
+    "part": "library",
+    "property": "canvasSize",
+    "reference": [
+      210,
+      210
+    ],
+    "actual": [
+      210,
+      210
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/4/canvasSize"
+  },
+  {
+    "part": "library",
+    "property": "plateSize",
+    "reference": [
+      180.6,
+      180.6
+    ],
+    "actual": [
+      180.6,
+      180.6
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/4/plateSize"
+  },
+  {
+    "part": "library",
+    "property": "canvas",
+    "reference": {
+      "width": 542,
+      "height": 542
+    },
+    "actual": {
+      "width": 542,
+      "height": 542
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvas",
+    "actualSource": "actual-observation.json#/before/parts/4/canvas"
+  },
+  {
+    "part": "library",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 27px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 27px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/4/fontAvailability"
+  },
+  {
+    "part": "library",
+    "property": "roundRect[0].args",
+    "reference": [
+      62.559839999999994,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "actual": [
+      62.559839999999994,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/2/args"
+  },
+  {
+    "part": "library",
+    "property": "roundRect[1].args",
+    "reference": [
+      83.36496,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "actual": [
+      83.36496,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/4/args"
+  },
+  {
+    "part": "library",
+    "property": "roundRect[2].args",
+    "reference": [
+      104.17008,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "actual": [
+      104.17008,
+      42.6216,
+      13.87008,
+      52.012800000000006,
+      2.31168
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/6/args",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/6/args"
+  },
+  {
+    "part": "library",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/0/fill"
+  },
+  {
+    "part": "library",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/1/stroke"
+  },
+  {
+    "part": "library",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "library",
+    "property": "stroke[1].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/3/stroke"
+  },
+  {
+    "part": "library",
+    "property": "stroke[1].lineWidth",
+    "reference": 5.201280117034912,
+    "actual": 5.201280117034912,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/3/lineWidth"
+  },
+  {
+    "part": "library",
+    "property": "stroke[2].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/stroke",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/5/stroke"
+  },
+  {
+    "part": "library",
+    "property": "stroke[2].lineWidth",
+    "reference": 5.201280117034912,
+    "actual": 5.201280117034912,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/5/lineWidth"
+  },
+  {
+    "part": "library",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/7/stroke",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/7/stroke"
+  },
+  {
+    "part": "library",
+    "property": "stroke[3].lineWidth",
+    "reference": 5.201280117034912,
+    "actual": 5.201280117034912,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/7/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/7/lineWidth"
+  },
+  {
+    "part": "library",
+    "property": "text[0].font",
+    "reference": "bold 27px \"Aqua Sans\"",
+    "actual": "bold 27px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/8/font",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/8/font"
+  },
+  {
+    "part": "library",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/8/fill",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/8/fill"
+  },
+  {
+    "part": "library",
+    "property": "text[0].position",
+    "reference": [
+      90.3,
+      126.41999999999999
+    ],
+    "actual": [
+      90.3,
+      126.41999999999999
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/8/args",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/8/args"
+  },
+  {
+    "part": "library",
+    "property": "text[0].content",
+    "reference": "Library",
+    "actual": "Library",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/8/args/0",
+    "actualSource": "actual-observation.json#/before/parts/4/drawing/operations/8/args/0"
+  },
+  {
+    "part": "library",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/4/materials"
+  },
+  {
+    "part": "library",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/4/materials"
+  },
+  {
+    "part": "library",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ball",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.07,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/4/materials"
+  },
+  {
+    "part": "search",
+    "property": "semantic mapping",
+    "reference": "search",
+    "actual": "search",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/key",
+    "actualSource": "actual-observation.json#/before/parts/5/key"
+  },
+  {
+    "part": "search",
+    "property": "x",
+    "reference": 1300,
+    "actual": 1300,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/x",
+    "actualSource": "actual-observation.json#/before/parts/5/x"
+  },
+  {
+    "part": "search",
+    "property": "y",
+    "reference": 820,
+    "actual": 820,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/y",
+    "actualSource": "actual-observation.json#/before/parts/5/y"
+  },
+  {
+    "part": "search",
+    "property": "w",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/w",
+    "actualSource": "actual-observation.json#/before/parts/5/w"
+  },
+  {
+    "part": "search",
+    "property": "h",
+    "reference": 210,
+    "actual": 210,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/h",
+    "actualSource": "actual-observation.json#/before/parts/5/h"
+  },
+  {
+    "part": "search",
+    "property": "kind",
+    "reference": "bubble",
+    "actual": "bubble",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/kind",
+    "actualSource": "actual-observation.json#/before/parts/5/kind"
+  },
+  {
+    "part": "search",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/depth",
+    "actualSource": "actual-observation.json#/before/parts/5/depth"
+  },
+  {
+    "part": "search",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/shown",
+    "actualSource": "actual-observation.json#/before/parts/5/shown"
+  },
+  {
+    "part": "search",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/want",
+    "actualSource": "actual-observation.json#/before/parts/5/want"
+  },
+  {
+    "part": "search",
+    "property": "canvasSize",
+    "reference": [
+      210,
+      210
+    ],
+    "actual": [
+      210,
+      210
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/5/canvasSize"
+  },
+  {
+    "part": "search",
+    "property": "plateSize",
+    "reference": [
+      180.6,
+      180.6
+    ],
+    "actual": [
+      180.6,
+      180.6
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/5/plateSize"
+  },
+  {
+    "part": "search",
+    "property": "canvas",
+    "reference": {
+      "width": 542,
+      "height": 542
+    },
+    "actual": {
+      "width": 542,
+      "height": 542
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/canvas",
+    "actualSource": "actual-observation.json#/before/parts/5/canvas"
+  },
+  {
+    "part": "search",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 27px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 27px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/5/fontAvailability"
+  },
+  {
+    "part": "search",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/0/fill"
+  },
+  {
+    "part": "search",
+    "property": "fill[1].fill",
+    "reference": "#ffffff",
+    "actual": "#ffffff",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/5/fill"
+  },
+  {
+    "part": "search",
+    "property": "fill[2].fill",
+    "reference": "#ffc93c",
+    "actual": "#ffc93c",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/7/fill",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/7/fill"
+  },
+  {
+    "part": "search",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/1/stroke"
+  },
+  {
+    "part": "search",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/1/lineWidth"
+  },
+  {
+    "part": "search",
+    "property": "stroke[1].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/2/stroke"
+  },
+  {
+    "part": "search",
+    "property": "stroke[1].lineWidth",
+    "reference": 6.93503999710083,
+    "actual": 6.93503999710083,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/2/lineWidth"
+  },
+  {
+    "part": "search",
+    "property": "stroke[2].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/3/stroke"
+  },
+  {
+    "part": "search",
+    "property": "stroke[2].lineWidth",
+    "reference": 6.93503999710083,
+    "actual": 6.93503999710083,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/3/lineWidth"
+  },
+  {
+    "part": "search",
+    "property": "stroke[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/6/stroke",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/6/stroke"
+  },
+  {
+    "part": "search",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/6/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/6/lineWidth"
+  },
+  {
+    "part": "search",
+    "property": "stroke[4].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/8/stroke",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/8/stroke"
+  },
+  {
+    "part": "search",
+    "property": "stroke[4].lineWidth",
+    "reference": 1.7597664594650269,
+    "actual": 1.7597664594650269,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/8/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/8/lineWidth"
+  },
+  {
+    "part": "search",
+    "property": "fillRect[0].fill",
+    "reference": "rgba(0, 20, 35, 0.28)",
+    "actual": "rgba(0, 20, 35, 0.28)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/9/fill",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/9/fill"
+  },
+  {
+    "part": "search",
+    "property": "text[0].font",
+    "reference": "bold 27px \"Aqua Sans\"",
+    "actual": "bold 27px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/4/font",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/4/font"
+  },
+  {
+    "part": "search",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/4/fill",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/4/fill"
+  },
+  {
+    "part": "search",
+    "property": "text[0].position",
+    "reference": [
+      90.3,
+      126.41999999999999
+    ],
+    "actual": [
+      90.3,
+      126.41999999999999
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/4/args"
+  },
+  {
+    "part": "search",
+    "property": "text[0].content",
+    "reference": "Search",
+    "actual": "Search",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5/drawing/operations/4/args/0",
+    "actualSource": "actual-observation.json#/before/parts/5/drawing/operations/4/args/0"
+  },
+  {
+    "part": "search",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5",
+    "actualSource": "actual-observation.json#/before/parts/5/materials"
+  },
+  {
+    "part": "search",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5",
+    "actualSource": "actual-observation.json#/before/parts/5/materials"
+  },
+  {
+    "part": "search",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "ball",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              0.48,
+              0.55,
+              0.6
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 1,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.07,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/5",
+    "actualSource": "actual-observation.json#/before/parts/5/materials"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "semantic mapping",
+    "reference": "strip-fullscreen",
+    "actual": "strip-fullscreen",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/key",
+    "actualSource": "actual-observation.json#/before/parts/7/key"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "x",
+    "reference": 696,
+    "actual": 696,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/x",
+    "actualSource": "actual-observation.json#/before/parts/7/x"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "y",
+    "reference": 958,
+    "actual": 958,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/y",
+    "actualSource": "actual-observation.json#/before/parts/7/y"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "w",
+    "reference": 190,
+    "actual": 190,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/w",
+    "actualSource": "actual-observation.json#/before/parts/7/w"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "h",
+    "reference": 58,
+    "actual": 58,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/h",
+    "actualSource": "actual-observation.json#/before/parts/7/h"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/kind",
+    "actualSource": "actual-observation.json#/before/parts/7/kind"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "depth",
+    "reference": 1.6,
+    "actual": 1.6,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/depth",
+    "actualSource": "actual-observation.json#/before/parts/7/depth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/shown",
+    "actualSource": "actual-observation.json#/before/parts/7/shown"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/want",
+    "actualSource": "actual-observation.json#/before/parts/7/want"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "canvasSize",
+    "reference": [
+      190,
+      58
+    ],
+    "actual": [
+      190,
+      58
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/7/canvasSize"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "plateSize",
+    "reference": [
+      190,
+      58
+    ],
+    "actual": [
+      190,
+      58
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/7/plateSize"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "canvas",
+    "reference": {
+      "width": 570,
+      "height": 174
+    },
+    "actual": {
+      "width": 570,
+      "height": 174
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/canvas",
+    "actualSource": "actual-observation.json#/before/parts/7/canvas"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/7/fontAvailability"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "roundRect[0].args",
+    "reference": [
+      2,
+      2,
+      186,
+      54,
+      27
+    ],
+    "actual": [
+      2,
+      2,
+      186,
+      54,
+      27
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/0/args"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "roundRect[1].args",
+    "reference": [
+      2.5,
+      2.5,
+      185,
+      53,
+      26.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      185,
+      53,
+      26.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/2/args"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/1/fill"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/3/stroke"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/3/lineWidth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[1].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/4/stroke",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/4/stroke"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.9404000043869019,
+    "actual": 1.9404000043869019,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/4/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/4/lineWidth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[2].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/5/stroke",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/5/stroke"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[2].lineWidth",
+    "reference": 1.9404000043869019,
+    "actual": 1.9404000043869019,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/5/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/5/lineWidth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/6/stroke",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/6/stroke"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.9404000043869019,
+    "actual": 1.9404000043869019,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/6/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/6/lineWidth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[4].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/7/stroke",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/7/stroke"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "stroke[4].lineWidth",
+    "reference": 1.9404000043869019,
+    "actual": 1.9404000043869019,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/7/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/7/lineWidth"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "text[0].font",
+    "reference": "bold 21px \"Aqua Sans\"",
+    "actual": "bold 21px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/8/font",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/8/font"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/8/fill",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/8/fill"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "text[0].position",
+    "reference": [
+      59.55,
+      36.56
+    ],
+    "actual": [
+      59.55,
+      36.56
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/8/args",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/8/args"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "text[0].content",
+    "reference": "Fullscreen",
+    "actual": "Fullscreen",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6/drawing/operations/8/args/0",
+    "actualSource": "actual-observation.json#/before/parts/7/drawing/operations/8/args/0"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6",
+    "actualSource": "actual-observation.json#/before/parts/7/materials"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6",
+    "actualSource": "actual-observation.json#/before/parts/7/materials"
+  },
+  {
+    "part": "strip-fullscreen",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/6",
+    "actualSource": "actual-observation.json#/before/parts/7/materials"
+  },
+  {
+    "part": "strip-settings",
+    "property": "semantic mapping",
+    "reference": "strip-settings",
+    "actual": "strip-settings",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/key",
+    "actualSource": "actual-observation.json#/before/parts/8/key"
+  },
+  {
+    "part": "strip-settings",
+    "property": "x",
+    "reference": 904,
+    "actual": 904,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/x",
+    "actualSource": "actual-observation.json#/before/parts/8/x"
+  },
+  {
+    "part": "strip-settings",
+    "property": "y",
+    "reference": 958,
+    "actual": 958,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/y",
+    "actualSource": "actual-observation.json#/before/parts/8/y"
+  },
+  {
+    "part": "strip-settings",
+    "property": "w",
+    "reference": 190,
+    "actual": 190,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/w",
+    "actualSource": "actual-observation.json#/before/parts/8/w"
+  },
+  {
+    "part": "strip-settings",
+    "property": "h",
+    "reference": 58,
+    "actual": 58,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/h",
+    "actualSource": "actual-observation.json#/before/parts/8/h"
+  },
+  {
+    "part": "strip-settings",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/kind",
+    "actualSource": "actual-observation.json#/before/parts/8/kind"
+  },
+  {
+    "part": "strip-settings",
+    "property": "depth",
+    "reference": 1.6,
+    "actual": 1.6,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/depth",
+    "actualSource": "actual-observation.json#/before/parts/8/depth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/shown",
+    "actualSource": "actual-observation.json#/before/parts/8/shown"
+  },
+  {
+    "part": "strip-settings",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/want",
+    "actualSource": "actual-observation.json#/before/parts/8/want"
+  },
+  {
+    "part": "strip-settings",
+    "property": "canvasSize",
+    "reference": [
+      190,
+      58
+    ],
+    "actual": [
+      190,
+      58
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/8/canvasSize"
+  },
+  {
+    "part": "strip-settings",
+    "property": "plateSize",
+    "reference": [
+      190,
+      58
+    ],
+    "actual": [
+      190,
+      58
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/8/plateSize"
+  },
+  {
+    "part": "strip-settings",
+    "property": "canvas",
+    "reference": {
+      "width": 570,
+      "height": 174
+    },
+    "actual": {
+      "width": 570,
+      "height": 174
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/canvas",
+    "actualSource": "actual-observation.json#/before/parts/8/canvas"
+  },
+  {
+    "part": "strip-settings",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/8/fontAvailability"
+  },
+  {
+    "part": "strip-settings",
+    "property": "roundRect[0].args",
+    "reference": [
+      2,
+      2,
+      186,
+      54,
+      27
+    ],
+    "actual": [
+      2,
+      2,
+      186,
+      54,
+      27
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/0/args"
+  },
+  {
+    "part": "strip-settings",
+    "property": "roundRect[1].args",
+    "reference": [
+      2.5,
+      2.5,
+      185,
+      53,
+      26.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      185,
+      53,
+      26.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/2/args"
+  },
+  {
+    "part": "strip-settings",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/1/fill"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/3/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/3/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[1].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/4/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/4/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[1].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/4/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/4/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[2].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/5/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/5/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[2].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/5/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/5/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[3].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/6/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/6/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[3].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/6/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/6/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[4].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/7/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/7/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[4].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/7/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/7/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[5].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/8/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/8/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[5].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/8/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/8/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[6].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/9/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/9/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[6].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/9/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/9/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[7].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/10/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/10/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[7].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/10/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/10/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[8].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/11/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/11/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[8].lineWidth",
+    "reference": 1.7640000581741333,
+    "actual": 1.7640000581741333,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/11/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/11/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[9].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/12/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/12/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[9].lineWidth",
+    "reference": 2.11680006980896,
+    "actual": 2.11680006980896,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/12/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/12/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[10].stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/13/stroke",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/13/stroke"
+  },
+  {
+    "part": "strip-settings",
+    "property": "stroke[10].lineWidth",
+    "reference": 2.11680006980896,
+    "actual": 2.11680006980896,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/13/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/13/lineWidth"
+  },
+  {
+    "part": "strip-settings",
+    "property": "text[0].font",
+    "reference": "bold 21px \"Aqua Sans\"",
+    "actual": "bold 21px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/14/font",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/14/font"
+  },
+  {
+    "part": "strip-settings",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/14/fill",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/14/fill"
+  },
+  {
+    "part": "strip-settings",
+    "property": "text[0].position",
+    "reference": [
+      70.55000000000001,
+      36.56
+    ],
+    "actual": [
+      70.55000000000001,
+      36.56
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/14/args",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/14/args"
+  },
+  {
+    "part": "strip-settings",
+    "property": "text[0].content",
+    "reference": "Settings",
+    "actual": "Settings",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Live content never replaced by mock values.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7/drawing/operations/14/args/0",
+    "actualSource": "actual-observation.json#/before/parts/8/drawing/operations/14/args/0"
+  },
+  {
+    "part": "strip-settings",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7",
+    "actualSource": "actual-observation.json#/before/parts/8/materials"
+  },
+  {
+    "part": "strip-settings",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7",
+    "actualSource": "actual-observation.json#/before/parts/8/materials"
+  },
+  {
+    "part": "strip-settings",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/7",
+    "actualSource": "actual-observation.json#/before/parts/8/materials"
+  },
+  {
+    "part": "account-chip",
+    "property": "semantic mapping",
+    "reference": "account-chip",
+    "actual": "account-chip",
+    "tolerance": "semantic action",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/key",
+    "actualSource": "actual-observation.json#/before/parts/9/key"
+  },
+  {
+    "part": "account-chip",
+    "property": "x",
+    "reference": 1390,
+    "actual": 1390,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/x",
+    "actualSource": "actual-observation.json#/before/parts/9/x"
+  },
+  {
+    "part": "account-chip",
+    "property": "y",
+    "reference": 96,
+    "actual": 96,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/y",
+    "actualSource": "actual-observation.json#/before/parts/9/y"
+  },
+  {
+    "part": "account-chip",
+    "property": "w",
+    "reference": 320,
+    "actual": 320,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/w",
+    "actualSource": "actual-observation.json#/before/parts/9/w"
+  },
+  {
+    "part": "account-chip",
+    "property": "h",
+    "reference": 130,
+    "actual": 130,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Native layout units, not projected pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/h",
+    "actualSource": "actual-observation.json#/before/parts/9/h"
+  },
+  {
+    "part": "account-chip",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/kind",
+    "actualSource": "actual-observation.json#/before/parts/9/kind"
+  },
+  {
+    "part": "account-chip",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": 1.75,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/depth",
+    "actualSource": "actual-observation.json#/before/parts/9/depth"
+  },
+  {
+    "part": "account-chip",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/shown",
+    "actualSource": "actual-observation.json#/before/parts/9/shown"
+  },
+  {
+    "part": "account-chip",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/want",
+    "actualSource": "actual-observation.json#/before/parts/9/want"
+  },
+  {
+    "part": "account-chip",
+    "property": "canvasSize",
+    "reference": [
+      320,
+      130
+    ],
+    "actual": [
+      320,
+      130
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/9/canvasSize"
+  },
+  {
+    "part": "account-chip",
+    "property": "plateSize",
+    "reference": [
+      320,
+      130
+    ],
+    "actual": [
+      320,
+      130
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/9/plateSize"
+  },
+  {
+    "part": "account-chip",
+    "property": "canvas",
+    "reference": {
+      "width": 960,
+      "height": 390
+    },
+    "actual": {
+      "width": 960,
+      "height": 390
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/canvas",
+    "actualSource": "actual-observation.json#/before/parts/9/canvas"
+  },
+  {
+    "part": "account-chip",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "11px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 20px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "14px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "bold 22px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "11px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "note": "Unobserved depth stays UNKNOWN.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/9/fontAvailability"
+  },
+  {
+    "part": "account-chip",
+    "property": "roundRect[0].args",
+    "reference": [
+      2,
+      2,
+      316,
+      126,
+      63
+    ],
+    "actual": [
+      2,
+      2,
+      316,
+      126,
+      63
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/0/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "roundRect[1].args",
+    "reference": [
+      2.5,
+      2.5,
+      315,
+      125,
+      62.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      315,
+      125,
+      62.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/2/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "fill[0].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/1/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "fill operation count",
+    "reference": 11,
+    "actual": 4,
+    "tolerance": "observed paint history",
+    "status": "RESIDUAL",
+    "note": "Retained operation history difference, not automatic missing geometry; dynamic avatars/week data separately filed.",
+    "derivation": "op-count:fill",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations"
+  },
+  {
+    "part": "account-chip",
+    "property": "stroke[0].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/3/stroke"
+  },
+  {
+    "part": "account-chip",
+    "property": "stroke[0].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Same-operation occurrence; account fill/stroke limited to common shell, score circle separately mapped. No mesh/material inference.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/3/lineWidth"
+  },
+  {
+    "part": "account-chip",
+    "property": "stroke operation count",
+    "reference": 7,
+    "actual": 2,
+    "tolerance": "observed paint history",
+    "status": "RESIDUAL",
+    "note": "Retained operation history difference, not automatic missing geometry; dynamic avatars/week data separately filed.",
+    "derivation": "op-count:stroke",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations"
+  },
+  {
+    "part": "account-chip",
+    "property": "score circle fill",
+    "reference": "#ffffff",
+    "actual": "#ffffff",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Circle around the score text slot, NOT reference-avatar stroke versus actual-score stroke. Placeholder avatar/week paints remain separately recorded, not equal-color asserted.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/9/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/8/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "score circle stroke",
+    "reference": "#2ec9cf",
+    "actual": "#2ec9cf",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "Circle around the score text slot, NOT reference-avatar stroke versus actual-score stroke. Placeholder avatar/week paints remain separately recorded, not equal-color asserted.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/10/stroke",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/9/stroke"
+  },
+  {
+    "part": "account-chip",
+    "property": "score circle lineWidth",
+    "reference": 3,
+    "actual": 3,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "Circle around the score text slot, NOT reference-avatar stroke versus actual-score stroke. Placeholder avatar/week paints remain separately recorded, not equal-color asserted.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/10/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/9/lineWidth"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[0].font",
+    "reference": "bold 20px \"Aqua Sans\"",
+    "actual": "bold 20px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/7/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/6/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/7/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/6/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[0].position",
+    "reference": [
+      80,
+      34
+    ],
+    "actual": [
+      80,
+      34
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/7/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/6/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[0].content",
+    "reference": "tidal_fox",
+    "actual": "FixtureFree",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "RESIDUAL",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/7/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/6/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[1].font",
+    "reference": "14px \"Aqua Sans\"",
+    "actual": "14px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/8/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/7/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[1].fill",
+    "reference": "#4e7a93",
+    "actual": "#4e7a93",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/8/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/7/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[1].position",
+    "reference": [
+      80,
+      56
+    ],
+    "actual": [
+      80,
+      56
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/8/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/7/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[1].content",
+    "reference": "Free",
+    "actual": "Free",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/8/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/7/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[2].font",
+    "reference": "bold 22px \"Aqua Sans\"",
+    "actual": "bold 22px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/11/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/10/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[2].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/11/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/10/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[2].position",
+    "reference": [
+      270,
+      51
+    ],
+    "actual": [
+      270,
+      51
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/11/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/10/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[2].content",
+    "reference": "54",
+    "actual": "",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "RESIDUAL",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/11/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/10/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[3].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/12/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/11/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[3].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/12/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/11/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[3].position",
+    "reference": [
+      56,
+      86
+    ],
+    "actual": [
+      56,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/12/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/11/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[3].content",
+    "reference": "Mon",
+    "actual": "Mon",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/12/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/11/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[4].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/15/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/12/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[4].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/15/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/12/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[4].position",
+    "reference": [
+      90.66666666666666,
+      86
+    ],
+    "actual": [
+      90.66666666666666,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/15/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/12/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[4].content",
+    "reference": "Tue",
+    "actual": "Tue",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/15/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/12/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[5].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/18/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/13/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[5].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/18/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/13/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[5].position",
+    "reference": [
+      125.33333333333333,
+      86
+    ],
+    "actual": [
+      125.33333333333333,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/18/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/13/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[5].content",
+    "reference": "Wed",
+    "actual": "Wed",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/18/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/13/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[6].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/20/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/14/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[6].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/20/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/14/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[6].position",
+    "reference": [
+      160,
+      86
+    ],
+    "actual": [
+      160,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/20/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/14/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[6].content",
+    "reference": "Thu",
+    "actual": "Thu",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/20/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/14/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[7].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/23/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/15/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[7].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/23/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/15/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[7].position",
+    "reference": [
+      194.66666666666666,
+      86
+    ],
+    "actual": [
+      194.66666666666666,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/23/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/15/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[7].content",
+    "reference": "Fri",
+    "actual": "Fri",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/23/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/15/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[8].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/26/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/16/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[8].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/26/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/16/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[8].position",
+    "reference": [
+      229.33333333333334,
+      86
+    ],
+    "actual": [
+      229.33333333333334,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/26/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/16/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[8].content",
+    "reference": "Sat",
+    "actual": "Sat",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/26/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/16/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[9].font",
+    "reference": "11px \"Aqua Sans\"",
+    "actual": "11px \"Aqua Sans\"",
+    "tolerance": "font family/size",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/28/font",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/17/font"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[9].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/28/fill",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/17/fill"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[9].position",
+    "reference": [
+      264,
+      86
+    ],
+    "actual": [
+      264,
+      86
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "note": "",
+    "derivation": "text-position",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/28/args",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/17/args"
+  },
+  {
+    "part": "account-chip",
+    "property": "text[9].content",
+    "reference": "Sun",
+    "actual": "Sun",
+    "tolerance": "dynamic content; stable labels exact",
+    "status": "PASS",
+    "note": "Actual FixtureFree/FixtureDev2 and unknown score remain real, not mocktidal_fox/54.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8/drawing/operations/28/args/0",
+    "actualSource": "actual-observation.json#/before/parts/9/drawing/operations/17/args/0"
+  },
+  {
+    "part": "account-chip",
+    "property": "selected rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Loaded/requested fonts cannot identify selected rendered fallback.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8",
+    "actualSource": "actual-observation.json#/before/parts/9/materials"
+  },
+  {
+    "part": "account-chip",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Private supplier/radius and gradient stops unmeasured; no inference from pixels.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8",
+    "actualSource": "actual-observation.json#/before/parts/9/materials"
+  },
+  {
+    "part": "account-chip",
+    "property": "public native materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "UNKNOWN observation",
+    "status": "UNKNOWN",
+    "note": "Actual public material rows retained; corresponding reference measurement unavailable.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts/8",
+    "actualSource": "actual-observation.json#/before/parts/9/materials"
+  },
+  {
+    "part": "home-friends",
+    "property": "presence",
+    "reference": false,
+    "actual": true,
+    "tolerance": "actual-only structure",
+    "status": "RESIDUAL",
+    "note": "Existing approved Friends feature; absent from frozen Home anchor, not missing/reordered required controls.",
+    "derivation": "presence",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6"
+  },
+  {
+    "part": "home-friends",
+    "property": "x",
+    "reference": "UNKNOWN",
+    "actual": 1190,
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/x"
+  },
+  {
+    "part": "home-friends",
+    "property": "y",
+    "reference": "UNKNOWN",
+    "actual": 585,
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/y"
+  },
+  {
+    "part": "home-friends",
+    "property": "w",
+    "reference": "UNKNOWN",
+    "actual": 520,
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/w"
+  },
+  {
+    "part": "home-friends",
+    "property": "h",
+    "reference": "UNKNOWN",
+    "actual": 150,
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/h"
+  },
+  {
+    "part": "home-friends",
+    "property": "drawing",
+    "reference": "UNKNOWN",
+    "actual": {
+      "observed": true,
+      "history": "Calls on this backing canvas since observer installation, not an isolated screenshot-frame paint trace.",
+      "operations": [
+        {
+          "operation": "roundRect",
+          "args": [
+            2,
+            2,
+            516,
+            146,
+            26
+          ],
+          "font": "10px sans-serif",
+          "fill": "#000000",
+          "stroke": "#000000",
+          "lineWidth": 1,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fill",
+          "args": [],
+          "font": "10px sans-serif",
+          "fill": "#f6f9fc",
+          "stroke": "#000000",
+          "lineWidth": 1,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "roundRect",
+          "args": [
+            2.5,
+            2.5,
+            515,
+            145,
+            26
+          ],
+          "font": "10px sans-serif",
+          "fill": "#f6f9fc",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "stroke",
+          "args": [],
+          "font": "10px sans-serif",
+          "fill": "#f6f9fc",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fillText",
+          "args": [
+            "Friends",
+            24,
+            36
+          ],
+          "font": "bold 22px \"Aqua Sans\"",
+          "fill": "#0b4566",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fillText",
+          "args": [
+            "See all ›",
+            496,
+            36
+          ],
+          "font": "16px \"Aqua Sans\"",
+          "fill": "#4e7a93",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fillText",
+          "args": [
+            "You and your friends moved 0 minutes this week",
+            24,
+            70
+          ],
+          "font": "bold 17px \"Aqua Sans\"",
+          "fill": "#0b4566",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "dropped": 0,
+      "observerErrors": 0
+    },
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/drawing"
+  },
+  {
+    "part": "home-friends",
+    "property": "materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 0,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.05,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "reference absent",
+    "status": "UNKNOWN",
+    "note": "",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/6/materials"
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "supplier tokens",
+    "reference": "UNKNOWN",
+    "actual": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "note": "Actual supplier values are not automatically painted-color parity.",
+    "derivation": "identity",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens"
+  }
+]

@@ -1,0 +1,87 @@
+[
+  {
+    "classification": "resolved old structural defect / legitimate live data and accepted placeholder",
+    "description": "Account summary is now320x130 at(1390,96), with handle/tier/score-circle/text-slot/Mon–Sun roles and original20/14/22/11px fonts/positions. Actual FixtureFree/Free or FixtureDev2/Premium is not mock tidal_fox. Score text is blank and no weekday completion marks are painted: actual score/week facts are not observed here, not asserted0 or copied54/mock streak. These missing data values do not erase the restored role geometry. Generic person avatar differs from prototype colored placeholder; accepted avatar placeholders are explicit in original contract. Paint count differences11→4fills/7→2strokes are retained. Score-circle paint is matched by role, not mistaken for the reference-avatar stroke. No claim of final avatar art or complete profile-data integration.",
+    "sources": [
+      "native-geometry.json:account-chip",
+      "token-parity.json:account-chip",
+      "paint-inventory.json:account-chip",
+      "actual.png",
+      "reference.png",
+      "active plan UI Fidelity rules:accepted placeholder avatars;dynamic content"
+    ]
+  },
+  {
+    "classification": "below tier / non-atomic native world and capture context",
+    "description": "World/water/glass animation and reticle/progress appearance remain live. CSS freeze/fonts-ready do not freeze native shaders or world phase. Before/after bracket is1253.4000005722046ms with0exact part-field changes. Stable IDs/hash/bracket are not an atomic GPU-frame guarantee. No mask/crop/alignment/resize/tolerance change; no cause inferred from a single frame.",
+    "sources": [
+      "pair-context.json:sampleSpanMilliseconds/beforeAfterPartDeltas",
+      "actual-observation.json#/binding",
+      "actual-observation.json#/before/cssFreeze",
+      "actual-observation.json#/before/nativeAnimationFreeze",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "unmeasured material / projection supplier / fallback UNKNOWN",
+    "description": "Requested loaded Aqua Sans/font checks are observed, but selected rendered fallback remains UNKNOWN. Null action depth, private native mesh radii/gradient stops/material supplier closure and absent reference material measurements stay UNKNOWN. Actual public shader/supplier rows and complete Canvas paints are retained, not treated as exact material parity or filled from source defaults. Internal unobserved arc geometry is not inferred from the score-circle pixels.",
+    "sources": [
+      "token-parity.json:UNKNOWN rows",
+      "native-geometry.json",
+      "paint-inventory.json",
+      "actual-observation.json#/before/runtimeTokens"
+    ]
+  },
+  {
+    "classification": "prototype-only N/A / pixels retained",
+    "description": "Prototype Test mode badge and mockup/fake-data footer are not athlete product requirements under original plan. Original reference pixels remain in full unmasked image/diff. No production debug badge or mock values imported.",
+    "sources": [
+      "reference.png",
+      "metric.json:masks/maskedPixels",
+      "active plan lines338-339"
+    ]
+  },
+  {
+    "classification": "below tier / real catalog and dynamic wrapping",
+    "description": "Actual Rock Arena/four songs/cover plus Linkin Park/Mega Man/Game Grumps and real covers replace mock Morning Mix/20songs/63min/Lagoon Drive/Cloud Steps/Night Lights. Duration tail and recommendation/category subtitles are empty actual, not fabricated. Game Grumps wraps to two lines where reference Night Lights is one; Linkin Park one where Lagoon Drive is two. Full text/font/fill/position records retained; available20px/14px fonts and colors match. Stable daily semantic line positions match; no arbitrary line-index font mismatch. Three recommendation cards/no new header remain. No missing core selection flow is demonstrated.",
+    "sources": [
+      "actual.png",
+      "reference.png",
+      "token-parity.json:daily and foryou-*",
+      "actual-observation.json#/before/parts/0/drawing/operations",
+      "actual-native-run.json#/probes/6"
+    ]
+  },
+  {
+    "classification": "existing additional feature / absent frozen-anchor counterpart",
+    "description": "Friends block at(1190,585),520x150 is existing approved product feature, absent from frozen Home screenshot. It remains below the three recommendation cards without replacing them or Library/Search/Settings/account. Actual displayed0weekly friend minutes is retained as observed text, not independently certified server analytics. No new design addition/removal proposed by this QA.",
+    "sources": [
+      "actual.png",
+      "actual-observation.json#/before/parts/6",
+      "action-bindings.json:home-friends",
+      "active repo README:My Music/Friends existing integration"
+    ]
+  },
+  {
+    "classification": "prior exact-color defect resolved / native entitlement state observed",
+    "description": "All four Free Premium crowns now paint exact#ffc93c, matching original. Corresponding four native parts are locked=true but disabled=false: intentional-selection Premium guarding is different from an unsupported disabled action. Daily and Library remain unlocked. This is captured state plus actual parent-run rights checks, not source-only palette inference or a new click test; no forced unlock.",
+    "sources": [
+      "token-parity.json:foryou-*/search crown fill rows",
+      "action-bindings.json",
+      "actual-native-run.json#/probes/6/parts",
+      "actual-run-metrics.json#/steps"
+    ]
+  },
+  {
+    "classification": "real camera-owned input overlay / cleared Settings",
+    "description": "Two genuine camera-owned wrist markers remain visible far right (by Search edge/empty space on Home, empty space on Options); Settings is clear in these frames. This labelled native probe has camera sessionTrue/readyState4/33poses, not generated pose/readiness or a hidden-control click. C4 approved neutral real-video reframe BEFORE capture; offline PNGs/reference/diff were NOT reframed. No inference that all possible poses or targets are unobscured; no erasure/mask or repeat product run.",
+    "sources": [
+      "actual.png",
+      "actual-native-run.json#/probes/6/camera",
+      "pair-context.json:nativeProbe",
+      "actual-run-metrics.json#/steps",
+      "parent3.29 assignment:approved real neutral camera input"
+    ]
+  }
+]
