@@ -461,6 +461,111 @@ test('actual partial GET DTO displays only measured values with pointer ahead of
   panel.dispose();
 });
 
+// Actual API6bcb3ce/CPU10d positive-proof/http-feedback-v2.json, approved13.8s person clip.
+// Full DTO shape/numeric values retained; ONLY opaque recording/setup identities replaced.
+// No private URL/signature/token appears in this capture. Limits are LOCAL128MiB/2048, not production.
+// Baseline-only: scored-hit metadata unavailable,28 samples/414 decoded through EOF; NOT game-hit,
+// pause/full-workout/browser/installed proof. Legacy v1 and synthetic protocol cases remain separate.
+function actualV2HttpFeedback() {
+  const observations = [
+    { metric: 'lean', timestampSec: 0, intervalSec: [0, 13.5], estimate: 1.0874667473863893, unit: 'projected_degrees', confidence: 0.9893533417156765 },
+    { metric: 'guard', timestampSec: 0, intervalSec: [0, 13.5], estimate: 0.21428571428571427, unit: 'visible_sample_fraction', confidence: 0.9677329318864005 },
+    { metric: 'relativeHandActivity', timestampSec: 0.5, intervalSec: [0.5, 13.5], estimate: 0.3167518408013419, unit: 'torso_lengths_per_second', confidence: 0.958219284361059 },
+    { metric: 'armBalance', timestampSec: 0.5, intervalSec: [0.5, 13.5], estimate: 0.49862688375097947, unit: 'left_travel_fraction', confidence: 0.958219284361059 }
+  ];
+  return { id: 'actual-v2-test-current', sessionId: 'actual-v2-test-current', recordingId: 'actual-v2-test-current',
+    limits: { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048, maxDurationMs: 3600000,
+      heartbeatMs: 15000, uploadWindowMs: 86400000, startDelayMs: 3000, finalizationGraceMs: 600000 },
+    state: 'partial', createdAt: '2026-12-03T20:00:16.800Z', durationSec: 13.8, cameraCount: 1,
+    views: [{ view: 'front', state: 'complete', offsetMs: 0, alignment: 'approximate' }],
+    analysis: { status: 'partial', reason: null, version: 'modest2d-v2',
+      observations: observations.map((observation) => ({ ...observation, view: 'front' })), pointer,
+      views: [{ schemaVersion: 1, metricVersion: 'modest2d-v2', modelVersion,
+        runtimeVersion: 'mediapipe:0.10.32;opencv:4.12.0', view: 'front', mirrored: false, status: 'partial', reason: null,
+        metrics: {
+          armBalance: { value: 0.49862688375097947, unit: 'left_travel_fraction', reason: null, coverage: 0.7857142857142857, confidence: 0.958219284361059, sampleCount: 22, validDurationSec: 11 },
+          relativeHandActivity: { value: 0.3167518408013419, unit: 'torso_lengths_per_second', reason: null, coverage: 0.7857142857142857, confidence: 0.958219284361059, sampleCount: 22, validDurationSec: 11 },
+          guard: { value: 0.21428571428571427, unit: 'visible_sample_fraction', reason: null, coverage: 1, confidence: 0.9677329318864005, sampleCount: 28 },
+          lean: { value: 1.0874667473863893, unit: 'projected_degrees', reason: null, coverage: 1, confidence: 0.9893533417156765, sampleCount: 28 },
+          hipDrop: { value: null, unit: 'baseline_torso_lengths', reason: 'standing_reference_required', coverage: 0, confidence: null }
+        },
+        jointVisibility: {
+          leftShoulder: { coverage: 1, confidence: 0.9947391663278852 }, rightShoulder: { coverage: 1, confidence: 0.9915335838283811 },
+          leftElbow: { coverage: 1, confidence: 0.9947726832968848 }, rightElbow: { coverage: 1, confidence: 0.991850808262825 },
+          leftWrist: { coverage: 1, confidence: 0.9792181359870094 }, rightWrist: { coverage: 1, confidence: 0.9690623389823096 },
+          leftHip: { coverage: 1, confidence: 0.9972302147320339 }, rightHip: { coverage: 1, confidence: 0.9952453396150044 },
+          leftKnee: { coverage: 0.4642857142857143, confidence: 0.7992829451194177 }, rightKnee: { coverage: 0.42857142857142855, confidence: 0.7459913045167923 },
+          leftAnkle: { coverage: 0, confidence: null }, rightAnkle: { coverage: 0, confidence: null }
+        },
+        observations, pointer,
+        limitations: ['Uncalibrated image-plane estimates; no metric 3D, power, medical assessment or correct-form grade.',
+          'Arm balance describes visible travel, not equal movement opportunities or a symmetry goal.',
+          'Guard means wrists near shoulders, not verified guard-return technique.',
+          'Hip lowering requires caller-confirmed standing footage and a fixed camera.'],
+        sampling: { policy: 'whole-workout-scored-hit-v2', baselineFps: 2, burstFps: 10, burstHalfWindowSec: 0.75,
+          scoredHitEvents: 'unavailable', scoredHitCount: null, mergedBurstWindows: 0, maxSourceSeconds: 3600, maxSourceTargetFrames: 7201,
+          sampledFrames: 28, decodedFrames: 414, firstTimestampSec: 0, lastTimestampSec: 13.5,
+          firstDecodedTimestampSec: 0, lastDecodedTimestampSec: 13.767, sampledBaselineFrames: 28, sampledBurstFrames: 0,
+          coalescedTargetFrames: 0, maxSampleGapSec: 0.5, reachedDecoderEnd: true, truncated: false, stopReason: null,
+          multiplePeopleFramesExcluded: 0, maxSampleFrames: 36001, maxDecodedFrames: 1000000, maxWallSeconds: 7315,
+          elapsedSec: 1.0564884470077232 }
+      }] },
+    comparisons: [{ comparable: true, view: 'front', metricVersion: 'modest2d-v2', modelVersion,
+      deltas: {
+        armBalance: { current: 0.49862688375097947, previous: 0.49862688375097947, delta: 0, unit: 'left_travel_fraction' },
+        relativeHandActivity: { current: 0.3167518408013419, previous: 0.3167518408013419, delta: 0, unit: 'torso_lengths_per_second' },
+        guard: { current: 0.21428571428571427, previous: 0.21428571428571427, delta: 0, unit: 'visible_sample_fraction' },
+        lean: { current: 1.0874667473863893, previous: 1.0874667473863893, delta: 0, unit: 'projected_degrees' }
+      }, previousRecordingId: 'actual-v2-test-previous', contextSource: 'owner_selected' }],
+    comparisonContext: { setupId: 'actual-v2-test-setup', mode: 'flow' }, retryable: false };
+}
+
+test('actual v2 person HTTP body projects exact baseline measurements, pointer and confidence', () => {
+  const dto = actualV2HttpFeedback(), result = projectWorkoutRecordingFeedback(dto);
+  assert.equal(dto.analysis.version, 'modest2d-v2');
+  assert.equal(dto.analysis.views[0].metricVersion, 'modest2d-v2');
+  assert.equal(dto.analysis.views[0].modelVersion, modelVersion);
+  assert.equal(dto.analysis.views[0].sampling.scoredHitEvents, 'unavailable');
+  assert.equal(dto.analysis.views[0].sampling.reachedDecoderEnd, true);
+  assert.equal(dto.analysis.views[0].sampling.sampledFrames, 28);
+  assert.equal(dto.analysis.views[0].sampling.decodedFrames, 414);
+  assert.equal(result.state, 'partial');
+  assert.equal(result.frontAvailable, true);
+  assert.equal(result.sideAvailable, false);
+  assert.equal(result.needsPolling, false);
+  assert.match(result.status, /Video saved\. Partial 2D estimates; not a form grade\./);
+  assert.equal(result.observations[0].text, pointer);
+  assert.equal(result.observations.length, 5);
+  const text = [
+    'Front · Projected torso lean: 1.1° (2D); 0.0–13.5s; confidence 99%.',
+    'Front · Wrists near shoulders, visible samples: 21.4%; 0.0–13.5s; confidence 97%.',
+    'Front · Relative hand activity: 0.32 torso lengths/s; 0.5–13.5s; confidence 96%.',
+    'Front · Left share of hand travel, not a symmetry target: 49.9%; 0.5–13.5s; confidence 96%.'
+  ];
+  result.observations.slice(1).forEach(({ text: actualText, ...measurement }, index) => {
+    assert.deepEqual(measurement, dto.analysis.observations[index]); // Real doubles/units/timing/confidence survive unchanged.
+    assert.equal(actualText, text[index]);
+  });
+  assert.ok(!result.observations.some((observation) => observation.metric === 'hipDrop'));
+});
+
+test('actual v2 same-context HTTP comparisons map all real zero changes without v1 comparison', () => {
+  const dto = actualV2HttpFeedback(), entry = dto.comparisons[0];
+  const expected = {
+    armBalance: 'Front · Left share of hand travel, not a symmetry target: no change (previous 49.9%, current 49.9%).',
+    relativeHandActivity: 'Front · Relative hand activity: no change (previous 0.32 torso lengths/s, current 0.32 torso lengths/s).',
+    guard: 'Front · Wrists near shoulders, visible samples: no change (previous 21.4%, current 21.4%).',
+    lean: 'Front · Projected torso lean: no change (previous 1.1° (2D), current 1.1° (2D)).'
+  };
+  assert.equal(projectWorkoutRecordingFeedback(dto).comparison, expected.armBalance);
+  for (const [metric, actualDelta] of Object.entries(entry.deltas)) {
+    const result = projectWorkoutRecordingFeedback({ ...dto, comparisons: [{ ...entry, deltas: { [metric]: actualDelta } }] });
+    assert.equal(result.comparison, expected[metric]);
+  }
+  // Negative protocol variant only: changing the actual comparison version must suppress it.
+  assert.equal(projectWorkoutRecordingFeedback({ ...dto, comparisons: [{ ...entry, metricVersion: 'modest2d-v1' }] }).comparison, '');
+});
+
 // Synthetic v2 source-contract regression: v1 captured values below are reused ONLY
 // to check the approved same four names/units/model shape, not presented as v2 CPU/HTTP proof.
 test('explicit v1 and v2 both retain measurements, pointer and confidence without new units', () => {
