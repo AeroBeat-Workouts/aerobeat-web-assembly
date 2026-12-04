@@ -60,9 +60,25 @@ async function installUpperBodyFeed(game, hand) {
         }
         const names = Object.keys(points).filter(name => hand === 'both' || !name.startsWith(`${hand === 'left' ? 'right' : 'left'}_`) || name.endsWith('_shoulder'));
         window.__kneePoseNames = names;
-        return Object.freeze({ sourceId: 'aero.mediapipe.live', timestampMs: performance.now(), mirrored: true,
+        const pose = Object.freeze({ sourceId: 'aero.mediapipe.live', timestampMs: performance.now(), mirrored: true,
           landmarks: Object.freeze(names.map(name => Object.freeze({ name, x: points[name][0], y: points[name][1], confidence: .99 }))) });
+        window.__kneeMotionClocks.set(pose.timestampMs, { timestampMs: pose.timestampMs, timelinePositionMs: session.timelinePositionMs });
+        if (window.__kneeMotionClocks.size > 2048) window.__kneeMotionClocks.delete(window.__kneeMotionClocks.keys().next().value);
+        return pose;
       };
+      // Read-only public publications, not necessarily distinct reducer advances.
+      window.__kneeMotionClocks = new Map(); window.__kneeFrameTrace = []; window.__kneeTraceTruncated = false;
+      graph.gameplay.subscribe(snapshot => {
+        const event = g.activeGameplayConfiguration?.resolvedEvents.find(e => e.kneeHandSequence), session = snapshot.session;
+        if (!event || session.timelinePositionMs < event.phases.prepareStartMs || session.timelinePositionMs > event.phases.recoveryEndMs + 100) return;
+        if (window.__kneeFrameTrace.length >= 2048) { window.__kneeTraceTruncated = true; return; }
+        const input = graph.input.getSnapshot();
+        window.__kneeFrameTrace.push({ session, safety: snapshot.safety,
+          input: { sourceIdentity: input.sourceIdentity, latestEvidence: input.latestEvidence,
+            calibration: input.calibration, tracking: input.tracking, countdownFrozen: input.countdownFrozen },
+          sequence: snapshot.kneeHandSequences.find(s => s.eventId === event.eventId),
+          prescribedMotion: window.__kneeMotionClocks.get(input.latestEvidence?.measurementTimestampMs) ?? null });
+      });
       return Object.freeze({ ...graph, cv: Object.freeze(cv) });
     };
     parent.append(g);
@@ -156,13 +172,19 @@ try {
       const after = await game.evaluate(g => g.graph.gameplay.getSnapshot());
       row.judgements = after.judgements.filter(j => j.eventId === row.bound.event.eventId);
       row.scoreDelta = after.scorePartitions.reduce((sum,p)=>sum+Number(p.score??0),0)-prepared.score;
-      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit'); assert.equal(row.judgements[0].tier,'good','native Boxing knee uses the ordinary good tier'); assert.equal(row.scoreDelta,50,'first native good-tier knee hit must award the unchanged normal score');
+      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit');
+      const expectedTier = row.judgements[0].timingOffsetMs <= 0 ? 'great' : 'good';
+      assert.equal(row.judgements[0].tier,expectedTier,'native knee tier must match contact before/after center');
+      assert.equal(row.scoreDelta,expectedTier === 'great' ? 100 : 50,'first native knee hit must award the unchanged tier score');
       row.checks.push('shared native render stream, no legs/Flow ghost, real native-clock hold/path scored exactly once');
       const scoredShot=path.join(output,`${id}-scored.png`); await page.screenshot({path:scoredShot}); row.screenshots.push(scoredShot);
       row.noise = noise; assert.deepEqual(noise,[],'unexpected built browser noise');
       console.log(`ORACLE knee-scored-play-browser ${id} PASS ${JSON.stringify({scoreDelta:row.scoreDelta,eventId:row.bound.event.eventId,screenshots:row.screenshots})}`);
     } catch (error) { row.failure=error.stack??String(error); row.noise=noise; await page.screenshot({path:path.join(output,`${id}-failed.png`)}).catch(()=>{}); console.error(`ORACLE knee-scored-play-browser ${id} FAIL ${row.failure}`); }
-    finally { await context.close(); writeFileSync(path.join(output,'result.json'),JSON.stringify(report,null,2)); }
+    finally {
+      row.frameTrace = await page.evaluate(() => ({ frames: window.__kneeFrameTrace ?? [], truncated: window.__kneeTraceTruncated ?? false })).catch(error => ({ captureError: String(error) }));
+      writeFileSync(path.join(output,'result.json'),JSON.stringify(report,null,2)); await context.close();
+    }
   }
 } finally { await browser.close(); }
 assert.ok(report.cases.length>0 && report.cases.every(row=>row.failure===null),'actual composed knee browser cases failed; see result.json');

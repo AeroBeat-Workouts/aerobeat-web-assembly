@@ -1,87 +1,86 @@
-# Actual camera knee MISS: incorrect test-motion inverse
+# Actual camera knee diagnosis
 
 ## Exact observed failure
 
-The normal pinned da35c259 build loaded the real binary through authoring storage, selected the real collection, passed `downloadedPlayable()`, calibrated and started through `startFromMenu('play')`. Native judgement for `knee:left+right:drop:paired-safe-drop` was `miss`, diagnostic `wrong_collider`, committed at3488ms for contact3317ms. Score delta0. The first case stopped; no other cases or retries ran.
+The unchanged normal da35 build actually imports the binary through the authoring service, refreshes the real library, persists selection, passes `downloadedPlayable()`, starts through the menu, calibrates and renders/judges the typed action. The first controlled-CV Both attempt missed. Correcting its camera inverse then produced one native non-shadow HIT, good tier, +50, timing offset+0.333ms. A bounded repeat with identical runtime and motion missed again, despite passing the processed-wrist position check and reporting the shared hold phase at2293ms. Other profiles/cases remain unrun.
 
-Actual result and two inspected screenshots: `.tmp/knee-scored-play-0510/first`. Browser noise was empty. Actual cgroup, CPU4–7 and8GiB containment passed before the context. Exact unit/PIDs/profile/listeners were independently absent05:19:44; C4 released claim05:20:26. This is a failed local-built functional result, not device acceptance.
+Actual artifacts, including inspected screenshots:
+- `.tmp/knee-scored-play-0510/first`: original inverse defect, nativeMISS/score0.
+- `.tmp/knee-scored-play-0540/first`: nativeHIT/good/+50, but old runner incorrectly required>=100. The inspected failed-assertion screenshot truthfully shows combo1/score50.
+- `.tmp/knee-scored-play-0540-r2/first`: repeat nativeMISS/score0; positions and hold checkpoint passed. Failure precedes the score assertion.
+
+These are actual local-built controlled-input observations, not untouched-camera, stable matrix or physical-device acceptance. Browser noise was empty. All attempts passed actual cgroup, kernel CPU4–7 and8GiB checks before any context.
 
 ## Expected behavior
 
-The prescribed camera fixture must move the required measured wrists along the genuinely bound trail. The unchanged native reducer must observe the hold and descent and produce one hit. It must not receive fabricated judgement, changed tolerances or a fake second limb.
+The fixture's named measured wrists must round-trip through the genuine input service onto the bound trails, hold, descend and score once through the unchanged native route. Both hands remain required. Timing, freshness, confidence and tracking-loss gates must not be weakened to obtain a pass. A valid native score may be great100 or good50 for this isolated first-hit Boxing fixture, according to contact timing.
 
 ## Execution path
 
-`validate-knee-scored-play-browser.js` supplies controlled CV-output landmarks. The real input service calibrates and projects them into athlete body-grid anchors. The normal component forwards evidence to GP. `advanceKneeHandSequence` converts anchor coordinates into world units using `x=4*anchor.x−0.5`, `y=2.5−3*anchor.y`; the shared configuration is also rendered. If no contact succeeds, the coordinator commits the native miss after contact+tolerance.
+The browser driver's controlled CV-output seam supplies raw named landmarks. The real body-grid service applies `cameraPreviewToAthlete` once, BEFORE normalizing against its genuine calibration bounds. Public measured evidence reaches the normal GP coordinator. The native reducer converts anchor coordinates using x=4*anchor.x−.5 and y=2.5−3*anchor.y, checks the measured hold and path, and publishes its shared view.
 
-## Most likely root cause
+GP9531 `evaluateKneeHandSequences`2138–2148 advances that reducer using wall time, authoritative song time, current measured evidence and readiness. A contact at/before center is passed to ordinary scoring as front; a later contact as back. `resolveScoringTier`2307–2316 assigns great/good respectively, and2378/3019 award100/50 times the normal combo multiplier. After contact+tolerance without success,2154–2157 commits a native miss with generic `wrong_collider` diagnostics. That diagnostic alone does not identify the reducer failure.
 
-The driver incorrectly inverted the camera X projection without its horizontal opposition. Actual bound evidence proves the opposition: raw left shoulder .35, bounds .05–.95, produces anchorX .6666667 rather than .3333333. The right shoulder produces .3333333 rather than .6666667. The driver line56 instead prescribes raw normalized X `(worldX+.5)/4`.
+## Established causes and remaining hypothesis
 
-For the actual top points, intended left1.38 becomes measured1.62, and intended right1.62 becomes measured1.38. Both errors are .24WU, exceeding the unchanged .22 acquisition radius. Therefore the unchanged reducer cannot complete the hold; descent then fails `hold_incomplete`. The driver's inverse is demonstrably wrong. Per-frame state was not retained by the old runner, so this does not establish that it is the only contributor to the actual miss.
+**Confirmed and corrected fixture inverse defect:** driver rawX omitted the single camera/athlete flip. For actual bounds.05–.95, intended startX1.38/1.62 became measured1.62/1.38. Error.24WU exceeded unchanged acquisitionRadius.22, preventing the hold. The general correct inverse is `1-(bounds.left+((worldX+.5)/4)*(bounds.right-bounds.left))`. Flipping only the normalized fraction would be wrong for asymmetric bounds. Y and anatomical names stay unchanged. Parent counterfactual using the actual configuration/public reducer reproduced early_departure→hold_incomplete with the old inverse and contact3317 with the corrected inverse. Symmetric/asymmetric round-trips pass. Worker4f31 independently confirmed the actual source chain. The subsequent real native hit confirms this correction works at the actual boundary.
+
+**Confirmed fixture score expectation defect:**>=100 wrongly rejected the valid actual late good/+50 hit. The temporary exact good/+50 expectation in5f45 is also too narrow for valid early great/+100 contact. My earlier explanation that the knee route supplied null depth was incorrect; complete inspection of GP2148 shows explicit front/back classification. This record supersedes that explanation. Correct the test to require the exact native contact-sign→tier→points mapping, not change product scoring.
+
+**Current intermittent native MISS:** cause is not established. Cadence/sample-gap, stale evidence, a path/progress jump, incomplete sustained hold, or contact expiry under software rendering remain hypotheses. The two checkpoints prove correct wrist positions and an initial hold, not the entire downstroke. The current runner did not retain enough frames to distinguish these causes.
 
 ## Alternative hypotheses
 
-1. Sample gaps or timing jitter: possible additional issue at14–17fps, but cannot explain away the deterministic acquisition error. Need actual hold/path snapshots after correcting the fixture.
-2. Wrong judgement window: native contact3317/tolerance100 and miss3488 are consistent with expiry. The local reproduction succeeds at3317 without changing either.
-3. Missing body/confidence/calibration: bound evidence has both required wrists, confidence .99, genuine matching calibration, upper-body qualification and no legs. No input/no-calibration/stale diagnostic occurred. Later tracking continuity is not retained.
-4. Transport failure: contradicted by actual normal selection, bound typed cue, native play clock and judgement.
+1. Variable sample cadence or freshness during hold/descent is plausible at the observed14–17fps. Need actual frame timestamps/IDs and first sequence-phase transition.
+2. Fixture motion follows the last published native song clock; its lag relative to the next coordinator update could cause a path step or late contact. Need pose/evidence time and native timeline together, not a guessed offset.
+3. Safety, calibration or source identity could change later. Initial genuine calibration and hold do not prove continuity; retain those public fields.
+4. Wrong transport or equipment kind is contradicted by the actual native hit and normal selected content. Timed knees consume measured named wrist evidence, not glove collider geometry.
+5. The corrected score assertion cannot explain the latest miss: it fails the native hit assertion first.
 
-## Why previous fixes failed
+## Why previous corrections were insufficient
 
-This is the first actual scored app attempt. Earlier changes fixed distinct blockers: Playwright CommonJS loading, binary import/storage and the guarded library path. Those fixes succeeded here. The remaining wrong-camera-inverse assumption was never exercised by the earlier direct-equipment SDK fixtures. No product fix or retry has been attempted for this miss.
+Transport/import/storage fixes addressed earlier distinct failures and now work in the real component. The X correction closed a genuine motion-inverse defect. It did not establish cadence stability. Score-expectation corrections affect only the runner's final assertion, not native judgement. No product timing/tolerance/scoring fix or further retry is justified from current data.
 
 ## Unknowns
 
-Actual hold/descent input and sequence states were not saved. The old runner retained only the calibration-time bound input, prepare screenshot and final judgement. Add a read-only hold checkpoint to the existing runner, then rerun the same actual build in a newly granted window. Physical comfort, anatomical reach and actual-device timing remain separate pending QA.
+No frame-by-frame measured evidence or full sequence trajectory was retained. The first failed state/reason cannot be reconstructed reliably from a single hold checkpoint. Public sequence views expose phase/progress, not private reducer reason. Record public native snapshots and input evidence during the existing reservation, then replay the unchanged public reducer locally to test whether the captured frames explain the transition. Any mismatch between replay and captured native views must be reported, not silently treated as truth.
+
+Physical comfort/reach, untouched-camera behavior, VR, other hand profiles and future/adaptive journeys remain separate pending QA.
 
 ## Minimal reproduction
 
-Use the actual bound configuration from the failed result with the public GP reducer, fresh measured frames every50ms and the real opposed camera projection. Current inverse: no contact, `early_departure` followed by `hold_incomplete`. Corrected inverse: contact3317ms, complete, no reasons. Parent executed both locally on exact9531 with assertions; exit0. This is a source counterfactual, not a replacement for the failed browser case.
+The actual flatBoth case on retained da35 with corrected motion has produced both HIT/+50 and MISS on separate runs. This is intermittent, not a deterministic root-cause reproduction. The original inverse defect remains deterministically reproducible with the actual public configuration. Do not replace the current missing actual frame record with a parallel simulation.
 
 ## Proposed verification
 
-Keep runtime, timing, confidence, geometry and scoring unchanged. Correct only the fixture's raw camera X inverse. Save and assert actual measured wrist positions plus shared sequence state during hold, then require the existing native hit and score assertions in the actual component. If it still misses, use the retained checkpoint to distinguish acquisition from subsequent path/sample/window failure before another edit.
+Add a bounded, read-only subscription to the existing public GP snapshot stream. During the action's reservation retain native wall/song time, calibration/readiness, the current measured input evidence/source identity and the shared sequence view. Save this even when an assertion fails. Do not change progression, inject evidence into GP, inspect private state or advance a second clock. Use the actual trace with the same public reducer to locate the first divergence and distinguish the leading hypotheses. One newly granted real diagnostic run is the next product check; no current slot or claim may be reused.
 
-## Recommended fix
+## Focused diagnostic review
 
-The input service calls `cameraPreviewToAthlete` BEFORE `normalizeAgainstBounds`; the contract explicitly returns `x:1−point.x`. Change raw camera X to `1−(bounds.left+((worldX+.5)/4)*(bounds.right−bounds.left))`. Apply the inverse flip AFTER reconstructing athlete coordinates from the actual bounds; flipping only the normalized fraction happens to work for this symmetric fixture but is wrong for asymmetric calibration. Keep Y and named hands unchanged. Independent worker4f31 confirmed the exact source chain and no equipment-kind change is indicated. Add one read-only hold checkpoint to the existing runner to catch this exact mapping regression. No SDK, product geometry, phase, tolerance, scoring or UI change is indicated.
+Worker4f31 completed one read-only review. Normal flat GP.advance synchronously consumes the current body-grid snapshot before publishing. Other operations also publish, so these records are public publications, not automatically distinct reducer advances. Replay must deduplicate/join by native wall time and measured frame identity; no universal consumed-frame identity is being claimed.
 
-## Follow-up diagnosis: actual native hit, incorrect score expectation
+The review found extra normal CV getter calls after pose processing. A single latest getter clock therefore cannot identify the consumed measurement. The driver now retains bounded motion-clock entries keyed by generated pose timestamp and looks up the exact consumed evidence measurement timestamp, recording null when absent. It does not call CV from the observer. The review also found that cleanup failure could skip result writing; results are now persisted before closing the context. Neither correction changes product progression or evidence. Native contact-sign→tier→points mapping was verified against2148/2307/2378/2950/3019. No second review chain is needed.
 
-1. **Exact failure:** the corrected05:40 attempt passed the native wrist round-trip check and held at2325ms. Native judgement was one non-shadow `hit`, `good`, score+50, offset+0.333ms, no diagnostics/no browser noise. The runner then failed its unrelated `scoreDelta>=100` assertion. Result: `.tmp/knee-scored-play-0540/first/result.json`; no remaining cases ran.
-2. **Expected behavior:** accept the actual normal Boxing knee tier and its ordinary score, not require a nonexistent front-face bonus. Keep all input/hold/path/hit assertions.
-3. **Execution path:** shared knee reducer contacts→coordinator `recordJudgementAt` with default null depth half→`resolveScoringTier` returns `good`→`updateScore` awards base50 at first-hit x1→driver wrongly requires100.
-4. **Root cause:** fixture score expectation is wrong. Exact9531 coordinator2307–2316 assigns `good` when depthHalf is null;2378 applies normal points;3019 defines good50/great100. No scoring change is justified.
-5. **Alternatives:** a product score defect is contradicted by normal source policy matching the actual+50. Missing input/hold is contradicted by actual held view and successful native hit. These statements concern this one Boxing case, not unrun profiles/modes/devices.
-6. **Previous correction:** the camera inverse fix succeeded at the actual boundary. It did not fix this independent, previously unexercised test assertion. No scoring fix/retry has been attempted.
-7. **Unknowns:** other five flat cases, VR and future-mode paths remain unrun. Physical QA remains pending. Combo behavior outside this isolated first-hit fixture is not being changed.
-8. **Minimal reproduction:** run the frozen c3eb fixture against actual da35 with unchanged9531; the actual result is good/+50 and fails only>=100.
-9. **Verification:** preserve the real first-hit Boxing fixture and assert exact native good tier/+50, then require the same native hit/pose/scoring journey across the existing cases. Reuse the same actual runtime, with no source scoring/timing/tolerance change.
-10. **Recommended fix:** fixture-only expectation correction, after the resource owners approve a freeze exception or a new slot. Current job266 is collected exit1; exact0540 unit/cgroup/PIDs638437+638455/profilesIzQVC/listeners independently absent05:43:23. C4 and Center were asked; no further remote work before the answer.
+For the next assigned launch, the existing containment helper checks kernel affinity on every thread of every currently owned cgroup process (`taskset -apc`), not unsupported user-unit AllowedCPUs. It still aborts without retry before any context on containment failure.
 
-```text
-Problem: corrected real gesture hits but the fixture rejects its valid normal score.
-Observed symptom: native good/+50 at3317.333ms, followed by >=100 assertion failure.
-Root cause: runner mistakenly requires great-tier points from normal good-tier knee scoring.
-Evidence: actual result; unchanged GP resolveScoringTier/updateScore/TIER_BASE_POINTS.
-Failed approaches: none for this assertion; previous X correction succeeds.
-Corrective action: expect exact good/+50 in the isolated first-hit Boxing fixture, not change product scoring.
-Verification test: actual guarded Start/hold/path/native judgement across remaining existing cases.
-Related files/components: existing browser driver and native coordinator scoring policy.
-Remaining uncertainty: unrun cases and physical QA; resource freeze exception pending.
-```
+## Recommended next change
+
+Fixture diagnostics only: retain the public frame record and correct expected native score by actual contact timing. Keep the camera inverse, real public importer/menu guard, hands, phases, confidence, all tolerances and product/SDK code unchanged. Only after the actual failure mechanism is observed should a product correction be proposed.
+
+## Compute disposition
+
+Jobs260,266,275 were collected exit1. Both0540 units/cgroups, exact parents638437/640034, browsers638455/640052, profiles and listeners36926/36927 were independently absent05:52:10. C4 confirmed release of7d2c4967c0154634809b7445d40fbd6c05:53:00. Prior0510 unit was absent05:19:44 and its claim released05:20:26. Both C4 and Center received done. The one bounded same-window rerun exception is spent. No further remote compute, retry or carryover is authorized.
 
 ## Debugging record
 
 ```text
-Problem: actual normal camera knee case misses.
-Observed symptom: native wrong_collider miss at3488ms, score0.
-Root cause: demonstrated wrong horizontal inverse in prescribed camera fixture; other contributors unproven.
-Evidence: actual bound shoulder anchors; .24WU top error>.22 radius; unchanged public reducer fails current inverse and contacts3317 with corrected inverse.
-Failed approaches: none for this miss; prior fixes addressed earlier distinct blockers.
-Corrective action: fixture-only X inverse and read-only hold checkpoint.
-Verification test: same actual normal library→guarded Start→native hold/path hit, new authorized window.
-Related files/components: existing camera browser driver, input body-grid projection, native knee reducer.
-Remaining uncertainty: actual per-frame path continuity and physical-device tuning.
+Problem: native knee hit/miss varies across the same actual controlled-camera case.
+Observed symptom: one native HIT/good/+50 followed by a repeat MISS after correct positions/initial hold.
+Root cause: current intermittency unknown; earlier camera inverse and score-expectation defects identified separately.
+Evidence: retained actual results, inspected score50 screenshot, native hold view, exact unchanged GP policy.
+Failed approaches: correcting fixture X enables a hit but does not prove stability; score assertion does not control native result.
+Corrective action: bounded public frame diagnostics and exact native tier/points expectation; no speculative product fix.
+Verification test: newly granted actual guarded-Start attempt with retained frame record, then local exact-reducer replay.
+Related components: existing browser driver, body-grid projection, native knee reducer/coordinator.
+Remaining uncertainty: first failing frame, input cadence/path/clock/safety continuity, unrun cases and physical QA.
 ```
