@@ -1,5 +1,6 @@
 // Shared review UI artwork. No service calls or permission changes.
-import { C, T, rr, wrapLines } from './kit.js';
+import { T, rr, wrapLines } from './kit.js';
+import { palette } from './palette.js';
 
 const tooltips = new WeakMap();
 
@@ -14,11 +15,11 @@ export function hoverTip(kit, part, textOrFunction, opts = {}) {
     tips.part = kit.add({ kind: 'plate', name: 'v2-tooltip', x: 800, y: 500, w: 360, h: 72,
       depth: 1.1, order: 500, noMat: true, keep: true, hidden: true,
       draw: (g, W, H) => {
-        rr(g, 0, 0, W, H, 16); g.fillStyle = C.ink; g.fill();
-        rr(g, 1, 1, W - 2, H - 2, 15); g.strokeStyle = C.sun; g.lineWidth = 2; g.stroke();
+        rr(g, 0, 0, W, H, 16); g.fillStyle = palette.tooltipFill; g.fill();
+        rr(g, 1, 1, W - 2, H - 2, 15); g.strokeStyle = palette.tooltipOutline; g.lineWidth = 2; g.stroke();
         const lines = wrapLines(g, tips.text, W - 48, { size: 18, weight: 700 }).slice(0, 2);
         lines.forEach((line, i) => T(g, line, W / 2, H / 2 + 6 + (i - (lines.length - 1) / 2) * 23,
-          { size: 18, align: 'center', color: C.cloud, max: W - 48 }));
+          { size: 18, align: 'center', color: palette.tooltipText, max: W - 48 }));
       } });
     // Existing kit update runs first; this overlay then positions/fades independently
     // of panel entrances, using the same real target hover in flat and XR.

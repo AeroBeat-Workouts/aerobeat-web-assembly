@@ -13,8 +13,11 @@ import { FS_GLASS_TINT, FS_TEX, VS } from '@aerobeat/theme-aqua/shaders.js';
 import { sphereMesh, torusMesh, roundedBox } from '@aerobeat/theme-aqua/geometry.js';
 import { C, FONT } from '@aerobeat/theme-aqua/palette.js';
 
+import { SOFT } from './palette.js';
+
 export { C, FONT };
-export const SOFT = '#4E7A93';
+// Live binding: the review colour toggle swaps sub-text ink at draw time.
+export { SOFT };
 /** The part whose canvas is being drawn (for the text-overflow check). */
 export const TEXT_BOX = { current: null };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));

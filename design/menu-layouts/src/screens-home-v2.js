@@ -1,15 +1,14 @@
-import { C, FONT, T, rr, glyph, coverRect } from './kit.js';
+import { FONT, T, rr, glyph, coverRect } from './kit.js';
 import { state, cover, PLAYLISTS, LIBRARY } from './data.js';
 import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
+import { palette, fillPanel } from './palette.js';
 import { hoverTip, scrollFadeMask } from './v2-common.js';
 import { buildSearchV2 } from './screens-search-v2.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
-const CTA = C.sun, DARK = C.ink, MUTED = '#A6BAC6', WHITE = C.cloud;
-const DISABLED = '#708392';
 const uploaderIcon = new Image();
 uploaderIcon.src = new URL('./art/beatsaver.png', import.meta.url).href;
 export const homeV2State = {
@@ -49,7 +48,7 @@ export function homeV2ActivityEvent(a) {
 // Shared coloured-inner minimum. The glass outside the full-canvas fill is not padding.
 const INNER = 24;
 function rowBackground(g, W, H) {
-  rr(g, 0, 0, W, H, 14); g.fillStyle = 'rgba(78,122,147,0.25)'; g.fill();
+  rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
 }
 // Normalize actual ink bounds, not nominal emoji font size. Every icon occupies24px.
 function reactionIcon(g, label, x, y, color) {
@@ -60,8 +59,7 @@ function reactionIcon(g, label, x, y, color) {
   g.fillStyle = color; g.fillText(label, m.actualBoundingBoxLeft - w / 2, m.actualBoundingBoxAscent - h / 2); g.restore();
 }
 let runtime = null, pointsPart = null;
-const dark = (g, W, H) => { rr(g, 0, 0, W, H, 18); g.fillStyle = DARK; g.fill(); };
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: WHITE, ...opt });
+const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
 function clipped(g, value, max, size) {
   g.save(); g.font = `700 ${size}px ${FONT}`;
   let s = String(value); if (g.measureText(s).width > max) {
@@ -77,19 +75,19 @@ export function compactPoints(value) {
   return `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)}${unit === 1e9 ? 'B' : unit === 1e6 ? 'M' : 'K'}`;
 }
 function avatar(g, name, x, y, radius = 19) {
-  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fillStyle = '#31596B'; g.fill();
+  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fillStyle = palette.avatarFill; g.fill();
   text(g, name.slice(0, 1).toUpperCase(), x, y + radius * 0.35, { size: radius, align: 'center' });
 }
 function check(g, x, y, yes, radius = 10) {
-  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.strokeStyle = yes ? CTA : '#708392'; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.strokeStyle = yes ? palette.highlight : palette.disabled; g.lineWidth = 2; g.stroke();
   if (yes) { g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 1, y + 4); g.lineTo(x + 6, y - 5); g.stroke(); }
 }
 function part(kit, name, x, y, w, h, draw, onSelect, extra = {}) {
-  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { if (!extra.noMat) dark(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
+  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { if (!extra.noMat) fillPanel(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
 }
 function button(kit, name, x, y, w, h, label, onSelect, selected = false) {
   return part(kit, name, x, y, w, h, (g, W, H) => {
-    text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? CTA : WHITE, max: W - 18 });
+    text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? palette.highlight : palette.text, max: W - 18 });
   }, onSelect, { kind: 'plate', noMat: true, depth: 1.69 });
 }
 const scrollMotions = new Set(), scrollParts = new Set();
@@ -175,7 +173,7 @@ function chevron({ kit, menu }, name, x, y, direction, disabled, onSelect) {
   const it = kit.add({ kind: 'plate', noMat: true, name, x, y, w: 44, h: 44, depth: 1.69, disabled,
     draw: (g, W, H, item) => {
       const cx = W / 2, cy = H / 2;
-      g.strokeStyle = item.disabled ? DISABLED : WHITE; g.lineWidth = 2.5;
+      g.strokeStyle = item.disabled ? palette.disabled : palette.text; g.lineWidth = 2.5;
       g.lineCap = 'round'; g.lineJoin = 'round';
       g.beginPath(); g.arc(cx, cy, 18, 0, Math.PI * 2); g.stroke();
       const angle = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[direction];
@@ -205,7 +203,7 @@ function header({ kit, nav, menu }, narrow) {
     part(kit, 'v2-top-bar', 800 - W / 2 + profileWidth / 2, 114, profileWidth, 102, (g, width) => {
       const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
       avatar(g, name, 47, 51, 23); text(g, name, 84, 43, { size: 23, max: width - 92 });
-      text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 84, 70, { size: narrow ? 14 : 16, color: CTA, max: width - 92 });
+      text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 84, 70, { size: narrow ? 14 : 16, color: palette.highlight, max: width - 92 });
     }, () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }), { kind: 'plate', noMat: true, depth: 1.79 })];
   const right = 800 + W / 2;
   const openSettings = route => { homeV2State.panel = 'settings'; nav.go(route, { from: 'home-v2', fromParams: { panel: 'settings' } }); };
@@ -222,7 +220,7 @@ function header({ kit, nav, menu }, narrow) {
   utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 208 + i * 72, 114, 64, 52,
     (g, w, h) => {
       if (id === 'calibrate') text(g, 'CALIBRATE', w / 2, h / 2 + 4, { size: 11, align: 'center' });
-      else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, WHITE);
+      else glyph(g, id === 'mode' ? menu.xr.active ? 'exitvr' : state.input === 'vr' ? 'headset' : 'fullscreen' : icon, w / 2, h / 2, 12, palette.text);
     }, on, { kind: 'plate', noMat: true, depth: 1.68 })));
   return out;
 }
@@ -232,18 +230,18 @@ function stats({ kit, nav }, x = 220) {
   const out = [part(kit, 'v2-stats', x, 523, 360, 650, (g) => {
     g.save(); g.translate(20, 0);
     text(g, 'My Goal', 160, 48, { size: 25, align: 'center' });
-    g.beginPath(); g.arc(160, 182, 105, 0, Math.PI * 2); g.strokeStyle = '#385360'; g.lineWidth = 12; g.stroke();
-    if (done) { g.beginPath(); g.arc(160, 182, 105, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, done / goal)); g.strokeStyle = CTA; g.lineCap = 'round'; g.stroke(); }
-    text(g, String(done), 111, 193, { size: 76, color: CTA, align: 'center' });
-    text(g, 'of', 163, 178, { size: 16, color: MUTED, weight: 400, align: 'center' });
+    g.beginPath(); g.arc(160, 182, 105, 0, Math.PI * 2); g.strokeStyle = palette.progressTrack; g.lineWidth = 12; g.stroke();
+    if (done) { g.beginPath(); g.arc(160, 182, 105, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, done / goal)); g.strokeStyle = palette.highlight; g.lineCap = 'round'; g.stroke(); }
+    text(g, String(done), 111, 193, { size: 76, color: palette.highlight, align: 'center' });
+    text(g, 'of', 163, 178, { size: 16, color: palette.mutedText, weight: 400, align: 'center' });
     text(g, String(goal), 211, 193, { size: 76, align: 'center' });
-    text(g, 'DAYS', 160, 232, { size: 18, color: MUTED, align: 'center' });
-    text(g, 'LEVEL', 80, 330, { size: 16, color: MUTED, align: 'center' });
+    text(g, 'DAYS', 160, 232, { size: 18, color: palette.mutedText, align: 'center' });
+    text(g, 'LEVEL', 80, 330, { size: 16, color: palette.mutedText, align: 'center' });
     text(g, String(guest ? 0 : homeV2State.level), 80, 383, { size: 43, align: 'center' });
-    text(g, 'POINTS', 234, 330, { size: 16, color: MUTED, align: 'center' });
+    text(g, 'POINTS', 234, 330, { size: 16, color: palette.mutedText, align: 'center' });
     ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].forEach((day, i) => {
       const dx = 36 + i * 41;
-      text(g, day, dx, 456, { size: 12, color: MUTED, align: 'center' });
+      text(g, day, dx, 456, { size: 12, color: palette.mutedText, align: 'center' });
       check(g, dx, 487, !guest && i < done, 13);
     });
     g.restore();
@@ -268,7 +266,7 @@ function workouts(ctx, narrow = false, library = false) {
     const title = { loading: 'Finding your next workout…', empty: 'Your next workout starts here', error: 'Workouts could not load' }[homeV2State.feed];
     out.push(part(kit, 'v2-feed-state', 800, 490, width, 480, (g, W) => {
       text(g, title, W / 2, 210, { size: 27, align: 'center', max: W - 60 });
-      text(g, homeV2State.feed === 'empty' ? 'Explore Search or build your Library.' : homeV2State.feed === 'loading' ? 'This will only take a moment.' : 'Please try again.', W / 2, 259, { size: 18, color: MUTED, align: 'center', max: W - 60 });
+      text(g, homeV2State.feed === 'empty' ? 'Explore Search or build your Library.' : homeV2State.feed === 'loading' ? 'This will only take a moment.' : 'Please try again.', W / 2, 259, { size: 18, color: palette.mutedText, align: 'center', max: W - 60 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
     if (homeV2State.feed === 'error') out.push(button(kit, 'v2-retry', 800, 600, 200, 52, 'Try again', () => { homeV2State.feed = 'ready'; nav.refresh(); }));
     return out;
@@ -305,8 +303,8 @@ function workouts(ctx, narrow = false, library = false) {
         draw: (g, W, H) => {
           g.save(); rr(g, 0, 0, W, H, 15); g.clip();
           coverRect(g, cover(p.cover), 0, 0, W, H);
-          g.fillStyle = C.ink; g.globalAlpha = 0.43; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-          const strip = Math.max(28, H / 5); g.fillStyle = C.ink; g.fillRect(0, H - strip, W, strip);
+          g.fillStyle = palette.panelFill; g.globalAlpha = palette.artWash; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+          const strip = Math.max(28, H / 5); g.fillStyle = palette.panelFill; g.fillRect(0, H - strip, W, strip);
           text(g, clipped(g, p.name, W - 24, 20), 12, H - strip - 15, { size: 20, max: W - 24 });
           const communityUpload = p.id.startsWith('next-public-') || p.source === 'community';
           const owner = p.id === 'next-for-you' ? 'AeroBeat' : p.owner;
@@ -348,7 +346,7 @@ function community(ctx, x = 1380) {
     const friends = homeV2State.friends === 'empty' ? [] : people.map(p => ({ ...p, online: homeV2State.friends === 'offline' ? false : p.online })).sort((a, b) => Number(b.online) - Number(a.online) || a.ago - b.ago);
     if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 420, 282, 150, (g, W) => {
       text(g, 'Find your workout crew', W / 2, 65, { size: 20, align: 'center', max: W - 20 });
-      text(g, 'Add friends to get started.', W / 2, 103, { size: 16, color: MUTED, align: 'center', max: W - 20 });
+      text(g, 'Add friends to get started.', W / 2, 103, { size: 16, color: palette.mutedText, align: 'center', max: W - 20 });
     }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
     const limit = Math.max(0, friends.length - 4);
     homeV2State.friendsOffset = Math.max(0, Math.min(limit, homeV2State.friendsOffset));
@@ -362,8 +360,8 @@ function community(ctx, x = 1380) {
       const friend = part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g, W, H) => {
         rowBackground(g, W, H);
         avatar(g, p.name, 44, 45, 18); text(g, p.name, 70, 41, { size: 20, max: 112 });
-        text(g, p.online ? clipped(g, p.activity, 112, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 70, 61, { size: 15, color: MUTED, weight: 400, max: 112 });
-        g.beginPath(); g.arc(53, 58, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : DISABLED; g.fill();
+        text(g, p.online ? clipped(g, p.activity, 112, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 70, 61, { size: 15, color: palette.mutedText, weight: 400, max: 112 });
+        g.beginPath(); g.arc(53, 58, 5, 0, Math.PI * 2); g.fillStyle = p.online ? palette.highlight : palette.disabled; g.fill();
       }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
       out.push(friend); moving.push({ place: movingPart(ctx, friend, viewport), i });
       if (p.online) {
@@ -390,15 +388,15 @@ function community(ctx, x = 1380) {
         rowBackground(g, W, H);
         avatar(g, a.name, 41, 41, 17); text(g, a.name, 68, 47, { size: 20, max: 132 });
         const lead = event === 'New High Score' ? 'New High Score on' : event === 'Finished playlist' ? 'Finished' : event;
-        text(g, lead, 24, 75, { size: 14, color: MUTED, weight: 400, max: 176 });
+        text(g, lead, 24, 75, { size: 14, color: palette.mutedText, weight: 400, max: 176 });
         text(g, earned ? 'First Steps' : a.title, 24, 95, { size: 14, weight: 400, max: 176 });
       }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
       out.push(entry); moving.push({ place: movingPart(ctx, entry, viewport), i });
       const art = part(kit, earned ? `v2-activity-achievement-${i}` : `v2-activity-cover-${i}`, x + 94, y - 26, 56, 56,
         (g, W, H) => {
           if (earned) {
-            rr(g, 0, 0, W, H, 12); g.fillStyle = '#31596B'; g.fill();
-            reactionIcon(g, '★', W / 2, H / 2, CTA);
+            rr(g, 0, 0, W, H, 12); g.fillStyle = palette.avatarFill; g.fill();
+            reactionIcon(g, '★', W / 2, H / 2, palette.highlight);
           } else coverRect(g, cover(p.cover), 0, 0, W, H, 12);
         },
         () => {
@@ -411,8 +409,8 @@ function community(ctx, x = 1380) {
       ['heart', 'applause', 'fire'].forEach((type, k) => {
         const key = `${i}-${type}`, label = type === 'heart' ? '♥' : type === 'applause' ? '👏' : '🔥';
         const reaction = part(kit, `v2-react-${i}-${type}`, x - 80 + k * 80, y + 38, 72, 32, (g, W, H) => {
-          const ink = homeV2State.reacted.has(key) ? CTA : WHITE;
-          reactionIcon(g, label, 23, H / 2, type === 'heart' ? '#FF78B0' : ink);
+          const ink = homeV2State.reacted.has(key) ? palette.highlight : palette.text;
+          reactionIcon(g, label, 23, H / 2, type === 'heart' ? palette.heart : ink);
           text(g, String(homeV2State.reactions[i][type]), 46, H / 2 + 6, { size: 18, color: ink });
         }, () => {
           if (homeV2State.reacted.has(key)) { homeV2State.reacted.delete(key); homeV2State.reactions[i][type]--; }
@@ -454,13 +452,13 @@ function settings({ kit, nav }, narrow) {
 function bottom({ kit, nav }, narrow) {
   const items = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']];
   return [part(kit, 'v2-nav-bg', 800, 915, narrow ? 600 : 760, 124), ...items.map(([id, label, icon], i) => part(kit, `v2-nav-${id}`, 800 + (i - 2) * (narrow ? 108 : 142), 915, narrow ? 100 : 128, 76, (g, W) => {
-    const panel = homeV2State.panel, ink = panel === id ? CTA : WHITE;
+    const panel = homeV2State.panel, ink = panel === id ? palette.highlight : palette.text;
     if (icon === 'home') {
       g.beginPath(); g.moveTo(W / 2 - 12, 24); g.lineTo(W / 2, 13); g.lineTo(W / 2 + 12, 24);
       g.moveTo(W / 2 - 9, 22); g.lineTo(W / 2 - 9, 35); g.lineTo(W / 2 + 9, 35); g.lineTo(W / 2 + 9, 22);
       g.strokeStyle = ink; g.lineWidth = 2.5; g.lineJoin = 'round'; g.stroke();
     } else glyph(g, icon, W / 2, 24, 12, ink);
-    text(g, label, W / 2, 60, { size: 18, align: 'center', color: panel === id ? CTA : WHITE });
+    text(g, label, W / 2, 60, { size: 18, align: 'center', color: panel === id ? palette.highlight : palette.text });
   }, () => enter(nav, id), { kind: 'plate', noMat: true, depth: 1.7 }))];
 }
 /** Existing bars only; the owning shell controls keep/reveal and redraw lifecycle. */

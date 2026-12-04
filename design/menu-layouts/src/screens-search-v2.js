@@ -1,12 +1,12 @@
 // Home v2 Search: Filters (left), Results (centre), Details (right). Review-local
 // fake catalogue only; no search, bookmark or playlist service is called.
-import { C, FONT, T, rr, glyph, coverRect, wrapLines } from './kit.js';
+import { FONT, T, rr, glyph, coverRect, wrapLines } from './kit.js';
 import { state, cover, PLAYLISTS } from './data.js';
 import { homeV2Chevron } from './screens-home-v2.js';
 import { hoverTip, scrollFadeMask } from './v2-common.js';
 import { keyboard } from './screens-account.js';
+import { palette, fillPanel } from './palette.js';
 
-const CTA = C.sun, DARK = C.ink, MUTED = '#A6BAC6', WHITE = C.cloud, DISABLED = '#708392';
 const TOP = 198, BOTTOM = 848; // Shared Home v2 panel band (650 tall, centred at y523).
 const uploaderIcon = new Image();
 uploaderIcon.src = new URL('./art/beatsaver.png', import.meta.url).href;
@@ -97,7 +97,7 @@ function recompute() {
 const selected = () => SEARCH_CATALOG.find(p => p.id === searchV2State.selected) ?? null;
 
 // ---- Drawing helpers ------------------------------------------------------------------------
-const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: WHITE, ...opt });
+const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: palette.text, ...opt });
 function fit(g, s, max, size, weight = 700) {
   g.save(); g.font = `${weight} ${size}px ${FONT}`;
   let t = String(s);
@@ -107,10 +107,10 @@ function fit(g, s, max, size, weight = 700) {
   }
   g.restore(); return t;
 }
-const divider = (g, y, W) => { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(24, y, W - 48, 1.5); };
+const divider = (g, y, W) => { g.fillStyle = palette.divider; g.fillRect(24, y, W - 48, 1.5); };
 function panel(kit, name, x, w, draw) {
   return kit.add({ kind: 'panel', name, x, y: (TOP + BOTTOM) / 2, w, h: BOTTOM - TOP, depth: 1.8,
-    draw: (g, W, H, it) => { rr(g, 0, 0, W, H, 18); g.fillStyle = DARK; g.fill(); draw?.(g, W, H, it); } });
+    draw: (g, W, H, it) => { fillPanel(g, W, H); draw?.(g, W, H, it); } });
 }
 const plate = (kit, name, x, y, w, h, draw, onSelect, extra = {}) =>
   kit.add({ kind: 'plate', noMat: true, name, x, y, w, h, depth: 1.7, draw, onSelect, ...extra });
@@ -263,14 +263,14 @@ function filtersChanged() {
 function filters(ctx, x) {
   const { kit, menu } = ctx, left = x - 156, out = [];
   const owner = panel(kit, 'search-filters', x, 360, (g, W) => {
-    rr(g, 24, 24, W - 48, 40, 20); g.fillStyle = 'rgba(78,122,147,0.25)'; g.fill();
+    rr(g, 24, 24, W - 48, 40, 20); g.fillStyle = palette.rowFill; g.fill();
     divider(g, 140, W); divider(g, 566, W);
   });
   out.push(owner);
   const segments = SOURCES.map(([key, label], i) => plate(kit, `search-source-${key}`, x - 104 + i * 104, 242, 104, 40, (g, W, H) => {
     const on = searchV2State.source === key;
-    if (on) { rr(g, 3, 3, W - 6, H - 6, 17); g.fillStyle = WHITE; g.fill(); }
-    text(g, label, W / 2, H / 2 + 5, { size: 15, align: 'center', color: on ? DARK : WHITE, max: W - 12 });
+    if (on) { rr(g, 3, 3, W - 6, H - 6, 17); g.fillStyle = palette.text; g.fill(); }
+    text(g, label, W / 2, H / 2 + 5, { size: 15, align: 'center', color: on ? palette.panelFill : palette.text, max: W - 12 });
   }, () => {
     searchV2State.source = key;
     if (searchV2State.tag && !SEARCH_TAGS.some(t => t.label === searchV2State.tag && (key === 'all' || t.source === key))) searchV2State.tag = null;
@@ -280,29 +280,29 @@ function filters(ctx, x) {
   const tabs = TABS.map(([key, label], i) => {
     const tab = plate(kit, `search-tab-${key}`, left + 24 + i * 52.8, 302, 48, 48, (g, W, H) => {
       const on = searchV2State.tab === key;
-      if (on) { rr(g, 1, 1, W - 2, H - 2, 14); g.fillStyle = 'rgba(255,255,255,0.14)'; g.fill(); }
-      tabIcon(g, key, W / 2, H / 2, on ? CTA : WHITE);
+      if (on) { rr(g, 1, 1, W - 2, H - 2, 14); g.fillStyle = palette.selectedFill; g.fill(); }
+      tabIcon(g, key, W / 2, H / 2, on ? palette.highlight : palette.text);
     }, () => setTab(key), { depth: 1.69 });
     hoverTip(kit, tab, label, { width: 160, height: 52 });
     return tab;
   });
   out.push(...tabs);
   const title = plate(kit, 'search-filter-title', x, 360, 312, 28, (g) =>
-    text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: MUTED, max: 312 }));
+    text(g, TABS.find(t => t[0] === searchV2State.tab)[1].toUpperCase(), 0, 20, { size: 15, color: palette.mutedText, max: 312 }));
   const placeholder = { artist: 'Search artists', creator: 'Search creators', search: 'Playlists or songs' };
   const field = plate(kit, 'search-field', x, 410, 312, 56, (g, W, H, it) => {
     const focused = (input && document.activeElement === input && typing?.field === it) || (searchV2State.typing && FIELD_TABS.has(searchV2State.tab));
-    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = 'rgba(78,122,147,0.25)'; g.fill();
-    g.strokeStyle = focused ? CTA : MUTED; g.lineWidth = 2; g.stroke();
-    glyph(g, 'search', 28, H / 2, 9, MUTED);
+    rr(g, 1, 1, W - 2, H - 2, 16); g.fillStyle = palette.rowFill; g.fill();
+    g.strokeStyle = focused ? palette.highlight : palette.mutedText; g.lineWidth = 2; g.stroke();
+    glyph(g, 'search', 28, H / 2, 9, palette.mutedText);
     const q = searchV2State.query[searchV2State.tab] ?? '';
     const shown = q ? fit(g, q, W - 76, 18) : placeholder[searchV2State.tab] ?? '';
-    const w = text(g, shown, 48, H / 2 + 6, { size: 18, weight: q ? 700 : 400, color: q ? WHITE : MUTED, max: W - 72 });
-    if (focused) { g.fillStyle = CTA; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
+    const w = text(g, shown, 48, H / 2 + 6, { size: 18, weight: q ? 700 : 400, color: q ? palette.text : palette.mutedText, max: W - 72 });
+    if (focused) { g.fillStyle = palette.highlight; g.fillRect(48 + (q ? w : 0) + 2, H / 2 - 11, 2, 22); }
   }, () => startTyping(ctx, field), { depth: 1.69, hidden: !FIELD_TABS.has(searchV2State.tab) });
   setDisabled(menu, field, field.hidden);
   const hint = plate(kit, 'search-hint', x, 482, 312, 40, (g) =>
-    text(g, 'Matches playlist and song names.', 0, 24, { size: 15, weight: 400, color: MUTED, max: 312 }), undefined, { hidden: searchV2State.tab !== 'search' });
+    text(g, 'Matches playlist and song names.', 0, 24, { size: 15, weight: 400, color: palette.mutedText, max: 312 }), undefined, { hidden: searchV2State.tab !== 'search' });
   views.field = field;
   out.push(title, field, hint);
 
@@ -316,13 +316,13 @@ function filters(ctx, x) {
     const row = plate(kit, `search-radio-${i}`, x, viewport.y + 34 + i * 76, 312, 68, (g, W, H) => {
       const item = items[i]; if (!item) return;
       const key = searchV2State.tab === 'search' ? undefined : searchV2State[searchV2State.tab];
-      const on = item.key === key, ink = on ? WHITE : DISABLED;
+      const on = item.key === key, ink = on ? palette.text : palette.disabled;
       rr(g, 1, 1, W - 2, H - 2, 16); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
       g.beginPath(); g.arc(34, H / 2, 9, 0, Math.PI * 2); g.stroke();
-      if (on) { g.beginPath(); g.arc(34, H / 2, 4.5, 0, Math.PI * 2); g.fillStyle = WHITE; g.fill(); }
+      if (on) { g.beginPath(); g.arc(34, H / 2, 4.5, 0, Math.PI * 2); g.fillStyle = palette.text; g.fill(); }
       const subW = item.sub ? 76 : 0;
       text(g, fit(g, item.label, W - 78 - subW, 17), 54, H / 2 + 6, { size: 17, max: W - 78 - subW });
-      if (item.sub) text(g, item.sub, W - 24, H / 2 + 5, { size: 13, weight: 400, color: MUTED, align: 'right', max: subW - 6 });
+      if (item.sub) text(g, item.sub, W - 24, H / 2 + 5, { size: 13, weight: 400, color: palette.mutedText, align: 'right', max: subW - 6 });
     }, () => {
       const item = items[i]; if (!item || searchV2State.tab === 'search') return;
       searchV2State[searchV2State.tab] = item.key;
@@ -362,11 +362,11 @@ function resultsPanel(ctx, x, width, narrow) {
   const header = plate(kit, 'search-results-header', x, 238, inner, 32, (g, W) => {
     text(g, 'Results', 0, 24, { size: 24, max: W * 0.4 });
     const n = results.length;
-    text(g, `${n} workout${n === 1 ? '' : 's'} · Most popular first`, W, 23, { size: 15, weight: 400, color: MUTED, align: 'right', max: W * 0.58 });
+    text(g, `${n} workout${n === 1 ? '' : 's'} · Most popular first`, W, 23, { size: 15, weight: 400, color: palette.mutedText, align: 'right', max: W * 0.58 });
   });
   const empty = plate(kit, 'search-results-empty', x, 470, inner, 110, (g, W) => {
     text(g, 'No workouts found', W / 2, 44, { size: 22, align: 'center', max: W });
-    text(g, 'Try a different filter or search.', W / 2, 80, { size: 16, weight: 400, color: MUTED, align: 'center', max: W });
+    text(g, 'Try a different filter or search.', W / 2, 80, { size: 16, weight: 400, color: palette.mutedText, align: 'center', max: W });
   }, undefined, { hidden: results.length > 0 });
   out.push(owner, header, empty);
   const viewport = { x: x - inner / 2, y: 270, w: inner, h: 494 };
@@ -377,17 +377,17 @@ function resultsPanel(ctx, x, width, narrow) {
   for (let i = 0; i < SEARCH_CATALOG.length; i++) {
     const row = plate(kit, `search-result-${i}`, x, viewport.y + 47 + i * 100, inner, 88, (g, W, H) => {
       const p = results[i]; if (!p) return;
-      rr(g, 0, 0, W, H, 14); g.fillStyle = 'rgba(78,122,147,0.25)'; g.fill();
+      rr(g, 0, 0, W, H, 14); g.fillStyle = palette.rowFill; g.fill();
       coverRect(g, cover(p.cover), 0, 0, H, H, 14); // Full-bleed art, distinct from text padding.
-      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 14); g.strokeStyle = WHITE; g.lineWidth = 2; g.stroke(); }
+      if (p.id === searchV2State.selected) { rr(g, 1, 1, W - 2, H - 2, 14); g.strokeStyle = palette.text; g.lineWidth = 2; g.stroke(); }
       const textW = W - H - 24 - 24 - 104, q = searchV2State.query.search.trim().toLowerCase();
       const song = q && !p.name.toLowerCase().includes(q) ? p.songs.find(s => s.title.toLowerCase().includes(q)) : null;
       text(g, fit(g, p.name, textW, 20), H + 24, 40, { size: 20, max: textW });
       const sub = song ? `Includes ${song.title}` : `${p.creator} · ${p.genre} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`;
-      text(g, fit(g, sub, textW, 15, 400), H + 24, 64, { size: 15, weight: 400, color: MUTED, max: textW });
+      text(g, fit(g, sub, textW, 15, 400), H + 24, 64, { size: 15, weight: 400, color: palette.mutedText, max: textW });
       text(g, p.total, W - 24, 40, { size: 17, align: 'right', max: 96 });
       const label = p.source === 'beatsaver' ? 'BeatSaver' : 'AeroBeat';
-      const lw = text(g, label, W - 24, 64, { size: 13, weight: 400, color: MUTED, align: 'right', max: 80 });
+      const lw = text(g, label, W - 24, 64, { size: 13, weight: 400, color: palette.mutedText, align: 'right', max: 80 });
       if (p.source === 'beatsaver' && uploaderIcon.complete && uploaderIcon.naturalWidth) g.drawImage(uploaderIcon, W - 24 - lw - 22, 50, 16, 16);
     }, () => {
       const p = results[i]; if (!p) return;
@@ -418,17 +418,17 @@ function detail(ctx, x) {
   const { kit, menu, nav } = ctx, left = x - 156, out = [];
   const owner = panel(kit, 'search-detail', x, 360, (g, W, H) => {
     const p = selected();
-    if (!p) { text(g, 'Choose a workout', W / 2, H / 2, { size: 20, color: MUTED, align: 'center', max: W - 48 }); return; }
+    if (!p) { text(g, 'Choose a workout', W / 2, H / 2, { size: 20, color: palette.mutedText, align: 'center', max: W - 48 }); return; }
     text(g, fit(g, p.name, W - 48 - 52, 26), 24, 48, { size: 26, max: W - 48 - 52 });
     coverRect(g, cover(p.cover), W / 2 - 70, 72, 140, 140, 16);
-    text(g, `${p.total} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`, W / 2, 306, { size: 14, weight: 400, color: MUTED, align: 'center', max: W - 48 });
+    text(g, `${p.total} · ${p.songs.length} song${p.songs.length === 1 ? '' : 's'}`, W / 2, 306, { size: 14, weight: 400, color: palette.mutedText, align: 'center', max: W - 48 });
     divider(g, 566, W);
   });
   const bookmark = plate(kit, 'search-bookmark', x + 134, 244, 44, 44, (g, W, H) => {
     const p = selected(), saved = Boolean(p && searchV2State.saved.has(p.id)), cx = W / 2, cy = H / 2;
     g.beginPath(); g.moveTo(cx - 8, cy - 11); g.lineTo(cx + 8, cy - 11); g.lineTo(cx + 8, cy + 11); g.lineTo(cx, cy + 5); g.lineTo(cx - 8, cy + 11); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = saved ? CTA : WHITE; g.stroke();
-    if (saved) { g.fillStyle = CTA; g.fill(); }
+    g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = saved ? palette.highlight : palette.text; g.stroke();
+    if (saved) { g.fillStyle = palette.highlight; g.fill(); }
   }, () => {
     const p = selected(); if (!p) return;
     if (state.account === 'guest') { nav.go('signin', { from: 'home-v2', fromParams: { panel: 'search' } }); return; }
@@ -437,8 +437,8 @@ function detail(ctx, x) {
   }, { depth: 1.69 });
   hoverTip(kit, bookmark, () => selected() && searchV2State.saved.has(selected().id) ? 'Remove bookmark' : 'Bookmark', { width: 200, height: 52 });
   const workout = plate(kit, 'search-workout', x, 454, 312, 56, (g, W, H) => {
-    rr(g, 0, 0, W, H, H / 2); g.fillStyle = CTA; g.fill();
-    T(g, 'Workout', W / 2, H / 2 + 8, { size: 23, color: DARK, align: 'center', max: W - 40 });
+    rr(g, 0, 0, W, H, H / 2); g.fillStyle = palette.cta; g.fill();
+    T(g, 'Workout', W / 2, H / 2 + 8, { size: 23, color: palette.ctaText, align: 'center', max: W - 40 });
   // Workout always opens the Playlist screen first, never gameplay directly.
   }, () => { const p = selected(); if (!p) return; nav.go('playlist', { id: p.id, from: 'home-v2', fromParams: { panel: 'search' } }); }, { depth: 1.69 });
   const desc = plate(kit, 'search-desc-more', x, 542, 312, 48, (g, W) => {
@@ -446,7 +446,7 @@ function detail(ctx, x) {
     const lines = wrapLines(g, p.description, W, { size: 15, weight: 400 });
     const second = lines.length > 2 ? fit(g, lines.slice(1).join(' ') + '…', W, 15, 400) : lines[1];
     text(g, lines[0] ?? '', 0, 16, { size: 15, weight: 400, max: W });
-    if (second) text(g, second, 0, 38, { size: 15, weight: 400, color: MUTED, max: W });
+    if (second) text(g, second, 0, 38, { size: 15, weight: 400, color: palette.mutedText, max: W });
   }, () => openPopup(ctx), { depth: 1.69 });
   hoverTip(kit, desc, 'Read more', { width: 180, height: 52 });
   out.push(owner, bookmark, workout, desc);
@@ -459,7 +459,7 @@ function detail(ctx, x) {
     const row = plate(kit, `search-song-${i}`, x, viewport.y + 24 + i * 58, 312, 48, (g, W) => {
       const s = songs()[i]; if (!s) return;
       text(g, fit(g, s.title, W - 64, 17), 0, 18, { size: 17, max: W - 64 });
-      text(g, fit(g, s.artist, W - 64, 13, 400), 0, 38, { size: 13, weight: 400, color: MUTED, max: W - 64 });
+      text(g, fit(g, s.artist, W - 64, 13, 400), 0, 38, { size: 13, weight: 400, color: palette.mutedText, max: W - 64 });
       text(g, s.length, W, 18, { size: 15, weight: 400, align: 'right', max: 56 });
     });
     hoverTip(kit, row, () => { const s = songs()[i]; return s ? `${s.title} · ${s.artist}` : ''; }, { width: 320, height: 56 });
@@ -490,13 +490,13 @@ function openPopup(ctx) {
   searchV2State.popup = true;
   const pop = kit.add({ kind: 'panel', name: 'search-popup', x: 800, y: 523, w: 600, h: 420, depth: 1.35,
     draw: (g, W, H) => {
-      rr(g, 0, 0, W, H, 18); g.fillStyle = DARK; g.fill();
+      fillPanel(g, W, H);
       text(g, fit(g, p.name, W - 64, 26), 32, 56, { size: 26, max: W - 64 });
       wrapLines(g, p.description, W - 64, { size: 18, weight: 400 }).slice(0, 8)
         .forEach((line, i) => text(g, line, 32, 100 + i * 28, { size: 18, weight: 400, max: W - 64 }));
     } });
   const close = plate(kit, 'search-popup-close', 800, 683, 200, 52, (g, W, H) =>
-    text(g, 'Close', W / 2, H / 2 + 7, { size: 20, color: CTA, align: 'center', max: W - 24 }), () => closePopup(), { depth: 1.3 });
+    text(g, 'Close', W / 2, H / 2 + 7, { size: 20, color: palette.highlight, align: 'center', max: W - 24 }), () => closePopup(), { depth: 1.3 });
   // Underlying controls stay inactive while the popup is open; Close restores them.
   const muted = menu.hands.targets.filter(t => !t.disabled && t.name !== close.id && t.name !== pop.id);
   for (const t of muted) t.disabled = true;
@@ -521,7 +521,7 @@ export function buildSearchV2(ctx, narrow = false) {
   const out = [];
   if (narrow) {
     [['filters', 'Filters'], ['results', 'Results'], ['detail', 'Details']].forEach(([tab, label], i) => out.push(plate(kit, `search-narrow-${tab}`, 800 + (i - 1) * 184, 190, 174, 42,
-      (g, W, H) => text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: searchV2State.narrowTab === tab ? CTA : WHITE, max: W - 18 }),
+      (g, W, H) => text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: searchV2State.narrowTab === tab ? palette.highlight : palette.text, max: W - 18 }),
       () => { searchV2State.narrowTab = tab; nav.refresh(); }, { depth: 1.69 })));
     const tab = searchV2State.narrowTab;
     out.push(...(tab === 'filters' ? filters(ctx, 800) : tab === 'detail' ? detail(ctx, 800) : resultsPanel(ctx, 800, 600, true)));

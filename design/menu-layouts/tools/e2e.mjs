@@ -1628,6 +1628,23 @@ await page.evaluate(() => {
         }
       }
     }
+    if (proofs.length) return proofs;
+    // Text-only rows (no filled background) rarely give a solid9px line. Prove the
+    // same fade from glyph pixels instead: ink touching the edge is strongly
+    // attenuated while ink 12–17px inside stays near-opaque. A hard clip fails this.
+    const band = (v, axis, edge, sign, from, to) => {
+      let max = 0;
+      for (let line = 1; line < (axis === 'x' ? v.h : v.w) - 1; line++) for (let distance = from; distance <= to; distance++) {
+        const x = axis === 'x' ? edge + sign * distance : v.x + line, y = axis === 'y' ? edge + sign * distance : v.y + line;
+        const cx = Math.floor((x - left) * c.width / item.w), cy = Math.floor((y - top) * c.height / (item.h ?? item.w));
+        if (cx >= 0 && cx < c.width && cy >= 0 && cy < c.height) max = Math.max(max, data[(cy * c.width + cx) * 4 + 3]);
+      }
+      return max;
+    };
+    for (const v of viewports) for (const [axis, edge, sign] of [['y', v.y, 1], ['y', v.y + v.h, -1], ['x', v.x, 1], ['x', v.x + v.w, -1]]) {
+      const near = band(v, axis, edge, sign, 0, 3), far = band(v, axis, edge, sign, 12, 17);
+      if (near > 0 && near <= 90 && far >= 180) proofs.push({ key: item.key, axis, edge, glyphAlpha: { near, far } });
+    }
     return proofs;
   };
 });
@@ -2060,6 +2077,40 @@ async function checkSearchV2() {
   ok(await screen() === 'playlist' && await page.evaluate(id => String(window.__ml.nav.params.id) === String(id), chosen), 'Search Workout CTA opens the selected playlist screen, never gameplay directly');
   await backToHome();
 }
+async function checkPalette() {
+  await setupV2();
+  ok((await page.evaluate(() => window.__ml.palette.name)) === 'dark', 'Colours default to Dark (current look)');
+  const sample = () => page.evaluate(() => {
+    const key = ['v2-header-bg', 'v2-nav-bg', 'v2-top-bar'];
+    const roots = key.map(k => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === k)?.root);
+    const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-header-bg');
+    const c = it.canvas, d = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+    return { roots, centre: [d[0], d[1], d[2]] };
+  });
+  const dark = await sample();
+  await demoAction('palette-light'); await checkpoint();
+  const light = await sample();
+  const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  ok((await page.evaluate(() => window.__ml.palette.name)) === 'light' && lum(light.centre) > lum(dark.centre) + 80, `native Demo Colours: Light actually redraws the shared header panel lighter: ${JSON.stringify([dark.centre, light.centre])}`);
+  ok(await page.evaluate(() => {
+    const keys = ['v2-header-bg', 'v2-nav-bg', 'v2-top-bar'];
+    return keys.every(k => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === k && i.keep));
+  }), 'Light keeps the same persistent shared bars (redrawn in place, not rebuilt)');
+  // WCAG AA for the active token set's body and muted text on its own panel fill.
+  const ratio = await page.evaluate(() => {
+    const p = window.__ml.palette, rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const L = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const cr = (a, b) => { const [x, y] = [L(rgb(a)), L(rgb(b))].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    return { text: cr(p.text, p.panelFill), muted: cr(p.mutedText, p.panelFill), cta: cr(p.ctaText, p.cta) };
+  });
+  ok(ratio.text >= 4.5 && ratio.muted >= 4.5 && ratio.cta >= 4.5, `Light text, muted text and CTA labels meet WCAG AA contrast: ${JSON.stringify(ratio)}`);
+  // Light screens still pass every per-screen check (text fit, no dev copy, one Demo).
+  for (const route of ['v2-nav-search', 'v2-nav-settings']) { await change(route); await checkpoint(); }
+  await step('v2-nav-home', 'home-v2');
+  await demoAction('palette-dark'); await checkpoint();
+  const back = await sample();
+  ok((await page.evaluate(() => window.__ml.palette.name)) === 'dark' && JSON.stringify(back.centre) === JSON.stringify(dark.centre), 'native Demo Colours: Dark restores the exact current look');
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -2076,6 +2127,7 @@ await checkUtilities();
 await checkMultiplayer();
 await checkSafetyAndData();
 await checkMoreLegal();
+await checkPalette();
 await checkSearchV2();
 await setupV2();
 await checkFrozenRowArrows();
@@ -2353,7 +2405,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 44 && await page.locator('#screens img').count() === 78, 'public gallery contains the intended44 states and78 actual images');
+  ok(await page.locator('#screens > section').count() === 48 && await page.locator('#screens img').count() === 86, 'public gallery contains the intended48 states and86 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });

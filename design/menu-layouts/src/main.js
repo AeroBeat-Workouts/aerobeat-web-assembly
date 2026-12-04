@@ -24,6 +24,7 @@ import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHo
 import { searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG } from './screens-search-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
+import { palette, setPalette, TOKEN_SETS } from './palette.js';
 Object.assign(screens, homeV2UtilityScreens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -195,7 +196,7 @@ const chrome = (() => {
           // day stamps so all content keeps breathing room around its curved corners.
           drawMockAvatar(g, 48, 43, 22);
           kitT(g, state.handle.split('#')[0], 80, 34, { size: 20, max: W - 170 });
-          kitT(g, state.account === 'premium' ? (nextReview ? 'Pro' : 'Premium') : 'Free', 80, 56, { size: 14, weight: 400, color: '#4E7A93' });
+          kitT(g, state.account === 'premium' ? (nextReview ? 'Pro' : 'Premium') : 'Free', 80, 56, { size: 14, weight: 400, color: palette.kitSubText });
           g.beginPath(); g.arc(W - 50, 43, 24, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
           kitT(g, String(state.score), W - 50, 51, { size: 22, align: 'center' });
           const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -297,6 +298,17 @@ const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
     }
   },
 });
+// Review-only style token set. Screens read palette values at draw time: persistent
+// (keep) parts such as the shared bars and tooltip redraw in place, then the screen rebuilds.
+function applyPalette(name) {
+  if (!setPalette(name)) return false;
+  for (const it of kit.items) if (it.keep && it.alive && !it.removing) it.redraw();
+  nav.refresh();
+  return true;
+}
+registerDemoStates('*', () => Object.entries(TOKEN_SETS).map(([name, set]) => ({ name: `palette-${name}`, group: 'Colours',
+  label: `Colours: ${set.label}${palette.name === name ? ' · selected' : ''}`,
+  onSelect: () => applyPalette(name) })));
 canvas.addEventListener('pointerdown', onTouchDown);
 canvas.addEventListener('pointerleave', onFlatLeave);
 window.addEventListener('blur', onFlatLeave);
@@ -343,6 +355,8 @@ window.__ml = {
   multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   searchV2State, searchV2Results, searchV2FilterItems, SEARCH_TIME_BUCKETS, SEARCH_CATALOG,
   get testMode() { return testMode; },
+  /** Read-only copy of the current review colour scheme. */
+  get palette() { return { ...palette }; }, applyPalette,
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),
   /** Selects a part by name, as a click would (hands.js rules: it must be shown and still). */

@@ -255,6 +255,13 @@ SHOTS.push(
   ['home-v2-search-creator', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ source: 'beatsaver', tab: 'creator', creator: 'kitebeat', query: { artist: '', creator: 'kite', search: '' }, selected: 'search-4' })],
   ['home-v2-search-description', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ selected: 'search-1' })],
 );
+// Append-only Light colour IDs170–173 (Derrick16:16); Dark remains every earlier state.
+SHOTS.push(
+  ['home-v2-light-home', 'home-v2', { panel: 'home' }, { account: 'free', palette: 'light' }],
+  ['home-v2-light-search', 'home-v2', { panel: 'search' }, { account: 'free', palette: 'light' }, searchFixture()],
+  ['home-v2-light-settings', 'home-v2', { panel: 'settings' }, { account: 'free', palette: 'light' }],
+  ['home-v2-light-audio', 'home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', palette: 'light' }],
+);
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
 if (!SHOTS.length) throw new Error('No matching capture states');
@@ -322,7 +329,10 @@ async function show(page, [label, screen, params, patch, js]) {
     const runScreens = ['play', 'pause', 'between', 'confirm'];
     if (runScreens.includes(ml.nav.current) && !runScreens.includes(screen) && screen !== 'results')
       ml.nav.go('results', { played: 0, quit: true });
-    Object.assign(ml.state, patch); ml.state.chrome.rebuild();
+    // Colours default to Dark; light-* states select Light through the same Demo hook.
+    if (ml.palette.name !== (patch.palette ?? 'dark')) ml.applyPalette(patch.palette ?? 'dark');
+    const { palette: _palette, ...statePatch } = patch;
+    Object.assign(ml.state, statePatch); ml.state.chrome.rebuild();
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')

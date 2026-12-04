@@ -1,0 +1,85 @@
+// Style tokens for the shared panel design. Every theme uses the SAME panels,
+// layout, components and motion; a theme supplies only one named token set below
+// (colours, outline treatment and panel material). Screens read `palette` at draw
+// time, so switching sets is a redraw: layout never changes per theme.
+//
+// Adding a theme: add a complete set to TOKEN_SETS defining every token name used here.
+import { C } from '@aerobeat/theme-aqua/palette.js';
+
+export const TOKEN_SETS = {
+  // Current look (default).
+  dark: {
+    label: 'Dark',
+    panelMaterial: 'glass',           // clear glass slab around the coloured inner fill
+    panelFill: C.ink,                 // coloured inner background of panels
+    panelOutline: null,               // inner-fill border: null = none, else stroke colour
+    text: C.cloud,                    // body/title text on panel, row, card and avatar fills
+    mutedText: '#A6BAC6',             // secondary text
+    highlight: C.sun,                 // selected labels/icons, progress strokes, focus caret
+    cta: C.sun,                       // filled call-to-action background
+    ctaText: C.ink,                   // label on a filled call-to-action
+    disabled: '#708392',              // inactive chevrons/radios (non-text)
+    rowFill: 'rgba(78,122,147,0.25)', // translucent row/field backing
+    selectedFill: 'rgba(255,255,255,0.14)',
+    divider: 'rgba(255,255,255,0.18)',
+    progressTrack: '#385360',         // goal ring track
+    avatarFill: '#31596B',            // avatar disc / achievement tile
+    cardFill: '#234859',              // achievement card
+    badgeOff: '#A6BAC6',              // unearned achievement badge (ink tick on it)
+    heart: '#FF78B0',
+    artWash: 0.43,                    // panelFill opacity over card art behind its title
+    tooltipFill: C.ink,
+    tooltipOutline: C.sun,
+    tooltipText: C.cloud,
+    kitSubText: '#4E7A93',            // sub-text on the kit's white mats
+  },
+  // The earlier white-panel Aqua look, with muted/highlight inks darkened for WCAG AA.
+  light: {
+    label: 'Light',
+    panelMaterial: 'glass',
+    panelFill: C.cloud,
+    panelOutline: 'rgba(11,69,102,0.55)', // the theme's ink hairline from the original white mats
+    text: C.ink,
+    mutedText: '#41657B',
+    highlight: '#00687F',
+    cta: C.sun,
+    ctaText: C.ink,
+    disabled: '#9AABB6',
+    rowFill: 'rgba(78,122,147,0.14)',
+    selectedFill: 'rgba(11,69,102,0.10)',
+    divider: 'rgba(11,69,102,0.16)',
+    progressTrack: '#D3E2EB',
+    avatarFill: '#CFE0EA',
+    cardFill: '#E4EDF2',
+    badgeOff: '#9AABB6',
+    heart: '#D6337F',
+    artWash: 0.75,
+    tooltipFill: '#FFFFFF',
+    tooltipOutline: C.ink,
+    tooltipText: C.ink,
+    kitSubText: '#41657B',
+  },
+};
+
+/** The active token set (live; change it only through setPalette). */
+export const palette = { name: 'dark', ...TOKEN_SETS.dark };
+/** Kit sub-text colour, re-exported live by kit.js as SOFT. */
+export let SOFT = palette.kitSubText;
+
+export function setPalette(name) {
+  const set = TOKEN_SETS[name];
+  if (!set) return false;
+  Object.assign(palette, set, { name });
+  SOFT = palette.kitSubText;
+  return true;
+}
+
+/** Shared panel inner background: the active fill plus its optional outline.
+ * Geometry is fixed by the caller; only colours come from the token set. */
+export function fillPanel(g, W, H, r = 18) {
+  g.beginPath(); g.roundRect(0, 0, W, H, r); g.fillStyle = palette.panelFill; g.fill();
+  if (palette.panelOutline) {
+    g.beginPath(); g.roundRect(0.8, 0.8, W - 1.6, H - 1.6, Math.max(0, r - 0.8));
+    g.lineWidth = 1.6; g.strokeStyle = palette.panelOutline; g.stroke();
+  }
+}
