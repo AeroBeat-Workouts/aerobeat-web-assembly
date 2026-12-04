@@ -2,7 +2,15 @@
 
 Status: requested by Derrick at14:25 ET, relayed by Coordinator43415. Coordinator approved the plan at14:36: three launch choices, one at a time; documented reconstructed ShadowBoxr control with uppercut limits visible on the page. Derrick compares it with real ShadowBoxr on Quest. Owner:C19. Start implementation after the kpb9 HUD counterfactual, not before. This comparison does not clear the kpb9 timing failure or authorize a full release.
 
-## Latest checkpoint — Dec3, 23:38 ET
+## Latest checkpoint — Dec4, 00:02 ET
+
+The restart completed and Coordinator released the publication hold23:52. Publisher6364 reports exact4c6bfd08 live at `https://www.aerobeat-workouts.com/review/boxing-comparison/`; publisher evidence4fdb493 verifies55runtime/static objects. Runtime content includes index+game **and six exact pinned `input/bsgen-304ea/*.dat` files** fetched relative to the page; the shorthand copy contract omitted these DATs. Publisher included them within the same approved folder. No audio/archive/source/root/API deploy. Parent independently GET/cmp verified live HTML3415bytes/SHA311ffcf against the candidate.
+
+Public native journeys have NOT run yet. Public gate `aerobeat-web-assembly-oavfu` is in progress. Center approved spark-c Dec4 00:05–00:15, CPU4–7/up8GiB/noGPU/ONE SwiftShader browser, published3journeys only/no build/media/install. Wait for43415's NEW assigned owner claimID, verify live native claim and launch no earlier than00:05. Physical hardstop00:13; owner fallback release corrected to00:14:50. Actual URL is positional in the unchanged driver. No claim is reused.
+
+Derrick approved knee implementation23:48, **after publication/public verification**. Implementation `aerobeat-web-assembly-cj4yw` depends on oavfu; planningcmhu8 is closed. Seated is the same calibrated-upper-reach move; One-handed is an explicit hold/path variant; drop/ignore old knee charts with no compatibility layer or leg fallback. Tune timing on a real device. No knee code started. See the approved knee plan. Do not merge unrelated Mixed into the frozen comparison candidate.
+
+### Completed Dec3 local build and resource return
 
 **Fresh normal build passed:**1383modules in833ms with the unchanged normal Vite configuration and all ten existing provenance checks retained. Verified compressed inputs transferred successfully and their hashes passed on Spark. The emitted review was copied normally; compiled HTML SHA-256 is `311ffcf39b06fdf95a8a8d99203774f246ff92e4170d148ce534838c14b7656f`. The JavaScript remains `index-CyYpKRMc`, as expected for this HTML-only explanation change. Job28 was collected exit0. No old runtime proof has been relabeled.
 
