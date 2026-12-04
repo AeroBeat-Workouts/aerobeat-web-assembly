@@ -723,6 +723,8 @@ async function runCase(input, mode, hand, iwer) {
   } catch (error) {
     row.failure = error.stack ?? String(error);
     row.lastState = await snapshot(game).catch(e => ({ unavailable: String(e) }));
+    // Early Start failures can precede the normal post-playing CV snapshot.
+    if (input === 'flat' && poseMode === 'camera') row.cvAtFailure = await game.evaluate(g => g.graph.cv.getStatus()).catch(e => ({ unavailable: String(e) }));
     await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
   } finally {
     writeReport();
