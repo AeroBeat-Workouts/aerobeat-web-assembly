@@ -47,16 +47,29 @@ export function wristsOnCanvas(pose, { videoWidth, videoHeight, width, height })
  */
 
 /**
+ * Quiet camera devices keep their real CV/video pipeline, but it is not menu input.
+ * Keep ownership with empty wrists (not null, which falls back to resting mouse dwell).
+ * Direct mouse/touch clicks and explicit XR rays remain handled by hands.js.
+ * @param {{setWrists: Function}} hands
+ * @param {[{x:number,y:number}|null, {x:number,y:number}|null]} wrists
+ * @param {boolean} enabled
+ */
+export function setWebcamMenuWrists(hands, wrists, enabled) {
+  hands.setWrists(enabled ? wrists : [null, null]);
+}
+
+/**
  * Starts the camera and the production CV service and drives `menu.hands` with the athlete's wrists.
  * Call from a user gesture (camera permission). Resolves once poses are being estimated.
  * @param {{
- *   menu: {app: import("playcanvas").AppBase, hands: {setWrists: (w: [{x:number,y:number}|null, {x:number,y:number}|null] | null) => void}, onDestroy: (fn: () => void) => void},
+ *   menu: {app: import("playcanvas").AppBase, hands: {setWrists: (w: [{x:number,y:number}|null, {x:number,y:number}|null] | null) => void, setPointer?: (x: number|null, y: number|null) => void}, onDestroy: (fn: () => void) => void},
  *   video: HTMLVideoElement,
  *   assets: WebcamCvAssets,
- *   onStatus?: (text: string) => void
+ *   onStatus?: (text: string) => void,
+ *   menuInputEnabled?: () => boolean
  * }} options
  */
-export async function startWebcamWrists({ menu, video, assets, onStatus = () => {} }) {
+export async function startWebcamWrists({ menu, video, assets, onStatus = () => {}, menuInputEnabled = () => true }) {
   const canvas = /** @type {HTMLCanvasElement} */ (menu.app.graphicsDevice.canvas);
   onStatus("Asking for the camera…");
   const stream = await navigator.mediaDevices.getUserMedia(defaultLiveCameraConstraints());
@@ -99,7 +112,7 @@ export async function startWebcamWrists({ menu, video, assets, onStatus = () => 
         videoWidth: video.videoWidth, videoHeight: video.videoHeight, width: canvas.clientWidth, height: canvas.clientHeight
       });
     }
-    menu.hands.setWrists(now - lastPoseAt > WRIST_STALE_MS ? [null, null] : wrists);
+    setWebcamMenuWrists(menu.hands, now - lastPoseAt > WRIST_STALE_MS ? [null, null] : wrists, menuInputEnabled());
   }
   try {
     await cv.start(createLockedVideoFrameSource(video, { sourceId: mediaPipeLiveSourceId, mirrored: true }));
@@ -152,8 +165,15 @@ export function mountCameraButton(menu, assets, parent = document.body) {
   /** @type {Awaited<ReturnType<typeof startWebcamWrists>> | null} */
   let session = null;
   let busy = false;
-  let visible = true;
+  let visible = true, menuInputEnabled = true;
   const controller = {
+    // Clear the old tracked dwell before the next native hands update; never stop CV/media.
+    setMenuInputEnabled(enabled) {
+      if (menuInputEnabled === enabled) return;
+      menuInputEnabled = enabled;
+      menu.hands.setPointer?.(null, null);
+      menu.hands.setWrists([null, null]);
+    },
     get session() { return session; },
     get video() { return video; },
     get busy() { return busy; },
@@ -175,7 +195,8 @@ export function mountCameraButton(menu, assets, parent = document.body) {
         session.stop(); session = null; video.hidden = true; button.textContent = "Use camera"; status("");
       } else {
         video.hidden = false;
-        session = await startWebcamWrists({ menu, video, assets, onStatus: (t) => { controller.status = t; status(t); } });
+        session = await startWebcamWrists({ menu, video, assets, menuInputEnabled: () => menuInputEnabled,
+          onStatus: (t) => { controller.status = t; status(t); } });
         button.textContent = "Stop camera";
       }
     } catch (error) {

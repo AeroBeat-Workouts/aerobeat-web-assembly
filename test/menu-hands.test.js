@@ -16,6 +16,7 @@ class BoundingBox {
 }
 const pc = { Vec3, BoundingBox };
 import { createHands, HOLD_MS } from '../src/menu/hands.js';
+import { setWebcamMenuWrists } from '../src/menu/webcam.js';
 
 function fixture(t) {
   let now = 0, selections = 0;
@@ -88,6 +89,29 @@ test('pointer hover then ray leave cancels pointer arming before a fresh trigger
   f.hands.setRay({ x: 400, y: 400, pressed: true }); f.frame(8 * HOLD_MS);
   f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(9 * HOLD_MS); f.frame(10 * HOLD_MS);
   assert.equal(f.count(), 2);
+});
+
+test('camera-only CV cancels a pending dwell and repeated body motion selects nothing; clicks and XR remain usable', (t) => {
+  const f = fixture(t), body = [{ x: 80, y: 100 }, { x: 120, y: 100 }];
+  f.event('pointermove'); // A resting pointer must not become a substitute CV hold.
+  setWebcamMenuWrists(f.hands, body, true); f.frame(0); f.frame(HOLD_MS - 1);
+  setWebcamMenuWrists(f.hands, body, false); f.frame(HOLD_MS);
+  for (let i = 2; i < 12; i++) {
+    setWebcamMenuWrists(f.hands, i % 2 ? body : [{ x: 400, y: 400 }, { x: 440, y: 400 }], false);
+    f.frame(i * HOLD_MS);
+  }
+  assert.equal(f.count(), 0, 'camera-only body motion cannot select any navigation/start/stop target');
+  f.event('click'); assert.equal(f.count(), 1, 'manual mouse/touch click still selects');
+  f.hands.setRay({ x: 100, y: 100, pressed: false }); f.frame(12 * HOLD_MS);
+  f.hands.setRay({ x: 100, y: 100, pressed: true }); f.frame(13 * HOLD_MS); f.frame(14 * HOLD_MS);
+  assert.equal(f.count(), 2, 'explicit VR trigger remains usable');
+});
+
+test('combined webcam player still has the unchanged real wrist dwell input', (t) => {
+  const f = fixture(t);
+  setWebcamMenuWrists(f.hands, [{ x: 80, y: 100 }, { x: 120, y: 100 }], true);
+  f.frame(0); f.frame(HOLD_MS);
+  assert.equal(f.count(), 1);
 });
 
 test('ray hold remains once until trigger release and can arm again', (t) => {

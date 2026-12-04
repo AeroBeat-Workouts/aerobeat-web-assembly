@@ -133,13 +133,22 @@ let dailyCaption = null;
 /** @type {ReturnType<typeof mountCameraButton> | null} The running menu's "Use camera" control. */
 let camera = null;
 // One opt-in feature on the existing authenticated menu/game host; never per-song.
+let quietCameraScreen = false;
 const workoutRecording = createWorkoutRecordingFeature({ auth,
   getTier: () => state.athleteTier, getMenu: () => menu,
   getCameraStream: () => camera?.video?.srcObject,
   navigate: (route) => { if (state.mode === "menu") showRound5(route); },
   playPlaylist: () => { const p = vertical.playlist ?? content.playlistOfTheDay; return startRun("play", p, p.maps[0], Boolean(menu?.xr.active), p.maps, true); },
   quitPlaylist: () => { if (state.mode === "game" && state.run) backButton.click(); },
-  onChange: () => { if (round5Host?.active && ["workout-recording", "workout-feedback"].includes(vertical.route)) round5Host.update({}); }
+  onChange: () => {
+    const snapshot = workoutRecording.view();
+    camera?.setMenuInputEnabled(!snapshot.cameraOnly);
+    const quiet = Boolean(snapshot.cameraOnly && snapshot.cameraArmed), changed = quiet !== quietCameraScreen;
+    quietCameraScreen = quiet;
+    if (quiet && (changed || vertical.route !== "workout-recording")) showRound5("workout-recording");
+    else if (changed && round5Host?.active) showRound5(vertical.route);
+    else if (round5Host?.active && ["workout-recording", "workout-feedback"].includes(vertical.route)) round5Host.update({});
+  }
 });
 window.addEventListener("pagehide", () => workoutRecording.suspend());
 /** Shared host identity survives theme replacement (My Music retains it); its kit does not. */
@@ -168,6 +177,7 @@ const switcher = createThemeSwitcher({
     m.app.on("update", prepareNextSong);
     mountVrButton(m);
     camera = mountCameraButton(m, mediapipeAssets());
+    camera.setMenuInputEnabled(!workoutRecording.view().cameraOnly);
     mountPlaylistThemeToggle(m);
     mountDmca(m);
     if (new URLSearchParams(location.search).get("research") === "1") (await import("./research.js")).installResearch(m, game, say);   // ?research=1 only (research.js); remove with it
@@ -478,6 +488,10 @@ function chromeParts(kit) {
 }
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
+  const recording = workoutRecording.view();
+  if (recording.cameraOnly && recording.cameraArmed && route !== "workout-recording") {
+    route = "workout-recording"; supplied = null; actions = null;
+  }
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
   overlays?.reset();
   if (kitHost?.open) kitHost.close();
@@ -567,7 +581,8 @@ function showRound5(route, supplied = null, actions = null) {
     }
     if (route === "preview") screen.parts.push(kit.add({ kind: "pill", key: "playlist-issue", name: "playlist-issue",
       x: 1310, y: 160, w: 220, h: 60, size: 20, label: "⚠ Issue", onSelect: () => showRound5("issue") }));
-    const chrome = chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
+    const recording = workoutRecording.view();
+    const chrome = recording.cameraOnly && recording.cameraArmed ? [] : chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
     const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
     const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);
     return { ...screen, parts: [...screen.parts, ...chrome],
@@ -652,12 +667,12 @@ let starting = false;
  * @param {"play" | "visual_test"} purpose @param {CatalogPlaylist} playlist @param {CatalogMap} map @param {boolean} xr
  */
 async function startRun(purpose, playlist, map, xr, queue = [map], recordingRequired = false) {
-  if (state.mode !== "menu" || !map || starting) return;
+  if (state.mode !== "menu" || !map || starting || workoutRecording.view().cameraOnly) return;
   // The playlist's theme first (a flat switch rebuilds the menu); one start at a time meanwhile.
   starting = true;
   syncDifficulty();
   try { await applyPlaylistTheme(playlist, xr); } finally { starting = false; }
-  if (state.mode !== "menu") return;
+  if (state.mode !== "menu" || workoutRecording.view().cameraOnly) return;
   // A run plays its queue in order: the whole playlist from Play, one song from a song bubble.
   const songs = queue.filter((m) => m && m.id);
   state.lastResult = null;

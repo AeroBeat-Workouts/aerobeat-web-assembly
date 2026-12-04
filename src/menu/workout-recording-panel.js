@@ -38,7 +38,12 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
   const prune = () => { for (const [name, part] of parts) if (!used.has(name)) { kit.remove(part); parts.delete(name); } };
   const button = (name, label, x, y, action, data, disabled = false) => add({
     name: `recording-${name}`, kind: "pill", x, y, w: 350, h: 76, label,
-    disabled, onSelect: () => { if (!disposed && shown && !disabled) onAction(action, data); }
+    disabled, onSelect: () => {
+      if (disposed || !shown || disabled || !used.has(`recording-${name}`)) return;
+      // A pending old target cannot start or leave a newly armed camera-only screen.
+      if (snapshot.cameraOnly && (action === "play" || (snapshot.cameraArmed && action !== "stop-camera"))) return;
+      onAction(action, data);
+    }
   });
   function render() {
     if (!shown || disposed) return;
@@ -47,6 +52,28 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     const isFeedback = state.screen === "feedback";
     const recording = state.state === "recording" || state.state === "paused";
     const status = text(state.status, "Enable recording mode on each camera device, then play.");
+    if (state.cameraOnly && state.cameraArmed) {
+      const role = state.cameraRole === "side" ? "Side" : "Front";
+      const cameraStatus = { ready: "Ready · Start the workout on your player.", scheduled: "Recording starts soon.",
+        recording: "REC · Recording", paused: "REC paused", saving: "Saving video…", uploading: "Saving video…" }[state.state] ?? status;
+      add({ name: "recording-content", kind: "panel", x: 800, y: 470, w: 1480, h: 850,
+        draw(g) {
+          const { T, wrapLines } = kit.draw;
+          T(g, `${role} camera only`, 36, 72, { size: 38, max: 650 });
+          let y = 170;
+          for (const line of [cameraStatus, "This camera does not play or control the workout.", "Use the button to stop only this camera."]) {
+            for (const wrapped of wrapLines(g, line, 650, { size: 25, weight: 400 })) {
+              T(g, wrapped, 36, y, { size: 25, weight: 400, max: 650 }); y += 38;
+            }
+            y += 24;
+          }
+        }
+      });
+      button("stop-camera", recording ? "End camera recording" : "Stop camera", 800, 840, "stop-camera", undefined,
+        state.busy || ["saving", "uploading"].includes(state.state));
+      prune();
+      return;
+    }
     const slots = Array.isArray(state.slots) ? state.slots.slice(0, 3) : [];
     const cameras = Array.isArray(state.cameras) ? state.cameras.slice(0, 2) : [];
     const lines = [
@@ -102,7 +129,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       button("same-setup", `Same setup: ${state.sameSetup ? 'On' : 'Off'}`, 390, 790, "same-setup", undefined, !state.pro || state.busy || !state.canCompareSetup);
       button("enable", "Enable recording mode", 800, 790, "enable-camera", { role: state.cameraRole ?? "front" }, !state.pro || state.busy || state.cameraArmed);
       button("role", state.cameraRole === "side" ? "Camera: Side" : "Camera: Front", 1210, 790, "camera-role", state.cameraRole === "side" ? "front" : "side", state.busy || state.cameraArmed);
-      button("play", "Play", 800, 880, "play", undefined, !state.pro || state.busy || !cameras.some((camera) => camera.status === "ready"));
+      if (!state.cameraOnly) button("play", "Play", 800, 880, "play", undefined, !state.pro || state.busy || !cameras.some((camera) => camera.status === "ready"));
       button("stop-camera", "Stop camera", 1210, 880, "stop-camera", undefined, !state.cameraArmed);
       slots.forEach((slot, index) => button(`slot-${index}`, text(slot.label, `Workout ${index + 1}`), 390 + index * 410, 680, "feedback", slot.id));
     }

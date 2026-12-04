@@ -99,6 +99,31 @@ test('preview keeps permission and consent before optional status and comparison
   assert.ok(s.drawn.indexOf(WORKOUT_RECORDING_COPY.permission) < s.drawn.indexOf('Same camera setup as previous workout.'));
 });
 
+test('armed camera-only screen prunes all navigation/play and stale callbacks, keeps preview room and local stop only', () => {
+  const s = setup(); s.panel.show({ pro: true, cameras: [{ role: 'front', status: 'ready' }] });
+  const stalePlay = s.live.get('recording-play').onSelect, staleBack = s.live.get('recording-back').onSelect;
+  for (const role of ['front', 'side']) {
+    s.panel.update({ cameraOnly: true, cameraArmed: true, cameraRole: role, state: 'recording', mediaVisible: true });
+    assert.deepEqual([...s.live.keys()].sort(), ['recording-content', 'recording-stop-camera']);
+    assert.equal(s.live.get('recording-content').w, 1480);
+    s.draw(); assert.ok(s.drawn.includes(`${role === 'side' ? 'Side' : 'Front'} camera only`));
+    stalePlay(); staleBack(); assert.deepEqual(s.calls, []);
+  }
+  const stop = s.live.get('recording-stop-camera');
+  assert.equal(stop.label, 'End camera recording'); stop.onSelect();
+  assert.deepEqual(s.calls, [['stop-camera', undefined]], 'never global end');
+  s.panel.update({ state: 'uploading' });
+  assert.equal(s.live.get('recording-stop-camera').disabled, true);
+});
+
+test('camera-only setup has no Play; returning to combined mode restores normal webcam controls', () => {
+  const s = setup();
+  s.panel.show({ pro: true, cameraOnly: true, cameras: [{ role: 'front', status: 'ready' }] });
+  assert.equal(s.live.has('recording-play'), false);
+  s.panel.update({ cameraOnly: false });
+  s.live.get('recording-play').onSelect(); assert.deepEqual(s.calls, [['play', undefined]]);
+});
+
 test('hide/dispose release parts and stale event handlers cannot record', () => {
   const s = setup(); s.panel.show({pro:true}); const callback = s.live.get('recording-enable').onSelect;
   s.panel.hide(); assert.equal(s.live.size,0); callback(); assert.deepEqual(s.calls,[]);
