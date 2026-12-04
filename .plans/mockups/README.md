@@ -1,6 +1,16 @@
 # Transition cue review
 
-## V4 supplied artwork — published and independently verified
+## V5 separate labelled signs — published and independently verified
+
+Derrick's10:13 feedback replaces the Flow/Boxing morph with separate animations: two sabers swing in and CROSS; left glove jabs forward, then right. His final10:17 labels are FLOW, BOXING, TURN LEFT, TURN RIGHT and SWITCH STANCE, beneath the icons on opaque contrast backing in the same world-space sign. Supplied SVG geometry, glove cut-outs, heel gap and corrected stance remain. The obsolete contour-matching/morph machinery is gone from v5; v4 and original artwork are unchanged.
+
+Source `transition-cue-v5.html` at d4917a25 is29,292bytes; SHA256832c9f528017d8bd514d5d00f93a8c08a67305cc7f70f1b5c7a7470f2f1f5044. Four independent controls default to Flow2400ms full swing/cross sequence, Boxing2400ms full left/right sequence, arrow950ms out/back cycle and stance2400ms one-way swap. New sign selection begins its own animation; live speed edits and paused/manual inspection preserve their positions.
+
+Parent474 actual Chromium passed: eight fixed world frames, all15theme/sign combinations, actual curve/label containment, long-label fit and white-on-opaque-backing contrast, ordered depth/scale jabs, crossed saber hold, intermediate stance, independent exact-input clocks, pause/manual,10-card sheet and390px layout, with zero console/page/WebGL errors. Test periods600/800/400/1000ms measured600/800/400/1000ms. These are QA values, not timing choices for Derrick. Parent inspected actual cross, jab, two-word arrow/stance, New Year and enlarged-sheet images. Captures use `captures/transition-cue-v5-`; their manifest marks them candidates, not approved production goldens or physical headset proof.
+
+Actual user-flow regression is `scripts/validate-transition-cue-v5.mjs`, run with `node scripts/validate-transition-cue-v5.mjs`. The first activation check exposed Boxing entering a hidden right-jab phase; d4917a25 restarts only a newly selected playing sign, and the unchanged actual check now passes. Coder Bead vzbl.8.1 is closed. Publisher6364 replaced ONLY the existing review index; invalidation I2WAM3JNGH1GA1PGCO8VZHGAQD completed for the two exact index aliases. Lead71 independently fetched HTTP200/text-html/no-cache and29,292bytes exactly matching the source SHA above. `REVIEW_URL=https://www.aerobeat-workouts.com/review/transition-cue/ node scripts/validate-transition-cue-v5.mjs` completed all actual public checks: the same four measured periods, activation, controls, pause/manual, mobile and zero errors. Eight public world states each match their local candidate with0changed pixels out of1,041,760 (0%; allowed5%), with individual `-diff.png` images and manifest. Coder.8.1 is closed; parent.8 is complete after public verification. Plan `.plans/2026-12-04-transition-cue-v5.md`. Original product acceptance remains0/6.
+
+## V4 supplied artwork — prior published candidate, preserved history
 
 Derrick's05:37 ET request is implemented in `transition-cue-v4.html` at88f78945. Three independent native number steppers show exact integer milliseconds. Mode morph and stance swap use one-way durations(default2400ms each); lane arrows use a complete outward-and-back cycle(default950ms). Changes are live and preserve cycle position. Pause and manual frame remain available. No timing persistence or product renderer change was added.
 

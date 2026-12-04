@@ -1,0 +1,27 @@
+{
+  "status": "candidate; not an accepted production golden",
+  "date": "2026-12-04",
+  "sourceCommit": "d4917a25e265c6712140196c7e1798cdb2b09886",
+  "sourceSha256": "832c9f528017d8bd514d5d00f93a8c08a67305cc7f70f1b5c7a7470f2f1f5044",
+  "boundary": "actual local self-contained review HTML in Chromium; not installed or physical-headset acceptance",
+  "viewport": {"width": 1440, "height": 1300},
+  "defaultImageSize": {"width": 1360, "height": 766},
+  "defaultTheme": "aqua",
+  "supplementaryPublicView": {"file": "transition-cue-v5-public-quest-size-label.png", "viewport": {"width": 1832, "height": 1920}, "theme": "newyear", "state": "stance", "label": "SWITCH STANCE", "nominalEmDegrees": 1.1509114391840336, "labelFitsBacking": true, "errors": [], "boundary": "Quest2-sized browser review viewport; NOT XR or physical-headset acceptance"},
+  "captures": [
+    {"file": "transition-cue-v5-flow-start.png", "state": "flow", "phase": 0},
+    {"file": "transition-cue-v5-flow-cross.png", "state": "flow", "phase": 0.8},
+    {"file": "transition-cue-v5-boxing-left.png", "state": "boxing", "phase": 0.2},
+    {"file": "transition-cue-v5-boxing-right.png", "state": "boxing", "phase": 0.7},
+    {"file": "transition-cue-v5-left.png", "state": "left", "phase": 0.5},
+    {"file": "transition-cue-v5-right.png", "state": "right", "phase": 0.5},
+    {"file": "transition-cue-v5-stance-quarter.png", "state": "stance", "phase": 0.25},
+    {"file": "transition-cue-v5-stance-three-quarter.png", "state": "stance", "phase": 0.75},
+    {"file": "transition-cue-v5-winter-stance.png", "state": "stance", "phase": 0.75, "theme": "winter"},
+    {"file": "transition-cue-v5-newyear-stance.png", "state": "stance", "phase": 0.75, "theme": "newyear"},
+    {"file": "transition-cue-v5-icon-sheet.png", "state": "ten labelled sign/motion cards", "width": 1360, "height": 1966},
+    {"file": "transition-cue-v5-controls.png", "state": "actual paused controls with exact QA inputs", "width": 1440, "height": 1300},
+    {"file": "transition-cue-v5-mobile.png", "state": "responsive controls and sheet", "viewport": {"width": 390, "height": 1000}, "width": 390, "height": 3140}
+  ],
+  "publicComparison": {"result": "PASS actual public controls and renders; not installed/physical acceptance", "sourceCommit": "d4917a25e265c6712140196c7e1798cdb2b09886", "command": "REVIEW_URL=https://www.aerobeat-workouts.com/review/transition-cue/ node scripts/validate-transition-cue-v5.mjs", "imagePrefix": "transition-cue-v5-public-", "diffSuffix": "-diff.png", "states": ["flow-start", "flow-cross", "boxing-left", "boxing-right", "left", "right", "stance-quarter", "stance-three-quarter"], "pixelsPerState": 1041760, "changedPixelsEachState": 0, "fractionEachState": 0, "allowedFraction": 0.05, "errors": []}
+}
