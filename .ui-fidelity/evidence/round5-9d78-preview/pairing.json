@@ -1,0 +1,63 @@
+{
+  "bead": "aerobeat-web-assembly-zffk.3.31",
+  "verdict": "INVALID — both actual snapshots are guest, registered anchor is Premium",
+  "productFailureVerdict": "NOT ISSUED",
+  "source": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "effectiveDesignRevision": 1,
+  "registeredState": "playlist",
+  "registeredShot": "11-playlist",
+  "pinnedOriginalRecipe": {
+    "repo": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-layouts",
+    "gitObjectPath": "810b438a658032a76ecb5c4f4aae176bb31f3aec:design/menu-layouts/tools/shots.mjs",
+    "line": 37,
+    "screen": "playlist",
+    "params": {"id": "daily"},
+    "account": "premium"
+  },
+  "referenceRoleSources": [
+    "/observation/parts/2/drawing/operations/8/args/0",
+    "/observation/parts/2/h",
+    "/observation/parts/9/drawing/operations",
+    "/observation/parts/11/drawing/operations"
+  ],
+  "actualMismatchPointers": [
+    "/before/signedIn", "/after/signedIn", "/before/tier", "/after/tier",
+    "/before/parts/12/h", "/before/parts/12/drawing/operations/6/args/0",
+    "/before/parts/6/drawing/operations/6/args/0",
+    "/before/parts/6/drawing/operations/9/args/0"
+  ],
+  "cases": [
+    {
+      "mode": "flat", "canonical": {"width":1600,"height":1000,"dpr":1},
+      "referencePNG": {"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-flat.png","bytes":879936,"sha256":"41cc252cd5bc61c4d8b35db858d0919b62b61920679b0dbee7f589c596970965"},
+      "referenceJSON": {"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-flat.json","bytes":145955,"sha256":"e2f6a8b90e81adc52193fdb953713bd4e99a1e891d888714513805c863a2bd8e"},
+      "actualPNG": {"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-131639/round5-flat-flow-mouse-preview.png","bytes":861222,"sha256":"725ab3aee5d27c6d7d30b3a86b16c53e2cbd5d9438d2f1df9de749645c916cfb"},
+      "actualJSON": {"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-131639/round5-flat-flow-mouse-preview.observation.json","bytes":262136,"sha256":"eaa0b3c1501400d6499a2cd61d6b0e2d3f63d1fc9fea873c4457d40db9ef6607"},
+      "nativeJSON":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-131639/round5-flat-flow-mouse-native.json",
+      "nativeCheckpoint":"/probes/8", "nativeLabel":"preview", "nativeGuest":true,"nativeSession":"idle",
+      "metricsJSON":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-131639/metrics.json",
+      "product":"9d782df1","test":"7632afeb","completedRunPasses":27,"completedRunTotal":28,
+      "actualBeforeAfter":{"route":"preview","signedIn":false,"tier":null,"xrActive":false},
+      "inputBindingCheck":"PASS","pairing":"INVALID","comparisonValidator":"NOT RUN"
+    },
+    {
+      "mode":"vr", "canonical":{"width":1280,"height":800,"dpr":1},
+      "referencePNG":{"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-vr.png","bytes":722234,"sha256":"2d1f50d6e3d9e4d52facf80119f89ed979918df4832169e70bde1e2a449c22cf"},
+      "referenceJSON":{"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-vr.json","bytes":146701,"sha256":"98305ad69ada81cc4b2fb3391e4d13c7b6f3da836e2b7f44b61607d6585d527e"},
+      "actualPNG":{"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-104635/round5-vr-flow-mouse-preview.png","bytes":696502,"sha256":"08d37b428b693c3476ff03e07f61b1983740c90cadb21fb52edf62bd40b581da"},
+      "actualJSON":{"path":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-104635/round5-vr-flow-mouse-preview.observation.json","bytes":263508,"sha256":"2d4b40370a7e6ad1048bf4eff968ea14c9561aac93681c78d283e064f2d1b475"},
+      "nativeJSON":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-104635/round5-vr-flow-mouse-native.json",
+      "nativeCheckpoint":"/probes/5","nativeLabel":"preview","nativeGuest":true,"nativeSession":"idle",
+      "metricsJSON":"/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-104635/metrics.json",
+      "product":"9d782df1","test":"c0366f2d","completedRunPasses":186,"completedRunTotal":186,
+      "actualBeforeAfter":{"route":"preview","signedIn":false,"tier":null,"xrActive":true},
+      "inputBindingCheck":"PASS","pairing":"INVALID","comparisonValidator":"NOT RUN"
+    }
+  ],
+  "checks":{"pinnedRecipeCommandExit":0,"inlineNormalPIL_JSON_SHA_PrecheckExit":0,"fullComparisonValidatorCommand":null,"fullComparisonValidatorExit":null,"fullComparisonValidatorReason":"Stopped at mandatory signed-context mismatch; no comparison/acceptance over wrong identity."},
+  "neededCapture":"Parent-authorized genuine signed-in paid Daily→Preview, default Flow/Auto, no Play, flat1600x1000 and IWER1280x800/DPR1, normal native input, actual identity/tier/setup facts and same-load PNG-bound observations/native checkpoints. No mock data/header/pose injection; preserve originals and exact comparison contract.",
+  "followupOwner":"session-4672642e-3b18-4eaa-b364-1df9269fb221",
+  "noDiffOrTokenVerdictProduced":true,
+  "status":"OPEN pending parent review/capture decision"
+}
