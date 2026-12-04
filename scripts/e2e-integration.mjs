@@ -90,7 +90,7 @@ if (!['flat', 'vr'].includes(round5Mode) || !['flow', 'boxing'].includes(round5P
 const journeyFlag = String(flag('journey') ?? 'all');
 const journeys = journeyFlag === 'all' ? ALL : journeyFlag.split(',');
 // The focused camera diagnosis is opt-in, never a substitute for the full default suite.
-if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
+if (!journeys.every((j) => ALL.includes(j) || j === 'round5-camera' || j === 'round5-settings-version' || j === 'round5-account-capture' || j === 'round5-startup')) { console.log(`FAIL setup :: unknown --journey=${journeyFlag} (${ALL.join(' | ')} | all)`); process.exit(1); }
 // Explicit fixture clearance is an operator acknowledgement, not an authorization grant.
 // This config never inspects token inputs for existing/default journeys; missing inputs fail before launch.
 function accountCaptureConfig(names, readFlag, env) {
@@ -375,7 +375,11 @@ async function openPage(J, label = '1') {
 }
 const gameState = (J) => J.ev(() => {
   const g = /** @type {any} */ (document.querySelector('aero-game')), x = (/** @type {any} */ (window)).__integration, s = g.graph?.gameplay.getSnapshot();
-  return { body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
+  const cv = g.graph?.cv.getStatus(), video = g.graph?.video.describeStatus(), interaction = g.getSnapshot().interaction;
+  const startup = { requested: g.sessionStartRequested, lifecycle: g.lifecycle, menuStarting: interaction.menuStarting, documentHidden: document.hidden,
+    video: { state: video?.lifecycleState ?? null, lease: video?.leaseState ?? null, readability: video?.readabilityState ?? null, error: video?.lastError ?? null },
+    cv: { state: cv?.lifecycleState ?? null, model: cv?.modelStatus ?? null, running: cv?.running ?? null, poses: cv?.poseFrameCount ?? null, error: cv?.lastError ?? null } };
+  return { startup, body: document.body.classList.contains('hosted'), back: !document.getElementById('back-to-menu').hidden, nativeHud: Boolean(['playing', 'paused'].includes(x.round5?.route) && [...x.round5.kit.items].some((p) => !p.removing && ['hud-pause', 'pause-quit'].includes(p.key))), mode: x.state.mode, run: x.state.run && { purpose: x.state.run.purpose, map: x.state.run.map.id, song: x.state.run.map.songName, playlist: x.state.run.playlist.name, xr: x.state.run.xr }, purpose: s?.session?.purpose ?? null, state: s?.session?.state ?? null, note: document.getElementById('note').hidden ? '' : document.getElementById('note').textContent, error: g.lastError?.message ?? null };
 });
 /** After Play / Test / a song bubble: wait for the real import and the session start. */
 async function waitForRun(J, purpose, label) {
@@ -388,7 +392,7 @@ async function waitForRun(J, purpose, label) {
     const shown = (e) => { if (!e) return false; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
     return { hostedFlat: Boolean(g.hostedFlat), started: g.sessionStartRequested, sameApp: g.graph.renderer.app === m.app, menuCanvas: shown(m.app.graphicsDevice.canvas), gameCanvas: shown(g.shadowRoot.querySelector("canvas[data-role='renderer']")), environment: shown(g.shadowRoot.querySelector('.environment')), menuHidden: m.hidden, nativeGameplayUi: Boolean(['playing', 'paused'].includes(window.__integration.round5?.route) && m.targets.every((p) => !p.root.enabled && p.handle.disabled)) };
   });
-  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify(scene));
+  must(`${J.j} ${label.split(' ')[0]}a gameplay shares the menu world and canvas, with no DOM gameplay world`, scene.hostedFlat && scene.started && scene.sameApp && scene.menuCanvas && !scene.gameCanvas && !scene.environment && (scene.menuHidden || scene.nativeGameplayUi), JSON.stringify({ scene, state: s }));
   must(`${J.j} ${label}`, s.body && (s.back || s.nativeHud) && s.mode === 'game' && s.purpose === purpose && !['idle', 'stopped', 'completed'].includes(s.state ?? 'idle') && (purpose !== 'visual_test' || s.state === 'playing'), `${((Date.now() - t0) / 1000).toFixed(1)} s; ${JSON.stringify(s)}`);
   return s;
 }
@@ -1393,9 +1397,9 @@ async function friendsPrivacy(J) {
 // Round5 observes the production kit; unlike pressKit (legacy overlays), IDs are
 // resolved by stable semantic key and filtered for the current live part generation.
 async function round5FirstVertical(J) {
-  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture';
+  const cameraOnly = J.j === 'round5-camera', settingsOnly = J.j === 'round5-settings-version', accountOnly = J.j === 'round5-account-capture', startupOnly = J.j === 'round5-startup';
   const { page, ev, sleep } = J, vrMode = !cameraOnly && round5Mode === 'vr';
-  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `round5-${round5Mode}-${round5PlayMode}-${round5Input}`;
+  const prefix = cameraOnly ? 'round5-camera' : settingsOnly ? `round5-settings-version-${round5Mode}` : accountOnly ? `round5-account-${accountCapture.tier}-${round5Mode}` : `${startupOnly ? 'round5-startup' : 'round5'}-${round5Mode}-${round5PlayMode}-${round5Input}`;
   let cameraLaunch = null;
   const inputs = [], inputAttempts = [], probes = [], popupChecks = [];
   let world = null;
@@ -1413,6 +1417,10 @@ async function round5FirstVertical(J) {
         parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
           .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
     });
+    if (label === 'final-or-failure') {
+      const actual = await gameState(J);
+      Object.assign(state, { startup: actual.startup, error: actual.error, note: actual.note });
+    }
     probes.push({ label, ...state }); return state;
   };
   // Derive actual CSS viewport coordinates from the current native part's root.
@@ -1731,6 +1739,7 @@ async function round5FirstVertical(J) {
     await select('mode-' + round5PlayMode);
     must(`${J.j} actual ${round5PlayMode} mode selected`, await until(page, (mode) => { const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'mode-' + mode && !p.removing); return p?.accent === true && !p.disabled && x.game.lastGameplayRulesetId === (mode === 'boxing' ? 'boxing_collider_v1' : 'flow_colliders_v1'); }, round5PlayMode));
     await snapshot('preview');
+    if (!startupOnly) {
     const selectedPlaylistId = await ev(() => window.__integration.round5.playlistId);
     const issuePart = (await probe('issue-affordance')).parts.find((p) => p.key === 'playlist-issue');
     must(`${J.j} actual Issue affordance uses approved position`, issuePart?.x === 1310 && issuePart?.y === 160);
@@ -1795,7 +1804,8 @@ async function round5FirstVertical(J) {
       must(`${J.j} ${key} cannot mutate real options`, after.route === 'options' && after.obstaclesEnabled === before.obstaclesEnabled && after.difficulty === before.difficulty && !after.parts.some((p) => p.key === 'premium-tip'));
     }
     await select('opt-done'); must(`${J.j} Done returns to preview, still no implicit Play`, await route('preview') && (await probe('done')).mode === 'menu');
-    await sameWorld('preview/options/Issue return');
+    }
+    await sameWorld(startupOnly ? 'startup preview' : 'preview/options/Issue return');
     let map = await ev(() => { const x = window.__integration, p = [x.content.playlistOfTheDay, ...x.content.recommended].find((p) => p.id === x.round5.playlistId); return p.maps[0].id; });
     await select('play');
     if (vrMode) {
@@ -1815,6 +1825,7 @@ async function round5FirstVertical(J) {
     }
     must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
     await sameWorld('hosted gameplay', true); await snapshot('playing');
+    if (startupOnly) { noErrors(J, 'startup-only: not full first-vertical/Between/flows'); return; }
     if (process.argv.includes('--round5-between')) {
       must(`${J.j} natural Between has a genuine queued next song in this mode`, await ev(() => window.__integration.state.run.queue.length > 1));
       const outgoingMap = map;
@@ -1874,14 +1885,15 @@ async function round5FirstVertical(J) {
     await world?.dispose();
     const rayEvents = await ev(() => { const o = window.__round5RayObservation; o?.dispose(); return o?.events ?? []; }).catch(() => []);
     const cameraEvents = await ev(() => { const o = window.__round5CameraObservation; o?.dispose(); return [...(o?.events ?? []), ...(window.__round5ClickEvents ?? [])]; }).catch(() => []);
-    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
+    writeFileSync(path.join(outDir, `${prefix}-native.json`), JSON.stringify({ scope: cameraOnly ? 'camera-only' : settingsOnly ? 'settings-version-only' : accountOnly ? 'fixture-account-capture' : startupOnly ? 'startup-only' : 'first-vertical', cameraLaunch, cameraEvents, rayEvents, mode: round5Mode, playMode: round5PlayMode, input: round5Input, cameraFixture: y4m, physicalHeadset: false, fidelityVerdict: 'not assessed: PNG captures need registered reference comparison/token checks', inputs, inputAttempts, probes, popupChecks }, null, 2));
   }
 }
 
 const shot = (J, state) => J.shot(state);
-const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
+const RUN = { home, 'flat-play': flatPlay, 'flat-test': flatTest, touch, 'settings-theme': settingsTheme, library, vr, webcam, advance, controls, auth, 'vr-signin': vrSignin, 'vr-advance': vrAdvance, 'friends-setup': friendsSetup, friends: friendsJourney, 'friends-privacy': friendsPrivacy, 'sms-consent': smsConsent, 'round5-first-vertical': round5FirstVertical, 'round5-camera': round5FirstVertical, 'round5-startup': round5FirstVertical, 'round5-settings-version': round5FirstVertical, 'round5-account-capture': round5FirstVertical };
 const OPTIONS = { 'round5-camera': { camera: true, captureViewport: { width: 1600, height: 1000 } }, touch: { touch: true }, vr: { xr: true }, 'vr-signin': { xr: true }, 'vr-advance': { xr: true }, webcam: { camera: true },
   'round5-first-vertical': { xr: round5Mode === 'vr', camera: round5Mode === 'flat', touch: round5Input === 'touch', captureViewport: round5Mode === 'vr' ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } } };
+OPTIONS['round5-startup'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-settings-version'] = OPTIONS['round5-first-vertical'];
 OPTIONS['round5-account-capture'] = OPTIONS['round5-first-vertical'];
 const journeyTimes = {};
@@ -1890,6 +1902,7 @@ try {
   for (const journey of journeys) {
     currentJourney = journey;
     console.log(`--- journey: ${journey} ---`);
+    if (journey === 'round5-startup') console.log('SCOPE startup-only: genuine Setup/Webcam/Home/Daily/Play/calibration/playing; NOT full first-vertical/Between/flows');
     const started = Date.now();
     let J = null;
     try {
@@ -1945,5 +1958,5 @@ try {
 }
 const failed = results.filter((r) => !r.pass);
 const ok = failed.length === 0 && results.length > 0;
-console.log(`ORACLE integration-e2e ${ok ? 'PASS' : 'FAIL'} (${results.length - failed.length}/${results.length} steps; journeys ${journeys.join('+')}; target ${urlArg ? url : 'local dist-integration'}; build ${buildInfo?.['@aerobeat/web-assembly'] ?? '?'}; test @${head}; seconds ${JSON.stringify(journeyTimes)}${failed.length ? `; failed: ${failed.map((r) => r.name).join(', ')}` : ''})`);
+console.log(`ORACLE integration-e2e ${ok ? 'PASS' : 'FAIL'} (${results.length - failed.length}/${results.length} steps; journeys ${journeys.join('+')}; target ${urlArg ? url : 'local dist-integration'}; build ${buildInfo?.['@aerobeat/web-assembly'] ?? '?'}; test @${head}; seconds ${JSON.stringify(journeyTimes)}${journeys.includes('round5-startup') ? '; diagnostic scope startup-only (not full first-vertical/Between/flows)' : ''}${failed.length ? `; failed: ${failed.map((r) => r.name).join(', ')}` : ''})`);
 process.exit(ok ? 0 : 1);

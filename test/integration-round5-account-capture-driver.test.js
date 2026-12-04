@@ -202,6 +202,49 @@ test('blocked, disabled, hidden, removing, not-live and ray/tracked arms cannot 
   }
 });
 
+test('startup-only is opt-in and reuses actual native startup through playing, never full-flow acceptance', () => {
+  const defaults = source.slice(source.indexOf('const ALL ='), source.indexOf('const round5Mode ='));
+  assert.equal(vm.runInNewContext(`(() => { ${defaults}; return ALL.includes('round5-startup'); })()`), false);
+  assert.match(source, /j === 'round5-startup'/);
+  assert.match(source, /'round5-startup': round5FirstVertical/);
+  assert.match(source, /OPTIONS\['round5-startup'\] = OPTIONS\['round5-first-vertical'\]/);
+  const start = source.indexOf('async function round5FirstVertical(');
+  const flow = source.slice(start, source.indexOf('const shot =', start));
+  assert.match(flow, /startupOnly = J\.j === 'round5-startup'/);
+  const skipped = flow.slice(flow.indexOf('if (!startupOnly) {'), flow.indexOf("await sameWorld(startupOnly ? 'startup preview'"));
+  assert.match(skipped, /select\('playlist-issue'\)/); assert.match(skipped, /select\('options'\)/); assert.match(skipped, /select\('opt-done'\)/);
+  assert.doesNotMatch(skipped, /select\('play'\)|waitForRun/);
+  const cut = flow.indexOf("if (startupOnly) { noErrors(J, 'startup-only:");
+  assert.ok(flow.indexOf("await waitForRun(J, 'play'") < cut && flow.indexOf('actual calibration reaches playing (never forced ready)') < cut);
+  assert.ok(cut < flow.indexOf("if (process.argv.includes('--round5-between'))"));
+  assert.match(flow.slice(cut, cut + 130), /return;/);
+  assert.match(flow, /startupOnly \? 'startup-only' : 'first-vertical'/);
+  assert.match(source, /SCOPE startup-only:[^\n]*NOT full first-vertical\/Between\/flows/);
+  assert.match(source, /diagnostic scope startup-only \(not full first-vertical\/Between\/flows\)/);
+  const state = source.slice(source.indexOf('const gameState ='), source.indexOf('/** After Play'));
+  assert.match(state, /g\.getSnapshot\(\)\.interaction/);
+  assert.doesNotMatch(state, /g\.pendingSessionAction|g\.activeSessionAction/);
+});
+
+test('first hosted scene failure retains already-read startup diagnostics without relaxing the guard or timeout', async () => {
+  // Exercise only the real driver failure formatter, not simulated gameplay/startup.
+  const state = { state: 'calibrating', startup: { requested: false, cv: { state: 'starting' } }, error: 'diagnostic-marker' };
+  const scene = { hostedFlat: true, started: false, sameApp: true, menuCanvas: true, gameCanvas: false, environment: false, menuHidden: true, nativeGameplayUi: false };
+  const checks = [], waits = [];
+  const code = source.slice(source.indexOf('async function waitForRun('), source.indexOf('/** The library holds'));
+  const wait = vm.runInNewContext(`(${code})`, {
+    until: async (_page, _read, purpose, timeout) => { waits.push([purpose, timeout]); return false; },
+    gameState: async () => state,
+    must(label, pass, info) { checks.push({ label, pass, info }); if (!pass) throw new Error(label); },
+  });
+  await assert.rejects(wait({ j: 'source-check', page: null, ev: async () => scene }, 'play', 'explicit Play'), /shares the menu world/);
+  assert.deepEqual(waits, [['play', 150000]]); assert.equal(checks.length, 1); assert.equal(checks[0].pass, false);
+  assert.deepEqual(JSON.parse(checks[0].info), { scene, state });
+  const finalProbe = source.slice(source.indexOf("    if (label === 'final-or-failure') {"), source.indexOf('    probes.push({ label, ...state });'));
+  assert.match(finalProbe, /const actual = await gameState\(J\)/);
+  assert.match(finalProbe, /startup: actual\.startup, error: actual\.error, note: actual\.note/);
+});
+
 test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores stock XR owner', () => {
   const flow = source.slice(source.indexOf("    if (process.argv.includes('--round5-between')) {"), source.indexOf("      await button('b-button');"));
   assert.doesNotMatch(flow, /!vrMode\s*&&|game\.(pause|resume)\(|startRun\(|dispatchEvent\(|\.fulfill\(/);
