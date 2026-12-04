@@ -208,7 +208,7 @@ async function actualWorkoutBackend() {
       if (!url.pathname.endsWith('/heartbeat')) events.push({ epochMs: Date.now(), participant: req.headers['x-e2e-participant'] ?? 'probe', type,
         method: req.method, path: isMedia ? '/local-workout-media/[capability]' : url.pathname, status: result.status,
         ...(isMedia ? { ...declaration, bytes: bytes.length, noAuthorization: !req.headers.authorization, noCookie: !req.headers.cookie }
-          : { sessionId: result.body?.sessionId, deviceId: data?.deviceId ?? result.body?.deviceId, role: data?.role,
+          : { sessionId: result.body?.sessionId, deviceId: data?.deviceId ?? result.body?.deviceId, role: data?.role, kind: data?.kind,
             scheduledStartMs: type === 'start' ? result.body?.startAtMs : undefined,
             playlistId: type === 'start' ? data?.playlistId : undefined, queue: type === 'start' ? data?.queue : undefined,
             fullPlaylist: type === 'start' ? data?.fullPlaylist : undefined,
@@ -1529,6 +1529,9 @@ function observeWorkoutMedia() {
     const recorder = Reflect.construct(Target, args);
     const record = { audioTracks: recorder.stream.getAudioTracks().length,
       videoTracks: recorder.stream.getVideoTracks().length, mimeType: recorder.mimeType,
+      // Constructor targets only; neither value proves the encoded byte rate.
+      requestedVideoBitsPerSecond: args[1]?.videoBitsPerSecond ?? null,
+      nativeTargetBitsPerSecond: recorder.videoBitsPerSecond ?? null,
       starts: 0, stops: 0, pauses: 0, resumes: 0, chunks: 0, bytes: 0 };
     observation.recorders.push(record);
     recorder.addEventListener('start', () => { record.starts++; record.startedEpochMs = performance.timeOrigin + performance.now(); });
@@ -1889,6 +1892,21 @@ async function round5FirstVertical(J) {
         window.__workoutAuthClock = [];
         window.__workoutConsentPhase = 'guest';
         let signature = '';
+        // Read-only observation of the demonstrated camera-page navigation failure.
+        // Do not mute the real CV source, replace callbacks, or manufacture readiness.
+        const quiet = window.__workoutQuietObservation = { frames: 0, firstPoseCount: null, lastPoseCount: null, violations: [] };
+        const app = window.__integration.menu.app;
+        const observeQuiet = () => {
+          const x = window.__integration, recording = x.workoutRecording;
+          if (!recording.cameraOnly || !recording.cameraArmed) return;
+          quiet.frames++;
+          const poses = x.camera?.session?.cv.getStatus().poseFrameCount ?? 0;
+          quiet.firstPoseCount ??= poses; quiet.lastPoseCount = poses;
+          if ((x.round5.route !== 'workout-recording' || x.state.mode === 'game' || x.state.run)
+            && quiet.violations.length < 10) quiet.violations.push({ ms: Math.round(performance.now()),
+              route: x.round5.route, mode: x.state.mode, hasRun: Boolean(x.state.run) });
+        };
+        app.on('update', observeQuiet);
         const sample = () => {
           const x = window.__integration;
           const pack = (key) => {
@@ -1906,7 +1924,7 @@ async function round5FirstVertical(J) {
         };
         sample();
         const timer = setInterval(sample, 100);
-        window.__workoutTargetHistoryDispose = () => clearInterval(timer);
+        window.__workoutTargetHistoryDispose = () => { clearInterval(timer); app.off('update', observeQuiet); };
       });
       const readRecording = () => ev(() => ({ ...window.__integration.workoutRecording,
         media: window.__workoutMedia.recorders.map((record) => ({ ...record })) }));
@@ -2014,7 +2032,17 @@ async function round5FirstVertical(J) {
         await sameWorld('paired player Feedback'); noErrors(J, 'paired player');
         return;
       }
-      if (J.recordingRole === 'side') await select('recording-role');
+      if (J.recordingRole === 'front' || J.recordingRole === 'side') {
+        await select('recording-role'); // Default combined -> dedicated front camera.
+        if (J.recordingRole === 'side') await select('recording-role');
+        const chosen = await readRecording();
+        must(`${J.j} explicit native selector chooses quiet ${J.recordingRole} camera only`, chosen.cameraOnly === true
+          && chosen.cameraMode === `${J.recordingRole}-only` && chosen.cameraRole === J.recordingRole);
+      } else {
+        const chosen = await readRecording();
+        must(`${J.j} one-page player plus front camera remains the default`, chosen.cameraMode === 'play-front'
+          && chosen.cameraOnly === false && chosen.cameraRole === 'front');
+      }
       await select('recording-enable');
       must(`${J.j} explicit native Enable arms real camera but does not record`, await until(page, () => {
         const s = window.__integration.workoutRecording, records = window.__workoutMedia.recorders;
@@ -2049,6 +2077,10 @@ async function round5FirstVertical(J) {
           return media?.starts === 1 && media.stops === 1 && ['saved', 'partial'].includes(s.state);
         }, null, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
         const done = await readRecording();
+        const quiet = await ev(() => window.__workoutQuietObservation);
+        must(`${J.j} genuine moving-camera CV never navigates or starts local gameplay`, quiet.frames > 0
+          && quiet.lastPoseCount > quiet.firstPoseCount + 3 && quiet.violations.length === 0
+          && done.cameraOnly === true && done.cameraMode === `${J.recordingRole}-only`, JSON.stringify(quiet));
         J.recordingMedia = done.media;
         must(`${J.j} ${J.recordingRole} silent encoder stayed single-use`, done.media.length === 1 && done.media[0].audioTracks === 0
           && done.media[0].videoTracks === 1 && done.media[0].chunks > 0 && done.media[0].bytes > 0);
@@ -2359,7 +2391,8 @@ async function round5FirstVertical(J) {
       recordingFixture.releaseUploads();
       const observed = await ev(() => {
         window.__workoutTargetHistoryDispose?.();
-        return { ...window.__workoutMedia, targetHistory: window.__workoutTargetHistory, authClock: window.__workoutAuthClock };
+        return { ...window.__workoutMedia, targetHistory: window.__workoutTargetHistory,
+          authClock: window.__workoutAuthClock, quietObservation: window.__workoutQuietObservation };
       }).catch(() => null);
       writeFileSync(path.join(outDir, `${prefix}-fixture.json`), JSON.stringify({ ...recordingFixture.summary(), observed,
         evidenceLevel: workoutPaired ? 'local-built client with actual backend handler/stores/media; synthetic identity; NOT deployed/physical-camera proof' : 'local-built client flow with synthetic authenticated HTTP API; NOT deployed analysis proof' }, null, 2));
@@ -2394,10 +2427,17 @@ async function pairedWorkoutRecording(J) {
         throw new Error(`${camera.recordingRole} camera exited before its native arm milestone`);
       })]);
     }
+    must(`${J.j} camera-only body input attempted no session start before player setup`, !pairedBackend.events.some((event) => event.type === 'start'));
     await J.page.bringToFront();
     await Promise.all([round5FirstVertical(J), ...cameraTasks]);
     const events = pairedBackend.events;
+    const starts = events.filter((event) => event.type === 'start');
+    must(`${J.j} only the actual player participant ever requests Start`, starts.length === 1
+      && starts[0].participant === 'player' && starts[0].status === 200);
     const devices = events.filter((event) => event.path.endsWith('/devices') && event.status === 200 && ['front', 'side'].includes(event.role));
+    must(`${J.j} explicit wire kinds keep quiet cameras separate from the camera-less player`, devices.every((event) => event.kind === 'camera')
+      && events.some((event) => event.path.endsWith('/devices') && event.status === 200
+        && event.participant === 'player' && event.kind === 'player' && event.role === 'player'));
     must(`${J.j} actual account paired distinct front/side devices in one session`, devices.length === 2
       && new Set(devices.map((event) => event.deviceId)).size === 2 && devices.every((event) => event.sessionId === pairedBackend.sessionId));
     must(`${J.j} actual account has one native player start/end and two accepted manifests`, events.filter((event) => event.type === 'start' && event.status === 200).length === 1
