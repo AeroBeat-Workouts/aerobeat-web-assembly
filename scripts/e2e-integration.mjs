@@ -1475,7 +1475,12 @@ async function round5FirstVertical(J) {
       await trigger(0);
       // Actually leave a resting ray before re-entering a new part; never clear the guard.
       await ev(() => window.__xrDevice.controllers.right.quaternion.set(0, 1, 0, 0));
-      await sleep(200);
+      must(`${J.j} native ray release clears before ${key}`, await until(page, () => {
+        const observation = window.__round5RayObservation, s = observation?.state;
+        const clear = s?.ray?.pressed === false && !s.arming && !s.consumed && s.hover.every((id) => id === null);
+        if (clear) observation.record('ray-clear');
+        return clear;
+      }, undefined, 6000));
       await ev((id) => {
         const m = window.__integration.menu, d = window.__xrDevice, c = d.controllers.right;
         const part = [...window.__integration.round5.kit.items].find((p) => p.id === id);
@@ -1486,11 +1491,13 @@ async function round5FirstVertical(J) {
         let q = [dy / L, -dx / L, 0, 1 - dz / L]; const norm = Math.hypot(...q); q = q.map((v) => v / norm);
         c.quaternion.set(...q);
       }, p.id);
-      await sleep(400);
-      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await ev((id) => {
-        window.__round5RayObservation?.record('ray-hover');
-        return window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true;
-      }, p.id));
+      // Disabled probes intentionally have no eligible hover; keep their native timing.
+      if (allowDisabled) await sleep(400);
+      else must(`${J.j} ray hovers ${key}`, await until(page, (id) => {
+        const hovered = window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true;
+        if (hovered) window.__round5RayObservation?.record('ray-hover');
+        return hovered;
+      }, p.id, 6000));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       await trigger(1);
       try {
@@ -1639,6 +1646,7 @@ async function round5FirstVertical(J) {
           contextLost: x.menu.app.graphicsDevice.gl?.isContextLost?.() ?? null,
           part: p ? { id: p.id, live: p.target?.live, blocked: p.target?.blocked, hovered: p.target?.hovered,
             show: p.show, want: p.want, hidden: p.hidden, disabled: p.disabled, removing: p.removing, flash: p.flash } : null };
+        observation.state = state; // Latest native-only state for release readiness, even after the history cap.
         const key = JSON.stringify(state), now = performance.now();
         if (events.length < 500 && (key !== last || now - lastAt >= 100)) {
           events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;

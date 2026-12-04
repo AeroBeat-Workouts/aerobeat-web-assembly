@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { EventEmitter } from 'node:events';
+import { createHands, HOLD_MS } from '../src/menu/hands.js';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
@@ -101,30 +103,31 @@ test('eligible mouse requires fresh dwell only, while tracked/disabled mouse ret
   assert.match(source, /inputs, inputAttempts, probes, popupChecks/);
 });
 // Execute the actual observer/target/select closures, not the runner or a browser.
-function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause' : 'setup-webcam', onMove = () => {}, onWait = () => {}, onLateRead = () => {}, onClick = () => {} } = {}) {
-  const id = `${key}#0:1`, calls = [], target = { name: id, hovered: vr };
+function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause' : 'setup-webcam', handsOverride = null, clock = null, onSleep = () => {}, onMove = () => {}, onWait = () => {}, onLateRead = () => {}, onClick = () => {} } = {}) {
+  const id = `${key}#0:1`, calls = [], target = handsOverride?.targets[0] ?? { name: id, hovered: vr };
   const part = { id, key, alive: true, show: 1, want: 1,
     target: { live: true, blocked: false }, root: { getPosition: () => ({ x: 610, y: 480, z: -2 }) } };
   let receive, snapshotReads = 0, now = 100;
   const gameplay = { session: { state: 'countdown' }, countdown: { state: 'running', value: 3 } };
   part.label = 'Pause';
-  const hands = { tracking, targets: [target], onState(fn) { receive = fn; return () => {}; },
+  const hands = handsOverride ?? { tracking, targets: [target], onState(fn) { receive = fn; return () => {}; },
     targetsOnScreen: () => ({ [id]: { left: 480, right: 740, top: 350, bottom: 610 } }) };
   const window = { __integration: { game: { graph: { gameplay: { getSnapshot() { snapshotReads++; return gameplay; } } } }, round5: { route: 'setup', kit: { items: [part] } }, menu: {
     hands, moving: false, xr: { active: vr }, context: { camera: { parent: { getPosition: () => ({ x: 0, y: 0, z: 0 }) }, camera: { worldToScreen: p => p } } },
     app: { graphicsDevice: { canvas: { width: 1600, height: 1000, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1600, height: 1000 }) }, gl: { isContextLost: () => false } } },
   } } };
   window.__xrDevice = { position: { x: 0, y: 0, z: 0 }, controllers: { right: {
-    position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, quaternion: { set() {} },
+    position: { set(x, y, z) { Object.assign(this, { x, y, z }); } },
+    quaternion: { set(x, y, z, w) { target.hovered = !(x === 0 && y === 1 && z === 0 && w === 0); emit({ ray: { pressed: false } }); } },
     updateButtonValue(_key, value) { calls.push(`trigger:${value}`); },
   } } };
   const emit = ({ consumed = null, armedAt = null, name = id, ray = null, tracked = tracking ? [] : null } = {}) => receive({
     rects: [], ray, tracked, consumed: consumed ? { name: consumed } : null,
-    arming: armedAt === null ? null : { target: { name }, startedAt: armedAt }, hover: [target],
+    arming: armedAt === null ? null : { target: { name }, startedAt: armedAt }, hover: [target.hovered ? target : null],
   });
   const harness = { window, part, target, hands, emit, calls, gameplay, snapshotReads: () => snapshotReads };
   const context = vm.createContext({ window, document: { visibilityState: 'visible' },
-    performance: { now: () => now++ }, innerWidth: 1600, innerHeight: 1000,
+    performance: { now: () => clock ? clock() : now++ }, innerWidth: 1600, innerHeight: 1000,
     J: { j: 'round5-camera' }, round5Input: 'mouse', inputAttempts: [], inputs: [],
     ev: async (fn, arg) => {
       const result = fn(arg);
@@ -133,13 +136,13 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
       return result;
     },
     until: async (_page, fn, arg, timeout) => {
-      if (timeout !== 6000) return Boolean(fn(arg));
+      if (timeout !== 6000 || !fn.toString().includes('attempt.consumed === true')) return Boolean(fn(arg));
       calls.push(vr ? 'ray-wait' : 'dwell-wait'); onWait(harness);
       const result = Boolean(fn(arg));
       if (!result) { onLateRead(harness); return Boolean(fn(arg)); }
       return result;
     },
-    must: (name, value) => { if (!value) throw new Error(name); }, sleep: async () => {},
+    must: (name, value) => { if (!value) throw new Error(name); }, sleep: async (ms) => onSleep(ms, harness),
     rest: async () => { calls.push('rest'); },
     page: { mouse: { move: async () => { calls.push('move'); onMove(harness); }, click: async () => { calls.push('click'); onClick(harness); } } },
   });
@@ -154,6 +157,62 @@ function nativeDriver({ tracking = false, vr = false, key = vr ? 'between-pause'
   vm.runInContext(`${targetSource}\n${triggerSource}\n${selectSource}\nglobalThis.runSelect = select;`, context);
   return { ...harness, context, run: (disabled = false) => context.runSelect(key, disabled) };
 }
+
+test('XR ready handoff leaves time for the actual native 520ms hold without changing application state', async (t) => {
+  class Vec3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { Object.assign(this, { x, y, z }); return this; } copy(p) { return this.set(p.x, p.y, p.z); } }
+  class BoundingBox { copy(b) { Object.assign(this, b); return this; } getMin() { return this.min; } getMax() { return this.max; } }
+  let now = 1000, pressed = false, away = false, selections = 0;
+  t.mock.method(performance, 'now', () => now);
+  const canvas = new EventTarget(); canvas.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  const app = new EventEmitter(); app.graphicsDevice = { canvas };
+  const hands = createHands({ Vec3, BoundingBox }, app, null, { project: (p, out) => out.copy(p) });
+  t.after(() => hands.destroy());
+  const entity = { enabled: true };
+  const bounds = { min: new Vec3(480, 350, 0.9), max: new Vec3(740, 610, 1.1) };
+  hands.register('between-pause#0:1', { findComponents: () => [{ enabled: true, entity, meshInstances: [{ aabb: bounds }] }] }, { onSelect() { selections++; } });
+  const frame = () => {
+    // Only native geometry eligibility expires. No countdown/session/product action is injected.
+    entity.enabled = now < 1900;
+    hands.setRay({ x: away ? -10000 : 610, y: away ? -10000 : 480, pressed }); app.emit('update');
+  };
+  const advance = (ms) => { for (let i = 0; i < ms; i++) { now++; frame(); } };
+  const h = nativeDriver({ vr: true, handsOverride: hands, clock: () => now, onSleep: advance, onWait() {
+    advance(HOLD_MS - 1); assert.equal(selections, 0, 'native selection cannot happen before HOLD_MS'); advance(1);
+  } });
+  const controller = h.window.__xrDevice.controllers.right;
+  controller.quaternion.set = (x, y, z, w) => { away = x === 0 && y === 1 && z === 0 && w === 0; frame(); };
+  controller.updateButtonValue = (_key, value) => { pressed = Boolean(value); frame(); };
+  const readsBeforeFrames = h.snapshotReads();
+  for (let i = 0; i < 510; i++) { hands.setRay({ x: i, y: 480, pressed: false }); app.emit('update'); }
+  assert.equal(h.snapshotReads(), readsBeforeFrames);
+  assert.equal(h.window.__round5RayObservation.events.length, 500);
+  frame();
+  await h.run();
+  assert.equal(HOLD_MS, 520); assert.equal(selections, 1);
+  assert.equal(h.window.__round5RayObservation.attempt.input, 'ray');
+  const trace = h.window.__round5RayObservation.attempt.timeline;
+  assert.equal(trace.find((e) => e.kind === 'trigger-press').ms, 1000);
+  assert.equal(trace.find((e) => e.kind === 'consume').ms, 1520);
+  assert.equal(h.gameplay.session.state, 'countdown', 'fixture never calls or fabricates application pause');
+});
+
+test('XR handoff cannot press before real release-clear and exact-target hover', async () => {
+  for (const notReady of ['pressed', 'arming', 'consumed', 'hover', 'wrong-target']) {
+    const h = nativeDriver({ vr: true });
+    const controller = h.window.__xrDevice.controllers.right;
+    const set = controller.quaternion.set;
+    controller.quaternion.set = (x, y, z, w) => {
+      const away = x === 0 && y === 1 && z === 0 && w === 0;
+      if (notReady === 'wrong-target' && away) { set(x, y, z, w); return; }
+      h.target.hovered = notReady === 'hover';
+      h.emit({ ray: { pressed: notReady === 'pressed' },
+        armedAt: notReady === 'arming' ? 110 : null, consumed: notReady === 'consumed' ? h.part.id : null });
+      if (notReady === 'wrong-target') h.hands.targets.push({ name: 'other#1', hovered: true });
+    };
+    await assert.rejects(h.run(), notReady === 'wrong-target' ? /ray hovers between-pause/ : /native ray release clears before between-pause/);
+    assert.ok(!h.calls.includes('trigger:1'), notReady);
+  }
+});
 
 test('XR target retirement without fresh native consumption cannot complete a trigger hold', async () => {
   for (const outcome of ['absent', 'removing', 'flash', 'locked-tip']) {
@@ -186,13 +245,14 @@ test('XR fresh native consumption passes after frame cap, including locked targe
     const o = h.window.__round5RayObservation, attempt = o.attempt, timeline = [...attempt.timeline];
     assert.equal(o.events.length, 500);
     assert.equal(attempt.consumed, true); assert.equal(attempt.input, 'ray');
-    assert.deepEqual(timeline.map((e) => e.kind), ['trigger-release', 'ray-hover', 'trigger-press', 'consume', 'trigger-release']);
-    assert.equal(timeline[1].hovered, true);
-    assert.equal(timeline[2].session, 'countdown'); assert.equal(timeline[2].countdown.value, 3);
-    assert.equal(timeline[2].label, 'Pause');
-    assert.equal(timeline[3].session, 'paused_manual'); assert.equal(timeline[3].countdown.value, null);
-    assert.equal(timeline[3].label, 'Resume'); assert.equal(timeline[3].consumed, true);
-    assert.equal(timeline[4].session, 'paused_manual');
+    assert.deepEqual(timeline.map((e) => e.kind), ['trigger-release', 'ray-clear', 'ray-hover', 'trigger-press', 'consume', 'trigger-release']);
+    assert.equal(timeline[1].hovered, false);
+    assert.equal(timeline[2].hovered, true);
+    assert.equal(timeline[3].session, 'countdown'); assert.equal(timeline[3].countdown.value, 3);
+    assert.equal(timeline[3].label, 'Pause');
+    assert.equal(timeline[4].session, 'paused_manual'); assert.equal(timeline[4].countdown.value, null);
+    assert.equal(timeline[4].label, 'Resume'); assert.equal(timeline[4].consumed, true);
+    assert.equal(timeline[5].session, 'paused_manual');
     for (let i = 1; i < timeline.length; i++) assert.ok(timeline[i].ms > timeline[i - 1].ms);
     for (let i = 0; i < 20; i++) await vm.runInContext('trigger(0)', h.context);
     assert.equal(attempt.timeline.length, 8); assert.equal(o.events.length, 500);
