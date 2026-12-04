@@ -7,10 +7,10 @@ Status: approved scope received from C4 at10:13 ET Dec4; implementation next. Ow
 Derrick explicitly replaces the earlier morph and no-text requirements. There is NO Flow-to-Boxing morph in v5. Five separate signs use his supplied artwork:
 - FLOW: two solid sabers swing inward and cross, keeping the handles separate.
 - BOXING: left glove jabs forward and returns, then right glove does the same. Forward motion must read as depth, not merely lateral motion.
-- LEFT and RIGHT: supplied horizontal arrow swings toward the matching lane and back.
-- SWITCH: supplied footprints swap stance; front foot remains up and only the rear foot turns outward.
+- TURN LEFT and TURN RIGHT: supplied horizontal arrow swings toward the matching lane and back.
+- SWITCH STANCE: supplied footprints swap stance; front foot remains up and only the rear foot turns outward.
 
-C4 confirmed the exact label set10:15: FLOW, BOXING, LEFT, RIGHT, SWITCH. No substitute stance wording. Labels sit under the icon on a high-contrast backing, within the same world-space sign behind the farthest spawn point. No countdown or development labels. The no-text rule is intentionally superseded, not accidentally weakened.
+C4 relayed Derrick's FINAL exact label set10:17: FLOW, BOXING, TURN LEFT, TURN RIGHT, SWITCH STANCE. This supersedes his10:15 shorter labels. The two-word labels must fit their contrast backing and read in VR. No substitute wording. Labels sit under the icon on a high-contrast backing, within the same world-space sign behind the farthest spawn point. No countdown or development labels. The no-text rule is intentionally superseded, not accidentally weakened.
 
 Retain the original SVG geometry and clean filled saber, theme proposals, one reused texture, world-space placement, pause/manual frame and live exact positive-integer-ms controls. Give Flow and Boxing independent animation durations; retain independent arrow and stance durations. State clearly which duration covers a full sequence versus a one-way stance swap. No persistence, game-runtime change, physical/installed claim, new server or new proof framework.
 
