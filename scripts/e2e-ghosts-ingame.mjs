@@ -17,6 +17,16 @@ const ws = process.env.AEROBEAT_E2E_BROWSER_WS;
 const browser = ws ? await chromium.connect(ws) : await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let failed = false;
 try {
+ const entryUrl=arg('entry-url');
+ if(entryUrl){
+  const c=await browser.newContext({viewport:{width:1440,height:1200},deviceScaleFactor:1});
+  try{const p=await c.newPage(),r=await p.goto(entryUrl,{waitUntil:'load'});assert.ok(r?.ok(),'Existing Ghosts page HTTP success');
+   const link=p.getByRole('link',{name:/Play in-game ghost review/i});assert.ok(await link.isVisible(),'Clear existing-page review entry visible');assert.equal(await link.getAttribute('href').then(h=>new URL(h,entryUrl).href),new URL(url).href);
+   await link.scrollIntoViewIfNeeded();await p.evaluate(()=>document.fonts.ready);mkdirSync(out,{recursive:true});const shot=path.join(out,'existing-ghosts-entry.png');await p.screenshot({path:shot,animations:'disabled'});
+   let destination=p;if(await link.getAttribute('target')==='_blank'){const [opened]=await Promise.all([c.waitForEvent('page'),link.click()]);destination=opened;}else await link.click();
+   await destination.waitForURL(url,{timeout:30000});writeFileSync(path.join(out,'existing-ghosts-entry.json'),JSON.stringify({pass:true,entryUrl,destination:destination.url(),label:'Play in-game ghost review',visible:true,screenshot:shot},null,2)+'\n');console.log('PASS existing Ghosts page visible link actually navigates to review');
+  }finally{await c.close();}
+ }
  for (const mode of ['flow', 'boxing']) {
   const dir = path.join(out, mode); mkdirSync(dir, { recursive: true });
   const report = { pass: false, url, source: 'xr', gameplayMode: mode, checks: [], snapshots: [], captureObservations: [], errors: [], expectedConsole: [], screenshots: [], limitation: 'Real browser/IWER functional review, not physical Quest or hardware GPU throughput. No score or recording injected by the QA driver.' };

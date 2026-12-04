@@ -1,20 +1,26 @@
-# Private in-game Ghost review
+# Play the in-game Ghost review
 
-This build is only for `review/ghosts-ingame/`. It uses the existing real game,
-normal world, controls, audio gesture and XR calibration. There is no account,
-Premium override, alternate renderer or automatic Start.
+Open **https://www.aerobeat-workouts.com/review/ghosts/** and choose **Play in-game ghost review**. The existing design board remains on that page.
 
-The private build uses the existing `integration.html` shell (not the standalone
-developer drawer). After seeding/import it starts `src/integration/app.js`, whose
-normal `hideGameControls`, Round5 menu, theme switcher and hosted Play/XR own the
-presentation. No extra hiding CSS or replacement menu is added. A review-only
-content binding supplies Bad Hatter in all four existing playlist slots (the menu
-contract requires exactly three recommendations). Its ordinary preview mode pills
-select Flow/Boxing; ordinary Play uses the existing hosted world and controls.
-The private resolver runs before Vite's default resolution. The actual build
-checks that the integration app imported this single-song content binding.
+## On Quest
 
-## Build
+1. Let the ordinary song import finish. First load needs BeatSaver access.
+2. Choose **VR → Enter VR → Continue** to reach the normal Home menu.
+3. Open **Bad Hatter**, choose **Flow** or **Boxing**, then **Play**.
+4. Complete the normal calibration. Play alongside the recorded cyan mannequin.
+5. Return through the ordinary menu and choose the other mode.
+
+The song is Easy, about176seconds. Keep the default game settings and use a fresh profile if an existing profile has changed them. No sign-in, Premium override or automatic Start is added. Webcam play intentionally has no matching XR seed.
+
+## What was verified
+
+The corrected normal-game build passed actual Flow and Boxing on the assigned Spark, both before publication and from the real HTTPS page:14 gameplay checks, zero errors per run. The existing-page link was visibly checked and actually clicked. The normal Aqua world, mode equipment, moving ghost and frozen manual pause were captured. All four required technical acceptance rows pass.
+
+This is software-emulated functional proof, **not a physical Quest or hardware-performance result**. Derrick's Quest review remains open in `aerobeat-web-assembly-kx9vq`. In particular, judge the thin cyan rim against the bright water and any foreground-note overlap. No production-root promotion is implied.
+
+## Implementation and rebuild
+
+The review-only entry seeds the existing best-recording store, imports the real song through the normal browser path, then loads the existing `integration.html` / `src/integration/app.js` shell. That shell owns Setup, menu, theme and hosted Play/XR. No replacement menu, hiding CSS, alternate renderer, auth bypass or calibration bypass is added. The one-song catalog occupies the existing daily/three recommendation slots; the normal build is unaffected.
 
 From the assembly repository:
 
@@ -23,62 +29,26 @@ AEROBEAT_GHOST_BOXING_CAPTURE=design/ghosts/evidence/ingame-boxing-xr-recording/
   npx vite build --config vite.ghosts-ingame.config.js
 ```
 
-Output: `dist-ghosts-ingame/`, with `index.html` and relative assets. Publish the
-contents into the private review folder only. Normal `npm run build` and the
-normal HTML entry do not import the review bootstrap.
+Output is `dist-ghosts-ingame/` with relative assets. The private resolver runs before Vite's default resolver, and the build checks the ACTUAL normal-app import graph contains the single-song binding. Do not overwrite the frozen review without a new approved handoff.
 
-`AEROBEAT_GHOST_BOXING_CAPTURE` must name the genuine completed numeric Boxing
-XR capture. `AEROBEAT_GHOST_FLOW_CAPTURE` optionally overrides the existing Flow
-capture at `design/ghosts/evidence/runtime-4abecada-xr-live/xr-completed-numeric.abxc.gz`.
-Neither capture is converted or relabelled. The runtime uses each recording's
-original chart/setup identity and actual score in the existing local best store.
-A different mode, input, chart or setup does not become compatible.
+Published product source is `a1107ed548e56f6c217166227b1f8845f071f563`. Only `review/ghosts-ingame/` and one link on `review/ghosts/` were published. Existing landing content, public game root and other reviews were preserved. No master audio is hosted.
 
-The entry subscribes to the real `aero-game-event` ready event before importing
-`index.js`, which registers the component. `connectedCallback` publishes ready
-after binding the graph, surfaces and leases; its initial library refresh starts
-after that event. The bootstrap awaits ready, then explicitly awaits its own
-library refresh before deciding whether a browser-side BeatSaver import is needed.
-Both supplied captures' setup identities exactly match the fresh runtime default.
-No preference reset or configuration override is needed or performed.
+## Recording compatibility
 
-## Play on Quest
+- Bad Hatter: BeatSaver `1dcf4`, version `ebcf0c8780551bfe0feb96fbc255accad548798b`, Easy. The existing review hook keeps this chart fixed.
+- Flow: genuine complete XR score99750; default capture `design/ghosts/evidence/runtime-4abecada-xr-live/xr-completed-numeric.abxc.gz`.
+- Boxing: genuine complete XR score141600,193judgements/2919frames; capture shown in the build command.
 
-1. Open the private review page in a fresh browser profile, over HTTPS. Allow the
-   ordinary import progress to finish. First load needs BeatSaver access; later
-   visits reuse the downloaded library entry.
-2. The selected song is Bad Hatter, BeatSaver `1dcf4`, pinned version
-   `ebcf0c8780551bfe0feb96fbc255accad548798b`, Easy, about176seconds. The existing
-   review hook keeps this chart fixed, so adaptive changes cannot leave the
-   recorded ghost's chart behind.
-3. The existing product initially opens Setup, not Home. Choose VR, then Enter
-   VR. After XR activates, choose the same button now labelled Continue to reach
-   Home. Open Bad Hatter, select Flow or Boxing on the preview mode pills, then
-   Play and complete normal calibration. Personal best is already selected
-   internally. Audio and XR still require your gesture.
+Captures retain original chart/setup identity and actual score. A different mode/input/chart/setup correctly has no matching best; do not rewrite its key to hide that mismatch. Reloading this private entry seeds the two review recordings through the ordinary store without clearing/downgrading other bests. The normal Clear control remains available.
 
-   For the parent's existing runner: `window.__integration` appears after menu
-   creation. Initial ready is `round5.route === "setup"` with a live `round5.kit`
-   and `menu`; `contentShown` resolves the menu's single-song content. There is
-   no Round5 feature flag. Native part keys are `setup-vr`, then `enter-vr`
-   (Enter VR, then Continue after XR activation), `daily` on Home, and
-   `mode-flow` / `mode-boxing`, `play` on the preview.
-4. Stop and choose the other mode through the same controls to review both.
-   These are XR ghosts; ordinary webcam play intentionally has no matching seed.
+The entry subscribes to the actual component-ready event before importing `index.js`, then awaits its own library refresh. It does not assume Home: a fresh normal host starts at Setup. The QA driver uses existing native keys `setup-vr`, `enter-vr` twice, `daily`, `mode-flow`/`mode-boxing`, `play`, through actual mouse/controller input. It never changes routes or input guards directly.
 
-Keep the default game settings when comparing these recordings. An existing
-profile with changed scoring/presentation settings can correctly show “No
-matching personal best yet.” Do not change a capture's key to hide that mismatch.
-The existing Clear control works normally; reloading this private review entry
-seeds its two review recordings again. No other bests are cleared or downgraded.
-
-## Focused checks
+## Focused checks and evidence
 
 ```sh
 node --test test/ghosts-ingame-review.test.js test/ghost-playback.test.js test/ghost-session.test.js test/ghost-best-store.test.js
 ```
 
-These are source checks, not Quest acceptance. The parent Lead owns real built
-browser and Quest/IWER QA, screenshots and publication. In a browser failure,
-inspect the game's existing error/status output and `game.lastError`; import,
-storage and capture errors use the ordinary error path, with no added visible UI.
+Source result:31passed, one browser-only IndexedDB skip. Final build:1447modules. Actual private Spark reports: `design/ghosts/evidence/ingame-review-hosted-spark/`; actual public entry/game reports: `design/ghosts/evidence/ingame-review-installed/`. Freeform reference/actual/diff/metrics/parity/residual packet: `.ui-fidelity/evidence/ghosts-ingame-a1107ed5/`.
+
+Old `ingame-review-spark/` proves the first build's functional XR but also its rejected standalone developer-host presentation. It was not published. Failed initial catalog/readiness checks are preserved separately; the corrected actual compiled binding and ordinary Setup flow passed. Source checks and hashes alone were never treated as installed acceptance.

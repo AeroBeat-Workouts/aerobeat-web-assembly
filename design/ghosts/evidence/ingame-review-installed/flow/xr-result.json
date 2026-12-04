@@ -1,0 +1,3209 @@
+{
+  "pass": true,
+  "url": "https://www.aerobeat-workouts.com/review/ghosts-ingame/",
+  "source": "xr",
+  "gameplayMode": "flow",
+  "checks": [
+    {
+      "name": "actual review entry loads",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "review bootstrap selects real song and existing PB mode without starting",
+      "pass": true,
+      "detail": {
+        "name": "ready",
+        "state": "calibrating",
+        "purpose": "play",
+        "songMs": 0,
+        "clock": {
+          "contextTimeSeconds": 0,
+          "positionSeconds": 0,
+          "durationSeconds": 176.02822916666668,
+          "progress": 0,
+          "playing": false
+        },
+        "inputKind": "camera",
+        "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+        "variant": {
+          "variantId": "ab-chart-bad-hatter-flow-easy",
+          "chartId": "ab-chart-bad-hatter-flow-easy",
+          "mode": "flow",
+          "rulesetId": "flow_colliders_v1",
+          "recipeId": null,
+          "modifierIds": [],
+          "ranked": true,
+          "localOnly": false,
+          "mapHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+          },
+          "scoreIdentityHash": {
+            "schema": "aerobeat/content_hash",
+            "version": 1,
+            "algorithm": "sha256",
+            "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+          },
+          "provenance": {
+            "schema": "aerobeat/runtime_variant_provenance",
+            "version": 1,
+            "kind": "authored",
+            "baseVariantId": null,
+            "requestedModifierIds": [],
+            "effectiveModifierIds": []
+          }
+        },
+        "ghostKey": null,
+        "ghostMode": "personal_best",
+        "ghostStatus": "Personal best: finish a matching song to save a ghost",
+        "ghost": {
+          "visible": false,
+          "mode": null,
+          "actorCount": 0,
+          "pooledActorCount": 0,
+          "meshCount": 0,
+          "materialCount": 0,
+          "pooledPartCount": 0,
+          "visiblePartCount": 0,
+          "presentationOffsetWorldUnits": {
+            "x": -3.3,
+            "y": -0.3,
+            "z": -4.5
+          },
+          "presentationScale": 0.6
+        },
+        "ghostPose": [],
+        "xr": {
+          "presenting": false,
+          "space": null,
+          "floor": {
+            "radius": 1,
+            "topHeight": 0,
+            "trackJoin": {
+              "bearing": 0,
+              "width": 1.2
+            }
+          },
+          "trackJoin": null,
+          "hud": {
+            "visible": false,
+            "lines": []
+          },
+          "devPanel": {
+            "visible": false,
+            "lines": []
+          }
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 1200,
+          "dpr": 1
+        },
+        "lastError": null,
+        "glRenderer": "WebKit WebGL"
+      }
+    },
+    {
+      "name": "actual normal integration host owns the review",
+      "pass": true,
+      "detail": {
+        "integration": true,
+        "route": "setup",
+        "normalTheme": null,
+        "gameControlsRetired": true
+      }
+    },
+    {
+      "name": "genuine recorded mode-correct ghost advances in actual XR Play",
+      "pass": true,
+      "detail": {
+        "first": {
+          "name": "advancing-start",
+          "state": "playing",
+          "purpose": "play",
+          "songMs": 3424,
+          "clock": {
+            "contextTimeSeconds": 3.477333333333333,
+            "positionSeconds": 3.424,
+            "durationSeconds": 176.02822916666668,
+            "progress": 0.01945142558218941,
+            "playing": true
+          },
+          "inputKind": "xr",
+          "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+          "variant": {
+            "variantId": "ab-chart-bad-hatter-flow-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "mode": "flow",
+            "rulesetId": "flow_colliders_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "ghostMode": "personal_best",
+          "ghostStatus": "Personal best ready",
+          "ghost": {
+            "visible": true,
+            "mode": "flow",
+            "actorCount": 1,
+            "pooledActorCount": 1,
+            "meshCount": 2,
+            "materialCount": 1,
+            "pooledPartCount": 22,
+            "visiblePartCount": 20,
+            "presentationOffsetWorldUnits": {
+              "x": -3.3,
+              "y": -0.3,
+              "z": -4.5
+            },
+            "presentationScale": 0.6
+          },
+          "ghostPose": [
+            {
+              "enabled": true,
+              "p": [
+                0,
+                1.3361823411918436,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                1.6217466326145588e-8,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                0.9761823411918437,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                0.46618234119184365,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                -0.13381765880815633,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.20500000000000002,
+                -0.5488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0.999749732286011,
+                0.022371249273322104
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.22999999999999998,
+                -1.2488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0.9999062221561983,
+                0.013694776132510725
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.24,
+                -1.7338176588081566,
+                1.2666666666666668
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.20500000000000002,
+                -0.5488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                -0.999749732286011,
+                0.022371249273322104
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.22999999999999998,
+                -1.2488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                -0.9999062221561983,
+                0.013694776132510725
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.24,
+                -1.7338176588081566,
+                1.2666666666666668
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.5042619783871312,
+                0.7087972929203463,
+                1.0147644512540799
+              ],
+              "q": [
+                -0.7443826471341445,
+                0,
+                0.15708718397359114,
+                0.6490131672599648
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.5327859351613936,
+                0.7740271963773516,
+                0.31096002042890614
+              ],
+              "q": [
+                -0.5754260225499953,
+                0,
+                -0.07479023064728742,
+                0.8144269850465528
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.48704791354852484,
+                0.8966421481058542,
+                -0.04094219498368079
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.4542619582008506,
+                0.6587972936116211,
+                1.0147644604860273
+              ],
+              "q": [
+                -0.8016007824595778,
+                0,
+                -0.05526650397815382,
+                0.5952997556678695
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.38278587460255187,
+                0.6240271984511756,
+                0.31096004812474826
+              ],
+              "q": [
+                -0.6120716377762313,
+                0,
+                0.1665193880921981,
+                0.7730715384874298
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.2870478328034025,
+                0.6966421508709528,
+                -0.04094215805589126
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.09,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.465,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": false,
+              "p": [
+                0,
+                0,
+                -0.05
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.09,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.465,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": false,
+              "p": [
+                0,
+                0,
+                -0.05
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "opacity": 0.65,
+          "bandSpacing": 0.20880000829696654,
+          "xr": {
+            "presenting": true,
+            "space": "local-floor",
+            "floor": {
+              "radius": 1,
+              "topHeight": 0,
+              "trackJoin": {
+                "bearing": 0,
+                "width": 1.2
+              }
+            },
+            "trackJoin": {
+              "edgeZ": -0.16666666666666663,
+              "nearZ": -0.9242768554509737,
+              "floorTopY": -1.330484365211253,
+              "trackY": -0.7999999999999999,
+              "rampRunWU": 0.7576101887843071,
+              "rampDropWU": 0.5304843652112531,
+              "joinWidthWU": 2,
+              "joinWidthM": 1.2,
+              "radiusM": 1,
+              "topHeightM": 0,
+              "hitPlaneDistanceM": 0.9,
+              "scale": 1.6666666666666667
+            },
+            "hud": {
+              "visible": true,
+              "lines": [
+                "Score 0",
+                "Combo 0 x1"
+              ]
+            },
+            "devPanel": {
+              "visible": false,
+              "lines": []
+            }
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 1200,
+            "dpr": 1
+          },
+          "lastError": null,
+          "glRenderer": "WebKit WebGL"
+        },
+        "next": {
+          "name": "advancing-end",
+          "state": "playing",
+          "purpose": "play",
+          "songMs": 5162.666666666666,
+          "clock": {
+            "contextTimeSeconds": 5.226666666666667,
+            "positionSeconds": 5.173333333333333,
+            "durationSeconds": 176.02822916666668,
+            "progress": 0.02938922556810549,
+            "playing": true
+          },
+          "inputKind": "xr",
+          "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+          "variant": {
+            "variantId": "ab-chart-bad-hatter-flow-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "mode": "flow",
+            "rulesetId": "flow_colliders_v1",
+            "recipeId": null,
+            "modifierIds": [],
+            "ranked": true,
+            "localOnly": false,
+            "mapHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+            },
+            "scoreIdentityHash": {
+              "schema": "aerobeat/content_hash",
+              "version": 1,
+              "algorithm": "sha256",
+              "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+            },
+            "provenance": {
+              "schema": "aerobeat/runtime_variant_provenance",
+              "version": 1,
+              "kind": "authored",
+              "baseVariantId": null,
+              "requestedModifierIds": [],
+              "effectiveModifierIds": []
+            }
+          },
+          "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "ghostMode": "personal_best",
+          "ghostStatus": "Personal best ready",
+          "ghost": {
+            "visible": true,
+            "mode": "flow",
+            "actorCount": 1,
+            "pooledActorCount": 1,
+            "meshCount": 2,
+            "materialCount": 1,
+            "pooledPartCount": 22,
+            "visiblePartCount": 20,
+            "presentationOffsetWorldUnits": {
+              "x": -3.3,
+              "y": -0.3,
+              "z": -4.5
+            },
+            "presentationScale": 0.6
+          },
+          "ghostPose": [
+            {
+              "enabled": true,
+              "p": [
+                0,
+                1.3361823411918436,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                1.6217466326145588e-8,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                0.9761823411918437,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                0.46618234119184365,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0,
+                -0.13381765880815633,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.20500000000000002,
+                -0.5488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0.999749732286011,
+                0.022371249273322104
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.22999999999999998,
+                -1.2488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                0.9999062221561983,
+                0.013694776132510725
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.24,
+                -1.7338176588081566,
+                1.2666666666666668
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.20500000000000002,
+                -0.5488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                -0.999749732286011,
+                0.022371249273322104
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.22999999999999998,
+                -1.2488176588081565,
+                1.366666666666667
+              ],
+              "q": [
+                0,
+                0,
+                -0.9999062221561983,
+                0.013694776132510725
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.24,
+                -1.7338176588081566,
+                1.2666666666666668
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.5042619783871312,
+                0.7087972929203463,
+                1.0147644512540799
+              ],
+              "q": [
+                -0.7443826471341445,
+                0,
+                0.15708718397359114,
+                0.6490131672599648
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.5327859351613936,
+                0.7740271963773516,
+                0.31096002042890614
+              ],
+              "q": [
+                -0.5754260225499953,
+                0,
+                -0.07479023064728742,
+                0.8144269850465528
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                -0.48704791354852484,
+                0.8966421481058542,
+                -0.04094219498368079
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.8953184171012233,
+                0.6587972936116211,
+                1.0147644710156594
+              ],
+              "q": [
+                -0.46352142032576465,
+                0,
+                -0.612911929121344,
+                0.6399116033015328
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                1.70595525130367,
+                0.6240271984511756,
+                0.31096007971364464
+              ],
+              "q": [
+                -0.46648198900169696,
+                0,
+                -0.45775452395315325,
+                0.7568720828101951
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                2.0512736684048933,
+                0.6966421508709528,
+                -0.040942115937362786
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.09,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.465,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": false,
+              "p": [
+                0,
+                0,
+                -0.05
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.09,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": true,
+              "p": [
+                0.465,
+                0,
+                0
+              ],
+              "q": [
+                0,
+                0,
+                -0.7071067811865475,
+                0.7071067811865476
+              ]
+            },
+            {
+              "enabled": false,
+              "p": [
+                0,
+                0,
+                -0.05
+              ],
+              "q": [
+                0,
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "opacity": 0.65,
+          "bandSpacing": 0.20880000829696654,
+          "xr": {
+            "presenting": true,
+            "space": "local-floor",
+            "floor": {
+              "radius": 1,
+              "topHeight": 0,
+              "trackJoin": {
+                "bearing": 0,
+                "width": 1.2
+              }
+            },
+            "trackJoin": {
+              "edgeZ": -0.16666666666666663,
+              "nearZ": -0.9242768554509737,
+              "floorTopY": -1.330484365211253,
+              "trackY": -0.7999999999999999,
+              "rampRunWU": 0.7576101887843071,
+              "rampDropWU": 0.5304843652112531,
+              "joinWidthWU": 2,
+              "joinWidthM": 1.2,
+              "radiusM": 1,
+              "topHeightM": 0,
+              "hitPlaneDistanceM": 0.9,
+              "scale": 1.6666666666666667
+            },
+            "hud": {
+              "visible": true,
+              "lines": [
+                "Score 0",
+                "Combo 0 x1"
+              ]
+            },
+            "devPanel": {
+              "visible": false,
+              "lines": []
+            }
+          },
+          "viewport": {
+            "width": 1440,
+            "height": 1200,
+            "dpr": 1
+          },
+          "lastError": null,
+          "glRenderer": "WebKit WebGL"
+        }
+      }
+    },
+    {
+      "name": "real visible pose manually paused",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "pause freezes song-clock and rendered ghost pose",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "no actual review game error",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "ready",
+      "state": "calibrating",
+      "purpose": "play",
+      "songMs": 0,
+      "clock": {
+        "contextTimeSeconds": 0,
+        "positionSeconds": 0,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0,
+        "playing": false
+      },
+      "inputKind": "camera",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": null,
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best: finish a matching song to save a ghost",
+      "ghost": {
+        "visible": false,
+        "mode": null,
+        "actorCount": 0,
+        "pooledActorCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "pooledPartCount": 0,
+        "visiblePartCount": 0,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [],
+      "xr": {
+        "presenting": false,
+        "space": null,
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": null,
+        "hud": {
+          "visible": false,
+          "lines": []
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    },
+    {
+      "name": "advancing-start",
+      "state": "playing",
+      "purpose": "play",
+      "songMs": 3424,
+      "clock": {
+        "contextTimeSeconds": 3.477333333333333,
+        "positionSeconds": 3.424,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0.01945142558218941,
+        "playing": true
+      },
+      "inputKind": "xr",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best ready",
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 2,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [
+        {
+          "enabled": true,
+          "p": [
+            0,
+            1.3361823411918436,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            1.6217466326145588e-8,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.9761823411918437,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.46618234119184365,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            -0.13381765880815633,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.5042619783871312,
+            0.7087972929203463,
+            1.0147644512540799
+          ],
+          "q": [
+            -0.7443826471341445,
+            0,
+            0.15708718397359114,
+            0.6490131672599648
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.5327859351613936,
+            0.7740271963773516,
+            0.31096002042890614
+          ],
+          "q": [
+            -0.5754260225499953,
+            0,
+            -0.07479023064728742,
+            0.8144269850465528
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.48704791354852484,
+            0.8966421481058542,
+            -0.04094219498368079
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.4542619582008506,
+            0.6587972936116211,
+            1.0147644604860273
+          ],
+          "q": [
+            -0.8016007824595778,
+            0,
+            -0.05526650397815382,
+            0.5952997556678695
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.38278587460255187,
+            0.6240271984511756,
+            0.31096004812474826
+          ],
+          "q": [
+            -0.6120716377762313,
+            0,
+            0.1665193880921981,
+            0.7730715384874298
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.2870478328034025,
+            0.6966421508709528,
+            -0.04094215805589126
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "opacity": 0.65,
+      "bandSpacing": 0.20880000829696654,
+      "xr": {
+        "presenting": true,
+        "space": "local-floor",
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": {
+          "edgeZ": -0.16666666666666663,
+          "nearZ": -0.9242768554509737,
+          "floorTopY": -1.330484365211253,
+          "trackY": -0.7999999999999999,
+          "rampRunWU": 0.7576101887843071,
+          "rampDropWU": 0.5304843652112531,
+          "joinWidthWU": 2,
+          "joinWidthM": 1.2,
+          "radiusM": 1,
+          "topHeightM": 0,
+          "hitPlaneDistanceM": 0.9,
+          "scale": 1.6666666666666667
+        },
+        "hud": {
+          "visible": true,
+          "lines": [
+            "Score 0",
+            "Combo 0 x1"
+          ]
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    },
+    {
+      "name": "advancing-end",
+      "state": "playing",
+      "purpose": "play",
+      "songMs": 5162.666666666666,
+      "clock": {
+        "contextTimeSeconds": 5.226666666666667,
+        "positionSeconds": 5.173333333333333,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0.02938922556810549,
+        "playing": true
+      },
+      "inputKind": "xr",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best ready",
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 2,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [
+        {
+          "enabled": true,
+          "p": [
+            0,
+            1.3361823411918436,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            1.6217466326145588e-8,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.9761823411918437,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.46618234119184365,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            -0.13381765880815633,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.5042619783871312,
+            0.7087972929203463,
+            1.0147644512540799
+          ],
+          "q": [
+            -0.7443826471341445,
+            0,
+            0.15708718397359114,
+            0.6490131672599648
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.5327859351613936,
+            0.7740271963773516,
+            0.31096002042890614
+          ],
+          "q": [
+            -0.5754260225499953,
+            0,
+            -0.07479023064728742,
+            0.8144269850465528
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.48704791354852484,
+            0.8966421481058542,
+            -0.04094219498368079
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.8953184171012233,
+            0.6587972936116211,
+            1.0147644710156594
+          ],
+          "q": [
+            -0.46352142032576465,
+            0,
+            -0.612911929121344,
+            0.6399116033015328
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            1.70595525130367,
+            0.6240271984511756,
+            0.31096007971364464
+          ],
+          "q": [
+            -0.46648198900169696,
+            0,
+            -0.45775452395315325,
+            0.7568720828101951
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            2.0512736684048933,
+            0.6966421508709528,
+            -0.040942115937362786
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "opacity": 0.65,
+      "bandSpacing": 0.20880000829696654,
+      "xr": {
+        "presenting": true,
+        "space": "local-floor",
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": {
+          "edgeZ": -0.16666666666666663,
+          "nearZ": -0.9242768554509737,
+          "floorTopY": -1.330484365211253,
+          "trackY": -0.7999999999999999,
+          "rampRunWU": 0.7576101887843071,
+          "rampDropWU": 0.5304843652112531,
+          "joinWidthWU": 2,
+          "joinWidthM": 1.2,
+          "radiusM": 1,
+          "topHeightM": 0,
+          "hitPlaneDistanceM": 0.9,
+          "scale": 1.6666666666666667
+        },
+        "hud": {
+          "visible": true,
+          "lines": [
+            "Score 0",
+            "Combo 0 x1"
+          ]
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    },
+    {
+      "name": "paused-start",
+      "state": "paused_manual",
+      "purpose": "play",
+      "songMs": 5685.333333333333,
+      "clock": {
+        "contextTimeSeconds": 5.738666666666667,
+        "positionSeconds": 5.685333333333333,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0.03229784995422728,
+        "playing": false
+      },
+      "inputKind": "xr",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best ready",
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 2,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [
+        {
+          "enabled": true,
+          "p": [
+            0,
+            1.3361823411918436,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            1.6217466326145588e-8,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.9761823411918437,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.46618234119184365,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            -0.13381765880815633,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.45426197640030974,
+            0.6587972909335249,
+            1.0147644496323331
+          ],
+          "q": [
+            -0.8016007789618694,
+            0,
+            0.055266543489111655,
+            0.5952997567095843
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.38278592920092935,
+            0.624027190416887,
+            0.310960015563666
+          ],
+          "q": [
+            -0.6120716508457218,
+            0,
+            -0.16651935485718136,
+            0.773071535298604
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.28704790560123916,
+            0.6966421401585681,
+            -0.04094220147066767
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.4542619582008506,
+            0.4087972588422448,
+            1.0147644604860273
+          ],
+          "q": [
+            -0.9229358700940129,
+            0,
+            -0.06363197248837986,
+            0.3796582038769153
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.38278587460255187,
+            -0.12597290585695292,
+            0.31096004812474826
+          ],
+          "q": [
+            -0.8180284751794649,
+            0,
+            0.22255172878746995,
+            0.5303773579342053
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.2870478328034025,
+            -0.3033579882065518,
+            -0.04094215805589126
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "opacity": 0.65,
+      "bandSpacing": 0.20880000829696654,
+      "xr": {
+        "presenting": true,
+        "space": "local-floor",
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": {
+          "edgeZ": -0.16666666666666663,
+          "nearZ": -0.9242768554509737,
+          "floorTopY": -1.330484365211253,
+          "trackY": -0.7999999999999999,
+          "rampRunWU": 0.7576101887843071,
+          "rampDropWU": 0.5304843652112531,
+          "joinWidthWU": 2,
+          "joinWidthM": 1.2,
+          "radiusM": 1,
+          "topHeightM": 0,
+          "hitPlaneDistanceM": 0.9,
+          "scale": 1.6666666666666667
+        },
+        "hud": {
+          "visible": true,
+          "lines": [
+            "Paused  Score 0",
+            "A / X: resume",
+            "Stick click: recalibrate",
+            "B / Y: menu"
+          ]
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    },
+    {
+      "name": "paused-end",
+      "state": "paused_manual",
+      "purpose": "play",
+      "songMs": 5685.333333333333,
+      "clock": {
+        "contextTimeSeconds": 5.738666666666667,
+        "positionSeconds": 5.685333333333333,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0.03229784995422728,
+        "playing": false
+      },
+      "inputKind": "xr",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best ready",
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 2,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [
+        {
+          "enabled": true,
+          "p": [
+            0,
+            1.3361823411918436,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            1.6217466326145588e-8,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.9761823411918437,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.46618234119184365,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            -0.13381765880815633,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.45426197640030974,
+            0.6587972909335249,
+            1.0147644496323331
+          ],
+          "q": [
+            -0.8016007789618694,
+            0,
+            0.055266543489111655,
+            0.5952997567095843
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.38278592920092935,
+            0.624027190416887,
+            0.310960015563666
+          ],
+          "q": [
+            -0.6120716508457218,
+            0,
+            -0.16651935485718136,
+            0.773071535298604
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.28704790560123916,
+            0.6966421401585681,
+            -0.04094220147066767
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.4542619582008506,
+            0.4087972588422448,
+            1.0147644604860273
+          ],
+          "q": [
+            -0.9229358700940129,
+            0,
+            -0.06363197248837986,
+            0.3796582038769153
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.38278587460255187,
+            -0.12597290585695292,
+            0.31096004812474826
+          ],
+          "q": [
+            -0.8180284751794649,
+            0,
+            0.22255172878746995,
+            0.5303773579342053
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.2870478328034025,
+            -0.3033579882065518,
+            -0.04094215805589126
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "opacity": 0.65,
+      "bandSpacing": 0.20880000829696654,
+      "xr": {
+        "presenting": true,
+        "space": "local-floor",
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": {
+          "edgeZ": -0.16666666666666663,
+          "nearZ": -0.9242768554509737,
+          "floorTopY": -1.330484365211253,
+          "trackY": -0.7999999999999999,
+          "rampRunWU": 0.7576101887843071,
+          "rampDropWU": 0.5304843652112531,
+          "joinWidthWU": 2,
+          "joinWidthM": 1.2,
+          "radiusM": 1,
+          "topHeightM": 0,
+          "hitPlaneDistanceM": 0.9,
+          "scale": 1.6666666666666667
+        },
+        "hud": {
+          "visible": true,
+          "lines": [
+            "Paused  Score 0",
+            "A / X: resume",
+            "Stick click: recalibrate",
+            "B / Y: menu"
+          ]
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL"
+    }
+  ],
+  "captureObservations": [
+    {
+      "name": "paused",
+      "state": "paused_manual",
+      "purpose": "play",
+      "songMs": 5685.333333333333,
+      "clock": {
+        "contextTimeSeconds": 5.738666666666667,
+        "positionSeconds": 5.685333333333333,
+        "durationSeconds": 176.02822916666668,
+        "progress": 0.03229784995422728,
+        "playing": false
+      },
+      "inputKind": "xr",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "variant": {
+        "variantId": "ab-chart-bad-hatter-flow-easy",
+        "chartId": "ab-chart-bad-hatter-flow-easy",
+        "mode": "flow",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "modifierIds": [],
+        "ranked": true,
+        "localOnly": false,
+        "mapHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9"
+        },
+        "scoreIdentityHash": {
+          "schema": "aerobeat/content_hash",
+          "version": 1,
+          "algorithm": "sha256",
+          "value": "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d"
+        },
+        "provenance": {
+          "schema": "aerobeat/runtime_variant_provenance",
+          "version": 1,
+          "kind": "authored",
+          "baseVariantId": null,
+          "requestedModifierIds": [],
+          "effectiveModifierIds": []
+        }
+      },
+      "ghostKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "ghostMode": "personal_best",
+      "ghostStatus": "Personal best ready",
+      "ghost": {
+        "visible": true,
+        "mode": "flow",
+        "actorCount": 1,
+        "pooledActorCount": 1,
+        "meshCount": 2,
+        "materialCount": 1,
+        "pooledPartCount": 22,
+        "visiblePartCount": 20,
+        "presentationOffsetWorldUnits": {
+          "x": -3.3,
+          "y": -0.3,
+          "z": -4.5
+        },
+        "presentationScale": 0.6
+      },
+      "ghostPose": [
+        {
+          "enabled": true,
+          "p": [
+            0,
+            1.3361823411918436,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            1.6217466326145588e-8,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.9761823411918437,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            0.46618234119184365,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0,
+            -0.13381765880815633,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.20500000000000002,
+            -0.5488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.999749732286011,
+            0.022371249273322104
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.22999999999999998,
+            -1.2488176588081565,
+            1.366666666666667
+          ],
+          "q": [
+            0,
+            0,
+            -0.9999062221561983,
+            0.013694776132510725
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.24,
+            -1.7338176588081566,
+            1.2666666666666668
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.45426197640030974,
+            0.6587972909335249,
+            1.0147644496323331
+          ],
+          "q": [
+            -0.8016007789618694,
+            0,
+            0.055266543489111655,
+            0.5952997567095843
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.38278592920092935,
+            0.624027190416887,
+            0.310960015563666
+          ],
+          "q": [
+            -0.6120716508457218,
+            0,
+            -0.16651935485718136,
+            0.773071535298604
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            -0.28704790560123916,
+            0.6966421401585681,
+            -0.04094220147066767
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.4542619582008506,
+            0.4087972588422448,
+            1.0147644604860273
+          ],
+          "q": [
+            -0.9229358700940129,
+            0,
+            -0.06363197248837986,
+            0.3796582038769153
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.38278587460255187,
+            -0.12597290585695292,
+            0.31096004812474826
+          ],
+          "q": [
+            -0.8180284751794649,
+            0,
+            0.22255172878746995,
+            0.5303773579342053
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.2870478328034025,
+            -0.3033579882065518,
+            -0.04094215805589126
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.09,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": true,
+          "p": [
+            0.465,
+            0,
+            0
+          ],
+          "q": [
+            0,
+            0,
+            -0.7071067811865475,
+            0.7071067811865476
+          ]
+        },
+        {
+          "enabled": false,
+          "p": [
+            0,
+            0,
+            -0.05
+          ],
+          "q": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "opacity": 0.65,
+      "bandSpacing": 0.20880000829696654,
+      "xr": {
+        "presenting": true,
+        "space": "local-floor",
+        "floor": {
+          "radius": 1,
+          "topHeight": 0,
+          "trackJoin": {
+            "bearing": 0,
+            "width": 1.2
+          }
+        },
+        "trackJoin": {
+          "edgeZ": -0.16666666666666663,
+          "nearZ": -0.9242768554509737,
+          "floorTopY": -1.330484365211253,
+          "trackY": -0.7999999999999999,
+          "rampRunWU": 0.7576101887843071,
+          "rampDropWU": 0.5304843652112531,
+          "joinWidthWU": 2,
+          "joinWidthM": 1.2,
+          "radiusM": 1,
+          "topHeightM": 0,
+          "hitPlaneDistanceM": 0.9,
+          "scale": 1.6666666666666667
+        },
+        "hud": {
+          "visible": true,
+          "lines": [
+            "Paused  Score 0",
+            "A / X: resume",
+            "Stick click: recalibrate",
+            "B / Y: menu"
+          ]
+        },
+        "devPanel": {
+          "visible": false,
+          "lines": []
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1200,
+        "dpr": 1
+      },
+      "lastError": null,
+      "glRenderer": "WebKit WebGL",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/ingame-review-installed/flow/xr-paused.png",
+      "fontsReady": true,
+      "cssAnimationsFrozen": true
+    }
+  ],
+  "errors": [],
+  "expectedConsole": [
+    {
+      "type": "warning",
+      "text": "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently",
+      "location": {
+        "url": "https://www.aerobeat-workouts.com/review/ghosts-ingame/assets/game-setup-coordinator-B_WKH90U.js",
+        "line": 18403,
+        "column": 0,
+        "lineNumber": 18403,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/ingame-review-installed/flow/review-ready.png",
+    "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/ingame-review-installed/flow/xr-paused.png"
+  ],
+  "limitation": "Real browser/IWER functional review, not physical Quest or hardware GPU throughput. No score or recording injected by the QA driver.",
+  "moduleScripts": [
+    "https://www.aerobeat-workouts.com/review/ghosts-ingame/assets/index-BgFYzkdC.js"
+  ]
+}

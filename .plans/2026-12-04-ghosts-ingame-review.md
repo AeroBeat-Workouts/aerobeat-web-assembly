@@ -1,38 +1,48 @@
 # Playable Ghost A review on Quest
 
-Status: executing Derrick's09:13 ET assignment relayed by Coordinator43415. Bead aerobeat-web-assembly-xke31. Owner session-ac7c7ec8-461f-4036-a216-16f142311665, reporting to pico/session-43415b9f-d800-4133-977e-393b093a76a8.
+Status: **technical delivery complete**, December4,2026. Bead `aerobeat-web-assembly-xke31`. Lead pico/session-ac7c7ec8-461f-4036-a216-16f142311665; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Human Quest review remains `aerobeat-web-assembly-kx9vq`.
 
-## Current action — 09:46 ET
+## Outcome
 
-Private build PASS1377modules. Fresh-profile actual built Flow and Boxing XR PASS through ordinary import/mode/VR/calibration, moving recorded ghosts and stable manual pause; zero unapproved errors. Parent inspected both full1440x1200 screenshots: complete mannequin and mode equipment inside the viewport, ordinary world/UI, lower-contrast rim remains for human judgment. Genuine source fixtures: Flow99750; Boxing141600/193judgements/2919frames, complete176s. Corrected whole Boxing runner recheck PASS154checks; its earlier useful recording and original later runner-only menu-interception failure remain unchanged. Focused source30pass/1browser skip; jsdoc/components/build pass. Existing unrelated check:imports failure in the previously committed sibling-source QA helper is recorded, not called green or worked around.
+Open **https://www.aerobeat-workouts.com/review/ghosts/** and choose **Play in-game ghost review**. The original design board is preserved. The link opens the normal game with Bad Hatter and genuinely recorded design-A ghosts for Flow and Boxing.
 
-Center AMENDED GO: spark-c10:00–10:30, CPU0–7/up8GiB/gpu=false, one contained SwiftShader/IWER context at a time. C4 approved functional software QA; no hardwareGPU/physicalQuest/performance claim. C4 will send NEW native claim/assignment at window start; no off-machine work has begun. SourceOps6364 is available for folder-only publication immediately after Spark PASS, then actual URL verification in the same window. Local server5174 (managed bash-413) serves the frozen dist. Product source0d012a102d2a300f11318f514f0e8d74076ca2cb is pushed/verified on ghosts-xke31-ingame-review; actual rebuild PASS. Frozen delivery archive `.tmp/ghosts-ingame-0d012a10.tar.gz` is35132666bytes/SHA40ab471abaf060324294b779453c4a8171c2abea9bc8b9029a201bf3d0a7f73a; indexSHA54813f97a7f516a2ee3da03ff93168ea5cfda22546dc43785a198510917a8c60. SourceOps must publish these immutable bytes only after Spark PASS. Dist is intentionally untracked/retained, not a source edit. Only later QA screenshot metadata/docs may advance the branch, without rebuilding this product artifact.
+On Quest: **VR → Enter VR → Continue → Bad Hatter → Flow or Boxing → Play**, then normal calibration. Keep default settings; use a fresh profile if existing settings differ. Full instructions: `docs/ghosts-ingame-review.md`.
 
-Resume at the assigned10:00 window: obtain C4's exact NEW claim ID and verify it live in hardware_claims; run `bash scripts/launch-ghosts-spark-review.sh` with that claim and explicit10:00 start/10:25 stop. Remote own root `/home/derrick/aerobeat-ghosts-xke31-20261204`, unit `aerobeat-ghosts-xke31-review.service`, software browser37141; launcher must report containment READY before app context. Own SSH tunnel then forwards local37141→remote37141 and reverse remote37140→local5174. Read remote own browser-endpoint privately, set AEROBEAT_E2E_BROWSER_WS, run scripts/e2e-ghosts-ingame.mjs against http://127.0.0.1:37140/ into design/ghosts/evidence/ingame-review-spark. Each mode uses one fresh context sequentially. On PASS tell SourceOps6364 to publish frozen archive; run the same real driver against returned actual HTTPS URL into ingame-review-installed. Generate freeform fidelity packet from corrected same-load Spark paused observations with existing scripts/ghost-fidelity.mjs. Stop own service/tunnel by10:25, independently verify all known owned PIDs/unit/profiles/listeners gone and send [spark-c done] to C4 plus Center; C4 owns release. No retry or extension in this window. Then update native four required rows and commit/push final evidence. Native tracker revision117865/currentBuild ghosts-ingame-0d012a10; all four pending until assigned Spark/published proof. Native goal-b9ef313c revision2 active. No workers or other local browser are running; finished jobs414,424(failed local syntax only),425(success) collected. Both worker results are complete; original fixture preserved and corrected full lifecycle recheck PASS.
+All four required technical acceptance rows pass in this Lead's native tracker: `ingame-flow`, `ingame-boxing`, `review-isolation`, `published-review`. Current build `ghosts-ingame-a1107ed5`. The first three have actual local-built Spark proof; publication has actual installed HTTPS proof. This is not human aesthetic acceptance, physical Quest testing, hardware performance proof or public-game-root promotion.
 
-## Outcome and next check
+## Scope and decisions
 
-Give Derrick one private review URL of the real game. He can play one song beside the recorded cyan rim-and-bands mannequin in Flow and Boxing on Quest. Use the current renderer eaf4d05 with the arm-clipping fix, the existing numeric recording/store/playback path, ordinary game controls and the normal scene/theme. No new visible UI, developer labels, renderer redesign or scene changes.
+Derrick09:13 approved one song, both modes, existing `eaf4d05` renderer/arm-clipping fix, normal scene/theme and existing numeric store/readers/song-clock playback. No new runtime UI, developer labels, scene changes, auth/tier override, automatic Start or XR/calibration bypass. The ordinary BeatSaver browser import supplies audio; no master audio is hosted.
 
-Start from the technically validated1a04b78f consumer (runtime4abecada, renderer eaf4d05). Prepare a review-only fixture bootstrap using the ordinary library/import and ghost-store APIs, with a genuinely recorded XR capture for each mode. Existing Flow XR capture is available; record Boxing XR if the existing recordings do not match. Do not relabel camera data as XR, invent a score or replace the real ghost data path. Keep normal builds unchanged. The next passing check is a fresh-profile real built game importing the review song and rendering an advancing mode-correct recorded ghost in each mode.
+Derrick10:13 added a clear entry on the EXISTING Ghosts review page, preserving its content. SourceOps6364 published only the frozen `review/ghosts-ingame/` game and one link on `review/ghosts/`. Public game root and other reviews are unchanged. The review-only catalog fills the normal daily/three recommendation slots with the one approved song; no replacement menu was built.
 
-## Work and owners
+## Frozen delivery
 
-1. Lead owns plan/Bead, recorded XR fixtures, actual browser checks and integration. A bounded ordinary worker owns the minimal private-build bootstrap and its focused source check.
-2. Build the real game with relative assets for review/ghosts-ingame/. Preserve normal menu/theme/XR entry and user-gesture audio/XR start. Package only the one-song numeric review assets, never account tokens or private download links.
-3. Run the actual affected build locally, then Spark QA under the assigned window. Do not call IWER a physical Quest check.
-4. SourceOps6364 publishes folder-only review/ghosts-ingame/ after handoff. Verify the actual HTTPS page/assets and real Flow/Boxing behavior; report that URL to Coordinator. Do not promote or touch the public game root or another review folder.
-5. Update the affected review README/instructions and this plan, commit/push intended source and evidence, retain the human visual decision in existing follow-up kx9vq.
+- Product source `a1107ed548e56f6c217166227b1f8845f071f563`, pushed on `ghosts-xke31-ingame-review`.
+- Archive `.tmp/ghosts-ingame-hosted-frozen.tar.gz`, SHA256 `b4be6143f735ff0c20553f7e3fe19fc551dc75cc0bd198452191782cc71f68bb`.
+- Published index SHA256 `36387658f279e38dfac7824cafd2f8db8eca9640f257d692a4dc274f89057f30`.
+- Publisher proof `cd33a7a71fb9024cddbbe0aaf718a7ed57260ac9`, SourceOps Bead33pft closed: actual93files/aliases match archive bytes; correct MIME/no-cache and narrow invalidation completed. Existing landing preserved except one link line. No audio/old0d/root/other-prefix upload.
+- Later commits add QA/docs/evidence only; they do not rebuild those product bytes. Untracked dist/archive are intentionally retained.
 
-## Hardware dependency
+## Actual validation and repaired findings
 
-Center chip/session-0c20067c-e726-47ae-b07c-ffe81bedf425 issued amended GO for spark-c Dec4 10:00–10:30 ET, CPU0–7, up8GiB, gpu=false, one contained SwiftShader/IWER software context at a time. Original unused GPU reservation is canceled. Preceding actual cleanup/release is confirmed. Build and recorded-fixture readiness are confirmed; `[claim-request]` sent to C4. Coordinator owns/assigns the NEW native claim. No remote work before10:00 plus successful live assigned claim and full own cgroup memory/all-thread0–7 proof BEFORE app context. Stop compute by10:25, independently verify exact owned unit/PID/profile/listener absence, then send `[spark-c done]` to Coordinator and Center with margin for owner release by10:30. No training/install/shared changes, retries or extension. A further phase needs a new window/claim.
+Focused source31PASS/0FAIL/1browser-only IndexedDB skip; final build1447modules/PASS, including the actual normal-app/private-catalog import-graph assertion. Existing unrelated `check:imports` failure in previously committed sibling-source QA helper is recorded, not called green or weakened.
 
-## Acceptance
+Corrected normal-host local and private Spark Flow/Boxing each14checks/0errors. Actual installed HTTPS Spark: visible existing-page link ACTUALLY clicked to the review, then Flow/Boxing14checks/0errors. Ordinary native Setup/VR/Continue/menu/mode/Play/T-pose, advancing genuine ghost, full mannequin/tools and stable manual pause. Actual full images inspected. Evidence: `design/ghosts/evidence/ingame-review-hosted-local-r2/`, `ingame-review-hosted-spark/`, `ingame-review-installed/`. Hashes/source checks alone were never installed acceptance.
 
-Use this session's native tracker for this new bounded review scope, with keys ingame-flow, ingame-boxing, review-isolation and published-review. Functional passes require the actual affected real build and screenshots; published-review additionally needs the actual served folder. Original phase's7/7 local-built results remain recorded in the prior runtime plan and its pushed artifacts, not reused as this new review build's pass. Human aesthetics remain for Derrick to judge in-engine; no replacement golden approval is claimed.
+Genuine complete recordings unchanged: Flow99750; Boxing141600/193judgements/2919frames,176seconds. Whole Boxing lifecycle recheck154PASS; original useful recording and earlier later runner-only menu-interception failure retained truthfully.
 
-## UI Fidelity
+Original product0d/archive40ab was NOT published. Its Spark XR12PASS is separate from its normal-host visualFAIL: ready screenshot exposed standalone fps/Test/tuning controls. Corrected entry uses existing `integration.html` / `src/integration/app.js`, normal control retirement, theme and hosted Play; no hiding CSS or replacement menu. The first corrected-host local attempt then found missed private catalog interception and a test assuming Home instead of fresh Setup. Private resolver now runs before Vite resolution and checks its ACTUAL compiled binding. The driver uses native input, never route/input-guard mutation. Original failures remain under `ingame-review-spark/` and `ingame-review-hosted-local/`.
+
+## Hardware closed cleanly
+
+Center reserved NEW spark-c December4 **10:30–11:00 ET**, CPU0–7/up8GiB/**gpu=false**, one contained SwiftShader/IWER context at a time. Corrected readiness and old cleanup/actual release were complete before the new request. C4 owned/assigned claim `5d7ba6a1751542e7b33f019b0aa1ca15`, independently verified live10:31:25. No work before10:30. Full own8GiB/swap0 cgroup and all96 startup-thread masks0–7 proved BEFORE context.
+
+Exact r2 service stopped10:50:42; launcher130 is expected explicit SIGINT stop, not a test failure. Independent cleanup10:51:09 PASS: unit inactive; all10known PIDs/descendants, profiles, private control endpoint,37240/37241 listeners and owned GPU subprocesses absent. Before/after/cleanup copied locally. `[spark-c done]` delivered to C4 and Center; **C4 actually released10:52:57**, before compute10:55/release11:00. No further off-machine work. Own launcher/tunnel/local server stopped; relevant jobs and workers collected. Only own launcher/metadata retained remotely, no running work/profile/listener. Old claim/root were separately cleaned/released and never reused.
+
+## Fidelity and human follow-up
+
+Complete `.ui-fidelity/evidence/ghosts-ingame-a1107ed5/` packet: pinned reference, full actuals, diffs/metrics, side-by-side, native token parity and explicit residuals. Parent inspected full Flow/Boxing, normal ready screens, installed entry/game and comparison packet. **FREEFORM GO WITH FOLLOW-UPS for private review only**: complete body/tools, no arm clipping observed. Thin cyan contrast over bright Aqua and possible foreground-note overlap remain human Quest judgment. Reference SVG rendered on Pico; actual Play on contained Spark, both1440x1200 DPR1. Whole-frame difference is advisory/noncommensurate, not a mannequin similarity or same-host pixel claim.
 
 ui_fidelity:
   design_truth:
@@ -47,15 +57,13 @@ ui_fidelity:
     - state: ghost-playing-flow
       tier: freeform
       mockup: { file: design/ghosts/ghost-board.svg, anchor: '#mannequin' }
-      drive: actual recorded XR ghost in real game Play
+      drive: actual recorded XR ghost in real hosted Play
     - state: ghost-playing-boxing
       tier: freeform
       mockup: { file: design/ghosts/ghost-board.svg, anchor: '#mannequin' }
-      drive: actual recorded XR ghost in real game Play
+      drive: actual recorded XR ghost in real hosted Play
   human_gate: Derrick reviews the private in-engine Quest build before any promotion
 
-This phase reuses the previously measured renderer without visual changes. Preserve the original concept/reference and prior full artifact set. Capture actual review-build Flow/Boxing screenshots and explicit remaining contrast/foreground-overlap residuals; refresh affected artifacts if the actual presentation differs. No pixel threshold replaces the declared freeform tier.
+## Handoff
 
-## Resume point
-
-Plan and new Bead established. Center's reservation is conditional. Next: implement the smallest review-only bootstrap in parallel with recording/packaging matching XR fixtures; exercise the resulting real build before requesting claim GO. Public root unchanged.
+No further engineering is queued. C4/Derrick review the existing-page playable entry on physical Quest and record accept/fix in `aerobeat-web-assembly-kx9vq` before promotion. That existing Bead also preserves the deferred leaderboard-label reference correction. A stale scheduled-wait reminder for rejected0d/10:00 is not a new assignment. No claim, browser/server or worker is needed for the human review.
