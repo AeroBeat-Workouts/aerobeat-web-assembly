@@ -263,7 +263,10 @@ async function startServer() {
   // A remote browser can reach this dedicated local port through a reverse tunnel at
   // localhost:5173, preserving the real API CORS origin while another Lead owns 5173 here.
   const origin = process.env.AEROBEAT_E2E_BROWSER_ORIGIN ?? `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}`;
-  if (pairedBackend) pairedBackend.origin = `http://127.0.0.1:${server.address().port}`;
+  if (pairedBackend) {
+    pairedBackend.origin = `http://127.0.0.1:${server.address().port}`;
+    pairedBackend.browserOrigin = origin; // Connected route.fetch runs on the browser host, not this driver.
+  }
   return { server, url: `${origin}/review/integration/` };
 }
 
@@ -1554,7 +1557,7 @@ async function workoutRecordingFixture(J) {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' } });
     const source = new URL(request.url());
-    const response = await route.fetch({ url: pairedBackend.origin + source.pathname + source.search,
+    const response = await route.fetch({ url: pairedBackend.browserOrigin + source.pathname + source.search,
       headers: { ...await request.allHeaders(), 'x-e2e-participant': J.recordingRole }, maxRedirects: 0 });
     await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });
   };
