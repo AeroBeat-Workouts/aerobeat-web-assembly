@@ -52,6 +52,15 @@ test('existing REC pill shows approved last-minute countdown even paused, withou
   f.targets.values().next().value.onSelect(); assert.equal(f.ended, 1);
 });
 
+test('existing REC pill never claims native pause when this browser keeps recording', (t) => {
+  const f = fixture(t);
+  f.update({ state: 'paused', pauseSupported: false, recordingLimitRemainingMs: 61000 });
+  assert.ok(f.drawn.includes('REC continues 00:40')); assert.ok(f.drawn.includes('Pause unsupported'));
+  assert.equal(f.drawn.some((text) => String(text).includes('REC paused')), false);
+  f.update({ recordingLimitRemainingMs: 30000 });
+  assert.ok(f.drawn.includes('REC · 00:30 left')); assert.ok(f.drawn.includes('Pause unsupported'));
+});
+
 test('capped saving and saved notice say workout continues, cannot end again, and dispose removes updates', (t) => {
   const f = fixture(t);
   f.update({ state: 'saving', recordingLimitReached: true, recordingLimitRemainingMs: null });

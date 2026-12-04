@@ -22,6 +22,14 @@ class Recorder extends EventTarget {
   start(timeslice) { this.starts++; this.timeslice = timeslice; this.state = "recording"; }
   pause() { this.state = "paused"; }
   resume() { this.state = "recording"; }
+  // Native notification is independent of the synchronous request/state change.
+  // Default NaN deliberately falls back to the fixture's injected clock rather
+  // than accidentally mixing Node's performance clock with that synthetic clock.
+  event(type, timeStamp = NaN) {
+    const event = new Event(type);
+    Object.defineProperty(event, "timeStamp", { value: timeStamp });
+    this.dispatchEvent(event);
+  }
   chunk(text) {
     const event = new Event("dataavailable");
     Object.defineProperty(event, "data", { value: new Blob([text]) });
@@ -33,7 +41,7 @@ class Recorder extends EventTarget {
     this.state = "inactive";
     if (this.silentStop) return;
     this.chunk("tail");
-    this.dispatchEvent(new Event("stop"));
+    this.event("stop");
   }
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -131,6 +139,128 @@ test("pause/resume follow playlist; chunk timestamps never move backward", async
   unsupported.controller.start();
   assert.equal(unsupported.controller.pause(), false);
   await unsupported.controller.dispose();
+});
+
+const finalized = (f) => f.calls.find((call) => call[0] === "finalize")[1];
+
+test("only native transitions define pauses, relative to the unchanged start request", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true });
+  f.controller.start(); // origin 100
+  f.setClock(150); f.controller.pause();
+  f.setClock(220); f.recorder.event("pause");
+  f.setClock(250); f.recorder.event("start"); // late notification must not shift origin
+  f.setClock(300); f.controller.resume();
+  f.setClock(400); f.recorder.event("resume");
+  f.setClock(500); await f.controller.stop();
+  assert.deepEqual(finalized(f).pauses, [{ startMs: 120, endMs: 300 }]);
+  assert.equal(finalized(f).startedAtMs, 100, "internal monotonic start request, not native start or server epoch");
+  assert.equal(finalized(f).elapsedMs, 400);
+});
+
+for (const mode of ["continuous", "unsupported", "requested-only"]) {
+  test(`${mode} recording finalizes with known empty native pause list`, async () => {
+    const f = fixture();
+    await f.controller.arm({ userGesture: true }); f.controller.start();
+    if (mode === "unsupported") f.recorder.pause = undefined;
+    if (mode !== "continuous") {
+      assert.equal(f.controller.pause(), mode !== "unsupported");
+      if (mode === "requested-only") f.controller.resume();
+    }
+    f.setClock(500); await f.controller.stop();
+    assert.deepEqual(finalized(f).pauses, []);
+  });
+}
+
+test("compatible native timestamps exclude dispatch and final upload delay", async () => {
+  const gate = deferred(); let result;
+  const f = fixture({ upload: async () => gate.promise, finalize: async (value) => { result = value; } });
+  await f.controller.arm({ userGesture: true }); f.controller.start();
+  f.recorder.chunk("held"); await tick();
+  f.setClock(200); f.controller.pause();
+  f.setClock(500); f.recorder.event("pause", 250);
+  f.setClock(600); f.controller.resume();
+  f.setClock(900); f.recorder.event("resume", 650);
+  f.setClock(1000); f.controller.pause();
+  f.setClock(1400); f.recorder.event("pause", 1050);
+  f.recorder.silentStop = true;
+  const done = f.controller.stop(); // request at 1400, not native end
+  f.setClock(1800); f.recorder.chunk("tail"); f.recorder.event("stop", 1500);
+  // Later events while waiting on uploads cannot reopen or extend the snapshot.
+  f.setClock(9000); f.recorder.event("resume"); f.recorder.event("pause"); f.recorder.event("stop");
+  assert.equal(result, undefined);
+  gate.resolve(); await done;
+  assert.deepEqual(result.pauses, [{ startMs: 150, endMs: 550 }, { startMs: 950, endMs: 1400 }]);
+  assert.equal(result.elapsedMs, 1400);
+  assert.equal(result.startedAtMs, 100, "upload drain cannot move the shared origin");
+});
+
+test("native stop closes a pause even when requested state has already resumed", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true }); f.controller.start();
+  f.setClock(200); f.controller.pause(); f.recorder.event("pause");
+  f.setClock(300); f.controller.resume(); // no native resume acknowledgement
+  f.setClock(450); await f.controller.stop();
+  assert.deepEqual(finalized(f).pauses, [{ startMs: 100, endMs: 350 }]);
+});
+
+test("queued native pause after stop request is retained until native stop", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true }); f.controller.start();
+  f.setClock(200); f.controller.pause();
+  f.recorder.silentStop = true;
+  f.setClock(300); const done = f.controller.stop();
+  f.setClock(500); f.recorder.event("pause", 250);
+  f.recorder.chunk("tail"); f.recorder.event("stop", 350);
+  await done;
+  assert.deepEqual(finalized(f).pauses, [{ startMs: 150, endMs: 250 }]);
+  assert.equal(finalized(f).elapsedMs, 250);
+});
+
+test("fallback clocks, repeated events and backward timestamps keep positive ordered intervals", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true });
+  f.recorder.event("pause", 100); // armed is not capturing
+  f.controller.start();
+  f.setClock(200); f.recorder.event("resume"); // unmatched
+  f.recorder.event("pause", 1_700_000_000_000); // incompatible epoch: use now
+  f.setClock(250); f.recorder.event("pause"); // duplicate cannot shift start
+  f.setClock(300); f.recorder.event("resume", 180); // backward -> zero length, omit
+  f.setClock(400); f.recorder.event("pause", Infinity); // fallback now
+  f.setClock(450); f.recorder.event("resume", 500); // future -> fallback now
+  f.setClock(500); f.recorder.event("resume"); // duplicate
+  f.recorder.event("pause", 50); // predates capture: fallback now
+  f.setClock(600); f.recorder.event("resume", NaN);
+  f.setClock(650); f.recorder.event("pause", 620);
+  f.setClock(700); f.recorder.event("resume", 620); // zero, omit
+  f.setClock(800); await f.controller.stop();
+  assert.deepEqual(finalized(f).pauses, [{ startMs: 300, endMs: 350 }, { startMs: 400, endMs: 500 }]);
+});
+
+test("repeated native pause cycles remain sorted and nonoverlapping", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true }); f.controller.start();
+  for (const [start, end] of [[200, 300], [400, 550], [600, 700]]) {
+    f.setClock(start); f.controller.pause(); f.recorder.event("pause");
+    f.recorder.event("pause");
+    f.setClock(end); f.controller.resume(); f.recorder.event("resume");
+    f.recorder.event("resume");
+  }
+  f.setClock(800); await f.controller.stop();
+  assert.deepEqual(finalized(f).pauses, [
+    { startMs: 100, endMs: 200 }, { startMs: 300, endMs: 450 }, { startMs: 500, endMs: 600 }
+  ]);
+});
+
+test("disposed capture ignores queued native transitions and never finalizes", async () => {
+  const f = fixture();
+  await f.controller.arm({ userGesture: true }); f.controller.start();
+  const recorder = f.recorder;
+  f.setClock(200); recorder.event("pause");
+  await f.controller.dispose();
+  f.setClock(500); recorder.event("resume"); recorder.event("pause"); recorder.event("stop");
+  await tick();
+  assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
 });
 
 for (const bounds of [{ maxPendingBytes: 3 }, { maxPendingChunks: 1 }]) {

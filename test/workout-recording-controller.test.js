@@ -19,11 +19,12 @@ class Stream {
 class Media extends EventTarget {
   static isTypeSupported(type) { return type === "video/webm"; }
   constructor(stream, { mimeType }) { super(); this.stream = stream; this.mimeType = mimeType; this.state = "inactive"; this.starts = 0; this.stops = 0; }
-  start() { this.starts++; this.state = "recording"; }
-  pause() { this.state = "paused"; }
-  resume() { this.state = "recording"; }
+  native(type, time = this.now()) { const event = new Event(type); Object.defineProperty(event, 'timeStamp', { value: time }); this.dispatchEvent(event); }
+  start() { this.starts++; this.state = "recording"; this.native('start'); }
+  pause() { this.state = "paused"; if (!this.deferTransitions) this.native('pause'); }
+  resume() { this.state = "recording"; if (!this.deferTransitions) this.native('resume'); }
   chunk(text) { const e = new Event("dataavailable"); Object.defineProperty(e, "data", { value: new Blob([text]) }); this.dispatchEvent(e); }
-  stop() { this.stops++; this.state = "inactive"; this.chunk("tail"); this.dispatchEvent(new Event("stop")); }
+  stop() { this.stops++; this.state = "inactive"; this.chunk("tail"); if (!this.deferStop) this.native('stop'); }
 }
 function fixture(config = {}) {
   let clock = 1000, account = { id: "athlete", signedIn: true, pro: true };
@@ -54,8 +55,9 @@ function fixture(config = {}) {
     setTimer: (callback, delay) => { const id = ++timerId; timers.set(id, { callback, due: clock + delay }); return id; },
     clearTimer: (id) => timers.delete(id),
     createRecorder: (options) => {
-      class InjectedMedia extends Media { constructor(...args) { super(...args); media = this; } }
+      class InjectedMedia extends Media { constructor(...args) { super(...args); this.now = () => clock; media = this; } }
       recorder = createWorkoutVideoRecorder({ ...options, now: () => clock, MediaRecorderClass: InjectedMedia,
+        finalize: (metadata) => options.finalize(config.finalizeMetadata ? config.finalizeMetadata(metadata) : metadata),
         getUserMedia: async () => { permissions++; return stream; }, createVideoStream: (tracks) => new Stream(tracks) });
       return recorder;
     },
@@ -149,6 +151,88 @@ test('pause duration remains in session wall time; later better RTT cannot move 
   assert.equal(body.elapsedMs, elapsed);
   assert.equal(body.scoredHitTimesMs[1] - body.scoredHitTimesMs[0], 2000);
   f.controller.dispose();
+});
+
+test('accepted shared clock also keeps camera start and lateness guard stable before native start', async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true }); await f.controller.startPlaylist(playlist);
+  const accepted = f.controller.snapshot, untilStart = accepted.scheduledStartMs - accepted.offsetMs - f.clock;
+  f.api.heartbeat = async () => f.response({ state: 'scheduled', version: 3,
+    startAtMs: accepted.scheduledStartMs, serverTimeMs: f.clock + 20000 });
+  await f.controller.poll(); assert.equal(f.controller.snapshot.offsetMs, 20000);
+  f.advance(untilStart - 1); assert.equal(f.media.starts, 0);
+  f.advance(1); assert.equal(f.media.starts, 1); assert.equal(f.controller.snapshot.actualStartMs, accepted.scheduledStartMs);
+  f.advance(100); assert.equal(await f.controller.endPlaylist(), true);
+  const final = f.calls.find((call) => call[0] === 'finalize')[3];
+  assert.equal(final.clockOffsetMs, accepted.offsetMs); assert.equal(final.actualEndMs - final.actualStartMs, 100);
+  f.controller.dispose();
+});
+
+test('finalize maps actual native events into one frozen server epoch, not player markers or upload time', async () => {
+  const f = fixture(); await recording(f);
+  const localStart = f.clock, actualStart = f.controller.snapshot.actualStartMs;
+  const scheduledLocal = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const initialUncertainty = f.controller.snapshot.uncertaintyMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock));
+  f.media.deferTransitions = true;
+  const heartbeat = (state, version) => {
+    f.api.heartbeat = async (...args) => { f.calls.push(['heartbeat', ...args]);
+      return f.response({ state, version, serverTimeMs: f.clock + 20000 }); };
+  };
+  const pauseRequested = f.clock;
+  heartbeat('paused', 3); await f.controller.poll();
+  assert.equal(f.controller.snapshot.offsetMs, 20000, 'later lower RTT estimate really changed');
+  f.advance(100); const nativePause = pauseRequested + 40; f.media.native('pause', nativePause);
+  const hitFrame = nativePause + 10;
+  f.controller.observeGameplay(gameplayPublication(hitFrame, [scoredJudgement(null, { result: 'miss', tier: 'almost' })]));
+  f.advance(100); const resumeRequested = f.clock;
+  heartbeat('recording', 4); await f.controller.poll();
+  f.advance(100); const nativeResume = resumeRequested + 70; f.media.native('resume', nativeResume);
+  f.advance(50); const secondRequest = f.clock;
+  heartbeat('paused', 5); await f.controller.poll();
+  f.advance(20); const secondNativePause = secondRequest + 10; f.media.native('pause', secondNativePause);
+  let releaseUpload;
+  f.api.uploadChunk = async (...args) => { f.calls.push(['uploadChunk', ...args]); await new Promise((resolve) => { releaseUpload = resolve; }); };
+  f.media.deferStop = true;
+  const stopRequested = f.clock, ending = f.controller.endPlaylist();
+  assert.equal(f.media.stops, 1);
+  f.advance(100); const nativeStop = stopRequested + 25; f.media.native('stop', nativeStop); await tick();
+  assert.equal(f.calls.some((call) => call[0] === 'finalize'), false);
+  f.advance(5000); releaseUpload(); assert.equal(await ending, true);
+  const final = f.calls.find((call) => call[0] === 'finalize')[3];
+  assert.equal(final.actualStartMs, actualStart);
+  assert.equal(final.clockOffsetMs, 10000); assert.equal(final.clockUncertaintyMs, initialUncertainty);
+  assert.equal(final.actualEndMs, nativeStop + 10000); assert.equal(final.elapsedMs, nativeStop - localStart);
+  assert.deepEqual(final.pauses, [
+    { startMs: nativePause + 10000, endMs: nativeResume + 10000 },
+    { startMs: secondNativePause + 10000, endMs: final.actualEndMs }
+  ]);
+  assert.equal(Object.hasOwn(final, 'startedAtMs'), false, 'internal monotonic origin is NOT a new HTTP field');
+  const end = f.calls.find((call) => call[0] === 'end')[2];
+  assert.equal(end.elapsedMs, stopRequested - scheduledLocal);
+  assert.deepEqual(end.scoredHitTimesMs, [hitFrame - scheduledLocal], 'score commits remain wall time even inside actual encoder pause');
+  f.controller.dispose();
+});
+
+test('finalize distinguishes continuous and unsupported native pause [] from legacy unknown absence', async () => {
+  for (const mode of ['continuous', 'unsupported', 'request-only', 'legacy']) {
+    const f = fixture(mode === 'legacy' ? { finalizeMetadata: ({ pauses, ...metadata }) => metadata } : {});
+    await recording(f);
+    if (mode === 'unsupported') { f.media.pause = undefined; f.media.resume = undefined; }
+    if (mode === 'request-only') f.media.deferTransitions = true;
+    if (mode !== 'continuous') {
+      f.advance(100); f.api.heartbeat = async () => f.response({ state: 'paused', version: 3 });
+      await f.controller.poll();
+      assert.equal(f.controller.snapshot.pauseSupported, mode !== 'unsupported');
+      if (mode === 'unsupported') assert.equal(f.controller.snapshot.recordingState, 'recording');
+      f.advance(100); f.api.heartbeat = async () => f.response({ state: 'recording', version: 4 });
+      await f.controller.poll(); assert.equal(f.controller.snapshot.state, 'recording');
+    }
+    f.advance(100); assert.equal(await f.controller.endPlaylist(), true);
+    const final = f.calls.find((call) => call[0] === 'finalize')[3];
+    if (mode === 'legacy') assert.equal(Object.hasOwn(final, 'pauses'), false);
+    else assert.deepEqual(final.pauses, [], mode);
+    assert.equal(f.controller.snapshot.state, 'saved'); f.controller.dispose();
+  }
 });
 
 test('retained judgement identities survive chart generation changes, new run with reused event ID is a new score', async () => {

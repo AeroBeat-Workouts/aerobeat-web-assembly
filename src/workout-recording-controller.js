@@ -77,8 +77,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let scheduledStartMs = null, actualStartMs = null, actualEndMs = null;
   let partial = false, stopReason = "complete", pauseSupported = true;
   let startTimer, durationTimer, pollPromise, enablePromise, startPromise, endPromise, stopPromise;
-  const manifest = [], pauses = [];
-  let pauseStartMs = null;
+  const manifest = [];
+  let captureOffsetMs = null, captureUncertaintyMs = null;
   let localInitiator = false, desiredPaused = false, limitStartLocalMs = null, limitDeadlineLocalMs = null;
   let acknowledgeSessionEnd;
   const sessionEnded = new Promise((resolve) => { acknowledgeSessionEnd = resolve; });
@@ -111,10 +111,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     return account.id === accountId;
   };
   const allowed = () => alive && accountMatches();
-  const serverNow = () => now() + (offsetMs ?? 0);
   const stopCapture = () => {
     if (!stopPromise) {
-      actualEndMs = actualStartMs === null ? null : serverNow();
+      actualEndMs = actualStartMs === null ? null : now() + captureOffsetMs;
       stopPromise = recorder ? recorder.stop(stopReason) : Promise.resolve(null);
     }
     return stopPromise;
@@ -137,7 +136,10 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const options = () => ({ signal: abort.signal });
   const armLimit = () => {
     if (terminal || !Number.isFinite(scheduledStartMs) || !Number.isFinite(offsetMs)) return;
-    if (limitStartLocalMs === null) limitStartLocalMs = scheduledStartMs - offsetMs;
+    if (limitStartLocalMs === null) {
+      limitStartLocalMs = scheduledStartMs - offsetMs;
+      captureOffsetMs = offsetMs; captureUncertaintyMs = uncertaintyMs;
+    }
     // Approved policy: stop recording at 59:30 wall elapsed; a smaller actual API limit wins.
     const deadline = limitStartLocalMs + Math.min(effectiveDurationMs, 59.5 * 60 * 1000);
     if (limitDeadlineLocalMs !== null && deadline >= limitDeadlineLocalMs) return;
@@ -177,8 +179,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   };
   const startCapture = () => {
     if (!alive || terminal || !recorder || actualStartMs !== null || !requireAccount()) return;
-    if (serverNow() - scheduledStartMs > maxStartLatenessMs) { fail("start_too_late"); return; }
-    actualStartMs = serverNow();
+    if (now() - limitStartLocalMs > maxStartLatenessMs) { fail("start_too_late"); return; }
+    actualStartMs = now() + captureOffsetMs;
     if (!recorder.start()) { fail("camera_start_failed"); return; }
     state = "recording";
     emit();
@@ -199,7 +201,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     }
     if (command.state === "ready" && actualStartMs === null) {
       state = "ready"; scheduledStartMs = null; clearTimer(durationTimer);
-      limitStartLocalMs = null; limitDeadlineLocalMs = null;
+      limitStartLocalMs = null; limitDeadlineLocalMs = null; captureOffsetMs = null; captureUncertaintyMs = null;
     }
     if (!recorder) { state = command.state; emit(); return; }
     if (["scheduled", "recording", "paused"].includes(command.state) && actualStartMs === null) {
@@ -212,20 +214,19 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
         startCapture();
         if (!terminal && command.state === "paused") pauseCapture();
       };
-      startTimer = setTimer(begin, Math.max(0, command.startAtMs - serverNow()));
+      startTimer = setTimer(begin, Math.max(0, limitStartLocalMs - now()));
     } else if (actualStartMs !== null && command.state === "paused") pauseCapture();
     else if (actualStartMs !== null && command.state === "recording" && state === "paused") {
       if (!recorder.resume()) { fail("camera_resume_failed"); return; }
-      if (pauseStartMs !== null) pauses.push({ startMs: pauseStartMs, endMs: serverNow() });
-      pauseStartMs = null; state = "recording";
+      state = "recording";
     }
     emit();
   };
   const pauseCapture = () => {
     if (state === "paused") return;
-    if (pauses.length >= maxChunks) { fail("timeline_limit"); return; }
     pauseSupported = recorder.pause();
-    pauseStartMs = serverNow(); state = "paused";
+    // Requested player pause is not evidence that this view's encoder paused.
+    state = "paused";
     emit();
   };
   const watchRecorder = (local) => {
@@ -247,8 +248,12 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!allowed() || signal.aborted) throw new Error("stale_upload");
     manifest.push({ index, objectRef: declared.objectRef, byteSize: blob.size, elapsedMs });
   };
-  const finalize = async ({ elapsedMs, mimeType, signal }) => {
+  const finalize = async ({ elapsedMs, mimeType, signal, startedAtMs, pauses: nativePauses }) => {
     if (!allowed() || signal.aborted) throw new Error("stale_finalize");
+    // Recorder metadata is elapsed monotonic wall time, frozen at native stop, not upload completion.
+    // Keep view start/end/encoder pauses in ONE fixed server clock, shared with the accepted start.
+    if (Number.isFinite(startedAtMs)) actualStartMs = startedAtMs + captureOffsetMs;
+    actualEndMs = actualStartMs + elapsedMs;
     // Stop/tail upload do not wait for end RTT, but the API only finalizes ended sessions.
     await new Promise((resolve, reject) => {
       const cleanup = () => { clearTimer(endTimer); signal.removeEventListener("abort", cancelled); };
@@ -261,17 +266,18 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     });
     if (!allowed() || signal.aborted) throw new Error("stale_finalize");
     // Transport owns this small immutable-in-practice manifest snapshot after send.
-    const finalPauses = pauseStartMs === null ? [...pauses] : [...pauses, { startMs: pauseStartMs, endMs: actualEndMs }];
+    const pauseClock = Array.isArray(nativePauses) ? { pauses: nativePauses.map(({ startMs, endMs }) => ({
+      startMs: actualStartMs + startMs, endMs: actualStartMs + endMs })) } : {};
     await api.finalize(sessionId, deviceId, { chunks: [...manifest], partial, reason: stopReason,
       mimeType, elapsedMs, scheduledStartMs, actualStartMs, actualEndMs,
-      clockOffsetMs: offsetMs, clockUncertaintyMs: uncertaintyMs, pauses: finalPauses }, { signal });
+      clockOffsetMs: captureOffsetMs, clockUncertaintyMs: captureUncertaintyMs, ...pauseClock }, { signal });
     if (!allowed() || signal.aborted) throw new Error("stale_finalize");
-    manifest.length = 0; pauses.length = 0;
+    manifest.length = 0;
   };
   const dispose = () => {
     if (!alive) return;
     alive = false; terminal = true; cancelTimers(); abort.abort();
-    recorder?.dispose(); manifest.length = 0; pauses.length = 0;
+    recorder?.dispose(); manifest.length = 0;
     scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; hitStartLocalMs = null; gameplaySourceId = null;
     state = "disposed"; emit();
   };

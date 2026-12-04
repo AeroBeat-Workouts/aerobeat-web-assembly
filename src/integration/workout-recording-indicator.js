@@ -12,6 +12,7 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
     if (disposed) return;
     const snapshot = getSnapshot();
     const limited = snapshot?.recordingLimitReached === true;
+    const pauseUnsupported = snapshot?.state === 'paused' && snapshot?.pauseSupported === false;
     const active = Boolean(snapshot?.sessionId && (['scheduled','recording','paused','saving'].includes(snapshot.state)
       || (limited && ['saved','ended'].includes(snapshot.state))));
     const start = snapshot?.scheduledStartMs ?? snapshot?.actualStartMs;
@@ -22,9 +23,9 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
     const left = Math.ceil(remaining / 1000);
     const countdownText = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
     const label = snapshot?.state === 'saving' ? 'Saving video…' : limited ? 'Recording stopped'
-      : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
+      : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${pauseUnsupported ? 'REC continues' : snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
     const sub = limited ? 'Workout continues' : snapshot?.state === 'saving' ? 'Feedback is loading'
-      : countdown && snapshot?.state === 'paused' ? 'Paused · End workout' : 'End workout';
+      : pauseUnsupported ? 'Pause unsupported' : countdown && snapshot?.state === 'paused' ? 'Paused · End workout' : 'End workout';
     const signature = `${active}/${snapshot?.state}/${label}/${sub}`;
     if (signature !== last) {
       last = signature;

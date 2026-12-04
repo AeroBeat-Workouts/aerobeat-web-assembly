@@ -28,6 +28,9 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     static isTypeSupported(type) { return type === 'video/webm'; }
     constructor() { super(); this.state = 'inactive'; media = this; }
     start() { this.state = 'recording'; starts++; }
+    native(type) { const event = new Event(type); Object.defineProperty(event, 'timeStamp', { value: clock }); this.dispatchEvent(event); }
+    pause() { this.state = 'paused'; this.native('pause'); }
+    resume() { this.state = 'recording'; this.native('resume'); }
     stop() {
       this.state = 'inactive';
       if (holdTail) { const event = new Event('dataavailable'); Object.defineProperty(event, 'data', { value: new Blob(['silent-tail']) }); this.dispatchEvent(event); }
@@ -78,6 +81,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
   return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; }, get mediaState() { return media?.state; },
     retained(value) { retained = value; }, tier(value) { tier = value; },
     menuMode(active) { nextMenu = { xr: { active } }; },
+    nativePause() { media.pause(); }, nativeResume() { media.resume(); },
     failEncoder() { media.dispatchEvent(new Event('error')); },
     failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
@@ -125,6 +129,30 @@ for (const ending of ['complete', 'early_end', 'camera_failure']) {
     if (ending === 'camera_failure') assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
   });
 }
+
+test('actual feature serializes native per-view pause epochs and wall scored commits without upload-drain inflation', async (t) => {
+  const f = scheduledFixture(t, { holdTail: true }); await f.feature.action('enable-camera'); await startFeature(f);
+  const publish = (timestampMs, judgements) => f.feature.observeGameplay({
+    schema: 'aerobeat/gameplay_coordinator_snapshot', version: 2, generation: 1,
+    session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'actual-gameplay',
+      state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 90000 }, judgements });
+  publish(4000, []);
+  f.advance(500); f.nativePause();
+  f.advance(250); publish(4750, [Object.freeze({ schema: 'aerobeat/gameplay_judgement', version: 2,
+    sessionPurpose: 'play', result: 'miss', shadow: false, tier: 'almost', evidenceTimestampMs: null })]);
+  f.advance(250); f.nativeResume();
+  f.advance(500); const ending = f.feature.endPlaylist({ partial: false, reason: 'complete' }); await flush();
+  assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+  f.advance(5000); await flush(); f.releaseTail(); assert.equal(await ending, true); await flush();
+  const epoch = 1796324400000;
+  const final = f.calls.find((call) => call.url.endsWith('/finalize')).body;
+  assert.deepEqual(final.pauses, [{ startMs: epoch + 4500, endMs: epoch + 5000 }]);
+  assert.equal(final.actualStartMs, epoch + 4000); assert.equal(final.actualEndMs, epoch + 5500);
+  assert.equal(final.elapsedMs, 1500); assert.equal(Object.hasOwn(final, 'startedAtMs'), false);
+  const ends = f.calls.filter((call) => call.url.endsWith('/end')); assert.equal(ends.length, 1);
+  assert.equal(ends[0].body.elapsedMs, 1500); assert.deepEqual(ends[0].body.scoredHitTimesMs, [750]);
+  assert.equal(Object.hasOwn(f.feature.view(), 'scoredHitTimesMs'), false);
+});
 
 for (const localCamera of [false, true]) {
   test(`59:30 recording cap leaves gameplay running and feedback waits for actual game end (camera=${localCamera})`, async (t) => {

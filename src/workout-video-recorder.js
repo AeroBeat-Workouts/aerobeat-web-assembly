@@ -20,12 +20,22 @@ const MIME_TYPES = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/web
  * upload. No complete-video Blob is constructed. Bounds include the in-flight
  * upload. Failure resolves done with status 'failed', never rejects into gameplay.
  * Timestamp fields are monotonic elapsed wall time (including pauses), not exact
- * media timestamps. pause/resume return false when unavailable; host must disclose
- * that limitation. No automatic retries, rearming, logging or camera activation.
+ * media timestamps. Internal finalize.pauses uses elapsed milliseconds from the
+ * existing start() request origin. Internal finalize.startedAtMs is that same
+ * monotonic origin, NOT an HTTP schema field or an exact media frame-zero time.
+ * The controller maps it through the server offset frozen with the accepted shared start, then maps
+ * elapsedMs and pauses to the existing API's absolute server epoch fields.
+ * Only native pause/resume/stop events define these intervals. [] means observed
+ * continuous recording (also when native pause is unsupported); legacy absence
+ * means unknown. Event creation timestamps are preferred when compatible with
+ * now(); fallback is handler dispatch time. Neither is an exact frame/mux boundary.
+ * A delayed native start notification never moves the origin. Injected clocks and
+ * events must share a monotonic domain. pause/resume return false when unavailable;
+ * host must disclose that limitation. No retries or automatic camera activation.
  *
  * @param {object} options Injected private upload transport and browser dependencies.
  * @param {(chunk: {blob: Blob, index: number, elapsedMs: number, mimeType: string, signal: AbortSignal}) => Promise<void>} options.upload
- * @param {(result: {reason: string, chunks: number, elapsedMs: number, mimeType: string, signal: AbortSignal}) => Promise<void>} options.finalize
+ * @param {(result: {reason: string, chunks: number, startedAtMs: number, elapsedMs: number, pauses: Array<{startMs: number, endMs: number}>, mimeType: string, signal: AbortSignal}) => Promise<void>} options.finalize
  * @param {typeof MediaRecorder} [options.MediaRecorderClass]
  * @param {(constraints: MediaStreamConstraints) => Promise<MediaStream>} [options.getUserMedia]
  * @param {(tracks: MediaStreamTrack[]) => MediaStream} [options.createVideoStream]
@@ -64,6 +74,37 @@ export function createWorkoutVideoRecorder({
   let clockRunning = false;
   let stopHandled = false;
   let elapsedMs = 0;
+  /** @type {Array<{startMs: number, endMs: number}>} */
+  const pauses = [];
+  /** @type {number | null} */
+  let pauseStartMs = null;
+  let transitionMs = 0;
+  // Separate from chunk delivery time: a queued event may precede its handler.
+  /** @param {Event} event */
+  const transitionTime = (event) => {
+    const observed = now();
+    const sample = Number.isFinite(event.timeStamp) && event.timeStamp >= startedAt
+      && event.timeStamp <= observed ? event.timeStamp : observed;
+    transitionMs = Math.max(transitionMs, Number.isFinite(sample) ? sample - startedAt : 0, 0);
+    return transitionMs;
+  };
+  /** @param {number} endMs */
+  const closePause = (endMs) => {
+    if (pauseStartMs !== null && endMs > pauseStartMs) {
+      pauses.push({ startMs: pauseStartMs, endMs });
+    }
+    pauseStartMs = null;
+  };
+  /** @param {Event} event */
+  const handlePause = (event) => {
+    if (!active || !clockRunning || stopHandled || pauseStartMs !== null) return;
+    pauseStartMs = transitionTime(event);
+  };
+  /** @param {Event} event */
+  const handleResume = (event) => {
+    if (!active || !clockRunning || stopHandled || pauseStartMs === null) return;
+    closePause(transitionTime(event));
+  };
   let index = 0;
   let pendingBytes = 0;
   let pendingChunks = 0;
@@ -138,10 +179,12 @@ export function createWorkoutVideoRecorder({
     });
   };
 
-  const handleStopped = async () => {
+  /** @param {Event} event */
+  const handleStopped = async (event) => {
     if (!active || stopHandled) return;
     stopHandled = true;
-    timestamp();
+    elapsedMs = transitionTime(event);
+    closePause(elapsedMs);
     clockRunning = false;
     if (state !== "stopping") {
       finish("failed", "encoder_stopped");
@@ -152,7 +195,8 @@ export function createWorkoutVideoRecorder({
     await uploads;
     if (!active) return;
     try {
-      await finalize({ reason, chunks: index, elapsedMs: timestamp(), mimeType, signal: abort.signal });
+      await finalize({ reason, chunks: index, startedAtMs: startedAt, elapsedMs: timestamp(),
+        pauses: pauses.map((interval) => ({ ...interval })), mimeType, signal: abort.signal });
       if (active) finish("complete", reason);
     } catch {
       finish("failed", "finalize_failed");
@@ -187,7 +231,9 @@ export function createWorkoutVideoRecorder({
         recorder = new MediaRecorderClass(createVideoStream(tracks), { mimeType });
         mimeType = recorder.mimeType || mimeType;
         listen(recorder, "dataavailable", /** @type {EventListener} */ (acceptChunk));
-        listen(recorder, "stop", () => { void handleStopped(); });
+        listen(recorder, "pause", handlePause);
+        listen(recorder, "resume", handleResume);
+        listen(recorder, "stop", (event) => { void handleStopped(event); });
         listen(recorder, "error", () => finish("failed", "encoder_error"));
         for (const track of tracks) listen(track, "ended", () => finish("failed", "device_lost"));
         state = "armed";
