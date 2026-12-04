@@ -13,8 +13,10 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
     const snapshot = getSnapshot();
     const limited = snapshot?.recordingLimitReached === true;
     const pauseUnsupported = snapshot?.state === 'paused' && snapshot?.pauseSupported === false;
+    const budgetMessage = snapshot?.analysis?.status === 'unavailable' && snapshot.analysis.reason === 'monthly_compute_budget'
+      ? snapshot.analysis.message : '';
     const active = Boolean(snapshot?.sessionId && (['scheduled','recording','paused','saving'].includes(snapshot.state)
-      || (limited && ['saved','ended'].includes(snapshot.state))));
+      || (budgetMessage && snapshot.state === 'ready') || (limited && ['saved','ended'].includes(snapshot.state))));
     const start = snapshot?.scheduledStartMs ?? snapshot?.actualStartMs;
     const seconds = Number.isFinite(start) && Number.isFinite(snapshot?.offsetMs) ? Math.max(0, Math.floor((now() + snapshot.offsetMs - start) / 1000)) : 0;
     const elapsed = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -23,14 +25,22 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
     const left = Math.ceil(remaining / 1000);
     const countdownText = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
     const label = snapshot?.state === 'saving' ? 'Saving video…' : limited ? 'Recording stopped'
-      : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${pauseUnsupported ? 'REC continues' : snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
+      : snapshot?.state === 'ready' ? 'Camera ready' : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${pauseUnsupported ? 'REC continues' : snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
+    const endLabel = snapshot?.cameraOnly ? 'End camera' : 'End workout';
     const sub = limited ? 'Workout continues' : snapshot?.state === 'saving' ? 'Feedback is loading'
-      : pauseUnsupported ? 'Pause unsupported' : countdown && snapshot?.state === 'paused' ? 'Paused · End workout' : 'End workout';
-    const signature = `${active}/${snapshot?.state}/${label}/${sub}`;
+      : pauseUnsupported && !snapshot?.cameraOnly ? 'Pause unsupported' : countdown && snapshot?.state === 'paused' ? `Paused · ${endLabel}` : endLabel;
+    const signature = `${active}/${snapshot?.state}/${label}/${sub}/${budgetMessage}`;
     if (signature !== last) {
       last = signature;
-      part.set({ hidden: !active, disabled: !['recording','paused'].includes(snapshot?.state), label,
-        sub });
+      part.set({ hidden: !active, disabled: !['recording','paused'].includes(snapshot?.state), label, sub,
+        // Same native status pill/geometry/target in Home, quiet-camera and gameplay/XR.
+        // Keep the local/global End caption AND the exact upfront warning visible together.
+        draw: budgetMessage ? (g, width) => {
+          const { T } = kit.draw;
+          T(g, label, width / 2, 30, { size: 21, align: 'center', max: width - 24 });
+          T(g, sub, width / 2, 54, { size: 16, weight: 400, align: 'center', max: width - 24 });
+          T(g, budgetMessage, width / 2, 84, { size: 13, weight: 400, align: 'center', max: width - 24 });
+        } : undefined });
     }
   }
   menu.app.on('update', update);

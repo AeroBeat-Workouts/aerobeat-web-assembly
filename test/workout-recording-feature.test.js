@@ -1,6 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { createWorkoutRecordingFeature, projectWorkoutRecordingFeedback, projectWorkoutRecordingSlots } from '../src/integration/workout-recording.js';
 import { createWorkoutRecordingPanel } from '../src/menu/workout-recording-panel.js';
 
@@ -8,12 +9,13 @@ const playlist = { purpose: 'play', fullPlaylist: true, playlistId: 'workout', q
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // Real feature/controller/recorder with browser primitives replaced only at globals.
-function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
+function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnalysis, startAnalysis } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  let clock = 1000, cameraTrack, media, starts = 0, quits = 0, ended = false, releaseTail;
+  let clock = 1000, cameraTrack, media, starts = 0, plays = 0, quits = 0, ended = false, releaseTail;
+  const previews = { create: createAnalysis, start: startAnalysis };
   const tail = new Promise((resolve) => { releaseTail = resolve; });
   const epoch = 1796324400000, calls = [], routes = [];
-  let retained = [], tier = 'paid', nextMenu = null;
+  let retained = [], tier = 'paid', nextMenu = null, mountedMenu = null;
   class Track extends EventTarget {
     constructor() { super(); this.readyState = 'live'; }
     clone() { cameraTrack = new Track(); return cameraTrack; }
@@ -53,12 +55,13 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ url, method: init.method, body, headers: init.headers });
     let value;
-    if (url.endsWith('/sessions')) value = command();
+    if (url.endsWith('/sessions')) value = command({ analysis: previews.create });
     else if (url.endsWith('/devices')) value = command({ deviceId: 'camera-a', version: 2 });
+    else if (url.endsWith('/devices/camera-a') && init.method === 'DELETE') value = {};
     else if (url.endsWith('/start')) {
       ended = false;
       if (rejectStart) return new Response(JSON.stringify({ code: 'not_ready' }), { status: 409 });
-      value = command({ state: 'scheduled', version: 3, startAtMs: epoch + clock + 3000 });
+      value = command({ state: 'scheduled', version: 3, startAtMs: epoch + clock + 3000, analysis: previews.start });
     } else if (url.endsWith('/heartbeat')) {
       if (ended) assert.equal(Object.hasOwn(body, 'paused'), false);
       value = command({ state: ended ? 'ended' : 'scheduled', version: ended ? 4 : 3, startAtMs: epoch + 4000 });
@@ -74,18 +77,202 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
   const auth = { athlete: { athleteId: 'athlete-a' }, getToken: () => 'private-test-token' };
   const feature = createWorkoutRecordingFeature({ auth, getTier: () => tier,
     // Supply one actual menu XR snapshot for start-request mode; no renderer is mounted here.
-    getMenu: () => { const menu = nextMenu; nextMenu = null; return menu; },
+    getMenu: () => { const menu = nextMenu ?? mountedMenu; nextMenu = null; return menu; },
     getCameraStream: () => new Stream([new Track()]), navigate: (route) => routes.push(route),
-    playPlaylist: () => {}, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
+    playPlaylist: () => { plays++; }, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
   t.after(() => feature.dispose());
   return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; }, get mediaState() { return media?.state; },
     retained(value) { retained = value; }, tier(value) { tier = value; },
+    preview(command, value) { previews[command] = value; },
+    get plays() { return plays; }, get cameraEnded() { return cameraTrack?.readyState === 'ended'; },
     menuMode(active) { nextMenu = { xr: { active } }; },
-    nativePause() { media.pause(); }, nativeResume() { media.resume(); },
+    mountMenu(menu, persistent = false) { if (persistent) mountedMenu = menu; else nextMenu = menu; },
+    nativePause() { media.pause(); }, nativeResume() { media.resume(); }, remoteEnd() { ended = true; },
     failEncoder() { media.dispatchEvent(new Event('error')); },
     failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
 }
+
+// Same source-only native-kit primitives as the existing indicator regression, now
+// reaching its REAL feature callback. This is not browser geometry/XR acceptance.
+function nativeRecordingMenu(t) {
+  class Vec3 { constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); } copy(value) { Object.assign(this, value); return this; } }
+  class Entity {
+    children = []; position = new Vec3();
+    addChild(child) { this.children.push(child); }
+    setPosition(x, y, z) { this.position = typeof x === 'object' ? new Vec3().copy(x) : new Vec3(x, y, z); }
+    getPosition() { return this.position; }
+    setRotation() {} setLocalScale() {}
+    destroy() { for (const child of this.children) child.destroy(); }
+  }
+  const prior = globalThis.document, drawn = [], targets = new Map();
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({
+    measureText: (text) => ({ width: String(text).length * 6 }), fillText: (text) => drawn.push(text)
+  }, { get: (object, key) => key in object ? object[key] : () => {} }) }) };
+  t.after(() => { if (prior === undefined) delete globalThis.document; else globalThis.document = prior; });
+  const app = new EventEmitter(); app.root = new Entity();
+  const menu = { app, xr: { active: true }, hands: { targets: [] },
+    context: { pc: { Entity, Vec3 }, pxAt: () => 1, worldAt: (x, y, z) => new Vec3(x, y, z), cameraRotation: {}, texture: () => ({ destroy() {} }) },
+    theme: { parts: { create: () => ({ build: (options) => ({ plateSize: [options.w, options.h], setTexture() {}, update() {}, setOverlay() {}, dispose() {} }), dispose() {} }) } },
+    addTarget(id, entity, { onSelect }) { targets.set(id, { onSelect }); this.hands.targets.push({ name: id }); return { hover: false, live: true, arm: 0, blocked: false }; },
+    removeTarget(id) { targets.delete(id); this.hands.targets = this.hands.targets.filter((target) => target.name !== id); },
+    onDestroy: () => () => {}
+  };
+  return { menu, targets, drawn, update() { drawn.length = 0; for (let i = 0; i < 8; i++) app.emit('update', 0.1); } };
+}
+
+// Pinned optional command contract through real feature/controller/API JSON parsing.
+const commandBudgetPause = { status: 'unavailable', reason: 'monthly_compute_budget', observations: [],
+  nextMonthAtMs: 1798761600000, message: 'Analysis is paused this month.' };
+
+for (const [cameraMode, kind, role] of [['play-front', 'player', 'front'], ['front-only', 'camera', 'front'], ['side-only', 'camera', 'side']]) {
+  test(`actual feature command JSON registers ${cameraMode} as ${kind}/${role}, with one participant`, async (t) => {
+    const f = scheduledFixture(t);
+    if (cameraMode !== 'play-front') await f.feature.action('camera-role', cameraMode);
+    assert.equal(f.feature.view().cameraMode, cameraMode);
+    assert.equal(f.feature.view().cameraOnly, cameraMode !== 'play-front');
+    assert.equal(f.feature.view().cameraRole, role);
+    await f.feature.action('enable-camera');
+    assert.equal(f.feature.view().cameraArmed, true);
+    const registrations = f.calls.filter((call) => call.url.endsWith('/devices'));
+    assert.equal(registrations.length, 1);
+    assert.equal(registrations[0].body.kind, kind); assert.equal(registrations[0].body.role, role);
+    assert.equal(f.calls.filter((call) => call.url.endsWith('/sessions')).length, 1);
+    assert.equal(await f.feature.action('camera-role', cameraMode === 'play-front' ? 'front-only' : 'play-front'), false);
+    if (kind === 'player') {
+      assert.equal(await startFeature(f), true);
+      assert.equal(f.calls.filter((call) => call.url.endsWith('/devices')).length, 1, 'combined page never creates a second ID');
+    } else {
+      assert.equal(await f.feature.action('play'), false);
+      assert.equal(await f.feature.startPlaylist({ ...playlist, kind: 'player', cameraMode: 'play-front' }), false);
+      assert.equal(await f.feature.endPlaylist({ reason: 'early_end' }), false);
+      assert.equal(f.plays, 0);
+      assert.equal(f.calls.some((call) => /\/(start|end)$/u.test(call.url)), false);
+      await f.feature.action('end'); // Even stale global End action is LOCAL in quiet-camera mode.
+      assert.equal(f.cameraEnded, true); assert.equal(f.feature.view().cameraArmed, false);
+      assert.equal(f.quits, 0); assert.equal(f.routes.includes('workout-feedback'), false);
+      assert.equal(f.calls.filter((call) => call.method === 'DELETE' && call.url.endsWith('/devices/camera-a')).length, 1);
+      assert.equal(f.feature.view().cameraMode, cameraMode); assert.equal(f.feature.view().cameraOnly, true);
+      assert.equal(await f.feature.action('play'), false, 'local stop never silently upgrades the mode');
+      await f.feature.action('camera-role', 'play-front'); await f.feature.action('play'); assert.equal(f.plays, 1);
+    }
+    assert.equal(JSON.stringify(f.feature.view()).includes('private-test-token'), false);
+    assert.equal(JSON.stringify(f.feature.view()).includes('scoredHitTimesMs'), false);
+  });
+}
+
+test('only the three exact camera mode payloads work; pending arm and start cannot change mode', async (t) => {
+  const f = scheduledFixture(t);
+  for (const mode of ['front-only', 'side-only', 'play-front']) {
+    assert.equal(await f.feature.action('camera-role', mode), true); assert.equal(f.feature.view().cameraMode, mode);
+  }
+  for (const invalid of ['front', 'side', 'player', 'camera', '', null, {}, { role: 'side' }]) {
+    assert.equal(await f.feature.action('camera-role', invalid), false);
+    assert.equal(f.feature.view().cameraMode, 'play-front');
+  }
+  const arm = f.feature.action('enable-camera');
+  assert.equal(f.feature.view().busy, true);
+  assert.equal(await f.feature.action('camera-role', 'front-only'), false);
+  await arm;
+  const starting = f.feature.startPlaylist(playlist); await flush();
+  assert.equal(f.feature.view().busy, true);
+  assert.equal(await f.feature.action('camera-role', 'side-only'), false);
+  f.advance(3000); await flush(); assert.equal(await starting, true);
+});
+
+test('camera-only REC caption and actual native callback stop this camera, not the workout', async (t) => {
+  const f = scheduledFixture(t), native = nativeRecordingMenu(t);
+  await f.feature.action('camera-role', 'front-only'); f.mountMenu(native.menu);
+  await f.feature.action('enable-camera');
+  f.advance(1000); await flush(); f.advance(2000); await flush(); // Real remote-start heartbeat path.
+  assert.equal(f.feature.view().state, 'recording'); native.update();
+  assert.ok(native.drawn.includes('End camera')); assert.equal(native.drawn.includes('End workout'), false);
+  assert.equal(native.targets.size, 1);
+  native.targets.values().next().value.onSelect(); await flush();
+  assert.equal(f.feature.view().cameraArmed, false); assert.equal(f.cameraEnded, true);
+  assert.equal(f.feature.view().cameraOnly, true); assert.equal(f.quits, 0);
+  assert.equal(f.calls.some((call) => /\/(start|end)$/u.test(call.url)), false);
+  assert.equal(f.calls.filter((call) => call.method === 'DELETE').length, 1);
+});
+
+test('remote workout end cannot make a dedicated quiet camera navigate or quit the player', async (t) => {
+  const f = scheduledFixture(t, { holdTail: true }), native = nativeRecordingMenu(t);
+  await f.feature.action('camera-role', 'side-only'); f.mountMenu(native.menu);
+  await f.feature.action('enable-camera');
+  f.advance(1000); await flush(); f.advance(2000); await flush();
+  assert.equal(f.feature.view().state, 'recording');
+  f.mountMenu(native.menu, true); f.releaseTail(); f.remoteEnd();
+  f.advance(1000); await flush();
+  assert.equal(f.feature.view().cameraOnly, true); assert.equal(f.feature.view().cameraArmed, false);
+  assert.equal(f.quits, 0); assert.deepEqual(f.routes, []);
+  assert.equal(f.calls.some((call) => /\/(start|end)$/u.test(call.url)), false);
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/finalize')).length, 1);
+});
+
+test('combined REC native callback keeps End workout authority', async (t) => {
+  const f = scheduledFixture(t), native = nativeRecordingMenu(t); f.mountMenu(native.menu);
+  await f.feature.action('enable-camera'); assert.equal(await startFeature(f), true); native.update();
+  assert.ok(native.drawn.includes('End workout'));
+  native.targets.values().next().value.onSelect(); await flush();
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 1); assert.ok(f.quits > 0);
+});
+
+test('real optional create budget pause survives device/heartbeat omissions and is drawn at camera arm', async (t) => {
+  const f = scheduledFixture(t, { createAnalysis: commandBudgetPause }), native = nativeRecordingMenu(t);
+  await f.feature.action('camera-role', 'side-only'); f.mountMenu(native.menu);
+  await f.feature.action('enable-camera');
+  assert.deepEqual(f.feature.view().analysis, commandBudgetPause);
+  assert.match(f.feature.view().status, /Analysis is paused this month\./);
+  assert.notEqual(f.feature.view().state, 'paused'); native.update();
+  assert.ok(native.drawn.includes(commandBudgetPause.message));
+  assert.ok(native.drawn.includes('Camera ready')); assert.equal(native.targets.size, 1);
+  f.advance(1000); await flush(); native.update();
+  assert.deepEqual(f.feature.view().analysis, commandBudgetPause);
+  assert.ok(native.drawn.includes(commandBudgetPause.message)); assert.ok(native.drawn.includes('End camera'));
+  assert.equal(f.calls.some((call) => Object.hasOwn(call.body ?? {}, 'analysis')), false, 'preview is read-only, never sent back as admission');
+});
+
+test('HMD Home start draws optional start budget pause in existing native indicator before play begins', async (t) => {
+  const f = scheduledFixture(t, { startAnalysis: commandBudgetPause }), native = nativeRecordingMenu(t);
+  f.mountMenu(native.menu, true);
+  const starting = f.feature.startPlaylist(playlist); await flush(); native.update();
+  assert.equal(f.feature.view().state, 'scheduled'); assert.equal(f.starts, 0);
+  assert.ok(native.drawn.includes('REC starts soon')); assert.ok(native.drawn.includes(commandBudgetPause.message));
+  const registration = f.calls.find((call) => call.url.endsWith('/devices'));
+  assert.deepEqual(registration.body, { kind: 'player', role: 'player', consentVersion: 1 });
+  f.advance(3000); await flush(); assert.equal(await starting, true);
+  // An unchanged scheduled pill keeps its texture; no fresh fillText call is required.
+  assert.deepEqual(f.feature.view().analysis, commandBudgetPause);
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/devices')).length, 1);
+});
+
+test('healthy omitted start preview can clear earlier create pause, without promising future analysis', async (t) => {
+  const f = scheduledFixture(t, { createAnalysis: commandBudgetPause });
+  await f.feature.action('enable-camera'); assert.deepEqual(f.feature.view().analysis, commandBudgetPause);
+  assert.equal(await startFeature(f), true);
+  assert.equal(f.feature.view().analysis, undefined);
+  assert.equal(/paused this month|analysis is ready|analysis guaranteed/iu.test(f.feature.view().status), false);
+});
+
+for (const analysis of [undefined, { status: 'unavailable', reason: 'analysis_worker_not_configured' }, { status: 'unavailable', reason: 'preview_failed' }]) {
+  test(`optional ${analysis?.reason ?? 'omitted'} preview never blocks capture or invents budget warning`, async (t) => {
+    const f = scheduledFixture(t, { createAnalysis: analysis, startAnalysis: analysis });
+    await f.feature.action('enable-camera'); assert.equal(f.feature.view().cameraArmed, true);
+    assert.equal(await startFeature(f), true); assert.equal(f.starts, 1);
+    assert.equal(f.feature.view().analysis, undefined); assert.equal(f.feature.view().status.includes(commandBudgetPause.message), false);
+  });
+}
+
+test('account and new-workout reset cannot reuse a previous analysis budget pause', async (t) => {
+  const f = scheduledFixture(t, { createAnalysis: commandBudgetPause });
+  await f.feature.action('enable-camera'); assert.match(f.feature.view().status, /paused this month/);
+  f.auth.athlete = { athleteId: 'athlete-b' }; f.feature.accountChanged();
+  assert.equal(f.feature.view().analysis, undefined); assert.equal(f.feature.view().status.includes(commandBudgetPause.message), false);
+  f.retained([{ ...previousWorkout('old-budget'), analysis: commandBudgetPause }]);
+  await f.feature.action('feedback', 'old-budget'); assert.match(f.feature.view().status, /paused this month/);
+  f.preview('create', undefined); await f.feature.action('enable-camera');
+  assert.equal(f.feature.view().analysis, undefined); assert.equal(f.feature.view().status.includes(commandBudgetPause.message), false);
+});
 
 // Default server composition remains explicitly unavailable without a pose worker.
 const feedback = (extra = {}) => ({ id: 'session-a', sessionId: 'session-a', state: 'partial',
@@ -257,7 +444,7 @@ test('explicit same setup sends webcam from actual inactive XR menu, not prior o
 test('comparison selection clears on role, previous-workout, removal, account and tier changes', async (t) => {
   const f = scheduledFixture(t);
   f.retained([previousWorkout()]); await f.feature.action('refresh');
-  await f.feature.action('same-setup'); await f.feature.action('camera-role', 'side');
+  await f.feature.action('same-setup'); await f.feature.action('camera-role', 'side-only');
   assert.equal(f.feature.view().sameSetup, false);
   await f.feature.action('same-setup'); await f.feature.action('feedback', 'previous');
   assert.equal(f.feature.view().sameSetup, false);

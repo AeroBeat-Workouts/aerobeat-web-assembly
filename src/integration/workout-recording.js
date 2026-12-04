@@ -104,10 +104,11 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     const menu = getMenu();
     if (!menu || indicatorMenu === menu) return;
     indicator?.dispose(); indicatorMenu = menu;
-    indicator = createWorkoutRecordingIndicator({ menu, getSnapshot: () => controller?.snapshot,
-      onEnd: () => { void feature.action('end'); } });
+    indicator = createWorkoutRecordingIndicator({ menu,
+      getSnapshot: () => controller ? { ...controller.snapshot, cameraOnly: cameraMode !== 'play-front' } : null,
+      onEnd: () => { void feature.action(cameraMode === 'play-front' ? 'end' : 'stop-camera'); } });
   }
-  let disposed = false, generation = 0, busy = false, error = '', role = 'front', lastPaused = null;
+  let disposed = false, generation = 0, busy = false, starting = false, error = '', cameraMode = 'play-front', role = 'front', lastPaused = null;
   let slots = [], replacesLabel = '', selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
   let sameSetup = null;
   const latestSetup = () => slots.at(-1)?.comparisonContext ? slots.at(-1) : null;
@@ -130,24 +131,27 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   function capture() {
     current();
     if (controller && ['saved','ended','failed','disposed'].includes(controller.snapshot.state)) { controller.dispose(); controller = null; }
-    if (!controller) controller = createWorkoutRecordingController({ api,
-      getAccount: () => ({ id: auth.athlete?.athleteId, signedIn: Boolean(auth.athlete), pro: pro() }),
-      onState(snapshot) {
-        if (disposed) return;
-        ensureIndicator();
-        if (snapshot.error) error = 'Recording unavailable. Your workout can continue.';
-        if (['saving','saved','ended','failed'].includes(snapshot.state)) {
-          sameSetup = null;
-          if (snapshot.state !== 'saving') releaseStream();
-          if (snapshot.sessionId) selectedId = snapshot.sessionId;
-          if (!snapshot.recordingLimitReached) {
-            if (snapshot.state === 'saving') quitPlaylist();
-            if (getMenu() && snapshot.state !== 'failed') navigate('workout-feedback');
+    if (!controller) {
+      feedback = null; selectedId = null; playback = false; playbackPaused = false; surface?.clear();
+      controller = createWorkoutRecordingController({ api,
+        getAccount: () => ({ id: auth.athlete?.athleteId, signedIn: Boolean(auth.athlete), pro: pro() }),
+        onState(snapshot) {
+          if (disposed) return;
+          ensureIndicator();
+          if (snapshot.error) error = 'Recording unavailable. Your workout can continue.';
+          if (['saving','saved','ended','failed'].includes(snapshot.state)) {
+            sameSetup = null;
+            if (snapshot.state !== 'saving') releaseStream();
+            if (snapshot.sessionId) selectedId = snapshot.sessionId;
+            if (!snapshot.recordingLimitReached) {
+              if (snapshot.state === 'saving' && cameraMode === 'play-front') quitPlaylist();
+              if (cameraMode === 'play-front' && getMenu() && snapshot.state !== 'failed') navigate('workout-feedback');
+            }
           }
+          changed();
         }
-        changed();
-      }
-    });
+      });
+    }
     return controller;
   }
   function getSurface() {
@@ -200,11 +204,13 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   function view() {
     const s = controller?.snapshot;
     const projected = feedback ? projectWorkoutRecordingFeedback(feedback) : null;
-    return { pro: pro() && Boolean(auth.athlete), busy, cameraRole: role,
+    return { pro: pro() && Boolean(auth.athlete), busy: busy || starting, cameraRole: role, cameraMode, cameraOnly: cameraMode !== 'play-front',
+      analysis: s?.analysis,
       sameSetup: Boolean(sameSetup), canCompareSetup: Boolean(latestSetup()) && auth.athlete?.athleteId === accountId,
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
       state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),
-      status: error || projected?.status || (s?.recordingLimitReached ? 'Recording stopped at the time limit. Your workout can continue.' : s?.state === 'paused' && s?.pauseSupported === false ? 'This browser keeps recording while your workout is paused.' : s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
+      status: [error || projected?.status || (s?.recordingLimitReached ? 'Recording stopped at the time limit. Your workout can continue.' : s?.state === 'paused' && s?.pauseSupported === false ? 'This browser keeps recording while your workout is paused.' : s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? cameraMode === 'play-front' ? 'Camera ready. Play from here or your headset.' : 'Camera ready. Start the workout on your player.' : 'Enable recording on one or two signed-in camera devices.'),
+        !projected ? s?.analysis?.message : null].filter(Boolean).join(' '),
       recordingId: selectedId ?? s?.sessionId, slots, replacesLabel,
       observations: projected?.observations ?? [], comparison: projected?.comparison ?? '',
       frontAvailable: projected?.frontAvailable ?? false,
@@ -223,7 +229,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       : await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } });
     if (disposed || token !== generation || c !== controller) { acquired.getTracks().forEach((track) => track.stop()); return false; }
     stream = acquired;
-    const enabled = await c.enableCamera({ userGesture: true, stream, role });
+    const enabled = await c.enableCamera({ userGesture: true, stream, cameraMode });
     if (!enabled) { releaseStream(); return false; }
     await getSurface()?.preview(stream); schedulePoll(); changed(); return true;
   }
@@ -253,13 +259,21 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
         sameSetup = sameSetup ? null : prior ? { id: prior.id, ...prior.comparisonContext } : null;
         changed(); return;
       }
-      if (action === 'back') { navigate('home'); return; }
-      if (action === 'play') { await playPlaylist(); return; }
-      if (action === 'end') { await feature.endPlaylist({ partial: true, reason: 'early_end' }); quitPlaylist(); return; }
+      if (action === 'camera-role') {
+        if (disposed || busy || starting || stream || !['idle','saved','ended','failed','disposed',undefined].includes(controller?.snapshot.state)
+          || !['play-front','front-only','side-only'].includes(payload)) return false;
+        cameraMode = payload; role = cameraMode === 'side-only' ? 'side' : 'front'; sameSetup = null;
+        changed(); return true;
+      }
+      if (action === 'back') { if (cameraMode !== 'play-front' && stream) return false; navigate('home'); return; }
+      if (action === 'play') { if (disposed || busy || starting || cameraMode !== 'play-front') return false; await playPlaylist(); return; }
+      if (action === 'end') {
+        if (cameraMode !== 'play-front') return task(stopCamera);
+        await feature.endPlaylist({ partial: true, reason: 'early_end' }); quitPlaylist(); return;
+      }
       await task(async () => {
         if (action === 'enable-camera') return enableCamera();
         if (action === 'stop-camera') return stopCamera();
-        if (action === 'camera-role') { role = payload === 'side' ? 'side' : 'front'; sameSetup = null; return; }
         if (action === 'pause-playback' && playback) { if (playbackPaused) { if (await surface?.resume()) playbackPaused = false; } else { surface?.pause(); playbackPaused = true; } return; }
         if (action === 'refresh') { await refreshSlots(); await refreshFeedback(); return; }
         if (action === 'feedback' && typeof payload === 'string') { if (selectedId !== payload) sameSetup = null; selectedId = payload; feedback = null; navigate('workout-feedback'); await refreshFeedback(); return; }
@@ -271,26 +285,29 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       });
     },
     async startPlaylist(context) {
-      if (!pro() || !auth.athlete || !context.fullPlaylist || context.purpose !== 'play') return false;
-      const activeController = capture(); // Refresh account before reading its per-workout choice.
-      const comparisonContext = { setupId: sameSetup?.setupId ?? crypto.randomUUID(),
-        mode: getMenu()?.xr?.active ? 'vr' : 'webcam' };
-      const started = await activeController.startPlaylist({ ...context, comparisonContext });
-      if (started) {
-        const active = controller, token = generation;
-        selectedId = active.snapshot.sessionId; schedulePoll();
-        const snapshot = active.snapshot;
-        if (Number.isFinite(snapshot.scheduledStartMs) && Number.isFinite(snapshot.offsetMs)) {
-          const waitMs = Math.max(0, snapshot.scheduledStartMs - (performance.now() + snapshot.offsetMs));
-          await new Promise((resolve) => setTimeout(resolve, waitMs));
+      if (disposed || starting || cameraMode !== 'play-front' || !pro() || !auth.athlete || !context.fullPlaylist || context.purpose !== 'play') return false;
+      starting = true; changed();
+      try {
+        const activeController = capture(); // Refresh account before reading its per-workout choice.
+        const comparisonContext = { setupId: sameSetup?.setupId ?? crypto.randomUUID(),
+          mode: getMenu()?.xr?.active ? 'vr' : 'webcam' };
+        const started = await activeController.startPlaylist({ ...context, comparisonContext });
+        if (started) {
+          const active = controller, token = generation;
+          selectedId = active.snapshot.sessionId; schedulePoll();
+          const snapshot = active.snapshot;
+          if (Number.isFinite(snapshot.scheduledStartMs) && Number.isFinite(snapshot.offsetMs)) {
+            const waitMs = Math.max(0, snapshot.scheduledStartMs - (performance.now() + snapshot.offsetMs));
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+          }
+          const canPlay = !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
+          // Server already accepted this start. Close paired cameras if local play
+          // cannot proceed; controller owns identity/terminal/once-only authority.
+          if (!canPlay) await active.endPlaylist({ partial: true, reason: 'camera_failure' });
+          return canPlay;
         }
-        const canPlay = !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
-        // Server already accepted this start. Close paired cameras if local play
-        // cannot proceed; controller owns identity/terminal/once-only authority.
-        if (!canPlay) await active.endPlaylist({ partial: true, reason: 'camera_failure' });
-        return canPlay;
-      }
-      return false;
+        return false;
+      } finally { starting = false; changed(); }
     },
     observeGameplay(gameplay) {
       controller?.observeGameplay(gameplay);
@@ -302,7 +319,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       void controller.setPaused(paused);
     },
     async endPlaylist(ending) {
-      if (!controller?.snapshot.sessionId || ['idle','disposed'].includes(controller.snapshot.state)) return false;
+      if (cameraMode !== 'play-front' || !controller?.snapshot.sessionId || ['idle','disposed'].includes(controller.snapshot.state)) return false;
       const active = controller;
       selectedId = active.snapshot.sessionId;
       // Route immediately, keeping upload/finalization visible rather than hiding

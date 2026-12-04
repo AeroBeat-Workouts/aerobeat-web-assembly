@@ -72,7 +72,7 @@ function fixture(config = {}) {
     account(value) { account = value; } };
 }
 async function recording(f) {
-  assert.equal(await f.controller.enableCamera({ userGesture: true, role: "front" }), true);
+  assert.equal(await f.controller.enableCamera({ userGesture: true, cameraMode: "play-front" }), true);
   assert.equal(await f.controller.startPlaylist(playlist), true);
   f.advance(200);
   assert.equal(f.media.starts, 1);
@@ -518,7 +518,7 @@ test("optional owner-selected comparison context travels only on the existing st
 
 test("permission precedes registration; same borrowed webcam survives sign-out", async () => {
   const external = new Stream(); const f = fixture();
-  await f.controller.enableCamera({ userGesture: true, stream: external, role: "side" });
+  await f.controller.enableCamera({ userGesture: true, stream: external, cameraMode: "side-only" });
   assert.equal(f.permissions, 0);
   assert.equal(f.calls[1][2].role, "side");
   assert.equal(f.media.starts, 0);
@@ -910,7 +910,7 @@ test("strict server accepts delayed pause intent only after genuine unchanged-ve
 });
 
 test("remote camera-only participant never broadcasts manual pause", async () => {
-  const f = fixture(); await f.controller.enableCamera({ userGesture: true, role: "side" });
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true, cameraMode: "side-only" });
   f.api.heartbeat = async (...args) => {
     f.calls.push(["heartbeat", ...args]);
     return f.response({ state: "paused", version: 10, startAtMs: f.clock + 10000 });
@@ -1088,6 +1088,34 @@ test("ending before registration finishes never fabricates a controlling device"
   assert.equal(await starting, false);
   assert.equal(f.calls.some((call) => call[0] === "start"), false);
   assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+  f.controller.dispose();
+});
+
+test("dedicated camera kind is fixed before arm resolves and cannot upgrade through later options or start body", async () => {
+  for (const cameraMode of ["front-only", "side-only"]) {
+    const f = fixture();
+    const armed = f.controller.enableCamera({ userGesture: true, cameraMode });
+    assert.equal(f.controller.snapshot.participantKind, "camera");
+    assert.equal(await f.controller.startPlaylist({ ...playlist, kind: "player" }), false);
+    assert.equal(await f.controller.enableCamera({ userGesture: true, cameraMode: "play-front" }), false);
+    assert.equal(await armed, true);
+    assert.equal(await f.controller.startPlaylist({ ...playlist, kind: "player", cameraMode: "play-front" }), false);
+    const registered = f.calls.filter((call) => call[0] === "registerDevice");
+    assert.equal(registered.length, 1); assert.equal(registered[0][2].kind, "camera");
+    assert.equal(registered[0][2].role, cameraMode === "side-only" ? "side" : "front");
+    assert.equal(f.calls.some((call) => call[0] === "start"), false);
+    assert.equal(f.controller.snapshot.participantKind, "camera");
+    f.controller.dispose();
+  }
+});
+
+test("unknown camera modes and legacy role options never request permission or register a fallback player", async () => {
+  const f = fixture();
+  for (const option of [{ cameraMode: "front" }, { cameraMode: "camera" }, { cameraMode: null }, { role: "front" }, { role: "side" }]) {
+    assert.equal(await f.controller.enableCamera({ userGesture: true, ...option }), false);
+  }
+  assert.equal(f.permissions, 0); assert.equal(f.calls.length, 0);
+  assert.equal(f.controller.snapshot.participantKind, null);
   f.controller.dispose();
 });
 

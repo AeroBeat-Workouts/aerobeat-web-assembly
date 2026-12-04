@@ -29,6 +29,12 @@ export function normalizeWorkoutRecordingResponse(value) {
     reason: typeof value.reason === "string" ? value.reason : "complete",
     maxDurationMs: Number.isFinite(value.limits?.maxDurationMs) && value.limits.maxDurationMs > 0
       ? value.limits.maxDurationMs : undefined,
+    // Optional read-only preview, never a prerequisite or reservation for capture.
+    analysis: value.analysis?.status === "unavailable" && value.analysis.reason === "monthly_compute_budget"
+      && value.analysis.message === "Analysis is paused this month."
+      ? { status: "unavailable", reason: "monthly_compute_budget", observations: [],
+        ...(Number.isFinite(value.analysis.nextMonthAtMs) ? { nextMonthAtMs: value.analysis.nextMonthAtMs } : {}),
+        message: value.analysis.message } : undefined,
     cameras: cameras.map(({ deviceId, role, ready }) => ({ deviceId, role, ready })) };
 }
 
@@ -73,6 +79,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const abort = new AbortController();
   let alive = true, terminal = false, accountId = null;
   let sessionId = null, deviceId = null, recorder = null;
+  let participantKind = null, armedCameraMode = null, analysis = null;
   let state = "idle", error = null, version = -1, cameras = [];
   let offsetMs = null, uncertaintyMs = null, bestRtt = Infinity;
   let observedServerTimeMs = -Infinity;
@@ -99,7 +106,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     } : {}) };
   };
 
-  const snapshot = () => ({ state, error, sessionId, deviceId, version,
+  const snapshot = () => ({ state, error, sessionId, deviceId, version, participantKind,
+    analysis: analysis ? { ...analysis, observations: [] } : undefined,
     cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
     scheduledStartMs, actualStartMs, actualEndMs, partial, pauseSupported,
     recordingState: recorder?.state ?? "idle", recordingLimitReached: stopReason === "duration_limit",
@@ -154,7 +162,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     }, Math.max(0, deadline - now()));
   };
   // All command responses and clock samples pass through this boundary.
-  const timed = async (call) => {
+  const timed = async (call, availabilityPreview = false) => {
     if (!requireAccount()) throw new Error("account_required");
     const sent = now();
     const raw = await call();
@@ -162,6 +170,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive || abort.signal.aborted || !accountMatches()) throw new Error("stale_result");
     const command = normalizeResponse(raw);
     if (sessionId !== null && command.sessionId !== sessionId) throw new Error("wrong_session");
+    // Only a fresh create/start preview can clear an earlier pause on healthy omission.
+    // Device/heartbeat omission is not new availability, including across the month boundary.
+    if (availabilityPreview || command.analysis) analysis = command.analysis ?? null;
     if (command.maxDurationMs !== undefined) { effectiveDurationMs = Math.min(effectiveDurationMs, command.maxDurationMs); armLimit(); }
     if (command.state === "ended") acknowledgeSessionEnd();
     // Even unchanged command versions acknowledge time; estimated local time can run ahead.
@@ -175,7 +186,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   };
   const ensureSession = async () => {
     if (sessionId) return;
-    const response = await timed(() => api.createSession({ requestId: requestId() }, options()));
+    const response = await timed(() => api.createSession({ requestId: requestId() }, options()), true);
     if (terminal) throw new Error("stale_result");
     sessionId = response.sessionId;
   };
@@ -279,7 +290,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const dispose = () => {
     if (!alive) return;
     alive = false; terminal = true; cancelTimers(); abort.abort();
-    recorder?.dispose(); manifest.length = 0;
+    recorder?.dispose(); manifest.length = 0; analysis = null;
     scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; hitStartLocalMs = null; gameplaySourceId = null;
     state = "disposed"; emit();
   };
@@ -309,10 +320,15 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const controller = {
     get snapshot() { return snapshot(); },
     /** Explicit consent precedes both camera permission and server registration. */
-    enableCamera({ userGesture, stream, role = "front" } = {}) {
-      if (enablePromise) return enablePromise;
-      if (!alive || terminal || !userGesture || !["front", "side"].includes(role)) return Promise.resolve(false);
-      if (!requireAccount()) return Promise.resolve(false);
+    enableCamera({ userGesture, stream, cameraMode = "play-front", role: legacyRole } = {}) {
+      // Old role-only options must not silently acquire combined-player authority.
+      if (!alive || terminal || !userGesture || legacyRole !== undefined || !["play-front", "front-only", "side-only"].includes(cameraMode)) return Promise.resolve(false);
+      if (enablePromise) return cameraMode === armedCameraMode ? enablePromise : Promise.resolve(false);
+      // A registered player-only participant cannot later become a different camera participant.
+      if (deviceId || startPromise || !requireAccount()) return Promise.resolve(false);
+      armedCameraMode = cameraMode;
+      participantKind = cameraMode === "play-front" ? "player" : "camera";
+      const role = cameraMode === "side-only" ? "side" : "front";
       enablePromise = (async () => {
         try {
           state = "arming"; emit();
@@ -323,7 +339,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           await ensureSession();
           if (!alive || terminal) return false;
           const command = await timed(() => api.registerDevice(sessionId,
-            { role, consentVersion: 1, ready: true, mimeType: recorder.mimeType }, options()));
+            { kind: participantKind, role, consentVersion: 1, ready: true, mimeType: recorder.mimeType }, options()));
           if (!alive || terminal) return false;
           if (!command.deviceId) throw new Error("missing_device");
           deviceId = command.deviceId; state = "ready"; apply(command); emit();
@@ -334,7 +350,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     },
     /** Filter before any API call; per-song notifications should not call endPlaylist. */
     startPlaylist(playlist) {
-      if (!isRecordablePlaylist(playlist) || !alive || terminal) return Promise.resolve(false);
+      if (!isRecordablePlaylist(playlist) || !alive || terminal || participantKind === "camera") return Promise.resolve(false);
       if (startPromise) return startPromise;
       if (!requireAccount()) return Promise.resolve(false);
       startPromise = (async () => {
@@ -344,8 +360,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           await ensureSession();
           if (!alive || terminal) return false;
           if (!deviceId) {
+            participantKind = "player";
             const registered = await timed(() => api.registerDevice(sessionId,
-              { role: "player", consentVersion: 1 }, options()));
+              { kind: "player", role: "player", consentVersion: 1 }, options()));
             if (!alive || terminal) return false;
             if (!registered.deviceId) throw new Error("missing_device");
             deviceId = registered.deviceId; apply(registered);
@@ -353,7 +370,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           if (terminal) return false;
           const command = await timed(() => api.start(sessionId,
             { requestId: requestId(), deviceId, playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue,
-              ...(playlist.comparisonContext ? { comparisonContext: playlist.comparisonContext } : {}) }, options()));
+              ...(playlist.comparisonContext ? { comparisonContext: playlist.comparisonContext } : {}) }, options()), true);
           if (terminal) return false;
           apply(command);
           localInitiator = !terminal;
