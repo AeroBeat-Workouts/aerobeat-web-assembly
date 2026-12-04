@@ -53,7 +53,8 @@ async function installUpperBodyFeed(game, hand) {
               if (trail.length !== 2) throw new Error('Update prescribed test motion for a non-linear production trail');
               const x = trail[0].x + (trail[1].x - trail[0].x) * progress;
               const y = trail[0].y + (trail[1].y - trail[0].y) * progress;
-              points[`${side}_wrist`] = [bounds.left + ((x + .5) / 4) * (bounds.right - bounds.left), bounds.top + ((2.5 - y) / 3) * (bounds.bottom - bounds.top)];
+              // Input flips camera X into athlete space BEFORE normalizing against these bounds.
+              points[`${side}_wrist`] = [1 - (bounds.left + ((x + .5) / 4) * (bounds.right - bounds.left)), bounds.top + ((2.5 - y) / 3) * (bounds.bottom - bounds.top)];
             }
           }
         }
@@ -140,6 +141,17 @@ try {
       assert.ok(prepared.objects.some(o => JSON.stringify(o).includes(row.bound.event.eventId)), 'no native cue/trail objects');
       if (input === 'flat') assert.ok(prepared.poseNames.every(name => !/hip|knee|ankle/u.test(name)));
       const prepareShot=path.join(output,`${id}-prepare.png`); await page.screenshot({path:prepareShot}); row.screenshots.push(prepareShot);
+      if (input === 'flat') {
+        await page.waitForFunction(at => document.querySelector('aero-game').graph.gameplay.getSnapshot().session.timelinePositionMs >= at, row.bound.event.phases.holdStartMs + 150, { timeout: 30000 });
+        row.hold = await game.evaluate(g => {
+          const snapshot = g.graph.gameplay.getSnapshot(), input = g.graph.input.getSnapshot();
+          return { session: snapshot.session, sourceIdentity: input.sourceIdentity, evidence: input.latestEvidence, sequences: snapshot.kneeHandSequences };
+        });
+        for (const side of row.bound.event.hands) {
+          const anchor = row.hold.evidence.anchors.find(a => a.anchor === `${side}_wrist`), top = row.bound.event.kneeHandSequence.trails[side][0];
+          assert.ok(anchor?.valid && Math.hypot(4 * anchor.x - .5 - top.x, 2.5 - 3 * anchor.y - top.y) <= row.bound.event.kneeHandSequence.acquisitionRadius, `prescribed ${side} camera wrist did not round-trip to the genuine hold target`);
+        }
+      }
       await page.waitForFunction(at => document.querySelector('aero-game').graph.gameplay.getSnapshot().session.timelinePositionMs >= at, row.bound.event.phases.recoveryEndMs + 100, { timeout: 30000 });
       const after = await game.evaluate(g => g.graph.gameplay.getSnapshot());
       row.judgements = after.judgements.filter(j => j.eventId === row.bound.event.eventId);
