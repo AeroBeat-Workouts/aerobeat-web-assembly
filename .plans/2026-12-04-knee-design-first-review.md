@@ -1,58 +1,61 @@
-# Knee strike: concepts before models or playable review
+# Knee strike: model review before playable work
 
-Status December4,15:19 ET: **concept page published for Derrick's choice; no new concept approval, 3D model or playable build.**
-Owner C19, reporting to C4 `session-43415b9f-d800-4133-977e-393b093a76a8`.
-Bead `aerobeat-web-assembly-cj4yw.12`; owning repo `/home/derrick/.dsh/projects/aerobeat/.vr-height-dec3`, detached/pushed `vr-dec3-recovery`.
+Status 2026-12-04: **Actual models and native-engine captures are ready for publication and human look review. No playable work is authorized before that approval.**
 
-## What is ready
+Owner C19, reporting to C4 `session-43415b9f-d800-4133-977e-393b093a76a8`. Bead `aerobeat-web-assembly-cj4yw.12`. Repository `/home/derrick/.dsh/projects/aerobeat/.vr-height-dec3`, current detached recovery line pushed to `vr-dec3-recovery`. Preserve eight unrelated untracked files.
 
-[View knee-strike design concepts](https://www.aerobeat-workouts.com/review/knee-strike-design/) is live. The review index has the exact new label **View knee-strike design concepts**.
+## Approved direction
 
-The page proposes three NEW components, with three options each:
-- A: overhead handhold — Halo grips, Capsule yoke, Split hooks.
-- B: target — Strike cradle, Prism bloom, Impact arch.
-- C: connecting trail — Bead stream, Glass ribbon, Pulse ladder.
+Derrick approved these revisions through C4 on December4 at16:11/16:13:
+- Grabber: two genuinely hollow gymnastics/ninja-style rings, current normal target colours and stroke, no connector straps. Both tracks, in the two middle top-row slots.
+- Target: a solid12-point starburst with sharp evenly spaced triangular points, rotated45degrees. Normal left/right fill and outer stroke. Retain a concentric inner-star detail only if readable at the actual distance.
+- Trail: the approved C1 bead stream.
+- Deliver actual3D models, an actual spin video, front/side/back views, and actual real-scale VR plus native webcam-framing screenshots on an indexed non-playable review page.
 
-Selecting an option updates both composed VR and webcam framing studies. These are explicitly **2D concepts**, not actual engine screenshots, models, tracking, comfort or scoring proof. The October hover-shell is historical reference only, not one of the new proposals.
+The concept-choice gate is satisfied. **Human approval of the actual models and composed look is still pending.** Only afterwards may knees be authored into a real song and human scored hits demonstrated. Preserve upper-body selected-hand Flow/Boxing/Both/Onehand/Seated, calibration, reach, freshness, safety, timing and judgement. Do not invent leg tracking or an opposite hand.
 
-Static source: `review/knee-strike-design/`,14 HTML/CSS/JS/SVG files, commit `46884bef552e08cd62737e3a136177692ba43fe7`, pushed and independently equal to origin. Both art workers completed their assigned files; parent integrated and inspected the actual rendered page.
+## Completed model candidate
 
-## Why the previous review was withdrawn
+- Reproducible original geometry: `scripts/build-knee-review-models.py` and three realGLB2 files in `review/knee-strike-models/assets/`. Combined11944 rendered triangles. Generator/topology/deterministic-byte checks PASS. Target SHA64f7b7e0 includes optional `left/detail` and `right/detail`; all caps, normals, directed edges and opaque materials independently checked after the first actual render.
+- Actual native scene: `review/knee-strike-models/scene.html`, `scene.js`, and `vite.knee-review.config.js`. Existing createMenu, PlayCanvas renderer, Frutiger Aqua, camera, rig anchor and world. Empty gameplay frame; no chart, playable session or scoring. Normal art build PASS1284modules/762ms; final bundle `scene-CCK2JAd3.js`, SHA7b6e2a6e0e7b176de2e2fe7a5baacc31d8f9ef3361bc54ee01cd620c1582f2d8. Existing authoring release-provenance drift blocks the separate default release build; this art-only build neither changes nor waives that gate.
+- Native scale: .70-unit envelope at .40m/cell gives nominal .28m diameter. Reference shoulder1.40m/armspan1.60m, rings1.80m and endpoints1.152m. True contactZ0 maps to physical plane-.45m. This is a declared art reference, not measured calibration or comfort.
+- Static gallery: `review/knee-strike-models/index.html`, `review.css` and six media files. Desktop and390px phone layouts inspected; no horizontal overflow. Captions clearly separate emulated VR and native flat/webcam framing from physical-headset and active-camera/tracking proof.
 
-Derrick rejected the playable review December4 at14:09 ET: guard-like cues slid down-left, he could not make it work, and knees were not meaningfully integrated into the song. The published candidate used a synthetic chart/analysis over retained real audio. Scripted IWER Great100/+11ms was bounded controlled proof, not human readiness.
+## Actual capture and observed fixes
 
-The sole publisher removed **Play knee-strike review**; withdrawal proof `4c526f28b45c43be9f5f86514c63a5bc9f4a587c`, Bead yxzcj closed. The old folder remains retained but is not promoted. The implementation plan/private handoff now state this rejection and preserve the historical tests. Reports51133dbe/1903185c explain the test gap and October prior art to C4.
+R1 captured real meshes, five PNGs and a spin video. Its gallery wait then timed out on network-idle media connections. Actual images also exposed two scene integration bugs: default World-layer models were overpainted by the theme's depth-disabled sea, and an extra+.45-world-unit offset moved art.18m headward and clipped VR. These were not missing mesh caps.
 
-## Actual validation and publication
+The focused correction changed only the review scene: reuse the existing native Gameplay Targets layer, and use `timestampToWorldZ(0,0)` for the contact plane. Model geometry, XY, scale, materials, theme, camera and field of view are unchanged. The driver now waits for actual image/video readiness instead of network idle.
 
-- XML: all11 SVGs parse. Both JavaScript syntax checks pass.
-- C4 approved one Pico static-page browser run. Job49 passed, user unit33.112s/353.6M/swap0. All nine native radio choices updated BOTH composed views; all images loaded; unique DOM IDs;1280×960 desktop and390×844 phone; no horizontal phone overflow;0 console/page errors and0 failed requests.
-- Parent inspected actual grabber/target/trail gallery and composed desktop/phone PNGs. Raw result/captures: `.tmp/knee-concept-qa-r1/`; one-off runner `.tmp/qa-knee-concepts.mjs`. This is a local-built static-page check, not a CI fidelity or installed-browser pass.
-- Exact browser/server cleanup: inactive/dead,MainPID0,empty cgroup,ExecMainStatus0; localhost44317 refuses connection(errno111). No Pico browser/server remains. Job49 collected0.
-- Publisher6364 final proof `6654b45630b547ac16cf4c945c0a3dcc9fc27e74`, pushed; rcwr1 closed. All14 files/aliases HTTP200, exact46884bef bytes, correct MIME/no-cache. CloudFront `I2M87F63NX7YYXB8NC83UYJ8MM` completed only for concept prefix and two index aliases. Nine previous cards, root, old knee folder/binary unchanged; old Play anchor absent.
-- Parent independently verified all14 files plus directory alias HTTP200/exact bytes/MIME, exactly one concept anchor, no old Play anchor, root SHA unchanged. Job62 collected0; `.tmp/knee-concept-public-check.json`. HTML7588B/SHAe66021b8; index SHAcb0c28a2. HTTP proof does not become an installed-browser screenshot.
-- C4 received the ready-for-choice milestone596e6892. No visual/model/human-scoring PASS was claimed.
+**R2 actual affected-boundary check PASS**, driver146f4078, managed job239 collected0:
+- Actual front/side/back, native webcam-framing and native XR screenshots; parent inspected all five. Opaque blue/green star faces and lower beads remain visible over the sea. Both ring outlines and star tips fit the unchanged XR image. Inner-star detail is readable and retained.
+- Native render components2/4/42, all on actual target layer9. Real immersive-vr request and one session end; same app, camera, camera-parent rig anchor and renderer world root on return.
+- Actual native canvas spun372.486degrees over12.526s. Final VP9 video1280x960,12.377s. Lossless container finalization supplied finite duration; all203 video packet payloads are identical to the raw recording. Parent inspected an extracted actual side-angle video frame.
+- Gallery: five images loaded; video decoded/played to.447s without media error;0pageErrors; desktop/phone screenshots inspected; no phone overflow. One unattributed404 console message and the expected aborted preload during explicit video reload are retained, not relabelled as zero console/network errors.
+- Raw LOCAL `.tmp/knee-model-proof-r2/raw/`. Published source media contains only the corrected R2 captures, not failed R1 views.
 
-Scale studies declare provisional envelopes: eye1.65m; grabber center1.85m and.44×.24m; target1.10m and.30×.22m; z.85m. VR horizontal field100°,down10°. Webcam mirrored,camera1.25m high/3m away,horizontal field62°, object depth2.15m. Pinhole projection bounds are not a calibration or comfort result.
+## Resource cleanup — completed before media inspection
 
-## Next mandatory sequence
+C4 standing claim `f54952b6c61c43f79c91ed2b1958f83a` remained held. Fresh native17:35 lookup confirmed live/reachable Spark-C/AeroBeat/GPUfalse/storage admission; memory field absent, not inferred. C19 CPUs8–15,16G/swap0 USERcgroup, all-process/thread admission before browser context; Pico driver2G/swap0;660s cap/min480s fit. R2 controls were independently compared to R1: identity-only changes.
 
-1. **Derrick chooses or revises A/B/C and the composition.** A radio selection is only a preview, not approval.
-2. Only after concept approval, build the chosen 3D models. Supply an actual turntable **SPIN VIDEO** and real-scale actual in-scene VR AND webcam screenshots on an indexed page. An interactive CSS spin or these SVG studies cannot satisfy that proof.
-3. Obtain model/in-scene look approval.
-4. Only then build a playable candidate with knees authored into a real song and demonstrate human hits scoring. Do not substitute scripted IWER or a synthetic chart for human acceptance.
+R2 root `/home/derrick/c19km2`, owner `aerobeat-c19-knee-model-r2.service`. Initial strict checks failed only on the captured own unbound SingletonSocket. Fresh same-invocation process/thread/cgroup/profile/root-process/kernel-bind/port proof permitted unlinking that one owned socket. BOTH UNCHANGED strict checks then PASS at22:46:44.712854Z (browserWS38839) and22:46:45.641960Z (HTTP39121), BEFORE product/media review. Pico MainPID0/controlgroup empty/success; local43583 and control socket gone. Owner failed143 retained truthfully. Jobs239 and242 collected0. R1 failure and cleanup records remain separate. No claim release, Center booking, guest replay or new SDK installation.
 
-C4 is asking Chip about image-to-3D availability. Tool/resource availability does not remove the look gates. No paid tool, download, install or GPU authority is inferred. C4's new standing Spark assignment allows bounded resource use, not unapproved knee models.
+## Publication and exact next step
 
-## Acceptance and design truth
+Completed static publication package: `/home/derrick/.dsh/projects/aerobeat/.vr-height-dec3/.tmp/knee-model-review-publish/`, eleven files: HTML/CSS, five PNGs, actual spin WebM and three GLBs. It deliberately excludes the capture app, SDK, drivers and any playable entry.
 
-Native tracker owner `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`, latest revision589373. Required new keys: `knee-concept-grabber`, `knee-concept-new-target`, `knee-concept-trail`, `knee-concept-composition`, `knee-model-turntable-scene-proof`, `knee-human-real-song`. Four concepts remain pending with actual LOCAL screenshots; model proof pending; human-real-song records actual rejected review. Earlier required rows and accepted Boxing/controlled evidence remain. The new denominator reflects only Derrick's explicit expanded brief. The native tool is the live matrix; this plan is not a duplicate matrix.
+The source checkpoint contains the completed models, scene, gallery and media. Next, ask C4 to use the existing sole publisher for `/review/knee-strike-models/` and an index link labelled **View knee-strike model review**. Keep the old concept page/history and withdrawn playable state. Verify the served static files after publication, then request human model/in-scene look approval. **No model URL is public yet. No further browser run is needed for the completed local capture.**
 
-No new approved golden exists. After explicit selection, pin the chosen files/revision as design truth and declare applicable `ui_fidelity` states before implementation. No self-comparison or invented5% pass is valid now. October plan `.plans/2026-10-20-boxing-spacing-repetition-knee-strikes.md`77 approves hover-shell-strike-v1 “for now” and a separate wearable segmented-lightwrap, not the new grabber/composition. Dedicated overhead-grabber approval was not found in the scoped history.
+## Acceptance and history
 
-## Execution status and other work
+Native acceptance tracker owner `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`; query before writes. Relevant keys: `knee-concept-grabber`, `knee-concept-new-target`, `knee-concept-trail`, `knee-concept-composition`, `knee-model-turntable-scene-proof`, `knee-human-real-song`. This plan is not a duplicate matrix. Model row remains pending publication/human approval; the human-real-song rejection remains FAIL.
 
-- DONE: draw all nine options; integrate both compositions; local browser validation; source commit/push; public folder/index action; independent HTTP checks; rejection/withdrawal records.
-- IN PROGRESS: persist this publication checkpoint/Bead updates; obtain human concept decision. Preserve the eight foreign untracked files.
-- Served35 f8q9q: separate plan `.plans/2026-12-04-served35-guest-runtime-qa.md`. R1 false anchor-file abort retained. C4's14:50 standing Spark-C claim supersedes expired booking requirements; exact runtime limits and cleanup still bind. R2 resolver succeeded but owner selected an absent default headless shell before context; case NOT RUN. Fresh exact absence20:16:24Z passed, standing claim retained. Diagnosis `.plans/2026-12-04-served35-r2-startup-diagnosis.md`; C4 approved the one-property private explicit-retained-Chrome owner at15:21. R3 ran the unchanged guest case:165/166FAIL378s on post-selection Resume countdown observation, while native trace itself shows current-gesture3 then playing. Exact cleanup completed20:34:06Z; no browser remains. C4 approved one corrected-checkpoint R4 after Integration's regression-tested handoff; awaiting that artifact, no product PASS claimed.
-- Later: separately approved Boxing height, sky-entry and missing-blocks work. Row families remain.
+`ui_fidelity`: creative3D look review against approved text revision2 and native palette/stroke. No comparable approved3D raster golden exists. Do not invent a self-comparison,5% fidelity pass, physical comfort, live-camera/tracking or human scoring credit. Register actual approved views as design truth only after human review.
+
+Earlier2D concepts46884bef and public publisher proof6654b456 remain history. Derrick rejected the earlier playable at14:09: guard-like cues slid down-left, action was unusable and song integration missing. That candidate used synthetic charts over retained real audio. The publisher withdrew its Play entry, proof4c526f28; folder/history retained. October hover-shell approval is not approval of these new models.
+
+## Other assigned work
+
+- Served35 `f8q9q` CLOSED: actualR4 PASS186/186 in372s/0pageErrors, strict cleanup PASS21:19:38.724869Z before logs. R3FAIL165/166 retained; C4/Integration already informed, source freeze cleared. No further guest replay. Separate served35 plan has the full record.
+- Height `4x3av`: source-confirmed sparse32beat proposal ready for choice. BPM/beats exist; real intensity/pitch/phrase detection does not. Preserve existing row/speed/spacing/reach checks, no invented2second rule. No implementation before choice.
+- Sky-entry40jkz and missing-blocksatw4a remain queued.

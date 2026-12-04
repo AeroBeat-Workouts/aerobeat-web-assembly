@@ -1,17 +1,34 @@
 # Proposal: varied straight-punch heights
 
-Status: queued draft; no implementation. Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-4x3av`, blocked by the Flow knee fix `aerobeat-web-assembly-cj4yw.8`.
+Status: **READY FOR CHOICE — source inputs confirmed; human choice pending, no implementation.** Owner: C19, reporting to C4. Bead: `aerobeat-web-assembly-4x3av`; original Flow dependency `aerobeat-web-assembly-cj4yw.8` is closed.
 
 ## Decision and limits
 
-Derrick kept the current row-based punch families after the comparison, relayed by C4 on Dec4 at11:17 ET. Add variation to straight-punch height, not to the straight/hook/uppercut classification. Stay within the existing low/middle/high tiers, at most ±0.40 world units (WU). Preserve comfortable upper-body reach, deterministic charts and the current scoring geometry. Do not change the current knee candidate or add settings.
+Derrick's Dec4 choice keeps row-based straight/hook/uppercut families. Propose straight-height variation only, within existing low/middle/high tiers and ±0.40 world units (WU). No implementation before design choice.
 
-## Options for review
+## Confirmed source inputs
 
-1. **Phrase position — recommended first version.** Use existing beat/bar timing to choose a small repeating height contour over a phrase. Prefer the middle tier between deliberate low/high accents. This is cheap, reproducible and works without reliable pitch analysis; it is less closely tied to a song's melody.
-2. **Musical intensity.** Select more varied tiers at stronger accents, using an existing intensity signal only if the producer already exposes one reliably. This can feel more musical, but busy sections must not become constant high reaches. Fall back to middle when the signal is absent.
-3. **Pitch contour.** Follow confident rising/falling melodic phrases. This may be expressive, but mixed/percussive music makes pitch unreliable and could require work outside this small change. Use middle when confidence is insufficient; do not add a new analysis service for this version.
+Inspected local content HEAD `471902d3511058cf6669f3575ffab976c6fc74ef` and authoring HEAD `d5007521baed89561695f39f349fd82b746b4224` on December4. Content's README identifies authoring as the converter owner; followed that boundary only.
 
-## Execution after review
+- `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-content/src/package-content.js` lines220–240: runtime composition copies existing beats and applies modifiers; it does not derive musical features.
+- `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-content-authoring/src/converter.js` lines49–55,218–239,703–704: available inputs include positive song BPM, chronological source-note beat starts, cells, hands and directions; beat-to-ms uses that BPM. A fixed beat grid is available, not detected bars, meter or musical phrases.
+- Same converter lines327–334,598,686–688: row selects punch family; balanced-row selection exists, but `spatialTarget` currently fixes straights to row0. A proposal must change straight placement deliberately, not assume balanced rows already vary its final target. Keep family classification separate.
+- `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-content-authoring/src/worker-protocol.js` lines111–126: conversion boundary exposes timing/source metadata and audio path/hash, not measured loudness/onset strength, melodic pitch or confidence. Chart density/positions are not musical intensity. Those signals are unavailable on this inspected path.
 
-Confirm available inputs in the owning generator, then send the short recommendation/options to C4/Derrick **before implementing**. After the design choice, write a deterministic focused regression and exercise a normal built straight-punch section. Verify varied height with unchanged punch family, tier bounds and contact geometry. Record actual comfort feedback separately. Documentation and source commit/push belong to that approved implementation slice.
+## Three options
+
+1. **Beat-grid phrase proxy — recommend.** Deterministic accents using existing beat starts/BPM; cheap, reproducible, but not true phrase detection. Do not claim 4/4 meter was supplied.
+2. **Musical intensity.** Stronger audio accents could select occasional high/low tiers, but no actual intensity input is exposed here. Middle fallback; defer rather than substitute note density or introduce audio analysis.
+3. **Pitch contour.** Confident melodic rises/falls could select tiers, but neither pitch nor confidence is exposed. Middle fallback; defer without a new analysis service.
+
+## Recommended rule and comfort
+
+Use middle by default. In each fixed32-beat block anchored to source beat0, nominate the first straight within beats8–9 for high, and24–25 for low; all others stay middle. Missed windows are skipped, never queued. This is a proposed sparse beat-grid pattern, not detected song structure.
+
+Example at120BPM: eligible straights at beats0,8,16,24,32 become middle/high/middle/low/middle, repeating identically on reimport. Never change family, hand, lateral position or timing to fit the pattern.
+
+Allow accents only when adjacent same-hand heights are at most one tier apart and existing speed, spacing and reach checks permit the transition. Otherwise use middle; no direct low↔high jumps. Keep calibrated reach and ±0.40WU limits: approved constraints, not measured comfort. Preserve Seated, One-handed, speed, obstacle/spacing checks and scoring/contact algorithms; visible/judged placement must agree. Missing timing means no added variation, never bypass invalid-input rejection.
+
+## Next decision
+
+C4/Derrick: choose the sparse beat-grid rule or defer for a genuinely available musical signal. No settings, schema, runtime, artwork or product edits now. After approval, the generator owner implements with deterministic regressions and a normal built straight section; human comfort remains a separate actual check.
