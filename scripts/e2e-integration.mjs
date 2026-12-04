@@ -3006,7 +3006,7 @@ async function pairedWorkoutRecording(J) {
       // Do not reset clocks, shorten leases, remove devices, or call an uploading view unavailable.
       const deadline = Date.now() + grace + 15000;
       while (feedback.views?.find((view) => view.view === 'front')?.state === 'uploading' && Date.now() < deadline) {
-        await sleep(2000); feedback = await getFeedback();
+        await J.sleep(2000); feedback = await getFeedback();
       }
       must(`${J.j} actual producer explicitly declares Front missing, never uploading/pending/saved`,
         feedback.views?.find((view) => view.view === 'front')?.state === 'missing', JSON.stringify(feedback));

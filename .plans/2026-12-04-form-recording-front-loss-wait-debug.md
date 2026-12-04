@@ -1,6 +1,6 @@
 # Front-loss test wait: diagnosis and repair
 
-Status: diagnosis complete; fix and genuine rerun pending. Parent owns f0hw.24.7.2. The original objective remains open.
+Status: diagnosis complete and minimal fix applied. The actual-loop regression reproduced the same ReferenceError before repair; the repaired loop and recording suites pass. Genuine full-grace rerun remains pending. Parent owns f0hw.24.7.2. The original objective remains open.
 
 ## Exact observed failure
 
