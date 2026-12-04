@@ -16,6 +16,16 @@ Every modified chart/score identity is unranked/local-only. Source integration r
 
 Source regressions: `node --test test/workout-modifiers.test.js test/xr-equipment-source.test.js`. These are not public/built acceptance; actual webcam/IWER and menu/tier journeys remain pending the owning plan.
 
+## Authored transition review (source integration)
+
+After selecting an approved downloaded package, call `await game.setAuthoredTransitionSelection({packageId, mode:"mixed", direction:"ninety"})` before normal Start. This is an explicit, component-local next-run choice, not a new menu control or automatic opt-in for every annotated song. Pass `null` to clear it. Calibration, Play and pause lock changes. Another package does not inherit the choice.
+
+Start resolves both real Flow and Boxing streams through the content runtime, including normal workout modifiers and the denser native VR Boxing chart when present. It configures native Mixed mode and ninety heading plans from the loaded, validated schema3 musical sidecar. Adaptive difficulty does not substitute another chart for this authored review. The review requires Knee strikes off and does not replace Recorded Test. Ordinary songs retain their existing paths.
+
+Cues use actual authored cue-to-cut intervals and exact stance action times. Their animations run once and hold until the authored end. Theme kits `winter-holidays` and `new-years` select the Winter and New Year signs; Aqua/default kits use Aqua signs. Incoming equipment is resolved from the same frame's audio time, not the previous mode. In XR, derived controller calibration and the lane transform share the authored heading while the committed body calibration and world facing stay unchanged. Full selected demand must clear every cut; the SDK rejects unsafe plans rather than shifting them or dropping targets.
+
+Focused source checks are `node --test test/authored-transition-timeline.test.js test/authored-transition-runtime.test.js`. Real converter/export/binary-loader/content/SDK fixtures are source evidence, not genuine-song, visual-fidelity, normal-menu or physical-device acceptance. The owning integration lane must pin the matching content, gameplay and renderer changes and validate the actual normal app, audio, Start and all three themes. Fresh-generator acceptance remains separate from this explicitly hand-authored review.
+
 ## Menu integration build (branch `menu-integration`)
 
 This branch puts the shared menu (`src/menu`) in front of the real game. main keeps the current UI until Derrick approves the switch. Plan: `.plans/2026-12-01-menu-integration.md`.
