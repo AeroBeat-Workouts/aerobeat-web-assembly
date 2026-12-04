@@ -86,9 +86,12 @@ try {
       const game = page.locator('aero-game');
       if (input === 'flat') { await installUpperBodyFeed(game, hand); await page.waitForFunction(() => Boolean(document.querySelector('aero-game')?.graph)); }
       await game.evaluate(async (g, options) => {
-        // Known pending dependency: external is JSON-only. Replace this selection
-        // only after 71's genuine v2 import/store/library handoff; never strip plans.
-        await g.selectContent({ kind: 'external', url: options.packageUrl });
+        // Requires 71's approved importPackage pin: real bytes, real persistence,
+        // then the existing collection selection. Never use JSON or a fake handle.
+        const response = await fetch(options.packageUrl);
+        if (!response.ok) throw new Error(`Playable package HTTP ${response.status}`);
+        const imported = await g.graph.authoring.importPackage(new Uint8Array(await response.arrayBuffer()));
+        await g.refreshLibrary(undefined, { preferredCollectionId: imported.collection.collectionId });
         const annotations = await g.graph.content.getMusicalVariants();
         if (annotations?.schemaVersion !== 2 || !Array.isArray(annotations.kneePlans)) throw new Error('Normal binary loader did not expose closed v2 knee plans');
         const ruleset = options.input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1';
