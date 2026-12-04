@@ -1,0 +1,929 @@
+{
+  "schema": "aerobeat-ghost-fidelity-artifacts/v1",
+  "generated_at": "2026-12-04T03:00:03.575Z",
+  "host": "derrick-Legion-Go-8APU1",
+  "design_truth": {
+    "revision": 2,
+    "commit": "a0994ad96b710e291b1e4c26c684eb428d1328de",
+    "files": [
+      "design/ghosts/index.html",
+      "design/ghosts/ghost-board.svg"
+    ],
+    "rendered": "design/ghosts/ghost-board.svg",
+    "option": "A"
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1200,
+    "checkCRC": true,
+    "deflateChunkSize": 32768,
+    "deflateLevel": 9,
+    "deflateStrategy": 3,
+    "inputHasAlpha": true,
+    "bitDepth": 8,
+    "colorType": 6,
+    "inputColorType": 6,
+    "dpr": 1
+  },
+  "reference_capture": {
+    "viewport": {
+      "width": 1440,
+      "height": 1200,
+      "dpr": 1
+    },
+    "fontsReady": true,
+    "cssAnimationsFrozen": true,
+    "svgPresent": true,
+    "title": "AeroBeat Ghosts — luminous mannequin candidate"
+  },
+  "capture_protocol": "Reference rendered in local Chromium with fonts ready and CSS frozen. Actual PNGs copied byte-for-byte from supplied real Play reports; same-load observations preserved. No actual browser renderer/fixture, resize, mask or clip. Parent owns same-host run provenance; old reports lacking host identity do not independently establish it.",
+  "token_policy": "FREEFORM: no required token or pixel assertions. No mapped DOM token asserts exist for this WebGL/concept-board pairing. Table reports same-load native observations and explicit noncommensurate/N/A values, never CSS stand-ins.",
+  "human_gate": "before release promotion; pending parent image inspection and explicit human accept/fix disposition",
+  "states": [
+    {
+      "state": "ghost-playing-flow",
+      "tier": "freeform",
+      "source_report": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/evidence/runtime-4abecada-xr-live/xr-result.json",
+      "source_screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/evidence/runtime-4abecada-xr-live/xr-paused.png",
+      "build": {
+        "entry": "http://localhost:5173/",
+        "moduleScripts": [
+          "http://localhost:5173/assets/cooperative-DV0X-604.js",
+          "http://localhost:5173/assets/validator-CIaiGiLP.js",
+          "http://localhost:5173/assets/src-ojgMgLu1.js"
+        ]
+      },
+      "input_kind": "xr",
+      "capture_observation": {
+        "screenshot": "design/ghosts/evidence/runtime-4abecada-xr-live/xr-paused.png",
+        "name": "paused",
+        "viewport": {
+          "width": 1440,
+          "height": 1200,
+          "dpr": 1
+        },
+        "state": "paused_manual",
+        "inputKind": "xr",
+        "ghost": {
+          "visible": true,
+          "mode": "flow",
+          "actorCount": 1,
+          "pooledActorCount": 1,
+          "meshCount": 2,
+          "materialCount": 1,
+          "pooledPartCount": 22,
+          "visiblePartCount": 20,
+          "presentationOffsetWorldUnits": {
+            "x": -3.3,
+            "y": -0.3,
+            "z": -4.5
+          },
+          "presentationScale": 0.6
+        },
+        "opacity": 0.65,
+        "bandSpacing": 0.34800001382827755,
+        "fontsReady": true,
+        "cssAnimationsFrozen": true
+      },
+      "capture_qualification": "QUALIFIED",
+      "qualification_issues": [],
+      "artifacts": {
+        "reference": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/approved-a-reference.png",
+        "real": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/flow-actual.png",
+        "diff": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/flow-diff.png",
+        "side_by_side": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/flow-side-by-side.png"
+      },
+      "tokens": [
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "mode / equipment",
+          "mockup": "flow: two sabers illustrated",
+          "real": "flow",
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Native mode observed; equipment silhouette needs image review."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "opacity",
+          "mockup": "SVG layered fill/stroke/halo opacities; no single equivalent",
+          "real": 0.65,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Actual shader uniform, not measured screen alpha or exact material parity."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "bandSpacing",
+          "mockup": "Five irregular SVG torso lines at y112/153/198/265/330",
+          "real": 0.34800001382827755,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Native world-space shader spacing is not SVG pixels."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "presentationOffsetWorldUnits",
+          "mockup": "SVG Flow translate(263,292), Boxing translate(711,292)",
+          "real": {
+            "x": -3.3,
+            "y": -0.3,
+            "z": -4.5
+          },
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Different coordinate systems; not a position equality assertion."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "presentationScale",
+          "mockup": "SVG illustration scale .86",
+          "real": 0.6,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "World-space and illustration scales are not commensurate."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "actorCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "pooledActorCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "meshCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 2,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "materialCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "pooledPartCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 22,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "visiblePartCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 20,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "color",
+          "mockup": "SVG cyan rim/bands; layered gradients",
+          "real": "N/A: no actual color readback",
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "No exact color claim, CSS token assertion or fabricated pass."
+        }
+      ],
+      "pixel_diff": {
+        "changed_pixels": 1727999,
+        "total_pixels": 1728000,
+        "percent": 99.99994212962963,
+        "method": "Exact RGBA inequality; zero threshold; full unmasked frame; magenta = changed, black = identical. Advisory only; no freeform pixel assertion.",
+        "bounding_region": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 1200
+        },
+        "regions": [
+          {
+            "x": 0,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 99.9982638888889,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          }
+        ]
+      },
+      "residual_deltas": [
+        {
+          "class": "below-tier",
+          "description": "Background/layout: reference is a two-mode annotated concept board; actual is the full live Photosphere/game HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score."
+        },
+        {
+          "class": "below-tier",
+          "description": "Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 22-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies."
+        },
+        {
+          "class": "below-tier",
+          "description": "Pose/placement: concept has a fixed neutral stance and illustration transforms; actual preserves the recorded paused pose, lateral world-space offset and camera projection. Full body and both mode tools must be inspected; no cropping or masking hides defects."
+        },
+        {
+          "class": "below-tier",
+          "description": "Material: concept gradients, blurred halo and sparse irregular lines differ from runtime rim/band shader, transparency and scene compositing. Uniforms are not screen color/alpha measurements."
+        }
+      ],
+      "verdict": "NOT_ASSESSED",
+      "review": "Parent must inspect actual artifacts and disposition residuals. Qualification/counters/nonblank check do not prove whole-body visibility or visual fidelity."
+    },
+    {
+      "state": "ghost-playing-boxing",
+      "tier": "freeform",
+      "source_report": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/evidence/runtime-4abecada-camera-boxing-live-r3/camera-result.json",
+      "source_screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/evidence/runtime-4abecada-camera-boxing-live-r3/camera-paused.png",
+      "build": {
+        "entry": "http://localhost:5173/",
+        "moduleScripts": [
+          "http://localhost:5173/assets/cooperative-DV0X-604.js",
+          "http://localhost:5173/assets/validator-CIaiGiLP.js",
+          "http://localhost:5173/assets/src-ojgMgLu1.js"
+        ]
+      },
+      "input_kind": "camera",
+      "capture_observation": {
+        "screenshot": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/design/ghosts/evidence/runtime-4abecada-camera-boxing-live-r3/camera-paused.png",
+        "name": "paused",
+        "viewport": {
+          "width": 1440,
+          "height": 1200,
+          "dpr": 1
+        },
+        "state": "paused_manual",
+        "inputKind": "camera",
+        "ghost": {
+          "visible": true,
+          "mode": "boxing",
+          "actorCount": 1,
+          "pooledActorCount": 1,
+          "meshCount": 2,
+          "materialCount": 1,
+          "pooledPartCount": 22,
+          "visiblePartCount": 20,
+          "presentationOffsetWorldUnits": {
+            "x": -3.3,
+            "y": -0.3,
+            "z": -4.5
+          },
+          "presentationScale": 0.6
+        },
+        "opacity": 0.65,
+        "bandSpacing": 0.34800001382827755,
+        "fontsReady": true,
+        "cssAnimationsFrozen": true
+      },
+      "capture_qualification": "QUALIFIED",
+      "qualification_issues": [],
+      "artifacts": {
+        "reference": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/approved-a-reference.png",
+        "real": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/boxing-actual.png",
+        "diff": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/boxing-diff.png",
+        "side_by_side": "/home/derrick/.dsh/projects/aerobeat/.ghosts-design-plan/.ui-fidelity/evidence/7s3p-final/boxing-side-by-side.png"
+      },
+      "tokens": [
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "mode / equipment",
+          "mockup": "boxing: gloves illustrated",
+          "real": "boxing",
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Native mode observed; equipment silhouette needs image review."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "opacity",
+          "mockup": "SVG layered fill/stroke/halo opacities; no single equivalent",
+          "real": 0.65,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Actual shader uniform, not measured screen alpha or exact material parity."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "bandSpacing",
+          "mockup": "Five irregular SVG torso lines at y112/153/198/265/330",
+          "real": 0.34800001382827755,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Native world-space shader spacing is not SVG pixels."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "presentationOffsetWorldUnits",
+          "mockup": "SVG Flow translate(263,292), Boxing translate(711,292)",
+          "real": {
+            "x": -3.3,
+            "y": -0.3,
+            "z": -4.5
+          },
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Different coordinate systems; not a position equality assertion."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "presentationScale",
+          "mockup": "SVG illustration scale .86",
+          "real": 0.6,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "World-space and illustration scales are not commensurate."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "actorCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "pooledActorCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "meshCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 2,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "materialCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 1,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "pooledPartCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 22,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "visiblePartCount",
+          "mockup": "N/A: SVG illustration, not a native actor pool",
+          "real": 20,
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "Same-page-load renderer descriptor; counters do not establish on-screen framing."
+        },
+        {
+          "selector": "native WebGL ghost (no mapped DOM selector)",
+          "property": "color",
+          "mockup": "SVG cyan rim/bands; layered gradients",
+          "real": "N/A: no actual color readback",
+          "tolerance": "freeform / not asserted",
+          "result": "NOT_ASSERTED",
+          "note": "No exact color claim, CSS token assertion or fabricated pass."
+        }
+      ],
+      "pixel_diff": {
+        "changed_pixels": 1727999,
+        "total_pixels": 1728000,
+        "percent": 99.99994212962963,
+        "method": "Exact RGBA inequality; zero threshold; full unmasked frame; magenta = changed, black = identical. Advisory only; no freeform pixel assertion.",
+        "bounding_region": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 1200
+        },
+        "regions": [
+          {
+            "x": 0,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 0,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 240,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 99.9982638888889,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 480,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 720,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 0,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 240,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 480,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 720,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 960,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          },
+          {
+            "x": 1200,
+            "y": 960,
+            "w": 240,
+            "h": 240,
+            "percent": 100,
+            "structural": false
+          }
+        ]
+      },
+      "residual_deltas": [
+        {
+          "class": "below-tier",
+          "description": "Background/layout: reference is a two-mode annotated concept board; actual is the full live Photosphere/game HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score."
+        },
+        {
+          "class": "below-tier",
+          "description": "Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 22-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies."
+        },
+        {
+          "class": "below-tier",
+          "description": "Pose/placement: concept has a fixed neutral stance and illustration transforms; actual preserves the recorded paused pose, lateral world-space offset and camera projection. Full body and both mode tools must be inspected; no cropping or masking hides defects."
+        },
+        {
+          "class": "below-tier",
+          "description": "Material: concept gradients, blurred halo and sparse irregular lines differ from runtime rim/band shader, transparency and scene compositing. Uniforms are not screen color/alpha measurements."
+        }
+      ],
+      "verdict": "NOT_ASSESSED",
+      "review": "Parent must inspect actual artifacts and disposition residuals. Qualification/counters/nonblank check do not prove whole-body visibility or visual fidelity."
+    }
+  ],
+  "overall_verdict": "NOT_ASSESSED"
+}

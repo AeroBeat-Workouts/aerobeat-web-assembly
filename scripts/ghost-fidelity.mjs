@@ -19,7 +19,8 @@ for (const name of ['flow', 'boxing', 'out']) assert.ok(flag(name), `Missing --$
 const out = path.resolve(flag('out'));
 const require = createRequire(path.join(path.resolve(process.env.AEROBEAT_QA_REPO ?? repo), 'package.json'));
 const { chromium } = require('playwright');
-const { PNG } = require('pngjs');
+// Reuse the PNG codec already exported by the installed Playwright; no new dependency.
+const { PNG } = require('playwright-core/lib/utilsBundle');
 const viewport = { width: 1440, height: 1200 };
 const revision = 'a0994ad9';
 const referenceFile = 'design/ghosts/ghost-board.svg';
@@ -71,11 +72,11 @@ function input(mode) {
   check(capture.viewport?.width === 1440 && capture.viewport?.height === 1200 && capture.viewport?.dpr === 1 && canonical(image), 'Not canonical 1440x1200 / DPR1');
   check(capture.fontsReady === true && capture.cssAnimationsFrozen === true, 'Missing same-load fonts-ready/CSS-freeze observation');
   check(nonblank(image), 'Blank actual PNG');
-  check(ghost?.visible === true && ghost?.actorCount > 0 && ghost?.pooledPartCount === 20 && ghost?.visiblePartCount > 0, 'Missing nonzero visible actor / 20-part pool');
+  check(ghost?.visible === true && ghost?.actorCount > 0 && ghost?.pooledPartCount === 22 && ghost?.visiblePartCount > 0, 'Missing nonzero visible actor / 22-part pool');
   check(stableCheck?.pass === true && paused?.purpose === 'play' && still?.purpose === 'play'
     && paused?.state === 'paused_manual' && still?.state === 'paused_manual'
     && Math.abs(still.songMs - paused.songMs) < 1 && still.clock?.playing === false
-    && Array.isArray(paused.ghostPose) && paused.ghostPose.length === 20
+    && Array.isArray(paused.ghostPose) && paused.ghostPose.length === 22
     && JSON.stringify(paused.ghostPose) === JSON.stringify(still.ghostPose), 'No stable actual real-Play pause/pose proof');
   check(capture.inputKind === report.source && ['camera', 'xr'].includes(report.source), 'Missing actual input identity');
   check(Number.isFinite(capture.opacity) && capture.opacity > 0 && Number.isFinite(capture.bandSpacing) && capture.bandSpacing > 0, 'Missing nonzero same-load material parameters');
@@ -149,7 +150,7 @@ const states = inputs.map(({ mode, file, report, capture, screenshot, image, iss
   ];
   const residuals = [
     { class: 'below-tier', description: 'Background/layout: reference is a two-mode annotated concept board; actual is the full live Photosphere/game HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score.' },
-    { class: 'below-tier', description: 'Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 20-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies.' },
+    { class: 'below-tier', description: 'Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 22-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies.' },
     { class: 'below-tier', description: 'Pose/placement: concept has a fixed neutral stance and illustration transforms; actual preserves the recorded paused pose, lateral world-space offset and camera projection. Full body and both mode tools must be inspected; no cropping or masking hides defects.' },
     { class: 'below-tier', description: 'Material: concept gradients, blurred halo and sparse irregular lines differ from runtime rim/band shader, transparency and scene compositing. Uniforms are not screen color/alpha measurements.' },
     ...issues.map(description => ({ class: 'capture-issue', description })),
