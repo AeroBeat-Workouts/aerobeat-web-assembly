@@ -1,4 +1,14 @@
-# Transition cue proposal 3 — awaiting Derrick's approval
+# Transition cue review
+
+## V4 timing controls — prepared, not published
+
+Derrick's05:37 ET request is implemented in `transition-cue-v4.html` at88f78945. Three independent native number steppers show exact integer milliseconds. Mode morph and stance swap use one-way durations(default2400ms each); lane arrows use a complete outward-and-back cycle(default950ms). Changes are live and preserve cycle position. Pause and manual frame remain available. No timing persistence or product renderer change was added.
+
+Parent Chromium check273 passed on the actual page:400ms one-way mode measured799.13ms roundtrip;300ms arrow cycle measured294.26ms left/298.86ms right;500ms one-way stance measured999.55ms roundtrip. Changing only arrow speed left the mode period797.59ms. Exact1333/911/1877ms entry, pause/manual frame, all three themes, seven icon cards and390px layout passed, with no warning, error, pageerror or WebGL error. Desktop/mobile captures are `captures/transition-cue-v4-controls-desktop.png` and `captures/transition-cue-v4-controls-mobile.png`; their entered values are test values, not Derrick's final timing choices.
+
+All current v4 shapes are explicitly provisional v3 artwork. Await Derrick's SVGs, integrate those source shapes and recheck the affected views BEFORE bsgen6364 publishes v4 to the SAME existing review URL. Public v3 remains unchanged. These are review controls and candidate screenshots, not runtime design approval, a golden match or installed acceptance. Owning plan: `.plans/2026-12-04-transition-cue-v4.md`, Beads vzbl.6/.6.1.
+
+## Proposal 3 — prior published candidate
 
 `transition-cue-v3.html` addresses Derrick's19:39/19:42 feedback: actual SVG contour interpolation, crossed blades with separated guarded handles, recognizable gloves, contained icons and a single world-space textured plane without inter-saber z-fighting. Original MIT paths are resampled to384points per hand. One reused1024² RGBA texture consumes4MiB of the96MiB GPU texture budget; no mipmaps or external dependencies. This is still a design mockup, not runtime UI.
 

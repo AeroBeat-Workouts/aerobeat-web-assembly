@@ -1,6 +1,6 @@
 # Transition cue v4: live timing review
 
-Status: approved controls in progress; Derrick's SVGs pending.
+Status: controls implemented and actual Chromium QA passed. Derrick's SVGs are the next dependency; v4 is not published.
 Beads: aerobeat-web-assembly-vzbl.6 owned by Lead71; .6.1 is the focused controls-coder lane.
 Owner: Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8.
 
@@ -12,9 +12,9 @@ Start from immutable v3 at c0ec575. Create transition-cue-v4.html; preserve v3 a
 
 ## Tasks
 
-1. Checkpoint this plan and claim a new child Bead under vzbl. One focused coder owns only the v4 HTML; Lead owns documentation and QA.
-2. Prepare independent live controls. Preserve the real WebGL scene, themes, contour interpolation, manual frame/pause controls and memory budget. No product renderer/SDK/assembly changes, no dependencies or new server.
-3. Parent uses existing local Chromium/Playwright setup to exercise all three real controls, values and measured animation periods, pause/frame/theme controls, and capture the page. Require no page/console/WebGL errors. This candidate has no approved golden; captures are review evidence, not fidelity or installed acceptance.
+1. Complete: checkpoint dd859531 pushed before code. Parent .6 claimed by Lead71; coder fdb35afc-fabc-4966-b7ad-654319c34ed2 owns .6.1 and only the v4 HTML. Direct-child launch verified running05:41. Lead owns documentation and QA. Existing canonical Playwright/Chromium resolves locally; no fleet or server dependency.
+2. Complete: HTML-only88f78945dba5295e2c0ccb7298de31430e0abb0d pushed/remote verified. Three native integer-ms steppers use simple independent phase-preserving cycle numbers. Existing WebGL/contour paths/themes/4MiB texture are unchanged. No product renderer/SDK/assembly files, dependencies, persistence or server added.
+3. Complete: parent bash273 PASS on actual Chromium.400ms one-way mode measured799.13ms roundtrip;300ms arrow measured294.26left/298.86right;500ms one-way stance measured999.55. Arrow-only edit preserves mode797.59ms period. Exact1333/911/1877ms entry, pause/manual frame, all3themes/7iconcards and390px no-overflow layout PASS. Zero warning/error/pageerror/WebGLerror. Actual desktop1440x1250 and mobile390x950 captures are in mockups/captures/transition-cue-v4-controls-{desktop,mobile}.png and were visually inspected. Their numbers are test values, not Derrick's final choices. This candidate has no approved golden; not fidelity or installed acceptance. Coder scoped matrix fdb35afc-fabc-4966-b7ad-654319c34ed2 keys morph-speed/lane-speed/stance-speed3/3local-built PASS; .6.1 closed by its actual actor after parent QA, Dolt pushed. Parent .6 staysopen for SVG integration/publication. Stop controls verification here.
 4. Integrate supplied SVG source shapes when received; retain actual morphing rather than a crossfade. Recheck affected states and update mockups/README.
 5. Commit/push intentional files and hand exact v4 pin to publisher6364. Publish only after SVG integration, then independently verify the same actual public URL and report to C4.
 
