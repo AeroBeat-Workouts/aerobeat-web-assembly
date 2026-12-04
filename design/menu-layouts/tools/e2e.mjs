@@ -1642,8 +1642,11 @@ await page.evaluate(() => {
       return max;
     };
     for (const v of viewports) for (const [axis, edge, sign] of [['y', v.y, 1], ['y', v.y + v.h, -1], ['x', v.x, 1], ['x', v.x + v.w, -1]]) {
-      const near = band(v, axis, edge, sign, 0, 3), far = band(v, axis, edge, sign, 12, 17);
-      if (near > 0 && near <= 90 && far >= 180) proofs.push({ key: item.key, axis, edge, glyphAlpha: { near, far } });
+      // Max glyph alpha per 4px band from the edge must rise (ignoring empty bands)
+      // from attenuated to near-opaque; a hard clip shows full-alpha ink at once.
+      const bands = [[0, 4], [4, 8], [8, 12], [12, 17]].map(([a, b]) => band(v, axis, edge, sign, a, b)).filter(a => a > 0);
+      if (bands.length >= 3 && bands[0] <= 200 && bands.at(-1) >= 180 && bands.every((a, n) => n === 0 || a > bands[n - 1] + 2))
+        proofs.push({ key: item.key, axis, edge, glyphBands: bands });
     }
     return proofs;
   };
