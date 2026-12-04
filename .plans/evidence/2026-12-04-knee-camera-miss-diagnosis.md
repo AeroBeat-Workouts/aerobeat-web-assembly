@@ -55,6 +55,12 @@ The actual flatBoth case on retained da35 with corrected motion has produced bot
 
 Add a bounded, read-only subscription to the existing public GP snapshot stream. During the action's reservation retain native wall/song time, calibration/readiness, the current measured input evidence/source identity and the shared sequence view. Save this even when an assertion fails. Do not change progression, inject evidence into GP, inspect private state or advance a second clock. Use the actual trace with the same public reducer to locate the first divergence and distinguish the leading hypotheses. One newly granted real diagnostic run is the next product check; no current slot or claim may be reused.
 
+## Latest actual attempt — 06:20 slot
+
+Job285 never created a browser context. The actual cgroup and8GiB limit matched, but16 of99 owned thread masks were0–3 instead of assigned4–7. The new guard correctly stopped before any application case. This is a separate staging failure, not a new knee result or evidence of the intermittent knee's cause. Full containment JSON and independent cleanup are retained in `.tmp/knee-scored-play-0620/`. The0620 unit/cgroup, parent689372, browser689390, profilenRfWRp and both listeners were independently absent06:24:00. C4 released claim855a99f3700443eda1071ff0004c8b3c at06:24:36. No retry occurred.
+
+C4 reported the same issue in integration and supplied the Form Lead's proven recipe. The next initial launcher now validates its owned cgroup and8GiB first, explicitly assigns every thread of every current owned PID to4–7 after Chromium startup, re-reads all PIDs/thread masks, and repins stragglers at most once before a final check. Any failure still aborts before a context; this is initial containment setup, not a test retry. Node syntax and diff checks pass. This uses the existing launcher, not a new framework or product behavior. It requires a NEW grant/claim. The browser driver is unchanged at67e928; the next helper is staged asqa-0635, SHA3f1f5cca1a052cbabd36e2de5443201b5fe8739044e8259b160f67c1a42343f5.
+
 ## Focused diagnostic review
 
 Worker4f31 completed one read-only review. Normal flat GP.advance synchronously consumes the current body-grid snapshot before publishing. Other operations also publish, so these records are public publications, not automatically distinct reducer advances. Replay must deduplicate/join by native wall time and measured frame identity; no universal consumed-frame identity is being claimed.

@@ -2,7 +2,14 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 06:03 ET
+## Current checkpoint — Dec4, 06:30 ET
+
+- Diagnostic driver67e928 is pushed and unchanged. The new06:20 attempt did NOT reach a context or application case: its initial containment guard found16 of99 owned threads on0–3 rather than assigned4–7. No new functional result or frame trace exists, and this does not explain the earlier intermittent native MISS.
+- Job285 is collected exit1. Exact0620unit/cgroup, parent689372, browser689390, profilenRfWRp and listeners36926/36927 were independently absent06:24:00. C4 confirmed claim855a99f3700443eda1071ff0004c8b3c released06:24:36. No retry or carryover; all compute is returned. Evidence is retained in `.tmp/knee-scored-play-0620/`.
+- C4 supplied the Form Lead's proven startup-thread recipe. The existing launcher now validates its owned cgroup/memory limit, pins all current owned process/thread masks AFTER Chromium startup, re-reads, repins stragglers at most once, and verifies before the first context. Any failure still aborts. Syntax/diff checks pass. Next helperqa-0635 SHA3f1f5cca1a052cbabd36e2de5443201b5fe8739044e8259b160f67c1a42343f5; driverSHA35f9a2f61979fb66a5ecab9df6ea29bc9eaa00b4f7aa063ab92becf236940b4a. Runtime da35, SDK pins, build and all product gates remain unchanged.
+- Next: NEW Center window and NEW live C4-owned claim, then the same bounded firstBoth diagnostic; only on pass/fit run the remaining five existing flat cases. No retries/extra cases. Capture actual public inputs/time/sequence views before any reducer replay or product hypothesis. Bug17ymz remains in progress. The live C19 tracker records the prior private twohand failure; no knee acceptance promoted. Physical/VR/mode/future QA remains pending. Public comparison31/31 is untouched.
+
+## Historical checkpoint — Dec4, 06:03 ET
 
 - The real component has now produced one native Both HIT/good/+50 at+0.333ms after the genuine import/library/menu/calibration path. The actual inspected screenshot shows combo1/score50. An identical bounded repeat then produced nativeMISS, despite correct processed wrist positions and the shared hold phase. This is intermittent, not stable acceptance; other hand/Seated/VR cases remain unrun. Actual records are retained separately in `.tmp/knee-scored-play-0540/first` and `.tmp/knee-scored-play-0540-r2/first`.
 - Product runtime da35 and all SDK pins are unchanged. Source through5f45 is pushed. Current fixture-only work adds a bounded public frame observer and corrects expected contact-sign→native tier→points. GP2148 explicitly classifies contact at/before center as great100, later as good50; the earlier null-depth explanation and hardcoded good-only expectation were wrong and are corrected in the diagnosis. No scoring/timing/tolerance or input gate change is justified.
