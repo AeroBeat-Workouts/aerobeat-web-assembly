@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 09:13 ET
+## Current checkpoint — Dec4, 09:20 ET: frozen and ready for actual build/QA
+
+Product target0772f7a5fecb99cb5a8256cc16d3440e3cc57c2d/treec474ce0fb06162afed7c6d55305d04052ec33a0b is pushed on existingvr-dec3-recovery. It changes only renderer pin1f41/treeaf6bb plus this plan. Job389 Git/Dolt collected0; job385 prior result/diagnosis3d730f7e also collected0. All ordinary workers finished; no jobs, claim or remote work. Source repair complete, actual repair acceptance pending. Native tracker unchanged501837, public current3/13/ever5/13; do not convert source or partial native hits into full acceptance.
+
+Parent read ALL3 R2 helpers; syntax0. Frozen SHA256 runner3595259ef6aa34acf4a4435675dcf07f9f22d912be2aa48e62f05864f3359a97; nativee087cb06dd33d63c6472d68a7aff381bda5f4273954be252f024b18664788b54; launcher48792eafaaa62d4bc32f69851ad9e21d14052725b926364374530c5a1d124fd4. No driver/console/gate change. New exact service `aerobeat-c19-knee-qa-knee-review-r2.service`, output`qa-knee-review-r2`, containment`qa-knee-review-r2-containment.json`. R1 retained unchanged.
+
+C4 received READY/[claim-request]3321e946 on frozen product+source+helpers for NEW09:30–40 Center slot; request NEW C4-owned nativeC/aerobeat/8GiB/gpu=false at09:29:50 and explicit live assignment+ID. ID NOT YET received. No reuse3e. ONLY after09:30+success/live check/assignment: export APP_COMMIT=0772f7a5fecb99cb5a8256cc16d3440e3cc57c2d, RENDERER_COMMIT=1f41ed848798b73c40ba1f8fe963b4cb9ffd87cd, AEROBEAT_COMPUTE_START_AT=2026-12-04T14:30:00Z, AEROBEAT_COMPUTE_STOP_AT=2026-12-04T14:36:00Z; run `.tmp/launch-knee-review-r2.sh` as ONE tracked background job. It FF-only advances owned app8d45/renderer23c, leavesGP18ebb/other SDKs unchanged, calls the existing normal builder and prints fresh dist hashes, then kernel-proves all threads4–7/8GiB BEFORE one context. FirstVRBoth PASS+honestfit →5VR →2pairedcamera; fail-fast/no retries/extras. Collect job immediately on notice; copy ALL JSON/PNGs/containment LOCAL before release. Independent exact unit/cgroup/startupIDs/profile/process/listener absence by09:39, doneBOTH owners early enough for C4 release and [complete]by09:40. Rebook if not ready/no honest fit; no extension or carryover. Normal build and all8 are NOT run yet.
+
+## Historical checkpoint — Dec4, 09:13 ET
 
 **Both observed renderer defects now have one combined source fix.** Final renderer1f41ed848798b73c40ba1f8fe963b4cb9ffd87cd/treeaf6bbf38cc04d0cb71134106abc8a066f3590490 is pushed and clean. It includes the paired raster-depth repair and the owned HUD/dev-panel readback option from their first 2D context acquisition. Parent inspected the product changes. Source visuals/facade/types/unchanged strict console/all17 renderer scripts pass; these do not establish actual repaired appearance or console silence. Workerf19 is finished, no new review chain. Renderer bugsg21/5in closed SOURCE ONLY; assembly QA4/5 remain open.
 
