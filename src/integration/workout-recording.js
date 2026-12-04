@@ -5,24 +5,67 @@ import { createWorkoutRecordingPanel } from '../menu/workout-recording-panel.js'
 import { createWorkoutVideoSurface } from './workout-video-surface.js';
 import { createWorkoutRecordingIndicator } from './workout-recording-indicator.js';
 
-/** Frozen Feedback -> existing panel presentation. No ready-analysis DTO exists yet. */
+const METRICS = Object.freeze({
+  lean: { unit: 'projected_degrees', label: 'Projected torso lean', format: (value) => `${value.toFixed(1)}° (2D)` },
+  guard: { unit: 'visible_sample_fraction', label: 'Wrists near shoulders, visible samples', fraction: true, format: (value) => `${(value * 100).toFixed(1)}%` },
+  relativeHandActivity: { unit: 'torso_lengths_per_second', label: 'Relative hand activity', format: (value) => `${value.toFixed(2)} torso lengths/s` },
+  armBalance: { unit: 'left_travel_fraction', label: 'Left share of hand travel, not a symmetry target', fraction: true, format: (value) => `${(value * 100).toFixed(1)}%` }
+});
+const viewLabel = (view) => view === 'front' ? 'Front' : 'Side';
+const validValue = (metric, value) => Number.isFinite(value) && (!metric.fraction || (value >= 0 && value <= 1));
+
+/** Only schema1/modest2d-v1 measurements from the actual combinedAnalysis producer. */
+function measuredFeedback(analysis, entries) {
+  const supported = analysis?.version === 'modest2d-v1' && ['partial', 'ready', 'queued', 'processing', 'insufficient_visibility'].includes(analysis.status);
+  const views = supported && Array.isArray(analysis.views) ? analysis.views.filter((view) =>
+    view?.schemaVersion === 1 && view.metricVersion === 'modest2d-v1' && ['front', 'side'].includes(view.view)
+    && typeof view.modelVersion === 'string' && view.modelVersion.length > 0) : [];
+  const observations = (Array.isArray(analysis?.observations) ? analysis.observations : []).flatMap((item) => {
+    const metric = Object.hasOwn(METRICS, item?.metric) ? METRICS[item.metric] : null;
+    if (!metric || item.unit !== metric.unit || !validValue(metric, item.estimate)
+      || !Number.isFinite(item.confidence) || item.confidence < 0 || item.confidence > 1
+      || !views.some((view) => view.view === item.view && ['ready', 'partial'].includes(view.status))
+      || !Number.isFinite(item.timestampSec) || item.timestampSec < 0
+      || !Array.isArray(item.intervalSec) || item.intervalSec.length !== 2
+      || !item.intervalSec.every(Number.isFinite) || item.intervalSec[0] < 0 || item.intervalSec[1] < item.intervalSec[0]) return [];
+    return [{ ...item, text: `${viewLabel(item.view)} · ${metric.label}: ${metric.format(item.estimate)}; ${item.intervalSec[0].toFixed(1)}–${item.intervalSec[1].toFixed(1)}s; confidence ${(item.confidence * 100).toFixed(0)}%.` }];
+  });
+  // Pointer goes first: the existing panel shows at most three observation lines.
+  if (views.length && typeof analysis.pointer === 'string' && analysis.pointer.trim()) observations.unshift({ text: analysis.pointer });
+  const comparisons = (Array.isArray(entries) ? entries : []).flatMap((entry) => {
+    if (entry?.comparable !== true || entry.contextSource !== 'owner_selected'
+      || typeof entry.previousRecordingId !== 'string' || !entry.previousRecordingId
+      || !views.some((view) => view.view === entry.view && view.metricVersion === entry.metricVersion && view.modelVersion === entry.modelVersion)) return [];
+    return Object.entries(entry.deltas ?? {}).flatMap(([key, change]) => {
+      const metric = Object.hasOwn(METRICS, key) ? METRICS[key] : null;
+      if (!metric || change?.unit !== metric.unit || !validValue(metric, change.current)
+        || !validValue(metric, change.previous) || !Number.isFinite(change.delta)) return [];
+      const changeText = change.delta === 0 ? 'no change' : `change ${change.delta > 0 ? '+' : ''}${metric.fraction ? (change.delta * 100).toFixed(1) + ' percentage points' : change.delta.toFixed(2) + ' ' + metric.unit}`;
+      return [{ text: `${viewLabel(entry.view)} · ${metric.label}: ${changeText} (previous ${metric.format(change.previous)}, current ${metric.format(change.current)}).` }];
+    });
+  });
+  return { observations, comparisons, hasMeasurements: observations.some((item) => item.metric !== undefined) };
+}
+
+/** Frozen Feedback plus configured-worker results -> existing panel presentation. */
 export function projectWorkoutRecordingFeedback(feedback) {
   const views = Array.isArray(feedback?.views) ? feedback.views : [];
   const available = (view) => views.some((item) => item?.view === view && ['complete', 'partial'].includes(item.state));
+  const measured = measuredFeedback(feedback?.analysis, feedback?.comparisons);
+  const processing = ['queued', 'processing'].includes(feedback?.analysis?.status);
   const pending = feedback?.state === 'uploading' || views.some((item) => item?.state === 'uploading');
-  const state = pending ? 'uploading' : feedback?.state === 'partial' ? 'partial' : 'unavailable';
+  const state = pending ? 'uploading' : processing ? 'processing' : feedback?.state === 'partial' ? 'partial' : 'unavailable';
   const viewStatus = ['front', 'side'].map((view) => {
     const item = views.find((entry) => entry?.view === view);
     const status = { complete: 'saved', partial: 'partially saved', missing: 'missing', uploading: 'uploading' }[item?.state] ?? 'unavailable';
     return `${view === 'front' ? 'Front' : 'Side'}: ${status}.`;
   }).join(' ');
-  const analysisStatus = feedback?.analysis?.status === 'unavailable'
-    ? 'Form analysis is unavailable.' : 'Form analysis is unavailable for this response.';
-  return { state, status: `${pending ? 'Video upload is not complete.' : state === 'partial' ? 'Saved video; feedback is partial.' : 'Workout feedback is unavailable.'} ${analysisStatus} ${viewStatus}`,
-    frontAvailable: available('front'), sideAvailable: available('side'), needsPolling: pending,
-    // Frozen analysis has observations:[], pointer:null and comparisons:[]. Do not
-    // guess future measure/comparison fields or promote top-level legacy guesses.
-    observations: [], comparison: '' };
+  const analysisStatus = processing ? 'Form analysis is processing.' : measured.hasMeasurements
+    ? 'Partial 2D estimates; not a form grade.' : feedback?.analysis?.status === 'unavailable'
+      ? 'Form analysis is unavailable.' : 'Form analysis is unavailable for this response.';
+  return { state, status: `${pending ? 'Video upload is not complete.' : feedback?.state === 'partial' ? 'Video saved.' : 'Workout feedback is unavailable.'} ${analysisStatus} ${viewStatus}`,
+    frontAvailable: available('front'), sideAvailable: available('side'), needsPolling: pending || processing,
+    observations: measured.observations, comparison: measured.comparisons[0]?.text ?? '' };
 }
 
 /** Retention order, not createdAt order, identifies the next replaced slot. */
@@ -30,7 +73,8 @@ export function projectWorkoutRecordingSlots(list) {
   const slots = (Array.isArray(list?.slots) ? list.slots.slice(0, 3) : [])
     .filter((slot) => typeof slot?.id === 'string' && slot.id)
     .map((slot) => {
-      const date = Number.isFinite(slot.createdAt) ? new Date(slot.createdAt) : null;
+      // Current GET producer stores ISO8601 UTC; earlier local fixtures used epoch ms.
+      const date = Number.isFinite(slot.createdAt) || (typeof slot.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}T/u.test(slot.createdAt)) ? new Date(slot.createdAt) : null;
       const when = date && Number.isFinite(date.getTime()) ? date.toLocaleString() : 'time unavailable';
       return { id: slot.id, label: `Workout · ${when}` };
     });

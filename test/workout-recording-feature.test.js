@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkoutRecordingFeature, projectWorkoutRecordingFeedback, projectWorkoutRecordingSlots } from '../src/integration/workout-recording.js';
+import { createWorkoutRecordingPanel } from '../src/menu/workout-recording-panel.js';
 
 const playlist = { purpose: 'play', fullPlaylist: true, playlistId: 'workout', queue: ['song-a', 'song-b'] };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -74,7 +75,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
 }
 
-// Frozen server builder: no pose worker, no nonempty observation/comparison DTO.
+// Default server composition remains explicitly unavailable without a pose worker.
 const feedback = (extra = {}) => ({ id: 'session-a', sessionId: 'session-a', state: 'partial',
   createdAt: 1796324400000, durationSec: 60, cameraCount: 1,
   views: [{ view: 'front', state: 'complete', offsetMs: 0, alignment: 'approximate' }],
@@ -153,6 +154,119 @@ test('no fake observations, comparisons or worker processing claims from unknown
     assert.notEqual(result.state, 'ready');
     assert.notEqual(result.state, 'processing');
   }
+});
+
+// Actual positive-proof/node.json values, wrapped by integration combinedAnalysis.
+const modelVersion = 'mediapipe-pose-task-sha256:59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a';
+const pointer = 'Keep the relevant joints in view; compare only similar movements and camera setups.';
+function positiveFeedback() {
+  const observations = [
+    { metric: 'lean', timestampSec: 0, intervalSec: [0, 13.6], estimate: 1.1554389285143039, unit: 'projected_degrees', confidence: 0.9871607016826022 },
+    { metric: 'guard', timestampSec: 0, intervalSec: [0, 13.6], estimate: 0.22058823529411764, unit: 'visible_sample_fraction', confidence: 0.9617319597917444 },
+    { metric: 'relativeHandActivity', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.4284516683406539, unit: 'torso_lengths_per_second', confidence: 0.954536341485523 },
+    { metric: 'armBalance', timestampSec: 0.2, intervalSec: [0.2, 13.6], estimate: 0.5028972217999288, unit: 'left_travel_fraction', confidence: 0.954536341485523 }
+  ];
+  const view = { schemaVersion: 1, metricVersion: 'modest2d-v1', modelVersion, view: 'front', status: 'partial',
+    observations, pointer, metrics: { hipDrop: { value: null, unit: 'baseline_torso_lengths', reason: 'standing_reference_required', confidence: null } },
+    sampling: { sampledFrames: 69, decodedFrames: 414, lastTimestampSec: 13.6, truncated: false } };
+  return feedback({ recordingId: 'session-a', createdAt: '2026-12-03T23:34:00.000Z', durationSec: 13.8,
+    limits: { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048, maxDurationMs: 3600000 },
+    analysis: { status: 'partial', reason: null, version: 'modest2d-v1',
+      observations: observations.map((observation) => ({ ...observation, view: 'front' })), pointer, views: [view] } });
+}
+
+test('actual partial worker DTO displays only measured values with pointer ahead of panel clipping', () => {
+  const dto = positiveFeedback();
+  const result = projectWorkoutRecordingFeedback(dto);
+  assert.equal(result.state, 'partial');
+  assert.equal(result.frontAvailable, true);
+  assert.equal(result.needsPolling, false);
+  assert.match(result.status, /Partial 2D estimates; not a form grade/);
+  assert.equal(result.observations[0].text, pointer);
+  assert.equal(result.observations.length, 5);
+  assert.match(result.observations[1].text, /Projected torso lean: 1\.2° \(2D\)/);
+  assert.match(result.observations[2].text, /Wrists near shoulders, visible samples: 22\.1%/);
+  assert.match(result.observations[3].text, /0\.43 torso lengths\/s/);
+  assert.match(result.observations[4].text, /Left share of hand travel, not a symmetry target: 50\.3%/);
+  assert.ok(!result.observations.some((observation) => observation.metric === 'hipDrop'));
+  assert.deepEqual(dto.limits, { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048, maxDurationMs: 3600000 });
+
+  const drawn = [], live = new Map();
+  const panel = createWorkoutRecordingPanel({ kit: { tokens: { palette: {}, soft: '#555' },
+    draw: { T: (_g, text) => drawn.push(text), wrapLines: (_g, text) => [text] },
+    add(definition) { const part = { ...definition, set(next) { Object.assign(this, next); } }; live.set(part.name, part); return part; },
+    remove(part) { live.delete(part.name); } }, onAction: () => {} });
+  panel.show({ ...result, screen: 'feedback' });
+  live.get('recording-content').draw({}, 1120);
+  assert.ok(drawn.includes(pointer));
+  assert.ok(drawn.some((text) => text.includes('Projected torso lean')));
+  assert.ok(drawn.some((text) => text.includes('Wrists near shoulders')));
+  assert.ok(!drawn.some((text) => text.includes('Relative hand activity'))); // Existing three-line cap, not new UI.
+  panel.dispose();
+});
+
+test('bad or unsupported observations never turn into estimates or invented text', () => {
+  const dto = positiveFeedback(), valid = dto.analysis.observations[0];
+  for (const change of [
+    { estimate: null }, { estimate: NaN }, { estimate: Infinity }, { estimate: '1.2' },
+    { confidence: null }, { confidence: -0.1 }, { confidence: 1.01 }, { confidence: Infinity },
+    { metric: 'hipDrop' }, { metric: 'constructor', unit: undefined }, { unit: 'degrees' },
+    { timestampSec: null }, { intervalSec: [2, 1] }, { intervalSec: [0, NaN] }, { view: 'unknown' }
+  ]) {
+    const analysis = { ...dto.analysis, observations: [{ ...valid, ...change }], pointer: null };
+    assert.deepEqual(projectWorkoutRecordingFeedback({ ...dto, analysis }).observations, []);
+  }
+  for (const update of [{ version: 'modest3d-v2' }, { views: [] }, { status: 'unavailable' }]) {
+    const result = projectWorkoutRecordingFeedback({ ...dto, analysis: { ...dto.analysis, ...update } });
+    assert.deepEqual(result.observations, []);
+    assert.match(result.status, /analysis is unavailable/);
+  }
+  assert.deepEqual(projectWorkoutRecordingFeedback({ ...dto, analysis: null }).observations, []);
+});
+
+test('only actual queued or processing analysis requests continued polling', () => {
+  for (const status of ['queued', 'processing']) {
+    const result = projectWorkoutRecordingFeedback(feedback({ analysis: { status, observations: [], pointer: null } }));
+    assert.equal(result.state, 'processing');
+    assert.equal(result.needsPolling, true);
+    assert.match(result.status, /analysis is processing/);
+    assert.deepEqual(result.observations, []);
+  }
+});
+
+test('a second processing view does not hide actual partial measurements from the first', () => {
+  const dto = positiveFeedback();
+  dto.analysis.status = 'processing';
+  dto.analysis.views.push({ view: 'side', status: 'processing', observations: [], pointer: null });
+  const result = projectWorkoutRecordingFeedback(dto);
+  assert.equal(result.needsPolling, true);
+  assert.equal(result.observations.length, 5);
+  assert.equal(result.observations[0].text, pointer);
+});
+
+test('owner-selected same-model comparison shows zero or scalar change, never improvement', () => {
+  const dto = positiveFeedback();
+  // Actual comparison.json same-video result: all deltas zero. Producer appends owner context/previous ID.
+  const entry = { previousRecordingId: 'previous-recording', comparable: true, view: 'front', metricVersion: 'modest2d-v1', modelVersion,
+    contextSource: 'owner_selected', deltas: { lean: { current: 1.1554389285143039, previous: 1.1554389285143039, delta: 0, unit: 'projected_degrees' } } };
+  assert.match(projectWorkoutRecordingFeedback({ ...dto, comparisons: [entry] }).comparison, /no change/);
+  const changed = { ...entry, deltas: { lean: { current: 2.155438928514304, previous: 1.1554389285143039, delta: 1, unit: 'projected_degrees' } } };
+  assert.match(projectWorkoutRecordingFeedback({ ...dto, comparisons: [changed] }).comparison, /change \+1\.00 projected_degrees/);
+  assert.ok(!/better|improv|correct|goal/iu.test(projectWorkoutRecordingFeedback({ ...dto, comparisons: [changed] }).comparison));
+  assert.equal(projectWorkoutRecordingFeedback(dto).comparison, '');
+  for (const update of [ { contextSource: null }, { previousRecordingId: '' }, { comparable: false },
+    { view: 'side' }, { metricVersion: 'other' }, { modelVersion: 'different' },
+    { deltas: { lean: { current: null, previous: 1, delta: 0, unit: 'projected_degrees' } } },
+    { deltas: { lean: { current: 1, previous: 1, delta: Infinity, unit: 'projected_degrees' } } }
+  ]) assert.equal(projectWorkoutRecordingFeedback({ ...dto, comparisons: [{ ...entry, ...update }] }).comparison, '');
+});
+
+test('current producer ISO createdAt labels retained workout without reordering or context inference', () => {
+  const dto = positiveFeedback();
+  const result = projectWorkoutRecordingSlots({ slots: [dto], reservation: null });
+  assert.equal(result.slots[0].label, `Workout · ${new Date(dto.createdAt).toLocaleString()}`);
+  assert.equal(result.replacesLabel, '');
+  assert.equal(projectWorkoutRecordingFeedback(dto).comparison, '');
 });
 
 test('retained list uses createdAt epoch time and server retention order for replacement', () => {
