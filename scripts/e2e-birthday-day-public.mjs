@@ -46,7 +46,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
   assert.ok(ws, 'explicit assigned Playwright server required');
   for (const kind of ['new', 'legacy', 'known', 'today', 'under13']) assert.ok(tokens[kind], `genuine owned ${kind} token required`);
   await mkdir(out, { recursive: true });
-  let browser, context, page, current;
+  let browser, context, page, current, under13Replay = null;
   let checks = 0;
   const results = [], captures = [], pageErrors = [], ageRequests = [];
   const ok = (condition, label) => { assert.ok(condition, label); checks++; results.push(label); console.log('PASS', label); };
@@ -179,11 +179,15 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
 
     await open('under13'); await account(); await edit(); await year(2020); await kit('age-continue'); await kit('age-confirm');
     await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
-    ok((await api('GET','/v1/me','under13')).status===401,'actual under13 save removes owned account and returns guest'); await shot('under13-guest');
+    const replay = await api('GET','/v1/me','under13');
+    // Keep the failure response, never the request or a reflected original JWT.
+    under13Replay = JSON.parse(JSON.stringify(replay).replaceAll(tokens.under13,'[redacted]'));
+    console.log('UNDER13 original-JWT GET /v1/me response',JSON.stringify(under13Replay));
+    ok(replay.status===401,'actual under13 save removes owned account and returns guest'); await shot('under13-guest');
     ok(pageErrors.length===0,'no browser page errors');
-    return {level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length};
+    return {level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length,under13Replay};
   } finally {
-    await writeFile(join(out,'birthday-result.json'),JSON.stringify({level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length},null,2));
+    await writeFile(join(out,'birthday-result.json'),JSON.stringify({level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length,under13Replay},null,2));
     await context?.close().catch(()=>{}); await browser?.close().catch(()=>{});
   }
 }

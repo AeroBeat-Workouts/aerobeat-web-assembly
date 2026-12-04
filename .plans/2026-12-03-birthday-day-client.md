@@ -1,8 +1,19 @@
 # Birthday day editor and local greeting — isolated0.1.3 client
 
-Status: local client complete; first served35 attempt failed before either feature UI. Both public drivers now follow the actual native startup and current controls; syntax and module-import checks pass. Run after Integration on the standing Spark claim. Installed feature acceptance remains pending. Installed acceptance remains pending for da54-udk and privacy da54-e3y, owned by Lead session-ce35fc1e under Coordinator session-43415b9f.
+Status: privacy and birthday functional proof passed on served35. Privacy passed 38/38; birthday passed 30 native UI checks plus the genuine post-deployment three-actor regression (14 expected responses, including both original-token replays returning 401). C4 accepted the functional rows and classified the nine old classic references as stale, not a product failure. Nine actual current-layout captures are queued as CANDIDATES for Derrick; no golden or release is promoted. Backend2 owns the separate rights/audit retention bug `aerobeat-web-assembly-daks5`: source work approved, deployment held for Derrick. All owned actors and resources are cleaned; no job or browser is live. Lead session-ce35fc1e reports to Coordinator session-43415b9f; native rows are `friends-privacy-controls` and `friends-birthday-day-greeting`.
 
-## Current execution — December 4, after14:50 ET
+## Current execution — December4,16:58 ET
+
+- Privacy is proven on the unchanged explicit served35 pin below:38/38, genuine Cognito/API, four candidate comparisons3.63–3.64% below5%; parent inspected all four actual states. No email/SMS or public-release enablement.
+- Birthday has30 genuine installed positive checks and nine captures. The final old-JWT GET after under-13 removal was non401; exact status/body was not retained. Browser sign-out/editor closure passed. Backend2 and bsgen confirm the source-level recreation path; do not relax the401 expectation or claim the whole journey passed.
+- Backend2 deployed the approved API-only fix16:27:55 on the exact tuple recorded below. The first genuine three-actor check proved original-JWT GET401 and fresh/existing200, but stopped at an incorrect absolute-zero-social-row guard. All its actors were cleaned. Backend2 identified the likely preexisting rights/audit records and owns their separate retention issue. C4 authorized full before/after comparison once that source answer arrived. The corrected three-actor run finished successfully at16:42; job169 exited0 and is collected. All14 expected responses matched:12 successful200s and original-JWT GET/age-PUT401, both `{code:unauthenticated,message:not signed in,retryable:false}`. Three cold-start aliases were absent, fresh/existing IDs stayed stable, Cognito deletion was observed, and original athlete/identity/email/activity remained absent before and after both replays. Exact pre-replay rows were rights and an under-13 age audit; their full sorted payloads were unchanged after both401s. Cleanup verified3 identities and20 exact rows/partitions absent, flagsOFF, errorsnone. No token survived the process. Safe IDs, responses and baseline payloads are in `.tmp/friends-under13-auth-20261204-1642/result.json`; the controller log records each check. Auth fix is `aerobeat-web-assembly-djok2`; retained records are separate `aerobeat-web-assembly-daks5`.
+- The third run is fully closed. All7 owned Cognito identities,55 exact rows and original/current canonical partitions were read absent; flags remainedOFF. Every own Spark/Pico resource was independently absent15:56:48. Standing C4 claim is held, not released. Integration returned its own A42 resources independently16:14:20; neither Lead has a browser live.
+- Existing cleanup already reads the actual identity-index target and deletes original/current UUIDs. Independent post-exit recheck could not recover the subject because CloudTrail redacts usernames/attributes; no scan, guessed key or new replay occurred. Future results now retain safe owned IDs and redacted response status/body in the existing JSON, not tokens.
+- C4's16:45 disposition: the9 old classic comparisons are stale-reference findings, not product failures. Raw14.34–23.52% differences remain unchanged. Parent opened all9 actual birthday PNGs plus old Home/editor and diff; no content obstruction found. Nine byte-identical captures of the unchanged served35 layout are now in the existing candidate review queue, `design/integration-goldens/manifest.json`, with `birthday-day-served35-*` names and candidate status. No self-comparison, old-reference replacement or approval claim. `da54-gke` awaits Derrick's review. The under-13 guest PNG was not captured by the earlier stopped browser journey; do not invent it.
+- Native tracker in this Lead retains all21 required rows and expectations. Current frontend functional rows `friends-privacy-controls` and `friends-birthday-day-greeting` pass;19 prior-build rows remain stale. See the native tracker for calculated counts, not a duplicate matrix. C4's functional acceptance does not promote candidates, the combined release, or the retained-record fix.
+- Final source checks pass: three driver syntax checks, four transport-response cases, four actual before/after comparison-expression cases, nine unique candidate manifest entries with1280×720 raw-byte equality, and clean diff whitespace. These are source checks, not substitutes for the actual installed results above. This checkpoint contains the coherent runner/docs/candidate slice; report the pushed commit to C4/backend2. Resume point after push: await Derrick's candidate decision through C4 (`da54-gke`). Do not promote images, rerun actors or open a browser automatically. Backend2's separate retention source work has an explicit deployment hold for Derrick; this Lead does not deploy it.
+
+## Earlier execution — December4,14:38–15:22 ET
 
 - The first actual public attempt ran at14:38–14:40 against the exact served35 pin below. Real actor setup made25/25 successful HTTP calls. The privacy runner passed page entry and adult defaults, then failed with `friends-privacy: target more not on screen ({"id":"home","moving":false})`. Neither the Privacy UI nor birthday journey ran; both installed feature rows remain pending. Metrics: `.tmp/integration-e2e/public-20261204-193845/metrics.json`; parent result: `.tmp/friends-served35-20261204-1435/result.json`.
 - Parent opened the actual failure PNG. It shows the pre-Home startup chooser: Webcam, VR and Sign In. The driver mistakes `menu.screen.id === 'home'` for having completed that chooser. C4 corrected its earlier guess: this is not Home v2/Round3. Only the two public drivers may change to follow the real native chooser → Home → Settings route; no app-state override or product change.
@@ -120,6 +131,84 @@ Remaining uncertainty: feature results until the next installed run.
 ```
 
 Source correction ready at15:43: five unsupported-field reads removed, no other behavior changed. Syntax and diff checks pass. The actual two source predicates pass8/8 exposed-route shape cases (Home, null, another route, moving); these are source-only tests, not installed acceptance. Final combined driver SHA256 is `efe4eaa6916369d8b07aec8008609090c7ca833f32ca5b1365a64341e6fc612f`. Push the correction and immediately rerun the two installed owner journeys under the same standing assignment with a fresh own root and bounded clock.
+
+## Third actual public run — privacy proven; birthday held for under-13 regression
+
+Actual run15:47–15:54 used the unchanged explicit served35 target and pushed driver `1dc5993b`. Privacy passed38/38:34 functional assertions against genuine Cognito/installed APIs and four strict candidate comparisons at3.63–3.64%, below5%. Parent inspected all four actual privacy images. Native row `friends-privacy-controls` now passes; all21 requirements remain, current1/21,19 historical results remain stale.
+
+Birthday passed30 checks: real PUT/GET, optional omission, no retained year or localStorage birthday, own-only month/day, invalid leap correction, confirmation/Change/Cancel, and real local-calendar matching/nonmatching Home greetings. Nine screenshots were captured. Their unmasked1280×720/channel40 comparisons against the earlier local classic-layout candidates fail5% at14.34–23.52%; these are not approved design goldens. Do not replace or promote references without review. The under-13 screenshot and final whole-journey pass are absent.
+
+### Exact Observed Failure
+
+`FAIL owner proof: actual under13 save removes owned account and returns guest`. The browser signed out and closed the age editor; the following original-JWT `GET /v1/me` was not401. Its exact status/body was not retained, so200 is not an observed result.
+
+### Expected Behavior
+
+An erased under-13 subject's still-unexpired original JWT must not recreate an athlete or regain write access. Keep the existing401 assertion; do not relax it to403 as a presumed fix.
+
+### Execution Path
+
+Native editor saves2020 → installed API removes the under-13 account → browser becomes guest → test replays the original genuine ID JWT to `/v1/me` → non401 response fails the assertion. Backend2 and bsgen independently report the installed source path: offline JWT verification → `accounts.resolveIdentity` → `findOrCreateByIdentity` → absent identity link can bootstrap a new athlete UUID.
+
+### Most Likely Root Cause
+
+The two backend owners confirm a source-demonstrated account-removal bypass in installed service `87ddd2b`/vendor `88a7813`: JWT validation checks signature/issuer/audience/expiry, not whether the Cognito user still exists. Erasure deletes the user, athlete and identity links; a subsequent valid old JWT can create a new empty account. It does not restore old account data. Actual replay status/new UUID from this run remains unknown.
+
+### Alternative Hypotheses
+
+A transient500 is still compatible with the unlogged non401. A harmless403 contract mismatch is contradicted by both owners' handler review. A browser failure is contradicted by the completed genuine guest/editor-closed wait.
+
+### Why Previous Fixes Failed
+
+The previous changes fixed driver navigation only. Prior backend proofs verified deletion but did not replay the original unexpired Cognito JWT. The new installed journey exposed that missing boundary check; no further UI patch can repair it.
+
+### Unknowns
+
+Exact replay status/body and IDs were not persisted. Existing parent cleanup already reads the current identity-index target directly from DynamoDB and deletes/reads absent both original and current canonical IDs, not only the original. Actual cleanup reports7/7 identities,55 exact rows and partitions absent, flagsOFF, no errors. After process exit, an independent alias recheck could not recover the subject: all seven narrow-window CloudTrail creation requests and responses redact usernames and attributes. No guessed key, scan, replay GET or additional deletion was performed. Retain that independent post-exit recheck limitation honestly.
+
+### Minimal Reproduction
+
+The backend owners identify: create a genuine owned Cognito actor, erase through under-13 age submission, then replay that same unexpired JWT. Future authorized regression must verify denial and absence of any newly bootstrapped athlete/index/social writes. A live fresh identity must still bootstrap normally. No new reproduction has been authorized or run here.
+
+### Proposed Verification
+
+Backend2 owns source regression tests for stale original JWT GET and adult-age PUT denial, zero new writes, and normal fresh-user bootstrap. Deployment waits for Derrick. C4 requests this driver's future failure retain status/body without the token. Preserve safe owned subject/original/current IDs in the existing cleanup result so exact independent rechecks remain possible after RAM exits; no separate artifact system is needed.
+
+### Recommended Fix
+
+Backend2 proposes live Cognito existence/Enabled/verified-sub checking at the identity seam before bootstrap, without a positive cache, blanket new-user ban or PII tombstone. It owns product implementation; this Lead makes only the sanctioned diagnostic/result-field additions. Keep the401 assertion and all existing date/UI checks unchanged. No API deploy, new actor or new browser is authorized by this record.
+
+### Debugging Record
+
+```text
+Problem: stale Cognito JWT can bypass under-13 account removal.
+Observed symptom: native guest transition passes; external replay is non401, exact response unknown.
+Root cause: source-confirmed offline JWT validation followed by unconditional find-or-create.
+Evidence: actual birthday-result/controller; independent backend2 and bsgen installed-revision source reviews.
+Failed approaches: deletion-only backend proof omitted original-JWT replay; navigation patches are unrelated.
+Corrective action: backend2 source fix only; this Lead logs safe response and cleanup IDs in existing results.
+Verification test: denied stale JWT GET/age PUT and no new writes; genuine fresh-user bootstrap preserved.
+Related files/components: birthday public driver, parent cleanup result, backend accounts/Cognito/vendor stores.
+Remaining uncertainty: this run's precise replay response and independent post-exit subject recheck.
+```
+
+FIRST final unmodified native containment proof passed10PIDs/103threads onCPU0–3/8GiB/400%, before any repair or cleanup. Actual private profile snapshots were saved pre/poststop. Every recorded own remote/local PID, cgroup, scope, profile/root,45935/46935 listener, controller/forward unit and SSH process was independently absent15:56:48. Standing C4 claim remains held; Integration received the returned allocation. No live browser, actor, worker or shell job remains. Actual private evidence is `.tmp/friends-served35-standing2/`; public privacy captures are `.tmp/integration-e2e/public-20261204-204816/`.
+
+### Authorized next affected-boundary check
+
+At16:17, backend2 reports source API integration4/4 and provider9/9 pass, and C4 relayed Derrick's16:13 deployment approval. Backend2 owns deployment and will supply the precise installed tuple. It asks this Lead to own the installed stale-original-JWT and fresh/existing-user checks. Reuse the existing genuine Cognito fixture/cleanup runner in an explicit `--under13-auth` mode: three owned actors, no browser/paid jobs/shared actor, denied old-token GET and adult-age PUT, exact DDB athlete/identity/email/social absence after each denial, live fresh/existing200. Record safe responses and IDs in existing result JSON; tokens remain in RAM. Do not run until backend2 supplies its exact deployed service/vendor/Lambda receipt. This is a narrow regression at the affected API boundary, not a new framework or substitute for the outstanding whole birthday/visual acceptance.
+
+Diagnostic-only changes are source-checked: status/body preservation, reflected original-JWT redaction, unchanged401 assertion, and safe original/current owned-ID projection pass; all three scripts compile and diff check passes. Their new combined SHA256 is `8f3251ad6aa03c77d41266e6b4a963afdc1d1dc28469037ffdcfacdf7c4fdf3f`; this has not run installed and does not relabel the actual1dc5993b proof. Parent inspected actual and earlier Home/editor images plus the editor diff: the old reference has classic More/Cancel and different month/day/year order, while served35 uses native Settings/Back and month/year/day. The greeting itself is visible in both. Visual deltas are real and references remain unchanged; whole birthday stays unproven.
+
+### First post-deployment API check and corrected comparison contract
+
+Backend2 deployed the approved API-only fix16:27:55: service `87ddd2b` unchanged, vendor `c9d8d690781e757b95362b1b8ccd3d836df5c498`, Cognito `aa5f21c190624b4ea1712026a459337d45a6557b`, Lambda `cRTgyoTkOUl38sqXA6TysB5e1+7SFoGJ7hhdZMz/GQ4=` / revision `d08d13ae-6718-4762-a97a-4e8068f6d485`. No worker change. The actual three-actor check16:32 passed fresh/existing200, under-13 erase200/removed, Cognito absence, and original-JWT GET401 with `{code:unauthenticated,message:not signed in,retryable:false}`. Original athlete, identity and email rows were absent; activity0. It stopped before adult-age PUT because the new test incorrectly demanded absolute zero social rows and found2. All3 identities and20 exact rows/partitions were cleaned; flagsOFF, errorsnone. Job155 is collected. Safe actual files are `.tmp/friends-under13-auth-20261204-1632/`.
+
+Causal diagnosis before changing the guard: the approved regression is **no new writes**, not an unreviewed absolute-zero-retained-record contract. The first run omitted a pre-replay baseline, so2 rows cannot be attributed to replay. Source handler717–725 calls `forgetSocial`; source105–113 removes Friends graph/profile but not music rights or the explicit age audit. Backend2's16:40 classification identifies likely `ath#id/rights` and `ath#id/audit#...` created before replay; it files their under-13 retention as a separate product bug, not an accepted blanket exemption. SMS is ruled out: no phone exists, and notify `stopSms` returns atline71. Exact first-run row payloads were not saved before cleanup, so the classification remains likely, not an observed identification.
+
+C4 instructed a full before/after comparison only after backend2 answered; that condition is now met. The minimal driver correction captures exact safe PK/SK/payload immediately after erasure, then requires deep equality after BOTH401 replays, while still requiring original athlete/identity/email absence and activity0. Unexpected200, any new/changed/deleted social row, or failed absence remains a failure. Preserve the401 expectation. Rerun only three genuine owned actors on the same deployed tuple; no browser, product edit or deployment. This corrects a demonstrated harness overconstraint and missing diagnostic baseline, not the API to make the test pass. Backend2 owns the separate retention issue; this Lead does not broaden deletion scope.
+
+Parent has now opened all nine actual birthday captures, the earlier Home/editor candidates and the editor diff. Required content, invalid-date warning/disabled Continue, selected confirmation, greeting and non-greeting are visible. All nine raw comparisons still exceed5%; `da54-gke` tracks the unresolved reference disposition. No golden is promoted.
 
 ## Earlier local approval
 
