@@ -109,6 +109,7 @@ async function installWebcamPoseFeed(game) {
 
 // Same Flow swing timing, mapping and controller pitch as installEveryNoteDriver.
 async function installXrDriver(game) {
+  // Reuse the established physical punch trajectories, not score/judge injection.
   await game.evaluate(g => {
     const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], "up-left": [-Math.SQRT1_2, Math.SQRT1_2], "up-right": [Math.SQRT1_2, Math.SQRT1_2], "down-left": [-Math.SQRT1_2, -Math.SQRT1_2], "down-right": [Math.SQRT1_2, -Math.SQRT1_2] };
     const NAMES = ["up", "down", "left", "right", "up-left", "up-right", "down-left", "down-right"];
@@ -117,15 +118,50 @@ async function installXrDriver(game) {
     const pitchQ = deg => { const h = deg * Math.PI / 360; return [Math.sin(h), 0, 0, Math.cos(h)]; };
     const pose = (hand, jx, jy) => { const c = g.xrPresentation?.calibration; if (!c) return; const right = (jx - 1.5) * c.cellMetres, up = c.shoulderHeightM + (jy - 1) * c.cellMetres, f = c.hitPlaneDistanceM, sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), d = window.__xrDevice.controllers[hand]; d.position.set(c.bodyCentreM.x + right * co - f * sn, up, c.bodyCentreM.z - right * sn - f * co); d.quaternion.set(...mul(yawQ(c.facingYawRad), pitchQ(60))); };
     let cacheSource = null, byHand = { left: [], right: [] };
+    const motions = new Map();
+    let frameMs = 0, lastPoses = null, lastPoseMs = null;
     const tick = () => {
       if (!g.xrPresentation || g.graph.gameplay.getSnapshot().session?.state !== "playing") return;
       const events = g.graph.content.getSnapshot().resolvedEvents;
-      if (events !== cacheSource) { cacheSource = events; byHand = { left: [], right: [] }; for (const e of events) { const b = e.authoredBeat; if (b?.type === "note" && (b.hand === "left" || b.hand === "right") && Number.isInteger(b.placement)) byHand[b.hand].push(e); } for (const h of ["left", "right"]) byHand[h].sort((a, b) => a.centerTimestampMs - b.centerTimestampMs); }
+      if (events !== cacheSource) {
+        cacheSource = events; byHand = { left: [], right: [] }; motions.clear();
+        for (const e of events) {
+          const b = e.authoredBeat;
+          if (b?.type === "note" && ["left", "right"].includes(b.hand) && Number.isInteger(b.placement)) byHand[b.hand].push(e);
+          else if (/^(straight|hook|uppercut)_(left|right)$/u.test(b?.type ?? "") && Number.isInteger(e.spatialTarget?.targetCell ?? b.spatialTarget?.targetCell)) byHand[b.type.endsWith("_left") ? "left" : "right"].push(e);
+        }
+        for (const h of ["left", "right"]) byHand[h].sort((a, b) => a.centerTimestampMs - b.centerTimestampMs);
+      }
       const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+      const poses = g.currentEquipmentPoses;
+      if (poses && poses !== lastPoses) {
+        if (lastPoseMs !== null && now > lastPoseMs && now - lastPoseMs < 400) frameMs = frameMs ? frameMs * .9 + (now - lastPoseMs) * .1 : now - lastPoseMs;
+        lastPoses = poses; lastPoseMs = now;
+      }
       for (const hand of ["left", "right"]) {
         const list = byHand[hand], i = list.findIndex(e => e.centerTimestampMs + 200 >= now), e = i >= 0 ? list[i] : null;
         if (!e) { pose(hand, hand === "left" ? -.6 : 3.6, -.7); continue; }
-        const b = e.authoredBeat, col = b.placement % 4, row = Math.floor(b.placement / 4), dir = DIRS[typeof b.direction === "number" ? NAMES[b.direction] : b.direction] ?? DIRS.down;
+        const b = e.authoredBeat;
+        if (b.type !== "note") {
+          const c = g.xrPresentation.calibration, kin = window.__vrBoxing;
+          let plan = motions.get(e);
+          if (!plan) {
+            const cell = e.spatialTarget?.targetCell ?? b.spatialTarget.targetCell, family = b.type.split("_")[0], row = Math.floor(cell / 4);
+            const tuning = g.boxingHeightTuning(g.graph), setup = g.activeSessionSetup ?? g.desiredGameSetup ?? {};
+            const jy = tuning ? tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0) : row === 0 ? 1 + (setup.topRowReachWU ?? .25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? .25) : 1;
+            const athlete = kin.athlete(window.__xrDevice.position.y / .936);
+            const target = { right: (cell % 4 - 1.5) * c.cellMetres, up: c.shoulderHeightM + (jy - 1) * c.cellMetres };
+            plan = { athlete, motion: kin.punchMotion(athlete, family, hand, target, c.hitPlaneDistanceM, 4) };
+            motions.set(e, plan);
+          }
+          const grip = kin.bodyToGrip(plan.athlete, hand, plan.motion.at(now - e.centerTimestampMs + Math.min(150, frameMs)));
+          const sn = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), r = grip.position.x, f = -grip.position.z;
+          const d = window.__xrDevice.controllers[hand];
+          d.position.set(c.bodyCentreM.x + r * co - f * sn, grip.position.y, c.bodyCentreM.z - r * sn - f * co);
+          d.quaternion.set(...mul(yawQ(c.facingYawRad), [grip.orientation.x, grip.orientation.y, grip.orientation.z, grip.orientation.w]));
+          continue;
+        }
+        const col = b.placement % 4, row = Math.floor(b.placement / 4), dir = DIRS[typeof b.direction === "number" ? NAMES[b.direction] : b.direction] ?? DIRS.down;
         const prev = list[i - 1], next = list[i + 1], room = Math.min(prev ? e.centerTimestampMs - prev.centerTimestampMs : 1e9, next ? next.centerTimestampMs - e.centerTimestampMs : 1e9);
         const duration = Math.max(140, Math.min(360, room * .8)), length = 2.4 * duration / 360, t = Math.max(0, Math.min(1, (now - (e.centerTimestampMs - duration / 2)) / duration)), s = (t - .5) * length;
         pose(hand, col + dir[0] * s, 2 - row + dir[1] * s);
@@ -155,6 +191,7 @@ try {
   page.on("requestfailed", request => { if (collecting) { const row = { type: "requestfailed", method: request.method(), url: redactPrivateUrl(request.url()), failure: { errorText: redactPrivateUrl(request.failure()?.errorText ?? "unknown") } }; report.errors.push(row); requestFailures.push({ request, row }); } });
   page.on("response", response => { if (collecting && response.status() >= 400) report.errors.push({ type: "resource", url: redactPrivateUrl(response.url()), status: response.status() }); });
   if (iwer) await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({forceInstall:true}); window.__xrDevice=d; })();` });
+  if (iwer) await page.addInitScript({ content: `window.__vrBoxing = (() => { ${readFileSync(path.join(repo, 'scripts/vr-boxing-kinematics.js'), 'utf8').replace(/^export /gmu, '')}; return { athlete, tposeGrips, punchMotion, bodyToGrip }; })();` });
   const game = page.locator("aero-game");
   const ready = () => page.waitForFunction(() => Boolean(document.querySelector("aero-game")?.graph && document.querySelector("aero-game")?.shadowRoot?.querySelector("aero-beatsaver-browser")), null, { timeout: 90000 });
   const shot = async name => {
@@ -213,6 +250,12 @@ try {
   check("personal-best selected through real UI", await game.evaluate(g => g.ghost.mode === "personal_best")); await shot("selected");
 
   const start = async () => {
+    // A prior XR run can still own the immersive input canvas (for example
+    // after the Off check). Leave XR through the real lifecycle before HTML UI.
+    if (source === "xr" && await game.evaluate(g => Boolean(g.graph.renderer.describe().xr?.presenting))) {
+      await game.evaluate(g => g.exitVr());
+      await page.waitForFunction(() => !document.querySelector("aero-game").graph.renderer.describe().xr.presenting);
+    }
     await menu(true);
     if (source === "camera") {
       await page.evaluate(() => { window.__webcamPose.mode = "tpose"; });
@@ -227,7 +270,11 @@ try {
       await grips([-.2, 1, -.2], [.2, 1, -.2]);
       await game.locator('[data-role="vr-play-button"]').click();
       await page.waitForFunction(() => { const g = document.querySelector("aero-game"); return g.sessionInputKind === "xr" && g.graph.renderer.describe().xr.presenting; }, null, { timeout: 30000 });
-      await grips([-.8, 1.4, -.05], [.8, 1.4, -.05]);
+      if (gameplayMode === "boxing") await page.evaluate(() => {
+        const d = window.__xrDevice, kin = window.__vrBoxing, t = kin.tposeGrips(kin.athlete(d.position.y / .936));
+        for (const hand of ["left", "right"]) { const p = t[hand].position; d.controllers[hand].position.set(d.position.x + p.x, p.y, d.position.z + .08 + p.z); d.controllers[hand].quaternion.set(0, 0, 0, 1); }
+      });
+      else await grips([-.8, 1.4, -.05], [.8, 1.4, -.05]);
       await page.waitForFunction(() => ["countdown", "playing"].includes(document.querySelector("aero-game").graph.gameplay.getSnapshot().session.state), null, { timeout: 20000 });
       await installXrDriver(game); await waitState("playing");
     }
@@ -262,6 +309,18 @@ try {
   }, first.ghostKey);
   report.savedBest = await readBest();
   check("actual completed numeric capture retained in IndexedDB", report.savedBest?.key === first.ghostKey && report.savedBest.score === completed.score && report.savedBest.bytes > 0 && report.savedBest.metadata.completed === true && report.savedBest.metadata.inputKind === source, report.savedBest);
+  // Export the actual completed run through the same boundary used by sharing.
+  // Keep this before replay/seek/Clear, so later QA failure cannot lose the capture.
+  const exported = await game.evaluate(async g => {
+    const run = g.ghostCompletedRun;
+    if (!run || !(run.score > 0) || run.sessionGeneration !== g.sessionGeneration) throw Error("No actual scored current completed run to export");
+    const blob = await run.exportBlob();
+    return { bytes: [...new Uint8Array(await blob.arrayBuffer())], score: run.score, inputKind: run.inputKind, compatibleIdentity: run.compatibleIdentity };
+  });
+  const fixturePath = path.join(out, `${source}-completed-numeric.${source === "xr" ? "abxc.gz" : "jsonl.gz"}`);
+  writeFileSync(fixturePath, Buffer.from(exported.bytes));
+  report.exportedCapture = { path: fixturePath, bytes: exported.bytes.length, score: exported.score, inputKind: exported.inputKind, compatibleIdentity: exported.compatibleIdentity };
+  check("actual current scored completed run exported", exported.bytes.length > 0 && exported.inputKind === source && exported.score === completed.score, report.exportedCapture);
   const friendQa = flag("friend-api") ? await (await import("./ghost-friends-qa.mjs")).prepareGhostFriendQa({ page, game, check, shot, report, fixturePath: path.join(out, `${source}-completed-numeric.${source === "xr" ? "abxc.gz" : "jsonl.gz"}`), baseUrl: flag("friend-api"), qaRepo }) : null;
   // Same context/session storage: second Start performs the real temporary-recorder
   // replacement/cleanup. No content or storage records are injected for this run.

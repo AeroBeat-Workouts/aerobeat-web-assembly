@@ -1,0 +1,115 @@
+{
+  "asset": "xr-completed-numeric.abxc.gz",
+  "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+  "score": 141600,
+  "metadata": {
+    "mode": "boxing",
+    "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+    "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+    "inputKind": "xr",
+    "completed": true,
+    "savedAt": 1796394643512
+  },
+  "sha256": "2fae1ead9adf3d973b2bdde06d07c6277a49c3e65dbcd55a0a9f79f5acdc75b2",
+  "bytes": 169149,
+  "compatibleIdentity": {
+    "package": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+    "variant": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+    "chart": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+    "mode": "boxing",
+    "ruleset": "boxing_collider_vr_v1",
+    "recipe": null,
+    "mapHash": "dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e",
+    "scoreIdentityHash": "51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79",
+    "modifiers": [],
+    "inputKind": "xr",
+    "gameSetup": {
+      "schema": "aerobeat/game_setup",
+      "version": 3,
+      "showGameplayGrid": false,
+      "obstaclesEnabled": true,
+      "guidanceBandMode": "off",
+      "noseCameraParallaxEnabled": true,
+      "spawnDistanceOverride": {
+        "enabled": false,
+        "normalSpawnDistanceWorldUnits": 20
+      },
+      "flowCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "boxingCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "noseCameraRangeXWorldUnits": 1.1,
+      "noseCameraRangeYWorldUnits": 1.1,
+      "colliderRadius": 0.12,
+      "enforceAuthoredDirection": true,
+      "directionToleranceDegrees": 45,
+      "timingWindowMs": 180,
+      "topRowReachWU": 0.25,
+      "bottomRowReachWU": 0.25,
+      "guardCountMode": "collision",
+      "guardSpacing": 0.25,
+      "sameHandPunchMinGapMs": 0,
+      "repeatedPunchSwitchChancePercent": 0,
+      "repeatedGuardReplaceChancePercent": 0,
+      "kneeStrikesEnabled": true,
+      "kneeStrikeChancePercent": 0,
+      "boxingHeightOffsets": {
+        "straight": 0,
+        "hook": 0,
+        "uppercut": 0,
+        "guard": 0,
+        "knee": 0
+      },
+      "noseMarkerVisible": true,
+      "noseMarkerScale": 0.25,
+      "trackExtensionWorldUnits": 2,
+      "uppercutOppositeLane": false,
+      "anyOppositeLane": false,
+      "noteScalePercent": 100,
+      "obstacleScalePercent": 100,
+      "bombScalePercent": 100,
+      "markerScalePercent": 100,
+      "flowColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": false
+      },
+      "boxingColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": true
+      },
+      "kneeColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 1
+      },
+      "visibleWristObstacleRadius": false,
+      "wristBombColliderScale": 1,
+      "renderScale": 1,
+      "visibleToleranceRange": false,
+      "visibleColliderRadius": false,
+      "hazardVignetteIntensity": 0.6,
+      "hazardVignettePulseHz": 2,
+      "hazardVignettePulseDepth": 0.35,
+      "hazardVignetteRampMs": 150,
+      "hazardVignetteDecayMs": 400
+    }
+  },
+  "firstRunWallMs": 174061,
+  "source": "xr",
+  "mode": "boxing",
+  "originalRunnerPass": false,
+  "originalRunnerFailure": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('aero-game').locator('[data-role=\"menu-button\"]')\n    - locator resolved to <button type=\"button\" class=\"menu-button\" aria-expanded=\"false\" data-role=\"menu-button\" data-menu-state=\"closed\" data-action=\"menu-toggle\" aria-controls=\"aero-game-drawer\" aria-label=\"Open configuration menu\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <canvas width=\"1440\" height=\"1200\" class=\"renderer\" data-role=\"renderer\" data-engine=\"PlayCanvas 2.21.4\"></canvas> from <div data-webxr_runtime=\"Immersive Web Emulation Runtime v2.8.0\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <canvas width=\"1440\" height=\"1200\" class=\"renderer\" data-role=\"renderer\" data-engine=\"PlayCanvas 2.21.4\"></canvas> from <div data-webxr_runtime=\"Immersive Web Emulation Runtime v2.8.0\">…</div> subtree intercepts pointer events\n    - retrying click action\n      - waiting 100ms\n    28 × waiting for element to be visible, enabled and stable\n       - element is visible, enabled and stable\n       - scrolling into view if needed\n       - done scrolling\n       - <canvas width=\"1440\" height=\"1200\" class=\"renderer\" data-role=\"renderer\" data-engine=\"PlayCanvas 2.21.4\"></canvas> from <div data-webxr_runtime=\"Immersive Web Emulation Runtime v2.8.0\">…</div> subtree intercepts pointer events\n     - retrying click action\n       - waiting 500ms\n"
+}

@@ -1,0 +1,153 @@
+{
+  "pass": true,
+  "sha256": "2fae1ead9adf3d973b2bdde06d07c6277a49c3e65dbcd55a0a9f79f5acdc75b2",
+  "bytes": 169149,
+  "format": "aerobeat-xr-capture",
+  "version": 1,
+  "complete": true,
+  "finalState": "completed",
+  "inputKind": "xr",
+  "map": {
+    "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+    "songName": "Bad Hatter",
+    "beatSaverMapId": "1DCF4",
+    "beatSaverVersionHash": "ebcf0c8780551bfe0feb96fbc255accad548798b",
+    "difficulty": "Easy",
+    "characteristic": null,
+    "variantId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+    "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+    "rulesetId": "boxing_collider_vr_v1",
+    "mode": "boxing"
+  },
+  "settings": {
+    "setup": {
+      "schema": "aerobeat/game_setup",
+      "version": 3,
+      "showGameplayGrid": false,
+      "obstaclesEnabled": true,
+      "guidanceBandMode": "off",
+      "noseCameraParallaxEnabled": true,
+      "spawnDistanceOverride": {
+        "enabled": false,
+        "normalSpawnDistanceWorldUnits": 20
+      },
+      "flowCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "boxingCorpseFade": {
+        "enabled": true,
+        "delayMs": 150,
+        "durationMs": 500
+      },
+      "noseCameraRangeXWorldUnits": 1.1,
+      "noseCameraRangeYWorldUnits": 1.1,
+      "colliderRadius": 0.12,
+      "enforceAuthoredDirection": true,
+      "directionToleranceDegrees": 45,
+      "timingWindowMs": 180,
+      "topRowReachWU": 0.25,
+      "bottomRowReachWU": 0.25,
+      "guardCountMode": "collision",
+      "guardSpacing": 0.25,
+      "sameHandPunchMinGapMs": 0,
+      "repeatedPunchSwitchChancePercent": 0,
+      "repeatedGuardReplaceChancePercent": 0,
+      "kneeStrikesEnabled": true,
+      "kneeStrikeChancePercent": 0,
+      "boxingHeightOffsets": {
+        "straight": 0,
+        "hook": 0,
+        "uppercut": 0,
+        "guard": 0,
+        "knee": 0
+      },
+      "noseMarkerVisible": true,
+      "noseMarkerScale": 0.25,
+      "trackExtensionWorldUnits": 2,
+      "uppercutOppositeLane": false,
+      "anyOppositeLane": false,
+      "noteScalePercent": 100,
+      "obstacleScalePercent": 100,
+      "bombScalePercent": 100,
+      "markerScalePercent": 100,
+      "flowColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": false
+      },
+      "boxingColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 0,
+        "colliderDepthBackwardAthleteFacing": true
+      },
+      "kneeColliderVolume": {
+        "colliderVisible": false,
+        "colliderScale": 1,
+        "colliderDepthForward": 1,
+        "colliderDepthBackward": 1
+      },
+      "visibleWristObstacleRadius": false,
+      "wristBombColliderScale": 1,
+      "renderScale": 1,
+      "visibleToleranceRange": false,
+      "visibleColliderRadius": false,
+      "hazardVignetteIntensity": 0.6,
+      "hazardVignettePulseHz": 2,
+      "hazardVignettePulseDepth": 0.35,
+      "hazardVignetteRampMs": 150,
+      "hazardVignetteDecayMs": 400
+    },
+    "equipmentIdentity": {
+      "schema": "aerobeat/equipment_config_identity",
+      "version": 1,
+      "algorithm": "sha256",
+      "value": "5c18953e359cc87091d605333770f0529e7d5fe8714ab768dc684d27fcf7ffd4"
+    },
+    "hosted": false
+  },
+  "purpose": "play",
+  "summary": {
+    "xrFrames": 2919,
+    "advances": 2919,
+    "calls": 5,
+    "judgements": 193
+  },
+  "score": 141600,
+  "controllerFrames": 2919,
+  "songMs": [
+    0,
+    176028.2291666667
+  ],
+  "gripMetreRanges": {
+    "left.x": [
+      -0.7860729098320007,
+      0.2348180115222931
+    ],
+    "left.y": [
+      0.7142477035522461,
+      1.5671610832214355
+    ],
+    "left.z": [
+      -0.4704352021217346,
+      0.1296418160200119
+    ],
+    "right.x": [
+      -0.2348179817199707,
+      0.786072850227356
+    ],
+    "right.y": [
+      0.7142476439476013,
+      1.5671610832214355
+    ],
+    "right.z": [
+      -0.47043511271476746,
+      0.12964186072349548
+    ]
+  }
+}

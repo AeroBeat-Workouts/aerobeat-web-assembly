@@ -2,6 +2,12 @@
 
 Status: executing Derrick's09:13 ET assignment relayed by Coordinator43415. Bead aerobeat-web-assembly-xke31. Owner session-ac7c7ec8-461f-4036-a216-16f142311665, reporting to pico/session-43415b9f-d800-4133-977e-393b093a76a8.
 
+## Current action — 09:46 ET
+
+Private build PASS1377modules. Fresh-profile actual built Flow and Boxing XR PASS through ordinary import/mode/VR/calibration, moving recorded ghosts and stable manual pause; zero unapproved errors. Parent inspected both full1440x1200 screenshots: complete mannequin and mode equipment inside the viewport, ordinary world/UI, lower-contrast rim remains for human judgment. Genuine source fixtures: Flow99750; Boxing141600/193judgements/2919frames, complete176s. Corrected whole Boxing runner recheck PASS154checks; its earlier useful recording and original later runner-only menu-interception failure remain unchanged. Focused source30pass/1browser skip; jsdoc/components/build pass. Existing unrelated check:imports failure in the previously committed sibling-source QA helper is recorded, not called green or worked around.
+
+Center AMENDED GO: spark-c10:00–10:30, CPU0–7/up8GiB/gpu=false, one contained SwiftShader/IWER context at a time. C4 approved functional software QA; no hardwareGPU/physicalQuest/performance claim. C4 will send NEW native claim/assignment at window start; no off-machine work has begun. SourceOps6364 is available for folder-only publication immediately after Spark PASS, then actual URL verification in the same window. Local server5174 serves frozen dist; intended source checkpoint/push is next.
+
 ## Outcome and next check
 
 Give Derrick one private review URL of the real game. He can play one song beside the recorded cyan rim-and-bands mannequin in Flow and Boxing on Quest. Use the current renderer eaf4d05 with the arm-clipping fix, the existing numeric recording/store/playback path, ordinary game controls and the normal scene/theme. No new visible UI, developer labels, renderer redesign or scene changes.
@@ -18,7 +24,7 @@ Start from the technically validated1a04b78f consumer (runtime4abecada, renderer
 
 ## Hardware dependency
 
-Center chip/session-0c20067c-e726-47ae-b07c-ffe81bedf425 conditionally reserved spark-c Dec4 10:00–10:30 ET, CPU0–7, up8GiB, gpu=true, one real-game Chromium/IWER session only. This is NOT claim/start GO. Build/fixture readiness and preceding owner's clean release must be confirmed first. Only after Center's GO, send Coordinator `[claim-request] <window>`; Coordinator owns and assigns the native claim. Stop own compute by10:25, verify exact owned process/profile/listener/GPU-process absence, and send `[spark-c done]` to Coordinator and Center with margin for owner release by10:30. No training/install/shared changes. A further phase needs a new window/claim.
+Center chip/session-0c20067c-e726-47ae-b07c-ffe81bedf425 issued amended GO for spark-c Dec4 10:00–10:30 ET, CPU0–7, up8GiB, gpu=false, one contained SwiftShader/IWER software context at a time. Original unused GPU reservation is canceled. Preceding actual cleanup/release is confirmed. Build and recorded-fixture readiness are confirmed; `[claim-request]` sent to C4. Coordinator owns/assigns the NEW native claim. No remote work before10:00 plus successful live assigned claim and full own cgroup memory/all-thread0–7 proof BEFORE app context. Stop compute by10:25, independently verify exact owned unit/PID/profile/listener absence, then send `[spark-c done]` to Coordinator and Center with margin for owner release by10:30. No training/install/shared changes, retries or extension. A further phase needs a new window/claim.
 
 ## Acceptance
 

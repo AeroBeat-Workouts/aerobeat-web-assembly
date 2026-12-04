@@ -1,0 +1,627 @@
+{
+  "pass": true,
+  "startedAt": "2026-12-04T14:32:53.321Z",
+  "finishedAt": "2026-12-04T14:36:49.956Z",
+  "score": 141400,
+  "checks": [
+    {
+      "name": "built entry loads",
+      "pass": true
+    },
+    {
+      "name": "real BeatSaver UI import completes",
+      "pass": true
+    },
+    {
+      "name": "personal-best selected through real UI",
+      "pass": true
+    },
+    {
+      "name": "real Play, fixed boxing chart and expected source",
+      "pass": true
+    },
+    {
+      "name": "IWER Quest2 XR, no camera",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "first run remains real unseeked fixed-chart Play",
+      "pass": true
+    },
+    {
+      "name": "whole real song completes naturally with scored judgements",
+      "pass": true
+    },
+    {
+      "name": "actual completed numeric capture retained in IndexedDB",
+      "pass": true
+    },
+    {
+      "name": "actual current scored completed run exported",
+      "pass": true
+    },
+    {
+      "name": "real Play, fixed boxing chart and expected source",
+      "pass": true
+    },
+    {
+      "name": "IWER Quest2 XR, no camera",
+      "pass": true
+    },
+    {
+      "name": "restart exact chart and source identity",
+      "pass": true
+    },
+    {
+      "name": "previous best renders mode-correct equipment during music",
+      "pass": true
+    },
+    {
+      "name": "best bytes survive actual previous-recorder cleanup",
+      "pass": true
+    },
+    {
+      "name": "pause requested on an actual visible recorded pose",
+      "pass": true
+    },
+    {
+      "name": "pause freezes song-clock and rendered ghost pose",
+      "pass": true
+    },
+    {
+      "name": "resume follows real advancing music",
+      "pass": true
+    },
+    {
+      "name": "real Play, fixed boxing chart and expected source",
+      "pass": true
+    },
+    {
+      "name": "IWER Quest2 XR, no camera",
+      "pass": true
+    },
+    {
+      "name": "UI Ghost Off hides actor while music plays",
+      "pass": true
+    },
+    {
+      "name": "real Play, fixed boxing chart and expected source",
+      "pass": true
+    },
+    {
+      "name": "IWER Quest2 XR, no camera",
+      "pass": true
+    },
+    {
+      "name": "ghost follows real Play seek without retaining practice score",
+      "pass": true
+    },
+    {
+      "name": "seek preserves actual graph, score, audio, camera and scene ownership",
+      "pass": true
+    },
+    {
+      "name": "seek leaves completed best bytes unchanged",
+      "pass": true
+    },
+    {
+      "name": "real completed best bytes and score survive page reload",
+      "pass": true
+    },
+    {
+      "name": "actual Clear saved personal bests removes retained numeric capture",
+      "pass": true
+    },
+    {
+      "name": "no unapproved page/console/resource errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "originalFixture": "xr-completed-numeric.abxc.gz",
+  "note": "Original root capture remains the integration fixture; this full recheck validates the final driver."
+}
