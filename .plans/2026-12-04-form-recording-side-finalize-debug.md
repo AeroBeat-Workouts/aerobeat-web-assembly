@@ -1,4 +1,58 @@
-# Side camera stopped before the full playlist ended
+# Side recording failure: captured upload error, unresolved connection cause
+
+## Current diagnostic checkpoint — Dec4,11:46 ET
+
+Parent has read all176 lines of worker f11's `.tmp/qa1123-side-http-diagnosis.md`. This complete record is checkpointed BEFORE the next corrective change or transport experiment. Beads24/24.2 remain open. The actual browser used appa9ed0805/runnerb3e6fd44/API82; later capacity-copy candidate850/identity-corrected490 was not live. No new native authority exists.
+
+### 1. Exact observed failure
+
+The sole authorized paired-natural case160335 returned1 after277 seconds,138/140 checks. Side fragment16 was declared200 at1796400486949 for282,986 bytes. Its PUT forwarding failed at1796400487912: `route.fetch: socket hang up`; route abort succeeded. Fragments0–15 have actual matching files,16 accepted PUT204s/4,333,121 bytes; fragment16 has no file or completed PUT event. The native recorder observed one start/one stop,18 chunks/4,810,160 silent VP8 bytes, no pause/resume. Stop followed the forwarding error by408.2ms. Feature state became failed/upload_failed. No accepted Side manifest, player End, saved slot or analysis submission exists.
+
+Front fragment17 succeeded2,061ms AFTER the Side error. Its later disposed-response error was cleanup. The player playing predicate was also cancelled by cleanup: only45.311 seconds elapsed from Start to the entire result, not its120-second playing timeout. The actual failure screenshot shows native IWER countdown3. Whether gameplay would independently progress is untested, not a demonstrated gameplay failure.
+
+### 2. Expected behavior
+
+Both consenting camera pages capture the full genuine playlist and drain accepted manifests after the player ends it. Camera failure must not stop gameplay. The test must retain the first failure and fail honestly, without relabelling cancelled sibling waits as independent product defects. A successful declaration is not durable upload or save.
+
+### 3. Execution path
+
+The ordered recorder awaits declaration then PUT before adding a manifest entry. The existing route helper uses native Playwright `route.fetch`: native Node → localhost5173 → owned reverse SSH → Pico127.0.0.1:45684 → existing HTTP server → actual API82 media/store. Backend handle reads the complete body and awaits media BEFORE logging the PUT. Therefore absent file/completion event does not prove no headers or partial body arrived. Media validation/storage exceptions return HTTP400/403/409/500; they do not intentionally destroy a socket. A forwarding failure is recorded, aborts the browser request and reaches the actual fail-on-upload-error recorder. That stops its encoder/polling without a manifest. Promise.all then rejects and closes sibling contexts, causing their later errors.
+
+Source: `scripts/workout-recording-http-fixture.mjs:22–40`; `scripts/e2e-integration.mjs:227–259,282–309,1655–1668,2329–2334,2725,2852–2858`; actual a9 recorder171–176/controller135–143,250–267; API82 `src/local/workout-recording-media.js:68–101` and `src/local/blob-store.js:63–78`. These are pre-interruption-merge line numbers.
+
+### 4. Most likely root cause
+
+The failed forwarded PUT demonstrably caused terminal capture. The underlying connection-close initiator and phase remain UNRESOLVED. The best-supported family is one lost HTTP transaction while other requests, browser and tunnel remained usable. Keepalive reuse, an SSH channel, parser/body abort or an individual server socket are possibilities, not conclusions.
+
+### 5. Alternatives
+
+Request/body/parser failure or individual connection termination remain plausible. Whole-service/browser termination is contradicted by later successful Front traffic and native proof. Quota, chunk size, byte count, analysis pause and encoder-first failure are not supported: declaration succeeded,282,986 bytes is below the earlier354,384-byte accepted blob and8MiB cap, total is far below4GiB, encoder stop came later and CV continued. Normal filesystem failure returns500 in the focused check. A rare exceptional failure outside that path is not excluded.
+
+### 6. Why previous fixes did not settle it
+
+Callback containment0c5885af and first-failure persistence943 address separate proven defects, not network recovery.943 now works: failure wakes, persists and STILL FAILS. Do not undo quiet-page, local Stop or bounded-backlog behavior. Prior135353 has ALL364 Side declarations/files present,102,748,469 bytes; its first failure remains lost. New fragment16's missing file does not retrospectively identify the earlier cause. Capacity-copy490 is unrelated and unbuilt.
+
+### 7. Unknowns
+
+The failing socket endpoint/reuse/error code; native fetch start and actual forwarded headers/body length; whether Pico saw headers, partial/full body or media entry; parser/aborted/socket/SSH channel events; prior135353 trigger; uncancelled player progression. Local Pico Node22.22.3 defaults are request300000ms/headers60000ms/inactivity0/keepalive5000ms/buffer1000ms/unlimited requests. Native fetch Node22.16.0 differs. These defaults and the963ms declaration-to-error gap do not establish a timeout race. No preexisting per-socket history was retained.
+
+### 8. Minimal reproduction and executed checks
+
+No reliable reproduction of the initial reset exists. The old closed-authority26-minute native recipe must NOT be rerun. Worker executed `node --test test/workout-recording-http-fixture.test.js`:8/8 PASS/exit0. Its deliberate socket-destruction test proves error handling only. An inline Node/HTTP probe executed the actual existing backend.handle/createServer bodies and API82 media with a memory-only BlobStore:282986-byte matching PUT204, size mismatch400, injected storage exception500 and bad capability403,4/4/exit0. No reset reproduced. Exact command and table remain in the retained ignored worker report lines104–146. These source-boundary diagnostics are not browser/installed acceptance.
+
+### 9. Proposed verification
+
+Next run ONE bounded local Node-only Playwright HTTP APIRequestContext replay against the existing forwarding/media/server boundary, using two independent HTTP request contexts and accepted Front/Side fragment sizes through index16. HTTP APIRequestContext is not a browser context: no Chromium launch/connect/newContext or existing browser sockets. Observe request/body/media/response/abort phases and specific socket errors in a temporary diagnostic, with no retries, option changes or new logging framework. Local success cannot distinguish a native fetch/reverse-channel failure. Any native/reverse comparison requires NEW C4/Center authority, not reuse of the released window.
+
+### 10. Recommended smallest fix
+
+None justified for the unresolved reset. Preserve honest abort/failure, caps, authentication, encoder, timing and actual success checks. Do not guess a retry, keepalive/timeout, buffer, bitrate, budget or product change. Checkpoint this diagnosis, perform the one affected HTTP diagnostic, then fix only a demonstrated owning boundary and rerun its existing tests plus the real affected paired flow under fresh authority. The approved separate capacity wording candidate has202/202 Parent source checks; it is not this repair or native proof.
+
+### 11. Compact debugging record
+
+Problem: paired Side loses capture before natural playback. Symptom: accepted declaration16, failed forwarded PUT, upload_failed then native stop. Root cause: upload failure explains stop; socket origin UNRESOLVED. Evidence: actual fixture/native/metrics/store/files, later Front success, cleanup sequence and4 HTTP status probes. Prior approaches: callback containment and observation repair worked for distinct defects, no transport repair attempted. Action: preserve complete diagnosis before one HTTP-only discriminating replay. Tests:8/8 helper plus4/4 status cases, NOT initial reset reproduction. Components: existing route helper, HTTP server/handler, a9 recorder/controller/API and API82 media/store. Remaining: endpoint/phase/reuse/code, earlier trigger and full genuine success.
+
+## Historical diagnostic checkpoint — Dec4,09:49 ET
 
 Owner: Pico Task Lead `session-aea0dbac-1652-439d-97e6-f016fdc9eb49`; Bead `aerobeat-web-assembly-f0hw.24`. Frozen execution source: `fc36c9e5` over runner `d9f52c7e`, actual product `a9ed0805`, API `82decef`. Diagnosis checkpoint: Dec4,09:49 ET. No product change or new native booking is authorized by this record.
 
