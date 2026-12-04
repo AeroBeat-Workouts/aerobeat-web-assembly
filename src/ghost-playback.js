@@ -15,6 +15,40 @@ export function ghostBestKey(content, inputKind, setup) {
 }
 
 const vector = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+
+/** Cosmetic face orientation from original camera landmarks, not tracked headset rotation.
+ * Eyes give roll (and relative yaw when recorded z exists); eyes/mouth give pitch.
+ * Missing face landmarks leave the head neutral, never synthesize motion from time.
+ * @param {{mirrored?:boolean,landmarks?:Array<{name:string,x:number,y:number,z?:number,confidence:number}>}|null} raw
+ */
+export function recordedCameraHeadOrientation(raw) {
+  const point = (...names) => raw?.landmarks?.find(p => names.includes(p.name) && p.confidence >= .5 && [p.x, p.y].every(Number.isFinite));
+  const left = point("left_eye"), right = point("right_eye");
+  if (!left || !right) return undefined;
+  const xyz = p => [raw.mirrored ? 1 - p.x : p.x, -p.y, Number.isFinite(p.z) ? p.z : 0];
+  const a = xyz(left), b = xyz(right), subtract = (a, b) => a.map((v, i) => v - b[i]);
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const unit = a => { const n = Math.hypot(...a); return n > 1e-6 ? a.map(v => v / n) : null; };
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  let r = subtract(b, a); if (r[0] < 0) r = r.map(v => -v); r = unit(r);
+  if (!r) return undefined;
+  const ml = point("mouth_left", "left_mouth"), mr = point("mouth_right", "right_mouth");
+  const up = ml && mr ? subtract(a.map((v, i) => (v + b[i]) / 2), xyz(ml).map((v, i) => (v + xyz(mr)[i]) / 2)) : [0, 1, 0];
+  const projection = dot(up, r), u = unit(up.map((v, i) => v - projection * r[i]));
+  if (!u) return undefined;
+  const back = cross(r, u), m = [r[0],u[0],back[0],r[1],u[1],back[1],r[2],u[2],back[2]];
+  const q = [0, 0, 0, 0], trace = m[0] + m[4] + m[8];
+  if (trace > 0) {
+    const s = 2 * Math.sqrt(trace + 1); q[3] = s / 4;
+    q[0] = (m[7] - m[5]) / s; q[1] = (m[2] - m[6]) / s; q[2] = (m[3] - m[1]) / s;
+  } else {
+    const i = m[0] > m[4] && m[0] > m[8] ? 0 : m[4] > m[8] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3;
+    const s = 2 * Math.sqrt(1 + m[i*3+i] - m[j*3+j] - m[k*3+k]);
+    q[i] = s / 4; q[3] = (m[k*3+j] - m[j*3+k]) / s;
+    q[j] = (m[j*3+i] + m[i*3+j]) / s; q[k] = (m[k*3+i] + m[i*3+k]) / s;
+  }
+  const n = Math.hypot(...q); return { x:q[0]/n, y:q[1]/n, z:q[2]/n, w:q[3]/n };
+}
 /** Shortest-arc normalized quaternion interpolation over nearby render samples. */
 function rotation(a, b, t) {
   const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
@@ -81,11 +115,12 @@ export function createWebcamGhostSource(capture) {
     if (!head || !equipment || !Number.isFinite(head.x) || !Number.isFinite(head.y)) return { time, frame: null };
     const headers = await rows.get("equipmentHeaders", equipment[0]);
     const poses = recordedEquipmentPair({ equipment: [[0, ...equipment.slice(1)]], equipmentHeaders: [headers] }, 0);
+    const orientation = recordedCameraHeadOrientation(await rows.get("rawPoses", tick[6]));
     const measuredAt = input?.latestEvidence?.measurementTimestampMs ?? head.measurementTimestampMs;
     const poseTime = Number.isFinite(measuredAt) ? time - Math.max(0, tick[0] - measuredAt) : time;
     return { time: poseTime, binding: `${tick[7]}:${tick[8]}`, frame: { mode: poses[0].mode,
       // Same calibrated top-left athlete grid as the existing equipment projection. Depth is unknown.
-      head: { x: head.x * 4 - 0.5, y: 2.5 - head.y * 3, z: 0 }, equipmentPoses: poses } };
+      head: { x: head.x * 4 - 0.5, y: 2.5 - head.y * 3, z: 0, ...(orientation ? { orientation } : {}) }, equipmentPoses: poses } };
   });
 }
 

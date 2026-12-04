@@ -135,13 +135,13 @@ export function createMovementChunkStore(options = {}) {
     return rows;
   }
   function getStatus() { return { state: disposed ? "disposed" : disposing ? "disposing" : failure ? "error" : initialized ? "ready" : "opening", error: failure ? { code: failure.code, message: failure.message } : null, runId: run, pendingBytes, pendingHighWaterBytes, logicalBytes, committedBytes, commits, maxPendingBytes, chunkBytes, chunkRows, maxReadRows, maxRowBytes }; }
-  function exportFile(header) {
-    const task = performExport(header).catch(error => { throw fail(error); });
+  function exportFile(header, { mapRow } = {}) {
+    const task = performExport(header, mapRow).catch(error => { throw fail(error); });
     exports.add(task);
     task.then(() => exports.delete(task), () => exports.delete(task));
     return task;
   }
-  async function performExport(header) {
+  async function performExport(header, mapRow) {
     await flush();
     const snapshot = { ...counts }, headerText = serialize(header);
     if (encoder.encode(headerText).byteLength > MOVEMENT_MAX_RECORD_BYTES) throw new MovementStoreError("header_too_large", "Movement header exceeds bounded record size");
@@ -163,7 +163,9 @@ export function createMovementChunkStore(options = {}) {
       yield { type: "header", format: MOVEMENT_STREAM_FORMAT, version: MOVEMENT_STREAM_VERSION, header: copiedHeader };
       for (const table of MOVEMENT_TABLES) for (let start = 0; start < snapshot[table];) {
         const rows = await readRows(table, start, Math.min(maxReadRows, snapshot[table] - start));
-        for (const row of rows) { check(); yield { type: "row", table, index: start++, row }; }
+        // Project one bounded row at a time; preserve table indexes/counts and
+        // leave the stored recording untouched for normal/ghost exports.
+        for (const row of rows) { check(); yield { type: "row", table, index: start++, row: mapRow ? mapRow(table, row) : row }; }
       }
       yield { type: "footer", counts: snapshot, complete: true };
     }

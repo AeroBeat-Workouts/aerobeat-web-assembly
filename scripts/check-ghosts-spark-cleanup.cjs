@@ -1,6 +1,6 @@
 // Independent exact cleanup check after stopping ONLY this task's unit and tunnel.
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const root='/home/derrick/aerobeat-ghosts-xke31-20261204-r2',unit='aerobeat-ghosts-xke31-review-r2.service';
+const root='/home/derrick/aerobeat-ghosts-ofpsj-20261204-r1',unit='aerobeat-ghosts-ofpsj-round2-r1.service';
 assert.equal(cp.execFileSync('hostname',['-s'],{encoding:'utf8'}).trim(),'dgx-spark-c');
 const before=JSON.parse(fs.readFileSync(root+'/containment-before-context.json','utf8'));
 const after=fs.existsSync(root+'/containment-after-context.json')?JSON.parse(fs.readFileSync(root+'/containment-after-context.json','utf8')):null;
@@ -13,7 +13,7 @@ for(const id of fs.readdirSync('/proc').filter(n=>/^\d+$/.test(n))){
  }catch(error){if(error.code!=='ENOENT'&&error.code!=='EACCES')throw error;}
 }
 const state=cp.spawnSync('systemctl',['--user','is-active',unit],{encoding:'utf8'}),unitState=state.stdout.trim();
-const listeners=cp.execFileSync('ss',['-ltnp'],{encoding:'utf8'}).split('\n').filter(l=>/:(37240|37241)\b/.test(l));
+const listeners=cp.execFileSync('ss',['-ltnp'],{encoding:'utf8'}).split('\n').filter(l=>/:(37242|37243)\b/.test(l));
 assert.deepEqual(survivingKnown,[],'Known owned PID still exists');assert.deepEqual(escaped,[],'Owned unit/profile/browser descendant still exists');assert.deepEqual(listeners,[],'Owned browser/reverse-origin listener remains');assert.ok(['inactive','failed','unknown'].includes(unitState),'Owned unit is still active/deactivating');
 // These ephemeral files were created by this task, never shared retained runtime.
 fs.rmSync(root+'/tmp',{recursive:true,force:true});fs.rmSync(root+'/browser-endpoint.txt',{force:true});

@@ -139,6 +139,19 @@ export function createGhostBestStore({ indexedDB: suppliedIndexedDB, maxEntries 
         });
       } catch (error) { return { stored: false, reason: error.code ?? "unavailable" }; }
     },
+    // A caller may remove only the exact revision it inspected (for example a
+    // known private-review fixture). Never delete a newer PB from another tab.
+    async removeIfSavedAt(key, savedAt) {
+      if (!validKey(key) || !Number.isSafeInteger(savedAt) || savedAt < 0) throw new TypeError("Ghost removal needs a key and savedAt revision");
+      return transaction("readwrite", (store, done) => {
+        const request = store.get(key);
+        request.onsuccess = () => {
+          if (!request.result || request.result.savedAt !== savedAt) { done(false); return; }
+          store.delete(key);
+          done(true);
+        };
+      });
+    },
     async clear() { await transaction("readwrite", store => { store.clear(); }); },
     close() { closed = true; database?.close(); database = undefined; }
   });

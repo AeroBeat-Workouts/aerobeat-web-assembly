@@ -3210,7 +3210,7 @@ export class AeroGame extends HTMLElement {
     const variant = graph.content.getSnapshot().selectedVariant, startedAt = this.playMovementStartedAtMs ?? null;
     const meta = { capturedAt: capture.capturedAt, purpose: "play", input: "webcam", map: { packageId: capture.song.id, songName: capture.song.name, beatSaverMapId: capture.song.sourceId, beatSaverVersionHash: capture.song.sourceVersionHash, difficulty: capture.song.difficulty, variantId: capture.song.variantId, chartId: capture.song.chartId, rulesetId: capture.song.rulesetId, mode: variant?.mode ?? null }, summary: capture.summary, durationSec: startedAt === null ? null : Math.max(0, (performance.now() - startedAt) / 1000) };
     // Copy the export into memory: the recorder's temporary files go when the next run starts.
-    this.captureSink.enqueueWhenIdle(async () => { const { file } = await recorder.exportFile(capture); return { blob: new Blob([await file.arrayBuffer()], { type: "application/gzip" }), meta }; });
+    this.captureSink.enqueueWhenIdle(async () => { const { file, dispose } = await recorder.exportFile(capture, { diagnosticUpload: true }); try { return { blob: new Blob([await file.arrayBuffer()], { type: "application/gzip" }), meta }; } finally { await dispose?.(); } });
   }
 
   /** Completed, unseeked, unchanged-chart runs only; local numeric storage never changes score or uploads motion. */

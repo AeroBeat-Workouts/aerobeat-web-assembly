@@ -10,6 +10,13 @@ export const playMovementTickFields = Object.freeze([
   "renderTimelineMs", "stateIndex"
 ]);
 const observationFields = ["timestampMs", "inputIndex", "rawPoseIndex", "modelIndex", "configurationIndex"];
+// Optional face/depth observations are retained for explicit ghost recording only,
+// never added to the ordinary diagnostic Capture Data payload. Keep all original
+// body landmark objects/fields unchanged (including any pre-existing fields).
+const ghostFaceNames = new Set(["left_eye", "right_eye", "mouth_left", "mouth_right"]);
+const diagnosticUploadRow = (table, row) => table === "rawPoses"
+  ? { ...row, landmarks: row.landmarks.filter(point => !ghostFaceNames.has(point.name)) }
+  : row;
 const roles = ["left_wrist", "right_wrist"];
 function freeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -113,8 +120,11 @@ export function createPlayMovementRecorder({ metadata = {}, store: suppliedStore
         return index >= 0;
       } catch (error) { fail(error.code ?? "frame_unavailable"); return false; }
     },
-    async exportFile(header) {
+    async exportFile(header, { diagnosticUpload = false } = {}) {
       const movement = await flush();
+      // Separate export: never let the upload projection reuse or replace the
+      // full-fidelity cached Download Data / ghost recording.
+      if (diagnosticUpload) return store.exportFile({ ...header, movement }, { mapRow: diagnosticUploadRow });
       // Finished run data is immutable: repeated downloads share one disk file.
       if (!exportedFile) exportedFile = store.exportFile({ ...header, movement });
       return exportedFile;

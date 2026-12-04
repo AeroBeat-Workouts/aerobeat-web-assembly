@@ -40,6 +40,14 @@ design/attract-flow/vendor/mediapipe/*.wasm
 design/attract-flow/vendor/mediapipe/*.txt
 design/theme-demo/*/lib/mediapipe/
 dist-integration/
+dist-ghosts-ingame/
+dist-ghosts-model/
+dist-ghosts-recording/
+# Native webcam setup screenshots contain Derrick's private source video.
+# Select numeric seeds and safe gameplay/model proof explicitly after review.
+design/ghosts/evidence/round2-before-camera-missing/
+design/ghosts/evidence/round2-before-camera-native-r2/
+design/ghosts/evidence/round2-genuine-recordings-r1/
 design/integration/
 
 # Release tooling outputs

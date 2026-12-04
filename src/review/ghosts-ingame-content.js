@@ -1,3 +1,4 @@
+// @ts-check
 // Private catalog binding; all ordinary integration preparation/play APIs stay intact.
 export * from "../integration/api-content.js";
 import { createApiContent as createNormalContent } from "../integration/api-content.js";

@@ -49,6 +49,46 @@ test("close fails future calls without opening storage", async () => {
   await assert.rejects(store.clear(), error => error.code === "unavailable");
 });
 
+test("conditional removal reads the inspected revision inside the write transaction", async () => {
+  // Focused request/transaction seam; real IndexedDB proof remains opt-in below.
+  let row = { key: "fixture", savedAt: 11 }, deleted = 0;
+  const modes = [];
+  const indexedDB = { open() {
+    const request = {};
+    queueMicrotask(() => {
+      request.result = { close() {}, transaction(_name, mode) {
+        modes.push(mode);
+        const tx = { objectStore() { return {
+          get(key) {
+            const read = {};
+            queueMicrotask(() => {
+              read.result = row?.key === key ? row : undefined;
+              read.onsuccess();
+              queueMicrotask(() => tx.oncomplete());
+            });
+            return read;
+          },
+          delete(key) { assert.equal(mode, "readwrite"); assert.equal(row.key, key); deleted++; row = null; },
+          clear() { throw Error("conditional migration must never clear the store"); }
+        }; } };
+        return tx;
+      } };
+      request.onsuccess();
+    });
+    return request;
+  } };
+  const store = createGhostBestStore({ indexedDB });
+  await assert.rejects(store.removeIfSavedAt("", 11), TypeError);
+  await assert.rejects(store.removeIfSavedAt("fixture", NaN), TypeError);
+  assert.equal(await store.removeIfSavedAt("fixture", 10), false, "newer player revision survives");
+  assert.equal(deleted, 0);
+  assert.equal(await store.removeIfSavedAt("fixture", 11), true);
+  assert.equal(await store.removeIfSavedAt("fixture", 11), false, "missing row is not reported removed");
+  assert.equal(deleted, 1);
+  assert.deepEqual(modes, ["readwrite", "readwrite", "readwrite"]);
+  store.close();
+});
+
 // Browser primitive proof, not integrated Play acceptance. No packages installed.
 // Run explicitly under the project's existing single-browser lock:
 // flock -n ../.browser.lock env AEROBEAT_GHOST_STORE_BROWSER=1 \
