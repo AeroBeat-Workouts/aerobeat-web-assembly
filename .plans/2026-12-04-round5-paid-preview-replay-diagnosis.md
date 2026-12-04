@@ -99,3 +99,63 @@ Failed approaches: Restoring repin repaired the first defect but did not exercis
 Corrective action: Conditional diagnostic read only, null when absent; mandatory checks unchanged.
 Verification test: Full actual local wrapper control chain with absence/presence and rejecting negative cases, then actual allocated two-case flow.
 Remaining uncertainty: Underlying controller setup, new actual admission and product/visual outcomes.
+
+## Third attempt: client and browser fixture paths were not distinguished
+
+### Exact observed failure
+
+C4 actually released claimb01355ad16e1420e8f024566565d8c8c at12:09:44. First capture-log read12:10:09 then showed:
+
+```text
+ADMISSION_PASS 2026-12-04T17:07:33.600467+00:00 ownedPIDs=6 ALLthreads=72
+FAIL round5-account-capture actual browser uses recorded fake camera, never a physical fallback :: {"fakeDevice":true,"fakePermission":true,"recordedFile":false}
+ORACLE integration-e2e FAIL (0/1 steps; journeys round5-account-capture; target local dist-integration; build ?; test @285ad56b; seconds {"round5-account-capture":1})
+```
+
+Only the first flat driver reached its first camera-safety assertion. The product page/build did not load; no corrected visual or functional outcome exists yet.
+
+### Expected behavior and execution path
+
+The Pico client uses its LOCAL copy to satisfy `fakeCamera()` at driver163–166. The browser actually runs on Spark using its REMOTE copy. The driver already supports this split at1564–1568: when a remote browser is selected, `AEROBEAT_E2E_BROWSER_CAMERA_Y4M` overrides the local client path for the actual Chrome command-line comparison. All three guards (fake device, automatic permission, exact recorded file) must remain true.
+
+Private adapter → actual scoped pin → actual final admissionPASS72threads/16GiB/swap0 → original flat driver → real `Browser.getBrowserCommandLine` → missing dedicated remote-path variable causes fallback to Pico `y4m` → literal comparison with the Spark capture-file argument fails → first guard correctly rejects → adapter exits1 without starting IWER.
+
+### Root cause and alternatives
+
+The launch command omitted the EXISTING `AEROBEAT_E2E_BROWSER_CAMERA_Y4M`. It supplied only local `.tmp/013-account-neutral/account-neutral.y4m`. Actual owner helper4852 used `/home/derrick/aerobeat-release/round5-4672642e-c12a231a/.tmp/integration-e2e/cache/account-neutral-28.y4m`. The two are intentionally different paths for the same86bd5d62 recorded bytes; actual remote hash check passed before browser launch. Driver1566 selects the incorrect local fallback unless the dedicated remote-path variable is present. This is a launch-configuration omission, not a reason to weaken or rewrite the safety check.
+
+A wrong camera byte sequence is contradicted by the actual prelaunch hash PASS. Physical fallback is contradicted by the two true fake-media flags and the exact retained helper launch source. Product, SDK, authentication and artwork defects cannot explain this pre-navigation assertion. A different browser endpoint is unlikely: the unique actual owner endpoint was used; the retained helper launch explicitly supplies the remote file. The exact local reproduction below checks the path-selection cause rather than asserting a product pass.
+
+### Why earlier repairs did not cover this
+
+The first repair restored all-thread affinity. The second made optional CPU metadata nullable. Both now passed on the actual machine:72threads on8–15, actual16GiB/swap0, optional CPU metadata null. The15/15 local test intentionally covered the full wrapper CONTROL chain and original driver intents, not the browser driver's downstream camera assertion. It did not claim a game pass. The manual launch still omitted an existing split-host variable. No resource-check code change is needed.
+
+### Unknowns, minimal reproduction and verification
+
+Actual corrected menus and screenshots remain unknown; only a new properly assigned original two-case run can resolve them. The minimal local reproduction executes the EXACT driver1566–1568 guard expression against retained helper launch arguments: omit the dedicated remote variable and recordedFile isfalse; supply the actual remote path and all three guards aretrue; supply a wrong remote path and recordedFile remainsfalse. Also verify immutable driver/helper hashes and unchanged client fixture bytes. This is a focused launch-configuration SOURCE check, with no browser/network/credentials or product acceptance.
+
+### Smallest corrective action
+
+Only add `AEROBEAT_E2E_BROWSER_CAMERA_Y4M=/home/derrick/aerobeat-release/round5-4672642e-c12a231a/.tmp/integration-e2e/cache/account-neutral-28.y4m` to the NEXT Pico wrapper invocation, alongside the existing local `AEROBEAT_E2E_CAMERA_Y4M`. Keep every driver guard, actual recorded camera file, private adapter, standard scoped pin/final check, frozen35 product and18approved suppliers unchanged. No rerun under the old GO, no script/auth/SDK/fixture modification, no install or extra context. Verify the local configuration selection before another request; fresh CenterGO/C4nativeclaim/fullassignment/start is still required.
+
+### Exact return
+
+Actual owner started12:06:49; wrapper12:07:28 before latest12:10. Mandatory admissionPASS12:07:33.600Z. Wrapper70 exit1 was announced12:08:44; no product log was read until release. Stop12:08:59 retained failed143/MainPID0. Jobs68/69/70 collected143/0/1. Independent12:09:19 verified exact6PIDs2832853/865/867/868/883/889, CG/profileDIRS, remote37689/5173, local43931/5301 and qa37socket absent. Historical regular file retained; actual mux-exit255 meant already absent. C4 release12:09:44/fallbackcancel preceded diagnosis.
+
+Problem: First paid flat driver rejected the recording-path guard before product navigation.
+Observed symptom: fakeDevice/permission true, recordedFile false;0/1steps/1second/buildunknown.
+Root cause: Existing dedicated REMOTE-camera-path environment variable omitted from Pico launch.
+Evidence: Driver163–166/1564–1568, unchanged helper4852 launch14, actual owner hash/fixture record and7-line capture log.
+Failed approaches: Resource fixes succeeded but did not validate a downstream driver-launch configuration field.
+Corrective action: Supply only the existing remote-path variable alongside the correct local-copy variable.
+Verification test: Execute exact guard locally: absent=false, correct=true, wrong=false; immutable source/fixture hashes preserved.
+Related files/components: Original e2e driver/private Pico invocation/retained single-browser helper; no product-code change.
+Remaining uncertainty: New actual original-case flow and unchanged-reference screenshot comparison.
+
+## Confirmed correction: original two cases now pass
+
+The existing camera-path setting, without any driver/product/guard edit, resolved the third failure. Before the new booking, the ACTUAL sourced `.tmp/013-paid38.env` passed5/5 checks using the exact original driver's camera expression (omitted=false, correct=true, wrong=false, actual configuration and immutable-source checks). The full actual identity38 control chain independently passed15/15 in1.67seconds. These remain source-only setup checks.
+
+The subsequent real paid run passed128/128 on unchanged build35/assembly972a9803+/all18approved old suppliers: flat52/52 in43seconds (`local-20261204-172057`), IWER76/76 in42seconds (`local-20261204-172141`). The original first flat safety check now recorded all three flags TRUE. Actual mandatory admission passed70then97threads before the two respective cases,16GiB/swap0. Both native paid flows and free-downgrade/lock/no implicit Play/shared-world/zero-error checks passed. This is local-built functional proof, not original-reference visual acceptance or whole-workout/public/headset proof. Existing7c owns the same-reference comparison.
+
+The exact final return is recorded in the active plan: claimf4628256f7b646e7be7ba06f1462c31f/paid38 stopped12:23:34, independent seven-PID/group/profile/port/socket absence12:23:56, actual C4 release12:24:24/fallbackcancel, first product-log read12:27:58. Jobs80/82/84 collected143/0/0. No retry or additional context. All prior failures, source checks and artifacts are preserved rather than relabeled as passes.
