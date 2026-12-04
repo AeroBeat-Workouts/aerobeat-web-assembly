@@ -1,0 +1,192 @@
+// @ts-check
+// Source-only execution of exact AeroGame methods, with the actual native SDK
+// and XR pose/calibration functions. No DOM/Canvas/browser/headset acceptance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
+import { isResolvedEquipmentPose } from '@aerobeat/web-contracts';
+import { authoredContentAt, authoredFrameSongMs } from '../src/authored-transition-runtime.js';
+import { createAuthoredTransitionTimeline, authoredTransitionStateAt, authoredXrLaneState } from '../src/authored-transition-timeline.js';
+import { activeWorkoutHand } from '../src/workout-modifiers.js';
+import { gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds } from '../src/gameplay-mode-selection.js';
+import { equipmentColliderAnchors } from '../src/equipment-collider-anchors.js';
+import { createXrCalibration, xrEquipmentFrame, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration } from '../src/xr-equipment-source.js';
+
+const production = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+// Class methods end at column two. Execute each complete production method
+// unchanged; do not recreate its control flow or test source strings for a fix.
+function method(name, imports) {
+  const start = production.indexOf(`\n  ${name}(`);
+  assert.ok(start >= 0, `production ${name} exists`);
+  const end = production.indexOf('\n  }\n', start);
+  assert.ok(end > start, `production ${name} closes`);
+  const text = production.slice(start, end + 5).trim();
+  return Function(...Object.keys(imports), `return ({${text}}).${name};`)(...Object.values(imports));
+}
+const identity = { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: 'c'.repeat(64) };
+const hash = { schema: 'aerobeat/content_hash', version: 1, algorithm: 'sha256', value: 'a'.repeat(64) };
+const variant = mode => ({ variantId: `transport-${mode}`, chartId: `transport-${mode}`, mode, rulesetId: mode === 'flow' ? 'flow_colliders_v1' : 'boxing_collider_vr_v1', recipeId: null, modifierIds: [], ranked: false, localOnly: true, mapHash: hash, scoreIdentityHash: hash, provenance: { kind: 'authored' } });
+const cut = (id, at, state, duration) => ({ id: `${state.mode ? 'mixed' : 'ninety'}:authored:${id}`, sourceCandidateId: id, sourceCandidateKind: 'authored', cueTimeMs: at - duration, cutTimeMs: at, authoredBeat: at / 500, state });
+const modePlan = { variant: 'mixed', cueDurationMs: 2400, initialState: { mode: 'flow' }, transitions: [cut('boxing', 10000, { mode: 'boxing' }, 2400), cut('flow', 40000, { mode: 'flow' }, 2400)] };
+const headingPlan = { variant: 'ninety', cueDurationMs: 600, initialState: { clockPosition: 12, headingDegrees: 0 }, transitions: [cut('left', 18000, { clockPosition: 11, headingDegrees: 330 }, 600), cut('right', 24000, { clockPosition: 12, headingDegrees: 0 }, 600)] };
+
+function harness(t) {
+  const game = createAeroGameplaySessionCoordinator({ countdownStepMs: 1 });
+  t.after(() => game.destroy());
+  const flow = { packageId: 'transport-fixture', selectedVariant: variant('flow'), resolvedEvents: [] };
+  const boxing = { ...flow, selectedVariant: variant('boxing') };
+  game.configureAuthoredModePlan({ plan: modePlan, flowConfiguration: flow, boxingConfiguration: boxing, equipmentConfigIdentities: { flow: identity, boxing: identity } });
+  game.configureAuthoredHeadingPlan(headingPlan);
+  const calibrationId = 'committed-transport-calibration';
+  const input = { sourceIdentity: 'transport-source', calibration: { calibrationId, readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
+  game.advance({ timestampMs: 0, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false }, input });
+  game.requestStart(0, { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: 'xr' });
+  for (const timestampMs of [1, 2, 3]) game.advance({ timestampMs, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
+  game.pause(4);
+  const body = createXrCalibration({ shoulderHeightM: 1.4, armSpanM: 1.7, facingYawRad: .35, bodyCentreM: { x: 2, z: -1 } });
+  const orientation = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+  const grips = { left: { position: { x: 1.6, y: 1.3, z: -1.5 }, orientation }, right: { position: { x: 2.4, y: 1.35, z: -1.6 }, orientation } };
+  const head = Object.freeze({ position: Object.freeze({ x: 2, y: 1.7, z: -1 }), orientation });
+  const renders = [], rigs = [], samples = [];
+  const graph = {
+    gameplay: game,
+    content: { getSnapshot: () => ({ state: 'ready', packageId: flow.packageId, generation: 1, selectedVariant: flow.selectedVariant }) },
+    input: { getSnapshot: () => null },
+    renderer: {
+      getXrViewerPose: () => head,
+      setXrRig: rig => rigs.push(rig),
+      setGameplayCameraPose() {},
+      renderGameplayFrameWithCursorsAndEquipment(frame, cursors, options, equipment) {
+        const expectedMode = game.getSnapshot().selectedVariant.mode;
+        for (const pose of equipment) {
+          assert.ok(isResolvedEquipmentPose(pose), 'actual builder produces valid native equipment');
+          assert.equal(pose.mode, expectedMode, 'strict renderer same-mode invariant is not bypassed');
+        }
+        renders.push({ frame, equipment });
+        return equipment;
+      }
+    }
+  };
+  const timeline = createAuthoredTransitionTimeline({ schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs: 60000, plans: [modePlan, headingPlan], stanceActions: [] });
+  const prepared = { graph, packageId: flow.packageId, generation: 1, flow, boxing, timeline, segments: [{ startMs: 0, endMs: 10000, content: flow }, { startMs: 10000, endMs: 40000, content: boxing }, { startMs: 40000, endMs: Infinity, content: flow }] };
+  const imports = { authoredContentAt, authoredFrameSongMs, authoredTransitionStateAt, authoredXrLaneState, activeWorkoutHand, gameplayRulesetIds, flowGameplayRulesetIds, boxingGameplayRulesetIds, equipmentColliderAnchors, xrRenderEquipmentPoses, xrModeCalibration, xrRendererRig, xrTposeCalibration,
+    xrEquipmentFrame: options => { samples.push(options); return xrEquipmentFrame(options); },
+    XR_TPOSE_HOLD_MS: 1000, XR_LOSS_PAUSE_MS: 300,
+    // Unrelated visual tuning/UI adapters have no bearing on gear construction.
+    rendererVisualScalesId: () => 'fixed-test-scales', GAMEPLAY_CURSOR_GRID: { columns: 4, rows: 3 }
+  };
+  const host = {
+    graph, preparedAuthoredTransitions: prepared, authoredEquipmentFrameKey: null,
+    sessionInputKind: 'xr', sessionGeneration: 1, frameTimer: 0, menuOpen: false,
+    equipmentConfigIdentity: identity, currentEquipmentPoses: [], lastValidEquipmentPoses: [], xrEquipment: null,
+    visualTestEvidenceTimestampMs: -1, visualTestEvidenceFrameSequence: 0,
+    cameraPoses: { flow: {}, boxing: {} }, desiredGameSetup: { flowCorpseFade: 1, boxingCorpseFade: 1, noseMarkerVisible: false }, lastAppliedScaleId: 'fixed-test-scales',
+    xrPresentation: { body, mode: 'flow', calibration: xrModeCalibration(body, 'flow'), playCalibrationId: calibrationId, lostSinceMs: null, recalibrate: false },
+    xrInputPoses: () => grips,
+    syncXrBoxingPresentationConfig() {},
+    rendererFrame: () => ({ presentation: game.getSnapshot().selectedVariant.mode === 'flow' ? 'flow' : 'boxing_collider' })
+  };
+  for (const name of ['authoredTransitionsForContent', 'authoredSessionAt', 'authoredXrCalibrationForFrame', 'equipmentModeForSession', 'resolveEquipmentPoses', 'xrPlayFrame', 'renderGameplay']) host[name] = method(name, imports);
+  return { host, graph, game, body, grips, head, samples, rigs, renders, calibrationId };
+}
+
+test('actual paused render bridge rebuilds native gear across forward/backward mode and absolute-heading seeks', t => {
+  const h = harness(t), { host, graph, game } = h;
+  const bodyBefore = structuredClone(h.body), headBefore = structuredClone(h.head);
+  host.renderGameplay(graph);
+  const flowCache = host.xrEquipment;
+  assert.equal(flowCache.renderPoses.length, 2);
+  const staleFlowOverride = flowCache.renderPoses;
+  const posesAtHeading = new Map();
+  for (const songMs of [10000, 18000, 24000, 17999, 40000, 0, 18000, 10000, 40000]) {
+    game.seekTo(songMs);
+    const before = game.getSnapshot(), judgements = game.getJudgements();
+    const sampleCount = h.samples.length;
+    // Deliberately pass the pre-seek Flow override, just as the paused XR callback can.
+    const gear = host.renderGameplay(graph, staleFlowOverride);
+    assert.equal(h.samples.length, sampleCount + 1, 'render-only entry samples real current grips');
+    assert.equal(gear.length, 2);
+    const expected = authoredTransitionStateAt(host.preparedAuthoredTransitions.timeline, songMs);
+    assert.ok(gear.every(pose => pose.mode === expected.mode));
+    assert.notEqual(host.xrEquipment, flowCache);
+    const sample = h.samples.at(-1);
+    const expectedCalibration = authoredXrLaneState(xrModeCalibration(h.body, expected.mode), expected.headingDegrees).calibration;
+    assert.deepEqual(sample.calibration, expectedCalibration, 'absolute song heading is based on fixed body, never accumulated');
+    assert.equal(sample.identity.calibrationId, h.calibrationId);
+    assert.equal(host.xrPresentation.playCalibrationId, h.calibrationId);
+    assert.deepEqual(host.xrPresentation.body, bodyBefore);
+    assert.deepEqual(h.head, headBefore);
+    assert.equal(game.getSnapshot(), before, 'paused render does not advance native session');
+    assert.deepEqual(game.getJudgements(), judgements, 'paused render never judges');
+    const key = `${expected.mode}:${expected.headingDegrees}`;
+    const projection = gear.map(pose => ({ ...pose, configIdentity: pose.configIdentity }));
+    if (posesAtHeading.has(key)) assert.deepEqual(projection, posesAtHeading.get(key), 'reverse seek reconstructs identical absolute equipment');
+    posesAtHeading.set(key, projection);
+  }
+  for (const rig of h.rigs) assert.equal(rig.yawDegrees, xrRendererRig(xrModeCalibration(h.body, 'flow')).yawDegrees, 'rig never follows authored heading');
+});
+
+test('actual prospective live mode/heading cuts invalidate every old cache before tracking-loss grace', t => {
+  const { host, graph, game, grips } = harness(t);
+  const committed = game.getSnapshot();
+  const calId = host.xrPresentation.playCalibrationId;
+  for (const [outgoing, incoming] of [[0, 10000], [10000, 18000], [18000, 24000], [40000, 18000]]) {
+    // Seed valid outgoing gear through the production sampler, then lose both grips.
+    const before = host.authoredSessionAt({ ...committed.session, state: 'playing' }, outgoing);
+    host.xrPlayFrame(graph, before, 100, { positionSeconds: outgoing / 1000, playing: true });
+    assert.equal(host.xrEquipment.renderPoses.length, 2);
+    host.currentEquipmentPoses = host.xrEquipment.renderPoses;
+    host.lastValidEquipmentPoses = host.xrEquipment.frame.equipmentPoses;
+    const left = grips.left, right = grips.right;
+    grips.left = null; grips.right = null;
+    const prospective = host.authoredSessionAt({ ...committed.session, state: 'playing' }, incoming);
+    assert.equal(host.xrEquipment, null, 'no prior-coordinate XR cache survives the key change');
+    assert.deepEqual(host.currentEquipmentPoses, []);
+    assert.deepEqual(host.lastValidEquipmentPoses, []);
+    const lost = host.xrPlayFrame(graph, prospective, 101, { positionSeconds: incoming / 1000, playing: true });
+    assert.equal(lost.input, null, 'existing short tracking-loss grace remains');
+    assert.equal(host.xrEquipment, null);
+    assert.equal(host.xrPresentation.playCalibrationId, calId, 'short loss never fabricates or replaces calibration');
+    assert.equal(game.getSnapshot(), committed, 'prospective assembly sampling itself does not advance/judge SDK');
+    grips.left = left; grips.right = right;
+  }
+});
+
+test('actual playing seek refreshes at committed time, while continuous sampled frames never resample', t => {
+  const { host, graph, game, samples } = harness(t);
+  host.renderGameplay(graph);
+  const oldFlow = host.xrEquipment.renderPoses;
+  game.resume(5);
+  for (const timestampMs of [6, 7, 8]) game.advance({ timestampMs, clock: { positionSeconds: 0, contextTimeSeconds: 0, playing: false } });
+  assert.equal(game.getSnapshot().session.state, 'playing');
+  host.frameTimer = 1; // resumed loop exists; no post-seek display frame has sampled yet
+  for (const songMs of [10000, 18000, 24000, 0, 18000, 40000]) {
+    game.seekTo(songMs);
+    const snapshot = game.getSnapshot();
+    const count = samples.length;
+    const gear = host.renderGameplay(graph, oldFlow);
+    assert.equal(samples.length, count + 1, 'key change during playing render must rebuild immediately');
+    assert.equal(gear.length, 2);
+    assert.ok(gear.every(pose => pose.mode === snapshot.selectedVariant.mode));
+    const expected = authoredTransitionStateAt(host.preparedAuthoredTransitions.timeline, songMs);
+    assert.deepEqual(samples.at(-1).calibration, authoredXrLaneState(xrModeCalibration(host.xrPresentation.body, expected.mode), expected.headingDegrees).calibration, 'null clock binds projection to committed renderer timeline');
+    assert.equal(game.getSnapshot(), snapshot, 'playing seek redraw does not itself advance native session');
+  }
+  // Execute the exact live producer pair first, as runDisplayFrame does. Audio
+  // can be prospectively across a cut before SDK commits it; the subsequent
+  // render must reuse that fresh native gear once the SDK timeline has caught up.
+  for (const songMs of [10000, 18000, 24000, 40000]) {
+    const session = game.getSnapshot().session;
+    const prospective = host.authoredSessionAt(session, songMs);
+    host.xrPlayFrame(graph, prospective, 200, { positionSeconds: songMs / 1000, playing: true });
+    game.seekTo(songMs);
+    const snapshot = game.getSnapshot(), count = samples.length, cache = host.xrEquipment;
+    const gear = host.renderGameplay(graph, oldFlow);
+    assert.equal(samples.length, count, 'continuous valid production sample is never duplicated by render');
+    assert.equal(host.xrEquipment, cache);
+    assert.equal(gear, cache.renderPoses);
+    assert.equal(gear.length, 2);
+    assert.equal(game.getSnapshot(), snapshot);
+  }
+});

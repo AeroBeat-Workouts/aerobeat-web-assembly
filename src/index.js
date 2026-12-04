@@ -290,7 +290,12 @@ export class AeroGame extends HTMLElement {
     const selected = authoredContentAt(prepared, songMs).selectedVariant;
     const heading = authoredTransitionStateAt(prepared.timeline, songMs).headingDegrees;
     const key = `${selected.mode}:${heading}`;
-    if (key !== this.authoredEquipmentFrameKey) { this.authoredEquipmentFrameKey = key; this.lastValidEquipmentPoses = Object.freeze([]); }
+    if (key !== this.authoredEquipmentFrameKey) {
+      this.authoredEquipmentFrameKey = key;
+      this.lastValidEquipmentPoses = Object.freeze([]);
+      this.currentEquipmentPoses = Object.freeze([]);
+      this.xrEquipment = null;
+    }
     return { ...session, rulesetId: selected.rulesetId, mode: selected.mode };
   }
 
@@ -3861,6 +3866,16 @@ export class AeroGame extends HTMLElement {
     // quaternion field, so one frozen pose is both beam and analytic hit volume.
     const snapshot = graph.gameplay.getSnapshot();
     const session = snapshot.session;
+    if (this.xrPresentation && this.sessionInputKind === "xr" && session.purpose !== "visual_test" && this.authoredTransitionsForContent()) {
+      const previousFrameKey = this.authoredEquipmentFrameKey;
+      const renderSession = this.authoredSessionAt(session, session.timelinePositionMs);
+      if (this.frameTimer === 0 || previousFrameKey !== this.authoredEquipmentFrameKey) {
+        // Transport renders while its sampling loop is stopped. Rebuild from real
+        // grips in the committed lane, without advancing or scoring the session.
+        this.xrPlayFrame(graph, renderSession, performance.now(), null);
+        equipmentOverride = null;
+      }
+    }
     graph.renderer.setGameplayCameraPose("flow", this.cameraPoses.flow);
     graph.renderer.setGameplayCameraPose("boxing", this.cameraPoses.boxing);
     this.syncXrBoxingPresentationConfig(graph);
