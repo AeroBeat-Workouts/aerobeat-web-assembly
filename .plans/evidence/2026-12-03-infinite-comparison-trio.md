@@ -26,4 +26,8 @@ Browser job32 closed cleanly; tunnel33 was intentionally stopped. Two sequential
 
 Coordinator43415 confirmed native release of claim `ed4aa0ced7d54f27bab781cdbad7038a` at23:15:42 ET (04:15:42Z), after physical cleanup23:15:05. Ordinary worker release was actually refused; no bypass occurred. Interrupted local guardjob30 became unknown, so its cancellation is not asserted from an empty registry. Its deadlines have passed; Coordinator accepted that caveat. The successful release used the separate actual owner, not model-independent expiry.
 
-Publication is deferred until after the planned23:45 DSH restart and remains folder-only through designated publisher6364. Physical Quest comfort/reference acceptance remains separate. Live acceptance belongs to C19 session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc; this note is test evidence, not another live matrix.
+## Subsequent actual public check
+
+Designated publisher6364 completed the folder-only publication. The actual public page then passed **31/31**, including all three normal scored/haptic journeys and seven zero calibration differences. The frozen runtime is `4c6bfd08bec2009904f3bc60bb4a42260da4f34b`; served HTML SHA256 remains `311ffcf39b06fdf95a8a8d99203774f246ff92e4170d148ce534838c14b7656f`, with `index-CyYpKRMc.js` (3658484bytes). Actual authored rows were Original462/63/11, current293/186/188 and proposed550/118/0. Proposed low remained honestly absent. Parent inspected all three actual public scored screenshots in `.tmp/vr-e2e/public/`.
+
+Selected public output and its original raw-log location are recorded in `2026-12-04-infinite-public-results.txt` beside this note. The upper-body knee implementation does not change this frozen review runtime. Public emulation is not physical Quest comfort/reference or accepted5% golden evidence. Live acceptance belongs to C19 session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc; this note is evidence, not another live matrix.

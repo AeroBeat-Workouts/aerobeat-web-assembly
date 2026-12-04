@@ -18,7 +18,11 @@ The bsgen owner exported the already cached 304ea generation read-only: bsgen 1.
 
 The page reads the normal public cached-package route with no account. Missing/denied cache is an explicit error; there is no original-note fallback, pick or generation. It retrieves the pinned original audio through the existing vendor, verifies its SHA256 through the existing generated-audio helper, and applies the declared 0.3 s lead-in once with the existing lazy Vorbis encoder. Both bsgen choices share those bytes. Existing vendor source reconstruction and the normal queued authoring/Worker/persistence path perform the conversion. Raw Info, raw Expert difficulty and normalized-summary hashes must match the cached package's existing source identity; this prevents a stale review input from being mixed with another cache generation.
 
-## Build and current evidence
+## Published result
+
+The folder-only public review passed **31/31 actual Chromium/IWER checks** on frozen runtime `4c6bfd08`. All three choices scored100 with normal controller haptics, distinct chart identities and seven zero fresh-calibration differences. Authored high/middle/low punch counts were Original462/63/11, current293/186/188 and proposed550/118/0; proposed low was correctly absent. These are public functional results, not physical Quest comfort or accepted5% golden evidence. The selected result is recorded in `.plans/evidence/2026-12-04-infinite-public-results.txt`; the earlier composed-run note records the build and subsequent publication. The upper-body knee work must not overwrite this runtime.
+
+## Build history and evidence
 
 Source: shared geometry assembly `b8218c9` (parent cherry-pick `114502d9`), gameplay `49c1c242`, authoring `abf9a1e`. The authoring default remains byte-identical; only the private VR option changes families and gives review packages/chart IDs distinct suffixes. The exact original audio-bound normal import and named service/Worker/persistence tests passed in the authoring owner. Those are not browser proof.
 

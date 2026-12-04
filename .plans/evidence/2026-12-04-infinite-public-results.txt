@@ -1,0 +1,31 @@
+Actual public Infinite comparison — selected results, not a substitute raw run
+
+Target: https://www.aerobeat-workouts.com/review/boxing-comparison/
+Frozen runtime: 4c6bfd08bec2009904f3bc60bb4a42260da4f34b
+Served HTML SHA256: 311ffcf39b06fdf95a8a8d99203774f246ff92e4170d148ce534838c14b7656f
+Main asset: index-CyYpKRMc.js (3658484 bytes)
+
+Observed public journeys: boxing-comparison-shadow, boxing-comparison-current,
+boxing-comparison-proposed. Each uses the same player/world/shared setup and
+fresh accepted IWER calibration, distinct package/chart identity, real queued
+import/audio/Worker/persistence and normal controller scoring/haptics.
+
+Actual authored punch high/middle/low counts:
+  reconstructed ShadowBoxr: 462/63/11
+  AeroBeat current: 293/186/188
+  AeroBeat proposed: 550/118/0
+Proposed low row absent was correctly reported, not fabricated.
+All seven calibration component differences between choices were zero.
+All three produced actual non-shadow score100 and haptic feedback.
+34WU / 1100ms approach / +/-0.40WU tiers, zero family offsets/hop/sky,
+walls/adaptive off, saved setup unchanged.
+
+Exact final output:
+ORACLE vr-visual-test-e2e PASS (31/31 steps; journeys boxing-comparison-shadow+boxing-comparison-current+boxing-comparison-proposed; target public; test @a5938fe6)
+
+Full original51-line output remains at:
+.tmp/boxing-comparison-input/actual-public-three-journeys-4c6bfd08.log
+Parent inspected all3 actual scored public screenshots in .tmp/vr-e2e/public/.
+This is actual public Chromium/IWER functional evidence, NOT physical Quest,
+measured comfort, a ShadowBoxr-exactness verdict or an accepted5% golden.
+No public runtime files are changed by this evidence update.

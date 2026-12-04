@@ -21,7 +21,8 @@ const seatedCases = (env.AEROBEAT_SEATED_CASES ?? 'normal').split(',');
 assert.ok(inputs.every(x => ['flat', 'vr'].includes(x)) && hands.every(x => ['both', 'left', 'right'].includes(x)) && seatedCases.every(x => ['normal', 'seated'].includes(x)), 'Unsupported case selection');
 assert.ok(!inputs.includes('vr') || env.AEROBEAT_IWER, 'VR requires the existing project IWER bundle');
 const output = path.resolve(env.AEROBEAT_OUT ?? '.tmp/knee-scored-play'); mkdirSync(output, { recursive: true });
-const { chromium } = await import(env.AEROBEAT_PLAYWRIGHT_MODULE ? pathToFileURL(path.resolve(env.AEROBEAT_PLAYWRIGHT_MODULE)).href : 'playwright');
+const playwrightModule = await import(env.AEROBEAT_PLAYWRIGHT_MODULE ? pathToFileURL(path.resolve(env.AEROBEAT_PLAYWRIGHT_MODULE)).href : 'playwright');
+const chromium = playwrightModule.chromium ?? playwrightModule.default?.chromium;
 const browser = cdp ? await chromium.connectOverCDP(cdp) : await chromium.connect(ws);
 const report = { builtUrl: url, packageUrl, evidence: 'actual built fresh Start; controlled CV output / IWER input, not physical or untouched-camera proof', cases: [] };
 
@@ -85,6 +86,8 @@ try {
       const game = page.locator('aero-game');
       if (input === 'flat') { await installUpperBodyFeed(game, hand); await page.waitForFunction(() => Boolean(document.querySelector('aero-game')?.graph)); }
       await game.evaluate(async (g, options) => {
+        // Known pending dependency: external is JSON-only. Replace this selection
+        // only after 71's genuine v2 import/store/library handoff; never strip plans.
         await g.selectContent({ kind: 'external', url: options.packageUrl });
         const annotations = await g.graph.content.getMusicalVariants();
         if (annotations?.schemaVersion !== 2 || !Array.isArray(annotations.kneePlans)) throw new Error('Normal binary loader did not expose closed v2 knee plans');
@@ -97,10 +100,11 @@ try {
         if (!toggle) throw new Error('Existing knee choice control missing');
         if (!toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true })); await g.lifecycleIntentTail; }
       }, { packageUrl, input, hand, seating });
+      assert.equal(await game.evaluate(g => g.downloadedPlayable()), true, 'real imported library selection must satisfy normal downloaded Start');
       if (input === 'vr') {
         await page.evaluate(hand => { if (hand !== 'both') window.__kneeXrDevice.controllers[hand === 'left' ? 'right' : 'left'].connected = false; }, hand);
         await game.locator('[data-role="vr-play-button"]').click();
-      } else await game.evaluate(g => g.startSession('play'));
+      } else await game.evaluate(g => g.startFromMenu('play'));
       await page.waitForFunction(() => document.querySelector('aero-game')?.activeGameplayConfiguration?.resolvedEvents.some(e => e.kneeHandSequence), null, { timeout: 90000 });
       row.bound = await game.evaluate(g => {
         const event = g.activeGameplayConfiguration.resolvedEvents.find(e => e.kneeHandSequence);
