@@ -8,7 +8,9 @@ import { scoringClockMinimumDurationSeconds } from "../src/scoring-clock-minimum
 import { defaultAeroGameSetupSnapshot } from "../src/game-setup-coordinator.js";
 import { gameplayFlowColliderSettings, gameplayBoxingColliderSettings } from "../src/gameplay-visual-runtime.js";
 import { isBoxingColliderRulesetId } from "../src/gameplay-mode-selection.js";
-import { defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
+import { activeWorkoutHand, defaultWorkoutModifiers, workoutModifierIds, workoutRuntimeModifierIds } from "../src/workout-modifiers.js";
+import { composeKneeTimedActions, transformMusicalKneeCues } from "@aerobeat/web-content";
+import { createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig } from "../src/knee-hand-sequence-runtime.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const method = (name, next) => {
@@ -141,4 +143,134 @@ test("live sibling cut cannot silently replace an already holding knee before co
     return;
   }
   assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, before.kneeHandSequences, "a public live cut inside a begun reservation must preserve its original reducer state and runtime trails or refuse transactionally");
+});
+
+// Existing extraction harness: execute production app methods without importing
+// its browser/constructor entry. Compositor, calibration factory and GP are real.
+let adaptiveDeps;
+const appMethods = new Function("composeKneeTimedActions", "transformMusicalKneeCues", "activeWorkoutHand", "createKneeHandSequenceRuntimeConfig", "createXrKneeHandSequenceRuntimeConfig", "gameplayRulesetIds", "isBoxingColliderRulesetId", "gameplayFlowColliderSettings", "gameplayBoxingColliderSettings", "createAdaptiveSongRun", "canonicalWorldUnitsPerMs", `return ({
+${method("preparedKneeForContent", "bindPreparedKneeContent")},
+${method("bindPreparedKneeContent", "composeSelectedKneeContent")},
+${method("composeSelectedKneeContent", "bindKneeRuntimeContent")},
+${method("bindKneeRuntimeContent", "prepareFutureKneeContent")},
+${method("prepareFutureKneeContent", "constructor")},
+${method("configureGameplayFromContent", "gameplayContentPurpose")},
+${method("beginAdaptiveSong", "adaptiveFrame")}
+})`)(composeKneeTimedActions, transformMusicalKneeCues, activeWorkoutHand, createKneeHandSequenceRuntimeConfig, createXrKneeHandSequenceRuntimeConfig, { flow: "flow_colliders_v1" }, isBoxingColliderRulesetId, gameplayFlowColliderSettings, gameplayBoxingColliderSettings, (_plan, deps) => { adaptiveDeps = deps; return { sourceFixture: true }; }, .001);
+const committedModel = {
+  schema: "aerobeat/calibration_model", version: 1, calibrationId: "cal", calibrationState: "calibrated", readiness: "countdown",
+  freshCalibrationRequired: false, retainedGeometryDimmed: false, invalidationReason: null,
+  calibratedArmMetrics: { shoulderWidthWorldUnits: 1, shoulderToWristWorldUnits: { left: 2, right: 2 }, activeHand: null },
+  calibratedShoulderWorldY: 1, normalizedNoseBaseline: { x: .5, y: .5 }
+};
+const rawVariant = (id, rulesetId = "boxing_collider_v1") => ({ ...kneeVariant(id), rulesetId, modifierIds: [] });
+const cue = (id, shift = 0, hands = ["left", "right"]) => {
+  const event = kneeEvent();
+  return { eventId: id, sourceCandidateId: `${id}-candidate`, actionType: event.type, endpointSide: event.endpointSide, placement: event.placement, hands,
+    phases: Object.fromEntries(Object.entries(event.phases).map(([key, value]) => [key, value + shift])) };
+};
+function futureApp() {
+  const { coordinator, configuration } = holdingKneeCoordinator();
+  const oldBase = { ...configuration, state: "ready", generation: 1, selectedVariant: rawVariant("old"), resolvedEvents: [], variants: [rawVariant("old"), rawVariant("next", "boxing_collider_vr_v1")] };
+  let base = oldBase, annotations = { schemaVersion: 2, kneePlans: [{ hands: ["left", "right"], cues: [cue("held-drop"), cue("future-drop", 2000)] }] };
+  const content = { getSnapshot: () => base, getMusicalVariants: () => annotations };
+  const graph = { content, gameplay: coordinator, input: { getCalibrationModel: () => committedModel }, profiles: { getActive: () => ({ identity: { schema: "aerobeat/prototype_tuning_identity", version: 1, profileId: "profile", profileVersion: "1", contentHash: "a".repeat(64), class: "between_run_ruleset", regenerationRequired: false }, settings: { comboBonusPerHit: 0, hitPoints: 100, missPenalty: 0 } }) } };
+  graph.audio = { getSource: () => null, getStatus: () => ({ state: "paused", positionSeconds: .5, durationSeconds: 10 }) };
+  const app = { ...methods, ...appMethods, graph, isLifecycleIntentOwner: () => true, syncContentPlayback() {}, publish() {}, getSnapshot: () => coordinator.getSnapshot(), recoverFailedContentConfiguration(error) { throw error; }, desiredGameSetup: { ...defaultAeroGameSetupSnapshot, kneeStrikesEnabled: true }, activeSessionSetup: { ...defaultAeroGameSetupSnapshot, kneeStrikesEnabled: true }, sessionStartRequested: true, sessionInputKind: "camera", sessionGeneration: 1,
+    gameplayContentPurpose: () => "play", extendSelectedScoringClock() {},
+    activeGameplayConfiguration: configuration,
+    preparedKneeContent: { graph, base, canonical: { ...oldBase, ...configuration }, bound: { ...oldBase, ...configuration }, inputKind: "camera" }
+  };
+  const select = variant => { base = { ...oldBase, selectedVariant: variant, resolvedEvents: [], song: { timing: { anchorMs: 0, tempoSegments: [{ bpm: 120 }] } } }; return base; };
+  content.swapFutureVariant = async id => select(oldBase.variants.find(variant => variant.variantId === id));
+  return { app, coordinator, configuration, content, select, setAnnotations(value) { annotations = value; } };
+}
+
+test("production paused future composition binds only incoming actions and retains original cancelled geometry", async () => {
+  const { app, coordinator, select } = futureApp();
+  coordinator.pause(520);
+  const original = coordinator.getSnapshot(), originalEvent = app.preparedKneeContent.bound.resolvedEvents[0];
+  select(rawVariant("next", "boxing_collider_vr_v1"));
+  const composed = await app.prepareFutureKneeContent();
+  assert.equal(composed.selectedVariant.ranked, false); assert.equal(composed.selectedVariant.localOnly, true);
+  assert(composed.selectedVariant.modifierIds.includes("knee_drop_upper_body_v1"));
+  assert.equal(composed.resolvedEvents.find(event => event.eventId === "held-drop"), originalEvent);
+  const future = composed.resolvedEvents.find(event => event.eventId === "future-drop");
+  assert.deepEqual(future.kneeHandSequence, createKneeHandSequenceRuntimeConfig(future, committedModel));
+  app.configureGameplayFromContent(true);
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, original.kneeHandSequences);
+  assert.equal(app.activeGameplayConfiguration.selectedVariant, composed.selectedVariant);
+  assert.deepEqual(coordinator.getJudgements(), original.judgements);
+});
+
+test("normal production paused variant selection awaits composition before future GP configuration", async () => {
+  const { app, coordinator } = futureApp(); coordinator.pause(520);
+  const before = coordinator.getSnapshot();
+  await app.performSelectVariant("next", [], { graph: app.graph });
+  assert.equal(coordinator.getSnapshot().session.rulesetId, "boxing_collider_vr_v1");
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, before.kneeHandSequences);
+  assert(app.activeGameplayConfiguration.selectedVariant.modifierIds.includes("knee_drop_upper_body_v1"));
+  assert(app.activeGameplayConfiguration.resolvedEvents.find(event => event.eventId === "future-drop").kneeHandSequence);
+});
+
+test("normal production future selection restores its owned stream if genuine new binding is unavailable", async () => {
+  const { app, coordinator } = futureApp(); coordinator.pause(520);
+  const before = coordinator.getSnapshot(), owned = app.preparedKneeContent.bound;
+  app.graph.input.getCalibrationModel = () => null;
+  await assert.rejects(app.performSelectVariant("next", [], { graph: app.graph }), /Genuine committed calibration/u);
+  assert.equal(coordinator.getSnapshot(), before);
+  assert.equal(app.preparedKneeForContent().bound, owned);
+});
+
+test("production no-surviving-knee composition returns the exact ordinary snapshot/identity", async () => {
+  const { app, select, setAnnotations } = futureApp();
+  const variant = { ...rawVariant("left"), modifierIds: ["one_handed_left"] };
+  const base = select(variant);
+  base.resolvedEvents = [{ schema: "aerobeat/resolved_content_event", version: 3, eventId: "prior-demand", variantId: variant.variantId, chartId: variant.chartId, type: "straight_left", placement: 5, centerTimestampMs: 99 }];
+  setAnnotations({ schemaVersion: 2, kneePlans: [{ hands: ["left"], cues: [cue("blocked", 0, ["left"])] }] });
+  assert.equal(await app.composeSelectedKneeContent(base), base);
+});
+
+test("production future binding refuses invalid calibration without rewriting an already owned event", async () => {
+  const { app, coordinator, select } = futureApp();
+  coordinator.pause(520); const before = coordinator.getSnapshot(), prepared = app.preparedKneeContent;
+  select(rawVariant("next"));
+  app.graph.input.getCalibrationModel = () => ({ ...committedModel, freshCalibrationRequired: true, retainedGeometryDimmed: true });
+  await assert.rejects(app.prepareFutureKneeContent(), /Genuine committed calibration/u);
+  assert.equal(coordinator.getSnapshot(), before);
+  assert.equal(app.preparedKneeContent, prepared);
+});
+
+test("production adaptive handoff composes/binds the suffix and uses normal GP live retention", async () => {
+  const { app, coordinator, content, select } = futureApp();
+  const before = coordinator.getSnapshot(), oldPrepared = app.preparedKneeContent;
+  // Same canonical song plan; a safe native seam lies after recovery and before
+  // the next action's preparation. No phase/geometry/time rewriting.
+  content.swapSiblingChart = async difficulty => select(rawVariant(difficulty));
+  app.preparedKneeContent.base.song = { timing: { anchorMs: 0, tempoSegments: [{ bpm: 120 }] } };
+  app.beginAdaptiveSong(app.graph, { start: { difficultyId: "old" } }, new Map(), 1);
+  const deps = adaptiveDeps;
+  await deps.content.swapSiblingChart("next", { switchAtMs: 1500, spawnLeadMs: 100 });
+  const after = deps.content.getSnapshot();
+  assert(after.selectedVariant.modifierIds.includes("knee_drop_upper_body_v1"));
+  assert.equal(after.resolvedEvents.find(event => event.eventId === "held-drop"), oldPrepared.bound.resolvedEvents[0]);
+  assert(after.resolvedEvents.find(event => event.eventId === "future-drop").kneeHandSequence);
+  deps.gameplay.applyLiveChartSwap({ packageId: "song", selectedVariant: after.selectedVariant, resolvedEvents: after.resolvedEvents, switchAtMs: 1500, spawnLeadMs: 100 });
+  assert.deepEqual(coordinator.getSnapshot().kneeHandSequences, before.kneeHandSequences);
+  assert.equal(coordinator.getSnapshot().session.state, "playing");
+  assert.equal(app.activeGameplayConfiguration.selectedVariant, after.selectedVariant);
+});
+
+test("production adaptive rollback preserves the exact owned stream after a native knee cut refusal", async () => {
+  const { app, coordinator, content, select } = futureApp();
+  content.swapSiblingChart = async difficulty => select(rawVariant(difficulty));
+  app.preparedKneeContent.base.song = { timing: { anchorMs: 0, tempoSegments: [{ bpm: 120 }] } };
+  app.beginAdaptiveSong(app.graph, { start: { difficultyId: "old" } }, new Map(), 1);
+  const deps = adaptiveDeps, before = coordinator.getSnapshot(), previous = app.preparedKneeContent.bound;
+  await deps.content.swapSiblingChart("next", { switchAtMs: 700, spawnLeadMs: 100 });
+  const after = deps.content.getSnapshot();
+  assert.throws(() => deps.gameplay.applyLiveChartSwap({ packageId: "song", selectedVariant: after.selectedVariant, resolvedEvents: after.resolvedEvents, switchAtMs: 700, spawnLeadMs: 100 }), error => error.code === "live_chart_swap_events_in_flight");
+  await deps.content.swapSiblingChart("old", { switchAtMs: 700, spawnLeadMs: 100 });
+  assert.equal(app.preparedKneeContent.bound, previous);
+  assert.equal(coordinator.getSnapshot(), before);
 });

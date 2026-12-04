@@ -182,10 +182,13 @@ export class AeroGame extends HTMLElement {
   preparedKneeForContent(content = this.graph?.content.getSnapshot()) {
     const prepared = this.preparedKneeContent;
     if (!prepared) return null;
-    if (prepared.graph !== this.graph || content?.state !== "ready" || content.generation !== prepared.base.generation || content.packageId !== prepared.base.packageId || content.selectedVariant?.variantId !== prepared.base.selectedVariant.variantId || content.resolvedEvents !== prepared.base.resolvedEvents) {
+    if (prepared.graph !== this.graph || content?.state !== "ready" || content.generation !== prepared.base.generation || content.packageId !== prepared.base.packageId) {
       this.preparedKneeContent = null;
       return null;
     }
+    // A future selection publishes before composition completes. Keep the prior
+    // owned stream available to the swap, but never present it as the new source.
+    if (content.selectedVariant?.variantId !== prepared.base.selectedVariant.variantId || content.resolvedEvents !== prepared.base.resolvedEvents) return null;
     return prepared;
   }
 
@@ -194,19 +197,64 @@ export class AeroGame extends HTMLElement {
     const prepared = this.preparedKneeForContent();
     if (!prepared || prepared.bound) return true;
     if (graph !== this.graph || !this.sessionStartRequested || graph.gameplay.getSnapshot().session.state !== "calibrating") return false;
-    const model = prepared.inputKind === "camera" ? graph.input.getCalibrationModel() : null;
-    const committed = prepared.inputKind === "xr" ? { calibrationId: this.xrPresentation?.playCalibrationId, calibration: this.xrPresentation?.calibration, activeHand: activeWorkoutHand(prepared.base.selectedVariant.modifierIds) } : null;
-    const events = [];
-    for (const event of prepared.canonical.resolvedEvents) {
-      if (event.type !== "knee_drop_left" && event.type !== "knee_drop_right") { events.push(event); continue; }
-      const kneeHandSequence = prepared.inputKind === "xr" ? createXrKneeHandSequenceRuntimeConfig(event, committed) : createKneeHandSequenceRuntimeConfig(event, model);
-      if (kneeHandSequence === null) return false;
-      events.push(Object.freeze({ ...event, kneeHandSequence }));
-    }
-    prepared.bound = Object.freeze({ ...prepared.canonical, resolvedEvents: Object.freeze(events) });
+    prepared.bound = this.bindKneeRuntimeContent(prepared.canonical, prepared.inputKind);
+    if (prepared.bound === null) return false;
     this.configureGameplayFromContent(false, "play");
     graph.gameplay.requestStart(timestampMs, prepared.inputKind === "xr" ? XR_PLAY_START_REQUEST : PLAY_START_REQUEST);
     return true;
+  }
+
+  /** The same canonical compositor is used for fresh Start and future selections. */
+  async composeSelectedKneeContent(base, setup = this.desiredGameSetup) {
+    const variant = base.selectedVariant, annotations = this.graph.content.getMusicalVariants();
+    if (!setup.kneeStrikesEnabled || variant?.mode !== "boxing" || !["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId) || annotations?.schemaVersion !== 2) return base;
+    const hand = activeWorkoutHand(variant.modifierIds), hands = hand === null ? ["left", "right"] : [hand];
+    const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
+    if (!plan) return base;
+    // A mixed content snapshot contains immutable outgoing objects. Only the
+    // actual selected ordinary stream may be composed/assigned a new identity.
+    const own = base.resolvedEvents.filter((event) => event.variantId === variant.variantId && event.chartId === variant.chartId);
+    const ordinary = own.length === base.resolvedEvents.length ? base : { ...base, resolvedEvents: own };
+    const composed = await composeKneeTimedActions(ordinary, transformMusicalKneeCues(plan.cues, variant.modifierIds));
+    return composed === ordinary ? base : composed;
+  }
+
+  /** Never bind an already owned event again, even if calibration has changed. */
+  bindKneeRuntimeContent(content, inputKind, retained = []) {
+    const model = inputKind === "camera" ? this.graph.input.getCalibrationModel() : null;
+    const committed = inputKind === "xr" ? { calibrationId: this.xrPresentation?.playCalibrationId, calibration: this.xrPresentation?.calibration, activeHand: activeWorkoutHand(content.selectedVariant.modifierIds) } : null;
+    const owned = new Set(retained.map((event) => event.eventId)), events = [...retained];
+    for (const event of content.resolvedEvents) {
+      if (owned.has(event.eventId)) continue;
+      if (event.type !== "knee_drop_left" && event.type !== "knee_drop_right") { events.push(event); continue; }
+      const kneeHandSequence = inputKind === "xr" ? createXrKneeHandSequenceRuntimeConfig(event, committed) : createKneeHandSequenceRuntimeConfig(event, model);
+      if (kneeHandSequence === null) return null;
+      events.push(Object.freeze({ ...event, kneeHandSequence }));
+    }
+    return Object.freeze({ ...content, resolvedEvents: Object.freeze(events.sort((a, b) => a.centerTimestampMs - b.centerTimestampMs || (String(a.eventId) < String(b.eventId) ? -1 : String(a.eventId) > String(b.eventId) ? 1 : 0))) });
+  }
+
+  /** Compose only incoming truth; the SDK remains the owner of old reducers/scores. */
+  async prepareFutureKneeContent(switchAtMs = null) {
+    const graph = this.graph, base = graph.content.getSnapshot(), session = graph.gameplay.getSnapshot(), runGeneration = this.sessionGeneration;
+    const prior = this.preparedKneeContent?.bound ?? this.activeGameplayConfiguration;
+    const canonical = await this.composeSelectedKneeContent(base, this.activeSessionSetup ?? this.desiredGameSetup);
+    const current = graph.content.getSnapshot();
+    if (graph !== this.graph || this.sessionGeneration !== runGeneration || current.generation !== base.generation || current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
+    const now = Number(session.session.timelinePositionMs), judged = new Set(session.judgedEventIds ?? (session.judgements ?? []).map((entry) => entry.eventId));
+    const active = new Set(session.activeEventIds ?? []), knees = new Set((session.kneeHandSequences ?? []).map((entry) => entry.eventId));
+    const retained = (prior?.resolvedEvents ?? []).filter((event) => {
+      if (switchAtMs !== null) return event.centerTimestampMs < switchAtMs;
+      const begun = knees.has(event.eventId) || event.phases && event.phases.prepareStartMs <= now && now < event.phases.recoveryEndMs;
+      const sameMode = prior.selectedVariant?.mode === canonical.selectedVariant.mode && prior.selectedVariant?.rulesetId === canonical.selectedVariant.rulesetId;
+      return begun || sameMode && (event.centerTimestampMs <= now || judged.has(event.eventId) || active.has(event.eventId));
+    });
+    if (canonical === base && !retained.some((event) => event.type === "knee_drop_left" || event.type === "knee_drop_right")) { this.preparedKneeContent = null; return base; }
+    const incoming = canonical.resolvedEvents.filter((event) => event.variantId === canonical.selectedVariant.variantId && event.chartId === canonical.selectedVariant.chartId && (switchAtMs === null || event.centerTimestampMs >= switchAtMs));
+    const bound = this.bindKneeRuntimeContent({ ...canonical, resolvedEvents: incoming }, this.sessionInputKind, retained);
+    if (bound === null) throw new Error("Genuine committed calibration is required to bind future knee actions");
+    this.preparedKneeContent = { graph, base, canonical, bound, inputKind: this.sessionInputKind };
+    return bound;
   }
 
   constructor() {
@@ -753,27 +801,22 @@ export class AeroGame extends HTMLElement {
           }
         }
         if (purpose === "play" && contentPlayable && this.desiredGameSetup.kneeStrikesEnabled) {
-          const base = graph.content.getSnapshot(), variant = base.selectedVariant;
-          const annotations = graph.content.getMusicalVariants();
-          if (variant?.mode === "boxing" && ["boxing_collider_v1", "boxing_collider_vr_v1"].includes(variant.rulesetId) && annotations?.schemaVersion === 2) {
-            const modifiers = variant.modifierIds, hand = activeWorkoutHand(modifiers);
-            const hands = hand === null ? ["left", "right"] : [hand];
-            const plan = annotations.kneePlans.find((entry) => entry.hands.length === hands.length && entry.hands.every((side, index) => side === hands[index]));
-            if (plan) {
-              const composed = await composeKneeTimedActions(base, transformMusicalKneeCues(plan.cues, modifiers));
-              if (ownershipBailed || checkOwnership()) return this.getSnapshot();
-              const current = graph.content.getSnapshot();
-              if (current.packageId !== base.packageId || current.selectedVariant?.variantId !== variant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
-              if (composed !== base) this.preparedKneeContent = { graph, base, canonical: composed, bound: null, inputKind: xrInput ? "xr" : "camera" };
-            }
-          }
+          const base = graph.content.getSnapshot(), composed = await this.composeSelectedKneeContent(base);
+          if (ownershipBailed || checkOwnership()) return this.getSnapshot();
+          const current = graph.content.getSnapshot();
+          if (current.packageId !== base.packageId || current.selectedVariant?.variantId !== base.selectedVariant.variantId || current.resolvedEvents !== base.resolvedEvents) throw new Error("Content changed during knee composition");
+          if (composed !== base) this.preparedKneeContent = { graph, base, canonical: composed, bound: null, inputKind: xrInput ? "xr" : "camera" };
         }
         const adaptivePlan = purpose === "play" ? this.adaptivePrepared : null; this.adaptivePrepared = null;
         let adaptiveSiblings = null;
         if (adaptivePlan && graph.content.getSnapshot().siblingCharts) {
           try {
             adaptiveSiblings = new Map();
-            for (const entry of adaptivePlan.collection.difficulties) { const chart = await graph.content.getSiblingChartEvents(entry.difficultyId); adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: chart.resolvedEvents }); }
+            for (const entry of adaptivePlan.collection.difficulties) {
+              const chart = await graph.content.getSiblingChartEvents(entry.difficultyId);
+              const composed = await this.composeSelectedKneeContent({ ...graph.content.getSnapshot(), packageId: chart.packageId, selectedVariant: chart.variant, resolvedEvents: chart.resolvedEvents });
+              adaptiveSiblings.set(entry.difficultyId, { difficulty: chart.difficulty, packageId: chart.packageId, resolvedEvents: composed.resolvedEvents });
+            }
           } catch (error) { adaptiveSiblings = null; console.warn("Adaptive difficulty off for this song:", error instanceof Error ? error.message : String(error)); }
           if (ownershipBailed || checkOwnership()) return this.getSnapshot();
         }
@@ -1324,6 +1367,18 @@ export class AeroGame extends HTMLElement {
       else await graph.content.selectVariant(variantId, { modifierIds });
     } catch (error) { if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot(); throw error; }
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    if (futureOnly && this.gameplayContentPurpose() === "play") {
+      const prior = this.preparedKneeContent;
+      try { await this.prepareFutureKneeContent(); }
+      catch (error) {
+        if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+        // Failed binding must not reset the scored run or replace its geometry.
+        await graph.content.swapFutureVariant(content.selectedVariant.provenance?.baseVariantId || content.selectedVariant.variantId, { modifierIds: content.selectedVariant.provenance?.requestedModifierIds ?? [] });
+        this.preparedKneeContent = prior ? { ...prior, base: graph.content.getSnapshot() } : null;
+        throw error;
+      }
+      if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
+    }
     const selectedRecipeId = graph.content.getSnapshot().selectedVariant?.recipeId;
     if (conversionRecipeIds.includes(selectedRecipeId)) this.lastBoxingRecipeId = selectedRecipeId;
     if (!this.isLifecycleIntentOwner(owner)) return this.getSnapshot();
@@ -2067,7 +2122,9 @@ export class AeroGame extends HTMLElement {
     // snapshot, it is a genuine content/variant inconsistency. Pass it through
     // untouched so gameplay's strict validator still rejects it rather than
     // silently degrading to an empty chart.
-    const resolvedEvents = selectedVariantEvents.length > 0 ? selectedVariantEvents : content.resolvedEvents;
+    // A prepared future stream can legitimately contain only retained outgoing
+    // actions: pass an empty incoming list, never revalidate/rebind those owners.
+    const resolvedEvents = prepared || selectedVariantEvents.length > 0 ? selectedVariantEvents : content.resolvedEvents;
     // Run-locked settings and the desired next-run settings can each require a
     // later clock deadline; extending does not alter an active music node.
     if (futureOnly && this.activeSessionSetup) this.extendSelectedScoringClock(this.activeSessionSetup);
@@ -2878,8 +2935,36 @@ export class AeroGame extends HTMLElement {
     const tempo = timing?.tempoSegments;
     if (!Array.isArray(tempo) || tempo.length !== 1 || (timing.stopSegments?.length ?? 0) > 0 || !(Number(tempo[0].bpm) > 0)) { this.adaptiveNote = "adaptive difficulty off: song has tempo changes"; return; }
     const beatsPerBar = Number(timing.timeSignatureSegments?.[0]?.numerator) || 4;
+    let served = plan.start.difficultyId, pending = null;
+    const restore = async (difficulty, options, prepared) => {
+      await graph.content.swapSiblingChart(difficulty, options);
+      this.preparedKneeContent = prepared ? { ...prepared, base: graph.content.getSnapshot() } : null;
+      served = difficulty; pending = null;
+    };
+    // The adaptive controller still uses the normal content/GP contracts. Its
+    // private handoff sees the same canonical/bound stream as Start and render.
+    const content = {
+      getSnapshot: () => this.preparedKneeForContent()?.bound ?? graph.content.getSnapshot(),
+      swapSiblingChart: async (difficulty, options) => {
+        if (pending && difficulty === pending.from) return restore(difficulty, options, pending.prepared);
+        const previous = this.preparedKneeContent, from = served;
+        await graph.content.swapSiblingChart(difficulty, options);
+        try { await this.prepareFutureKneeContent(options.switchAtMs); }
+        catch (error) { await restore(from, options, previous); throw error; }
+        pending = { from, prepared: previous }; served = difficulty;
+      }
+    };
+    const gameplay = {
+      getSnapshot: () => graph.gameplay.getSnapshot(),
+      applyLiveChartSwap: (configuration) => {
+        const result = graph.gameplay.applyLiveChartSwap(configuration);
+        pending = null;
+        this.activeGameplayConfiguration = { ...this.activeGameplayConfiguration, ...configuration };
+        return result;
+      }
+    };
     this.adaptiveRun = createAdaptiveSongRun(plan, {
-      content: graph.content, gameplay: graph.gameplay, siblings, sessionGeneration,
+      content, gameplay, siblings, sessionGeneration,
       timing: { bpm: Number(tempo[0].bpm), offsetMs: Number(timing.anchorMs) || 0, beatsPerBar },
       // Everything already drawn must stay: switch beyond the longest presentation lead (spawn + sky prelude).
       visibleLeadMs: () => Math.max(Number(this.renderEventIndex?.maximumPresentationLeadMs) || 0, (this.renderSpawnDistanceWorldUnits ?? 0) / canonicalWorldUnitsPerMs, 1000),
