@@ -1,12 +1,12 @@
 # Cached bsgen Expert direction survey — partial actual dataset
 
-**Result:** one generated map (304ea), one original Expert comparator, **zero confirmed generation-to-original version matches**. Intended cap: about 21 map pairs (20 cached maps plus 304ea). The available data supports the 304ea result below, not a corpus-wide conclusion. Bead: `aerobeat-web-assembly-vsk63`. Approved scope: C19's read-only Dec 3 data survey; no product/classifier changes. Documentation is this report and its companion CSV.
+**Result:** one generated map (304ea), one original Expert comparator, **one confirmed generation-to-original version match** (original ZIP SHA-256 equals the generation manifest's source archive hash). Intended cap: about 21 map pairs (20 cached maps plus 304ea). The available data supports the 304ea result below, not a corpus-wide conclusion. Bead: `aerobeat-web-assembly-vsk63`. Approved scope: C19's read-only Dec 3 data survey; no product/classifier changes. Documentation is this report and its companion CSV.
 
 ## Cut directions
 
 Counts are normalized **source color notes**, not emitted Boxing events. Percent denominator is each chart's source-note total. Bombs, obstacles, arc tails and burst checkpoints are not extra color notes.
 
-| Direction | Generated 304ea Expert (1,049) | Original Expert (1,094; version match unresolved) |
+| Direction | Generated 304ea Expert (1,049) | Original Expert (1,094; version matched) |
 |---|---:|---:|
 | Up (0) | 402 (38.32%) | 267 (24.41%) |
 | Down (1) | 405 (38.61%) | 350 (31.99%) |
@@ -39,8 +39,8 @@ Definitions, inspected in SDK `abf9a1e`:
 ## Identity and missing data
 
 - Guest cache GET returned HTTP 200 on Dec 3 at 20:42 ET, with gzip JSON, without authentication or a stars query. The response is a converted package, not raw source arrows. It exposes `rawChartsKey = raw/208a02f3bdf63c383a0efbd9339699a3594277183d24961198abf0adddb2754a.zip`; no object-store URL or access was inferred from that pointer.
-- Existing raw generated input: `design/boxing-comparison/input/bsgen-304ea/ExpertStandard.dat`. SHA-256 `a68834e8292208fa8938b01c22919dd762e7094f3fdb794db50368a2b2eedaa0`; SDK normalized source hash `aefe82e261d8aa2eb5018dd3f772e18c2c9a96c913fb76d0c562127a9619ad2c`. Both equal the current guest package's Expert source metadata. Its generated archive SHA-256 is `36a2183ab3b978dc7e10054f9b655f893f881eceb8efbea57f52bf685be47a7a`; package sourceVersionHash is its first 40 hex characters, not an original BeatSaver SHA-1.
-- Existing original archive: sibling `.vr-authoring-comparison-dec3/.tmp/comparison/304ea.zip`. Existing vendor `computeBeatSaverMapHash` verifies `cdc4954fd328c760e246da7d43e26a6a22157978`. Public BeatSaver map metadata lists that version and its Standard Expert. **The available generation manifest does not identify the original BeatSaver version used for generation.** This comparator is explicitly version-unresolved, not silently called matched or contemporaneous.
+- Existing raw generated input: `design/boxing-comparison/input/bsgen-304ea/ExpertStandard.dat`. SHA-256 `a68834e8292208fa8938b01c22919dd762e7094f3fdb794db50368a2b2eedaa0`; SDK normalized source hash `aefe82e261d8aa2eb5018dd3f772e18c2c9a96c913fb76d0c562127a9619ad2c`. Both equal the current guest package's Expert source metadata. Its generation manifest records the **original input archive** SHA-256 `36a2183ab3b978dc7e10054f9b655f893f881eceb8efbea57f52bf685be47a7a`; package sourceVersionHash is its first 40 hex characters, not a BeatSaver SHA-1. The first report incorrectly described this as a generated archive hash; backend6364 clarified its meaning and the local original ZIP independently matches it.
+- Existing original archive: sibling `.vr-authoring-comparison-dec3/.tmp/comparison/304ea.zip`. Existing vendor `computeBeatSaverMapHash` verifies `cdc4954fd328c760e246da7d43e26a6a22157978`. Public BeatSaver map metadata lists that version and its Standard Expert. The ZIP SHA-256 also exactly equals `audioManifest.source.archiveSha256` in the returned generated package and local generation manifest. **This confirms the original version used for generation by archive identity**, even though the package does not directly store the original BeatSaver SHA-1. Backend6364 confirmed the raw inputs and original ZIP at 20:50 ET; source audio lead is 0.3 seconds, applied once by generation. This survey reads chart data only and makes no lead edits.
 - No approved cached-map list/raw-input access for another ~20 maps was supplied during this quick pass. C19 was asked to relay backend owner6364's exact read-only access. No guessed endpoints, generation/pick requests, credentials, cache writes, browsers, audio decoding or builds were used. Further corpus collection remains pending that access.
 
 ## Reproduce and checks
