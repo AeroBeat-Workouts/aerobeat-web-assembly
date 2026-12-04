@@ -120,7 +120,7 @@ if (workoutActualHitPause && (!journeys.includes('workout-recording') || !workou
 if (workoutBudgetPaused && !workoutPaired) throw new Error('--workout-budget-paused requires the actual --workout-paired backend');
 const workoutNatural = flag('workout-natural') === true;
 const workoutLocalStop = flag('workout-local-stop') === true;
-if (workoutLocalStop && (!workoutPaired || workoutNatural)) throw new Error('--workout-local-stop requires --workout-paired and rejects --workout-natural');
+if (workoutLocalStop && (!workoutPaired || workoutNatural || workoutActualHitPause)) throw new Error('--workout-local-stop requires --workout-paired and rejects --workout-natural and --workout-actual-hit-pause; run local Stop and hit/pause as separate cases');
 // Unmodified Daily playback may be long. Parent must reserve a larger external window for setup/drain.
 const workoutNaturalTimeoutMs = 50 * 60 * 1000;
 if (workoutNatural && !workoutPaired) throw new Error('--workout-natural requires --workout-paired');
@@ -2664,8 +2664,10 @@ async function pairedWorkoutRecording(J) {
     must(`${J.j} actual account paired distinct front/side devices in one session`, devices.length === 2
       && new Set(devices.map((event) => event.deviceId)).size === 2 && devices.every((event) => event.sessionId === pairedBackend.sessionId));
     if (workoutLocalStop) {
-      must(`${J.j} local Front still finalizes exactly one drained partial manifest after later player End`, events.filter((event) =>
-        event.type === 'finalize' && event.status === 200 && event.participant === 'front').length === 1);
+      const playerEnd = events.find((event) => event.type === 'end' && event.status === 200);
+      const frontManifests = events.filter((event) => event.type === 'finalize' && event.status === 200 && event.participant === 'front');
+      must(`${J.j} local Front still finalizes exactly one drained partial manifest after later player End`, frontManifests.length === 1
+        && playerEnd?.participant === 'player' && frontManifests[0].epochMs >= playerEnd.epochMs);
       must(`${J.j} only actual player owns global End after local Front Stop`, events.filter((event) => event.type === 'end').length === 1
         && events.find((event) => event.type === 'end')?.participant === 'player');
     }

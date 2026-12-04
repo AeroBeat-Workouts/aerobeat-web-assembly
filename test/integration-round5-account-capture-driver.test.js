@@ -7,11 +7,11 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
-const workoutFlags = (values = {}) => vm.runInNewContext(`(() => {
+const workoutFlags = (values = {}, overrides = {}) => vm.runInNewContext(`(() => {
   ${source.slice(source.indexOf('const workoutPaired ='), source.indexOf('let pairedBackend ='))}
-  return { workoutPaired, workoutNatural, workoutLocalStop };
-})()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse',
-  process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } } });
+  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause };
+})()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse', round5PlayMode: 'flow',
+  process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } }, ...overrides });
 
 test('local Front Stop is opt-in, paired only, and rejects natural playback before setup', () => {
   assert.equal(workoutFlags().workoutLocalStop, false);
@@ -20,6 +20,18 @@ test('local Front Stop is opt-in, paired only, and rejects natural playback befo
   assert.equal(workoutFlags({ 'workout-paired': true, 'workout-local-stop': true }).workoutLocalStop, true);
   assert.throws(() => workoutFlags({ 'workout-local-stop': true }), /requires --workout-paired/);
   assert.throws(() => workoutFlags({ 'workout-paired': true, 'workout-natural': true, 'workout-local-stop': true }), /rejects --workout-natural/);
+  assert.throws(() => workoutFlags({ 'workout-paired': true, 'workout-local-stop': true, 'workout-actual-hit-pause': true }), /separate cases/);
+});
+
+test('actual-hit input is a separate opt-in native paired Flow early-End case, not natural or flat playback', () => {
+  const hit = { 'workout-paired': true, 'workout-actual-hit-pause': true };
+  assert.equal(workoutFlags().workoutActualHitPause, false);
+  assert.equal(workoutFlags(hit).workoutActualHitPause, true);
+  assert.throws(() => workoutFlags({ 'workout-actual-hit-pause': true }), /requires workout-recording/);
+  assert.throws(() => workoutFlags({ ...hit, 'workout-natural': true }), /without --workout-natural/);
+  assert.throws(() => workoutFlags(hit, { round5PlayMode: 'box' }), /--round5-play-mode=flow/);
+  assert.throws(() => workoutFlags(hit, { round5Mode: 'flat' }), /--round5-mode=vr/);
+  assert.throws(() => workoutFlags(hit, { journeys: ['home'] }), /requires workout-recording/);
 });
 
 test('local Front Stop uses existing native target selection without focus or product writes', () => {
@@ -34,7 +46,9 @@ test('local Front Stop uses existing native target selection without focus or pr
 
 test('paired local Stop retains one Front manifest and exact existing partial reason and ordered drain checks', () => {
   const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
-  assert.match(footer, /event\.status === 200 && event\.participant === 'front'\)\.length === 1/);
+  assert.match(footer, /event\.status === 200 && event\.participant === 'front'\)/);
+  assert.match(footer, /frontManifests\.length === 1/);
+  assert.match(footer, /frontManifests\[0\]\.epochMs >= playerEnd\.epochMs/);
   assert.match(footer, /const localFront = workoutLocalStop && event\.participant === 'front'/);
   assert.match(footer, /const endingMatches = event\.manifest\.partial === !workoutNatural\s*&& event\.manifest\.reason === \(workoutNatural \? 'complete' : 'early_end'\)/);
   assert.match(footer, /puts\.length === event\.manifest\.chunks\.length/);
