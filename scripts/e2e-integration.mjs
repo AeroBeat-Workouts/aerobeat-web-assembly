@@ -72,7 +72,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
-import { witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
+import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from './round5-checkpoint-witness.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -1408,7 +1408,8 @@ async function round5FirstVertical(J) {
   const probe = async (label) => {
     const state = await ev(() => {
       const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session;
-      return { route: x.round5.route, mode: x.state.mode, guest: !x.auth.athlete,
+      return { ms: performance.now(), nativeFrame: window.__round5RayObservation?.events.at(-1)?.frame ?? null,
+        route: x.round5.route, mode: x.state.mode, guest: !x.auth.athlete,
         xr: Boolean(x.menu.xr.active), session: session?.state ?? null, purpose: session?.purpose ?? null,
         difficulty: x.round5.difficulty, obstaclesEnabled: g.desiredGameSetup?.obstaclesEnabled,
         camera: { session: Boolean(x.camera?.session), readyState: x.camera?.video?.readyState ?? null,
@@ -1416,7 +1417,7 @@ async function round5FirstVertical(J) {
           status: x.camera?.status ?? null, controllerButtons: document.querySelectorAll('.aerobeat-camera-button').length },
         xrSessions: window.__xrRec ? { requests: window.__xrRec.calls.length, ends: window.__xrRec.ends } : null,
         parts: [...(x.round5.kit?.items ?? [])].filter((p) => p.alive && !p.removing && !p.hidden)
-          .map((p) => ({ key: p.key, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
+          .map((p) => ({ key: p.key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked), x: p.x, y: p.y, w: p.w, h: p.h ?? p.w })) };
     });
     if (label === 'final-or-failure') {
       const actual = await gameState(J);
@@ -1874,9 +1875,14 @@ async function round5FirstVertical(J) {
     await select('premium-close');
     for (const key of ['opt-oneHanded', 'opt-seated']) {
       const before = await probe('before-' + key); must(`${J.j} ${key} remains explicitly disabled`, before.parts.find((p) => p.key === key)?.disabled === true);
-      await select(key, true);
+      const disabledAttempt = await select(key, true);
       const after = await probe('after-' + key);
-      must(`${J.j} ${key} cannot mutate real options`, after.route === 'options' && after.obstaclesEnabled === before.obstaclesEnabled && after.difficulty === before.difficulty && !after.parts.some((p) => p.key === 'premium-tip'));
+      if (vrMode) {
+        must(`${J.j} ${key} cannot mutate real options`, after.route === 'options' && after.obstaclesEnabled === before.obstaclesEnabled && after.difficulty === before.difficulty && !after.parts.some((p) => p.key === 'premium-tip'));
+      } else {
+        const native = await ev(() => ({ attempt: window.__round5RayObservation.attempt, events: window.__round5RayObservation.events }));
+        must(`${J.j} ${key} cannot mutate real options`, witnessedDisabledOptions(before, after, disabledAttempt, native.attempt, native.events));
+      }
     }
     await select('opt-done'); must(`${J.j} Done returns to preview, still no implicit Play`, await route('preview') && (await probe('done')).mode === 'menu');
     }

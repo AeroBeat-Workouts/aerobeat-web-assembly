@@ -1,7 +1,7 @@
-// Source-only regression of the two observed late driver checkpoints, NOT game acceptance.
+// Source-only regressions of observed driver checkpoints/attribution, NOT game acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { witnessedCameraContinue, witnessedBetweenResume } from '../scripts/round5-checkpoint-witness.mjs';
+import { witnessedCameraContinue, witnessedBetweenResume, witnessedDisabledOptions } from '../scripts/round5-checkpoint-witness.mjs';
 
 const checkpoint = { route: 'setup-webcam', id: 'camera-continue#0:8', startedAt: 6400 };
 function cameraEvents() {
@@ -98,4 +98,124 @@ test('Resume requires the actual Between control and fresh target timestamp', ()
   assert.equal(witnessedBetweenResume({ ...resume, key: 'pause-resume' }, resumeAttempt()), false);
   assert.equal(witnessedBetweenResume({ ...resume, attemptStartedAt: undefined }, resumeAttempt()), false);
   assert.equal(witnessedBetweenResume(resume, null), false);
+});
+
+function disabledOptionsEvidence() {
+  const id = 'opt-seated#0:162', obstaclesId = 'opt-obstaclesOff#0:160';
+  const before = { ms: 116100, nativeFrame: 692, route: 'options', guest: true, difficulty: 'auto', obstaclesEnabled: true,
+    parts: [{ key: 'opt-seated', id, disabled: true }, { key: 'opt-obstaclesOff', id: obstaclesId, disabled: false }] };
+  const after = { ...structuredClone(before), ms: 119800, nativeFrame: 696, obstaclesEnabled: false };
+  const expected = { key: 'opt-seated', id, disabled: true, attemptStartedAt: 116202 };
+  const attempt = { id, startedAt: 116202, consumed: false,
+    lastRead: { ms: 116202, route: 'options', disabled: true, consumed: false },
+    timeline: [{ kind: 'click', ms: 117802.3, route: 'options', disabled: true, consumed: false }] };
+  const part = { id: obstaclesId, live: true, blocked: false, show: 1, want: 1, disabled: false, flash: 0 };
+  // Actual A43 chronology and observer shape. Snapshot metadata is the driver's
+  // new read-only boundary data; the click itself never consumes disabled Seated.
+  const events = [
+    { ms: 115650, frame: 692, route: 'options', moving: false, consumed: null,
+      arming: { id: obstaclesId, startedAt: 115633.1 }, part: { ...part } },
+    { ms: 116650, frame: 693, route: 'options', moving: false, consumed: null, arming: null, part: null },
+    { ms: 117668, frame: 694, route: 'options', moving: false, consumed: null,
+      arming: { id: obstaclesId, startedAt: 117667.6 }, part: { ...part } },
+    { ms: 118706, frame: 695, route: 'options', moving: false, consumed: obstaclesId, arming: null, part: { ...part, flash: 1 } },
+    { ms: 119701, frame: 696, route: 'options', moving: false, consumed: obstaclesId, arming: null, part: { ...part, flash: 0.75 } },
+  ];
+  return { before, after, expected, attempt, events };
+}
+const acceptsDisabled = ({ before, after, expected, attempt, events }) => witnessedDisabledOptions(before, after, expected, attempt, events);
+test('disabled Seated remains unconsumed while ONE fresh enabled Obstacles activation explains its flip', () => {
+  const evidence = disabledOptionsEvidence();
+  assert.equal(acceptsDisabled(evidence), true);
+  assert.equal(evidence.events[3].consumed, evidence.events[4].consumed, 'latched rows are one activation');
+});
+test('disabled control with no other activation still requires original global equality', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.events.splice(2);
+  evidence.after.nativeFrame = 693;
+  evidence.after.obstaclesEnabled = true;
+  assert.equal(acceptsDisabled(evidence), true);
+  evidence.after.obstaclesEnabled = false;
+  assert.equal(acceptsDisabled(evidence), false);
+});
+test('disabled-options witness accepts an arming timestamp rounded down in native history', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.events[2].arming.startedAt = 117667.1;
+  evidence.events[2].ms = 117667;
+  assert.equal(acceptsDisabled(evidence), true);
+});
+test('disabled-options witness compares fractional snapshot bounds to rounded boundary samples', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.before.ms = 116099.6;
+  evidence.events[0].ms = 116100; // Native event raw116099.55 precedes the snapshot.
+  evidence.after.ms = 119700.6;
+  evidence.events[4].ms = 119701; // Native event raw119700.55 precedes the snapshot.
+  assert.equal(acceptsDisabled(evidence), true);
+});
+test('disabled-options witness accepts a rounded-down event just after fractional before snapshot', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.before.ms = 116650.1;
+  evidence.expected.attemptStartedAt = evidence.attempt.startedAt = evidence.attempt.lastRead.ms = 116650.15;
+  evidence.events[1].ms = 116650; // Native event raw116650.2 follows before/start.
+  assert.equal(acceptsDisabled(evidence), true);
+});
+test('disabled-options witness normalizes consumed sample clock, not exact fresh-arm cutoff', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.expected.attemptStartedAt = evidence.attempt.startedAt = evidence.attempt.lastRead.ms = 117667.15;
+  evidence.events[2].arming.startedAt = 117667.2;
+  evidence.events[2].ms = evidence.events[3].ms = 117667;
+  assert.equal(acceptsDisabled(evidence), true);
+});
+test('disabled-options witness rejects sub-millisecond stale arming even in the same rounded bucket', () => {
+  const evidence = disabledOptionsEvidence();
+  evidence.expected.attemptStartedAt = evidence.attempt.startedAt = evidence.attempt.lastRead.ms = 117667.2;
+  evidence.events[2].arming.startedAt = 117667.1;
+  evidence.events[2].ms = 117667;
+  assert.equal(acceptsDisabled(evidence), false);
+});
+const disabledNegatives = {
+  'disabled current generation consumed': e => { e.events[3].consumed = e.expected.id; },
+  'attempt consumed latch': e => { e.attempt.consumed = true; },
+  'wrong attempt generation': e => { e.attempt.id = 'opt-seated#0:161'; },
+  'wrong attempt start': e => { e.attempt.startedAt--; },
+  'disabled flag lost': e => { e.after.parts[0].disabled = false; },
+  'disabled generation changed': e => { e.after.parts[0].id = 'opt-seated#0:163'; },
+  'disabled click evidence missing': e => { e.attempt.timeline = []; },
+  'disabled click shows consumption': e => { e.attempt.timeline[0].consumed = true; },
+  'unknown disabled click state': e => { delete e.attempt.timeline[0].disabled; },
+  'disabled last-read shows consumption': e => { e.attempt.lastRead.consumed = true; },
+  'wrong Obstacles generation consumed': e => { e.events[3].consumed = 'opt-obstaclesOff#0:159'; },
+  'wrong Obstacles generation armed': e => { e.events[2].arming.id = 'opt-obstaclesOff#0:159'; },
+  'current Obstacles generation changed': e => { e.after.parts[1].id = 'opt-obstaclesOff#0:170'; },
+  'disabled Obstacles arm': e => { e.events[2].part.disabled = true; },
+  'disabled Obstacles consumption': e => { e.events[3].part.disabled = true; },
+  'nonlive Obstacles': e => { e.events[2].part.live = false; },
+  'blocked Obstacles': e => { e.events[2].part.blocked = true; },
+  'unknown Obstacles eligibility': e => { delete e.events[2].part.disabled; },
+  'missing arm': e => { e.events.splice(2, 1); },
+  'stale arm before disabled attempt': e => { e.events[2].arming.startedAt = 116201; },
+  'arm timestamp after consumed frame': e => { e.events[2].arming.startedAt = 119000; },
+  'consumption outside snapshot interval': e => { e.after.ms = 118000; },
+  'prior latch alone': e => { e.events[2].consumed = e.events[3].consumed; e.events[2].arming = null; },
+  'explained activation without global flip': e => { e.after.obstaclesEnabled = true; },
+  'unknown before boolean': e => { e.before.obstaclesEnabled = null; },
+  'unknown after boolean': e => { e.after.obstaclesEnabled = undefined; },
+  'Options route changed': e => { e.after.route = 'preview'; },
+  'guest difficulty changed': e => { e.after.difficulty = 'hard'; },
+  'guest difficulty was not auto': e => { e.before.difficulty = 'hard'; },
+  'Premium appeared': e => { e.after.parts.push({ key: 'premium-tip' }); },
+  'missing boundary frame': e => { e.events.shift(); },
+  'unknown boundary': e => { e.after.nativeFrame = null; },
+  'capped potentially incomplete history': e => { e.events.push(...Array.from({ length: 495 }, () => ({ frame: 999 }))); },
+  'reordered ambiguous trace': e => { [e.events[2], e.events[3]] = [e.events[3], e.events[2]]; },
+  'second fresh native activation': e => {
+    e.events.push(
+      { ...structuredClone(e.events[2]), frame: 697, ms: 119720, arming: { id: e.events[3].consumed, startedAt: 119719 } },
+      { ...structuredClone(e.events[3]), frame: 698, ms: 119750 });
+    e.after.nativeFrame = 698;
+  },
+};
+for (const [label, mutate] of Object.entries(disabledNegatives)) test(`disabled-options attribution rejects ${label}`, () => {
+  const evidence = disabledOptionsEvidence(); mutate(evidence);
+  assert.equal(acceptsDisabled(evidence), false);
 });
