@@ -14,11 +14,11 @@ const METRICS = Object.freeze({
 const viewLabel = (view) => view === 'front' ? 'Front' : 'Side';
 const validValue = (metric, value) => Number.isFinite(value) && (!metric.fraction || (value >= 0 && value <= 1));
 
-/** Only schema1/modest2d-v1 measurements from the actual combinedAnalysis producer. */
+/** Schema1 measurements: explicit legacy v1 and approved v2, never mixed versions. */
 function measuredFeedback(analysis, entries) {
-  const supported = analysis?.version === 'modest2d-v1' && ['partial', 'ready', 'queued', 'processing', 'insufficient_visibility'].includes(analysis.status);
+  const supported = ['modest2d-v1', 'modest2d-v2'].includes(analysis?.version) && ['partial', 'ready', 'queued', 'processing', 'insufficient_visibility'].includes(analysis.status);
   const views = supported && Array.isArray(analysis.views) ? analysis.views.filter((view) =>
-    view?.schemaVersion === 1 && view.metricVersion === 'modest2d-v1' && ['front', 'side'].includes(view.view)
+    view?.schemaVersion === 1 && view.metricVersion === analysis.version && ['front', 'side'].includes(view.view)
     && typeof view.modelVersion === 'string' && view.modelVersion.length > 0) : [];
   const observations = (Array.isArray(analysis?.observations) ? analysis.observations : []).flatMap((item) => {
     const metric = Object.hasOwn(METRICS, item?.metric) ? METRICS[item.metric] : null;
@@ -52,6 +52,7 @@ export function projectWorkoutRecordingFeedback(feedback) {
   const views = Array.isArray(feedback?.views) ? feedback.views : [];
   const available = (view) => views.some((item) => item?.view === view && ['complete', 'partial'].includes(item.state));
   const measured = measuredFeedback(feedback?.analysis, feedback?.comparisons);
+  const budgetPaused = feedback?.analysis?.status === 'unavailable' && feedback.analysis.reason === 'monthly_compute_budget';
   const processing = ['queued', 'processing'].includes(feedback?.analysis?.status);
   const pending = feedback?.state === 'uploading' || views.some((item) => item?.state === 'uploading');
   const state = pending ? 'uploading' : processing ? 'processing' : feedback?.state === 'partial' ? 'partial' : 'unavailable';
@@ -60,11 +61,13 @@ export function projectWorkoutRecordingFeedback(feedback) {
     const status = { complete: 'saved', partial: 'partially saved', missing: 'missing', uploading: 'uploading' }[item?.state] ?? 'unavailable';
     return `${view === 'front' ? 'Front' : 'Side'}: ${status}.`;
   }).join(' ');
-  const analysisStatus = processing ? 'Form analysis is processing.' : measured.hasMeasurements
+  const nextBudgetAt = budgetPaused && Number.isFinite(feedback.analysis.nextMonthAtMs) ? new Date(feedback.analysis.nextMonthAtMs) : null;
+  const resetStatus = nextBudgetAt && Number.isFinite(nextBudgetAt.getTime()) ? ` Next budget reset: ${nextBudgetAt.toLocaleString()}.` : '';
+  const analysisStatus = budgetPaused ? `Analysis is paused this month.${resetStatus}` : processing ? 'Form analysis is processing.' : measured.hasMeasurements
     ? 'Partial 2D estimates; not a form grade.' : feedback?.analysis?.status === 'unavailable'
       ? 'Form analysis is unavailable.' : 'Form analysis is unavailable for this response.';
   return { state, status: `${pending ? 'Video upload is not complete.' : feedback?.state === 'partial' ? 'Video saved.' : 'Workout feedback is unavailable.'} ${analysisStatus} ${viewStatus}`,
-    frontAvailable: available('front'), sideAvailable: available('side'), needsPolling: pending || processing,
+    frontAvailable: available('front'), sideAvailable: available('side'), needsPolling: !budgetPaused && (pending || processing),
     observations: measured.observations, comparison: measured.comparisons[0]?.text ?? '' };
 }
 

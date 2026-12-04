@@ -272,6 +272,45 @@ test('frozen partial feedback exposes saved video but never claims ready analysi
   assert.equal(result.comparison, '');
 });
 
+// Binding budget DTO contract; synthetic source case until producer HTTP capture is pinned.
+test('monthly compute pause is analysis-only, stops polling and retains saved video availability', () => {
+  const nextMonthAtMs = Date.UTC(2027, 0, 1);
+  for (const state of ['partial', 'uploading']) {
+    const dto = positiveFeedback();
+    dto.state = state;
+    dto.views.push({ view: 'side', state: 'partial', offsetMs: null, alignment: 'independent_only' });
+    dto.analysis = { ...dto.analysis, status: 'unavailable', reason: 'monthly_compute_budget', nextMonthAtMs,
+      message: 'Analysis is paused this month.' };
+    dto.comparisons = actualHttpComparisons();
+    const result = projectWorkoutRecordingFeedback(dto);
+    assert.equal(result.state, state);
+    assert.notEqual(result.state, 'paused'); // Existing panel reserves this for live capture.
+    assert.equal(result.needsPolling, false);
+    assert.equal(result.frontAvailable, true);
+    assert.equal(result.sideAvailable, true);
+    assert.match(result.status, /Analysis is paused this month\./);
+    assert.ok(result.status.includes(`Next budget reset: ${new Date(nextMonthAtMs).toLocaleString()}.`));
+    assert.ok(!/queued|processing/iu.test(result.status));
+    assert.deepEqual(result.observations, []);
+    assert.equal(result.comparison, '');
+  }
+});
+
+test('monthly pause does not invent reset dates or reinterpret ordinary unavailable/legacy responses', () => {
+  for (const nextMonthAtMs of [undefined, null, '2027-01-01', NaN, Infinity, 1e20]) {
+    const result = projectWorkoutRecordingFeedback(feedback({ analysis: { status: 'unavailable',
+      reason: 'monthly_compute_budget', nextMonthAtMs, message: 'Analysis is paused this month.' } }));
+    assert.match(result.status, /Analysis is paused this month\./);
+    assert.ok(!/Next budget reset|Invalid Date/iu.test(result.status));
+    assert.equal(result.needsPolling, false);
+  }
+  for (const analysis of [null, { status: 'unavailable' }, { status: 'unavailable', reason: 'other', message: 'Analysis is paused this month.' }]) {
+    const result = projectWorkoutRecordingFeedback(feedback({ analysis }));
+    assert.match(result.status, /analysis is unavailable/);
+    assert.ok(!/paused|Next budget reset/iu.test(result.status));
+  }
+});
+
 test('uploading/missing/partial view availability uses view and state, not legacy aliases', () => {
   for (const state of ['complete', 'partial', 'missing', 'uploading']) {
     const result = projectWorkoutRecordingFeedback(feedback({ views: [
@@ -370,6 +409,58 @@ test('actual partial GET DTO displays only measured values with pointer ahead of
   assert.ok(drawn.some((text) => text.includes('Wrists near shoulders')));
   assert.ok(!drawn.some((text) => text.includes('Relative hand activity'))); // Existing three-line cap, not new UI.
   panel.dispose();
+});
+
+// Synthetic v2 source-contract regression: v1 captured values below are reused ONLY
+// to check the approved same four names/units/model shape, not presented as v2 CPU/HTTP proof.
+test('explicit v1 and v2 both retain measurements, pointer and confidence without new units', () => {
+  const expected = projectWorkoutRecordingFeedback(positiveFeedback());
+  for (const version of ['modest2d-v1', 'modest2d-v2']) {
+    const dto = positiveFeedback();
+    dto.analysis.version = version;
+    dto.analysis.views[0].metricVersion = version;
+    const result = projectWorkoutRecordingFeedback(dto);
+    assert.deepEqual(result.observations, expected.observations);
+    assert.equal(result.observations[0].text, pointer);
+    assert.equal(result.observations[1].confidence, 0.987575862718665);
+    assert.match(result.observations[1].text, /confidence 99%/);
+    assert.equal(result.frontAvailable, true);
+    assert.equal(result.needsPolling, false);
+    // No new guard-return units or unknown metrics become estimates under v2.
+    dto.analysis.observations = [{ ...dto.analysis.observations[1], unit: 'milliseconds' },
+      { ...dto.analysis.observations[0], metric: 'guardReturn' }];
+    dto.analysis.pointer = null;
+    assert.deepEqual(projectWorkoutRecordingFeedback(dto).observations, []);
+  }
+});
+
+test('analysis and view versions must match explicitly; v1/v2 and unknown versions never mix', () => {
+  for (const [version, metricVersion] of [['modest2d-v1', 'modest2d-v2'], ['modest2d-v2', 'modest2d-v1'],
+    ['modest2d-v3', 'modest2d-v3'], ['modest2d-v2', 'modest2d-v3']]) {
+    const dto = positiveFeedback();
+    dto.analysis.version = version;
+    dto.analysis.views[0].metricVersion = metricVersion;
+    dto.comparisons = actualHttpComparisons().map((entry) => ({ ...entry, metricVersion }));
+    const result = projectWorkoutRecordingFeedback(dto);
+    assert.deepEqual(result.observations, []);
+    assert.equal(result.comparison, '');
+    assert.match(result.status, /analysis is unavailable/);
+    assert.equal(result.frontAvailable, true); // Version suppression never hides saved footage.
+  }
+});
+
+test('v1/v2 comparison requires the current version, model and camera view together', () => {
+  for (const version of ['modest2d-v1', 'modest2d-v2']) {
+    const dto = positiveFeedback();
+    dto.analysis.version = version;
+    dto.analysis.views[0].metricVersion = version;
+    const entry = { ...actualHttpComparisons()[0], metricVersion: version };
+    assert.match(projectWorkoutRecordingFeedback({ ...dto, comparisons: [entry] }).comparison, /no change/);
+    for (const update of [{ metricVersion: version === 'modest2d-v1' ? 'modest2d-v2' : 'modest2d-v1' },
+      { modelVersion: 'different-model' }, { view: 'side' }]) {
+      assert.equal(projectWorkoutRecordingFeedback({ ...dto, comparisons: [{ ...entry, ...update }] }).comparison, '');
+    }
+  }
 });
 
 test('bad or unsupported observations never turn into estimates or invented text', () => {
