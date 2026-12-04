@@ -1,0 +1,282 @@
+{
+  "url": "https://www.aerobeat-workouts.com/review/ghosts-ingame/",
+  "probe": "fresh actual published bootstrap + IndexedDB + existing ghost.prepare; no Play/calibration/input/score injected",
+  "records": [
+    {
+      "key": [
+        "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+        "ab-chart-bad-hatter-boxing-collider-vr-easy",
+        "ab-chart-bad-hatter-boxing-collider-vr-easy",
+        "boxing",
+        "boxing_collider_vr_v1",
+        null,
+        "dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e",
+        "51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79",
+        [],
+        "xr",
+        {
+          "schema": "aerobeat/game_setup",
+          "version": 3,
+          "showGameplayGrid": false,
+          "obstaclesEnabled": true,
+          "guidanceBandMode": "off",
+          "noseCameraParallaxEnabled": true,
+          "spawnDistanceOverride": {
+            "enabled": false,
+            "normalSpawnDistanceWorldUnits": 20
+          },
+          "flowCorpseFade": {
+            "enabled": true,
+            "delayMs": 150,
+            "durationMs": 500
+          },
+          "boxingCorpseFade": {
+            "enabled": true,
+            "delayMs": 150,
+            "durationMs": 500
+          },
+          "noseCameraRangeXWorldUnits": 1.1,
+          "noseCameraRangeYWorldUnits": 1.1,
+          "colliderRadius": 0.12,
+          "enforceAuthoredDirection": true,
+          "directionToleranceDegrees": 45,
+          "timingWindowMs": 180,
+          "topRowReachWU": 0.25,
+          "bottomRowReachWU": 0.25,
+          "guardCountMode": "collision",
+          "guardSpacing": 0.25,
+          "sameHandPunchMinGapMs": 0,
+          "repeatedPunchSwitchChancePercent": 0,
+          "repeatedGuardReplaceChancePercent": 0,
+          "kneeStrikesEnabled": true,
+          "kneeStrikeChancePercent": 0,
+          "boxingHeightOffsets": {
+            "straight": 0,
+            "hook": 0,
+            "uppercut": 0,
+            "guard": 0,
+            "knee": 0
+          },
+          "noseMarkerVisible": true,
+          "noseMarkerScale": 0.25,
+          "trackExtensionWorldUnits": 2,
+          "uppercutOppositeLane": false,
+          "anyOppositeLane": false,
+          "noteScalePercent": 100,
+          "obstacleScalePercent": 100,
+          "bombScalePercent": 100,
+          "markerScalePercent": 100,
+          "flowColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 0,
+            "colliderDepthBackwardAthleteFacing": false
+          },
+          "boxingColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 0,
+            "colliderDepthBackwardAthleteFacing": true
+          },
+          "kneeColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 1
+          },
+          "visibleWristObstacleRadius": false,
+          "wristBombColliderScale": 1,
+          "renderScale": 1,
+          "visibleToleranceRange": false,
+          "visibleColliderRadius": false,
+          "hazardVignetteIntensity": 0.6,
+          "hazardVignettePulseHz": 2,
+          "hazardVignettePulseDepth": 0.35,
+          "hazardVignetteRampMs": 150,
+          "hazardVignetteDecayMs": 400
+        }
+      ],
+      "inputKind": "xr",
+      "mode": "boxing",
+      "score": 141600,
+      "bytes": 169149
+    },
+    {
+      "key": [
+        "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+        "ab-chart-bad-hatter-flow-easy",
+        "ab-chart-bad-hatter-flow-easy",
+        "flow",
+        "flow_colliders_v1",
+        null,
+        "f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9",
+        "c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d",
+        [],
+        "xr",
+        {
+          "schema": "aerobeat/game_setup",
+          "version": 3,
+          "showGameplayGrid": false,
+          "obstaclesEnabled": true,
+          "guidanceBandMode": "off",
+          "noseCameraParallaxEnabled": true,
+          "spawnDistanceOverride": {
+            "enabled": false,
+            "normalSpawnDistanceWorldUnits": 20
+          },
+          "flowCorpseFade": {
+            "enabled": true,
+            "delayMs": 150,
+            "durationMs": 500
+          },
+          "boxingCorpseFade": {
+            "enabled": true,
+            "delayMs": 150,
+            "durationMs": 500
+          },
+          "noseCameraRangeXWorldUnits": 1.1,
+          "noseCameraRangeYWorldUnits": 1.1,
+          "colliderRadius": 0.12,
+          "enforceAuthoredDirection": true,
+          "directionToleranceDegrees": 45,
+          "timingWindowMs": 180,
+          "topRowReachWU": 0.25,
+          "bottomRowReachWU": 0.25,
+          "guardCountMode": "collision",
+          "guardSpacing": 0.25,
+          "sameHandPunchMinGapMs": 0,
+          "repeatedPunchSwitchChancePercent": 0,
+          "repeatedGuardReplaceChancePercent": 0,
+          "kneeStrikesEnabled": true,
+          "kneeStrikeChancePercent": 0,
+          "boxingHeightOffsets": {
+            "straight": 0,
+            "hook": 0,
+            "uppercut": 0,
+            "guard": 0,
+            "knee": 0
+          },
+          "noseMarkerVisible": true,
+          "noseMarkerScale": 0.25,
+          "trackExtensionWorldUnits": 2,
+          "uppercutOppositeLane": false,
+          "anyOppositeLane": false,
+          "noteScalePercent": 100,
+          "obstacleScalePercent": 100,
+          "bombScalePercent": 100,
+          "markerScalePercent": 100,
+          "flowColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 0,
+            "colliderDepthBackwardAthleteFacing": false
+          },
+          "boxingColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 0,
+            "colliderDepthBackwardAthleteFacing": true
+          },
+          "kneeColliderVolume": {
+            "colliderVisible": false,
+            "colliderScale": 1,
+            "colliderDepthForward": 1,
+            "colliderDepthBackward": 1
+          },
+          "visibleWristObstacleRadius": false,
+          "wristBombColliderScale": 1,
+          "renderScale": 1,
+          "visibleToleranceRange": false,
+          "visibleColliderRadius": false,
+          "hazardVignetteIntensity": 0.6,
+          "hazardVignettePulseHz": 2,
+          "hazardVignettePulseDepth": 0.35,
+          "hazardVignetteRampMs": 150,
+          "hazardVignetteDecayMs": 400
+        }
+      ],
+      "inputKind": "xr",
+      "mode": "flow",
+      "score": 99750,
+      "bytes": 108012
+    }
+  ],
+  "cameraRecords": 0,
+  "missingCameraLookupStatus": "No matching personal best yet",
+  "renderedFrame": null,
+  "cameraPoses": {
+    "flow": {
+      "schema": "aerobeat/gameplay_camera_pose",
+      "version": 1,
+      "coordinateSystem": {
+        "space": "playcanvas_world",
+        "handedness": "right_handed",
+        "worldUp": "+Y",
+        "cameraForward": "local_-Z",
+        "timelineFuture": "world_-Z"
+      },
+      "position": {
+        "x": 0.05,
+        "y": 1,
+        "z": 5
+      },
+      "rotationEulerDegrees": {
+        "xPitch": 0,
+        "yYaw": 0,
+        "zRoll": 0
+      },
+      "projection": {
+        "verticalFovDegrees": 48,
+        "nearClip": 0.1,
+        "farClip": 80
+      }
+    },
+    "boxing": {
+      "schema": "aerobeat/gameplay_camera_pose",
+      "version": 1,
+      "coordinateSystem": {
+        "space": "playcanvas_world",
+        "handedness": "right_handed",
+        "worldUp": "+Y",
+        "cameraForward": "local_-Z",
+        "timelineFuture": "world_-Z"
+      },
+      "position": {
+        "x": 0.05,
+        "y": 2,
+        "z": 5
+      },
+      "rotationEulerDegrees": {
+        "xPitch": -5,
+        "yYaw": 0,
+        "zRoll": 0
+      },
+      "projection": {
+        "verticalFovDegrees": 48,
+        "nearClip": 0.1,
+        "farClip": 80
+      }
+    }
+  },
+  "rendererGhost": {
+    "visible": false,
+    "mode": null,
+    "actorCount": 0,
+    "pooledActorCount": 0,
+    "meshCount": 0,
+    "materialCount": 0,
+    "pooledPartCount": 0,
+    "visiblePartCount": 0,
+    "presentationOffsetWorldUnits": {
+      "x": -3.3,
+      "y": -0.3,
+      "z": -4.5
+    },
+    "presentationScale": 0.6
+  },
+  "route": "setup"
+}
