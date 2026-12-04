@@ -178,14 +178,30 @@ try {
       row.scoreDelta = after.scorePartitions.reduce((sum,p)=>sum+Number(p.score??0),0)-prepared.score;
       assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit');
       assert.equal(row.judgements[0].rulesetId, row.bound.variant.rulesetId, 'native contact must score under the genuine selected ruleset');
-      const expectedTier = row.judgements[0].timingOffsetMs <= 0 ? 'great' : 'good';
-      assert.equal(row.judgements[0].tier,expectedTier,'native knee tier must match contact before/after center');
+      const expectedTier = mode === 'flow' || row.judgements[0].timingOffsetMs <= 0 ? 'great' : 'good';
+      assert.equal(row.judgements[0].tier,expectedTier,'native knee tier must follow the selected ruleset: Flow hits Great, Boxing front/back Great/Good');
       assert.equal(row.scoreDelta,expectedTier === 'great' ? 100 : 50,'first native knee hit must award the unchanged tier score');
       row.checks.push('shared native render stream, no legs/Flow ghost, real native-clock hold/path scored exactly once');
       const scoredShot=path.join(output,`${id}-scored.png`); await page.screenshot({path:scoredShot}); row.screenshots.push(scoredShot);
       row.noise = noise; assert.deepEqual(noise,[],'unexpected built browser noise');
       console.log(`ORACLE knee-scored-play-browser ${id} PASS ${JSON.stringify({scoreDelta:row.scoreDelta,eventId:row.bound.event.eventId,screenshots:row.screenshots})}`);
-    } catch (error) { row.failure=error.stack??String(error); row.noise=noise; await page.screenshot({path:path.join(output,`${id}-failed.png`)}).catch(()=>{}); console.error(`ORACLE knee-scored-play-browser ${id} FAIL ${row.failure}`); }
+    } catch (error) {
+      row.failure=error.stack??String(error); row.noise=noise;
+      // A handled app admission error is not console noise. Preserve the actual
+      // stuck Start/binding state rather than reporting only a later timeout.
+      row.failureState = await page.evaluate(() => {
+        const g = document.querySelector('aero-game'), content = g?.graph?.content.getSnapshot(), prepared = g?.preparedKneeContent;
+        const count = value => value?.resolvedEvents?.filter(event => event.type === 'knee_drop_left' || event.type === 'knee_drop_right').length ?? 0;
+        return { lastError: g?.lastError, session: g?.graph?.gameplay.getSnapshot().session, visibility: document.visibilityState,
+          kneeStrikesEnabled: g?.desiredGameSetup?.kneeStrikesEnabled, selectedVariant: content?.selectedVariant,
+          sessionStartRequested: g?.sessionStartRequested, activeSessionAction: g?.activeSessionAction, menuOpen: g?.menuOpen,
+          prepared: prepared ? { canonicalKnees: count(prepared.canonical), boundKnees: count(prepared.bound), inputKind: prepared.inputKind } : null,
+          activeKnees: count(g?.activeGameplayConfiguration), xrCalibrationId: g?.xrPresentation?.playCalibrationId,
+          xrCalibration: g?.xrPresentation?.calibration, audio: g?.graph?.audio.getStatus() };
+      }).catch(error => ({ captureError: String(error) }));
+      await page.screenshot({path:path.join(output,`${id}-failed.png`)}).catch(()=>{});
+      console.error(`ORACLE knee-scored-play-browser ${id} FAIL ${row.failure}`);
+    }
     finally {
       row.frameTrace = await page.evaluate(() => ({ frames: window.__kneeFrameTrace ?? [], truncated: window.__kneeTraceTruncated ?? false })).catch(error => ({ captureError: String(error) }));
       writeFileSync(path.join(output,'result.json'),JSON.stringify(report,null,2)); await context.close();

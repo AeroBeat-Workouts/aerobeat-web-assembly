@@ -2,7 +2,17 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 10:49 ET: one launch failed before any Flow case; short-root grant next
+## Current checkpoint — Dec4, 11:26 ET: native Flow admission corrected; normal build next
+
+The second actual Flow run reached the normal VR world but failed the90s wait for an active knee action. The actual failed image shows Paused/Score0; no Flow contact or acceptance. Raw result, image and independent absence are LOCAL `.tmp/knee-flow-r1-recovered/`; containment is `.tmp/knee-flow-r1-containment.json`. Both old A claims are released, latest owner release11:04:01. All99 startup IDs were absent at11:03:24. Exact prior error/pause order is unrecorded. The [completed pre-edit diagnosis](evidence/2026-12-04-knee-flow-composition-gap.md) demonstrates a third exclusion in native gameplay, not a calibration-state difference.
+
+C4 approved the minimal gameplay pair correction. GP source **b8c7cc712f869a14003d56923feacbba7e870f8f/treeccde9eadb6ece5f8a48101ff6f3db22be9b6fd8f** is pushed on existing review/mixed-knee-coordinator, clean. It admits exact Flow/flow_colliders_v1, retains both Boxing pairs and the upper-body modifier. Focused real-GP coordinator/sequence checks pass53/53, including native Flow scoring and crossed/missing-modifier refusals. No clock, geometry, safety or score implementation changed. Assembly now pins only this GP advance; content294/renderer1f41/other SDKs stay frozen. Driver failure capture now retains existing app/native binding state. Its tier assertion follows the unchanged native policy: Flow hits Great100; Boxing front/back Great100/Good50.
+
+**NEXT:** commit/push this intake, normally build the existing isolated candidate, then freeze its exact artifacts/helpers and request ONE newly authorized genuine Flow VR case. No current claim or remote permission; do not reuse either old claim. No private feature build/publication until Flow passes. Hand the pushed GP source to71 for combined SDK. Native tracker539934 records the actual all-mode failure; current3/13, ever6/13, no extra pass.
+
+Derrick's11:17 comparison decision is KEEP current row-based punch families. Queue three separate plans/Beads behind the Flow fix: a short straight-height heuristic proposal/options before implementation, restore sky-drop entry while preserving34WU/~1.1s, and diagnose missing blocks before any correction. No implementation of these follow-ups now. Cleanup0B: sanctioned reviewed dry-run encountered Layouts Lead's global lock; C4 explicitly said skip cleanup and continue GP. Current candidate and cited evidence remain intact.
+
+## Historical checkpoint — Dec4, 10:49 ET: one launch failed before any Flow case; short-root grant next
 
 The corrected app4a9/content294 normal build remains frozen and ready. First A startup470 matched the entry bytes but Chromium aborted before context/gameplay:110byte SingletonSocket path exceeded the Unix limit. No native Flow result or PNG exists. No retry. Independent10:45:06 confirms exact unit/cgroup/knownChromePID2716149/profile/owned processes/listeners gone; local `.tmp/knee-flow-startup-absence-r1.json`. Both owners got done; C4 confirmed20c164 release10:46:05. Detailed diagnosis/result appended to the existing [Flow gap report](evidence/2026-12-04-knee-flow-composition-gap.md).
 

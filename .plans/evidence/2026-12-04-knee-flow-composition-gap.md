@@ -61,3 +61,41 @@ No retry was made under that grant. Independent10:45:06.444552 ET observation co
 The smallest correction needs **no source or helper edit**: supply the existing root parameter as fresh short owned `/home/derrick/c19kf2`. The same socket path becomes82bytes, below the108byte Unix limit. All four fully read helper hashes remain unchanged: runnerbf4bd2ee/native8df53972/launcher0fa00a33/observer0bc41505; syntax checks passed. Center grants NEW A10:55–11:05, compute stop11:01, independent absence11:04 and owner release/complete11:05. Require its NEW C4 native claim/assignment/live check and10:55 before any probe or transfer. Still exactly one normal-built imported Flow VR Both Normal case, strict console/scoring unchanged, no extra case/retry/installation/shared SDK copy.
 
 The generic development console suite separately has a stale fake content getter and non-isolated dev resolution warnings, filed cj4yw.9. No full npm-check pass is claimed and no production fallback/filter is added. Its finally closes its browser and servers. The next meaningful product check remains the normal built Flow case above.
+
+## Second actual attempt: a third Flow exclusion in gameplay —11:14ET
+
+### Observed failure and expectation
+
+Actual compiled4a9/content294 Flow VR Both Normal failed with `page.waitForFunction: Timeout 90000ms exceeded` at driver130, awaiting a kneeHandSequence in activeGameplayConfiguration. Result records checks[], noise[], frames[]. Actual failed PNG shows the normal Flow landscape/sabers and `Paused Score0`, not a knee. Expected: genuine committed XR calibration binds/publishes the canonical Flow knee, followed by guarded Start and native contact scoring. No contact/pass is claimed.
+
+### Execution path and demonstrated constraint
+
+App805–811 composes knees;837 configures ordinary content;879 defers explicit Start. After calibration,196–204 assigns prepared.bound, calls configureGameplayFromContent202, then would request XR Start203. Configure calls GP2150 before active configuration publication2152. Frozen GP18 session-coordinator.js2658 requires every knee action to have modeboxing/a Boxing collider ruleset plus the upper-body modifier. Genuine Flow necessarily throws knee_hand_variant_invalid during normalization2641, before configuration completes. Parent and read-only worker independently inspected this third admission exclusion.
+
+### Likely cause, alternatives and unknowns
+
+This gate explains a bound-but-not-installed knee: the rejected configure skips both active publication and explicit XR Start. App handleError5098–5106 stores lastError/emits an app event without console.error; noise[] does not exclude it. The run did not preserve lastError/calibration ID/prepared-bound state, so exact runtime error order and pause reason remain UNKNOWN. Prior pause or failed calibration could also block binding; the demonstrated GP exclusion still requires correction regardless. Ordinary GP initial calibration state is mode-independent. A later camera-default/audio-only lease pause is source-consistent but unproven; do not describe it as observed.
+
+### Earlier fixes and minimal reproduction
+
+The app/content pair fixes and real composer regressions do not invoke native GP normalization for a Flow knee. Prior eight actual positives were Boxing. Short root corrected the separate socket failure and reached this real boundary. Smallest genuine reproduction remains real binary import→persisted library→genuine Flow→knee choice→T-pose→VR Play. Raw result/failed PNG are LOCAL `.tmp/knee-flow-r1-recovered/`; image SHA296c3932207b42ba46aa62a42db13cd01c7212a145cc77753a1f60cbd549a11f. Containment is LOCAL `.tmp/knee-flow-r1-containment.json`.
+
+### Verification and recommended correction
+
+C4 explicitly approved11:11 the smallest GP pair extension: accept flow/flow_colliders_v1, retain both Boxing pairs and the upper-body modifier. Add focused real-GP valid Flow/mismatch/scoring regression, update GP pin and normally build, then ONE real Flow case. Hand GP source to71 for combined SDK. Capture existing lastError/native session/prepared versus active counts on future failures, not a new proof framework. No timing/reach/freshness/safety/scoring relaxation, legacy fallback or new UI. Owned GP worktree is clean detached18ebb/source tree272440ba; no product edit preceded this report.
+
+### Resource result
+
+New922e8 claim/live assignment verified;8GiB/all99 actual startup IDs/threads4–7 proved BEFORE context. Job486 became unavailable after runtime transition; no final job exit is asserted. Raw result/failed PNG/containment recovered LOCAL before release. Independent11:03:24.714927ET confirms exact unit/cgroup/all99startupIDs/profile/owned-process/listener absence. Correction: early messages called the list98; it contains99. Done BOTH owners; C4 confirmed OWNERrelease11:04:01. No further remote/retry on old claims.
+
+### Debugging record
+
+Problem: genuine Flow knees do not reach installed native gameplay.
+Observed symptom: normal Flow binding wait times out; final HUD paused/score0.
+Root cause: proven native GP pair exclusion; exact runtime error/pause order unrecorded.
+Evidence: real result/failed PNG/containment; GP2658, app196–204/2150–2152/5098–5106.
+Failed approaches: app/content admission was necessary but incomplete; short root corrected an unrelated startup limit.
+Corrective action: approved smallest GP pair extension, focused native regression, new pin/build.
+Verification test: real GP valid-Flow/mismatch/scoring plus one real imported Flow VR contact/strict console.
+Related components: native coordinator, existing knee coordinator regression, assembly fingerprint/scored-play driver.
+Remaining uncertainty: actual next Flow contact, prior pause/error order, physical comfort.
