@@ -276,10 +276,13 @@ test('actual forward settlement persists sanitized participant errors before fin
     const f = cameraObservation('failed', { writeFails }), events = [];
     f.J.recordingObservation = { ...f.recording, media: f.media };
     f.J.recordingFixtureObserved = { recorders: f.media };
+    const http = {};
     const forward = vm.runInNewContext(`(() => { ${outcomeSource}; ${forwardSource}; return forwardActual; })()`, {
-      ...f.context, pairedBackend: { browserOrigin: 'http://source-only', events },
+      ...f.context, pairedBackend: { browserOrigin: 'http://source-only', origin: 'http://127.0.0.1:45684', http, events },
       forwardWorkoutRecordingRequest: async (_route, options) => {
         assert.equal(options.participant, 'side');
+        assert.equal(options.localOrigin, 'http://127.0.0.1:45684');
+        assert.equal(options.http, http);
         events.push({ participant: 'front', type: 'forward-error' });
         if (error) events.push(f.events[0]);
       } });
@@ -292,6 +295,29 @@ test('actual forward settlement persists sanitized participant errors before fin
       assert.deepEqual(f.writes[0].data.observed, f.J.recordingFixtureObserved, 'late settlement retains prior native observation');
     }
     assert.ok(f.J.errors.every((message) => !message.includes('private filesystem detail')));
+  }
+});
+
+test('paired driver owns one empty local HTTP context and disposes it even if camera setup or existing persistence fails', async () => {
+  const paired = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst shot =', source.indexOf('async function pairedWorkoutRecording(')));
+  assert.match(paired, /pairedBackend\.http = await httpRequest\.newContext\(\)/);
+  assert.equal(paired.match(/httpRequest\.newContext\(/g)?.length, 1);
+  for (const failure of ['camera', 'persistence', 'context']) {
+    let creates = 0, disposals = 0, cameraAttempts = 0;
+    const sentinel = new Error(failure);
+    const run = vm.runInNewContext(`(${paired})`, {
+      workoutActualHitPause: false,
+      httpRequest: { newContext: async (...args) => { creates++; assert.equal(args.length, 0);
+        if (failure === 'context') throw sentinel;
+        return { dispose: async () => { disposals++; } }; } },
+      pairedBackend: { releaseUploads() {}, summary: () => ({}) },
+      openJourney: async () => { cameraAttempts++; throw sentinel; },
+      writeFileSync: () => { if (failure === 'persistence') throw sentinel; },
+      path: { join: (...args) => args.join('/') }, outDir: 'source-only', pageErrors: [],
+    });
+    await assert.rejects(run({}), (error) => error === sentinel);
+    assert.equal(creates, 1); assert.equal(cameraAttempts, failure === 'context' ? 0 : 1);
+    assert.equal(disposals, failure === 'context' ? 0 : 1);
   }
 });
 

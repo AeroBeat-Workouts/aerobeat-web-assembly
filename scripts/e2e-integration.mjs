@@ -71,7 +71,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { chromium, request as httpRequest } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
 import { forwardWorkoutRecordingRequest, successfulWorkoutDeviceEvents, workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
 
@@ -314,7 +314,7 @@ async function startServer() {
   const origin = process.env.AEROBEAT_E2E_BROWSER_ORIGIN ?? `http://localhost:${process.env.AEROBEAT_E2E_PORT ?? 5173}`;
   if (pairedBackend) {
     pairedBackend.origin = `http://127.0.0.1:${server.address().port}`;
-    pairedBackend.browserOrigin = origin; // Connected route.fetch runs on the browser host, not this driver.
+    pairedBackend.browserOrigin = origin; // Large signed-media GET route.fetch stays on the native host.
   }
   return { server, url: `${origin}/review/integration/` };
 }
@@ -1710,7 +1710,8 @@ async function workoutRecordingFixture(J) {
     collectInterruption: workoutFrontInterruption && J.recordingRole === 'front' });
   const forwardActual = async (route) => {
     await forwardWorkoutRecordingRequest(route, {
-      browserOrigin: pairedBackend.browserOrigin, participant: J.recordingRole, events: pairedBackend.events });
+      browserOrigin: pairedBackend.browserOrigin, localOrigin: pairedBackend.origin, http: pairedBackend.http,
+      participant: J.recordingRole, events: pairedBackend.events });
     const events = pairedBackend.events.filter((event) => event.participant === J.recordingRole);
     if (events.some((event) => event.type === 'forward-error')) {
       try { persistWorkoutRecordingFixture(`workout-paired-${J.recordingRole}`, { events, actualBackend: true }, J); }
@@ -2769,6 +2770,8 @@ async function pairedWorkoutRecording(J) {
   J.recordingRole = 'player';
   if (workoutActualHitPause) J.recordingCameras = cameras;
   try {
+    // Dedicated empty HTTP context: no browser cookies, ambient token or retry policy.
+    pairedBackend.http = await httpRequest.newContext();
     for (const role of ['front', 'side']) {
       const camera = await openJourney('workout-recording', { camera: true, captureViewport: { width: 1600, height: 1000 } });
       camera.recordingRole = role; cameras.push(camera);
@@ -2959,12 +2962,14 @@ async function pairedWorkoutRecording(J) {
     }
     writeFileSync(path.join(outDir, 'workout-paired-media.json'), JSON.stringify({ streams, feedback }, null, 2));
   } finally {
-    pairedBackend.releaseUploads();
-    writeFileSync(path.join(outDir, 'workout-paired-backend.json'), JSON.stringify(pairedBackend.summary(), null, 2));
-    for (const camera of cameras) {
-      pageErrors.push(...camera.errors.map((error) => `[workout-paired-${camera.recordingRole}] ${error}`));
-      await camera.context.close().catch(() => {});
-    }
+    try {
+      pairedBackend.releaseUploads();
+      writeFileSync(path.join(outDir, 'workout-paired-backend.json'), JSON.stringify(pairedBackend.summary(), null, 2));
+      for (const camera of cameras) {
+        pageErrors.push(...camera.errors.map((error) => `[workout-paired-${camera.recordingRole}] ${error}`));
+        await camera.context.close().catch(() => {});
+      }
+    } finally { await pairedBackend.http?.dispose(); }
   }
 }
 
