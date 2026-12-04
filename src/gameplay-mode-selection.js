@@ -16,10 +16,10 @@ export const flowGameplayRulesetIds = Object.freeze([gameplayRulesetIds.flow]);
 export const visibleGameplayRulesetIds = Object.freeze([gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider]);
 /** Hidden-but-still-resolvable legacy boxing rulesets for stored-package playback. */
 export const hiddenBoxingGameplayRulesetIds = Object.freeze([gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid]);
-/** Every resolvable boxing ruleset: the new collider mode plus the hidden legacy pair. */
-export const boxingGameplayRulesetIds = Object.freeze([gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderKnee, gameplayRulesetIds.boxingColliderVr, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid]);
-/** The collider Boxing charts of one song: webcam no-knee, webcam knee, and (0.1.1) the denser VR-controller chart. */
-export const boxingColliderRulesetIds = Object.freeze([gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderKnee, gameplayRulesetIds.boxingColliderVr]);
+/** Resolvable Boxing rulesets exclude the retired measured-leg knee chart. */
+export const boxingGameplayRulesetIds = Object.freeze([gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid]);
+/** Ordinary webcam and denser VR charts; hand actions are timed sidecar actions. */
+export const boxingColliderRulesetIds = Object.freeze([gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr]);
 /** @param {unknown} rulesetId */
 export function isBoxingColliderRulesetId(rulesetId) { return boxingColliderRulesetIds.includes(/** @type {string} */ (rulesetId)); }
 export const boxingRecipeIds = Object.freeze({ balancedHeight: conversionRecipeIds[0], sourceHeight: conversionRecipeIds[1] });
@@ -44,7 +44,7 @@ export function readBoxingRecipeIntent(payload) {
  * conversion recipe); the hidden legacy Lanes/Grid modes resolve on ruleset + recipe.
  */
 export function exactGameplayVariant(variants, rulesetId, retainedRecipeId) {
-  if (!Array.isArray(variants)) return null;
+  if (!Array.isArray(variants) || rulesetId === gameplayRulesetIds.boxingColliderKnee) return null;
   if (flowGameplayRulesetIds.includes(rulesetId)) {
     return variants.find((variant) => ownValue(variant, "rulesetId") === rulesetId && (ownValue(variant, "recipeId") === null || ownValue(variant, "recipeId") === undefined)) ?? null;
   }
@@ -55,14 +55,11 @@ export function exactGameplayVariant(variants, rulesetId, retainedRecipeId) {
   return variants.find((variant) => ownValue(variant, "rulesetId") === rulesetId && ownValue(variant, "recipeId") === retainedRecipeId) ?? null;
 }
 
-/** Select the already-authored knee chart when enabled, otherwise keep the
- * unchanged no-knee chart; stored single-collider packages safely fall back.
- * 0.1.1 (m5ix.25): VR controllers (`xr`) take the denser VR chart (200 ms floor),
- * falling back to the no-knee chart for packages imported before it existed. */
-export function preferredBoxingColliderVariant(variants, kneeStrikesEnabled, xr = false) {
+/** Select the ordinary collider chart; upper-body knee actions use authored phases,
+ * never the retired leg-contact chart. VR keeps its denser controller chart. */
+export function preferredBoxingColliderVariant(variants, xr = false) {
   if (xr) return exactGameplayVariant(variants, gameplayRulesetIds.boxingColliderVr, null) ?? exactGameplayVariant(variants, gameplayRulesetIds.boxingCollider, null);
-  return (kneeStrikesEnabled ? exactGameplayVariant(variants, gameplayRulesetIds.boxingColliderKnee, null) : null)
-    ?? exactGameplayVariant(variants, gameplayRulesetIds.boxingCollider, null);
+  return exactGameplayVariant(variants, gameplayRulesetIds.boxingCollider, null);
 }
 
 /**

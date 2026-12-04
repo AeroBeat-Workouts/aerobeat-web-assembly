@@ -36,18 +36,17 @@ const variants = Object.freeze([
 // Lanes/Grid rulesets are hidden but still resolvable for stored packages.
 assert.deepEqual(visibleGameplayRulesetIds, [gameplayRulesetIds.flow, gameplayRulesetIds.boxingCollider], "visible modes are exactly Flow and Boxing");
 assert.deepEqual(hiddenBoxingGameplayRulesetIds, [gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "hidden legacy modes are exactly Lanes + Grid");
-assert.deepEqual(boxingGameplayRulesetIds, [gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderKnee, gameplayRulesetIds.boxingColliderVr, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "all boxing resolvable modes = collider (webcam, knee, VR) + hidden pair");
-// 0.1.1 (m5ix.25): VR controllers take the VR chart; webcam keeps no-knee/knee; packages without a VR chart fall back to no-knee.
-assert.equal(preferredBoxingColliderVariant(variants, true, true)?.variantId, "boxing-vr", "VR picks the VR chart even with knee strikes on");
-assert.equal(preferredBoxingColliderVariant(variants, false, false)?.variantId, "boxing", "webcam without knees keeps the 250 ms chart");
-assert.equal(preferredBoxingColliderVariant(variants, true, false)?.variantId, "boxing-knee", "webcam with knees keeps the knee chart");
-assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId !== "boxing-vr"), false, true)?.variantId, "boxing", "older packages without a VR chart: VR falls back to the no-knee chart");
+assert.deepEqual(boxingGameplayRulesetIds, [gameplayRulesetIds.boxingCollider, gameplayRulesetIds.boxingColliderVr, gameplayRulesetIds.boxingLanes, gameplayRulesetIds.boxingGrid], "resolvable Boxing excludes the retired measured-leg knee chart");
+// Upper-body timed actions never select the retired measured-leg chart.
+assert.equal(preferredBoxingColliderVariant(variants, true)?.variantId, "boxing-vr", "VR keeps the denser controller chart");
+assert.equal(preferredBoxingColliderVariant(variants, false)?.variantId, "boxing", "webcam keeps the ordinary collider chart");
+assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId === "boxing-knee")), null, "a leg-knee-only package is not a playable substitute");
+assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId !== "boxing-vr"), true)?.variantId, "boxing", "VR without its denser chart selects the ordinary collider chart");
 
 assert.equal(firstUseBoxingRecipeId, boxingRecipeIds.balancedHeight, "Balanced Height is only the neutral first-use experimental default");
 const matrix = [
   [gameplayRulesetIds.flow, null, "flow", "flow"],
   [gameplayRulesetIds.boxingCollider, null, "boxing", "boxing_collider"],
-  [gameplayRulesetIds.boxingColliderKnee, null, "boxing-knee", "boxing_collider"],
   [gameplayRulesetIds.boxingLanes, boxingRecipeIds.balancedHeight, "semantic-row", "boxing_lanes"],
   [gameplayRulesetIds.boxingLanes, boxingRecipeIds.sourceHeight, "semantic-cut", "boxing_lanes"],
   [gameplayRulesetIds.boxingGrid, boxingRecipeIds.balancedHeight, "spatial-row", "boxing_spatial_grid"],
@@ -63,9 +62,10 @@ for (const [rulesetId, recipeId, expectedId, expectedPresentation] of matrix) {
 // The new Boxing collider mode resolves on ruleset alone regardless of any supplied
 // recipe (single-variant packages carry no conversion recipe).
 assert.equal(exactGameplayVariant(variants, gameplayRulesetIds.boxingCollider, boxingRecipeIds.balancedHeight)?.variantId, "boxing", "boxing collider resolution ignores any retained recipe");
-assert.equal(preferredBoxingColliderVariant(variants, true)?.variantId, "boxing-knee", "default-on Knee strikes selects the already-authored knee chart");
-assert.equal(preferredBoxingColliderVariant(variants, false)?.variantId, "boxing", "off selects the unchanged no-knee chart");
-assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId !== "boxing-knee"), true)?.variantId, "boxing", "stored single-collider packages safely select no-knee without a new message");
+assert.equal(exactGameplayVariant(variants, gameplayRulesetIds.boxingColliderKnee, null), null, "retired leg-knee charts are not resolvable or reinterpreted");
+assert.equal(preferredBoxingColliderVariant(variants)?.variantId, "boxing", "default selection never enables the retired leg-knee chart");
+assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId !== "boxing-knee"))?.variantId, "boxing", "removing old leg charts does not change ordinary Boxing");
+assert.equal(preferredBoxingColliderVariant(variants.filter((entry) => entry.variantId === "boxing-knee"), true), null, "VR also refuses a leg-knee-only chart set");
 assert.equal(exactGameplayVariant(variants.filter((entry) => entry.variantId !== "spatial-cut"), gameplayRulesetIds.boxingGrid, boxingRecipeIds.sourceHeight), null, "selection never fabricates a missing variant");
 assert.throws(() => readGameplayRulesetIntent({ rulesetId: "flow_grid_v2" }), /invalid/u, "the retired Flow Grid ID is no longer an accepted selection intent");
 assert.equal(readGameplayRulesetIntent({ rulesetId: gameplayRulesetIds.flow }), gameplayRulesetIds.flow);

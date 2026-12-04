@@ -149,7 +149,6 @@ const EQUIPMENT_CONTROL_PATHS = new Set(EQUIPMENT_CONTROL_GROUPS.flatMap((group)
 const DEFAULT_KNEE_PAD_ROTATIONS = Object.freeze({lowered:Object.freeze({x:0,y:0,z:0}),raised:Object.freeze({x:0,y:0,z:0})});
 // Visual Test has no camera: these leg outlines preview pad tuning only. They
 // never enter measured kneePose evidence or the gameplay scoring frame.
-const TEST_KNEE_PREVIEW_JOINTS = Object.freeze({left:Object.freeze({hip:{x:.25,y:.5},knee:{x:.25,y:5/6},ankle:{x:.25,y:7/6}}),right:Object.freeze({hip:{x:.75,y:.5},knee:{x:.75,y:5/6},ankle:{x:.75,y:.5}})});
 let instanceSequence = 0;
 
 defineAeroUiElements();
@@ -482,10 +481,10 @@ export class AeroGame extends HTMLElement {
       if (typeof graph.renderer.setTestPresentationConfig === "function") graph.renderer.setTestPresentationConfig(this.testPresentationConfig);
       applyThemeKitGameplay(graph.renderer, this.themeKitSettings);
       this.applyGameSetup(graph,this.desiredGameSetup);
-       this.syncKneeCalibrationRequirement(graph);
+       this.syncUpperBodyCalibrationRequirement(graph);
       graph.audio.setMix(getAudioMixSnapshot());
       this.unsubscribe.push(subscribeAudioMix((mix) => { if (!this.isCurrent(generation, graph)) return; graph.audio.setMix(mix); this.renderVisualTestTransport(); }, false));
-      this.unsubscribe.push(subscribeGameSetup((setup) => { if (!this.isCurrent(generation, graph)) return;void this.enqueueLifecycleIntent("game-setup-sync",async(owner)=>{if(!this.isLifecycleIntentOwner(owner))return null;const prior=this.desiredGameSetup;this.desiredGameSetup=setup;if(this.recordedTestPrepared){this.renderGameSetupControls();return null;}this.syncKneeCalibrationRequirement(graph);this.extendSelectedScoringClock(setup);if(prior.guardSpacing!==setup.guardSpacing||prior.uppercutOppositeLane!==setup.uppercutOppositeLane||prior.anyOppositeLane!==setup.anyOppositeLane)await this.reprocessSelectedBoxing(setup,owner);const state=graph.gameplay.getSnapshot().session?.state;if(!graph.gameplay.getSnapshot().session?.packageId||["idle","stopped","completed"].includes(state))this.applyGameSetup(graph,setup);if(prior.guidanceBandMode!==setup.guidanceBandMode)this.renderGuidanceModeFrame(setup);this.renderGameSetupControls();this.renderColliderVolumeControls();if(prior.renderScale!==setup.renderScale)this.measureContainer();this.renderGameplay(graph);return null;}).catch((error)=>this.handleError(error)); }, false));
+      this.unsubscribe.push(subscribeGameSetup((setup) => { if (!this.isCurrent(generation, graph)) return;void this.enqueueLifecycleIntent("game-setup-sync",async(owner)=>{if(!this.isLifecycleIntentOwner(owner))return null;const prior=this.desiredGameSetup;this.desiredGameSetup=setup;if(this.recordedTestPrepared){this.renderGameSetupControls();return null;}this.syncUpperBodyCalibrationRequirement(graph);this.extendSelectedScoringClock(setup);if(prior.guardSpacing!==setup.guardSpacing||prior.uppercutOppositeLane!==setup.uppercutOppositeLane||prior.anyOppositeLane!==setup.anyOppositeLane)await this.reprocessSelectedBoxing(setup,owner);const state=graph.gameplay.getSnapshot().session?.state;if(!graph.gameplay.getSnapshot().session?.packageId||["idle","stopped","completed"].includes(state))this.applyGameSetup(graph,setup);if(prior.guidanceBandMode!==setup.guidanceBandMode)this.renderGuidanceModeFrame(setup);this.renderGameSetupControls();this.renderColliderVolumeControls();if(prior.renderScale!==setup.renderScale)this.measureContainer();this.renderGameplay(graph);return null;}).catch((error)=>this.handleError(error)); }, false));
       this.renderGameSetupControls();
       this.attachStableSurfaces();
       this.bindGraph();
@@ -665,8 +664,9 @@ export class AeroGame extends HTMLElement {
           const contentBeforeStart = graph.content.getSnapshot(), selected = contentBeforeStart.selectedVariant;
           if (selected?.variantId) {
             const preferred = !this.recordedTestPrepared && (isBoxingColliderRulesetId(selected.rulesetId))
-              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput ? false : this.desiredGameSetup.kneeStrikesEnabled, xrInput) ?? selected // VR controllers: the VR chart (no knees, 200 ms floor; m5ix.25)
+              ? preferredBoxingColliderVariant(contentBeforeStart.variants, xrInput) ?? selected // Controller chart density is independent of upper-body knee actions.
               : selected;
+            if (preferred.rulesetId === "boxing_collider_knee_v1") throw new Error("Legacy leg-knee charts are no longer supported. Prepare a new chart.");
             graph.content.setPlaybackState({state:"idle",positionMs:0,judgedEventIds:[],activeEventIds:[]});
             await graph.content.selectVariant(preferred.provenance?.baseVariantId || preferred.variantId, {modifierIds:selected.provenance?.requestedModifierIds ?? []});
             if (ownershipBailed || checkOwnership()) return this.getSnapshot();
@@ -1260,7 +1260,7 @@ export class AeroGame extends HTMLElement {
         return this.getSnapshot();
       }
       const target = isBoxingColliderRulesetId(rulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants)
         : exactGameplayVariant(content.variants, rulesetId, recipeId);
       if (!target?.variantId) {
         if (isBoxingColliderRulesetId(rulesetId)) {
@@ -2281,7 +2281,7 @@ export class AeroGame extends HTMLElement {
     try {
       const frameNow = performance.now();
       if (this.recordedTestPlayback && this.activeSessionAction === "test" && graph.gameplay.getSnapshot().session.purpose === "visual_test") { this.runRecordedTestFrame(graph, frameNow); return; }
-      this.syncKneeCalibrationRequirement(graph);
+      this.syncUpperBodyCalibrationRequirement(graph);
       const visualTest = graph.gameplay.getSnapshot().session.purpose === "visual_test";
       const xrPlay = !visualTest && this.sessionInputKind === "xr";
       let freshPlayPose = false;
@@ -3232,15 +3232,10 @@ export class AeroGame extends HTMLElement {
     return {shoulderWorldY:typeof captured==="number"&&Number.isFinite(captured)?captured:1,offsets:(this.recordedTestPlayback ? this.recordedTestFrame?.binding.renderSetup ?? this.recordedTestPrepared.bindings[0].renderSetup : this.desiredGameSetup)?.boxingHeightOffsets ?? this.desiredGameSetup.boxingHeightOffsets};
   }
 
-  /** Only the selected Boxing mode's Knee strikes toggle affects T-pose eligibility. */
-  syncKneeCalibrationRequirement(graph=this.graph) {
+  /** Every mode uses upper-body evidence; the knee action follows hands, not legs. */
+  syncUpperBodyCalibrationRequirement(graph=this.graph) {
     if (!graph || typeof graph.input.setKneeVisibilityRequired !== "function") return;
-    const session = graph.gameplay.getSnapshot().session;
-    const activeRun = Boolean(session?.packageId) && !["idle", "stopped", "completed"].includes(session.state);
-    const setup = activeRun && this.activeSessionSetup ? this.activeSessionSetup : this.desiredGameSetup;
-    const ruleset = graph.content.getSnapshot().selectedVariant?.rulesetId ?? this.lastGameplayRulesetId;
-    const boxing = isBoxingColliderRulesetId(ruleset);
-    graph.input.setKneeVisibilityRequired(boxing && setup.kneeStrikesEnabled && this.sessionInputKind !== "xr");
+    graph.input.setKneeVisibilityRequired(false);
   }
 
   applyGameSetup(graph=this.graph,setup=this.desiredGameSetup) {
@@ -3375,23 +3370,13 @@ export class AeroGame extends HTMLElement {
     // band has scrolled all the way through the glass's near extension.
     const trackExtensionWorldUnits=this.visualTrackExtensionWorldUnits(setup.trackExtensionWorldUnits,presentation);
     const beatGuidance=guidanceBeatTimestamps(this.renderEventIndex,Math.max(0,nowMs-trackExtensionWorldUnits/canonicalWorldUnitsPerMs),72/canonicalWorldUnitsPerMs);
-    const kneeEnabled=selected?.rulesetId===gameplayRulesetIds.boxingColliderKnee&&session.rulesetId===gameplayRulesetIds.boxingColliderKnee;
-    const inputSnapshot=kneeEnabled&&!this.menuOpen&&!document.hidden?(this.recordedTestPlayback?this.recordedTestFrame?.input:session.purpose==="play"?this.graph.input.getSnapshot():null):null;
-    const inputEvidence=inputSnapshot?.latestEvidence?.provenance==="measured"?inputSnapshot.latestEvidence:null;
-    const kneePose=inputEvidence?.kneePose;
-    const kneeAge=(this.recordedTestPlayback?this.recordedTestFrame?.timestampMs:performance.now())-Number(kneePose?.measurementTimestampMs);
-    const measuredKneePose=kneePose?.schema==="aerobeat/measured_knee_pose"&&kneePose.calibrationId===inputEvidence?.calibrationId&&Number.isFinite(kneeAge)&&kneeAge>=0&&kneeAge<=150?kneePose:null;
-    const kneeJoints={left:null,right:null};for(const leg of measuredKneePose?.legs??[])if((leg.side==="left"||leg.side==="right")&&kneeJoints[leg.side]===null)kneeJoints[leg.side]={hip:leg.hip,knee:leg.knee,ankle:leg.ankle};
-    // A knee wearable only needs a measured hip and knee; the ankle remains
-    // mandatory for the separate hit-bearing kneePose above. Both paths keep
-    // the same 150 ms measured-frame and calibration/source provenance gates.
-    const visualPose=inputSnapshot?.latestKneeVisualPose;
-    const visualAge=(this.recordedTestPlayback?this.recordedTestFrame?.timestampMs:performance.now())-Number(visualPose?.measurementTimestampMs);
-    const measuredVisualPose=visualPose?.schema==="aerobeat/measured_knee_visual_pose"&&visualPose.calibrationId===inputEvidence?.calibrationId&&visualPose.measuredSourceFrameId===inputEvidence?.measuredSourceFrameId&&Number.isFinite(visualAge)&&visualAge>=0&&visualAge<=150?visualPose:null;
-    const kneeVisualJoints={left:null,right:null};for(const leg of measuredVisualPose?.legs??[])if((leg.side==="left"||leg.side==="right")&&kneeVisualJoints[leg.side]===null)kneeVisualJoints[leg.side]={hip:leg.hip,knee:leg.knee,ankle:leg.ankle};
+    // The session owns measured hand progress and authored-clock cues. Never
+    // reconstruct a leg pose or a second trail from input evidence in rendering.
+    const kneeHandSequences=!this.menuOpen&&!document.hidden?(gameplay.kneeHandSequences??[]):[];
+    const kneeEnabled=kneeHandSequences.length>0;
     return {
       presentation, nowMs, targets,
-      kneeEnabled,kneeJoints,kneeVisualJoints,kneePadRotationTuning:this.recordedTestFrame?.binding.kneePadRotations??this.kneePadRotationTuning,kneeColliderSettings:setup.kneeColliderVolume,
+      kneeEnabled,kneeHandSequences,
       timingWindowBeforeMs: timingWindowMs,
       timingWindowAfterMs: timingWindowMs,
       colliderSettings:{...(presentation==="flow"?setup.flowColliderVolume:setup.boxingColliderVolume),visibleWristObstacleRadius:setup.visibleWristObstacleRadius,wristBombColliderScale:setup.wristBombColliderScale},
@@ -3576,14 +3561,6 @@ export class AeroGame extends HTMLElement {
     // independently persisted per-mode fade controls.
     frame.aftermathFadeByMode = { flow:visualSetup.flowCorpseFade, boxing:visualSetup.boxingCorpseFade };
     const visualTest = session?.purpose === "visual_test";
-    if (visualTest && !this.recordedTestPlayback && frame.kneeEnabled && session?.state === "playing" && this.testEquipmentVisible && !this.menuOpen && !document.hidden) {
-      // Explicit renderer-only Test preview: preserve authored knee targets while
-      // omitting measured joints entirely. No preview point can score a hit.
-      delete frame.kneeJoints;
-      delete frame.kneeVisualJoints;
-      frame.kneePreview=true;
-      frame.kneePreviewJoints=TEST_KNEE_PREVIEW_JOINTS;
-    }
     const fallbackInput = this.recordedTestPlayback ? this.recordedTestFrame?.input : visualTest ? (session?.state === "playing" && this.testWebcamFps > 0 && this.sampledTestEquipmentPreview ? this.sampledTestEquipmentPreview : testEquipmentInput(this.testEquipmentMouseHand, this.testEquipmentPointerPosition)) : graph.input.getSnapshot();
     const xrPlaySession = !visualTest && this.sessionInputKind === "xr";
     const xrRender = (visualTest || xrPlaySession) && this.xrPresentation && this.xrEquipment?.renderPoses.length === 2 ? this.xrEquipment.renderPoses : null;
@@ -4117,7 +4094,7 @@ export class AeroGame extends HTMLElement {
     const content = this.graph.content.getSnapshot();
     const gameplay = this.graph.gameplay.getSnapshot();
     this.syncAbDownloadButton(gameplay);
-    this.syncKneeCalibrationRequirement(this.graph);
+    this.syncUpperBodyCalibrationRequirement(this.graph);
     const input = this.graph.input.getSnapshot();
     const session = gameplay.session;
     setPresenter(this, "aero-calibration-badge", input.calibration);
@@ -4249,7 +4226,7 @@ export class AeroGame extends HTMLElement {
     const equivalent = flowGameplayRulesetIds.includes(retainedRulesetId)
       ? content.variants.find((variant) => variant.rulesetId === retainedRulesetId && (variant.recipeId===null||variant.recipeId===undefined))
       : isBoxingColliderRulesetId(retainedRulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants)
         : content.variants.find((variant) => variant.rulesetId === retainedRulesetId && variant.recipeId === retainedRecipeId)
           ?? content.variants.find((variant) => variant.rulesetId === retainedRulesetId);
     const fallback = content.variants.find((variant) => variant.rulesetId === gameplayRulesetIds.flow) ?? content.variants[0];
@@ -4260,7 +4237,7 @@ export class AeroGame extends HTMLElement {
     if (this.pendingRetainedModeFallback) {
       const pending = this.pendingRetainedModeFallback; this.pendingRetainedModeFallback = null;
       const targetVariant = isBoxingColliderRulesetId(pending.rulesetId)
-        ? preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled)
+        ? preferredBoxingColliderVariant(content.variants)
         : exactGameplayVariant(content.variants, pending.rulesetId, pending.recipeId);
       if (!targetVariant?.variantId) {
         const reason = Object.freeze({ code: "boxing_collider_reimport_required", message: BOXING_REIMPORT_MESSAGES.boxing_collider_reimport_required });
@@ -4269,7 +4246,7 @@ export class AeroGame extends HTMLElement {
         this.renderPresenters();
       }
     }
-    if (flowReimportReason(this.lastError) || (this.lastError?.code === "boxing_collider_reimport_required" && preferredBoxingColliderVariant(content.variants, this.desiredGameSetup.kneeStrikesEnabled))) {
+    if (flowReimportReason(this.lastError) || (this.lastError?.code === "boxing_collider_reimport_required" && preferredBoxingColliderVariant(content.variants))) {
       this.lastError = null; this.renderPresenters();
     }
     return Object.freeze({ collectionId: target.collectionId, packageId: target.packageId, generation: selectionGeneration });

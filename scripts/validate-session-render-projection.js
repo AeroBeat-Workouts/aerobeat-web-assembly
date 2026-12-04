@@ -12,7 +12,14 @@ const events = Object.freeze([
 const playSession = Object.freeze({ session:Object.freeze({purpose:"play"}), judgements:Object.freeze([]), shadowJudgements:Object.freeze([]), scorePartitions:Object.freeze([]) });
 const kneeEvents=[{eventId:"knee-left",centerTimestampMs:1000,authoredBeat:{type:"knee_left",spatialTarget:{targetCell:9,acceptedSubcells:[36]}}},{eventId:"knee-right",centerTimestampMs:2000,authoredBeat:{type:"knee_right",spatialTarget:{targetCell:10,acceptedSubcells:[40]}}}];
 const kneeTargets=projectSessionTargets(kneeEvents,playSession,900,createSessionTargetIndex(kneeEvents));
-assert.deepEqual(kneeTargets.map(({kind,family,hand,cell,cells})=>({kind,family,hand,cell,cells})),[{kind:"knee",family:"knee_left",hand:"left",cell:9,cells:[]},{kind:"knee",family:"knee_right",hand:"right",cell:10,cells:[]}],"authored lowest-row 9/10 knee targets project independently of punch families");
+assert.deepEqual(kneeTargets,[],"retired leg-knee 9/10 targets have no presentation compatibility path");
+const timedKnees=["left","right"].map((side,index)=>({schema:"aerobeat/resolved_content_event",version:3,eventId:`timed-knee-${side}`,type:`knee_drop_${side}`,centerTimestampMs:5000+index*6000,placement:{kind:"calibrated_upper_reach",side},hands:["left","right"],phases:{prepareStartMs:1800+index*6000,holdStartMs:3800+index*6000,descentStartMs:4400+index*6000,contactMs:5000+index*6000,recoveryEndMs:5800+index*6000},...(index===1?{authoredBeat:null}:{})}));
+const timedKneeIndex=createSessionTargetIndex(timedKnees);
+for(const nowMs of [1800,3800,4400,4900,5000,5800,10900])assert.deepEqual(projectSessionTargets(timedKnees,playSession,nowMs,timedKneeIndex),[],"typed no-beat hand sequences render only through session views, never duplicate ordinary Flow notes");
+assert(timedKneeIndex.orderedEntries.every(entry=>entry.feedbackIndex===-1&&entry.arrivalGroupIdentity===null&&entry.normalSpawnMs===null),"timed hand actions acquire no ordinary approach, arrival or synthetic feedback slot");
+const typedNote={eventId:"direct-normal-note",type:"note",centerTimestampMs:1000,hand:"right",placement:4,direction:"up"};
+assert.equal(projectSessionTargets([typedNote],playSession,900)[0]?.kind,"flow","normal direct typed notes remain renderable without an authoredBeat envelope");
+assert.deepEqual(projectSessionTargets([...events,...timedKnees],playSession,900).map(target=>target.id),["flow-1","flow-2"],"timed actions leave the ordinary target stream unchanged");
 const straightIndex=createSessionTargetIndex(events,{bounceLeadBeats:4,normalSpawnLeadMs:2500,skyMode:"off",skyPreludeDurationMs:0});
 assert.equal(straightIndex.timingMapperUnavailableCount,2,"missing mapper is a truthful nonzero private diagnostic");
 const pending = projectSessionTargets(events, playSession, 900,straightIndex);

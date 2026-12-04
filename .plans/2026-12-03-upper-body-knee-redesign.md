@@ -1,6 +1,18 @@
 # Approved upper-body knee-strike implementation
 
-Status: **implementation APPROVED by Derrick at23:48 Dec3, relayed by Coordinator43415; start only AFTER the Boxing comparison is published and publicly verified.** Owner C19. Planning Bead `aerobeat-web-assembly-cmhu8` is complete. Implementation Bead `aerobeat-web-assembly-cj4yw` depends on public verification `aerobeat-web-assembly-oavfu`. Coordinator confirmed the Pico restart complete at23:52 and released the publication hold. Publication/public verification remains the immediate priority.
+Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
+
+## Implementation checkpoint — Dec4, 02:23 ET
+
+- Gameplay source is committed/pushed at `a75caa5ee594c73d875bc1e1f08dff913b624583` on `review/upper-body-knee-c19`. Parent reran34/34 helper/real-coordinator tests and the equipment boundary. Actual global Onehand policy now supports ordinary hits before/after the gesture with only the chosen wrist. Ordinary dual-hand validation remains intact; metadata singleton does not change global input anchors. Renderer source `23c17c205a3721d26ceb8958aec53318b286197c` passed all17 source scripts. Both use the same hand trails and contact-plane Z=.45 world units.
+- Content source is committed/pushed at `543b0352e6dbc8c3874657ecd087a0899016ed5e` on the same feature branch. It includes actual v2 transport, caller-side cue transforms and combined Onehand retention before hashing retained ordinary IDs plus canonical cues. No surviving knee returns the exact original snapshot. Parent focused regression and worker normal unit/transport suites pass. `composeKneeTimedActions(snapshot,cues)` remains the normal derived-snapshot API (`aerobeat-web-assembly-yinsu`).
+- Input producer `2eb22ab6ea4fb074d2c195cf46e0f57629357eea` publishes committed projected T-pose shoulder width, per-active-arm spans and shoulder height. The new pure assembly trail factory (`cj4yw.1`) passed10/10 source checks. Parent additionally passed actual composer → factory → public helper → normal coordinator configuration for all6 Normal/VR × both/left/right cases. These spans are not anatomical meters or measured overhead ROM. Retained invalid-generation metrics cannot authorize a cue.
+- Assembly source always disables leg visibility prerequisites, excludes old leg-knee charts and forwards actual session-owned hand views. An observed new typed knee incorrectly projecting as a Flow note is fixed; the6003-event projection corpus and135 indexed/full comparisons pass. Normal client v2 composition, first-qualified-calibration binding and actual accessibility assembly dependency intake remain in progress.
+- Canonical timed-v3 `knee_drop_left/right` has no fabricated authoredBeat. Consume `contactMs` directly; analyzed chart time already includes lead. C4 approved initial device-test phase values prepare2000/hold600/descent600/recovery800ms, identical across profiles and Seated. The full reservation is contact−3200 through contact+800ms. Do not shift infeasible drops. Geometry/tolerances are explicitly provisional, not video-measured or device-tuned.
+
+Acceptance remains in C19 session `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`, native row keys `all-mode-upper-body-only`, `knee-twohand-sequence`, `knee-onehand-variant`, `knee-shared-render-judge`, `knee-authored-phases-reservations`, `knee-real-device-timing`. All six new rows are pending; no prior requirement was removed. Source fixtures and screenshot diagnostics do not satisfy composed/device acceptance.
+
+**Resume:** integrate actual accessibility assembly commits d1abb8b1/c02e9a6a/42aeb3b4/be40f62f without restoring their retired knee interlocks. Wire validated v2 knee-plan selection and cue transform/composition into normal Start, then bind the current calibrated trails before the first countdown. Render only retained composed events and actual session views. Run the affected normal build/browser flow under a NEW assigned compute window; none is live. Source-only SDK/factory gates above have passed. Tune reach/timing on a real device before physical acceptance.
 
 ## Approved decisions — Dec3,23:48
 
@@ -18,7 +30,7 @@ Teach an overhead two-hand grab/hold, then a controlled downward movement follow
 
 Use reliable backend-analyzed musical drops and sufficient preparation lead. The backend produces deterministic knee, lane and Mixed annotations from the shared analysis/reservation timeline. Seated, One-handed, mirror, speed, no-obstacles and no-bombs remain explicit pure runtime compatibility transforms, not fresh athlete-specific generation.
 
-## Next evidence and boundaries
+## Historical pre-approval evidence and boundaries
 
 1. Inspect both authorized videos and record observed phases, relative motion, target/trail behavior and measured preparation/hold/downstroke intervals. Distinguish what the footage shows from the requested design. Do not infer a musical drop detector or a scoring rule from appearance alone.
 2. Current-source inventory is complete. Worker `33d031ca-61d9-4e74-b635-111ead2dee33` returned a bounded read-only report. C19 independently read the chart selection, webcam calibration requirement and knee judgement branches. No implementation or runtime proof was delegated.
