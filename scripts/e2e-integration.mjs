@@ -109,6 +109,8 @@ if (journeys.includes('workout-recording') && urlArg) throw new Error('workout-r
 // Opt-in account-pairing proof: same browser, two real camera contexts + camera-less IWER player.
 // AEROBEAT_WORKOUT_BACKEND_REPO selects the actual backend checkout; no copied API/state machine.
 const workoutPaired = flag('workout-paired') === true;
+const workoutBudgetPaused = flag('workout-budget-paused') === true;
+if (workoutBudgetPaused && !workoutPaired) throw new Error('--workout-budget-paused requires the actual --workout-paired backend');
 const workoutNatural = flag('workout-natural') === true;
 // Unmodified Daily playback may be long. Parent must reserve a larger external window for setup/drain.
 const workoutNaturalTimeoutMs = 50 * 60 * 1000;
@@ -165,9 +167,11 @@ async function actualWorkoutBackend() {
   const load = (file) => import(pathToFileURL(path.join(source, 'src', file)).href);
   const [{ createApi }, { createWorkoutRecordings }, { createFriends }, { createLocalWorkoutRecordingStore },
     { createLocalWorkoutRecordingMedia }, { createLocalBlobStore }, { createLocalAthleteStore },
-    { createLocalSocialStore, createLocalSettingsStore }] = await Promise.all([
+    { createLocalSocialStore, createLocalSettingsStore }, { createRecordingAnalysisAdmission },
+    { createRecordingAnalysisDispatcher }] = await Promise.all([
     load('api/handler.js'), load('domain/workout-recordings.js'), load('domain/friends.js'), load('local/workout-recording-store.js'),
-    load('local/workout-recording-media.js'), load('local/blob-store.js'), load('local/athlete-store.js'), load('local/settings-picks.js')]);
+    load('local/workout-recording-media.js'), load('local/blob-store.js'), load('local/athlete-store.js'), load('local/settings-picks.js'),
+    load('domain/recording-analysis-admission.js'), load('domain/recording-analysis-dispatcher.js')]);
   const root = path.join(outDir, 'actual-backend'), events = [], declarations = new Map();
   const athletes = createLocalAthleteStore({ root }), social = createLocalSocialStore({ root });
   const identities = {};
@@ -181,8 +185,23 @@ async function actualWorkoutBackend() {
   const store = createLocalWorkoutRecordingStore({ root }), blobs = createLocalBlobStore({ root: path.join(root, 'blobs') });
   // Browser requests keep the existing CSP-approved API origin; route forwarding is transport only.
   const media = createLocalWorkoutRecordingMedia({ blobs, origin: 'https://api.aerobeat-workouts.com' });
-  const settings = createLocalSettingsStore({ root }); await settings.set({});
-  const recordings = createWorkoutRecordings({ store, media, settings });
+  const settings = createLocalSettingsStore({ root });
+  await settings.set({ 'recordings.maxSessionBytes': 4294967296, 'recordings.maxChunkBytes': 8388608,
+    'recordings.maxChunks': 8192, 'recordings.maxDurationMs': 3600000 });
+  let dispatcher = null;
+  if (workoutBudgetPaused) {
+    // Explicit SYNTHETIC trusted ledger charge, not provider cost. Reuse real admission;
+    // never manufacture an analysis response or send billing fields from the browser.
+    const computeSettings = { rateMicrousdPerBilledSecond: 10000, worstCaseBilledSeconds: 1000, monthlyLimitMicrousd: 10000000 };
+    const admission = createRecordingAnalysisAdmission({ store, settings: computeSettings });
+    const charge = { athleteId: 'synthetic-ledger', sessionId: 'synthetic-charge', deviceId: 'synthetic-device' };
+    if ((await admission.admit(charge, async () => {})).status !== 'submitted') throw new Error('Synthetic budget preparation failed');
+    await admission.finish(charge, { billedWallSeconds: 1000 });
+    dispatcher = createRecordingAnalysisDispatcher({ store, settings: computeSettings,
+      submit: async () => { throw new Error('A budget-paused browser fixture must never submit a model'); } });
+  }
+  const recordings = createWorkoutRecordings({ store, media, settings,
+    ...(dispatcher ? { previewAnalysis: () => dispatcher.preview() } : {}) });
   const friends = createFriends({ social, removeAccount: (id) => athletes.remove(id) });
   const api = createApi({ recordings, friends, resolveIdentity: async (token) => identities[token] ?? null,
     tiers: { getTier: async (id) => (await athletes.get(id))?.tier } });
@@ -202,6 +221,13 @@ async function actualWorkoutBackend() {
       if (isMedia && req.method === 'PUT' && hold) await gate;
       const result = await media.handle({ method: req.method, path: url.pathname, headers: req.headers, body: data })
         ?? await api.handle({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body: data });
+      if (dispatcher && url.pathname.endsWith('/finalize') && result.status === 200) {
+        // Actual post-save admission updates the store; never rewrite the finalize DTO.
+        const route = url.pathname.split('/');
+        const decision = await dispatcher.dispatch({ athleteId: ownerId, sessionId: route.at(-4), deviceId: route.at(-2) });
+        if (decision.reason !== 'monthly_compute_budget') throw new Error('Actual paused ledger unexpectedly admitted analysis');
+        events.push({ epochMs: Date.now(), type: 'analysis-admission', status: decision.status, reason: decision.reason });
+      }
       if (url.pathname.endsWith('/chunks') && result.status === 200) declarations.set(new URL(result.body.uploadUrl).pathname, { deviceId: url.pathname.split('/').at(-2), index: data.index });
       const type = isMedia ? 'put' : url.pathname.endsWith('/start') ? 'start' : url.pathname.endsWith('/end') ? 'end'
         : url.pathname.endsWith('/finalize') ? 'finalize' : 'api';
@@ -380,7 +406,14 @@ if (flag('workout-backend-check') === true) {
     const owned = await fetch(pairedBackend.origin + '/v1/workout-recordings', { headers: { authorization: 'Bearer workout-recording-local-fixture' } });
     const body = await owned.json();
     if (anonymous.status !== 401 || owned.status !== 200 || body.limit !== 3 || !Array.isArray(body.slots)) throw new Error('Actual recording handler HTTP startup/admission failed');
-    console.log('PASS actual backend HTTP startup: anonymous401, seeded owned Pro200/list3; no browser, camera, recording or game started.');
+    const created = await fetch(pairedBackend.origin + '/v1/workout-recordings/sessions', { method: 'POST',
+      headers: { authorization: 'Bearer workout-recording-local-fixture', 'content-type': 'application/json' }, body: JSON.stringify({ requestId: 'backend-profile-check' }) });
+    const command = await created.json();
+    if (created.status !== 200 || command.limits?.maxSessionBytes !== 4294967296 || command.limits?.maxChunks !== 8192
+      || command.limits?.maxChunkBytes !== 8388608 || command.limits?.maxDurationMs !== 3600000) throw new Error('Trusted actual backend did not return approved long-recording profile');
+    if (workoutBudgetPaused && (command.analysis?.reason !== 'monthly_compute_budget'
+      || command.analysis?.message !== 'Analysis is paused this month.')) throw new Error('Actual budget preview warning missing');
+    console.log(`PASS actual backend HTTP startup: anonymous401, seeded owned Pro200/list3, create200/approved4GiB profile${workoutBudgetPaused ? '/actual synthetic-ledger monthly pause warning' : ''}; no browser, camera, capture or game started.`);
   } finally { await new Promise((resolve) => server.close(resolve)); }
   process.exit(0);
 }
