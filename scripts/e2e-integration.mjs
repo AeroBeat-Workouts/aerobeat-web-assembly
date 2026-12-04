@@ -87,9 +87,14 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // --workout-wait-playing additionally exercises calibration completion + Pause/Menu.
 // --workout-paired --round5-mode=vr: two independent native camera contexts + camera-less IWER player,
 // mounting AEROBEAT_WORKOUT_BACKEND_REPO's actual handler/stores/media on this static server.
+// Add --workout-natural to paired mode for unmodified Daily playback to natural completion (50-minute
+// playback deadline; camera stop/drain watch is 55 minutes from recording start, including calibration).
+// Reserve a parent-owned external window for native setup and full decode too.
+// Natural mode sends no pause/end inputs; default paired mode still tests native B pause/early end.
 // Add --workout-backend-check for HTTP startup/admission only (exits before browser/camera preparation).
 // Paired dependencies: existing built dist, actual backend checkout, ffmpeg/ffprobe, real test Y4M and IWER.
-// Paired proof is native EARLY END + ordered drain/same-account control, NOT natural completion or physical calibration.
+// Default paired proof is native EARLY END + ordered drain/same-account control. Natural completion
+// requires --workout-natural; neither variant proves physical-headset calibration.
 // --round5-play-mode=flow|boxing; --round5-input=mouse|touch (flat only).
 // Reuses the actual built entry, camera fixture, IWER runtime, results and disposal below.
 // PNGs/probes are capture evidence, NOT approved mockup parity or physical-headset proof.
@@ -104,6 +109,10 @@ if (journeys.includes('workout-recording') && urlArg) throw new Error('workout-r
 // Opt-in account-pairing proof: same browser, two real camera contexts + camera-less IWER player.
 // AEROBEAT_WORKOUT_BACKEND_REPO selects the actual backend checkout; no copied API/state machine.
 const workoutPaired = flag('workout-paired') === true;
+const workoutNatural = flag('workout-natural') === true;
+// Unmodified Daily playback may be long. Parent must reserve a larger external window for setup/drain.
+const workoutNaturalTimeoutMs = 50 * 60 * 1000;
+if (workoutNatural && !workoutPaired) throw new Error('--workout-natural requires --workout-paired');
 if (workoutPaired && (journeys.length !== 1 || journeys[0] !== 'workout-recording' || round5Mode !== 'vr' || round5Input !== 'mouse'
   || !process.env.AEROBEAT_WORKOUT_BACKEND_REPO)) throw new Error('--workout-paired requires --journey=workout-recording --round5-mode=vr and AEROBEAT_WORKOUT_BACKEND_REPO');
 let pairedBackend = null;
@@ -200,7 +209,11 @@ async function actualWorkoutBackend() {
         method: req.method, path: isMedia ? '/local-workout-media/[capability]' : url.pathname, status: result.status,
         ...(isMedia ? { ...declaration, bytes: bytes.length, noAuthorization: !req.headers.authorization, noCookie: !req.headers.cookie }
           : { sessionId: result.body?.sessionId, deviceId: data?.deviceId ?? result.body?.deviceId, role: data?.role,
-            scheduledStartMs: type === 'start' ? result.body?.startAtMs : undefined, manifest: type === 'finalize' ? data : undefined }) });
+            scheduledStartMs: type === 'start' ? result.body?.startAtMs : undefined,
+            playlistId: type === 'start' ? data?.playlistId : undefined, queue: type === 'start' ? data?.queue : undefined,
+            fullPlaylist: type === 'start' ? data?.fullPlaylist : undefined,
+            ending: type === 'end' ? { partial: data?.partial, reason: data?.reason } : undefined,
+            manifest: type === 'finalize' ? data : undefined }) });
       if (url.pathname.endsWith('/sessions') && result.status === 200) backend.sessionId = result.body.sessionId;
       res.writeHead(result.status, result.headers ?? {});
       res.end(result.body instanceof Uint8Array ? result.body : result.body == null ? undefined : JSON.stringify(result.body));
@@ -211,8 +224,9 @@ async function actualWorkoutBackend() {
         if (!device.finalized || !device.videoKey) throw new Error(`actual backend did not finalize ${device.role}`);
         const file = path.join(outDir, `workout-paired-${device.role}-actual-silent.webm`);
         writeFileSync(file, await blobs.get(device.videoKey));
-        const decoded = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', file], { timeout: 60000 }).toString());
-        execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { timeout: 60000 });
+        const mediaTimeout = workoutNatural ? 180000 : 60000;
+        const decoded = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', file], { timeout: mediaTimeout }).toString());
+        execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { timeout: mediaTimeout });
         streams.push({ role: device.role, streams: decoded.streams });
       }
       return streams;
@@ -1512,10 +1526,12 @@ function observeWorkoutMedia() {
     const recorder = Reflect.construct(Target, args);
     const record = { audioTracks: recorder.stream.getAudioTracks().length,
       videoTracks: recorder.stream.getVideoTracks().length, mimeType: recorder.mimeType,
-      starts: 0, stops: 0, chunks: 0, bytes: 0 };
+      starts: 0, stops: 0, pauses: 0, resumes: 0, chunks: 0, bytes: 0 };
     observation.recorders.push(record);
-    recorder.addEventListener('start', () => { record.starts++; });
-    recorder.addEventListener('stop', () => { record.stops++; });
+    recorder.addEventListener('start', () => { record.starts++; record.startedEpochMs = performance.timeOrigin + performance.now(); });
+    recorder.addEventListener('stop', () => { record.stops++; record.stoppedEpochMs = performance.timeOrigin + performance.now(); });
+    recorder.addEventListener('pause', () => { record.pauses++; });
+    recorder.addEventListener('resume', () => { record.resumes++; });
     recorder.addEventListener('dataavailable', (event) => { record.chunks++; record.bytes += event.data.size; });
     return recorder;
   } });
@@ -1925,6 +1941,23 @@ async function round5FirstVertical(J) {
         // The recording-panel Play needs local discovered cameras. A camera-less player
         // uses the ordinary Home -> playlist -> Play path, which joins the account setup.
         await select('recording-back'); must(`${J.j} player returns Home natively`, await route('home'));
+        if (workoutNatural) await ev(() => {
+          const observation = window.__workoutNaturalObservation = { songEnds: [], runEnds: [] };
+          // Existing host events expose each genuine song boundary without changing gameplay.
+          const song = (event) => {
+            const d = event.detail, run = window.__integration.state.run;
+            observation.songEnds.push({ epochMs: performance.timeOrigin + performance.now(), index: d.index,
+              map: d.map, end: d.result?.end, next: d.next, position: run?.position,
+              queue: run?.queue.map((item) => item.id) });
+          };
+          const run = (event) => observation.runEnds.push({ epochMs: performance.timeOrigin + performance.now(), ...event.detail });
+          addEventListener('aerobeat-integration-song-end', song);
+          addEventListener('aerobeat-integration-run-end', run);
+          observation.dispose = () => {
+            removeEventListener('aerobeat-integration-song-end', song);
+            removeEventListener('aerobeat-integration-run-end', run);
+          };
+        });
         await select('daily'); must(`${J.j} player opens real playlist`, await route('preview'));
         await select('mode-' + round5PlayMode); await select('play');
         must(`${J.j} native camera-less Play attaches full playlist to paired cameras`, await until(page, () => {
@@ -1935,15 +1968,45 @@ async function round5FirstVertical(J) {
         must(`${J.j} paired IWER native calibration reaches countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown', null, 15000));
         await grips([-0.25, 1.3, -0.4], [0.25, 1.3, -0.4]);
         must(`${J.j} paired actual game reaches playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
+        if (workoutNatural) await ev(() => {
+          const run = window.__integration.state.run;
+          window.__workoutNaturalObservation.initial = { playingEpochMs: performance.timeOrigin + performance.now(),
+            playlistId: run.playlist.id, queue: run.queue.map((item) => item.id),
+            playlistMaps: run.playlist.maps.map((item) => item.id), position: run.position };
+        });
         await snapshot('paired-playing');
-        pairedBackend.holdUploads();
-        await button('b-button');
-        must(`${J.j} paired native B pauses game`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-        await button('b-button');
-        must(`${J.j} paired native early end opens real Feedback before remote drain`, await route('workout-feedback')
-          && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 30000));
-        must(`${J.j} actual backend has no premature camera finalization`, !pairedBackend.events.some((event) => event.type === 'finalize' && event.status === 200));
-        await snapshot('paired-feedback-draining'); pairedBackend.releaseUploads();
+        if (workoutNatural) {
+          // No B, End, seek, clock/queue/audio edits or forced advancement. Upload normally throughout.
+          must(`${J.j} unmodified Daily naturally reaches Feedback within 50 minutes`, await route('workout-feedback', workoutNaturalTimeoutMs));
+          const observed = await ev(() => {
+            const o = window.__workoutNaturalObservation;
+            return { initial: o.initial, songEnds: o.songEnds, runEnds: o.runEnds };
+          });
+          J.naturalObservation = observed;
+          const { initial, songEnds, runEnds } = observed, queue = initial.queue;
+          const accepted = pairedBackend.events.filter((event) => event.type === 'start' && event.status === 200);
+          must(`${J.j} actual backend accepted the entire native Daily queue unchanged`, queue.length > 1 && initial.position === 0
+            && JSON.stringify(queue) === JSON.stringify(initial.playlistMaps) && accepted.length === 1
+            && accepted[0].fullPlaylist === true && accepted[0].playlistId === initial.playlistId
+            && JSON.stringify(accepted[0].queue) === JSON.stringify(queue));
+          must(`${J.j} every real queued song completed in order across native boundaries`, songEnds.length === queue.length
+            && songEnds.every((song, index) => song.index === index && song.position === index && song.map === queue[index]
+              && song.end === 'completed' && song.next === (queue[index + 1] ?? null)
+              && JSON.stringify(song.queue) === JSON.stringify(queue))
+            && runEnds.length === 1 && runEnds[0].end === 'completed' && runEnds[0].playlist === initial.playlistId
+            && JSON.stringify(runEnds[0].songs.map((song) => song.map)) === JSON.stringify(queue)
+            && runEnds[0].songs.every((song) => song.end === 'completed'));
+          await snapshot('paired-natural-feedback');
+        } else {
+          pairedBackend.holdUploads();
+          await button('b-button');
+          must(`${J.j} paired native B pauses game`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+          await button('b-button');
+          must(`${J.j} paired native early end opens real Feedback before remote drain`, await route('workout-feedback')
+            && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 30000));
+          must(`${J.j} actual backend has no premature camera finalization`, !pairedBackend.events.some((event) => event.type === 'finalize' && event.status === 200));
+          await snapshot('paired-feedback-draining'); pairedBackend.releaseUploads();
+        }
         must(`${J.j} camera-less player never encoded video`, await ev(() => window.__workoutMedia.recorders.length === 0));
         await sameWorld('paired player Feedback'); noErrors(J, 'paired player');
         return;
@@ -1981,8 +2044,9 @@ async function round5FirstVertical(J) {
         must(`${J.j} ${J.recordingRole} follows player end and drains native final fragment`, await until(page, () => {
           const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
           return media?.starts === 1 && media.stops === 1 && ['saved', 'partial'].includes(s.state);
-        }, null, 180000));
+        }, null, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
         const done = await readRecording();
+        J.recordingMedia = done.media;
         must(`${J.j} ${J.recordingRole} silent encoder stayed single-use`, done.media.length === 1 && done.media[0].audioTracks === 0
           && done.media[0].videoTracks === 1 && done.media[0].chunks > 0 && done.media[0].bytes > 0);
         must(`${J.j} ${J.recordingRole} actual handler accepted exactly one drained manifest`, recordingFixture.events.filter((event) => event.type === 'finalize' && event.status === 200).length === 1);
@@ -2279,6 +2343,15 @@ async function round5FirstVertical(J) {
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
   } finally {
+    if (workoutNatural && J.recordingRole === 'player') {
+      J.naturalObservation = await ev(() => {
+        const o = window.__workoutNaturalObservation;
+        o?.dispose();
+        return o ? { initial: o.initial, songEnds: o.songEnds, runEnds: o.runEnds } : null;
+      }).catch(() => J.naturalObservation ?? null);
+      writeFileSync(path.join(outDir, 'workout-paired-natural.json'), JSON.stringify({ timeoutMs: workoutNaturalTimeoutMs,
+        observation: J.naturalObservation, evidenceLevel: 'observed actual built-client events; no synthetic advancement' }, null, 2));
+    }
     if (recordingFixture) {
       recordingFixture.releaseUploads();
       const observed = await ev(() => {
@@ -2329,9 +2402,22 @@ async function pairedWorkoutRecording(J) {
       && events.filter((event) => event.type === 'finalize' && event.status === 200).length === 2);
     must(`${J.j} real media PUTs contain bytes and no account credentials`, events.some((event) => event.type === 'put')
       && events.filter((event) => event.type === 'put').every((event) => event.status === 204 && event.bytes > 0 && event.noAuthorization && event.noCookie));
-    must(`${J.j} both actual early-end manifests follow every ordered native PUT`, events.filter((event) => event.type === 'finalize' && event.status === 200).every((event) => {
+    if (workoutNatural) {
+      const ending = events.filter((event) => event.type === 'end' && event.status === 200);
+      must(`${J.j} actual backend accepted exactly one natural complete non-partial end`, ending.length === 1
+        && ending[0].ending?.partial === false && ending[0].ending?.reason === 'complete');
+      const observed = J.naturalObservation, lastSong = observed.songEnds.at(-1);
+      must(`${J.j} both native encoders remained continuous across all songs until natural completion`, cameras.every((camera) => {
+        const records = camera.recordingMedia, media = records?.[0];
+        return records?.length === 1 && media.starts === 1 && media.stops === 1 && media.pauses === 0 && media.resumes === 0
+          && media.startedEpochMs <= observed.initial.playingEpochMs && media.stoppedEpochMs >= lastSong.epochMs;
+      }));
+      must(`${J.j} no camera manifest was accepted before natural backend end`, events.filter((event) => event.type === 'finalize' && event.status === 200)
+        .every((event) => event.epochMs >= ending[0].epochMs));
+    }
+    must(`${J.j} both actual ${workoutNatural ? 'complete' : 'early-end'} manifests follow every ordered native PUT`, events.filter((event) => event.type === 'finalize' && event.status === 200).every((event) => {
       const puts = events.filter((put) => put.type === 'put' && put.participant === event.participant);
-      return event.manifest.partial === true && event.manifest.reason === 'early_end' && puts.length === event.manifest.chunks.length
+      return event.manifest.partial === !workoutNatural && event.manifest.reason === (workoutNatural ? 'complete' : 'early_end') && puts.length === event.manifest.chunks.length
         && puts.every((put, index) => put.index === index && put.epochMs <= event.epochMs);
     }));
     const streams = await pairedBackend.persist();
