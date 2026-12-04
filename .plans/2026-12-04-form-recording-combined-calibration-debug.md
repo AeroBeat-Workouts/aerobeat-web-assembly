@@ -1,6 +1,6 @@
 # Combined recording: use a camera input that can calibrate
 
-Status: diagnosis complete; proposed input change not yet exercised.
+Status: diagnosis complete; actual moving-camera input not yet exercised here. C4 at16:28 explicitly rejected the initially proposed held single-frame input. The decision below supersedes that proposal.
 Owner: Task Lead session-aea0dbac-1652-439d-97e6-f016fdc9eb49.
 Beads: f0hw.24.5 and f0hw.24.5.2. Parent plan: 2026-12-03-form-recording-design.md.
 
@@ -44,11 +44,13 @@ Known reproduction is the preserved combined flat/natural/monthly-paused command
 
 ## Proposed verification and smallest corrective action
 
-Reuse the existing solution in `scripts/e2e-my-music.mjs:126–134`: its opposite-direction recording at second3 provides a real T-pose frame, held as a five-second15fps Y4M through native camera capture and actual CV. That script already checks advancing real gameplay/audio after natural calibration at196–200 and428. Parent viewed the existing recorded frame; both arms are horizontal, face and upper body visible.
+C4 rejected the initial My Music suggestion at16:28 because it repeats one frame for five seconds. Do not generate or use that frozen input. No such Y4M was generated or used by this lane; only its existing source frame was inspected during diagnosis.
 
-Select this existing input using `AEROBEAT_E2E_CAMERA_Y4M`, an existing override. Do not edit product code, the original movement input, thresholds, the120-second wait, the full935-second playlist, analysis state or transport. The held frame is recorded test-camera input, not injected landmarks or game state. It validates the recording/save flow, not athlete movement quality or physical-camera coverage.
+Use Derrick's REAL moving webcam recording instead. C4 reports a genuine6.5-second T-pose and successful production calibration in Integration's local test. Integration467 owns the frame-preserving640x360 Y4M (hash prefix260c8679) on Spark-A qa-flat40/41 and its source WebM under `.tmp/013-real-capture`. Parent requested a read-only copy from exact Integration session4672642e-3b18-4eaa-b364-1df9269fb221 at16:30. Obtain the exact path/hash from that owner; preserve original frame order/timing and all real motion. Their calibration result is supporting evidence, not acceptance of this app's full recording flow.
 
-Run one fresh full combined case under the same standing claim and existing containment/cleanup rules. Require real calibration, all original songs and natural End, continuous silent recording, actual ordered uploads/final manifest/private decode and correct monthly-paused Feedback. If it fails, preserve that result and investigate the observed boundary rather than extending waits or forcing readiness. The independent required VR Front-loss case can proceed first with its original movement input; it uses controller calibration and is unaffected by this input selection.
+Select that input using the existing `AEROBEAT_E2E_CAMERA_Y4M` override. Do not edit product code, the original movement input, thresholds, the120-second wait, the full935-second playlist, analysis state or transport. No frozen frames, injected landmarks, forced readiness or game-clock changes.
+
+Run one fresh full combined case under the same standing claim and existing containment/cleanup rules. Require real calibration, all original songs and natural End, continuous silent recording, actual ordered uploads/final manifest/private decode and correct monthly-paused Feedback. If it fails, preserve that result and investigate the observed boundary rather than extending waits or forcing readiness. The independent VR Front-loss case proceeds first with its original moving input and controller calibration.
 
 ## Failed-case resource closure
 
@@ -61,7 +63,7 @@ Observed symptom: native T-pose checklist waits; playing timeout;40/41, exit1.
 Root cause: likely unsuitable movement input; confirmation pending suitable-input run.
 Evidence: actual failure screenshot/log, ffprobe13.8s, current fixture selection, existing My Music solution.
 Failed approaches: none for calibration; backend selector fix was a different defect.
-Corrective action: reuse existing recorded held-T-pose input via existing override.
+Corrective action: C4 rejected frozen held input; obtain Derrick's real moving clip from Integration and use the existing override.
 Verification test: same unmodified app/API, real calibration and full935-second actual save flow.
 Related components: e2e-integration fakeCamera, existing My Music input generation, normal camera/CV calibration.
 Remaining uncertainty: actual suitable-input outcome and isolated chunk request failure.
