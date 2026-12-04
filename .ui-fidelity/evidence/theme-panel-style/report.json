@@ -1,0 +1,284 @@
+{
+  "status": "pass",
+  "source": "menu-layouts@25d86124350f47f81d7646d5328d8ebcd0df9e41",
+  "geometry": {
+    "x": 800,
+    "y": 523,
+    "w": 760,
+    "h": 650,
+    "left": 420,
+    "top": 198,
+    "inset": 24,
+    "arrowX": [
+      468,
+      1132
+    ],
+    "cardW": 176,
+    "cardH": 120,
+    "cardGap": 20,
+    "rowStep": 210,
+    "firstLeft": 516,
+    "cardTop": 270
+  },
+  "parts": [
+    {
+      "kind": "panel",
+      "name": "v2-workouts",
+      "x": 800,
+      "y": 523,
+      "w": 760,
+      "h": 650,
+      "depth": 1.8
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-0",
+      "x": 604,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-1",
+      "x": 800,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-0-2",
+      "x": 996,
+      "y": 330,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-0",
+      "x": 800,
+      "y": 313,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-0",
+      "x": 468,
+      "y": 330,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-0",
+      "x": 1132,
+      "y": 330,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-0",
+      "x": 604,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-1",
+      "x": 800,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-1-2",
+      "x": 996,
+      "y": 540,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-1",
+      "x": 800,
+      "y": 523,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-1",
+      "x": 468,
+      "y": 540,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-1",
+      "x": 1132,
+      "y": 540,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-0",
+      "x": 604,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-1",
+      "x": 800,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-card-2-2",
+      "x": 996,
+      "y": 750,
+      "w": 176,
+      "h": 120,
+      "depth": 1.7
+    },
+    {
+      "kind": "plate",
+      "name": "v2-row-2",
+      "x": 800,
+      "y": 733,
+      "w": 760,
+      "h": 190,
+      "depth": 1.75,
+      "noMat": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-prev-2",
+      "x": 468,
+      "y": 750,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": true
+    },
+    {
+      "kind": "plate",
+      "noMat": true,
+      "name": "v2-row-next-2",
+      "x": 1132,
+      "y": 750,
+      "w": 44,
+      "h": 44,
+      "depth": 1.69,
+      "disabled": false
+    }
+  ],
+  "contrast": [
+    {
+      "id": "aqua",
+      "title": 9.660286102000924,
+      "secondary": 6.810099723071674,
+      "row": 9.660286102000924,
+      "surface": 9.660286102000924
+    },
+    {
+      "id": "winter",
+      "title": 16.18499929923005,
+      "secondary": 12.05929437450933,
+      "row": 11.29226007201259,
+      "surface": 10.031243208698683
+    },
+    {
+      "id": "newyear",
+      "title": 14.633213504244267,
+      "secondary": 8.322704506077889,
+      "row": 13.324208296406358,
+      "surface": 14.633213504244267
+    },
+    {
+      "id": "aero",
+      "title": 11.611903112899709,
+      "secondary": 6.746007270888071,
+      "row": 10.240189771102969,
+      "surface": 11.611903112899709
+    }
+  ],
+  "results": [
+    {
+      "viewport": "desktop",
+      "id": "winter",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/desktop-winter.png"
+    },
+    {
+      "viewport": "desktop",
+      "id": "newyear",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/desktop-newyear.png"
+    },
+    {
+      "viewport": "desktop",
+      "id": "aero",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/desktop-aero.png"
+    },
+    {
+      "viewport": "phone",
+      "id": "winter",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/phone-winter.png"
+    },
+    {
+      "viewport": "phone",
+      "id": "newyear",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/phone-newyear.png"
+    },
+    {
+      "viewport": "phone",
+      "id": "aero",
+      "screenshot": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly/.ui-fidelity/evidence/theme-panel-style/phone-aero.png"
+    }
+  ],
+  "errors": [],
+  "scope": "Static review mockup browser evidence; not game, WebXR, installed or human acceptance."
+}
