@@ -4,7 +4,7 @@ Status: implementing Derrick's supplied SVG artwork, received08:34 ET Dec4. All 
 
 ## Current approved artwork slice
 
-C4 relayed Derrick's exact instructions08:34. Parent.6 remains claimed by Lead71; focused coder.6.2 owns v4 HTML and the derived clean saber only. Lead owns original intake, docs, rendered QA and publication handoff. Checkpoint this plan and original assets before code. Next passing check: actual Chromium displays the supplied glove/foot/arrow and clean filled saber, including the enlarged sheet, correct morph/stance/arrow motion and unchanged controls; then bsgen6364 publishes the same review URL and Lead verifies it.
+C4 relayed Derrick's exact instructions08:34. Parent.6 remains claimed by Lead71; focused coder.6.2 owns v4 HTML and the derived clean saber only. Lead owns original intake, docs, rendered QA and publication handoff. Plan and untouched originals checkpoint ee08d051 pushed before code. Coder60fb0ada-10c6-4e64-a23e-6bf5cac5344e launched standalone and verified running08:41; scope is exactly the two implementation files, no publishing or runtime edits. Next passing check: actual Chromium displays the supplied glove/foot/arrow and clean filled saber, including the enlarged sheet, correct morph/stance/arrow motion and unchanged controls; then bsgen6364 publishes the same review URL and Lead verifies it.
 
 - Originals are in mockups/assets/derrick-v4/: boxing-glove.svg, flow-sword{,-2,-3}.svg, flow-sword-in-progress.png, footprint.svg and arrow.svg. Remote originals stay untouched.
 - Boxing: one supplied left palm-up glove with knuckles up, plus its horizontally mirrored right copy. Preserve the supplied silhouette and cut-outs, not provisional v3 details.
