@@ -1,0 +1,41 @@
+{
+  "pass": true,
+  "url": "https://www.aerobeat-workouts.com/review/ghosts-model/",
+  "entry": "Existing Ghosts landing → Model review link",
+  "level": "installed",
+  "label": "Actual public static model review, desktop/mobile, image and video decode; NOT playable publication or human approval",
+  "videos": [
+    {
+      "src": "proof/xr-flow-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.063623
+    },
+    {
+      "src": "proof/xr-boxing-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.114709
+    },
+    {
+      "src": "proof/camera-flow-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.022756
+    },
+    {
+      "src": "proof/camera-flow-motion.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.04724
+    },
+    {
+      "src": "proof/camera-boxing-orbit.webm",
+      "width": 1440,
+      "height": 1200,
+      "time": 0.055537
+    }
+  ],
+  "images": 20,
+  "errors": []
+}

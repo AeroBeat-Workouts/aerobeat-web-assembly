@@ -1,0 +1,63 @@
+{
+  "schema": "aerobeat-ghost-fidelity-artifacts/v1",
+  "bead": "aerobeat-web-assembly-0rkgj",
+  "candidate_context": "Unpublished round2 strict four-seed build; production renderer26bb60b6; corrected CPU-worker camera17+z recordings complete176s with original Flow/Boxing scores11450/3650. Parent reports24focused tests pass, zero skips.",
+  "design_truth": {
+    "revision": 3,
+    "commit": "a0994ad96b710e291b1e4c26c684eb428d1328de",
+    "files": ["design/ghosts/index.html", "design/ghosts/ghost-board.svg"],
+    "approved_delta": "December4 14:09 human scale/proportions, recorded head/tool poses, cosmetic body following and fixed-length arms; retain A cyan rim/bands, not rejected tiny oval silhouette",
+    "reference": "approved-a-reference.png",
+    "reference_source": "../ghosts-ingame-a1107ed5/approved-a-reference.png",
+    "reference_note": "Unchanged historical Chromium concept render. Stale proportions are not an exact revision3 target. Historical reference Pico / actual Spark is a disclosed comparison limitation, not an additional capture or publication gate."
+  },
+  "tier": "freeform",
+  "viewport": {"width": 1440, "height": 1200, "dpr": 1},
+  "token_policy": "No required token/pixel assertions or mapped DOM token assertions for WebGL/concept-board pairing. Native uniforms are not effective screen alpha or exact color readback. No invented CSS-token pass.",
+  "historical_metric_policy": {"method": "Exact full-frame RGBA inequality at threshold0, no mask/clip/resize", "total_pixels": 1728000, "region": {"x": 0, "y": 0, "w": 1440, "h": 1200}, "composite_order": "reference | actual | diff", "advisory": true, "meaning": "Old board versus game/studio, NOT silhouette similarity or5%match. Existing measurements unchanged; new anchors not re-compared in this doc-only update."},
+  "historical_anchors": [
+    {"name": "model-front", "source": "design/ghosts/evidence/round2-model-xr-r1/xr-flow-front.png", "artifacts": {"reference": "approved-a-reference.png", "real": "model-front-actual.png", "diff": "model-front-diff.png", "side_by_side": "model-front-side-by-side.png"}, "changed_pixels": 1728000, "percent": 100.0},
+    {"name": "model-side", "source": "design/ghosts/evidence/round2-model-xr-r1/xr-flow-side.png", "artifacts": {"reference": "approved-a-reference.png", "real": "model-side-actual.png", "diff": "model-side-diff.png", "side_by_side": "model-side-side-by-side.png"}, "changed_pixels": 1728000, "percent": 100.0},
+    {"name": "model-back", "source": "design/ghosts/evidence/round2-model-xr-r1/xr-flow-back.png", "artifacts": {"reference": "approved-a-reference.png", "real": "model-back-actual.png", "diff": "model-back-diff.png", "side_by_side": "model-back-side-by-side.png"}, "changed_pixels": 1728000, "percent": 100.0},
+    {"name": "camera-flow-advancing", "kind": "Historical initial body/scale anchor; superseded for motion by native-four-case summary", "source": "design/ghosts/evidence/round2-scene-scale-r1/camera-flow/advancing.png", "artifacts": {"reference": "approved-a-reference.png", "real": "camera-flow-advancing-actual.png", "diff": "camera-flow-advancing-diff.png", "side_by_side": "camera-flow-advancing-side-by-side.png"}, "changed_pixels": 1728000, "percent": 100.0},
+    {"name": "xr-flow-advancing", "source": "design/ghosts/evidence/round2-scene-scale-r1/xr-flow/advancing.png", "artifacts": {"reference": "approved-a-reference.png", "real": "xr-flow-advancing-actual.png", "diff": "xr-flow-advancing-diff.png", "side_by_side": "xr-flow-advancing-side-by-side.png"}, "changed_pixels": 1728000, "percent": 100.0}
+  ],
+  "current_native_summary": "design/ghosts/evidence/round2-proof/native-four-case.json",
+  "current_cases": [
+    {"state": "camera-flow-ghost", "image": "design/ghosts/evidence/round2-proof/camera-flow.png", "passed_checks": 18, "errors": 0, "rendered_head_quaternions_distinct": 8, "head_torso_hips_positions_distinct_each": 8},
+    {"state": "camera-boxing-ghost", "image": "design/ghosts/evidence/round2-proof/camera-boxing.png", "passed_checks": 18, "errors": 0, "rendered_head_quaternions_distinct": 8, "head_torso_hips_positions_distinct_each": 8},
+    {"state": "xr-flow-ghost", "image": "design/ghosts/evidence/round2-proof/xr-flow.png", "passed_checks": 12, "errors": 0, "rendered_head_quaternions_distinct": 7, "head_torso_hips_positions_distinct_each": 7},
+    {"state": "xr-boxing-ghost", "image": "design/ghosts/evidence/round2-proof/xr-boxing.png", "passed_checks": 12, "errors": 0, "rendered_head_quaternions_distinct": 6, "head_torso_hips_positions_distinct_each": 6}
+  ],
+  "native_motion_result": "All four actual private built Play cases pass native controls, advancing full-human/tool pose, fixed upper arms.58WU/forearms.55WU and frozen manual pause after naturally reaching24s. Camera head rotation is now observed, no longer pending. CameraFlow wrists8distinct each; XRFlow wrists7each. This is not public installed or physical-headset proof.",
+  "model_gallery": {
+    "source": "ghosts-model-proof.html",
+    "directory": "design/ghosts/evidence/round2-model-r2/",
+    "sets": ["xr-flow", "xr-boxing", "camera-flow-frozen", "camera-boxing-frozen"],
+    "camera_orbits": "Original10s pose FROZEN: shape/orbit evidence, explicitly NOT motion",
+    "camera_motion": "camera-flow-motion: actual2s fixed-front recording source24–26s",
+    "parent_media_qa": "All5actual videos decoded in browser1440x1200;20images loaded; desktop/mobile gallery zero errors",
+    "frozen_model_only_tar_sha256": "691c99350267329aefe4010338d4e3f12febbbd719c63a5f20a844933a269693",
+    "publication": "Model-only published https://www.aerobeat-workouts.com/review/ghosts-model/; source673e66dc, website85a1922161b6bace23df397bad3d057f8562bb9c; all25archivefiles exactbytes/HTTP200, WebM range206, clear both-index links. Old playable unchanged; human approval pending."
+  },
+  "parity_table": [
+    {"property": "silhouette/scale", "reference": "Stale2D concept; revision3 human redesign", "actual": "Scale1 connected tapered torso/hips, directional head, segmented limbs", "result": "Intentional design delta; aesthetic human disposition pending"},
+    {"property": "mode/equipment", "reference": "Flow sabers / Boxing gloves", "actual": "All four native cases have safe anchors and passing enabled-mode-tool checks", "result": "Private built functional PASS; no exact pixel assertion"},
+    {"property": "head/body motion", "reference": "Revision3 recorded head and cosmetic body following", "actual": "Head quaternion and head/torso/hip position distinct counts8/8/7/6 across cameraFlow/cameraBoxing/XRFlow/XRBoxing", "result": "Actual rendered observations; corrected worker17+z camera replay verified"},
+    {"property": "arm lengths", "reference": "Revision3 nonstretching natural arms", "actual": "All four native cases: upper.58WU / forearm.55WU, frozen manual pause", "result": "Existing native rule PASS, not a screenshot inference"},
+    {"property": "historical same-load native material/pool", "reference": "N/A illustration", "actual": "Earlier advancing Flow captures: scale1,offset(-3.3,-.3,-4.5),1actor/1pooledActor/4meshes/1material/22pooledParts/20visibleParts,opacity.65,bandSpacing camera.5026666712760925/XR.34800001382827755", "result": "Historical observations only; not borrowed as new-load values or framing proof"},
+    {"property": "SVG vs world offset/scale/bands", "reference": "Illustration pixels, gradients and irregular lines", "actual": "Native3D world coordinates and shader uniforms", "result": "N/A equality assertion: noncommensurate"},
+    {"property": "exact color/screen alpha", "reference": "Cyan rim/bands direction", "actual": "N/A: no calibrated actual readback", "result": "NOT_ASSERTED"}
+  ],
+  "residual_deltas": [
+    {"class": "approved-design-delta", "description": "Human size, connected tapered torso/hips and directional head intentionally replace rejected small oval silhouette. Old concept proportions are stale, not exact acceptance targets."},
+    {"class": "below-tier", "description": "Angular joint seams, segmented limbs and rounded feet remain aesthetic review items; torso/hips/elbows/legs are cosmetic inference, not tracked anatomy."},
+    {"class": "below-tier", "description": "Cyan transparency is faint against bright water; limbs/tools/foreground HUD can overlap. Earlier scene anchors show lower-body overlap; studio full-body views are not unobstructed scene guarantees."},
+    {"class": "below-tier", "description": "Background, perspective, pose, gradients/bands and studio controls differ from old annotated board. Existing100%whole-frame metrics remain advisory, not5%passes."},
+    {"class": "measurement-limitation", "description": "Historical reference Pico / actual Spark cross-host comparison is disclosed; no extra capture gate introduced. New four-case images were not pixel-compared in this doc-only update."},
+    {"class": "review-pending", "description": "Human model-proof accept/fix before playable republish, public installed four-case verification and physical VR final remain pending. Camera head motion and private four-case checks are complete."}
+  ],
+  "privacy": "Only safe gameplay/studio images and safe summary linked; no camera-framing image, raw webcam/Y4M or full calibration report copied/opened for this slice.",
+  "overall_verdict": "Human fidelity disposition PENDING; all four private functional cases pass. Historical pixel artifacts unchanged/advisory; no exact-match,5%match, public-installed or human-approval claim.",
+  "next_step": "Await explicit human accept/fix on the published model-only gallery; no playable republish before approval. Public four-case gameplay and physical VR final remain open."
+}

@@ -1,0 +1,376 @@
+{
+  "pass": true,
+  "testOnly": true,
+  "oldUrl": "http://127.0.0.1:37242/",
+  "url": "http://127.0.0.1:37242/candidate-r2/",
+  "playerFixture": {
+    "path": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/ingame-boxing-xr-recording/lifecycle-recheck/xr-completed-numeric.abxc.gz",
+    "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+    "score": 141400,
+    "metadata": {
+      "completed": true,
+      "inputKind": "xr",
+      "mode": "boxing",
+      "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+      "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+      "capturedAt": "2026-12-04T14:33:01.935Z"
+    }
+  },
+  "checks": [
+    {
+      "name": "fresh old host stores exactly two genuine original XR clips",
+      "pass": true,
+      "detail": [
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 141600,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T14:27:41.566Z",
+            "savedAt": 1796421851486
+          },
+          "savedAt": 1796421851486,
+          "bytes": 169149,
+          "assetMatches": true
+        },
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 99750,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T02:44:22.643Z",
+            "savedAt": 1796421851225
+          },
+          "savedAt": 1796421851225,
+          "bytes": 108012,
+          "assetMatches": true
+        }
+      ]
+    },
+    {
+      "name": "normal candidate bootstrap stores four genuine matching original assets",
+      "pass": true,
+      "detail": [
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"boxing\",\"boxing_collider_knee_v1\",null,\"b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95\",\"5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 3650,
+          "metadata": {
+            "completed": true,
+            "inputKind": "camera",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-knee-easy",
+            "capturedAt": "2026-12-04T20:58:23.001Z",
+            "savedAt": 1796421865234
+          },
+          "savedAt": 1796421865234,
+          "bytes": 1317950,
+          "assetMatches": true
+        },
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 148100,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T20:32:20.810Z",
+            "savedAt": 1796421862487
+          },
+          "savedAt": 1796421862487,
+          "bytes": 231823,
+          "assetMatches": true
+        },
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 11450,
+          "metadata": {
+            "completed": true,
+            "inputKind": "camera",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T20:54:30.133Z",
+            "savedAt": 1796421863735
+          },
+          "savedAt": 1796421863735,
+          "bytes": 1292734,
+          "assetMatches": true
+        },
+        {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 160500,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T20:28:35.466Z",
+            "savedAt": 1796421862144
+          },
+          "savedAt": 1796421862144,
+          "bytes": 173158,
+          "assetMatches": true
+        }
+      ]
+    },
+    {
+      "name": "exact old boxing XR row replaced on its original strict key",
+      "pass": true,
+      "detail": {
+        "before": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 141600,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T14:27:41.566Z",
+            "savedAt": 1796421851486
+          },
+          "savedAt": 1796421851486,
+          "bytes": 169149,
+          "assetMatches": true
+        },
+        "after": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 148100,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T20:32:20.810Z",
+            "savedAt": 1796421862487
+          },
+          "savedAt": 1796421862487,
+          "bytes": 231823,
+          "assetMatches": true
+        }
+      }
+    },
+    {
+      "name": "exact old flow XR row replaced on its original strict key",
+      "pass": true,
+      "detail": {
+        "before": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 99750,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T02:44:22.643Z",
+            "savedAt": 1796421851225
+          },
+          "savedAt": 1796421851225,
+          "bytes": 108012,
+          "assetMatches": true
+        },
+        "after": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 160500,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T20:28:35.466Z",
+            "savedAt": 1796421862144
+          },
+          "savedAt": 1796421862144,
+          "bytes": 173158,
+          "assetMatches": true
+        }
+      }
+    },
+    {
+      "name": "both new XR recordings are nonidentical to the old bundled bytes",
+      "pass": true,
+      "detail": [
+        true,
+        true
+      ]
+    },
+    {
+      "name": "genuine alternate XR has the same original strict key and a lower actual score",
+      "pass": true,
+      "detail": {
+        "player": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 141400,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T14:33:01.935Z"
+          }
+        },
+        "seed": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 148100,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T20:32:20.810Z",
+            "savedAt": 1796421862487
+          },
+          "savedAt": 1796421862487,
+          "bytes": 231823,
+          "assetMatches": true
+        }
+      }
+    },
+    {
+      "name": "normal candidate preserves genuine lower-scoring nonidentical XR PB",
+      "pass": true,
+      "detail": {
+        "before": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 141400,
+          "savedAt": 1796421880958
+        },
+        "after": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"ab-chart-bad-hatter-boxing-collider-vr-easy\",\"boxing\",\"boxing_collider_vr_v1\",null,\"dbce574dbf5eea88af60113aad0e864aef9c821041f26f66e8a455a97c399d4e\",\"51333e3aae2b4a7a43526485df532d6e06e17ee94656a2ca91ce9825df5f0b79\",[],\"xr\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 141400,
+          "metadata": {
+            "completed": true,
+            "inputKind": "xr",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-vr-easy",
+            "capturedAt": "2026-12-04T14:33:01.935Z",
+            "savedAt": 1796421880958
+          },
+          "savedAt": 1796421880958,
+          "bytes": 167273,
+          "assetMatches": false
+        },
+        "exactOriginalPlayerBytes": true
+      }
+    },
+    {
+      "name": "existing genuine camera boxing PB preserved",
+      "pass": true,
+      "detail": {
+        "before": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"boxing\",\"boxing_collider_knee_v1\",null,\"b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95\",\"5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 3550,
+          "savedAt": 1796421881270
+        },
+        "after": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"boxing\",\"boxing_collider_knee_v1\",null,\"b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95\",\"5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 3550,
+          "metadata": {
+            "completed": true,
+            "inputKind": "camera",
+            "mode": "boxing",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-boxing-collider-knee-easy",
+            "capturedAt": "2026-12-04T20:26:26.311Z",
+            "savedAt": 1796421881270
+          },
+          "savedAt": 1796421881270,
+          "bytes": 1157576,
+          "assetMatches": false
+        },
+        "originalR1": true,
+        "exactOriginalBytes": true
+      }
+    },
+    {
+      "name": "existing genuine camera flow PB preserved",
+      "pass": true,
+      "detail": {
+        "before": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 9250,
+          "savedAt": 1796421881513
+        },
+        "after": {
+          "key": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+          "score": 9250,
+          "metadata": {
+            "completed": true,
+            "inputKind": "camera",
+            "mode": "flow",
+            "packageId": "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+            "chartId": "ab-chart-bad-hatter-flow-easy",
+            "capturedAt": "2026-12-04T20:22:32.950Z",
+            "savedAt": 1796421881513
+          },
+          "savedAt": 1796421881513,
+          "bytes": 1152839,
+          "assetMatches": false
+        },
+        "originalR1": true,
+        "exactOriginalBytes": true
+      }
+    },
+    {
+      "name": "real IndexedDB stale savedAt removal preserves the newer genuine PB revision",
+      "pass": true,
+      "detail": {
+        "stale": {
+          "savedAt": 1796421880958,
+          "score": 141400
+        },
+        "newer": {
+          "savedAt": 1796421892278,
+          "score": 148100
+        },
+        "removed": false,
+        "retained": true
+      }
+    }
+  ],
+  "limitation": "Normal built bootstrap migration/preservation plus real IndexedDB API transactions. Race is an ordered stale-revision test through the existing source-module test entry, not an interposed race inside the bundled bootstrap; no new UI/global/product API. No Play or installed/public acceptance.",
+  "cameraFixtures": [
+    {
+      "mode": "boxing",
+      "file": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round2-genuine-recordings-r1/camera-boxing/camera-completed-numeric.jsonl.gz",
+      "report": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round2-genuine-recordings-r1/camera-boxing/camera-result.json",
+      "originalKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"boxing\",\"boxing_collider_knee_v1\",null,\"b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95\",\"5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "candidateKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"ab-chart-bad-hatter-boxing-collider-knee-easy\",\"boxing\",\"boxing_collider_knee_v1\",null,\"b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95\",\"5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "compatible": true,
+      "originalScore": 3550,
+      "candidateScore": 3650,
+      "lowerScoreCoverage": true,
+      "limitation": null
+    },
+    {
+      "mode": "flow",
+      "file": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round2-genuine-recordings-r1/camera-flow/camera-completed-numeric.jsonl.gz",
+      "report": "/home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/design/ghosts/evidence/round2-genuine-recordings-r1/camera-flow/camera-result.json",
+      "originalKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "candidateKey": "[\"ab-songpkg-bad-hatter-ebcf0c878055-easy\",\"ab-chart-bad-hatter-flow-easy\",\"ab-chart-bad-hatter-flow-easy\",\"flow\",\"flow_colliders_v1\",null,\"f31c6695575daf2cf4b26a18761d4cb7605a21c60963803ea4a6fab2fa3e02c9\",\"c5944948b600ef886359aeb808c364ffe117f5bb94c2afc3e8f45618b9e36f4d\",[],\"camera\",{\"schema\":\"aerobeat/game_setup\",\"version\":3,\"showGameplayGrid\":false,\"obstaclesEnabled\":true,\"guidanceBandMode\":\"off\",\"noseCameraParallaxEnabled\":true,\"spawnDistanceOverride\":{\"enabled\":false,\"normalSpawnDistanceWorldUnits\":20},\"flowCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"boxingCorpseFade\":{\"enabled\":true,\"delayMs\":150,\"durationMs\":500},\"noseCameraRangeXWorldUnits\":1.1,\"noseCameraRangeYWorldUnits\":1.1,\"colliderRadius\":0.12,\"enforceAuthoredDirection\":true,\"directionToleranceDegrees\":45,\"timingWindowMs\":180,\"topRowReachWU\":0.25,\"bottomRowReachWU\":0.25,\"guardCountMode\":\"collision\",\"guardSpacing\":0.25,\"sameHandPunchMinGapMs\":0,\"repeatedPunchSwitchChancePercent\":0,\"repeatedGuardReplaceChancePercent\":0,\"kneeStrikesEnabled\":true,\"kneeStrikeChancePercent\":0,\"boxingHeightOffsets\":{\"straight\":0,\"hook\":0,\"uppercut\":0,\"guard\":0,\"knee\":0},\"noseMarkerVisible\":true,\"noseMarkerScale\":0.25,\"trackExtensionWorldUnits\":2,\"uppercutOppositeLane\":false,\"anyOppositeLane\":false,\"noteScalePercent\":100,\"obstacleScalePercent\":100,\"bombScalePercent\":100,\"markerScalePercent\":100,\"flowColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":false},\"boxingColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":0,\"colliderDepthBackwardAthleteFacing\":true},\"kneeColliderVolume\":{\"colliderVisible\":false,\"colliderScale\":1,\"colliderDepthForward\":1,\"colliderDepthBackward\":1},\"visibleWristObstacleRadius\":false,\"wristBombColliderScale\":1,\"renderScale\":1,\"visibleToleranceRange\":false,\"visibleColliderRadius\":false,\"hazardVignetteIntensity\":0.6,\"hazardVignettePulseHz\":2,\"hazardVignettePulseDepth\":0.35,\"hazardVignetteRampMs\":150,\"hazardVignetteDecayMs\":400}]",
+      "compatible": true,
+      "originalScore": 9250,
+      "candidateScore": 11450,
+      "lowerScoreCoverage": true,
+      "limitation": null
+    }
+  ]
+}
