@@ -1,0 +1,43 @@
+{
+  "status": "published-critical-byte-identity-and-obsolete-binary-absence-pass",
+  "base": "https://www.aerobeat-workouts.com/review/transition-engine/",
+  "rows": [
+    {
+      "path": "index.html",
+      "status": 200,
+      "bytes": 630,
+      "sha256": "7610a35a5b1501e0e4b28dcfcc4fe6dcb7096a233279e386228cca1ee3cdd048",
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache"
+    },
+    {
+      "path": "assets/index-DNkADvxB.js",
+      "status": 200,
+      "bytes": 3737549,
+      "sha256": "b78fe0aed7371ddcc745f090e36afdc49798129ead7fc6ffd7597c807b851f4f",
+      "contentType": "application/javascript",
+      "cacheControl": "no-cache"
+    },
+    {
+      "path": "private-authored-review-bootstrap.js",
+      "status": 200,
+      "bytes": 78509,
+      "sha256": "d164320c3a9505e3f028717052a509cf344c7622da27f00a9b8693233ab2abe9",
+      "contentType": "application/javascript",
+      "cacheControl": "no-cache"
+    },
+    {
+      "path": "musical-variants.json",
+      "status": 200,
+      "bytes": 46757,
+      "sha256": "35f79ce60eaeaf91b2c2f10975061946b83ea792062e52b1f57dbdb23d2523bf",
+      "contentType": "application/json",
+      "cacheControl": "no-cache"
+    }
+  ],
+  "obsolete": {
+    "status": 403,
+    "bytes": 111,
+    "contentType": "application/xml"
+  }
+}

@@ -1,5 +1,19 @@
 # Approved transition signs in the real Mixed engine
 
+## Completed priority — import-only replacement,18:54ET December4
+
+The exact015b4ff6 replacement is LIVE and independently verified at the same URL. Actual public browser API/ZIP import→visible native VR Start→all-five/modes/turns/stance/tools/body/transport/restart PASS,1715uninterrupted audio frames/24requests+responses/zero errors. New critical bytes match; obsolete binary returns403XML111B, not song data. Both local and public owned resources are fully cleaned; standing claim retained. Complete committed evidence is `.plans/evidence/2026-12-04-browser-import-review.md`, `transition-engine-import-only-published/`, and `.ui-fidelity/evidence/engine-v6-native-015b4ff6/`. Publication met22:00ET. The preparation/READY record below is historical; public QA is no longer pending. Resume C4-approved generated-v2 adapter compatibility next, not another public build.
+
+### Historical READY handoff,18:41ET
+
+C4 amended publication at17:58ET: review builds must not host song audio or charts. Bead `aerobeat-web-assembly-vzbl.12` now owns the same-URL replacement; source.12.1 and actual QA.12.2 are separate children. The old successful060e publication below is historical and stays working only until this validated swap (deadline22:00ET). If missed, C4 orders its binary and links withdrawn.
+
+**READY:** exact source015b4ff6 is pushed. The coherent normal/private builds and real Spark browser BeatSaver15e09 import→normal VR Start→all five signs/modes/turns/stance/tools/body/audio/transport/restart pass. Fresh same-Spark reference/native pairs have40 exact tokens, maximum ink difference0.048638% (<5%), and all five signs clear the HUD by6px. All owned resources are cleaned; standing claim retained. The43-file dist contains only the unchanged manual sidecar beside normal app assets, never a song package/audio/chart archive. Publisher6364 received the exact dist/hash/full tuple and is swapping in place. Independent actual public import/Start/all-five plus obsolete-binary absence remain pending.
+
+Owning source plan: `/home/derrick/.dsh/projects/aerobeat/.mixed-engine-assembly/.plans/2026-12-04-client-import-transition-review.md`. Frozen READY packet: `/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/publication-ready.json`. Evidence: `.plans/evidence/2026-12-04-browser-import-review.md`. Live tracker owner71 retains original six and engine-boxing/engine-flow/engine-turn-left/engine-turn-right/engine-stance; new required installed row `review-browser-import` covers this rule. No physical, detector, performance or original-six acceptance is added.
+
+**Resume:** collect publisher LIVE, run the same genuine external-import/native-five journey against the actual HTTPS URL, verify old binary no longer served and exact new critical bytes, then close.12 and checkpoint. Only afterwards execute C4's18:26 approval to accept generated v2 annotations in the timeline adapter (the observed.11 gap). Knee-first producer rule is now Derrick-approved provided songs end forward; producer owns promotion and typed cue timing, not this import-only artifact.
+
 ## Approval and scope
 
 Derrick approved mockup v6 through Coordinator C4 at11:51 ET on Dec4. He requested a private, Quest-playable engine review in the normal scene and all three existing themes. A real Mixed song must trigger BOXING for Flow→Boxing, FLOW for Boxing→Flow, TURN LEFT, TURN RIGHT and SWITCH STANCE at their authored cue points. Retain the approved SVG art, unboxed outlined labels, motion and timing. Do not add developer labels, controls or a separate demonstration scene.

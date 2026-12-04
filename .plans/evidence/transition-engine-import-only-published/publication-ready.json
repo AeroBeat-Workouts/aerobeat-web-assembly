@@ -1,0 +1,402 @@
+{
+  "status": "READY-for-publisher-in-place-swap-local-QA-PASS-public-QA-pending",
+  "dist": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/build/aerobeat-web-assembly/dist",
+  "publishOnlyDist": true,
+  "target": "https://www.aerobeat-workouts.com/review/transition-engine/",
+  "deadline": "2026-12-04T22:00:00-05:00",
+  "build": "assembly015b4ff6-authoring7bf1625-contentf52a674-renderer475a1167-sdk7a8d3a92-v6reference8a155b34-client-import-only",
+  "tuple": [
+    {
+      "repo": "aerobeat-web-assembly",
+      "commit": "015b4ff63cbf6384fa33dcc59efcbb449b6f7972"
+    },
+    {
+      "repo": "aerobeat-web-audio",
+      "commit": "c74fcb0c1fa31074cf764d807e9398a0de997b38"
+    },
+    {
+      "repo": "aerobeat-web-content",
+      "commit": "f52a6743c6717064afa7eacae32ce9cdf5ded55c"
+    },
+    {
+      "repo": "aerobeat-web-content-authoring",
+      "commit": "7bf1625d65e0e8396894aacb64148f811228f94f"
+    },
+    {
+      "repo": "aerobeat-web-contracts",
+      "commit": "5b6e536edc0a3502beeb77d0b5f6bcab66aa8f1f"
+    },
+    {
+      "repo": "aerobeat-web-cv",
+      "commit": "c76057d2fd252e81ba46576cc912624cab8c4791"
+    },
+    {
+      "repo": "aerobeat-web-gameplay",
+      "commit": "7a8d3a92a41ff01da9f9dc0f410f26a87de1f221"
+    },
+    {
+      "repo": "aerobeat-web-hash",
+      "commit": "60de87b9b1b54c852dae79feb1162a7bd8c04fe6"
+    },
+    {
+      "repo": "aerobeat-web-input",
+      "commit": "2eb22ab6ea4fb074d2c195cf46e0f57629357eea"
+    },
+    {
+      "repo": "aerobeat-web-renderer",
+      "commit": "475a1167195cabf7ef20cc9753e42cf945265486"
+    },
+    {
+      "repo": "aerobeat-web-style",
+      "commit": "c6f11dc24257c83153b994c7edfa8162df6f39e3"
+    },
+    {
+      "repo": "aerobeat-web-ui",
+      "commit": "efa45a60b708c8f1d27207e8017f2ab31ed11955"
+    },
+    {
+      "repo": "aerobeat-web-vendor-beatsaver",
+      "commit": "4c5d08d71d261e1eff6d8e26dd8bd1785da603ae"
+    },
+    {
+      "repo": "aerobeat-web-vendor-mediapipe",
+      "commit": "8514747d20803606df862264a23bbb93794e3a53"
+    },
+    {
+      "repo": "aerobeat-web-video",
+      "commit": "eb48431914d24daed1a9e856c1896d21c28cc33d"
+    }
+  ],
+  "assets": {
+    "assembly": "015b4ff63cbf6384fa33dcc59efcbb449b6f7972",
+    "fileCount": 43,
+    "noPackagedSongAudioChartArchive": true,
+    "manualSidecarByteUnchanged": true,
+    "files": [
+      {
+        "path": "assets/conversion-worker-BaI5O3pL.js",
+        "bytes": 90894,
+        "sha256": "ba019399700c4cf477e2b23c9c9ebce1578fe85a4525616794da082a2badf52e"
+      },
+      {
+        "path": "assets/environments/alpine-river-valley-photosphere/1.0.0/alpine-river-valley-photosphere.config.json",
+        "bytes": 336,
+        "sha256": "69a62f73bc1193b0e9414c2698a269e24ed06c309616dc345a3f5cf80966f977"
+      },
+      {
+        "path": "assets/environments/alpine-river-valley-photosphere/1.0.0/alpine-river-valley-photosphere.jpg",
+        "bytes": 2664010,
+        "sha256": "7a529a6e0c1bee343633273d672a22f346f8ffc7406bf6a40812ae5435f3260b"
+      },
+      {
+        "path": "assets/environments/alpine-river-valley-photosphere/1.0.0/manifest.json",
+        "bytes": 4147,
+        "sha256": "10be1ad8a8847239df7ad75aa8e4ad010972b5f218b441e028cafc32bfbfe8fc"
+      },
+      {
+        "path": "assets/environments/icebergs-on-sea-shore-photosphere/1.0.0/icebergs-on-sea-shore-photosphere.config.json",
+        "bytes": 336,
+        "sha256": "d016f6025b203711187572bd336486a153a679f5d15013767c7ec9801dde01f2"
+      },
+      {
+        "path": "assets/environments/icebergs-on-sea-shore-photosphere/1.0.0/icebergs-on-sea-shore-photosphere.jpg",
+        "bytes": 1689089,
+        "sha256": "aa91137af632f15d03d1e900006cb490bd1229c761b47aebef94ae300678fe12"
+      },
+      {
+        "path": "assets/environments/icebergs-on-sea-shore-photosphere/1.0.0/manifest.json",
+        "bytes": 4148,
+        "sha256": "f62821ae9dc2cf48ac41592472f6e11ff3e4fab55c6c9ea697be2e7fd997b9ab"
+      },
+      {
+        "path": "assets/environments/iceland-waterfall-photosphere/1.0.0/iceland-waterfall-photosphere.config.json",
+        "bytes": 332,
+        "sha256": "c129f38beea688e3c43399a72ace098befb621655fb43aaed9da34a2bec8bdd5"
+      },
+      {
+        "path": "assets/environments/iceland-waterfall-photosphere/1.0.0/iceland-waterfall-photosphere.jpg",
+        "bytes": 1983883,
+        "sha256": "282f69ba1cad321074a8bdb84dd79d747d3c14a3df7408146837da1b08713c09"
+      },
+      {
+        "path": "assets/environments/iceland-waterfall-photosphere/1.0.0/manifest.json",
+        "bytes": 4131,
+        "sha256": "137da54aaae3162ae1cc3a3a895ad3d91dc9bcfc8482cf1392c0b10bf8767692"
+      },
+      {
+        "path": "assets/environments/igloo-toon-photosphere/1.0.0/igloo-toon-photosphere.config.json",
+        "bytes": 325,
+        "sha256": "481329192d693584da295139d800647c326016c5c2ff5f2c29efa6c6a9ebc271"
+      },
+      {
+        "path": "assets/environments/igloo-toon-photosphere/1.0.0/igloo-toon-photosphere.jpg",
+        "bytes": 1624217,
+        "sha256": "c8deae4e235ba529c093ce9ec28aed9d0088d94c379dafe7a23b9c82aac06477"
+      },
+      {
+        "path": "assets/environments/igloo-toon-photosphere/1.0.0/manifest.json",
+        "bytes": 4074,
+        "sha256": "d66a0b5f49590dfe63c6a27454b8b21194b6b93be9ca86edcaf197b4495018a1"
+      },
+      {
+        "path": "assets/environments/luminious-ice-cave-photosphere/1.0.0/luminious-ice-cave-photosphere.config.json",
+        "bytes": 333,
+        "sha256": "57729755f3ba686e60314cd69c1921305bab1a19037effabedb59322c4e67443"
+      },
+      {
+        "path": "assets/environments/luminious-ice-cave-photosphere/1.0.0/luminious-ice-cave-photosphere.jpg",
+        "bytes": 2210289,
+        "sha256": "ff142b3ce3d3509ab3cfafcfc6a8cc2d3b0ff737852072d3a7aea8075478eed5"
+      },
+      {
+        "path": "assets/environments/luminious-ice-cave-photosphere/1.0.0/manifest.json",
+        "bytes": 4869,
+        "sha256": "524c7a5623dfbafb65590a9b3b78dc894d4341165d564ac267d470f03acf7e80"
+      },
+      {
+        "path": "assets/environments/salt-lake-2-photosphere/1.0.0/manifest.json",
+        "bytes": 4076,
+        "sha256": "36c3c0f7ceb0fcd5e881a615157f30563ebe0b4720c47f2b86cf66c52cc88c48"
+      },
+      {
+        "path": "assets/environments/salt-lake-2-photosphere/1.0.0/salt-lake-2-photosphere.config.json",
+        "bytes": 326,
+        "sha256": "f651188606f49506bfe9c627bf06718fa8c616f5dec30a1a55065fbfd0c6600f"
+      },
+      {
+        "path": "assets/environments/salt-lake-2-photosphere/1.0.0/salt-lake-2-photosphere.jpg",
+        "bytes": 1974340,
+        "sha256": "beebe837d370302e201b4e0dbf6ac28010afc35dc9ec115b01256032737ed474"
+      },
+      {
+        "path": "assets/environments/salt-lake-photosphere/1.0.0/manifest.json",
+        "bytes": 4079,
+        "sha256": "f955189d3002f484940fa9ad6aa8f656400667eab8e26f88277ee6e455508121"
+      },
+      {
+        "path": "assets/environments/salt-lake-photosphere/1.0.0/salt-lake-photosphere.config.json",
+        "bytes": 324,
+        "sha256": "4f602515f85343c8e44ebc0271b5ccadd6a8848d917bb311cc742deea04af5c7"
+      },
+      {
+        "path": "assets/environments/salt-lake-photosphere/1.0.0/salt-lake-photosphere.jpg",
+        "bytes": 2010461,
+        "sha256": "2768567c95424d33a0b1727f1c50a48e3e063902d021132642ea7b6f5851185c"
+      },
+      {
+        "path": "assets/environments/snow-mountain-with-lake-photosphere/1.0.0/manifest.json",
+        "bytes": 4187,
+        "sha256": "1e39c718c7033aaac2caff8f58d5e1d63d809d73020f3a1c2babc66057db4af2"
+      },
+      {
+        "path": "assets/environments/snow-mountain-with-lake-photosphere/1.0.0/snow-mountain-with-lake-photosphere.config.json",
+        "bytes": 338,
+        "sha256": "5c0c8f0da565e92c8372e6f92b0fdbb05e34c6608776b3292edb497b94d6b5e5"
+      },
+      {
+        "path": "assets/environments/snow-mountain-with-lake-photosphere/1.0.0/snow-mountain-with-lake-photosphere.jpg",
+        "bytes": 1821243,
+        "sha256": "f501bec5b23357dc06be0fe8df8cb8ca39e901ca2b3230c66019fb2eaa08029e"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/any-note/outlined-circle-v1.glb",
+        "bytes": 142020,
+        "sha256": "eb1368f09fe3034b9690e18f17e066ea4af7d20522f7c3ee009888c01f5235a6"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/athlete-marker/sphere-v1.glb",
+        "bytes": 90520,
+        "sha256": "f376934f218a25c11f2f31928c67684611aaf9c73aa1724548682ae280b5cbcc"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/bomb/urchin-v1.glb",
+        "bytes": 8364,
+        "sha256": "63d61feff050c284f2e3a228d345ea794c25bab48ab56cd4801d554c923def85"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/boxing-glove/boxing-glove-v1.glb",
+        "bytes": 17568,
+        "sha256": "1012d4677617ec41180e22771b3f8427e995e16d7a6f80b9e52b30cd0b8bcd20"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/directional-arrow/rounded-outline-v1.glb",
+        "bytes": 152916,
+        "sha256": "75435bc79c0278da5488ab05d1a97ac409cdab390e10483748c30a5aa67ad7e4"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/flow-saber/flow-saber-v1.glb",
+        "bytes": 6492,
+        "sha256": "ed4fce456f4b665f5d3589861a2233b6c67becd86a0fcf5765bb5f48289f40d3"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/guard/outlined-shield-v1.glb",
+        "bytes": 93944,
+        "sha256": "5c456ed0d6db8fbc500b7d9815ac72a2f5e40ae86ee582f01b80b40e4c03e09e"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/knee-pad/segmented-lightwrap-v1.glb",
+        "bytes": 113352,
+        "sha256": "2dc4a861acb672d177654123bcb06a9b7155ac5a9cedc4fe860fa24e644a1326"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/knee-target/hover-shell-strike-v1.glb",
+        "bytes": 75152,
+        "sha256": "ab9237a84cb01a4965a0aa7b929c4300652548b043655ec2998b9772e0c6fbb6"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/track/blue-glass-v1.glb",
+        "bytes": 2652,
+        "sha256": "93e8dc45f7f6be58aa90ddc7a2def16b54b830ad6882b881fe72dc558f42dfba"
+      },
+      {
+        "path": "assets/gameplay/0.0.13/wall/red-glass-v1.glb",
+        "bytes": 2316,
+        "sha256": "6a336116709c2f3c1d92453fe1b3a2821e03d31128dae72d0fc700627fa94cd7"
+      },
+      {
+        "path": "assets/index-DNkADvxB.js",
+        "bytes": 3737549,
+        "sha256": "b78fe0aed7371ddcc745f090e36afdc49798129ead7fc6ffd7597c807b851f4f"
+      },
+      {
+        "path": "assets/index-YbUVaQxI.css",
+        "bytes": 1078,
+        "sha256": "6641496826454d7408ff65badcb84e285de9b01ef974128e0147875456dd3a35"
+      },
+      {
+        "path": "assets/mediapipe-worker-YE-0n1i5.js",
+        "bytes": 24303,
+        "sha256": "5e79c450f9bd3e693520b78b67c63dfe47221dae06c6713c40131539c85d8212"
+      },
+      {
+        "path": "favicon.ico",
+        "bytes": 12114,
+        "sha256": "5e8ac126cbef7a8a82b00b86c91ea656b61ea34d2afb1bd445c3edfe594ddc65"
+      },
+      {
+        "path": "index.html",
+        "bytes": 630,
+        "sha256": "7610a35a5b1501e0e4b28dcfcc4fe6dcb7096a233279e386228cca1ee3cdd048"
+      },
+      {
+        "path": "musical-variants.json",
+        "bytes": 46757,
+        "sha256": "35f79ce60eaeaf91b2c2f10975061946b83ea792062e52b1f57dbdb23d2523bf"
+      },
+      {
+        "path": "private-authored-review-bootstrap.js",
+        "bytes": 78509,
+        "sha256": "d164320c3a9505e3f028717052a509cf344c7622da27f00a9b8693233ab2abe9"
+      }
+    ]
+  },
+  "native": {
+    "result": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/spark-signs-71/20261204T233339Z-3003678/native/result.json",
+    "status": "client-import-native-five-cue-lifecycle-pass",
+    "requests": 24,
+    "responses": 24,
+    "metadata": [
+      {
+        "url": "https://api.beatsaver.com/maps/id/15e09",
+        "id": "15e09",
+        "name": "Burn The House Down - AJR",
+        "version": {
+          "hash": "83257b769e0a8e00f607a88438ed6e4f1ae83b18",
+          "downloadURL": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+          "diffs": [
+            {
+              "characteristic": "Standard",
+              "difficulty": "Easy"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Normal"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Hard"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Expert"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "ExpertPlus"
+            }
+          ]
+        }
+      }
+    ],
+    "archives": [
+      {
+        "url": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+        "status": 200,
+        "versionHash": "83257b769e0a8e00f607a88438ed6e4f1ae83b18",
+        "bytes": 9569788,
+        "zipSignature": true
+      }
+    ],
+    "errors": [],
+    "failedResponses": [],
+    "noHostedPackageRequests": true
+  },
+  "fidelity": {
+    "report": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/spark-signs-71/20261204T233339Z-3003678/fidelity/report.json",
+    "directory": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/spark-signs-71/20261204T233339Z-3003678/fidelity",
+    "host": "spark-d",
+    "reference": "8a155b34/v6",
+    "computedTokens": 40,
+    "states": [
+      {
+        "kind": "boxing",
+        "inkPercent": 0.001811981201171875,
+        "durationMs": 2400,
+        "hudClearancePx": 6
+      },
+      {
+        "kind": "flow",
+        "inkPercent": 0,
+        "durationMs": 2400,
+        "hudClearancePx": 6
+      },
+      {
+        "kind": "left",
+        "inkPercent": 0.000095367431640625,
+        "durationMs": 600,
+        "hudClearancePx": 6
+      },
+      {
+        "kind": "right",
+        "inkPercent": 0,
+        "durationMs": 600,
+        "hudClearancePx": 6
+      },
+      {
+        "kind": "stance",
+        "inkPercent": 0.04863739013671875,
+        "durationMs": 1000,
+        "hudClearancePx": 6
+      }
+    ],
+    "wholeWorldPixelParity": false
+  },
+  "cleanup": {
+    "report": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/spark-signs-71/20261204T233339Z-3003678/cleanup-proof.json",
+    "allOwnedResourcesGone": true,
+    "standingClaimRetained": true
+  },
+  "publisherActions": [
+    "Publish exactly these43 dist files at same existing review prefix; no other prefix or stable change",
+    "Delete obsolete transition-review.aeropkg and narrowly invalidate oldbinary plus changed index/bootstrap/newsidecar",
+    "Keep current V6 demo/hub links; no song audio/chart archive from any repository or QA directory may be published"
+  ],
+  "publicVerificationPending": true,
+  "nonClaims": [
+    "original six acceptance",
+    "fresh positive detector",
+    "physical Quest",
+    "performance",
+    "full song scoring"
+  ]
+}

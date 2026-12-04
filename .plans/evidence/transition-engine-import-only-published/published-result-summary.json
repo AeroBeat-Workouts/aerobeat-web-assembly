@@ -1,0 +1,390 @@
+{
+  "status": "public-normal-import-native-five-fidelity-identity-absence-cleanup-pass",
+  "run": "/home/derrick/.dsh/projects/aerobeat/.mixed-client-import-review-71/spark-signs-71/20261204T235022Z-3014625",
+  "build": "assembly015b4ff6-authoring7bf1625-contentf52a674-renderer475a1167-sdk7a8d3a92-v6reference8a155b34-client-import-only",
+  "network": {
+    "requests": 24,
+    "responses": 24,
+    "metadata": [
+      {
+        "url": "https://api.beatsaver.com/maps/id/15e09",
+        "id": "15e09",
+        "name": "Burn The House Down - AJR",
+        "version": {
+          "hash": "83257b769e0a8e00f607a88438ed6e4f1ae83b18",
+          "downloadURL": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+          "diffs": [
+            {
+              "characteristic": "Standard",
+              "difficulty": "Easy"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Normal"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Hard"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "Expert"
+            },
+            {
+              "characteristic": "Standard",
+              "difficulty": "ExpertPlus"
+            }
+          ]
+        }
+      }
+    ],
+    "archives": [
+      {
+        "url": "https://r2cdn.beatsaver.com/83257b769e0a8e00f607a88438ed6e4f1ae83b18.zip",
+        "status": 200,
+        "versionHash": "83257b769e0a8e00f607a88438ed6e4f1ae83b18",
+        "bytes": 9569788,
+        "zipSignature": true
+      }
+    ]
+  },
+  "fidelity": [
+    {
+      "kind": "boxing",
+      "tokens": 8,
+      "inkPercent": 0.001811981201171875,
+      "hudClearance": 6
+    },
+    {
+      "kind": "flow",
+      "tokens": 8,
+      "inkPercent": 0,
+      "hudClearance": 6
+    },
+    {
+      "kind": "left",
+      "tokens": 8,
+      "inkPercent": 0.000095367431640625,
+      "hudClearance": 6
+    },
+    {
+      "kind": "right",
+      "tokens": 8,
+      "inkPercent": 0,
+      "hudClearance": 6
+    },
+    {
+      "kind": "stance",
+      "tokens": 8,
+      "inkPercent": 0.04863739013671875,
+      "hudClearance": 6
+    }
+  ],
+  "observedLifecycleFields": {
+    "naturalTrace": {
+      "frames": 1715,
+      "seen": [
+        "burn-house-manual-right-front",
+        "mixed:authored:burn-house-manual-boxing",
+        "mixed:authored:burn-house-manual-flow",
+        "ninety:authored:burn-house-manual-left",
+        "ninety:authored:burn-house-manual-right"
+      ],
+      "rows": [
+        {
+          "nowMs": 133230,
+          "cue": null,
+          "mode": "flow",
+          "heading": 0,
+          "equipmentModes": [
+            "flow",
+            "flow"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 134232.66666666666,
+          "cue": "mixed:authored:burn-house-manual-boxing",
+          "mode": "flow",
+          "heading": 0,
+          "equipmentModes": [
+            "flow",
+            "flow"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 136643.3333333333,
+          "cue": null,
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 138275.3333333333,
+          "cue": "burn-house-manual-right-front",
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 139288.66666666666,
+          "cue": null,
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 139630,
+          "cue": "ninety:authored:burn-house-manual-left",
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 140238,
+          "cue": null,
+          "mode": "boxing",
+          "heading": 330,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 165059.3333333333,
+          "cue": "ninety:authored:burn-house-manual-right",
+          "mode": "boxing",
+          "heading": 330,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 165656.66666666666,
+          "cue": null,
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 167171.3333333333,
+          "cue": "mixed:authored:burn-house-manual-flow",
+          "mode": "boxing",
+          "heading": 0,
+          "equipmentModes": [
+            "boxing",
+            "boxing"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        },
+        {
+          "nowMs": 169582,
+          "cue": null,
+          "mode": "flow",
+          "heading": 0,
+          "equipmentModes": [
+            "flow",
+            "flow"
+          ],
+          "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}"
+        }
+      ],
+      "audioEnd": {
+        "contextTimeSeconds": 39.669333333333334,
+        "positionSeconds": 170.08333333333331,
+        "durationSeconds": 212.91,
+        "progress": 0.798850844644842,
+        "playing": true
+      }
+    },
+    "restarted": {
+      "lastError": null,
+      "session": {
+        "schema": "aerobeat/gameplay_session_snapshot",
+        "version": 2,
+        "sessionId": "session-5a505f93f1521375",
+        "state": "playing",
+        "purpose": "play",
+        "timestampMs": 85668.80000019073,
+        "timelinePositionMs": 159.9999999999966,
+        "packageId": "ab-songpkg-burn-the-house-down-83257b769e0a-easy",
+        "chartId": "ab-chart-burn-the-house-down-flow-easy",
+        "calibrationId": "xr-play-calibration:4:1",
+        "rulesetId": "flow_colliders_v1",
+        "recipeId": null,
+        "ranked": true,
+        "pauseReason": null
+      },
+      "mode": {
+        "variant": "mixed",
+        "currentMode": "flow",
+        "cursor": 0,
+        "segmentStartMs": 0,
+        "nextTransition": {
+          "authoredBeat": 209.5,
+          "cueTimeMs": 134230.4347826087,
+          "cutTimeMs": 136630.4347826087,
+          "id": "mixed:authored:burn-house-manual-boxing",
+          "sourceCandidateId": "burn-house-manual-boxing",
+          "sourceCandidateKind": "authored",
+          "state": {
+            "mode": "boxing"
+          }
+        }
+      },
+      "heading": {
+        "variant": "ninety",
+        "currentState": {
+          "clockPosition": 12,
+          "headingDegrees": 0
+        },
+        "cursor": 0,
+        "segmentStartMs": 0,
+        "nextTransition": {
+          "authoredBeat": 215,
+          "cueTimeMs": 139617.39130434784,
+          "cutTimeMs": 140217.39130434784,
+          "id": "ninety:authored:burn-house-manual-left",
+          "sourceCandidateId": "burn-house-manual-left",
+          "sourceCandidateKind": "authored",
+          "state": {
+            "clockPosition": 11,
+            "headingDegrees": 330
+          }
+        }
+      },
+      "audio": {
+        "contextTimeSeconds": 40.053333333333335,
+        "positionSeconds": 0.19200000000000017,
+        "durationSeconds": 212.91,
+        "progress": 0.0009017894885162753,
+        "playing": true
+      },
+      "presentation": "flow",
+      "equipmentModes": [
+        "flow",
+        "flow"
+      ],
+      "modelNowMs": 159.9999999999966,
+      "laneYaw": 0,
+      "sign": {
+        "enabled": false,
+        "active": null,
+        "position": {
+          "x": 0,
+          "y": 29.80198097229004,
+          "z": -60.20000076293945
+        },
+        "scale": {
+          "x": 2.9801980198019806,
+          "y": 2.9801980198019806,
+          "z": 2.9801980198019806
+        },
+        "parent": "aero-gameplay-lane"
+      },
+      "body": "{\"shoulderHeightM\":1.4856838023560677,\"armSpanM\":1.523729912323124,\"facingYawRad\":-3.45858483009356e-8,\"hitPlaneDistanceM\":0.45,\"bodyCentreM\":{\"x\":-2.7668678640748476e-9,\"z\":0.07999999999999996},\"cellMetres\":0.380932478080781}",
+      "textTokens": {
+        "text": "FLOW",
+        "font": "bold 0.66px Arial, sans-serif",
+        "fill": "#ffffff",
+        "outline": "#05080c",
+        "outlineWidth": 0.09000000357627869,
+        "align": "center",
+        "baseline": "middle",
+        "transform": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          512,
+          512,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "cleanup": {
+    "recorded": 235,
+    "remaining": [],
+    "profileGone": true,
+    "cgroupGone": true,
+    "listeners": "",
+    "claimRetained": true
+  },
+  "identity": {
+    "status": "published-critical-byte-identity-and-obsolete-binary-absence-pass",
+    "base": "https://www.aerobeat-workouts.com/review/transition-engine/",
+    "rows": [
+      {
+        "path": "index.html",
+        "status": 200,
+        "bytes": 630,
+        "sha256": "7610a35a5b1501e0e4b28dcfcc4fe6dcb7096a233279e386228cca1ee3cdd048",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-cache"
+      },
+      {
+        "path": "assets/index-DNkADvxB.js",
+        "status": 200,
+        "bytes": 3737549,
+        "sha256": "b78fe0aed7371ddcc745f090e36afdc49798129ead7fc6ffd7597c807b851f4f",
+        "contentType": "application/javascript",
+        "cacheControl": "no-cache"
+      },
+      {
+        "path": "private-authored-review-bootstrap.js",
+        "status": 200,
+        "bytes": 78509,
+        "sha256": "d164320c3a9505e3f028717052a509cf344c7622da27f00a9b8693233ab2abe9",
+        "contentType": "application/javascript",
+        "cacheControl": "no-cache"
+      },
+      {
+        "path": "musical-variants.json",
+        "status": 200,
+        "bytes": 46757,
+        "sha256": "35f79ce60eaeaf91b2c2f10975061946b83ea792062e52b1f57dbdb23d2523bf",
+        "contentType": "application/json",
+        "cacheControl": "no-cache"
+      }
+    ],
+    "obsolete": {
+      "status": 403,
+      "bytes": 111,
+      "contentType": "application/xml"
+    }
+  }
+}

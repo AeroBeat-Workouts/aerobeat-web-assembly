@@ -1,0 +1,759 @@
+{
+  "build": "assembly015b4ff6-authoring7bf1625-contentf52a674-renderer475a1167-sdk7a8d3a92-v6reference8a155b34-client-import-only",
+  "reference": "8a155b34/v6",
+  "referenceSha": "0f0033ba863c6a5f4ec19998f16fcf04fc1094b8d0abb3d8ef1397ec7bb703c0",
+  "tier": "structural",
+  "host": "spark-d",
+  "nativeViewport": [
+    1280,
+    720
+  ],
+  "referenceViewport": [
+    1440,
+    1300
+  ],
+  "inkTolerancePercent": 5,
+  "worldComparison": "UNMASKED advisory only: normal game panorama/camera and approved fixed native anchor differ from prototype; no whole-world pixel-match claim",
+  "states": [
+    {
+      "kind": "boxing",
+      "parity": [
+        {
+          "property": "text",
+          "expected": "BOXING",
+          "actual": "BOXING",
+          "pass": true
+        },
+        {
+          "property": "font",
+          "expected": "bold 0.66px Arial, sans-serif",
+          "actual": "bold 0.66px Arial, sans-serif",
+          "pass": true
+        },
+        {
+          "property": "fill",
+          "expected": "#ffffff",
+          "actual": "#ffffff",
+          "pass": true
+        },
+        {
+          "property": "outline",
+          "expected": "#05080c",
+          "actual": "#05080c",
+          "pass": true
+        },
+        {
+          "property": "outlineWidth",
+          "expected": 0.09000000357627869,
+          "actual": 0.09000000357627869,
+          "pass": true
+        },
+        {
+          "property": "align",
+          "expected": "center",
+          "actual": "center",
+          "pass": true
+        },
+        {
+          "property": "baseline",
+          "expected": "middle",
+          "actual": "middle",
+          "pass": true
+        },
+        {
+          "property": "transform",
+          "expected": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "actual": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "pass": true
+        }
+      ],
+      "durationMs": 2400,
+      "ink": {
+        "changedPixels": 19,
+        "totalPixels": 1048576,
+        "changedPercent": 0.001811981201171875,
+        "maxChannelDelta": 255
+      },
+      "frame": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11790,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1489,
+        "frontRimBoundsPx": [
+          569,
+          126,
+          710,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      },
+      "nativePhase": 0.11981884057970699,
+      "inkComparison": {
+        "width": 1024,
+        "height": 1024,
+        "changedPixels": 19,
+        "totalPixels": 1048576,
+        "changedPercent": 0.001811981201171875,
+        "changedBounds": [
+          358,
+          241,
+          483,
+          433
+        ]
+      },
+      "worldComparison": {
+        "width": 1360,
+        "height": 766,
+        "changedPixels": 1035374,
+        "totalPixels": 1041760,
+        "changedPercent": 99.38699892489633,
+        "changedBounds": [
+          0,
+          0,
+          1359,
+          765
+        ]
+      }
+    },
+    {
+      "kind": "flow",
+      "parity": [
+        {
+          "property": "text",
+          "expected": "FLOW",
+          "actual": "FLOW",
+          "pass": true
+        },
+        {
+          "property": "font",
+          "expected": "bold 0.66px Arial, sans-serif",
+          "actual": "bold 0.66px Arial, sans-serif",
+          "pass": true
+        },
+        {
+          "property": "fill",
+          "expected": "#ffffff",
+          "actual": "#ffffff",
+          "pass": true
+        },
+        {
+          "property": "outline",
+          "expected": "#05080c",
+          "actual": "#05080c",
+          "pass": true
+        },
+        {
+          "property": "outlineWidth",
+          "expected": 0.09000000357627869,
+          "actual": 0.09000000357627869,
+          "pass": true
+        },
+        {
+          "property": "align",
+          "expected": "center",
+          "actual": "center",
+          "pass": true
+        },
+        {
+          "property": "baseline",
+          "expected": "middle",
+          "actual": "middle",
+          "pass": true
+        },
+        {
+          "property": "transform",
+          "expected": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "actual": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "pass": true
+        }
+      ],
+      "durationMs": 2400,
+      "ink": {
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "maxChannelDelta": 0
+      },
+      "frame": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 12456,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      },
+      "nativePhase": 0.7999094202898535,
+      "inkComparison": {
+        "width": 1024,
+        "height": 1024,
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "changedBounds": [
+          1024,
+          1024,
+          -1,
+          -1
+        ]
+      },
+      "worldComparison": {
+        "width": 1360,
+        "height": 766,
+        "changedPixels": 1034720,
+        "totalPixels": 1041760,
+        "changedPercent": 99.32422054983874,
+        "changedBounds": [
+          0,
+          0,
+          1359,
+          765
+        ]
+      }
+    },
+    {
+      "kind": "left",
+      "parity": [
+        {
+          "property": "text",
+          "expected": "TURN LEFT",
+          "actual": "TURN LEFT",
+          "pass": true
+        },
+        {
+          "property": "font",
+          "expected": "bold 0.66px Arial, sans-serif",
+          "actual": "bold 0.66px Arial, sans-serif",
+          "pass": true
+        },
+        {
+          "property": "fill",
+          "expected": "#ffffff",
+          "actual": "#ffffff",
+          "pass": true
+        },
+        {
+          "property": "outline",
+          "expected": "#05080c",
+          "actual": "#05080c",
+          "pass": true
+        },
+        {
+          "property": "outlineWidth",
+          "expected": 0.09000000357627869,
+          "actual": 0.09000000357627869,
+          "pass": true
+        },
+        {
+          "property": "align",
+          "expected": "center",
+          "actual": "center",
+          "pass": true
+        },
+        {
+          "property": "baseline",
+          "expected": "middle",
+          "actual": "middle",
+          "pass": true
+        },
+        {
+          "property": "transform",
+          "expected": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "actual": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "pass": true
+        }
+      ],
+      "durationMs": 600,
+      "ink": {
+        "changedPixels": 1,
+        "totalPixels": 1048576,
+        "changedPercent": 0.000095367431640625,
+        "maxChannelDelta": 11
+      },
+      "frame": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11992,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      },
+      "nativePhase": 0.49934782608693545,
+      "inkComparison": {
+        "width": 1024,
+        "height": 1024,
+        "changedPixels": 1,
+        "totalPixels": 1048576,
+        "changedPercent": 0.000095367431640625,
+        "changedBounds": [
+          610,
+          395,
+          610,
+          395
+        ]
+      },
+      "worldComparison": {
+        "width": 1360,
+        "height": 766,
+        "changedPixels": 1034869,
+        "totalPixels": 1041760,
+        "changedPercent": 99.33852326831516,
+        "changedBounds": [
+          0,
+          0,
+          1359,
+          765
+        ]
+      }
+    },
+    {
+      "kind": "right",
+      "parity": [
+        {
+          "property": "text",
+          "expected": "TURN RIGHT",
+          "actual": "TURN RIGHT",
+          "pass": true
+        },
+        {
+          "property": "font",
+          "expected": "bold 0.66px Arial, sans-serif",
+          "actual": "bold 0.66px Arial, sans-serif",
+          "pass": true
+        },
+        {
+          "property": "fill",
+          "expected": "#ffffff",
+          "actual": "#ffffff",
+          "pass": true
+        },
+        {
+          "property": "outline",
+          "expected": "#05080c",
+          "actual": "#05080c",
+          "pass": true
+        },
+        {
+          "property": "outlineWidth",
+          "expected": 0.09000000357627869,
+          "actual": 0.09000000357627869,
+          "pass": true
+        },
+        {
+          "property": "align",
+          "expected": "center",
+          "actual": "center",
+          "pass": true
+        },
+        {
+          "property": "baseline",
+          "expected": "middle",
+          "actual": "middle",
+          "pass": true
+        },
+        {
+          "property": "transform",
+          "expected": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "actual": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "pass": true
+        }
+      ],
+      "durationMs": 600,
+      "ink": {
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "maxChannelDelta": 0
+      },
+      "frame": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11920,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      },
+      "nativePhase": 0.49971014492752147,
+      "inkComparison": {
+        "width": 1024,
+        "height": 1024,
+        "changedPixels": 0,
+        "totalPixels": 1048576,
+        "changedPercent": 0,
+        "changedBounds": [
+          1024,
+          1024,
+          -1,
+          -1
+        ]
+      },
+      "worldComparison": {
+        "width": 1360,
+        "height": 766,
+        "changedPixels": 1036016,
+        "totalPixels": 1041760,
+        "changedPercent": 99.44862540316389,
+        "changedBounds": [
+          0,
+          0,
+          1359,
+          765
+        ]
+      }
+    },
+    {
+      "kind": "stance",
+      "parity": [
+        {
+          "property": "text",
+          "expected": "SWITCH STANCE",
+          "actual": "SWITCH STANCE",
+          "pass": true
+        },
+        {
+          "property": "font",
+          "expected": "bold 0.596728px Arial, sans-serif",
+          "actual": "bold 0.596728px Arial, sans-serif",
+          "pass": true
+        },
+        {
+          "property": "fill",
+          "expected": "#ffffff",
+          "actual": "#ffffff",
+          "pass": true
+        },
+        {
+          "property": "outline",
+          "expected": "#05080c",
+          "actual": "#05080c",
+          "pass": true
+        },
+        {
+          "property": "outlineWidth",
+          "expected": 0.09000000357627869,
+          "actual": 0.09000000357627869,
+          "pass": true
+        },
+        {
+          "property": "align",
+          "expected": "center",
+          "actual": "center",
+          "pass": true
+        },
+        {
+          "property": "baseline",
+          "expected": "middle",
+          "actual": "middle",
+          "pass": true
+        },
+        {
+          "property": "transform",
+          "expected": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "actual": [
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            512,
+            512,
+            0,
+            1
+          ],
+          "pass": true
+        }
+      ],
+      "durationMs": 1000,
+      "ink": {
+        "changedPixels": 510,
+        "totalPixels": 1048576,
+        "changedPercent": 0.04863739013671875,
+        "maxChannelDelta": 255
+      },
+      "frame": {
+        "imageSize": [
+          1280,
+          720
+        ],
+        "expectedFieldRGBA": [
+          16,
+          28,
+          44,
+          255
+        ],
+        "exactFieldPixels": 11766,
+        "expectedFrontRimRGB": [
+          37,
+          143,
+          166
+        ],
+        "frontRimPixels": 1515,
+        "frontRimBoundsPx": [
+          569,
+          127,
+          711,
+          268
+        ],
+        "normalHudTopPx": 275,
+        "frontRimClearancePx": 6
+      },
+      "nativePhase": 0.24972403786074154,
+      "inkComparison": {
+        "width": 1024,
+        "height": 1024,
+        "changedPixels": 510,
+        "totalPixels": 1048576,
+        "changedPercent": 0.04863739013671875,
+        "changedBounds": [
+          342,
+          261,
+          690,
+          601
+        ]
+      },
+      "worldComparison": {
+        "width": 1360,
+        "height": 766,
+        "changedPixels": 1034965,
+        "totalPixels": 1041760,
+        "changedPercent": 99.34773844263553,
+        "changedBounds": [
+          0,
+          0,
+          1359,
+          765
+        ]
+      }
+    }
+  ]
+}
