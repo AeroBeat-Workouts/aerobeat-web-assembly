@@ -1,6 +1,6 @@
 # Transition cue review
 
-## V4 timing controls — prepared, not published
+## V4 supplied artwork — published and independently verified
 
 Derrick's05:37 ET request is implemented in `transition-cue-v4.html` at88f78945. Three independent native number steppers show exact integer milliseconds. Mode morph and stance swap use one-way durations(default2400ms each); lane arrows use a complete outward-and-back cycle(default950ms). Changes are live and preserve cycle position. Pause and manual frame remain available. No timing persistence or product renderer change was added.
 
@@ -10,7 +10,9 @@ Derrick's seven original assets are retained unchanged in `assets/derrick-v4/`. 
 
 Parent383 independently passed the actual final Chromium page:13world states, five stance poses, three themes, containment, seven cards,390px layout and zero console/page/WebGL errors. Corrected quarter/three-quarter stances were visually inspected. Refreshed world/sheet/mobile captures use the `captures/transition-cue-v4-art-` prefix. The once-only warmed timing check also passed unchanged assertions:400ms mode one-way measured800.126ms roundtrip,300ms arrows299.967left/300.347right,500ms stance one-way1000.016roundtrip; mode independence800.017ms. Exact entry, pause/manual and responsive controls passed. The four-second warmup addresses an observed software-GPU cold-start frame gap; timing source and tolerances were not changed.
 
-Ready for bsgen6364 to publish v4 to the SAME existing review URL, followed by independent public verification. Public v3 remains unchanged until that handoff. This is a review candidate, not runtime design approval, a full-page golden match or installed acceptance. Owning plan: `.plans/2026-12-04-transition-cue-v4.md`, Beads vzbl.6/.6.1/.6.2. Artwork's scoped native acceptance belongs to session60fb0ada-10c6-4e64-a23e-6bf5cac5344e; original feature acceptance remains separate.
+Published at the SAME existing review URL: https://www.aerobeat-workouts.com/review/transition-cue/. Publisher6364 recorded index+17trackedcaptures/onlycue-prefix invalidation complete in97d621107f0cf7beeb5f0b5d7d8362b634ac9734. Parent392 independently fetched actual200/28,092bytes, exactly matching source SHA2560e57436f2ef2257589a191ebed40cdc780fd744fe5544c6fc4b11b1f6ca2ece8. Actual public Chromium passed13states/five stance poses/three themes/seven cards/mobile and zero console/page/WebGL errors. Public glove, corrected quarter-stance and enlarged-sheet captures are `captures/transition-cue-v4-art-public-{gloves,stance-quarter,icon-sheet}.png`; all three were visually inspected.
+
+This is a published review candidate, not runtime design approval, a full-page golden match or installed acceptance. Plan: `.plans/2026-12-04-transition-cue-v4.md`; Beads vzbl.6/.6.1/.6.2 complete. Artwork's scoped native acceptance belongs to session60fb0ada-10c6-4e64-a23e-6bf5cac5344e,3/3local-built. The original feature matrix remains separate at0/6.
 
 ## Proposal 3 — prior published candidate
 
