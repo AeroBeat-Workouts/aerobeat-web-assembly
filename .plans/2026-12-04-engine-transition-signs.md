@@ -54,6 +54,18 @@ Structural tier preserves the component hierarchy, frame shapes, art and pose. T
 
 Coverage inventory: five named states are visual anchors; the other two themes and intermediate poses are rule-covered by the same real renderer and captured representative worst-case long labels. True event dispatch, modes, headings, pause/seek/restart and target stance are interaction-covered by actual playback. Physical Quest is an explicit gap until actually exercised. Required artifact set: actual screenshots, per-token parity table, comparison images plus metric and tolerance, and an explicit residual-delta list. Mask only documented changing playfield/background regions, not the sign. Existing project Playwright/native Canvas tools are sufficient; no new framework or generic proof layer.
 
+## Owned runtime binding slice
+
+Source owner c67: child Bead aerobeat-web-assembly-vzbl.10.1, claimed by actual actor session-c67f02cd-450e-4777-8e3e-ad35e950413b before code. Own only this assembly lane's index/helper/focused tests/docs; parent owns dependency pins/build/browser/fidelity/publication. Assembly baseline c060a4a8 includes normal040828c5 plus this approved plan. Do not edit the Root plan, C19 lanes or other workers' source.
+
+Implementation checkpoint before code: use an explicit package-bound next-run authored transition selection, never automatically enable Mixed on ordinary annotated songs. Prepare both real native chart configurations through normal content selection, configure the real Mixed SDK, and use current audio time prospectively for input/equipment mode. Renderer projection and cue timelines use the same authoritative song time. Preserve calibration/profile/safety, whole event demand, actual judgements and immutable mode identities. Ninety projects measured XR controllers into the authored lane without moving the head/world. Stance is a true sidecar action; no manufactured note or judgement.
+
+Milestones: (1) inspect/claim/checkpoint COMPLETE; (2) native mode+direction+stance bridge IN PROGRESS; (3) actual SDK/closed-loader source checks PENDING; (4) docs/commit/push handoff PENDING. Parent actual normal build/QA remains required; source checks are not installed acceptance. Parent acceptance tracker/fidelity ownership remains unchanged.
+
+Ordinary coder worker226eeedd-aa65-4206-a5f9-f4360c7cba98 launched and verified running, owning only src/authored-transition-timeline.js and its focused test. It implements cue/heading/derived XR lane math, while c67 owns normal Start/content/native SDK wiring in index.js. No separate auditor or proof framework.
+
+Observed dependencies reported to parent: normal assembly has no Mixed/ninety selection hook (only single Flow/Boxing axes); propose narrow setAuthoredTransitionSelection({packageId,mode:'mixed',direction:'ninety'}) next-run configuration, no visible UI. Renderer currently supports transitionLaneFrame only for sign; actual notes/equipment lane must share that transform while XR camera/world rig stays fixed. Parent coordinates renderer60. Await closed annotations3 review package/input from311 for final real-loader test; no knee modifier is required.
+
 ## Current checkpoint
 
 Parent.10 created. V6 source/public QA complete; source8a155b34 is30,764bytes and the published bytes match. All eight public/local world comparisons have0 changed pixels out of1,041,760 each. Source/art history remains unchanged. NEXT: checkpoint this plan before any engine edits, claim.10, start renderer and sidecar lanes in parallel, and integrate the real normal assembly while their code runs. Fresh aqda6 remains ordered behind cost work, unrelated to this explicitly hand-authored review.
