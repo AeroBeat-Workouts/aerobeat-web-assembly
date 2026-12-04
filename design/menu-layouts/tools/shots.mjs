@@ -253,7 +253,7 @@ async function open(xr) {
     };
   });
   page.on('pageerror', (e) => errors.push(`${xr ? 'vr' : 'flat'}: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
   if (xr) await page.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `
     ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   await page.goto(url, { waitUntil: 'load' });

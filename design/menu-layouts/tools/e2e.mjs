@@ -48,7 +48,7 @@ let pass = 0, fail = 0;
 try {
 const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${m.location().url || '(unknown resource URL)'}`); });
 // Observe text and fill colours sent to the real canvas renderer, without injecting state.
 await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
