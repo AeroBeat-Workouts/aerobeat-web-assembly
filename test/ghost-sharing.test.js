@@ -50,6 +50,64 @@ test("compatibility mapper preserves exact local-key values and never mutates so
   assert.equal(ghostCompatibleIdentity(c, "friend", s), null);
 });
 
+// Regression: actual completed Boxing camera key (runtime-43d7828a-camera-boxing-friends)
+// has recipe:null; the shared text-only validator rejected it before allocation.
+// Reuse its chart/hash metadata through the real key mapper for both capture inputs.
+const authoredContent = () => ({
+  packageId: "ab-songpkg-bad-hatter-ebcf0c878055-easy",
+  selectedVariant: {
+    variantId: "ab-chart-bad-hatter-boxing-collider-knee-easy",
+    chartId: "ab-chart-bad-hatter-boxing-collider-knee-easy",
+    mode: "boxing", rulesetId: "boxing_collider_knee_v1", recipeId: null,
+    mapHash: { value: "b159c0b0b25c66673bb85d96f1dafce448efc958c2bfd00ece8c7b9a7f5ffe95" },
+    scoreIdentityHash: { value: "5e519b4f22f42e9c427d8061166533743ebf4e2335b8ece3a9410c41f59ed23a" },
+    modifierIds: []
+  }
+});
+for (const input of ["camera", "xr"]) test(`${input} authored null-recipe identity reaches share/find/download unchanged`, async () => {
+  const f = fixture(), c = authoredContent(), s = setup();
+  const compatibleIdentity = ghostCompatibleIdentity(c, input, s), before = structuredClone(compatibleIdentity);
+  assert.equal(compatibleIdentity.recipe, null);
+  assert.equal(JSON.stringify(Object.values(compatibleIdentity)), ghostBestKey(c, input, s));
+  const format = input === "camera" ? "aerobeat/play_movement_recording" : "aerobeat-xr-capture";
+  const schemaVersion = input === "camera" ? 2 : 1;
+  Object.assign(f.state.row, { compatibleIdentity: structuredClone(compatibleIdentity), format, schemaVersion });
+  await f.client.shareRun(f.run({ compatibleIdentity, format, schemaVersion, score: 40500 }));
+  assert.deepEqual(f.calls[0].body.compatibleIdentity, before);
+  assert.deepEqual(await f.client.find(compatibleIdentity), [f.state.row]);
+  assert.deepEqual(f.calls.at(-1).body.compatibleIdentity, before);
+  const downloaded = await f.client.download("ghost-1", compatibleIdentity);
+  assert.deepEqual(downloaded.compatibleIdentity, before);
+  assert.equal(downloaded.blob, f.state.bytes);
+  assert.deepEqual(compatibleIdentity, before);
+  assert.deepEqual(f.objects.map(o => o.method), ["PUT", "GET"]);
+});
+
+test("recipe accepts only null or nonempty text across share/find/download", async () => {
+  for (const recipe of [undefined, "", false, 0, 1, {}, []]) {
+    const f = fixture(), bad = { ...identity(), recipe };
+    await rejects(f.client.shareRun(f.run({ compatibleIdentity: bad })), "invalid_identity");
+    await rejects(f.client.find(bad), "invalid_identity");
+    await rejects(f.client.download("ghost-1", bad), "invalid_identity");
+    assert.equal(f.calls.length, 0); assert.equal(f.objects.length, 0);
+    f.state.row.compatibleIdentity = bad;
+    await rejects(f.client.download("ghost-1", identity()), "invalid_identity");
+    assert.equal(f.objects.length, 0);
+  }
+});
+
+test("nullable recipe does not relax required identity text fields", async () => {
+  for (const field of ["package", "variant", "chart", "mode", "ruleset", "mapHash", "scoreIdentityHash"]) {
+    for (const value of [null, undefined, "", 0, false, {}, []]) {
+      const f = fixture(), bad = { ...identity(), recipe: null, [field]: value };
+      await rejects(f.client.shareRun(f.run({ compatibleIdentity: bad })), "invalid_identity");
+      await rejects(f.client.find(bad), "invalid_identity");
+      await rejects(f.client.download("ghost-1", bad), "invalid_identity");
+      assert.equal(f.calls.length, 0); assert.equal(f.objects.length, 0);
+    }
+  }
+});
+
 test("construction and non-opt-in calls make no request; diagnostic consent cannot opt in", async () => {
   const f = fixture(); f.api.athlete.capture = true;
   assert.deepEqual(f.calls, []); assert.deepEqual(f.objects, []);

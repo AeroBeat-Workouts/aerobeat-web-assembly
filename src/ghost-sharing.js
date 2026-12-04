@@ -22,7 +22,8 @@ export function ghostCompatibleIdentity(content, inputKind, gameSetup) {
 }
 
 function copyIdentity(value) {
-  if (!object(value) || !fields.slice(0, 8).every(name => text(value[name])) ||
+  // Authored charts have no recipe; the local key and canonical API DTO retain null.
+  if (!object(value) || !fields.slice(0, 8).every(name => name === "recipe" ? value[name] === null || text(value[name]) : text(value[name])) ||
       !["flow", "boxing"].includes(value.mode) || !["camera", "xr"].includes(value.inputKind) ||
       !Array.isArray(value.modifiers) || !value.modifiers.every(text) || !object(value.gameSetup)) {
     throw failure("invalid_identity", "A complete matching chart/source/setup identity is required");
