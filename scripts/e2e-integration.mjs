@@ -89,6 +89,7 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // mounting AEROBEAT_WORKOUT_BACKEND_REPO's actual handler/stores/media on this static server.
 // Add --workout-natural to paired mode for unmodified Daily playback to natural completion (50-minute
 // playback deadline; camera stop/drain watch is 55 minutes from recording start, including calibration).
+// Its outer journey allows 65 minutes for setup/drain/decode; the approved external hard stop still wins.
 // Reserve a parent-owned external window for native setup and full decode too.
 // Natural mode sends no pause/end inputs; default paired mode still tests native B pause/early end.
 // Add --workout-backend-check for HTTP startup/admission only (exits before browser/camera preparation).
@@ -2556,7 +2557,9 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${journey === 'vr-advance' ? 12 : 8} min`)), journey === 'vr-advance' ? 720000 : 480000));
+      const journeyTimeoutMs = journey === 'workout-recording' && workoutNatural
+        ? workoutNaturalTimeoutMs + 15 * 60 * 1000 : journey === 'vr-advance' ? 720000 : 480000;
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${journeyTimeoutMs / 60000} min`)), journeyTimeoutMs));
       await Promise.race([RUN[journey](J), timeout]);
     } catch (error) {
       if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));

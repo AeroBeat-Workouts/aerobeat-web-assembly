@@ -57,3 +57,7 @@ Verification test: Three selector cases, syntax/HTTP readiness, then genuine ful
 Related files/components: scripts/e2e-integration.mjs shared outer Promise.race and paired natural actors.
 Remaining uncertainty: Real full-run elapsed time and complete media outcome; installed analysis not tested.
 ```
+
+## Source repair and next actual check
+
+Diagnosis checkpoint0159b173 was committed and pushed before the repair. Only the opted-in natural workout selector now gets3900000ms (65 minutes); ordinary workout and unrelated journeys remain480000ms, vr-advance720000ms. The error prints the actual selected limit. Node evaluated the exact source expression for all four cases successfully. All184 affected recording checks, syntax, JSDoc and import checks passed. Actual normal and budget-paused backend HTTP startup with natural flags passed03:57:25; both exit before browser or camera setup. None is natural-completion acceptance. The next check remains the genuine unchanged Daily through its actual last song, full camera drain and full silent decode under a fresh approved external deadline.
