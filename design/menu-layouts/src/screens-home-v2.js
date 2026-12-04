@@ -85,11 +85,11 @@ function check(g, x, y, yes, radius = 10) {
 function part(kit, name, x, y, w, h, draw, onSelect, extra = {}) {
   return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { if (!extra.noMat) fillPanel(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
 }
-function button(kit, name, x, y, w, h, label, onSelect, selected = false) {
+function button(kit, name, x, y, w, h, label, onSelect, selected = false, tab = false) {
   return part(kit, name, x, y, w, h, (g, W, H) => {
-    // Same translucent rounded row backing as Friends/Activity, so every action reads as a control.
-    rowBackground(g, W, H);
-    if (selected) { rr(g, 1, 1, W - 2, H - 2, 13); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke(); }
+    // Actions get the translucent row backing; in-panel tabs stay text-only (approved tab style).
+    if (!tab) rowBackground(g, W, H);
+    if (selected && !tab) { rr(g, 1, 1, W - 2, H - 2, 13); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke(); }
     text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? palette.highlight : palette.text, max: W - 18 });
   }, onSelect, { kind: 'plate', noMat: true, depth: 1.69 });
 }
@@ -344,7 +344,7 @@ function workouts(ctx, narrow = false, library = false) {
 function community(ctx, x = 1380) {
   const { kit, nav } = ctx;
   const out = [part(kit, 'v2-community', x, 523, 360, 650)];
-  for (const [i, tab] of ['friends', 'activity'].entries()) out.push(button(kit, `v2-community-${tab}`, x - 77 + i * 154, 250, 144, 44, tab === 'friends' ? 'Friends' : 'Activity', () => { homeV2State.community = tab; nav.refresh(); }, homeV2State.community === tab));
+  for (const [i, tab] of ['friends', 'activity'].entries()) out.push(button(kit, `v2-community-${tab}`, x - 77 + i * 154, 250, 144, 44, tab === 'friends' ? 'Friends' : 'Activity', () => { homeV2State.community = tab; nav.refresh(); }, homeV2State.community === tab, true));
   if (homeV2State.community === 'friends') {
     const friends = homeV2State.friends === 'empty' ? [] : people.map(p => ({ ...p, online: homeV2State.friends === 'offline' ? false : p.online })).sort((a, b) => Number(b.online) - Number(a.online) || a.ago - b.ago);
     if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 420, 282, 150, (g, W) => {
@@ -478,7 +478,7 @@ function build(ctx) {
   demo(ctx);
   const out = ctx.sharedBars ? [] : header(ctx, narrow);
   if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
-    ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, 190, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab)));
+    ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, 190, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab, true)));
     if (homeV2State.tab === 'stats') out.push(...stats(ctx, 800));
     else if (homeV2State.tab === 'community') out.push(...community(ctx, 800));
     else out.push(...workouts(ctx, true, panel === 'library'));
