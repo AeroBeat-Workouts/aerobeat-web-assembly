@@ -1432,7 +1432,11 @@ async function round5FirstVertical(J) {
       const canvas = m.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
       const point = m.context.camera.camera.worldToScreen(p.root.getPosition());
       const hit = m.hands.targetsOnScreen()[p.id];
-      return { key, id: p.id, disabled: Boolean(p.disabled), locked: Boolean(p.locked),
+      // Baseline this attempt in the existing readiness read, before mouse movement.
+      const attemptStartedAt = performance.now();
+      if (window.__round5RayObservation) window.__round5RayObservation.attempt = { id: p.id, startedAt: attemptStartedAt, consumed: false };
+      window.__round5DiagnosticKey = key;
+      return { key, id: p.id, attemptStartedAt, disabled: Boolean(p.disabled), locked: Boolean(p.locked),
         x: bounds.left + point.x * bounds.width / canvas.width, y: bounds.top + point.y * bounds.height / canvas.height,
         inNativeHit: Boolean(allowDisabled || m.xr.active || (hit && point.x >= hit.left && point.x <= hit.right && point.y >= hit.top && point.y <= hit.bottom)),
         width: innerWidth, height: innerHeight };
@@ -1482,7 +1486,6 @@ async function round5FirstVertical(J) {
       } finally { await trigger(0); }
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
     } else {
-      await ev((key) => { window.__round5DiagnosticKey = key; }, key);
       must(`${J.j} ${key} projects inside the genuine viewport/native target`, p.inNativeHit && p.x > 0 && p.x < p.width && p.y > 0 && p.y < p.height, JSON.stringify(p));
       if (round5Input === 'touch') await page.touchscreen.tap(p.x, p.y);
       else {
@@ -1490,19 +1493,31 @@ async function round5FirstVertical(J) {
         mark('mouse-move-start');
         await page.mouse.move(p.x, p.y);
         mark('mouse-move-resolved');
-        // Read-only timing diagnosis of auth4's retired target; preserve the original oracle and input order.
         // Genuine camera wrists own hover while tracking; click remains a parallel native path (hands.js237–241).
+        let tracking = false;
         if (!allowDisabled) {
           mark('tracking-read-start');
-          const tracking = await ev(() => window.__integration.menu.hands.tracking);
+          tracking = await ev(() => window.__integration.menu.hands.tracking);
           mark('tracking-read-resolved');
           if (!tracking) {
             mark('hover-wait-start');
-            must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+            must(`${J.j} mouse hover or fresh dwell selects ${key}`, await until(page, ({ id, attemptStartedAt }) => {
+              const attempt = window.__round5RayObservation?.attempt;
+              return window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true
+                || (attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed);
+            }, p, 6000));
             mark('hover-wait-resolved');
           }
         }
-        await page.mouse.click(p.x, p.y, { delay: 80 }); await rest(J);
+        // A real native mouse dwell can retire this target during a remote await.
+        // Recheck after the hover wait and skip the click if consumption is already observed.
+        const consumedByDwell = !allowDisabled && !tracking && await ev(({ id, attemptStartedAt }) => {
+          const attempt = window.__round5RayObservation?.attempt;
+          return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed === true;
+        }, p);
+        if (consumedByDwell) mark('native-dwell-consumed');
+        else await page.mouse.click(p.x, p.y, { delay: 80 });
+        await rest(J);
       }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
     }
@@ -1561,15 +1576,23 @@ async function round5FirstVertical(J) {
     buildInfo ??= await ev(() => window.__integration.build);
     world = await page.evaluateHandle(() => { const x = window.__integration, m = x.menu; return { app: m.app, camera: m.context.camera, rig: m.rig, root: m.app.root, theme: m.theme, game: x.game }; });
     // Observe actual hands/runtime state in both modes. Flat auth4 lost its transient dwell/retirement history.
-    // This bounded observer never drives input, replaces callbacks or changes an oracle.
+    // Passive observation never drives input or replaces callbacks; the attempt latch records native dwell.
     await ev(() => {
       const events = [], x = window.__integration;
-      let last = '', lastAt = -Infinity, frames = 0;
+      let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null;
+      // Constant-space attempt latch continues after the diagnostic history reaches its cap.
+      const observation = { events, attempt: null, dispose: null };
       const off = x.menu.hands.onState((s) => {
         frames++;
         window.__round5DiagnosticRects = s.rects.map(([t, r]) => ({ name: t.name, ...r }));
         const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
         const p = [...x.round5.kit.items].find((p) => p.id === id);
+        const consumed = s.consumed?.name ?? null, attempt = observation.attempt;
+        if (consumed && consumed !== lastConsumed && attempt?.id === consumed
+          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && !s.ray && !s.tracked) attempt.consumed = true;
+        lastConsumed = consumed;
+        arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt,
+          eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
         const state = { ray: s.ray ? { ...s.ray } : null, hover: s.hover.map((t) => t?.name ?? null),
           consumed: s.consumed?.name ?? null, arming: s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt } : null,
           route: x.round5.route, moving: Boolean(x.menu.moving), visibility: document.visibilityState,
@@ -1582,7 +1605,8 @@ async function round5FirstVertical(J) {
           events.push({ ms: Math.round(now), epochMs: Date.now(), frame: frames, ...state }); last = key; lastAt = now;
         }
       });
-      window.__round5RayObservation = { events, dispose: off };
+      observation.dispose = off;
+      window.__round5RayObservation = observation;
     });
     // Temporary read-only dispatch diagnosis: never replace callbacks or camera state.
     if (!vrMode) await ev(() => {

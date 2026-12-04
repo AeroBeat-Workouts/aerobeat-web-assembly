@@ -89,15 +89,119 @@ test('flat pointer observation is bounded and preserves real pointer identity wi
   assert.equal(actual.epochMs, 1000520); assert.equal(actual.buttons, 0); assert.equal(actual.route, 'setup');
   assert.equal(actual.x, 610); assert.equal(actual.y, 480);
 });
-test('flat timing capture preserves the original hover oracle, click order and failure output', () => {
+test('flat timing capture preserves hover-or-fresh-dwell gate, timeout and failure output', () => {
   const select = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
   for (const phase of ['mouse-move-start', 'mouse-move-resolved', 'tracking-read-start', 'tracking-read-resolved', 'hover-wait-start', 'hover-wait-resolved']) assert.ok(select.includes(`mark('${phase}')`));
-  const hover = select.indexOf('must(`${J.j} mouse hovers ${key}`');
+  const hover = select.indexOf('must(`${J.j} mouse hover or fresh dwell selects ${key}`');
   assert.ok(select.indexOf('await page.mouse.move(p.x, p.y)') < hover);
   assert.ok(select.indexOf('await page.mouse.click(p.x, p.y, { delay: 80 })') > hover);
-  assert.ok(select.includes('?.hovered === true, p.id, 6000)'));
+  assert.ok(select.includes('?.hovered === true'));
+  assert.ok(select.includes('}, p, 6000)'));
+  assert.ok(select.includes('attempt.startedAt === attemptStartedAt && attempt.consumed'));
+  assert.ok(select.includes('if (consumedByDwell)'));
   assert.match(source, /inputs, inputAttempts, probes, popupChecks/);
 });
+// Execute the actual observer/target/select closures, not the runner or a browser.
+function nativeDriver({ tracking = false, onMove = () => {}, onWait = () => {} } = {}) {
+  const id = 'setup-webcam#0:1', calls = [], target = { name: id, hovered: false };
+  const part = { id, key: 'setup-webcam', alive: true, show: 1, want: 1,
+    target: { live: true, blocked: false }, root: { getPosition: () => ({ x: 610, y: 480 }) } };
+  let receive;
+  const hands = { tracking, targets: [target], onState(fn) { receive = fn; return () => {}; },
+    targetsOnScreen: () => ({ [id]: { left: 480, right: 740, top: 350, bottom: 610 } }) };
+  const window = { __integration: { round5: { route: 'setup', kit: { items: [part] } }, menu: {
+    hands, moving: false, xr: { active: false }, context: { camera: { camera: { worldToScreen: p => p } } },
+    app: { graphicsDevice: { canvas: { width: 1600, height: 1000, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1600, height: 1000 }) }, gl: { isContextLost: () => false } } },
+  } } };
+  const emit = ({ consumed = null, armedAt = null, name = id, ray = null, tracked = null } = {}) => receive({
+    rects: [], ray, tracked, consumed: consumed ? { name: consumed } : null,
+    arming: armedAt === null ? null : { target: { name }, startedAt: armedAt }, hover: [target],
+  });
+  const harness = { window, part, target, hands, emit, calls };
+  const context = vm.createContext({ window, document: { visibilityState: 'visible' },
+    performance: { now: () => 100 }, innerWidth: 1600, innerHeight: 1000,
+    J: { j: 'round5-camera' }, round5Input: 'mouse', inputAttempts: [], inputs: [],
+    ev: async (fn, arg) => fn(arg),
+    until: async (_page, fn, arg, timeout) => { if (timeout === 6000) { calls.push('hover-wait'); onWait(harness); } return Boolean(fn(arg)); },
+    must: (name, value) => { if (!value) throw new Error(name); }, sleep: async () => {},
+    rest: async () => { calls.push('rest'); },
+    page: { mouse: { move: async () => { calls.push('move'); onMove(harness); }, click: async () => { calls.push('click'); } } },
+  });
+  const marker = source.indexOf('// Observe actual hands/runtime state in both modes.');
+  const start = source.indexOf('      const events = [], x = window.__integration;', marker);
+  const end = source.indexOf('\n    });\n    // Temporary read-only dispatch diagnosis', start);
+  vm.runInContext(`(() => {${source.slice(start, end)}\n})()`, context);
+  const targetStart = source.indexOf('  const target = async (key,');
+  const targetSource = source.slice(targetStart, source.indexOf('  const trigger =', targetStart));
+  const selectSource = source.slice(source.indexOf('  const select = async (key,'), source.indexOf('  const snapshot = async (label)'));
+  vm.runInContext(`${targetSource}\n${selectSource}\nglobalThis.runSelect = select;`, context);
+  return { ...harness, run: (disabled = false) => context.runSelect('setup-webcam', disabled) };
+}
+
+test('fresh intended mouse dwell retires target and skips obsolete click even after history cap', async () => {
+  const h = nativeDriver({ onMove({ emit, window, part, hands }) {
+    for (let i = 0; i < 510; i++) { window.__integration.round5.route = `sample-${i}`; emit(); }
+    emit({ armedAt: 110 });
+    part.removing = true; part.flash = 1; window.__integration.round5.route = 'setup-webcam';
+    hands.targets.length = 0; emit({ consumed: part.id });
+  } });
+  await h.run();
+  assert.equal(h.window.__round5RayObservation.events.length, 500);
+  assert.equal(h.window.__round5RayObservation.attempt.consumed, true);
+  assert.deepEqual(h.calls, ['move', 'hover-wait', 'rest']);
+});
+
+test('stale, wrong-ID, pre-attempt arm, absent and same held consumption reject retired-target gate', async () => {
+  for (const scenario of ['stale', 'wrong', 'pre-arm', 'absent', 'held']) {
+    const h = nativeDriver({ onMove({ emit, window, part, hands }) {
+      if (scenario === 'wrong') { emit({ armedAt: 110, name: 'other' }); emit({ consumed: 'other' }); }
+      if (scenario === 'pre-arm') { emit({ armedAt: 90 }); emit({ consumed: part.id }); }
+      if (scenario === 'held') emit({ consumed: part.id });
+      if (scenario === 'stale') window.__round5RayObservation.attempt = { id: part.id, startedAt: 99, consumed: true };
+      hands.targets.length = 0; window.__integration.round5.route = 'setup-webcam'; // Route alone is insufficient.
+    } });
+    if (scenario === 'held') { h.emit({ armedAt: 90 }); h.emit({ consumed: h.part.id }); }
+    await assert.rejects(h.run(), /mouse hover or fresh dwell selects setup-webcam/, scenario);
+    assert.ok(!h.calls.includes('click'), scenario);
+  }
+});
+
+test('normal live hover without fresh consumption retains ordinary mouse click', async () => {
+  const h = nativeDriver({ onMove({ target }) { target.hovered = true; } });
+  await h.run();
+  assert.deepEqual(h.calls, ['move', 'hover-wait', 'click', 'rest']);
+});
+
+test('consumption during hover wait is rechecked before clicking', async () => {
+  const h = nativeDriver({ onWait({ emit, part, hands }) {
+    emit({ armedAt: 110 }); part.removing = true; hands.targets.length = 0; emit({ consumed: part.id });
+  } });
+  await h.run(); assert.ok(!h.calls.includes('click'));
+});
+
+test('disabled and camera-tracking branches preserve parallel click without hover requirement', async () => {
+  for (const tracking of [false, true]) {
+    const h = nativeDriver({ tracking, onMove({ emit, part }) { emit({ armedAt: 110 }); emit({ consumed: part.id }); } });
+    await h.run(!tracking);
+    assert.deepEqual(h.calls, ['move', 'click', 'rest']);
+  }
+});
+
+test('blocked, disabled, hidden, removing, not-live and ray/tracked arms cannot suppress click', async () => {
+  for (const guard of ['blocked', 'disabled', 'hidden', 'removing', 'not-live', 'ray', 'tracked']) {
+    const h = nativeDriver({ onMove({ emit, part, hands }) {
+      if (guard === 'blocked') part.target.blocked = true;
+      else if (guard === 'not-live') part.target.live = false;
+      else if (!['ray', 'tracked'].includes(guard)) part[guard] = true;
+      emit({ armedAt: 110 });
+      emit({ consumed: part.id, ray: guard === 'ray' ? {} : null, tracked: guard === 'tracked' ? [] : null });
+      hands.targets.length = 0;
+    } });
+    await assert.rejects(h.run(), /mouse hover or fresh dwell selects setup-webcam/, guard);
+    assert.equal(h.window.__round5RayObservation.attempt.consumed, false, guard);
+  }
+});
+
 test('remote fixture path comparison preserves all actual-browser recording guards', () => {
   // Execute only the real path/argv check, not a simulated browser or product flow.
   const code = source.slice(source.indexOf('const browserY4m ='), source.indexOf('} finally { await cdp.detach(); }'));
