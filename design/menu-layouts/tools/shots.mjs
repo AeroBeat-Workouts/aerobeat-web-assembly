@@ -184,6 +184,10 @@ export const SHOTS = [
   ['next-feedback-partial', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { slots: [{ ...pendingForm('Ready'), finalized: true, partial: true, analysis: false, views: ['Front'] }], selected: 'capture-pending' })],
   ['next-settings-upper-body', 'next-settings', {}, { account: 'free' }],
   ['next-settings-camera-framing', 'setup-webcam', { step: 'framing', from: 'next-settings' }, { account: 'free' }],
+  // Additive final coverage: global account controls these textual design states.
+  ['next-history-free', 'next-history', {}, { account: 'free' }],
+  ['next-history-pro', 'next-history', {}, { account: 'premium' }],
+  ['next-plan', 'next-plan', {}, { account: 'free' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));

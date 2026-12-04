@@ -1455,6 +1455,51 @@ await step('next-form-back', 'next-home');
 await page.evaluate(() => { const s = window.__ml.nextFormState; s.slots.push({ id: 'foreign-test', owner: 'someone-else', title: 'Not owned', views: ['Front'], status: 'Ready' }); s.selected = 'foreign-test'; s.pending = null; window.__ml.nav.go('next-feedback'); });
 await checkpoint(); ok(Boolean(await part('next-feedback-empty')) && await part('next-feedback-delete') === null && await part('next-feedback-play-pause') === null, 'foreign saved selection exposes no private player or delete control');
 await step('next-feedback-back', 'next-home');
+// Independent final journey: global account tier uses its labelled native control,
+// not the separate social/Form eligibility fixtures or injected feature state.
+for (let n = 0; n < 3 && await page.evaluate(() => window.__ml.state.account !== 'free'); n++) await change('next-mock-tier');
+ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'final History journey explicitly uses Free global mock account');
+await step('next-more', 'next-more'); await step('next-more-1', 'next-history');
+const stamps = await part('next-week-stamps');
+ok(stamps?.kind === 'panel' && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].every(day => stamps.text.some(t => t.includes(day)))
+  && stamps.text.includes('Seven-day completion stamps · sample only'), 'Free history has backed seven-day completion stamps explicitly labelled sample');
+const freeHistory = await part('next-history-graph');
+ok(freeHistory?.kind === 'panel' && freeHistory.text.includes('Workout history and graphs · Pro')
+  && freeHistory.text.includes('Free includes the seven-day stamps above, not detailed history.')
+  && !freeHistory.text.some(t => t.startsWith('Sample:') || t.includes('12 → 16 → 18')), 'Free detailed history is Pro-locked copy, with no detailed history sample exposed');
+await step('next-mock-tier', 'next-history');
+ok(await page.evaluate(() => window.__ml.state.account === 'premium'), 'native labelled mock tier switches global account from Free to Pro');
+const proHistory = await part('next-history-graph');
+ok(proHistory?.kind === 'panel' && proHistory.text.includes('Pro · history and graphs')
+  && proHistory.text.includes('Sample: 12 → 16 → 18 workout minutes across three sessions.')
+  && proHistory.text.includes('Illustrative history, not measured progress or medical advice.'), 'Pro history shows a backed TEXTUAL design sample and explicit unmeasured/nonmedical caveat, not a claimed chart or backend history');
+await step('next-back', 'next-more'); await step('next-more-2', 'next-plan');
+const freeBenefits = await part('next-free-benefits'), proBenefits = await part('next-pro-benefits');
+ok(freeBenefits?.kind === 'panel' && freeBenefits.text.includes('Flow · public catalog · 5 saved playlists')
+  && freeBenefits.text.includes('Seated · One-handed · No Obstacles')
+  && freeBenefits.text.includes('No Bombs in Flow · seven-day stamps')
+  && freeBenefits.text.includes('Personal best ghost · earn theme rewards'), 'Free plan lists public Flow, five saves, free modifiers, seven-day stamps and personal-best ghost on backing');
+ok(proBenefits?.kind === 'panel' && proBenefits.text.includes('Boxing · fixed difficulty · Speed · Mirror')
+  && proBenefits.text.includes('History and graphs · friend ghosts')
+  && proBenefits.text.includes('Equip earned theme rewards')
+  && proBenefits.text.includes('Form Tips + Record · 3 workout slots')
+  && proBenefits.text.includes('Unlimited saved playlists, not unlimited uploads'), 'Pro plan lists exact paid features and distinguishes unlimited saves from uploads');
+ok(await textHas('heading', 'Design summary · not a billing or purchase page'), 'plan is explicitly a design summary, not a purchase flow');
+await step('next-back', 'next-more'); await step('next-back', 'next-home');
+await step('next-card-next-public-1', 'next-preview');
+const explicitPlayOrigin = await page.evaluate(() => ({ ...window.__ml.nav.params }));
+ok(explicitPlayOrigin.id === 'next-public-1' && Boolean(await part('next-preview-play')), 'public card opens its preview with actual explicit Play target');
+await step('next-preview-play', 'next-play');
+ok(await page.evaluate(p => JSON.stringify(window.__ml.nav.params) === JSON.stringify(p), explicitPlayOrigin)
+  && await textHas('next-play-boundary', 'Explicit Play selected')
+  && await textHas('next-play-boundary', 'Design placeholder · no audio, actual workout or recording starts.')
+  && (await nextForm()).recording === null, 'native explicit Play reaches same-workout labelled design stand-in, not real audio/workout/recording');
+await step('next-back', 'next-preview');
+ok(await page.evaluate(p => JSON.stringify(window.__ml.nav.params) === JSON.stringify(p), explicitPlayOrigin), 'stand-in Back restores the exact same preview and Home origin');
+await step('next-back', 'next-home');
+ok(await page.evaluate(() => window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-history')
+  && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-plan')
+  && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-play')), 'History, Plan and explicit Play journeys include trusted actual mouse dispatch');
 ok(await page.evaluate(() => window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-preview')
   && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-options')
   && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-recording')), 'new journeys include trusted actual mouse dispatch into preview, Options and recording');

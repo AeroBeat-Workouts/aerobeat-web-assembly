@@ -1,0 +1,282 @@
+{
+  "purpose": "Review-only differences against preserved unapproved round3 references, not an approved golden pass.",
+  "residuals": [
+    "Approved revisions include round5 white-backed corner pills replacing domes, plus retained round4 contrast, signup/QR/day Birthday, Home/chip, preview, difficulty and pause/Music changes.",
+    "Unmasked water animation and clouds can also contribute to full-frame differences.",
+    "No round4 golden has Derrick approval. Live bbox/overflow and real mouse tests are separate checks."
+  ],
+  "states": [
+    {
+      "state": "08-home-free-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/08-home-free-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "08-home-free-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "08-home-free-flat-diff.png",
+      "changedPixelsPercent": 26.547,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "08-home-free-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/08-home-free-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "08-home-free-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "08-home-free-vr-diff.png",
+      "changedPixelsPercent": 17.06,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "11-playlist-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/11-playlist-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "11-playlist-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "11-playlist-flat-diff.png",
+      "changedPixelsPercent": 17.974,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "11-playlist-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/11-playlist-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "11-playlist-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "11-playlist-vr-diff.png",
+      "changedPixelsPercent": 15.407,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "13-options-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/13-options-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "13-options-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "13-options-flat-diff.png",
+      "changedPixelsPercent": 27.873,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "13-options-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/13-options-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "13-options-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "13-options-vr-diff.png",
+      "changedPixelsPercent": 17.025,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "19-pause-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/19-pause-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "19-pause-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "19-pause-flat-diff.png",
+      "changedPixelsPercent": 29.993,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "19-pause-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/19-pause-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "19-pause-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "19-pause-vr-diff.png",
+      "changedPixelsPercent": 16.105,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "29-signin-flat-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/29-signin-flat-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "29-signin-flat-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "29-signin-flat-flat-diff.png",
+      "changedPixelsPercent": 14.979,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "29-signin-flat-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/29-signin-flat-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "29-signin-flat-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "29-signin-flat-vr-diff.png",
+      "changedPixelsPercent": 15.485,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "32-age-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/32-age-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "32-age-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "32-age-flat-diff.png",
+      "changedPixelsPercent": 17.025,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "32-age-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/32-age-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "32-age-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "32-age-vr-diff.png",
+      "changedPixelsPercent": 16.257,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "34-handle-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/34-handle-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "34-handle-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "34-handle-flat-diff.png",
+      "changedPixelsPercent": 12.531,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "34-handle-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/34-handle-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "34-handle-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "34-handle-vr-diff.png",
+      "changedPixelsPercent": 14.693,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "51-music-free-flat",
+      "viewport": [
+        1600,
+        1000
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/51-music-free-flat.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "51-music-free-flat.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "51-music-free-flat-diff.png",
+      "changedPixelsPercent": 17.792,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    },
+    {
+      "state": "51-music-free-vr",
+      "viewport": [
+        1280,
+        800
+      ],
+      "status": "candidate",
+      "reference": "round4-diffs/reference/51-music-free-vr.jpg",
+      "referenceBuild": "6f285fe/round3",
+      "actual": "51-music-free-vr.jpg",
+      "actualBuild": "03db9446/index-q1v3tTBe.js",
+      "diff": "51-music-free-vr-diff.png",
+      "changedPixelsPercent": 15.182,
+      "channelThreshold": 24,
+      "defaultTolerancePercent": 5,
+      "withinDefaultTolerance": false
+    }
+  ]
+}

@@ -1,13 +1,15 @@
 """Compare actual mock captures to preserved unapproved round3 references; not goldens."""
 import argparse
 import json
+import os
 from pathlib import Path
 from PIL import Image, ImageChops
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--actual-build', required=True, help='Build that actually produced the current captures; never relabel older images.')
 args = parser.parse_args()
-shots = Path(__file__).resolve().parents[1] / 'shots'
+# Reuse the screenshot runner's output override so older builds are never relabelled.
+shots = Path(os.environ['SHOTS_OUT']) if os.environ.get('SHOTS_OUT') else Path(__file__).resolve().parents[1] / 'shots'
 root = shots / 'round4-diffs'
 rows = []
 for reference in sorted((root / 'reference').glob('*.jpg')):
