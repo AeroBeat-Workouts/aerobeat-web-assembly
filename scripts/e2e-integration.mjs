@@ -73,6 +73,7 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
+import { workoutRecordingFeedbackFixture } from './workout-recording-http-fixture.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -1591,7 +1592,7 @@ async function workoutRecordingFixture(J) {
         return reply({ status: 'processing' });
       }
       if (pathname === '/v1/workout-recordings' || pathname === '/v1/workout-recordings/') return reply({ slots: [] });
-      if (pathname === '/v1/workout-recordings/qa-workout') return reply({ id: 'qa-workout', status: finalized ? 'processing' : 'uploading', observations: [], views: [] });
+      if (pathname === '/v1/workout-recordings/qa-workout') return reply(workoutRecordingFeedbackFixture(Boolean(finalized)));
       violations.push(`unexpected_recording_route:${method}:${pathname}`);
       return reply({});
     }
