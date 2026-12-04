@@ -1,6 +1,6 @@
 # Front-loss test wait: diagnosis and repair
 
-Status: diagnosis complete and minimal fix applied. The actual-loop regression reproduced the same ReferenceError before repair; the repaired loop and recording suites pass. Genuine full-grace rerun remains pending. Parent owns f0hw.24.7.2. The original objective remains open.
+Status: COMPLETE. The actual-loop regression reproduced the same ReferenceError before repair; the minimal existing-J.sleep repair and246 recording checks pass. Genuine220604 then passed172/172 in896seconds, including the real600000ms grace, explicit missing Front, privately playable silent Side and exact native/Pico cleanup. Original feature delivery remains open for combined and installed checks. Parent owns f0hw.24.7.2. The original objective remains open.
 
 ## Exact observed failure
 
