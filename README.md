@@ -47,6 +47,7 @@ This is one Pro feature for webcam and VR workouts. It is not enabled in the pub
 - Video is silent: no microphone, song audio or screen capture. It is stored privately on AeroBeat for automated form feedback, separately from numeric **Capture Data**.
 - There are **three workout slots**. The next durable save replaces the oldest; a failed upload must not erase an older workout. Retained workouts remain available to their owner for viewing and deletion after a downgrade.
 - Ending early still opens feedback. Saving and analysis take time; limited visibility can mean no usable form tips. Two uncalibrated webcams do not provide medical assessment or measured 3D punch speed.
+- Comparisons default to off. Choose **Same camera setup as previous workout** only when the camera arrangement still matches. Otherwise the workout starts a new setup. Reported changes describe visible 2D movement, not proof of better form.
 - Stop camera, signing out or closing the camera page ends capture. Interrupted uploads may be incomplete; closing a page is not a promise of background recovery. Actual server size/duration limits will be documented when the API contract is finalized.
 
 ## BeatSaver import compatibility
