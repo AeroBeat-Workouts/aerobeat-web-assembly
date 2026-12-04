@@ -6,7 +6,9 @@ Derrick19:05 replaced v1 with a real 3D element: Aqua uses a large circle behind
 
 The interactive morph slider and query `frame=0|.5|1` expose saber, intermediate and glove frames. Left/right arrows move toward the actual indicated destination and back on a repeating time curve. Query `motion=0|1` freezes home/out positions for screenshots. Stance proposes paired equipment icons exchanging the lead position; it is explicitly a manual illustration, with no existing runtime stance state, timing or trigger.
 
-Ten actual1440×1180/DPR1 WebGL captures are named `captures/transition-cue-v2-*.png`: three morph frames, both positions of each arrow, stance, Winter and New Year's. The live arrow animation was also exercised in the browser. Zero page/console errors. These are design candidates, NOT product/VR or fidelity acceptance. Runtime UI remains held for Derrick's review. Publisher6364 replaces the old page at the same review prefix, not a new server.
+Ten actual1440×1180/DPR1 WebGL captures are named `captures/transition-cue-v2-*.png`: three morph frames, both positions of each arrow, stance, Winter and New Year's. The live arrow animation was also exercised in the browser. Zero page/console errors. These are design candidates, NOT product/VR or fidelity acceptance. Runtime UI remains held for Derrick's review.
+
+At19:26 the parent independently fetched the published review page and confirmed exact v2 HTML, then opened that actual public URL in Chromium. The WebGL Aqua/glove state rendered without page/console errors. Public capture: `captures/transition-cue-v2-public-aqua-gloves.png`. This verifies the published mockup only, not AeroBeat gameplay. Publisher6364 replaces the old page at the same review prefix, not a new server.
 
 ## Superseded v1 and historical capture diagnosis
 
