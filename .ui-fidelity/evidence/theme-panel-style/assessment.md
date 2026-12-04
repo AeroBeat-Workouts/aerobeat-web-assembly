@@ -22,4 +22,6 @@ The finishes illustrate material direction in2D, not physically accurate reprodu
 
 ## Publication
 
-Pending Coordinator434 GO and bsgen's additive publication to `/review/theme-panels/` with the **Theme panel styles** index button. Only the folder closure is publishable; evidence and this assessment are not public-site files.
+Coordinator434 GO16:37; bsgen published https://www.aerobeat-workouts.com/review/theme-panels/ and the exact **Theme panel styles** review-index button. Publisher reported8files HTTP200/exact source2e5e7d15 bytes/correct MIME/no-cache and completed narrow invalidationI7J35NCEMKXMLN1AS6QIKP1UKX. Root and other pages preserved per publisher. Only the static closure is published; evidence and this assessment are not public-site files.
+
+Parent actual public check `THEME_PANEL_URL=https://www.aerobeat-workouts.com/review/theme-panels/ THEME_PANEL_OUTPUT=.ui-fidelity/evidence/theme-panel-style-public node tools/theme-panel-style-check.mjs` finished EXIT0 at16:45. All4variants/19part parity,6desktop/phone captures and zero page/console errors/overflow passed. Actual panel→Index→Theme panel styles→panel navigation passed, with exactly one index button. Public `report.json` records the tested URL/time and journey. All6public PNGs are byte-identical to the independently reviewed local PNGs; parent also opened actual public desktop/NewYear and phone/Winter. Stop verification: agreed checks passed. Derrick's style selection remains a review decision, not a failed delivery gate.

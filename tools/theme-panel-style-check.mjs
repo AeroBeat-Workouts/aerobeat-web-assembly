@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const root = path.resolve('design/theme-panel-style');
-const out = path.resolve('.ui-fidelity/evidence/theme-panel-style');
+const out = path.resolve(process.env.THEME_PANEL_OUTPUT || '.ui-fidelity/evidence/theme-panel-style');
 await mkdir(out, { recursive: true });
 const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.otf':'font/otf','.txt':'text/plain'};
 const server = createServer(async(req,res) => {
@@ -15,8 +15,8 @@ const server = createServer(async(req,res) => {
     const body = await readFile(file); res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(body);
   } catch { res.writeHead(404).end(); }
 });
-await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
-const url = `http://127.0.0.1:${server.address().port}/`;
+if (!process.env.THEME_PANEL_URL) await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+const url = process.env.THEME_PANEL_URL || `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
 const results = [], errors = [];
 try {
@@ -64,8 +64,19 @@ try {
       results.push({viewport:viewport.name,id,screenshot});
     }
   }
+  let indexJourney = 'local link target only';
+  if (process.env.THEME_PANEL_URL) {
+    await page.locator('.index').click();
+    await page.waitForURL(new URL('../', url).href);
+    const entry = page.getByRole('link', {name:'Theme panel styles',exact:true});
+    assert.equal(await entry.count(),1,'expected one review-index button');
+    assert.equal(await entry.evaluate(a=>a.href),url);
+    await entry.click();
+    await page.waitForSelector('html[data-ready=true]');
+    indexJourney = 'public panel → Index → Theme panel styles → panel passed';
+  }
   assert.equal(errors.length,0,errors.join('\n'));
-  const report={status:'pass',source:geometry.source,geometry:geometry.layout,parts,contrast,results,errors,scope:'Static review mockup browser evidence; not game, WebXR, installed or human acceptance.'};
+  const report={status:'pass',url,testedAt:new Date().toISOString(),indexJourney,source:geometry.source,geometry:geometry.layout,parts,contrast,results,errors,scope:'Static review mockup browser evidence; not game, WebXR, installed or human acceptance.'};
   await writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({status:'pass',variants:4,parts:parts.length,screenshots:results.length,contrast,errors,output:out},null,2));
-} finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
+} finally { await browser.close(); if (server.listening) await new Promise(resolve=>server.close(resolve)); }
