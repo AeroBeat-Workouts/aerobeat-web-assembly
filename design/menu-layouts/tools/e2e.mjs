@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --next-release-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --next-release-only | --between-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const homeV2Only = process.argv.includes('--home-v2-only');
 const nextReleaseOnly = process.argv.includes('--next-release-only');
-if ([homeV2Only, nextReleaseOnly, ...['--discovery-only', '--test-mode-only', '--guest-reaction-only'].map(f => process.argv.includes(f))].filter(Boolean).length > 1)
+const betweenOnly = process.argv.includes('--between-only');
+if ([homeV2Only, nextReleaseOnly, betweenOnly, ...['--discovery-only', '--test-mode-only', '--guest-reaction-only'].map(f => process.argv.includes(f))].filter(Boolean).length > 1)
   throw new Error('Choose one focused suite flag');
 const discoveryOnly = process.argv.includes('--discovery-only');
 const testModeOnly = process.argv.includes('--test-mode-only');
@@ -158,7 +159,7 @@ async function checkText() {
   });
   // New candidate modifiers/fixtures share routes: validate every checkpoint, not
   // merely the first rendering of next-options/themes/ghosts/form.
-  if (!homeV2Only && !nextReleaseOnly && seenScreens.has(stateKey)) return;
+  if (!homeV2Only && !nextReleaseOnly && !betweenOnly && seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
   const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
     .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
@@ -407,6 +408,22 @@ async function checkGuestReactions() {
     'native Sign In Back after guest emoji follows retained Home contract with reaction store unchanged');
   await restorePreviewFixture();
 }
+// The same migrated statistics case runs in Default or its focused selection.
+async function betweenStatsChoices() {
+  // Each native choice changes the prior variant; finish at B like the old A→B cycle.
+  for (const [option, title] of [['C', 'Effort'], ['A', 'Workout'], ['B', 'Streak & score']]) {
+    await step(`stats-${option}`, 'between');
+    ok((await part('between-panel'))?.text.includes(title), `native Demo statistics ${option} actually draws ${title}`);
+  }
+}
+if (betweenOnly) {
+  // Existing screenshot/E2E setup hook establishes a held interstitial, never selects a choice.
+  await page.evaluate(() => window.__mlBetween({ paused: true, option: 'A' }));
+  await settle();
+  ok(await screen() === 'between', 'existing held between-song fixture is ready');
+  await checkText();
+  await betweenStatsChoices();
+}
 if (guestReactionOnly) {
   await page.evaluate(() => {
     window.__ml.state.account = 'guest'; window.__ml.state.calibrated = true; window.__ml.state.input = 'webcam';
@@ -422,7 +439,7 @@ const testMode = {
   click: () => demoAction('interaction'),
   getAttribute: async () => String((await demoSelection()) === 'Selection · Instant tap'),
 };
-if (!homeV2Only && !nextReleaseOnly && !discoveryOnly && !guestReactionOnly) {
+if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
@@ -558,7 +575,7 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles 
 } // retained physical input checks (skipped only by --discovery-only)
 
 // Focus flags never alter the default full old + new gate.
-if (!homeV2Only && !nextReleaseOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
+if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -701,7 +718,7 @@ await step('jump-3', 'confirm');
 await step('confirm-yes', 'pause');
 await step('pause-resume', 'play');
 await songEndsBetween();
-await step('mock-stats-option', 'between');
+await betweenStatsChoices();
 await step('between-pause', 'between');
 await step('between-next', 'play');
 await step('hud-pause', 'pause');
@@ -936,7 +953,7 @@ await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
 
-if (!homeV2Only && !nextReleaseOnly && !testModeOnly && !guestReactionOnly) {
+if (!homeV2Only && !nextReleaseOnly && !betweenOnly && !testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup-webcam');
@@ -1093,6 +1110,10 @@ const previewId = (await params()).id;
 const beforeSave = await savedIds();
 await step('discovery-save-bookmark', 'discovery-preview');
 ok(JSON.stringify(await savedIds()) !== JSON.stringify(beforeSave), 'bookmark changes the shared saved Set');
+const afterBookmarkSave = JSON.stringify(await savedIds());
+await step('mock-star-save-button', 'discovery-preview');
+ok(Boolean(await part('discovery-save-star')) && await part('discovery-save-bookmark') === null
+  && JSON.stringify(await savedIds()) === afterBookmarkSave, 'native Demo changes only the save-button comparison, not the shared saved Set');
 await step('discovery-save-star', 'discovery-preview');
 ok(JSON.stringify(await savedIds()) === JSON.stringify(beforeSave), 'star comparison toggles the same saved Set back, not a second favourite');
 const beforeTheme = await page.evaluate(() => window.__ml.state.prefs.useTheme);
@@ -1159,7 +1180,7 @@ await switchMockHandle(firstHandle);
 await step('discovery-reactions-close', 'discovery-preview');
 ok((await params()).id === previewId, 'closing reactions preserves the current preview');
 const rankingPreviewParams = await params();
-await step('mock-ranking-alternatives', 'discovery-alternatives');
+await step('mock-ranking-options', 'discovery-alternatives');
 for (const [i, label] of ['Recent activity', 'Most hearts this week', 'Completed workouts'].entries()) {
   await step('discovery-ranking-' + i, 'discovery-alternatives');
   ok(await page.evaluate(([index, label]) => {
