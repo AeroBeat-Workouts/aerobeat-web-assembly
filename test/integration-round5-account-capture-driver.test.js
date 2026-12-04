@@ -7,6 +7,42 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../scripts/e2e-integration.mjs', import.meta.url), 'utf8');
 const configSource = source.slice(source.indexOf('function accountCaptureConfig('), source.indexOf('\nconst accountCapture ='));
 const config = vm.runInNewContext(`(${configSource})`);
+const workoutFlags = (values = {}) => vm.runInNewContext(`(() => {
+  ${source.slice(source.indexOf('const workoutPaired ='), source.indexOf('let pairedBackend ='))}
+  return { workoutPaired, workoutNatural, workoutLocalStop };
+})()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse',
+  process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } } });
+
+test('local Front Stop is opt-in, paired only, and rejects natural playback before setup', () => {
+  assert.equal(workoutFlags().workoutLocalStop, false);
+  assert.equal(workoutFlags({ 'workout-paired': true }).workoutLocalStop, false);
+  assert.equal(workoutFlags({ 'workout-paired': true, 'workout-natural': true }).workoutLocalStop, false);
+  assert.equal(workoutFlags({ 'workout-paired': true, 'workout-local-stop': true }).workoutLocalStop, true);
+  assert.throws(() => workoutFlags({ 'workout-local-stop': true }), /requires --workout-paired/);
+  assert.throws(() => workoutFlags({ 'workout-paired': true, 'workout-natural': true, 'workout-local-stop': true }), /rejects --workout-natural/);
+});
+
+test('local Front Stop uses existing native target selection without focus or product writes', () => {
+  const local = source.slice(source.indexOf("if (workoutLocalStop && J.recordingRole === 'front')"), source.indexOf("      await select('strip-settings');", source.indexOf('const readRecording =')));
+  assert.match(local, /await select\('recording-stop-camera'\)/);
+  assert.match(local, /End camera recording/);
+  assert.match(local, /track\.readyState === 'live'/);
+  assert.match(local, /poseFrameCount > before\.poses \+ 3/);
+  assert.match(local, /quiet\.violations\.length === 0/);
+  assert.doesNotMatch(local, /bringToFront|dispatchEvent|\.action\(|endPlaylist\(|\.dispose\(|\.click\(/);
+});
+
+test('paired local Stop retains one Front manifest and exact normal/Side reason and ordered drain checks', () => {
+  const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
+  assert.match(footer, /event\.status === 200 && event\.participant === 'front'\)\.length === 1/);
+  assert.match(footer, /const localFront = workoutLocalStop && event\.participant === 'front'/);
+  assert.match(footer, /event\.manifest\.reason === \(workoutNatural \? 'complete' : 'early_end'\)/);
+  assert.match(footer, /puts\.length === event\.manifest\.chunks\.length/);
+  assert.match(footer, /put\.index === index && put\.epochMs <= event\.epochMs/);
+  assert.match(footer, /front\.stoppedEpochMs < side\.stoppedEpochMs/);
+  assert.match(footer, /both actual ordered native videos decode silently/);
+});
+
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });

@@ -92,6 +92,9 @@ const urlArg = flag('local') === true ? '' : args.find((a) => !a.startsWith('--'
 // Its outer journey allows 65 minutes for setup/drain/decode; the approved external hard stop still wins.
 // Reserve a parent-owned external window for native setup and full decode too.
 // Natural mode sends no pause/end inputs; default paired mode still tests native B pause/early end.
+// --workout-local-stop is OPTIONAL paired EARLY END: native Front Stop while Side/player continue,
+// then the player's normal B/End. It is incompatible with natural completion. This is a strict
+// local-stop drain regression, NOT disconnect/absent-view proof; current dispose may expose data loss.
 // Add --workout-backend-check for HTTP startup/admission only (exits before browser/camera preparation).
 // Paired dependencies: existing built dist, actual backend checkout, ffmpeg/ffprobe, real test Y4M and IWER.
 // Default paired proof is native EARLY END + ordered drain/same-account control. Natural completion
@@ -116,6 +119,8 @@ const workoutActualHitPause = flag('workout-actual-hit-pause') === true;
 if (workoutActualHitPause && (!journeys.includes('workout-recording') || !workoutPaired || flag('workout-natural') === true || round5PlayMode !== 'flow')) throw new Error('--workout-actual-hit-pause requires workout-recording with --workout-paired --round5-play-mode=flow, without --workout-natural');
 if (workoutBudgetPaused && !workoutPaired) throw new Error('--workout-budget-paused requires the actual --workout-paired backend');
 const workoutNatural = flag('workout-natural') === true;
+const workoutLocalStop = flag('workout-local-stop') === true;
+if (workoutLocalStop && (!workoutPaired || workoutNatural)) throw new Error('--workout-local-stop requires --workout-paired and rejects --workout-natural');
 // Unmodified Daily playback may be long. Parent must reserve a larger external window for setup/drain.
 const workoutNaturalTimeoutMs = 50 * 60 * 1000;
 if (workoutNatural && !workoutPaired) throw new Error('--workout-natural requires --workout-paired');
@@ -2005,7 +2010,7 @@ async function round5FirstVertical(J) {
         const app = window.__integration.menu.app;
         const observeQuiet = () => {
           const x = window.__integration, recording = x.workoutRecording;
-          if (!recording.cameraOnly || !recording.cameraArmed) return;
+          if (!recording.cameraOnly || (!recording.cameraArmed && !quiet.watchAfterLocalStop)) return;
           quiet.frames++;
           const poses = x.camera?.session?.cv.getStatus().poseFrameCount ?? 0;
           quiet.firstPoseCount ??= poses; quiet.lastPoseCount = poses;
@@ -2035,6 +2040,36 @@ async function round5FirstVertical(J) {
       });
       const readRecording = () => ev(() => ({ ...window.__integration.workoutRecording,
         media: window.__workoutMedia.recorders.map((record) => ({ ...record })) }));
+      if (workoutLocalStop && J.recordingRole === 'front') J.stopLocalCamera = async () => {
+        must(`${J.j} local Front stop begins during actual native recording`, await until(page, () =>
+          window.__integration.workoutRecording.state === 'recording' && window.__workoutMedia.recorders[0]?.starts === 1
+          && window.__workoutMedia.recorders[0].stops === 0, null, 30000));
+        const cvBefore = await ev(() => ({ poses: window.__integration.camera.session.cv.getStatus().poseFrameCount,
+          tracks: window.__integration.camera.video.srcObject.getVideoTracks().map((track) => track.id) }));
+        must(`${J.j} actual Front target is End camera recording`, await ev(() =>
+          [...window.__integration.round5.kit.items].some((part) => part.key === 'recording-stop-camera'
+            && !part.removing && part.label === 'End camera recording' && !part.disabled)));
+        await ev(() => { window.__workoutQuietObservation.watchAfterLocalStop = true; });
+        // Background native pointer only: never activate the camera tab or override XR interruption.
+        await select('recording-stop-camera');
+        must(`${J.j} native local Front Stop stops only its encoder without leaving the quiet screen`, await until(page, () => {
+          const x = window.__integration, s = x.workoutRecording, media = window.__workoutMedia.recorders;
+          return media.length === 1 && media[0].stops === 1
+            && s.cameraOnly === true && s.cameraMode === 'front-only' && x.round5.route === 'workout-recording';
+        }, null, 30000));
+        must(`${J.j} borrowed CV tracks survive local Stop and moving body input stays quiet`, await until(page, (before) => {
+          const x = window.__integration, session = x.camera?.session, tracks = x.camera?.video.srcObject?.getVideoTracks() ?? [];
+          return before.tracks.length > 0 && tracks.length === before.tracks.length
+            && tracks.every((track) => before.tracks.includes(track.id) && track.readyState === 'live')
+            && session?.cv.running && session.cv.getStatus().poseFrameCount > before.poses + 3
+            && x.workoutRecording.cameraOnly && x.state.mode === 'menu'
+            && !x.state.run && x.round5.route === 'workout-recording';
+        }, cvBefore, 15000));
+        const quiet = await ev(() => window.__workoutQuietObservation);
+        must(`${J.j} no CV navigation or Start across local Stop`, quiet.violations.length === 0, JSON.stringify(quiet));
+        await snapshot('paired-local-front-stopped');
+        await ev(() => { window.__workoutQuietObservation.localStopComplete = true; });
+      };
       await select('strip-settings'); must(`${J.j} native Settings opens`, await route('settings'));
       await select('settings-more'); must(`${J.j} native More opens`, await route('more'));
       await select('more-workout-recording'); must(`${J.j} native Form Tips + Record opens`, await route('workout-recording'));
@@ -2113,6 +2148,28 @@ async function round5FirstVertical(J) {
             playlistMaps: run.playlist.maps.map((item) => item.id), position: run.position };
         });
         await snapshot('paired-playing');
+        if (workoutLocalStop) {
+          const front = J.localStopFront, side = J.localStopSide;
+          const sideBefore = await side.page.evaluate(() => ({ ...window.__workoutMedia.recorders[0] }));
+          must(`${J.j} Side is genuinely recording before local Front Stop`, sideBefore.starts === 1 && sideBefore.stops === 0);
+          await front.stopLocalCamera();
+          const sideAfterStop = await side.page.evaluate(() => ({ ...window.__workoutMedia.recorders[0] }));
+          must(`${J.j} Side encoder continues producing bytes after Front stopped`, await until(side.page, ([before, afterStop]) => {
+            const media = window.__workoutMedia.recorders, x = window.__integration;
+            return media.length === 1 && media[0].starts === 1 && media[0].stops === 0
+              && media[0].pauses === before.pauses && media[0].resumes === before.resumes
+              && media[0].chunks > afterStop.chunks && media[0].bytes > afterStop.bytes && x.workoutRecording.state === 'recording';
+          }, [sideBefore, sideAfterStop], 15000));
+          must(`${J.j} native IWER player remains actually playing after local Front Stop (no interruption bypass)`, await ev(() => {
+            const x = window.__integration;
+            return x.menu.xr.active && x.state.mode === 'game' && x.state.run?.workoutRecording
+              && x.game.graph.gameplay.getSnapshot().session?.state === 'playing';
+          }));
+          must(`${J.j} local Stop sends neither a global End nor another Start`, !pairedBackend.events.some((event) => event.type === 'end')
+            && pairedBackend.events.filter((event) => event.type === 'start').length === 1);
+          await snapshot('paired-playing-after-local-front-stop');
+          await side.shot('workout-paired-side-recording-after-local-front-stop');
+        }
         if (workoutNatural) {
           // No B, End, seek, clock/queue/audio edits or forced advancement. Upload normally throughout.
           must(`${J.j} unmodified Daily naturally reaches Feedback within 50 minutes`, await route('workout-feedback', workoutNaturalTimeoutMs));
@@ -2170,7 +2227,10 @@ async function round5FirstVertical(J) {
           });
           must(`${J.j} paired native early end opens real Feedback before remote drain`, await route('workout-feedback')
             && await until(page, () => window.__integration.workoutRecording.state === 'uploading', null, 30000));
-          must(`${J.j} actual backend has no premature camera finalization`, !pairedBackend.events.some((event) => event.type === 'finalize' && event.status === 200));
+          const premature = pairedBackend.events.filter((event) => event.type === 'finalize' && event.status === 200);
+          must(`${J.j} actual backend has no premature camera finalization except the explicitly stopped Front`, workoutLocalStop
+            ? premature.length <= 1 && premature.every((event) => event.participant === 'front' && event.manifest.partial === true)
+            : premature.length === 0);
           await snapshot('paired-feedback-draining'); pairedBackend.releaseUploads();
         }
         must(`${J.j} camera-less player never encoded video`, await ev(() => window.__workoutMedia.recorders.length === 0));
@@ -2217,10 +2277,13 @@ async function round5FirstVertical(J) {
         must(`${J.j} ${J.recordingRole} follows remote native scheduled start exactly once`, await until(page, () =>
           window.__workoutMedia.recorders[0]?.starts === 1 && window.__integration.workoutRecording.state === 'recording', null, 420000));
         await snapshot('paired-remote-recording');
-        must(`${J.j} ${J.recordingRole} follows player end and drains native final fragment`, await until(page, () => {
+        const localFront = workoutLocalStop && J.recordingRole === 'front';
+        must(`${J.j} ${J.recordingRole} follows ${localFront ? 'native local Stop' : 'player end and drains native final fragment'}`, await until(page, (local) => {
           const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
-          return media?.starts === 1 && media.stops === 1 && ['saved', 'partial'].includes(s.state);
-        }, null, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
+          return media?.starts === 1 && media.stops === 1 && (local
+            ? window.__workoutQuietObservation.localStopComplete === true
+            : ['saved', 'partial'].includes(s.state));
+        }, localFront, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
         if (workoutActualHitPause) must(`${J.j} native event handler bounds completed`, await until(page, () =>
           window.__workoutMedia.recorders.every((m) => m.nativeEvents?.every((e) => Number.isFinite(e.afterDispatchMs))), null, 5000));
         const done = await readRecording();
@@ -2231,8 +2294,11 @@ async function round5FirstVertical(J) {
         J.recordingMedia = done.media;
         must(`${J.j} ${J.recordingRole} silent encoder stayed single-use`, done.media.length === 1 && done.media[0].audioTracks === 0
           && done.media[0].videoTracks === 1 && done.media[0].chunks > 0 && done.media[0].bytes > 0);
-        must(`${J.j} ${J.recordingRole} actual handler accepted exactly one drained manifest`, recordingFixture.events.filter((event) => event.type === 'finalize' && event.status === 200).length === 1);
-        await snapshot('paired-remote-saved'); await sameWorld('paired camera Feedback'); noErrors(J, 'paired camera');
+        // Local Front finalization is required exactly once in the footer AFTER player End;
+        // the actual API only accepts manifests once the shared session has ended.
+        if (!localFront) must(`${J.j} ${J.recordingRole} actual handler accepted exactly one drained manifest`, recordingFixture.events.filter((event) => event.type === 'finalize' && event.status === 200).length === 1);
+        await snapshot(localFront ? 'paired-local-front-after-stop' : 'paired-remote-saved');
+        await sameWorld(localFront ? 'local Front Stop' : 'paired camera Feedback'); noErrors(J, 'paired camera');
         return;
       }
       await select('recording-play');
@@ -2572,6 +2638,7 @@ async function pairedWorkoutRecording(J) {
       const camera = await openJourney('workout-recording', { camera: true, captureViewport: { width: 1600, height: 1000 } });
       camera.recordingRole = role; cameras.push(camera);
     }
+    if (workoutLocalStop) [J.localStopFront, J.localStopSide] = cameras;
     must(`${J.j} three independent contexts on the same browser`, new Set([J.context, ...cameras.map((camera) => camera.context)]).size === 3);
     // Native pointer/XR preparation shares browser focus. Keep camera tasks alive
     // after their actual arm milestone, but give each setup exclusive native input.
@@ -2596,6 +2663,12 @@ async function pairedWorkoutRecording(J) {
       && registrations.some((event) => event.participant === 'player' && event.kind === 'player' && event.role === 'player'));
     must(`${J.j} actual account paired distinct front/side devices in one session`, devices.length === 2
       && new Set(devices.map((event) => event.deviceId)).size === 2 && devices.every((event) => event.sessionId === pairedBackend.sessionId));
+    if (workoutLocalStop) {
+      must(`${J.j} local Front still finalizes exactly one drained partial manifest after later player End`, events.filter((event) =>
+        event.type === 'finalize' && event.status === 200 && event.participant === 'front').length === 1);
+      must(`${J.j} only actual player owns global End after local Front Stop`, events.filter((event) => event.type === 'end').length === 1
+        && events.find((event) => event.type === 'end')?.participant === 'player');
+    }
     must(`${J.j} actual account has one native player start/end and two accepted manifests`, events.filter((event) => event.type === 'start' && event.status === 200).length === 1
       && events.filter((event) => event.type === 'end' && event.status === 200).length === 1
       && events.filter((event) => event.type === 'finalize' && event.status === 200).length === 2);
@@ -2685,7 +2758,14 @@ async function pairedWorkoutRecording(J) {
     }
     must(`${J.j} both actual ${workoutNatural ? 'complete' : 'early-end'} manifests follow every ordered native PUT`, events.filter((event) => event.type === 'finalize' && event.status === 200).every((event) => {
       const puts = events.filter((put) => put.type === 'put' && put.participant === event.participant);
-      return event.manifest.partial === !workoutNatural && event.manifest.reason === (workoutNatural ? 'complete' : 'early_end') && puts.length === event.manifest.chunks.length
+      const localFront = workoutLocalStop && event.participant === 'front';
+      const front = cameras[0].recordingMedia?.[0], side = cameras[1].recordingMedia?.[0];
+      // Local Stop currently has no defined manifest reason: do not invent one or alias it to global End.
+      // Keep the real partial flag and native stop ordering; default/Side reason checks stay exact.
+      const endingMatches = localFront ? event.manifest.partial === true && front?.stops === 1 && side?.stops === 1
+        && front.stoppedEpochMs < side.stoppedEpochMs
+        : event.manifest.partial === !workoutNatural && event.manifest.reason === (workoutNatural ? 'complete' : 'early_end');
+      return endingMatches && puts.length === event.manifest.chunks.length
         && puts.every((put, index) => put.index === index && put.epochMs <= event.epochMs);
     }));
     const streams = await pairedBackend.persist();
