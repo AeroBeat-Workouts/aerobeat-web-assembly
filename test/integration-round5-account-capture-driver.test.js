@@ -9,7 +9,7 @@ const configSource = source.slice(source.indexOf('function accountCaptureConfig(
 const config = vm.runInNewContext(`(${configSource})`);
 const workoutFlags = (values = {}, overrides = {}) => vm.runInNewContext(`(() => {
   ${source.slice(source.indexOf('const workoutPaired ='), source.indexOf('let pairedBackend ='))}
-  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause };
+  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause, workoutFrontInterruption };
 })()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse', round5PlayMode: 'flow',
   process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } }, ...overrides });
 
@@ -99,6 +99,73 @@ test('paired local Stop retains one Front manifest and exact existing partial re
   assert.match(footer, /both actual ordered native videos decode silently/);
 });
 
+test('Front interruption is paired opt-in and mutually excludes natural/local Stop/hit before setup', () => {
+  assert.equal(workoutFlags().workoutFrontInterruption, false);
+  const interrupt = { 'workout-paired': true, 'workout-front-interruption': true };
+  assert.equal(workoutFlags(interrupt).workoutFrontInterruption, true);
+  assert.throws(() => workoutFlags({ 'workout-front-interruption': true }), /requires --workout-paired/);
+  for (const other of ['workout-natural', 'workout-local-stop', 'workout-actual-hit-pause']) {
+    assert.throws(() => workoutFlags({ ...interrupt, [other]: true }), /separate case/);
+    assert.equal(workoutFlags({ 'workout-paired': true, [other]: true }).workoutFrontInterruption, false);
+  }
+});
+
+test('revocation targets exact Front context and requires real native ended/Stop/device_lost, without fallback', () => {
+  const begin = source.indexOf("if (workoutFrontInterruption && J.recordingRole === 'front') J.interruptCamera");
+  const revoke = source.slice(begin, source.indexOf("      await select('strip-settings');", begin));
+  assert.match(revoke, /J\.context\.newCDPSession\(page\)/);
+  assert.match(revoke, /Target\.getTargetInfo/);
+  assert.match(revoke, /Browser\.setPermission/);
+  assert.match(revoke, /permission: \{ name: 'camera' \}, setting: 'denied'/);
+  assert.match(revoke, /browserContextId: targetInfo\.browserContextId/);
+  for (const required of ['m.nativeStopTrusted === true', "t.state === 'ended'", 't.endedTrusted === true', "errorCode === 'device_lost'"]) assert.ok(revoke.includes(required), required);
+  assert.doesNotMatch(revoke, /bringToFront|dispatchEvent|resetPermissions|grantPermissions|\.stop\(|\.action\(|\.dispose\(|endPlaylist\(/);
+  const observer = source.slice(source.indexOf('function observeWorkoutMedia('), source.indexOf('/** Passive production publications'));
+  assert.match(observer, /sample\.endedTrusted = event\.isTrusted/);
+  assert.match(observer, /record\.nativeStopTrusted = event\.isTrusted/);
+});
+
+test('missing Front is exact producer state after unchanged real grace; Side retains private GET and full decode', () => {
+  const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
+  assert.match(footer, /feedback\.limits\?\.finalizationGraceMs/);
+  assert.match(footer, /grace === 600000/);
+  assert.match(footer, /Date\.now\(\) \+ grace \+ 15000/);
+  assert.match(footer, /state === 'uploading' && Date\.now\(\) < deadline/);
+  assert.match(footer, /view\.view === 'front' && view\.state === 'missing'/);
+  assert.match(footer, /view\.view === 'side' && view\.state === 'partial'/);
+  assert.match(source, /!device\.removed \|\| device\.finalized \|\| device\.videoKey/);
+  assert.match(footer, /playback\?view=/);
+  assert.match(footer, /workout-recording-other-fixture/);
+  assert.match(footer, /await video\.arrayBuffer\(\)/);
+  assert.doesNotMatch(footer, /removeDevice\(|setTier\(|finalizationGraceMs\s*=/);
+});
+
+test('real interruption keeps uploads flowing through native global End rather than holding the final fragment', () => {
+  const player = source.slice(source.indexOf('        if (workoutLocalStop || workoutFrontInterruption)'),
+    source.indexOf("        must(`${J.j} camera-less player never encoded video`"));
+  const guard = player.match(/if \(!workoutFrontInterruption\) pairedBackend\.holdUploads\(\);/)?.[0];
+  assert.ok(guard);
+  for (const interruption of [false, true]) {
+    let held = false;
+    vm.runInNewContext(guard, { workoutFrontInterruption: interruption, pairedBackend: { holdUploads: () => { held = true; } } });
+    assert.equal(held, !interruption);
+  }
+  assert.equal(player.match(/pairedBackend\.holdUploads\(/g)?.length, 1);
+  assert.match(player, /await button\('b-button'\)/);
+  assert.match(player, /await route\('workout-feedback'\)/);
+  assert.match(player, /\['uploading', 'saved', 'partial'\]\.includes/);
+});
+
+test('only interruption outer deadline grows to cover actual API grace; other native limits unchanged', () => {
+  const deadline = source.slice(source.indexOf('const journeyTimeoutMs ='), source.indexOf('      const timeout =', source.indexOf('const journeyTimeoutMs =')));
+  const check = (journey, natural = false, interruption = false) => vm.runInNewContext(`(() => { ${deadline}; return journeyTimeoutMs; })()`,
+    { journey, workoutNatural: natural, workoutFrontInterruption: interruption, workoutNaturalTimeoutMs: 3000000 });
+  assert.equal(check('workout-recording'), 480000);
+  assert.equal(check('workout-recording', true), 3900000);
+  assert.equal(check('workout-recording', false, true), 1200000);
+  assert.equal(check('vr-advance'), 720000);
+});
+
 // Execute only the actual runner observation code; no browser, files or native capture.
 const outcomeSource = source.slice(source.indexOf('function cameraRecordingOutcome('), source.indexOf('/** Test-owned HTTP boundary only.'));
 const cameraWaitSource = source.slice(source.indexOf('        const outcome = await until(page, cameraRecordingOutcome'), source.indexOf('        const quiet = await ev', source.indexOf('        const outcome = await until(page, cameraRecordingOutcome')));
@@ -108,7 +175,7 @@ function cameraObservation(state, { local = false, stops = 1, starts = 1, comple
   const writes = [], checks = [], J = { j: 'workout-recording', recordingRole: 'side', errors: [] };
   const events = [{ type: 'forward-error', participant: 'side', message: 'route.fetch: socket hang up', path: '/v1/workout-recordings/s/devices/d/heartbeat' }];
   const context = { window: { __integration: { workoutRecording: recording }, __workoutMedia: { recorders: media },
-    __workoutQuietObservation: { localStopComplete: complete } }, J, page: {}, localFront: local,
+    __workoutQuietObservation: { localStopComplete: complete } }, J, page: {}, localFront: local, interruptedFront: false,
     workoutNatural: true, workoutActualHitPause: false, workoutNaturalTimeoutMs: 3000000, workoutPaired: true, prefix: 'workout-paired-side', outDir: '/source-only',
     recordingFixture: { summary: () => ({ events, actualBackend: true }) }, path: { join: (...parts) => parts.join('/') },
     readRecording: async () => JSON.parse(JSON.stringify({ ...recording, media })), ev: async (fn, arg) => fn(arg),
@@ -147,6 +214,47 @@ test('actual camera success still needs saved/partial or completed local Stop an
     assert.equal(f.writes.length, 0); assert.equal(f.checks.length, 0);
   }
   assert.equal(cameraObservation('uploading', { local: true, complete: false }).outcome({ local: true, wakeOnFailure: true }), false);
+});
+
+test('interruption retains first failure immediately, then waits for independently verified loss and reads fresh media', async () => {
+  const f = cameraObservation('failed', { stops: 0 });
+  f.context.interruptedFront = true;
+  f.recording.errorCode = 'device_lost';
+  f.context.until = async (_page, fn, arg, timeout) => {
+    if (arg.interrupted) {
+      assert.equal(timeout, 15000);
+      assert.equal(f.writes.length, 1, 'first failure persisted before waiting for the revocation actor');
+      assert.equal(f.writes[0].data.recording.media[0].stops, 0);
+      assert.equal(fn(arg), false, 'failure alone cannot satisfy interruption');
+      Object.assign(f.media[0], { stops: 1, nativeStopTrusted: true,
+        trackEnds: [{ initialState: 'live', state: 'ended', endedTrusted: true }] });
+      f.context.window.__workoutQuietObservation.interruptionComplete = true;
+    }
+    return fn(arg);
+  };
+  const done = await f.wait();
+  assert.equal(done.media[0].stops, 1, 'acceptance reads fresh native Stop evidence');
+  assert.equal(f.outcome({}), false, 'expected interruption never weakens ordinary success');
+});
+
+test('interruption success rejects wrong failure, untrusted events and incomplete revocation actor', () => {
+  const f = cameraObservation('failed');
+  f.recording.errorCode = 'device_lost';
+  Object.assign(f.media[0], { nativeStopTrusted: true,
+    trackEnds: [{ initialState: 'live', state: 'ended', endedTrusted: true }] });
+  f.context.window.__workoutQuietObservation.interruptionComplete = true;
+  const check = () => f.outcome({ interrupted: true });
+  assert.equal(check(), true);
+  for (const [object, key, bad] of [
+    [f.recording, 'state', 'disposed'], [f.recording, 'errorCode', 'heartbeat_failed'],
+    [f.media[0], 'starts', 2], [f.media[0], 'stops', 0], [f.media[0], 'nativeStopTrusted', false],
+    [f.media[0], 'trackEnds', []], [f.media[0].trackEnds[0], 'initialState', 'ended'],
+    [f.media[0].trackEnds[0], 'state', 'live'], [f.media[0].trackEnds[0], 'endedTrusted', false],
+    [f.context.window.__workoutQuietObservation, 'interruptionComplete', false]
+  ]) {
+    const previous = object[key]; object[key] = bad;
+    assert.equal(check(), false, key); object[key] = previous;
+  }
 });
 
 test('early snapshot cannot replace the existing actual-hit post-handler-bounds media read', async () => {
@@ -188,7 +296,7 @@ test('actual forward settlement persists sanitized participant errors before fin
 });
 
 test('early observation retains existing final persistence, native observer and independent acceptance assertions', () => {
-  assert.match(source, /addInitScript\(observeWorkoutMedia, workoutActualHitPause \|\| workoutNatural\)/);
+  assert.match(source, /addInitScript\(observeWorkoutMedia, \{ collectActualHitPause: workoutActualHitPause \|\| workoutNatural,/);
   assert.match(source, /persistWorkoutRecordingFixture\(prefix, recordingFixture.summary\(\), J, observed\)/);
   assert.match(source, /native event handler bounds completed/);
   assert.match(source, /done.media.length === 1 && done.media\[0\].audioTracks === 0/);
