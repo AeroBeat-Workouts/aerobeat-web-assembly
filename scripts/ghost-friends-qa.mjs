@@ -15,7 +15,8 @@ const kindOf = (path, method) => path === "/v1/friends/ghosts/find" ? "find" : p
 
 /** Real createAeroWebApi request bridge; no browser token, fake HTTP or tier override.
  * Called after the actual first completed run/IDB admission, before second Start.
- * Parent must expect `Friend ghost ready` during its normal replay oracle.
+ * Prepare leaves Free/local PB selected for the parent's existing replay oracle.
+ * Call play AFTER local PB pause/resume checks, BEFORE Off; finish follows Off.
  * qaRepo is the caller's existing build context, not an alternate API authority. */
 export async function prepareGhostFriendQa({ page, game, check, shot, report, baseUrl, qaRepo }) {
   if (baseUrl !== LOCAL_API) throw new Error("Friend QA is restricted to the approved loopback API");
@@ -121,18 +122,37 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
   check("private browser PUT bytes equal actual current recorder export", audit.uploads.length === 1 && audit.uploads[0].bytes === current.bytes && audit.uploads[0].sha256 === current.sha256, current);
   audit.currentRun = { inputKind: initial.run.inputKind, score: initial.run.score, bytes: current.bytes, sha256: current.sha256, ghostId: shared.ghostId };
   await shot("friend-owner-shared");
-  await bind("paid");
-  check("actual verified Paid account enables Friend option", await game.evaluate(g => !g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled));
-  await game.locator('[data-role="ghost-mode"]').selectOption("friend");
-  await page.waitForFunction(({ id, inputKind }) => { const g = document.querySelector("aero-game"); return g.ghostFriends.some(row => row.ghostId === id && row.expectedIdentity.inputKind === inputKind); }, { id: shared.ghostId, inputKind: initial.run.inputKind }, { timeout: 90000 });
-  await game.locator('[data-role="ghost-friend"]').selectOption(shared.ghostId);
-  await page.waitForFunction(() => document.querySelector("aero-game").ghost.status === "Friend ghost ready", null, { timeout: 90000 });
-  check("real friend find/UI selection binds current chart and input", await game.evaluate((g, expected) => g.ghost.mode === "friend" && g.ghostSelectedFriend?.ghostId === expected.id && g.ghostSelectedFriend.expectedKey === g.ghostRunKey && g.ghostSelectedFriend.expectedIdentity.inputKind === expected.inputKind, { id: shared.ghostId, inputKind: initial.run.inputKind }));
-  await Promise.all([...pending]);
-  check("private friend download matches real uploaded numeric bytes", !wireFailure && audit.downloads.some(row => row.status === 200 && row.bytes === current.bytes && row.sha256 === current.sha256), { downloads: audit.downloads.length, bytes: current.bytes, sha256: current.sha256 });
-  check("persona/mode/friend selection never creates another automatic share", audit.requests.filter(row => row.kind === "allocate").length === 1 && audit.requests.filter(row => row.kind === "allocate").every(row => row.role === "free"));
-  await shot("friend-selected");
+  await game.locator('[data-role="ghost-mode"]').selectOption("personal_best");
+  check("prepare preserves Free local PB for genuine second Start and pause/resume", await game.evaluate(g => g.ghost.mode === "personal_best" && g.ghostAccountApi.athlete.tier === "free"));
   return {
+    async play({ start, menu, snapshot, waitState }) {
+      await openMenu(); await bind("paid");
+      check("actual verified Paid account enables Friend option", await game.evaluate(g => !g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled));
+      check("friend playback retains the actual run input kind", await game.evaluate((g, inputKind) => g.sessionInputKind === inputKind, initial.run.inputKind));
+      await game.locator('[data-role="ghost-mode"]').selectOption("friend");
+      await page.waitForFunction(({ id, inputKind }) => { const g = document.querySelector("aero-game"); return g.ghostFriends.some(row => row.ghostId === id && row.expectedIdentity.inputKind === inputKind); }, { id: shared.ghostId, inputKind: initial.run.inputKind }, { timeout: 90000 });
+      await game.locator('[data-role="ghost-friend"]').selectOption(shared.ghostId);
+      await page.waitForFunction(() => document.querySelector("aero-game").ghost.status === "Friend ghost ready", null, { timeout: 90000 });
+      check("real friend find/UI selection binds current chart and input", await game.evaluate((g, expected) => g.ghost.mode === "friend" && g.ghostSelectedFriend?.ghostId === expected.id && g.ghostSelectedFriend.expectedKey === g.ghostRunKey && g.ghostSelectedFriend.expectedIdentity.inputKind === expected.inputKind, { id: shared.ghostId, inputKind: initial.run.inputKind }));
+      if (initial.run.inputKind === "xr") {
+        // Real parent Start re-enters native XR and performs the existing T-pose.
+        await start();
+      } else {
+        await menu(false);
+        await game.evaluate(async g => { await g.lifecycleIntentTail; await g.resume(); });
+      }
+      await waitState("playing");
+      await page.waitForFunction(() => { const g = document.querySelector("aero-game"); return g.ghost.status === "Friend ghost ready" && g.graph.audio.getClockSnapshot().playing && g.graph.renderer.describe().ghost.visible; }, null, { timeout: 90000 });
+      const before = await snapshot("friend-started");
+      await page.waitForFunction(ms => { const g = document.querySelector("aero-game"); return g.graph.gameplay.getSnapshot().session.timelinePositionMs > ms + 500 && g.graph.audio.getClockSnapshot().playing && g.graph.renderer.describe().ghost.visible; }, before.songMs, { timeout: 15000 });
+      const playing = await snapshot("friend-playing");
+      check("real Paid friend ghost visible with correct mode and advancing music", playing.ghostMode === "friend" && playing.ghost.visible && playing.ghost.mode === playing.variant.mode && playing.clock.playing && playing.songMs > before.songMs + 500 && playing.inputKind === initial.run.inputKind && (initial.run.inputKind !== "xr" || playing.camera === null), playing);
+      audit.playback = { inputKind: playing.inputKind, mode: playing.ghost.mode, visible: playing.ghost.visible, clockPlaying: playing.clock.playing, songMsBefore: before.songMs, songMsAfter: playing.songMs };
+      await Promise.all([...pending]);
+      check("private friend download matches real uploaded numeric bytes", !wireFailure && audit.downloads.some(row => row.status === 200 && row.bytes === current.bytes && row.sha256 === current.sha256), { downloads: audit.downloads.length, bytes: current.bytes, sha256: current.sha256 });
+      check("persona/mode/friend selection never creates another automatic share", audit.requests.filter(row => row.kind === "allocate").length === 1 && audit.requests.filter(row => row.kind === "allocate").every(row => row.role === "free"));
+      await shot("friend-playing");
+    },
     async finish() {
       try {
         await openMenu(); await bind("free"); await ownedRefresh();
