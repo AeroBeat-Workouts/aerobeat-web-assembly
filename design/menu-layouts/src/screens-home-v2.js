@@ -166,11 +166,15 @@ function demo({ kit, nav }) {
 }
 function header({ kit, nav, menu }, narrow) {
   const W = narrow ? 560 : 720;
-  const out = [part(kit, 'v2-top-bar', 800, 114, W, 102, (g, width) => {
-    const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
-    avatar(g, name, 40, 43, 23); text(g, name, 78, 40, { size: 23, max: width - 310 });
-    text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 78, 70, { size: 16, color: CTA, max: width - 280 });
-  }, () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }))];
+  // The account hit region stops before the utilities. A full-width account
+  // target wins the runtime's overlap-area picker and steals their real clicks.
+  const profileWidth = W - 220;
+  const out = [part(kit, 'v2-header-bg', 800, 114, W, 102),
+    part(kit, 'v2-top-bar', 800 - W / 2 + profileWidth / 2, 114, profileWidth, 102, (g, width) => {
+      const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
+      avatar(g, name, 40, 43, 23); text(g, name, 78, 40, { size: 23, max: width - 90 });
+      text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 78, 70, { size: 16, color: CTA, max: width - 60 });
+    }, () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }), { kind: 'plate', noMat: true, depth: 1.79 })];
   const right = 800 + W / 2;
   const utilities = [
     ['fullscreen', 'fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})],

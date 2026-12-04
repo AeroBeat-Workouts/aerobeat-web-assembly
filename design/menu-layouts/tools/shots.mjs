@@ -392,7 +392,7 @@ async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, 
         }
         if (leak) probe.leaks.push(i.key);
       }
-      if (performance.now() - start >= 1100) { menu.app.off('update', sample); probe.after = readOffset(); probe.done = true; }
+      if (performance.now() - start >= 1500) { menu.app.off('update', sample); probe.after = readOffset(); probe.done = true; }
     };
     sample(); menu.app.on('update', sample);
     const c = dev.controllers.right, R = menu.context.camera.parent.getPosition(), head = dev.position;
@@ -404,7 +404,8 @@ async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, 
   }, { key, prefixes, contentKey, viewport });
   await page.waitForTimeout(200);
   await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
-  await page.waitForTimeout(150);
+  // Menu targets require the real520ms hold, unlike the gallery's press verbs.
+  await page.waitForTimeout(700);
   await page.evaluate(() => {
     const c = window.__xrDevice.controllers.right;
     c.updateButtonValue('trigger', 0); c.quaternion.set(0, 1, 0, 0);
@@ -443,7 +444,10 @@ for (const xr of [false, true]) {
       await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
       await page.locator('#vr').click();
     }
-    await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 }).catch(async error => {
+      console.error('XR entry diagnostic', await page.evaluate(() => ({ screen: window.__ml.nav.current, xr: { available: window.__ml.menu.xr.available, active: window.__ml.menu.xr.active }, controls: [...window.__ml.kit.items].filter(i => i.alive && !i.removing && ['v2-top-bar', 'v2-utility-vr'].includes(i.key)).map(i => ({ key: i.key, disabled: i.disabled, show: i.show, want: i.want, rect: window.__ml.menu.hands.targetsOnScreen()[i.id] })) })));
+      throw error;
+    });
     await rebaseShotBars(page);
     if (await page.locator('#demo').isVisible()) throw new Error('Flat Demo button must hide in XR; world-space Demo replaces it');
     await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-open'), null, { timeout: 15000 });
