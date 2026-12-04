@@ -3,7 +3,9 @@
 // exporter, closed loader and native GP. Not genuine review/installed acceptance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bakeMusicalVariantPlan, bakeAuthoredStanceActions, convertDifficulty, deriveBeatSaberSpawnTiming, exportConvertedPackages, inspectAuthoredPackageExport } from '@aerobeat/web-content-authoring';
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { bakeMusicalVariantPlan, bakeAuthoredVariantPlan, bakeAuthoredStanceActions, convertDifficulty, deriveBeatSaberSpawnTiming, exportConvertedPackages, inspectAuthoredPackageExport } from '@aerobeat/web-content-authoring';
 import { createAeroContentRuntime } from '@aerobeat/web-content';
 import { createAeroGameplaySessionCoordinator } from '@aerobeat/web-gameplay';
 import { normalizeAuthoredTransitionSelection, prepareAuthoredTransitionContent, authoredContentAt, authoredRenderEventsAt, authoredFrameSongMs } from '../src/authored-transition-runtime.js';
@@ -26,9 +28,10 @@ test('review selection has no sign-theme configuration or invented environment s
 const durationMs = 60000;
 const timing = { anchorMs: 0, tempoSegments: [{ startBeat: 0, bpm: 120 }], stopSegments: [], timeSignatureSegments: [{ startBeat: 0, numerator: 4, denominator: 4 }] };
 const policy = { cueLeadMs: 3000, recoveryMs: 500, maximumShiftMs: 0, minimumSpacingMs: 4000, beatStep: .25 };
-let fixturePromise;
+let fixturePromise, manualFixturePromise;
 function fixture() { return fixturePromise ??= makeFixture(); }
-async function makeFixture() {
+function manualFixture() { return manualFixturePromise ??= makeFixture(true); }
+async function makeFixture(manual = false) {
   const sourceHash = `sha256:${'7'.repeat(64)}`;
   // Every ordinary note survives conversion. Both mode charts carry all three;
   // the authored native SDK selects the applicable demand in each segment.
@@ -43,10 +46,11 @@ async function makeFixture() {
   const pkg = converted.package;
   const plan = (variant, seconds) => bakeMusicalVariantPlan({ variant, timing, durationMs, occupiedIntervalsMs: [], policy,
     analysis: { schema: 'bsgen.musical-analysis', schemaVersion: 1, sections: [], drops: seconds.map((chartSeconds, i) => ({ id: `${variant}-${i}`, chartSeconds, strength: .8, confidence: .7, reasons: ['sustained_energy_release'] })) } });
-  const mixed = plan('mixed', [10, 40]);
-  const ninety = plan('ninety', [18, 24, 30, 36]);
+  const authoredPlan = (variant, seconds, cueLeadMs) => bakeAuthoredVariantPlan({ variant, timing, durationMs, occupiedIntervalsMs: [], policy: { ...policy, cueLeadMs }, actions: seconds.map((seconds, index) => ({ id: `${variant}-manual-${index}`, authoredBeat: seconds * 2 })) });
+  const mixed = manual ? authoredPlan('mixed', [10, 40], 2400) : plan('mixed', [10, 40]);
+  const ninety = manual ? authoredPlan('ninety', [18, 24], 600) : plan('ninety', [18, 24, 30, 36]);
   assert.equal(mixed.transitions.length, 2);
-  assert.equal(ninety.transitions.length, 4);
+  assert.equal(ninety.transitions.length, manual ? 2 : 4);
   const stanceActions = bakeAuthoredStanceActions({ timing, durationMs, actions: [{ id: 'authored-stance', authoredBeat: 39, targetStance: 'right-front' }], mixedPlan: mixed, occupiedIntervalsMs: [], transitionPlans: [{ plan: mixed, recoveryMs: policy.recoveryMs }, { plan: ninety, recoveryMs: policy.recoveryMs }] });
   assert.equal(stanceActions.length, 1);
   const musicalVariants = { schema: 'aerobeat.musical-variants', schemaVersion: 3, plannerVersion: '3.0.0', durationMs, policy, lateJudgementMs: 1000, activityIntervalsMs: [],
@@ -83,8 +87,8 @@ function selection(packageId) { return normalizeAuthoredTransitionSelection({ pa
 const clock = (ms, playing) => ({ contextTimeSeconds: ms / 1000, positionSeconds: ms / 1000, playing });
 const identities = Object.fromEntries(['flow', 'boxing'].map((mode, i) => [mode, { schema: 'aerobeat/equipment_config_identity', version: 1, algorithm: 'sha256', value: String(i + 1).repeat(64) }]));
 
-for (const xr of [false, true]) test(`actual binary→closed loader→assembly→native Mixed/heading SDK (${xr ? 'VR' : 'normal'})`, async () => {
-  const data = await fixture();
+for (const [xr, manual] of [[false, false], [true, false], [false, true], [true, true]]) test(`actual binary→closed loader→assembly→native Mixed/heading SDK (${xr ? 'VR' : 'normal'}, ${manual ? 'authored 2400/600ms left/return' : 'legacy detected route'})`, async () => {
+  const data = await (manual ? manualFixture() : fixture());
   const content = await load(data.exported.bytes, data.packageId);
   const held = content.getMusicalVariants();
   assert.equal(held.schemaVersion, 3);
@@ -111,6 +115,19 @@ for (const xr of [false, true]) test(`actual binary→closed loader→assembly�
     assert.equal(cue.startMs, transition.cueTimeMs);
     assert.equal(cue.endMs, transition.cutTimeMs, 'binary-loaded source effective point owns cue end');
   }
+  if (manual) {
+    assert.equal(prepared.modePlan.cueDurationMs, 2400);
+    assert.equal(prepared.headingPlan.cueDurationMs, 600);
+    assert.deepEqual(prepared.headingPlan.transitions.map(cut => [cut.cutTimeMs, cut.state.clockPosition, cut.state.headingDegrees]), [[18000, 11, 330], [24000, 12, 0]]);
+    assert.deepEqual(prepared.timeline.cues.map(cue => [cue.kind, cue.startMs, cue.endMs]), [
+      ['boxing', 7600, 10000], ['left', 17400, 18000], ['stance', 19500, 20500], ['right', 23400, 24000], ['flow', 37600, 40000]
+    ]);
+    for (const cue of prepared.timeline.cues) {
+      assert.equal(authoredTransitionStateAt(prepared.timeline, cue.startMs).cue.id, cue.id);
+      assert.equal(authoredTransitionStateAt(prepared.timeline, cue.endMs - .001).cue.id, cue.id);
+      assert.notEqual(authoredTransitionStateAt(prepared.timeline, cue.endMs).cue?.id, cue.id);
+    }
+  }
   const stance = held.stanceActions[0];
   const stanceCue = prepared.timeline.cues.find(item => item.id === stance.id);
   assert.ok(stanceCue);
@@ -121,6 +138,8 @@ for (const xr of [false, true]) test(`actual binary→closed loader→assembly�
   const configuration = stream => ({ packageId: stream.packageId, selectedVariant: stream.selectedVariant, resolvedEvents: stream.resolvedEvents });
   game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
   game.configureAuthoredHeadingPlan(prepared.headingPlan);
+  assert.equal(game.getSnapshot().session.state, 'calibrating');
+  assert.deepEqual(game.requestStart(0, { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: xr ? 'xr' : 'camera' }), { accepted: false, reason: 'calibration_required' });
   const input = { sourceIdentity: 'synthetic-runtime-input', calibration: { calibrationId: 'runtime-calibration', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
   game.advance({ timestampMs: 0, clock: clock(0, false), input });
   assert.equal(game.requestStart(0, { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: xr ? 'xr' : 'camera' }).accepted, true);
@@ -128,7 +147,7 @@ for (const xr of [false, true]) test(`actual binary→closed loader→assembly�
   assert.equal(game.getSnapshot().session.state, 'playing');
   // No contact is synthesized: advancing the real SDK produces ordinary misses.
   let wallMs = 10;
-  const probes = [0, 6999, 7000, 9999, 10000, 14999, 15000, 17999, 18000, 20000, 21000, 23999, 24000, 30000, 36000, 39999, 40000, 49000];
+  const probes = [0, 6999, 7000, 7600, 9999, 10000, 14999, 15000, 17400, 17999, 18000, 19500, 20000, 20500, 21000, 23400, 23999, 24000, 30000, 36000, 37600, 39999, 40000, 49000];
   for (const songMs of probes) {
     const state = authoredTransitionStateAt(prepared.timeline, songMs);
     const measuredMs = wallMs++;
@@ -212,4 +231,106 @@ test('explicit package selection and closed loader refuse mismatched or missing 
     await assert.rejects(() => prepareAuthoredTransitionContent(runtime, { selection: chosen }), missing === 'all' ? /no loaded musical annotations/ : /both Mixed and ninety/);
     runtime.destroy();
   }
+});
+
+test('native authored heading admission accepts adjacent 10/11/12/1/2 routes, keeps closed negative gates', async () => {
+  const data = await manualFixture();
+  const content = await load(data.exported.bytes, data.packageId);
+  const chosen = selection(data.packageId); assert.ok(chosen);
+  const prepared = await prepareAuthoredTransitionContent(content, { selection: chosen });
+  const configure = () => {
+    const game = createAeroGameplaySessionCoordinator();
+    const configuration = stream => ({ packageId: stream.packageId, selectedVariant: stream.selectedVariant, resolvedEvents: stream.resolvedEvents });
+    game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+    return game;
+  };
+  // This wider route exercises the native admission boundary, not a claim that
+  // the current two-cut manual producer emits all these states or detector data.
+  const route = { ...structuredClone(prepared.headingPlan), transitions: [11, 10, 11, 12, 1, 2, 1, 12].map((clockPosition, index) => {
+    const cutTimeMs = 18000 + index * 2000;
+    return { id: `ninety:authored:adjacent-${index}`, sourceCandidateId: `adjacent-${index}`, sourceCandidateKind: 'authored', cueTimeMs: cutTimeMs - 600, cutTimeMs, authoredBeat: cutTimeMs / 500, state: { clockPosition, headingDegrees: clockPosition % 12 * 30 } };
+  }) };
+  const game = configure();
+  game.configureAuthoredHeadingPlan(route);
+  for (const [index, cut] of route.transitions.entries()) {
+    game.seekTo(cut.cutTimeMs - .001);
+    assert.deepEqual(game.getSnapshot().authoredHeadingPlan.currentState, index ? route.transitions[index - 1].state : route.initialState);
+    game.seekTo(cut.cutTimeMs);
+    assert.deepEqual(game.getSnapshot().authoredHeadingPlan.currentState, cut.state);
+  }
+  game.destroy();
+  for (const [label, mutate] of [
+    ['unknown mode field', plan => { plan.unapproved = true; }],
+    ['zero duration', plan => { plan.cueDurationMs = 0; }],
+    ['negative duration', plan => { plan.cueDurationMs = -1; }],
+    ['nonfinite duration', plan => { plan.cueDurationMs = Infinity; }],
+    ['duration/cut mismatch', plan => { plan.cueDurationMs++; }]
+  ]) {
+    const rejected = createAeroGameplaySessionCoordinator();
+    const plan = structuredClone(prepared.modePlan); mutate(plan);
+    const configuration = stream => ({ packageId: stream.packageId, selectedVariant: stream.selectedVariant, resolvedEvents: stream.resolvedEvents });
+    assert.throws(() => rejected.configureAuthoredModePlan({ plan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities }), { code: 'authored_mode_plan_invalid' }, label);
+    rejected.destroy();
+  }
+  for (const [label, mutate] of [
+    ['unknown heading field', plan => { plan.unapproved = true; }],
+    ['zero heading duration', plan => { plan.cueDurationMs = 0; }],
+    ['heading duration mismatch', plan => { plan.cueDurationMs++; }],
+    ['nonadjacent teleport', plan => { plan.transitions[0].state = { clockPosition: 10, headingDegrees: 300 }; }],
+    ['outside ninety range', plan => { plan.transitions[1].state = { clockPosition: 9, headingDegrees: 270 }; }],
+    ['clock/degree disagreement', plan => { plan.transitions[0].state.headingDegrees = 30; }],
+    ['unfinished manual route', plan => { plan.transitions.pop(); }],
+    ['detected route may not use manual excursion', plan => { for (const cut of plan.transitions) { cut.sourceCandidateKind = 'drop'; cut.id = `ninety:drop:${cut.sourceCandidateId}`; } }]
+  ]) {
+    const rejected = configure();
+    const plan = structuredClone(route); mutate(plan);
+    assert.throws(() => rejected.configureAuthoredHeadingPlan(plan), { code: 'authored_heading_plan_invalid' }, label);
+    rejected.destroy();
+  }
+  content.destroy();
+});
+
+test('optional unchanged genuine five-cue binary admits native VR calibration/Start and exact-cut seeks', async t => {
+  const artifact = new URL('../../.mixed-engine-authoring/.tmp/engine-review-15e09-easy/hand-authored-review.aeropkg', import.meta.url);
+  let bytes;
+  try { bytes = await readFile(artifact); } catch (error) {
+    if (error.code === 'ENOENT') { t.skip('genuine private .tmp artifact absent; persistent producer-backed manual regression still runs'); return; }
+    throw error;
+  }
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'ea298468fd5faba22d223eff8144b6dac387e7001a9e409b9b0e6471a6d8ddd3', 'use original full-five artifact, never a replacement or edited sidecar');
+  const metadata = await inspectAuthoredPackageExport(bytes);
+  const content = await load(bytes, metadata.packageId);
+  t.after(() => content.destroy());
+  const chosen = selection(metadata.packageId); assert.ok(chosen);
+  const prepared = await prepareAuthoredTransitionContent(content, { selection: chosen, xr: true });
+  const before = JSON.stringify(prepared);
+  assert.equal(prepared.modePlan.cueDurationMs, 2400);
+  assert.equal(prepared.headingPlan.cueDurationMs, 600);
+  assert.deepEqual(prepared.headingPlan.transitions.map(cut => cut.state.clockPosition), [11, 12]);
+  assert.deepEqual(prepared.timeline.cues.map(cue => cue.kind).sort(), ['boxing', 'flow', 'left', 'right', 'stance']);
+  const game = createAeroGameplaySessionCoordinator({ countdownStepMs: 1 });
+  t.after(() => game.destroy());
+  const configuration = stream => ({ packageId: stream.packageId, selectedVariant: stream.selectedVariant, resolvedEvents: stream.resolvedEvents });
+  game.configureAuthoredModePlan({ plan: prepared.modePlan, flowConfiguration: configuration(prepared.flow), boxingConfiguration: configuration(prepared.boxing), equipmentConfigIdentities: identities });
+  game.configureAuthoredHeadingPlan(prepared.headingPlan);
+  const request = { schema: 'aerobeat/gameplay_session_start', version: 1, purpose: 'play', input: 'xr' };
+  assert.deepEqual(game.requestStart(0, request), { accepted: false, reason: 'calibration_required' });
+  const input = { sourceIdentity: 'synthetic-xr-calibration-for-source-test', calibration: { calibrationId: 'genuine-package-test-calibration', readiness: 'countdown' }, tracking: { gameplayPaused: false, freshCalibrationRequired: false }, countdownFrozen: false, latestEvidence: null, straightQualifications: [] };
+  game.advance({ timestampMs: 0, clock: clock(0, false), input });
+  assert.equal(game.requestStart(0, request).accepted, true);
+  for (const at of [1, 2, 3]) game.advance({ timestampMs: at, clock: clock(0, false) });
+  assert.equal(game.getSnapshot().session.state, 'playing');
+  game.pause(4);
+  const cuts = [...prepared.modePlan.transitions, ...prepared.headingPlan.transitions].map(cut => cut.cutTimeMs);
+  for (const songMs of [...cuts.flatMap(cut => [cut - .001, cut]), ...cuts.reverse(), 0]) {
+    game.seekTo(songMs);
+    const expected = authoredTransitionStateAt(prepared.timeline, songMs);
+    assert.equal(game.getSnapshot().selectedVariant.mode, expected.mode);
+    assert.deepEqual(game.getSnapshot().authoredHeadingPlan.currentState, { clockPosition: expected.clockPosition, headingDegrees: expected.headingDegrees });
+    assert.equal(game.getJudgements().length, 0);
+  }
+  game.reset(5);
+  assert.equal(game.getSnapshot().selectedVariant.mode, 'flow');
+  assert.equal(game.getSnapshot().authoredHeadingPlan.currentState.headingDegrees, 0);
+  assert.equal(JSON.stringify(prepared), before, 'native lifecycle leaves all real selected streams and source sidecar unchanged');
 });
