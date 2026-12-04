@@ -48,7 +48,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
   }
   check("actual fixture identities are distinct", snapshots.free.athleteId !== snapshots.paid.athleteId);
   audit.identities = ["FixtureFree#0259:free", "FixtureDev2#3277:paid"];
-  const uploadUrls = new Set(), downloadUrls = new Set(), pending = new Set(); let wireFailure = false;
+  const uploadUrls = new Map(), downloadUrls = new Set(), pending = new Set(); let wireFailure = false;
   // Diagnostics only: never rewrite fetch URLs or weaken private-object authorization.
   const canonical = raw => { const url = new URL(raw); url.searchParams.sort(); return url.href; };
   const putRequests = new WeakMap();
@@ -57,12 +57,12 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
     if (request.method() !== "PUT") return;
     observation.putRequestsSeen++;
     if (!uploadUrls.has(request.url())) {
-      try { if ([...uploadUrls].some(url => canonical(url) === canonical(request.url()))) observation.canonicalOnlyMatches++; }
+      try { if ([...uploadUrls.keys()].some(url => canonical(url) === canonical(request.url()))) observation.canonicalOnlyMatches++; }
       catch { observation.urlObservationErrors++; }
       return;
     }
     observation.exactMatches++;
-    const entry = { method: "PUT", exactAllocationMatch: true, responseStatus: null, failure: null };
+    const entry = { method: "PUT", ghostId: uploadUrls.get(request.url()), exactAllocationMatch: true, responseStatus: null, failure: null };
     putRequests.set(request, entry); observation.requests.push(entry);
     // Chromium may omit CDP postDataEntries for a real fetch(Blob). Missing
     // observer bytes are NOT a failed upload; mandatory private readback is below.
@@ -91,7 +91,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
     try {
       const result = await apis[role].request(path, options);
       audit.requests.push({ role, kind, status: result.status });
-      if (result.body?.uploadUrl) uploadUrls.add(result.body.uploadUrl);
+      if (result.body?.uploadUrl) uploadUrls.set(result.body.uploadUrl, result.body.ghostId);
       if (result.body?.downloadUrl) downloadUrls.add(result.body.downloadUrl);
       if (kind === "allocate") audit.submittedRun = { requestId: options.body.requestId, score: options.body.score, format: options.body.format, schemaVersion: options.body.schemaVersion, bytes: options.body.byteSize, completed: options.body.completed === true, explicitConsent: options.body.shareWithFriends === true, identityHash: fingerprint(options.body.compatibleIdentity) };
       if (kind === "complete") audit.published = result.body?.published === true;
@@ -171,9 +171,9 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
   return {
     // Parent may query the exact Request retained in private Node memory. This
     // supplies correlation only; it does not remove or suppress a runner error.
-    isVerifiedUploadCleanup(request) {
+    isVerifiedPutCleanup(request) {
       const put = putRequests.get(request);
-      return Boolean(put?.exactAllocationMatch && put.responseStatus === 200 && put.failure === "net::ERR_ABORTED" && audit.published === true && audit.uploadReadback?.exactCurrentExportMatch);
+      return Boolean(put?.exactAllocationMatch && put.ghostId === shared.ghostId && request.method() === "PUT" && put.responseStatus === 200 && put.failure === "net::ERR_ABORTED" && audit.published === true && audit.uploadReadback?.exactCurrentExportMatch);
     },
     async play({ start, menu, snapshot, waitState }) {
       await openMenu(); await bind("paid");
