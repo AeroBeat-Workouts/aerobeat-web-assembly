@@ -149,13 +149,14 @@ export const accountLegalUrls = {
 function data({ kit, nav }) {
   const openLegal = key => { if (accountLegalUrls[key]) window.open(accountLegalUrls[key], '_blank', 'noopener,noreferrer'); };
   return [panel(kit, 'More', 'Privacy, legal information and account data, in one place.'),
-    button(kit, 'data-sharing', 'Sharing & privacy', 800, 325, 1000, () => nav.go('privacy')),
-    button(kit, 'data-terms', 'Terms', 800, 400, 1000, () => openLegal('terms'), { disabled: !accountLegalUrls.terms }),
-    button(kit, 'data-policy', 'Privacy Policy', 800, 475, 1000, () => nav.go('privacy-policy', { from: 'settings-data' })),
-    button(kit, 'data-copyright', 'Copyright / DMCA', 800, 550, 1000, () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }),
-    button(kit, 'data-download', 'Download my data', 800, 625, 1000, () => nav.go('account-data-download')),
-    button(kit, 'data-delete', 'Delete my account', 800, 700, 1000, () => nav.go('account-data-delete')),
-    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 775, 80)];
+    // Two columns with clear gaps: legal on the left, sharing and account data on the right.
+    button(kit, 'data-terms', 'Terms', 525, 345, 500, () => openLegal('terms'), { disabled: !accountLegalUrls.terms }),
+    button(kit, 'data-policy', 'Privacy Policy', 525, 455, 500, () => nav.go('privacy-policy', { from: 'settings-data' })),
+    button(kit, 'data-copyright', 'Copyright / DMCA', 525, 565, 500, () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }),
+    button(kit, 'data-sharing', 'Sharing & privacy', 1075, 345, 500, () => nav.go('privacy')),
+    button(kit, 'data-download', 'Download my data', 1075, 455, 500, () => nav.go('account-data-download')),
+    button(kit, 'data-delete', 'Delete my account', 1075, 565, 500, () => nav.go('account-data-delete')),
+    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 720, 80)];
 }
 function rights({ kit, nav, params = {} }) {
   const deleting = nav.current === 'account-data-delete';
