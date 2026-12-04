@@ -1,0 +1,264 @@
+{
+  "state": "71-options-fixed-level",
+  "registeredState": "options-fixed-level",
+  "mode": "vr",
+  "tier": "structural",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/71-options-fixed-level-vr.png",
+      "bytes": 722343,
+      "sha256": "fdfc5fe44426c7c8e7474fae87cfa5d8236736725eb9b9479097555c57533626"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/71-options-fixed-level-vr.json",
+      "bytes": 82907,
+      "sha256": "c6075eb5772b0d51e05cb9158649e65681356d0c10e356d93e58a51fe2a3c78b"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-004053/round5-account-paid-vr-paid-options-fixed3.png",
+      "bytes": 705676,
+      "sha256": "9ee9501c176d7f178881f6cbb0033260849d9f177e18f3935e07fb8469e087ac"
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-004053/round5-account-paid-vr-paid-options-fixed3.observation.json",
+      "bytes": 180083,
+      "sha256": "f9d447450f9c3b612ca084d9cfab2183738f90505442a998ea9f4bd9ed713d2c"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-004053/metrics.json",
+      "bytes": 11219,
+      "sha256": "31ec8ddfa32857401089eae78e06ab04ffc051a990173b466395a881d0eea1be"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-004053/round5-account-paid-vr-native.json",
+      "bytes": 308886,
+      "sha256": "3d19ad397b4b2bccc6dcdc7d75a7d9101d3d60562a305abefffa884beb0da8bc"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "actualCaptureHostParentReported": "dgx-spark-a",
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "c0b66884",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualTestRevision": "687d0a58",
+  "actualProductCommitParentReported": "c0b6688480f1d62f0331cbec69c8db8335e73e02",
+  "actualBundleParentReported": "integration-X_Yyermn.js",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "beforeAfterPartDeltas": [
+    {
+      "path": "/1/materials/rows/1/parameters/uHover",
+      "before": 0.9999999999999997,
+      "after": 0.9999999999999999
+    },
+    {
+      "path": "/5/materials/rows/1/parameters/uHover",
+      "before": 2.3287692225245204e-61,
+      "after": 1.4341744945969543e-70
+    }
+  ],
+  "sampleSpanMilliseconds": 1705.6999998092651,
+  "actualBeforeContext": {
+    "label": "round5-account-paid-vr-paid-options-fixed3",
+    "phase": "before",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796344859671.6,
+    "sampledAt": 75865.19999980927,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": "options",
+    "difficulty": 3,
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualAfterContext": {
+    "label": "round5-account-paid-vr-paid-options-fixed3",
+    "phase": "after",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796344859671.6,
+    "sampledAt": 77570.89999961853,
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "route": "options",
+    "difficulty": 3,
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": true,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": false,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "referenceContext": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322087773.2,
+    "sampledAt": 24646.800000190735,
+    "screen": "options",
+    "route": "options",
+    "params": {
+      "id": "daily"
+    },
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "xrActive": true,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "functionalRunContextOnly": {
+    "passes": 66,
+    "total": 66,
+    "pageErrors": []
+  },
+  "pairing": "Valid source/state/tier/viewport/DPR/XR/PNG-binding comparison; not an atomic GPU-frame promise. VR head/camera projection correspondence is unmeasured; raw image offset remains explicit.",
+  "referenceRecipeEvidence": "Fixed level and Level 3 actually drawn in reference; actual difficulty=3 and matching labels. No obsolete Fixed1 recipe substitution."
+}

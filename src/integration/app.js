@@ -40,7 +40,7 @@ import { ageView, handleSuggestions, createFriendsController } from "./friends.j
 import { ownBirthday, birthdayDateError, birthdayPayload, stepBirthdayDay, isLocalBirthday } from "./birthday.js";
 import { createKitHost } from "./kit/adapter.js";
 import { createRound5Host } from "./round5-host.js";
-import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from "./round5-primary.js";
+import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from "./round5-primary.js";
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from "./round5-issue.js";
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from "./round5-account.js";
 import { buildIdentityText } from "./build-identity.js";
@@ -221,7 +221,7 @@ function bindRound5(m) {
     const id = m.screen?.id;
     if (state.mode === "game") {
       camera?.setVisible(false);
-      if (state.run?.xr || m.xr.active || !flatUi.phase) host.suspend();
+      if (!gameRunActive() || !flatUi.phase || (!flatGameActive() && flatUi.phase !== "between")) host.suspend();
       nativeScreen = id; return;
     }
     if (kitHost?.open) { host.suspend(); camera?.setVisible(true); nativeScreen = id; return; }
@@ -240,7 +240,7 @@ function bindRound5(m) {
   };
   m.app.on("update", tick);
   const offXr = m.xr.onChange(() => {
-    if (state.mode === "game") { if (m.xr.active) host.suspend(); return; }
+    if (state.mode === "game") { tick(); return; }
     if (host.active) showRound5(vertical.route);
   });
   m.onDestroy(() => { tornDown = true; offGameplay?.(); offGameplay = null; m.app.off("update", tick); offXr(); });
@@ -248,13 +248,16 @@ function bindRound5(m) {
   showRound5(vertical.route);
 }
 
+function gameRunActive(run = state.run, map = run?.map) {
+  return state.mode === "game" && run && state.run === run && run.map === map && Boolean(run.xr) === Boolean(menu?.xr?.active);
+}
 function flatGameActive(run = state.run, map = run?.map) {
-  return state.mode === "game" && run && state.run === run && run.map === map && !run.xr && !menu?.xr?.active;
+  return gameRunActive(run, map) && !run.xr;
 }
 function flatGameView(snapshot) {
   const run = state.run, gameplay = snapshot?.services?.gameplay ?? flatUi.session;
   const session = gameplay?.session, mix = getAudioMixSnapshot();
-  return { xr: false, playlist: { name: run.playlist.name, songs: run.queue.map((map) => ({ title: map.songName, artist: map.artist, coverImage: imageFor(map.cover) })) },
+  return { xr: Boolean(run.xr), playlist: { name: run.playlist.name, songs: run.queue.map((map) => ({ title: map.songName, artist: map.artist, coverImage: imageFor(map.cover) })) },
     currentIndex: run.position, completedIndices: run.songs.flatMap((song, i) => song.end === "completed" ? [i] : []),
     score: gameplay?.scorePartitions?.[0]?.score,
     positionSec: Number.isFinite(session?.timelinePositionMs) ? session.timelinePositionMs / 1000 : undefined,
@@ -263,7 +266,8 @@ function flatGameView(snapshot) {
     busy: !["playing", "countdown", "paused_manual"].includes(session?.state) };
 }
 function showFlatGameplay(phase, view = flatUi.view) {
-  if (!flatGameActive()) return;
+  // XR keeps its stock gameplay/Pause owner; only approved Between shares this host.
+  if (!gameRunActive() || (phase !== "between" && !flatGameActive())) return;
   flatUi.phase = phase; flatUi.view = view;
   // Hidden disables ALL native extras. Keep it false while these parts own input;
   // createRound5Host suppresses only stock roots/handles on every update.
@@ -272,7 +276,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
   if (round5Host.active && round5Host.route === phase) { round5Host.update(view); return; }
   round5Host.show(phase, (kit) => phase === "between" ? renderBetween(kit, view, {
     countdownPause: (paused) => { void flatGameCommand(paused ? "pause" : "resume"); },
-    end: () => { if (!flatUi.busy && flatGameActive()) backButton.click(); },
+    end: () => { if (!flatUi.busy && gameRunActive()) backButton.click(); },
   }) : phase === "paused"
     ? renderPaused(kit, view, {
       resume: () => { void flatGameCommand("resume"); },
@@ -290,7 +294,7 @@ function showFlatGameplay(phase, view = flatUi.view) {
     }) : renderPlaying(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
 }
 function mountFlatGameplay(run) {
-  if (!flatGameActive(run)) return;
+  if (!gameRunActive(run)) return;
   kitHost?.close();
   flatUi.betweenDone = false; flatUi.betweenKey = null;
   flatUi.run = run; flatUi.map = run.map;
@@ -298,27 +302,31 @@ function mountFlatGameplay(run) {
 }
 async function flatGameCommand(command) {
   const run = state.run, map = run?.map;
-  if (!flatGameActive(run, map) || flatUi.busy) return;
+  if (!gameRunActive(run, map) || flatUi.busy || (!flatGameActive(run, map) && (flatUi.phase !== "between" || !["pause", "resume"].includes(command)))) return;
   flatUi.busy = true; round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public methods already return their one authoritative full snapshot. Do not
     // call getSnapshot again, and never build full snapshots in the frame tick.
     const snapshot = await (command === "pause" ? game.pause("round5_pause") : command === "calibrate" ? game.forceCalibrate() : game.resume());
-    if (!flatGameActive(run, map)) return;
+    if (!gameRunActive(run, map)) return;
     flatUi.session = snapshot?.services?.gameplay ?? flatUi.session;
     const paused = flatUi.session?.session?.state === "paused_manual";
     flatUi.betweenKey = null;
     if (!syncBetween(flatUi.session)) showFlatGameplay(paused ? "paused" : "playing", flatGameView(snapshot));
-  } catch (error) { if (flatGameActive(run, map)) { say(`Could not ${command}: ${message(error)}`); round5Host.update(flatUi.view); } }
+  } catch (error) { if (gameRunActive(run, map)) { say(`Could not ${command}: ${message(error)}`); round5Host.update(flatUi.view); } }
   finally { if (state.run === run && run?.map === map) flatUi.busy = false; }
 }
 function syncBetween(gameplay) {
   const run = state.run, outgoing = run?.songs?.[run.position - 1];
-  if (!flatGameActive() || flatUi.run !== run || flatUi.map !== run.map || run.position <= 0 || outgoing?.end !== "completed" || outgoing.map?.id !== run.queue[run.position - 1]?.id || flatUi.betweenDone) return false;
+  if (!gameRunActive() || flatUi.run !== run || flatUi.map !== run.map || run.position <= 0 || outgoing?.end !== "completed" || outgoing.map?.id !== run.queue[run.position - 1]?.id || flatUi.betweenDone) return false;
   const session = gameplay?.session, countdown = gameplay?.countdown;
   if (session?.state === "playing") {
     flatUi.betweenDone = true;
-    if (flatUi.phase === "between") { showFlatGameplay("playing", flatGameView()); return true; }
+    if (flatUi.phase === "between") {
+      if (flatGameActive()) showFlatGameplay("playing", flatGameView());
+      else { flatUi.phase = null; leaveRound5(); if (!menu.hidden) menu.setHidden(true); }
+      return true;
+    }
     return false;
   }
   const counting = session?.state === "countdown" && [3, 2, 1].includes(countdown?.value);
@@ -339,7 +347,7 @@ function syncBetween(gameplay) {
 }
 function syncFlatGameplay(gameplay) {
   flatUi.session = gameplay;
-  if (!flatGameActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || flatUi.busy) return;
+  if (!gameRunActive() || flatUi.run !== state.run || flatUi.map !== state.run.map || flatUi.busy) return;
   const session = gameplay?.session;
   if (["completed", "stopped"].includes(session?.state)) {
     // Preserve the game's real Song complete dwell; no invented between-song clock.
@@ -347,7 +355,7 @@ function syncFlatGameplay(gameplay) {
     if (!menu.hidden) menu.setHidden(true);
     return;
   }
-  if (syncBetween(gameplay)) return;
+  if (syncBetween(gameplay) || !flatGameActive()) return;
   if (session?.state === "paused_manual" && flatUi.phase !== "paused") {
     showFlatGameplay("paused", flatGameView(game.getSnapshot()));
   } else if (flatUi.phase === "paused" && session?.state !== "paused_manual") {
@@ -458,8 +466,11 @@ function chromeParts(kit) {
       label: menu.xr.active ? "Exit VR" : "Fullscreen", icon: menu.xr.active ? "exitvr" : "fullscreen",
       onSelect: () => { void (menu.xr.active ? menu.xr.exit() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((e) => say(message(e))); } },
     { kind: "pill", name: "strip-settings", x: 904, y: 958, w: 190, h: 58, depth: 1.6, size: 21, label: "Settings", icon: "settings", onSelect: () => showRound5("settings") },
-    { kind: "pill", name: "account-chip", x: 1390, y: 66, w: 320, h: 70, icon: "account",
-      label: auth.athlete ? (friendsCtl?.state.me?.handle?.split("#")[0] ?? "Your account") : "Guest Athlete", onSelect: () => { void showAccountPlace(); } },
+    accountSummarySpec(kit, () => ({
+      signedIn: Boolean(auth.athlete),
+      handle: auth.athlete?.friends?.handle,
+      tierLabel: tierLabel(state.athleteTier),
+    }), () => { void showAccountPlace(); }),
   ];
 }
 function showRound5(route, supplied = null, actions = null) {
@@ -555,7 +566,7 @@ function showRound5(route, supplied = null, actions = null) {
     const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
     const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);
     return { ...screen, parts: [...screen.parts, ...chrome],
-      update(next) { update(next); for (const p of extras) p.redraw(); },
+      update(next) { update(next); for (const p of extras) p.redraw(); chrome.find((p) => p.key === "account-chip")?.redraw(); },
       reveal(o) { reveal(o); kit.reveal(chrome, o); }, remove() { remove(); for (const p of chrome) kit.remove(p); } };
   });
 }
@@ -694,7 +705,11 @@ async function playSong(run) {
     state.mode = "game";
     menu.setHidden(true);
     stopMenuCamera();
-    try { await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] }); run.hostedStarted = true; }
+    try {
+      await game.playInHostedVr({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, { maps: [{ id: map.id, name: map.songName }] });
+      run.hostedStarted = true;
+      if (state.run === run && run.map === map) mountFlatGameplay(run);
+    }
     catch (error) { say(`Could not start VR play: ${message(error)}`); backToMenu(); }
     return;
   }
@@ -721,8 +736,8 @@ async function playLibrarySong(run, selection) {
     else {
       showHosted(true);
       await game.playInHosted({ app: menu.app, camera: menu.context.camera, parent: menu.rig }, selection, { purpose: run.purpose });
-      if (state.run === run) mountFlatGameplay(run);
     }
+    if (state.run === run) mountFlatGameplay(run);
     run.hostedStarted = true;
   } catch (error) { say(`Could not start ${run.map.songName}: ${message(error)}`); backToMenu(); }
 }

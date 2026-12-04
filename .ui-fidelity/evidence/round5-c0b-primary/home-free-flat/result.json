@@ -1,0 +1,40 @@
+{
+  "case": "home-free-flat",
+  "state": "home-free",
+  "referenceId": "08-home-free",
+  "mode": "flat",
+  "tier": "structural",
+  "verdict": "FAIL",
+  "basis": "Observed account-summary structural mismatch, not advisory pixel percentage or UNKNOWN private values. Parent QA owns final required-row disposition.",
+  "artifacts": {
+    "reference.png": "reference.png",
+    "actual.png": "actual.png",
+    "diff-raw.png": "diff-raw.png",
+    "diff-visual-4x.png": "diff-visual-4x.png",
+    "side-by-side.png": "side-by-side.png",
+    "reference-actual-diff.png": "reference-actual-diff.png",
+    "metric.json": "metric.json",
+    "token-parity.md": "token-parity.md",
+    "token-parity.json": "token-parity.json",
+    "pair-context.json": "pair-context.json",
+    "residual-deltas.json": "residual-deltas.json"
+  },
+  "rawPercent": 54.96,
+  "threshold40Percent": 13.191,
+  "rawPixels": 879360,
+  "threshold40Pixels": 211056,
+  "regions": 1195,
+  "tinyRegions": {
+    "regionsAtMost2Pixels": 783,
+    "pixels": 1025,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "propertyRows": 303,
+  "propertyStatusesNotAcceptanceCounts": {
+    "DIFFERENT": 4,
+    "FAIL": 9,
+    "PASS": 240,
+    "RESIDUAL": 9,
+    "UNKNOWN": 41
+  }
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "class": "structural",
+    "description": "Account summary replaced by 320x70 one-line account button at y66, versus reference320x130 at y96. Tier, score and weekday summary roles absent; real numeric values are not fabricated. This remains a measured structural mismatch even with valid genuine identity."
+  },
+  {
+    "class": "below-tier",
+    "description": "World/water/glass animation remains live; CSS freeze and fonts-ready do not freeze native/shader rendering. No new masks or tolerance."
+  },
+  {
+    "class": "capture-issue",
+    "description": "Selected fallback, native mesh/supplier closure and reference material values UNKNOWN. Backing-canvas history is not isolated screenshot-frame paint; stability flags and hash only bracket observations."
+  },
+  {
+    "class": "accepted-scope",
+    "description": "Prototype Test badge/footer not applicable under plan; reference pixels retained unmasked."
+  },
+  {
+    "class": "token",
+    "description": "Exact observed Home crown-fill Canvas paint differs on foryou-recommended, foryou-popular, foryou-newToYou and search: reference#ffc93c versus actual#ffd978. Both are actual recorded fill values, not pixels or inferred named supplier tokens. Four exact-color assertions FAIL; no new tolerance."
+  },
+  {
+    "class": "content",
+    "description": "Live playlist titles/art/counts differ from mock content. Daily duration is blank after separator; recommendation subtitles are empty rather than mock category labels. Literal mock strings/counts are not acceptance assertions, but missing metadata remains explicit."
+  },
+  {
+    "class": "accepted-scope",
+    "description": "Actual Friends panel is retained existing product functionality absent in this specific frozen anchor. No matching reference fabricated."
+  },
+  {
+    "class": "below-tier",
+    "description": "Actual recorded-camera wrist targets overlay Home and partially cover daily metadata/Friends area; reference has none. No mask applied."
+  }
+]

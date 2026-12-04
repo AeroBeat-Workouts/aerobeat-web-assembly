@@ -138,13 +138,13 @@ export function createDrawing(tokens) {
     else if (kind === 'lock') { g.lineWidth = u * 0.22; g.beginPath(); g.arc(cx, cy - u * 0.25, u * 0.5, Math.PI, 0); g.stroke(); rr(g, cx - u * 0.75, cy - u * 0.25, u * 1.5, u * 1.15, u * 0.2); g.fill(); }
     g.restore();
   }
-  /** The Premium crown: sunlight gold with an ink outline. */
+  /** Approved common crown gold (810b438 kit.js166), not the theme's sunlight fill. */
   function crown(g, cx, cy, u) {
     g.save();
     g.beginPath();
     g.moveTo(cx - u, cy + u * 0.6); g.lineTo(cx - u, cy - u * 0.35); g.lineTo(cx - u * 0.45, cy + u * 0.05); g.lineTo(cx, cy - u * 0.7);
     g.lineTo(cx + u * 0.45, cy + u * 0.05); g.lineTo(cx + u, cy - u * 0.35); g.lineTo(cx + u, cy + u * 0.6); g.closePath();
-    g.fillStyle = palette.sun; g.fill(); g.lineWidth = Math.max(1.2, u * 0.14); g.lineJoin = 'round'; g.strokeStyle = palette.ink; g.stroke();
+    g.fillStyle = '#FFC93C'; g.fill(); g.lineWidth = Math.max(1.2, u * 0.14); g.lineJoin = 'round'; g.strokeStyle = palette.ink; g.stroke();
     g.restore();
   }
   /** A crown badge: white disc with the crown, for the corner of a locked item. */

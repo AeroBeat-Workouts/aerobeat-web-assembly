@@ -42,6 +42,37 @@ const score = (n) => Number.isFinite(n) ? n.toLocaleString('en-US') : '—';
 const back = (s, action, subtitle) => s.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120,
   label: 'Back', icon: 'back', name: 'back', onSelect: () => action() }, (v) => ({ sub: subtitle?.(v) ?? null }));
 
+/** Shared chrome spec from approved 810b438 main.js; host owns lifetime/data.
+ * readView returns actual {signedIn, handle?, tierLabel?}; never mock stats.
+ * Rebuild through the existing host on guest/sign-in changes (supplier geometry
+ * is fixed at add). For same-role profile changes redraw the native chrome part.
+ * Score and workout-day data have no bound product supplier: their slots stay
+ * blank, not zero/unworked. Existing account glyph is a non-personal placeholder.
+ */
+export function accountSummarySpec(kit, readView, onSelect) {
+  const signedIn = readView().signedIn === true, { T, glyph } = kit.draw;
+  return { kind: 'pill', name: 'account-chip', x: 1390, y: signedIn ? 96 : 66,
+    w: 320, h: signedIn ? 130 : 70, depth: 1.75, onSelect,
+    draw(g, W, H) {
+      const view = readView();
+      if (view.signedIn !== true) {
+        glyph(g, 'account', 44, H / 2, 15);
+        T(g, 'Guest Athlete', 74, H / 2 + 8, { size: 22, max: W - 110 });
+        return;
+      }
+      glyph(g, 'account', 48, 43, 15);
+      T(g, typeof view.handle === 'string' ? view.handle.split('#')[0] : '', 80, 34, { size: 20, max: W - 170 });
+      T(g, view.tierLabel ?? '', 80, 56, { size: 14, weight: 400, color: kit.tokens.soft });
+      g.beginPath(); g.arc(W - 50, 43, 24, 0, 7); g.fillStyle = '#fff'; g.fill();
+      g.lineWidth = 3; g.strokeStyle = kit.tokens.palette.lagoon; g.stroke();
+      T(g, '', W - 50, 51, { size: 22, align: 'center' });
+      // Empty score circle and stamp area mean UNKNOWN, not mock54/zero/false.
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((day, i) => {
+        T(g, day, 56 + i * (W - 112) / 6, 86, { size: 11, weight: 400, align: 'center', max: 32 });
+      });
+    } };
+}
+
 /** Three recommendation slots, no heading or prototype discovery/Mock controls. */
 export function renderHome(kit, view, actions) {
   const s = screen(kit, view), { T, coverDisc, wrapLines } = kit.draw, SOFT = kit.tokens.soft;

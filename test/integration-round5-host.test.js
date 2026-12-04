@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { createRound5Host } from '../src/integration/round5-host.js';
 import { buildIdentityText } from '../src/integration/build-identity.js';
-import { renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
+import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam } from '../src/integration/round5-primary.js';
 import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/integration/round5-issue.js';
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
 import { renderPlaying, renderPaused, renderBetween } from '../src/integration/round5-gameplay.js';
@@ -14,6 +14,8 @@ import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
+const tierStart = source.indexOf('function tierLabel(');
+const tierLabelSource = source.slice(tierStart, source.indexOf('\n', tierStart));
 let kitSerial = 0;
 function kitFixture() {
   const items = new Set(), serial = kitSerial++;
@@ -63,7 +65,7 @@ function fixture() {
     game: { lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
-    renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
+    accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
     renderIssueChooser, playlistIssueContext, issueFormUrl, renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights,
     Image: class {}, HTMLVideoElement: class {},
     document: { querySelector() { return { click() { calls.push(['camera']); } }; } },
@@ -72,7 +74,7 @@ function fixture() {
     message: (e) => String(e), say(s) { calls.push(['say', s]); }, isLocalBirthday: () => false,
   };
   vm.createContext(context);
-  vm.runInContext(`${block}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
+  vm.runInContext(`${block}\n${tierLabelSource}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.key === name);
   return { context, menu, kit, calls, daily, snapshot, part };
@@ -189,8 +191,8 @@ test('same-route birthday uses presenter updates and keeps live native identity'
   c.probe.showRound5('home'); c.probe.showRound5('birthday', v, a); assert.notEqual(part('age-month').id, id);
 });
 
-test('actual incoming subscription updates only coarse changes, keeps outgoing result, cancels/resumes new three, and unsubscribes', async () => {
-  const f = fixture(), c = f.context; const run = runFixture(f);
+for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscription keeps outgoing result, native cancel/fresh three, lifetime and sole gameplay owner`, async () => {
+  const f = fixture(), c = f.context; const run = runFixture(f, xr);
   const next = { id: 'next-real', songName: 'Incoming', artist: 'Incoming artist' };
   run.queue.push(next); run.songs.push({ map: run.map, end: 'completed', score: 987, hits: 7, misses: 1, maxCombo: 5 }); run.position = 1; run.map = next;
   let listener, subscriptions = 0, disposals = 0;
@@ -204,24 +206,46 @@ test('actual incoming subscription updates only coarse changes, keeps outgoing r
   for (let i = 0; i < 20; i++) { listener(snapshot('countdown', 3, i)); f.menu.tick(); }
   assert.equal(subscriptions, 1); assert.equal(c.flatUi.view, view); assert.equal(f.part('between-panel').id, id);
   listener(snapshot('countdown', 1)); assert.equal(c.flatUi.view.remainingSec, 1);
-  c.game.pause = async () => ({ services: { gameplay: snapshot('paused_manual', null) } });
-  c.game.resume = async () => ({ services: { gameplay: snapshot('countdown', 3) } });
-  await c.probe.flatGameCommand('pause'); assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.countdownPaused, true); assert.equal(c.flatUi.view.remainingSec, undefined);
-  await c.probe.flatGameCommand('resume'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.countdownPaused, false);
-  listener(snapshot('playing', null)); assert.equal(c.round5Host.route, 'playing');
-  listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, 'playing', 'later manual resume is not another between-song transition');
+  let pauses = 0, resumes = 0;
+  c.game.pause = async (reason) => { pauses++; assert.equal(reason, 'round5_pause'); return { services: { gameplay: snapshot('paused_manual', null) } }; };
+  c.game.resume = async () => { resumes++; return { services: { gameplay: snapshot('countdown', 3) } }; };
+  f.part('between-pause').onSelect(); await flush();
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.countdownPaused, true); assert.equal(c.flatUi.view.remainingSec, undefined);
+  f.part('between-pause').onSelect(); await flush();
+  assert.equal(pauses, 1); assert.equal(resumes, 1); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.countdownPaused, false);
+  assert.equal(c.flatUi.view.xr, xr); assert.equal(c.flatUi.view.outgoingSummary, run.songs[0]);
+  assert.equal(run.position, 1); assert.equal(run.map, next); assert.equal(f.part('between-panel').id, id);
+  assert.equal(f.part('between-next').hidden, true); assert.equal(f.part('hud-pause'), undefined);
+  listener(snapshot('playing', null)); assert.equal(c.round5Host.route, xr ? null : 'playing');
+  listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, xr ? null : 'playing', 'later manual resume is not another between-song transition');
+  if (xr) {
+    assert.equal(f.menu.hidden, true); assert.equal(c.round5Host.active, false);
+    listener(snapshot('paused_manual', null)); f.menu.tick();
+    assert.equal(c.round5Host.active, false, 'ordinary XR Pause/B remains game-owned');
+    assert.equal(f.part('hud-pause'), undefined); assert.equal(f.part('pause-resume'), undefined);
+    assert.equal(f.menu.stock.root.enabled, true); assert.equal(f.menu.stock.handle.disabled, false);
+  }
   c.round5Host.dispose(); assert.equal(disposals, 1);
   f.menu.destroy(); assert.equal(disposals, 1); listener(snapshot('countdown', 1)); assert.equal(c.round5Host.active, false);
 });
 
-function runFixture(f) {
-  const c = f.context, run = { xr: false, map: f.daily.maps[0], playlist: f.daily, queue: f.daily.maps, position: 0, songs: [] };
-  c.probe.leaveRound5(); c.state.mode = 'game'; c.state.run = run; f.menu.setHidden(true);
+function runFixture(f, xr = false) {
+  const c = f.context, run = { xr, map: f.daily.maps[0], playlist: f.daily, queue: f.daily.maps, position: 0, songs: [] };
+  c.probe.leaveRound5(); c.state.mode = 'game'; c.state.run = run; f.menu.xr.active = xr; f.menu.setHidden(true);
   c.flatUi.session = { session: { state: 'playing', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] };
   c.probe.mountFlatGameplay(run);
   return run;
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('both queued XR start paths bind the native incoming observer after the existing hosted start', () => {
+  const start = source.indexOf('  if (xr) {\n    // One VR scene:');
+  const beatSaver = source.slice(start, source.indexOf('\n  state.mode = "game";', start));
+  assert.match(beatSaver, /await game\.playInHostedVr\([\s\S]*?if \(state\.run === run && run\.map === map\) mountFlatGameplay\(run\)/);
+  const imported = source.slice(source.indexOf('async function playLibrarySong('), source.indexOf('async function playDownloaded('));
+  assert.match(imported, /if \(run\.xr\) await game\.playInHostedVr\(/);
+  assert.match(imported, /\n    }\n    if \(state\.run === run\) mountFlatGameplay\(run\);/);
+});
 
 test('flat native Pause/Resume/Menu use public lifecycle once and preserve exact hud geometry/native input', async () => {
   const f = fixture(), { context: c, menu, calls, part, kit } = f;

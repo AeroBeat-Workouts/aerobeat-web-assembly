@@ -202,6 +202,17 @@ test('blocked, disabled, hidden, removing, not-live and ray/tracked arms cannot 
   }
 });
 
+test('natural Between drive admits XR through unchanged native selection, checks fresh three and restores stock XR owner', () => {
+  const flow = source.slice(source.indexOf("    if (process.argv.includes('--round5-between')) {"), source.indexOf("      await button('b-button');"));
+  assert.doesNotMatch(flow, /!vrMode\s*&&|game\.(pause|resume)\(|startRun\(|dispatchEvent\(|\.fulfill\(/);
+  assert.equal((flow.match(/await select\('between-pause'\)/g) ?? []).length, 2);
+  assert.match(flow, /g\.countdown\?\.value === 3/);
+  assert.match(flow, /await sameWorld\('native Between paused', true\)/);
+  assert.match(flow, /next\.position === 1 && next\.map !== outgoingMap && next\.outgoing === outgoingMap/);
+  assert.match(flow, /x\.round5\.route === null && x\.menu\.hidden && x\.menu\.xr\.active/);
+  assert.match(flow, /window\.__xrRec\.calls\.length === 1 && window\.__xrRec\.ends === 0/);
+});
+
 test('remote fixture path comparison preserves all actual-browser recording guards', () => {
   // Execute only the real path/argv check, not a simulated browser or product flow.
   const code = source.slice(source.indexOf('const browserY4m ='), source.indexOf('} finally { await cdp.detach(); }'));

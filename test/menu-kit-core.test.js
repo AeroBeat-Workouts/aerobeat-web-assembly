@@ -193,6 +193,22 @@ test('menu destruction invokes kit teardown and failed redraw restores diagnosti
   assert.equal(s.supplierDisposals(), 1);
 });
 
+test('approved crown gold is component paint, independent of theme sunlight and cue pills', (t) => {
+  const s = setup(t);
+  for (const sun of ['#FFD978', '#ABCDEF']) {
+    const tokens = { ...s.kit.tokens, palette: { ...s.kit.tokens.palette, sun, ink: '#123456' } };
+    const draw = createDrawing(tokens), crown = canvasContext(), badge = canvasContext(), cue = canvasContext();
+    draw.crown(crown, 20, 20, 12);
+    assert.deepEqual(crown.fills, ['#FFC93C']);
+    assert.equal(crown.strokeStyle, '#123456', 'crown outline still uses this kit ink');
+    draw.crownBadge(badge, 20, 20, 12);
+    assert.deepEqual(badge.fills, ['#fff', '#FFC93C']);
+    draw.sunPill(cue, 'Cue', 0, 0);
+    assert.deepEqual(cue.fills, [sun], 'cue pill retains the supplied sunlight color');
+    assert.equal(tokens.palette.sun, sun, 'crown must not mutate shared tokens');
+  }
+});
+
 test('drawing tokens and overflow diagnostics are kit-owned, and corner content stays white', (t) => {
   const s = setup(t, { palette: { ink: '#123456', cloud: '#ffffff' } });
   const it = s.kit.add({ ...part, accent: true });

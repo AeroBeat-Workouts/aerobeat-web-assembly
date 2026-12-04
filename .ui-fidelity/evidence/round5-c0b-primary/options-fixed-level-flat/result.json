@@ -1,0 +1,41 @@
+{
+  "case": "options-fixed-level-flat",
+  "state": "options-fixed-level",
+  "referenceId": "71-options-fixed-level",
+  "mode": "flat",
+  "tier": "structural",
+  "verdict": "FAIL",
+  "basis": "Observed account-summary structural mismatch, not advisory pixel percentage or UNKNOWN private values. Parent QA owns final required-row disposition.",
+  "artifacts": {
+    "reference.png": "reference.png",
+    "actual.png": "actual.png",
+    "diff-raw.png": "diff-raw.png",
+    "diff-visual-4x.png": "diff-visual-4x.png",
+    "side-by-side.png": "side-by-side.png",
+    "reference-actual-diff.png": "reference-actual-diff.png",
+    "metric.json": "metric.json",
+    "token-parity.md": "token-parity.md",
+    "token-parity.json": "token-parity.json",
+    "pair-context.json": "pair-context.json",
+    "residual-deltas.json": "residual-deltas.json"
+  },
+  "rawPercent": 49.6915,
+  "threshold40Percent": 8.4108125,
+  "rawPixels": 795064,
+  "threshold40Pixels": 134573,
+  "regions": 854,
+  "tinyRegions": {
+    "regionsAtMost2Pixels": 437,
+    "pixels": 615,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "propertyRows": 323,
+  "propertyStatusesNotAcceptanceCounts": {
+    "APPROVED-DELTA": 6,
+    "DIFFERENT": 4,
+    "FAIL": 5,
+    "PASS": 267,
+    "RESIDUAL": 3,
+    "UNKNOWN": 38
+  }
+}

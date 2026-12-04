@@ -1816,20 +1816,21 @@ async function round5FirstVertical(J) {
     must(`${J.j} actual calibration reaches playing (never forced ready)`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing', null, 120000));
     await sameWorld('hosted gameplay', true); await snapshot('playing');
     if (process.argv.includes('--round5-between')) {
-      must(`${J.j} natural Between check is flat, with a genuine queued next song`, !vrMode && await ev(() => window.__integration.state.run.queue.length > 1));
+      must(`${J.j} natural Between has a genuine queued next song in this mode`, await ev(() => window.__integration.state.run.queue.length > 1));
       const outgoingMap = map;
       must(`${J.j} natural completed song reaches actual incoming Between`, await until(page, () => window.__integration.round5.route === 'between', null, 360000));
       await select('between-pause');
       must(`${J.j} native Between Pause truthfully cancels countdown`, await until(page, () => window.__integration.round5.route === 'between' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       must(`${J.j} unsupported Start now is hidden, never a fake disabled button`, await ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.key === 'between-next'); return !p || !p.root.enabled; }));
-      await snapshot('between-paused');
+      await sameWorld('native Between paused', true); await snapshot('between-paused');
       await select('between-pause');
-      must(`${J.j} Between Resume starts genuine new countdown`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'countdown'));
+      must(`${J.j} Between Resume starts genuine fresh three countdown`, await until(page, () => { const g = window.__integration.game.graph.gameplay.getSnapshot(); return g.session?.state === 'countdown' && g.countdown?.value === 3; }));
       must(`${J.j} actual next song plays after natural completion`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
       const next = await ev(() => { const r = window.__integration.state.run; return { position: r.position, map: r.map.id, outgoing: r.songs[0]?.map?.id }; });
       must(`${J.j} queued song advances once and preserves outgoing identity`, next.position === 1 && next.map !== outgoingMap && next.outgoing === outgoingMap, JSON.stringify(next));
       map = next.map;
       await sameWorld('natural next song', true);
+      if (vrMode) must(`${J.j} native Between retires to stock XR gameplay in the original session`, await until(page, () => { const x = window.__integration; return x.round5.route === null && x.menu.hidden && x.menu.xr.active && window.__xrRec.calls.length === 1 && window.__xrRec.ends === 0; }));
     }
     if (vrMode) {
       await button('b-button');

@@ -4,9 +4,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { createKit } from '../src/menu/kit/index.js';
-import { renderHome, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
+import { accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetupWebcam, renderSetup } from '../src/integration/round5-primary.js';
 import { renderIssueChooser } from '../src/integration/round5-issue.js';
+
+test('production chrome binds the summary to current SDK identity and existing redraw', () => {
+  const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
+  const chrome = source.slice(source.indexOf('function chromeParts('), source.indexOf('function showRound5('));
+  assert.match(chrome, /accountSummarySpec\(kit, \(\) => \(\{/);
+  assert.match(chrome, /signedIn: Boolean\(auth\.athlete\)/);
+  assert.match(chrome, /handle: auth\.athlete\?\.friends\?\.handle/);
+  assert.doesNotMatch(chrome, /friendsCtl|vertical\.account/);
+  assert.match(source, /chrome\.find\(\(p\) => p\.key === "account-chip"\)\?\.redraw\(\)/);
+});
 
 class Vec3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -21,7 +32,8 @@ function setup(t, tokens = {}) {
     const g = new Proxy({
       measureText(text) { return { width: String(text).length * 8, actualBoundingBoxLeft: 0,
         actualBoundingBoxRight: String(text).length * 8, actualBoundingBoxAscent: 15, actualBoundingBoxDescent: 4 }; },
-      fillText(text) { labels.push({ text, font: this.font, color: this.fillStyle }); },
+      fillText(text, x, y) { labels.push({ text, x, y, font: this.font, color: this.fillStyle }); },
+      arc(...args) { drawing.push(['arc', ...args]); },
       fill() { fills.push(this.fillStyle); },
       drawImage(...args) { drawing.push(['drawImage', ...args]); },
       translate(...args) { drawing.push(['translate', ...args]); },
@@ -57,11 +69,56 @@ const songs = Array.from({ length: 11 }, (_, i) => Object.freeze({ title: `Song 
 const playlist = Object.freeze({ id: 'real-id', name: 'Real playlist', songs: Object.freeze(songs), total: '33:00', themeNote: 'Theme note', themeName: 'Aqua' });
 const home = Object.freeze({ paid: false, signedIn: true, daily: playlist, cards: Object.freeze([playlist, playlist, playlist]) });
 
+test('account chrome restores approved summary roles with real identity and blank unsupported stats', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = setup(t, { typeface: 'Account Font', soft: '#112233', palette: { ink: '#445566', lagoon: '#667788', sun: '#998877' } });
+  let view = Object.freeze({ signedIn: true, handle: 'ActualAthlete#1234', tierLabel: 'Free' });
+  const openAccount = () => calls.push('existing-account'), calls = [];
+  const spec = accountSummarySpec(f.kit, () => view, openAccount);
+  const chip = f.kit.add({ ...spec, key: spec.name });
+  f.kit.reveal([chip], { delay: 0, stagger: 0 }); t.mock.timers.tick(500); f.tick();
+  assert.deepEqual([chip.kind, chip.key, chip.x, chip.y, chip.w, chip.h, chip.depth], ['pill', 'account-chip', 1390, 96, 320, 130, 1.75]);
+  assert.deepEqual(chip.canvasSize, [320, 130]);
+  assert.equal(spec.onSelect, openAccount, 'destination is the existing host callback, not a new account flow');
+  assert.deepEqual(f.labels.map(l => l.text), ['ActualAthlete', 'Free', '', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  assert.ok(f.labels.every(l => l.font.endsWith('Account Font')));
+  assert.deepEqual(f.labels.slice(0, 3).map(l => [l.x, l.y, l.font]), [[80,34,'700 20px Account Font'],[80,56,'400 14px Account Font'],[270,51,'700 22px Account Font']]);
+  assert.equal(f.labels[1].color, '#112233');
+  assert.deepEqual(f.labels.slice(3).map(l => [l.x, l.y]), Array.from({length:7}, (_,i) => [56+i*208/6,86]));
+  assert.ok(f.drawing.some(row => row[0] === 'arc' && row[1] === 270 && row[2] === 43 && row[3] === 24));
+  assert.equal(f.drawing.some(row => row[0] === 'arc' && row[3] === 9), false, 'unknown weekday completion never paints mock or false progress');
+  assert.deepEqual(f.fills, [f.kit.tokens.palette.cloud,'#445566','#445566','#fff'], 'native pill mat, account placeholder and empty score circle only; no invented stamps or sun paint');
+  f.select(chip); assert.deepEqual(calls, ['existing-account']);
+  const id = chip.id;
+  f.labels.length = 0;
+  view = Object.freeze({ signedIn: true, handle: 'SwitchedAthlete#5678', tierLabel: 'Premium' });
+  chip.redraw();
+  assert.equal(chip.id, id);
+  assert.deepEqual(f.labels.slice(0, 3).map(l => l.text), ['SwitchedAthlete','Premium','']);
+  assert.equal(f.kit.tokens.palette.sun, '#998877', 'summary must not globally recolor sibling crowns/options');
+});
+
+test('account chrome keeps unknown identity blank and guest geometry/destination on host rebuild', (t) => {
+  const f = setup(t), calls = [];
+  const unknown = accountSummarySpec(f.kit, () => ({signedIn:true}), () => calls.push('account'));
+  const first = f.kit.add({...unknown,key:unknown.name});
+  assert.deepEqual(f.labels.slice(0,3).map(l=>l.text), ['','','']);
+  f.kit.remove(first); f.tick(); f.labels.length = 0;
+  const guest = accountSummarySpec(f.kit, () => ({signedIn:false,handle:'PreviousAthlete#1234',tierLabel:'Premium'}), () => calls.push('account'));
+  const next = f.kit.add({...guest,key:guest.name}); f.tick();
+  assert.deepEqual([next.x,next.y,next.w,next.h,next.depth], [1390,66,320,70,1.75]);
+  assert.notEqual(first.id,next.id);
+  assert.equal(first.alive,false);
+  assert.deepEqual(f.labels.map(l=>l.text), ['Guest Athlete']);
+  f.select(next); assert.deepEqual(calls,['account']);
+});
+
 test('Home keeps approved geometry, three actual inset registrations and selection-only Premium', (t) => {
   const f = setup(t), selected = [];
   const s = renderHome(f.kit, home, { selectPlaylist: (p) => selected.push(p), library() {}, search() {} });
   f.tick();
   assert.equal(s.parts.length, 6);
+  assert.equal(f.fills.filter(fill => fill === '#FFC93C').length, 4, 'three recommendation crowns and Search use the approved common paint');
   assert.deepEqual([part(s, 'daily').x, part(s, 'daily').y, part(s, 'daily').w], [430, 420, 500]);
   const cards = s.parts.filter((p) => p.key.startsWith('foryou-'));
   assert.deepEqual(cards.map((p) => [p.x, p.y, p.w]), [[950, 340, 210], [1190, 340, 210], [1430, 340, 210]]);
