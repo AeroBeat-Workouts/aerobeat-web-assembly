@@ -76,3 +76,13 @@ Verification test: Fresh full-path proof BEFORE one unchanged real paired journe
 Related files/components: Scratch launcher environment and native lifecycle; not product source.
 Remaining uncertainty: Candidate's installed-binary containment and genuine paired save/decode.
 ```
+
+## Actual verification, Dec4 03:35–03:48 ET
+
+The minimal service-local bus setting passed the real boundary check. Fresh launcher2217055/browser2217075 both had the complete actual cgroup `0::/user.slice/user-1000.slice/user@1000.service/app.slice/aerobeat-fr0335b-6a0d.service`. Native service readback confirmed8GiB, CPUs8–15,800% quota, control-group kill, one-second stop grace, disabled session bus and hard stop03:54:57. Parent independently verified those facts03:38:13 BEFORE opening the tunnel, contexts or test. The final native readback03:44:50 still showed both exact PIDs inside that group after the workload.
+
+The unchanged affected paired run passed165/165 in297 seconds: product82f98247/test369a77ab/API82decef, real camera/CV/IWER/MediaRecorder/HTTP, both ordered silent videos drained, finalized and decoded493 frames each. Parent viewed the actual native status and Feedback captures. Synthetic identity and budget ledger were used; this is local-built proof, not installed billing/storage/model proof. Result directory: `.tmp/integration-e2e/local-20261204-083844`; job173 collected exit0.
+
+Helper cleanup03:45:21 and Parent independent03:46:16 verified exact PIDs, ENTIRE service group, sibling-scope query/group, units, root/profile, forwarding SSH and four ports absent. Coordinator OWNED and actually releasedfe1f0b6bf5c24ed0908dd807bac40c2a03:46:43.862946; Parent native registry03:48:22 confirmed no B claims. Jobs172/173 collected, lifecyclei7x9s closed, reminder14 deleted and Center complete772b4773 sent. No retry or second framework was needed. Private endpoint stays only in local private logs.
+
+The native D-Bus call itself was not traced. The before/after full-path result supports the proposed mechanism and proves this installed binary stayed bounded under the actual affected workflow. Future launches still require their own complete native readback; this result never licenses PPID-only inference.
