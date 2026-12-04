@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 08:43 ET
+## Current checkpoint — Dec4, 08:59 ET
+
+**First actual VR knee scored once; the complete case failed its console gate.** Job358 collectedexit1 after15.061seconds. Genuine IWER/controller calibration and normal VR Play produced a native good/+50 hit at+43ms, shared streams and no leg/Flow ghost. One Canvas2D repeated-readback hint then failed the unchanged final console check. No retry; other five unrun. Both real VR PNGs inspected. See [actual VR result](evidence/2026-12-04-knee-vr-first-warning.md).
+
+- All raw/PNGs/containment copied locally. Independent08:49:43 exact unit/cgroup/all77 startup IDs/profileeSGQcs/processes/listeners absent. C4 released3e0560cd51694420abf7f896b4f16b13 at08:51:34; done/complete BOTH owners before08:55. No live claim, remote compute or background job. Job357 docs c949f63e pushed/Dolt complete and collected0; unrelated eight untracked files protected.
+- C4 explicitly directed a source fix, NOT whitelisting. Owned renderer `xrHudContext` lacks the repeated-readback option, while `updateXrHud` callsgetImageData per changed HUD key. Resume original renderer workerf19d65d0 (verified running08:59:36) for that minimal context/JSDoc/focused-test repair and the actual paired-face repaircj4yw.5. No reach/judge/timing/safety/UI/console-policy changes. Preserve other owners' work; canonical rendererc0a94f3 was clean, runtime23c17c20. Worker owns renderer files/own ledger; parent owns integration/actual QA.
+- Next collect the coherent patch, inspect the changed source, pin only the repaired renderer, then normal affected app build and NEW Center window/live C4 claim for existing6IWER plus affected paired camera states. No blanket camera/source rerun, new proof framework or public rollout. VR taskcj4yw.4 and all broader/physical acceptance stay open. Six prior camera native hits remain valid on their recorded8d45 build; the visual follow-up is not silently waived.
+
+## Historical checkpoint — Dec4, 08:43 ET
 
 The six real camera cases passed; all twelve preparation/scored PNGs are now inspected. Bug17ymz is closed. Documentation42599f4d and the ledger are pushed. Paired preparation shows fractured overlapping blue/green faces; follow-up `aerobeat-web-assembly-cj4yw.5` records the actual image and must be addressed before the Quest-ready handoff. This does not change the six native functional passes. Do not alter the frozen build for the following VR window.
 
