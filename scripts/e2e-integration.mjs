@@ -178,10 +178,11 @@ async function actualWorkoutBackend() {
   const api = createApi({ recordings, friends, resolveIdentity: async (token) => identities[token] ?? null,
     tiers: { getTier: async (id) => (await athletes.get(id))?.tier } });
   let hold = false, gate = Promise.resolve(), release = () => {}, readyResolve;
-  const armed = new Set(), camerasReady = new Promise((resolve) => { readyResolve = resolve; });
+  const armed = new Set(), preparation = new Map(), camerasReady = new Promise((resolve) => { readyResolve = resolve; });
   const backend = {
     root, events, ownerId, sessionId: null, camerasReady,
-    cameraReady(role) { armed.add(role); if (armed.size === 2) readyResolve(); },
+    cameraPrepared(role) { return armed.has(role) ? Promise.resolve() : new Promise((resolve) => preparation.set(role, resolve)); },
+    cameraReady(role) { armed.add(role); preparation.get(role)?.(); if (armed.size === 2) readyResolve(); },
     holdUploads() { hold = true; gate = new Promise((resolve) => { release = resolve; }); },
     releaseUploads() { hold = false; release(); },
     async handle(req, res) {
@@ -1975,7 +1976,7 @@ async function round5FirstVertical(J) {
       if (J.recordingRole) {
         pairedBackend.cameraReady(J.recordingRole);
         must(`${J.j} ${J.recordingRole} follows remote native scheduled start exactly once`, await until(page, () =>
-          window.__workoutMedia.recorders[0]?.starts === 1 && window.__integration.workoutRecording.state === 'recording', null, 180000));
+          window.__workoutMedia.recorders[0]?.starts === 1 && window.__integration.workoutRecording.state === 'recording', null, 420000));
         await snapshot('paired-remote-recording');
         must(`${J.j} ${J.recordingRole} follows player end and drains native final fragment`, await until(page, () => {
           const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
@@ -2307,7 +2308,18 @@ async function pairedWorkoutRecording(J) {
       camera.recordingRole = role; cameras.push(camera);
     }
     must(`${J.j} three independent contexts on the same browser`, new Set([J.context, ...cameras.map((camera) => camera.context)]).size === 3);
-    await Promise.all([J, ...cameras].map((participant) => round5FirstVertical(participant)));
+    // Native pointer/XR preparation shares browser focus. Keep camera tasks alive
+    // after their actual arm milestone, but give each setup exclusive native input.
+    const cameraTasks = [];
+    for (const camera of cameras) {
+      await camera.page.bringToFront();
+      const task = round5FirstVertical(camera); cameraTasks.push(task);
+      await Promise.race([pairedBackend.cameraPrepared(camera.recordingRole), task.then(() => {
+        throw new Error(`${camera.recordingRole} camera exited before its native arm milestone`);
+      })]);
+    }
+    await J.page.bringToFront();
+    await Promise.all([round5FirstVertical(J), ...cameraTasks]);
     const events = pairedBackend.events;
     const devices = events.filter((event) => event.path.endsWith('/devices') && event.status === 200 && ['front', 'side'].includes(event.role));
     must(`${J.j} actual account paired distinct front/side devices in one session`, devices.length === 2
