@@ -1680,6 +1680,10 @@ async function checkUtilities() {
   ok(await page.evaluate(() => window.__ml.state.audio.music === 10 && window.__ml.state.audio.sfx === 10), 'audio values persist across native navigation');
   await backToHome();
 }
+async function checkAccountPanelPadding() {
+  const keys = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key !== 'multiplayer-panel' && !i.keep && !i.key?.startsWith('v2-') && !i.key?.startsWith('demo-')).map(i => i.key));
+  await checkInnerPadding('multiplayer-panel', keys);
+}
 async function checkMultiplayer() {
   const keys = ['presence', 'movement', 'friendsCanJoin', 'voice'];
   const draft = () => page.evaluate(() => ({ ...window.__ml.nav.params.draft }));
@@ -1690,6 +1694,7 @@ async function checkMultiplayer() {
       window.__ml.multiplayerState.preferences = {}; window.__ml.multiplayerState.initializedBand = null;
     }, years);
     await change('v2-nav-settings'); await step('v2-settings-multiplayer', 'settings-multiplayer'); await checkpoint();
+    await checkAccountPanelPadding();
     const initial = await draft();
     ok(keys.every(key => initial[key] === expected), `${band} starts with four independent ${expected ? 'ON' : 'OFF'} preferences`);
     const media = await page.evaluate(() => window.__mlMediaRequests.length);
@@ -1781,6 +1786,7 @@ ok(!!tint && tint.fills.includes(blueTint), 'workouts background uses the existi
 for (const key of ['v2-stats', 'v2-community']) ok(!!blueTint && (await surface(key))?.fills.includes(blueTint), `${key} shares the workouts theme tint`);
 for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-fullscreen', 'v2-utility-calibrate', 'v2-utility-sound', 'v2-points']) await clearControl(key);
 await checkModeAction('webcam');
+await checkInnerPadding('v2-header-bg', ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-calibrate', 'v2-utility-sound']);
 await checkFooter();
 for (let row = 0; row < 3; row++) {
   const before = await cards(row);
