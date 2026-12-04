@@ -59,19 +59,22 @@ async function make(kind,clientId,date) {
 async function clean() {
   const errors=[]; let removed=0, identitiesAbsent=0;
   for(const a of actors) try {
-    if(!a.id&&a.sub) a.id=(await get('aerobeat-athletes',{athleteId:`ident#cognito:${a.sub}`}))?.target;
-    if(!a.id) continue;
-    for(const athleteId of [a.id,`ident#cognito:${a.sub}`,`email#${a.email}`]) key('aerobeat-athletes',{athleteId});
-    for(const pk of [`ath#${a.id}`,`moderation#${a.id}`,`ref#${a.id}`]) for(const row of await query('aerobeat-social','pk',pk)) { key('aerobeat-social',{pk,sk:row.sk}); if(row.p) profile(row.p); }
-    for(const row of await query('aerobeat-activity','athleteId',a.id)) key('aerobeat-activity',{athleteId:a.id,sk:row.sk});
-    key('aerobeat-meta',{pk:`rating#${a.id}`});
+    // GET/me is a bootstrap route; retain old AND current owned identity targets after the under13 check.
+    const currentId=a.sub?(await get('aerobeat-athletes',{athleteId:`ident#cognito:${a.sub}`}))?.target:null;
+    a.ids=[...new Set([a.id,currentId].filter(id=>typeof id==='string'&&id.length>10))];
+    for(const id of a.ids) {
+      for(const athleteId of [id,`ident#cognito:${a.sub}`,`email#${a.email}`]) key('aerobeat-athletes',{athleteId});
+      for(const pk of [`ath#${id}`,`moderation#${id}`,`ref#${id}`]) for(const row of await query('aerobeat-social','pk',pk)) { key('aerobeat-social',{pk,sk:row.sk}); if(row.p) profile(row.p); }
+      for(const row of await query('aerobeat-activity','athleteId',id)) key('aerobeat-activity',{athleteId:id,sk:row.sk});
+      key('aerobeat-meta',{pk:`rating#${id}`});
+    }
   } catch(e) { errors.push(`${a.kind} owned inventory: ${e.message}`); }
   for(const [table,k] of rows.values()) try {
-    if(table==='aerobeat-social'&&k.sk==='key') { const v=await get(table,k); assert.ok(!v||actors.some(a=>v.athleteId===a.id),'foreign index owner; refusing deletion'); }
+    if(table==='aerobeat-social'&&k.sk==='key') { const v=await get(table,k); assert.ok(!v||actors.some(a=>a.id===v.athleteId||a.ids?.includes(v.athleteId)),'foreign index owner; refusing deletion'); }
     await doc.send(new DeleteCommand({TableName:table,Key:k})); assert.ok(!await get(table,k),'owned row still present'); removed++;
   } catch(e) { errors.push(`owned row cleanup: ${e.message}`); }
   for(const a of actors) try {
-    if(a.id) for(const [table,name,value] of [['aerobeat-social','pk',`ath#${a.id}`],['aerobeat-social','pk',`moderation#${a.id}`],['aerobeat-social','pk',`ref#${a.id}`],['aerobeat-activity','athleteId',a.id]]) assert.equal((await query(table,name,value)).length,0,'owned partition remains');
+    for(const id of a.ids||[]) for(const [table,name,value] of [['aerobeat-social','pk',`ath#${id}`],['aerobeat-social','pk',`moderation#${id}`],['aerobeat-social','pk',`ref#${id}`],['aerobeat-activity','athleteId',id]]) assert.equal((await query(table,name,value)).length,0,'owned partition remains');
     try { aws('cognito-idp','admin-delete-user','--user-pool-id',pool,'--username',a.email); } catch(e) { if(e.code!=='UserNotFoundException') throw e; }
     try { aws('cognito-idp','admin-get-user','--user-pool-id',pool,'--username',a.email); throw new Error('owned Cognito user remains'); } catch(e) { if(e.code!=='UserNotFoundException') throw e; }
     identitiesAbsent++;
