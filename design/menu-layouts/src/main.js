@@ -19,6 +19,10 @@ import { nextHomeState } from './screens-next-home.js';
 import { nextSocialState } from './screens-next-social.js';
 import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
+import { createDemoPicker, registerDemoStates } from './demo-picker.js';
+import { homeV2State, attachHomeV2 } from './screens-home-v2.js';
+import { weeklyGoalState } from './screens-weekly-goal.js';
+const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
 const canvas = document.getElementById('c');
@@ -52,8 +56,10 @@ const nav = {
   current: null, params: {},
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
-    if (nextReview && id === 'home') id = 'next-home';
-    if (nextReview && id === 'settings') id = 'next-settings';
+    if (homeV2Review && id === 'home') { id = 'home-v2'; params = { panel: 'home' }; }
+    else if (homeV2Review && id === 'settings') { id = 'home-v2'; params = { panel: 'settings' }; }
+    else if (nextReview && id === 'home') id = 'next-home';
+    else if (nextReview && id === 'settings') id = 'next-settings';
     if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
     const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
@@ -63,11 +69,15 @@ const nav = {
       id = 'community-warning';
     }
     syncReviewSession();
+    demo.close();
     kit.clear();
     nav.current = id; nav.params = params;
-    const built = screens[id].build({ kit, nav, ctx, menu, state, params, pc }) ?? [];
-    kit.reveal(built, { delay: 0.3 });
-    chrome.sync(screens[id].strip !== false);
+    const buildContext = { kit, nav, ctx, menu, state, params, pc };
+    demo.begin(buildContext);
+    const built = screens[id].build(buildContext) ?? [];
+    demo.ready();
+    kit.reveal(built.filter(Boolean), { delay: 0.3 });
+    chrome.sync(id !== 'home-v2' && screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
     document.body.dataset.screen = id;
@@ -158,7 +168,7 @@ menu.xr.onChange(syncVr); syncVr();
 // Flat mockup Test mode. Keep the runtime and kit's actual guarded select callbacks; do not use
 // the scratch __ml.select hook (which deliberately bypasses the normal input path).
 // ---------------------------------------------------------------------------------------------
-const testBtn = document.getElementById('test-mode');
+const demoBtn = document.getElementById('demo');
 let testMode = true, previewLook = null;
 const flat = () => !menu.xr.active;
 const canvasPoint = (e) => {
@@ -194,17 +204,24 @@ function syncTestMode() {
   menu.hands.setPointer(null);
   menu.hands.setRay(null);
   previewLook?.dispose(); previewLook = null;
-  testBtn.hidden = !flat();
-  testBtn.textContent = `Test mode: ${testMode ? 'ON' : 'OFF'}`;
-  testBtn.setAttribute('aria-pressed', String(testMode));
   // Always mount the shared helper before the click gate: it suppresses the tap generated
   // after a camera drag before that tap can reach any actual menu target.
   canvas.removeEventListener('click', onFlatClick, true);
   if (testMode && flat()) previewLook = mountPreviewLook(menu);
   canvas.addEventListener('click', onFlatClick, true);
 }
-const onTestToggle = () => { testMode = !testMode; syncTestMode(); };
-testBtn.addEventListener('click', onTestToggle);
+const demo = createDemoPicker({ kit, menu, nav, state, button: demoBtn,
+  getInstant: () => testMode,
+  setInstant: value => { testMode = value; syncTestMode(); },
+  setAccount: account => {
+    state.account = account;
+    nextFormState.account = account === 'premium' ? 'paid' : account;
+    for (const feature of [nextSocialState.themes, nextSocialState.ghosts]) {
+      feature.tier = account === 'premium' ? 'paid' : account;
+      feature.account = account === 'guest' ? null : 'fixture-owner';
+    }
+  },
+});
 canvas.addEventListener('pointerdown', onTouchDown);
 canvas.addEventListener('pointerleave', onFlatLeave);
 window.addEventListener('blur', onFlatLeave);
@@ -217,9 +234,10 @@ syncTestMode();
 // this older hands API already supports setPointer(null), setRay and guarded click handlers.
 const destroyMenu = menu.destroy.bind(menu);
 menu.destroy = () => {
+  detachHomeV2();
   previewLook?.dispose(); previewLook = null;
   offTestXr();
-  testBtn.removeEventListener('click', onTestToggle);
+  demo.destroy();
   canvas.removeEventListener('click', onFlatClick, true);
   canvas.removeEventListener('pointerdown', onTouchDown);
   canvas.removeEventListener('pointerleave', onFlatLeave);
@@ -239,11 +257,13 @@ const Q = new URLSearchParams(location.search);
 if (Q.get('account')) state.account = Q.get('account');
 if (Q.get('returning') === '1') state.returning = true;
 const start = Q.get('screen');
-nav.go(start && screens[start] ? start : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+const detachHomeV2 = attachHomeV2(menu, nav);
+nav.go(start && screens[start] ? start : homeV2Review ? 'home-v2' : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
+  demo, registerDemoStates, homeV2State, weeklyGoalState,
   get testMode() { return testMode; },
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),

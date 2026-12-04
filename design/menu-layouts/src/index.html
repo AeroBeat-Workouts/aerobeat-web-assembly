@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AeroBeat menu layouts (Frutiger Aqua mockup)</title>
+<title>AeroBeat</title>
 <link rel="icon" href="data:,">
 <!-- Design mockup, not game code. Source: design/menu-layouts/src; built with `node design/menu-layouts/build.mjs`. -->
 <style>
@@ -14,21 +14,19 @@
   #progress b { width: 320px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.6); overflow: hidden; }
   #progress i { display: block; height: 100%; width: 0; background: #FFD978; transition: width .3s; }
   #progress.done { opacity: 0; pointer-events: none; }
-  #vr, #test-mode { position: fixed; padding: 12px 20px; font: 600 16px system-ui, sans-serif; color: #0B4566;
+  #vr, #demo { position: fixed; padding: 12px 20px; font: 600 16px system-ui, sans-serif; color: #0B4566;
     background: rgba(255,255,255,0.9); border: 2px solid #0B4566; border-radius: 24px; cursor: pointer; z-index: 10; }
   #vr { right: 16px; bottom: 16px; }
-  #test-mode { left: 16px; top: 16px; }
+  #demo { left: 16px; top: 16px; }
   #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 15; }
   #fade.on { opacity: .85; }
-  #tag { position: fixed; left: 12px; bottom: 10px; color: #0B4566; font: 600 12px system-ui, sans-serif; opacity: .7; z-index: 5; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="progress"><b><i></i></b><span>Loading…</span></div>
 <div id="fade"></div>
-<div id="tag">Menu layouts mockup · Frutiger Aqua · fake data</div>
-<button id="test-mode" type="button" aria-pressed="true">Test mode: ON</button>
+<button id="demo" type="button" aria-expanded="false" aria-label="Demo states">Demo</button>
 <button id="vr" type="button" hidden>Enter VR</button>
 <script type="module" src="./main.js"></script>
 </body>

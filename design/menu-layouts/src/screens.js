@@ -13,15 +13,16 @@ import { nextHomeScreens } from './screens-next-home.js';
 import { nextSocialScreens } from './screens-next-social.js';
 import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js';
 import { nextFormScreens } from './screens-next-form.js';
+import { demoAction } from './demo-picker.js';
+import { homeV2Screens } from './screens-home-v2.js';
+import { weeklyGoalScreens } from './screens-weekly-goal.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
 const fmtScore = (n) => n.toLocaleString('en-US');
-/** In-world mockup controls (grey, labelled "Mock"): drive states the real APIs would. */
+/** Compatibility hook for existing simulation callers; the shared Demo owns its presentation. */
 export function mockPill(kit, x, y, label, onSelect, w = 230) {
-  return kit.add({ kind: 'pill', x, y, w, h: 46, depth: 1.9, name: 'mock-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-'), size: 16,
-    draw: (g, W, H) => { rr(g, 2, 2, W - 4, H - 4, H / 2); g.fillStyle = '#E4ECF1'; g.fill(); g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); g.setLineDash([]);
-      T(g, 'Mock · ' + label, W / 2, H / 2 + 6, { size: 16, align: 'center', color: SOFT, max: W - 20 }); }, noMat: true, onSelect });
+  return demoAction({ kit, name: 'mock-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-'), label, onSelect });
 }
 /** A heading on a glass panel sized to its text (text never floats free over the sky). */
 export function heading(kit, x, y, text, sub, maxW = 1100) {
@@ -87,18 +88,18 @@ function setupWebcam({ kit, nav, params, state: st }) {
   parts.push(preview);
   if (step === 'permission') {
     parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Allow camera', icon: 'webcam', name: 'allow-camera', onSelect: () => again('framing') }));
-    parts.push(mockPill(kit, 800, 790, 'camera blocked', () => again('blocked')));
+    mockPill(kit, 800, 790, 'Camera blocked', () => again('blocked'));
   } else if (step === 'blocked') {
     parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 260, h: 60, label: 'Try again', name: 'camera-retry', onSelect: () => again('permission') }));
   } else {
     parts.push(kit.add({ kind: 'panel', x: 800, y: 670, w: 840, h: 100, depth: 1.75, name: 'camera-framing-help', draw: (g, W) => {
       T(g, 'Show your nose/head, both shoulders, and playing elbows and wrists.', W / 2, 28, { size: 19, weight: 400, align: 'center', max: W - 40 });
-      const arm = params.from === 'next-settings' ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
+      const arm = (params.from === 'next-settings' || params.from === 'home-v2') ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
       const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
       T(g, arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', W / 2, 55, { size: 18, weight: 400, align: 'center', max: W - 40 });
       T(g, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', W / 2, 82, { size: 18, weight: 400, align: 'center', max: W - 40 });
     } }));
-    if (step === 'framing') parts.push(mockPill(kit, 800, 760, 'upper body in view', () => again('framing-ok'), 320));
+    if (step === 'framing') mockPill(kit, 800, 760, 'Upper body in view', () => again('framing-ok'), 320);
     if (ok) setTimeout(() => {
       if (nav.current === 'setup-webcam' && nav.params === params) {
         st.input = 'webcam'; nav.go('tpose', { then: params.from });
@@ -115,7 +116,7 @@ function setupVr({ kit, nav, menu }) {
   } else {
     parts.push(kit.add({ kind: 'bubble', x: 800, y: 470, w: 260, icon: 'headset', label: 'Enter VR', name: 'enter-vr', accent: true,
       onSelect: () => (menu.xr.available ? menu.xr.enter().catch(() => {}) : nav.go('tpose')) }));
-    parts.push(kit.add({ kind: 'panel', x: 800, y: 680, w: 680, h: 70, depth: 1.8, draw: (g, W, H) => T(g, 'No headset here? The mockup goes on to the T-pose step.', W / 2, H / 2 + 7, { size: 18, weight: 400, align: 'center' }) }));
+    demoAction({ kit, name: 'setup-vr-calibrate', label: 'Continue to calibration', onSelect: () => nav.go('tpose') });
   }
   return parts;
 }
@@ -189,7 +190,7 @@ function home({ kit, nav, menu, state: st }) {
   parts.push(kit.add({ kind: 'bubble', x: 1300, y: 820, w: 210, label: 'Search', icon: 'search', name: 'search', locked: !paid, onSelect: () => nav.go('search') }));
   parts.push(kit.add({ kind: 'pill', x: 650, y: 755, w: 230, h: 60, label: 'Official', name: 'discovery-official', onSelect: () => nav.go('official') }));
   parts.push(kit.add({ kind: 'pill', x: 950, y: 755, w: 230, h: 60, label: 'Community', name: 'discovery-community', locked: !paid, onSelect: () => nav.go('community') }));
-  if (!signedIn()) parts.push(mockPill(kit, 800, 860, 'sign in as Premium', () => { st.account = 'premium'; st.chrome.rebuild(); nav.refresh(); }, 260));
+  if (!signedIn()) mockPill(kit, 800, 860, 'Sign in as Pro', () => { st.account = 'premium'; st.chrome.rebuild(); nav.refresh(); }, 260);
   return parts;
 }
 
@@ -315,7 +316,7 @@ function options({ kit, nav, state: st }) {
 // ---------------------------------------------------------------------------------------------
 export const screens = {
   setup: { build: setup, strip: false },
-  'setup-webcam': { build: setupWebcam, strip: false, back: (p) => [p.from ?? 'setup', {}] },
+  'setup-webcam': { build: setupWebcam, strip: false, back: (p) => [p.from ?? 'setup', p.fromParams ?? {}] },
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },
   tpose: { build: tpose, strip: false, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-webcam', { step: 'framing' }] },
   home: { build: home },
@@ -331,4 +332,6 @@ export const screens = {
   ...nextSocialScreens,
   ...nextOptionsScreens,
   ...nextFormScreens,
+  ...weeklyGoalScreens,
+  ...homeV2Screens,
 };

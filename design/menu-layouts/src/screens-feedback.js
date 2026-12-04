@@ -47,7 +47,9 @@ function preview(env) {
   const progress = parts.find(it => it.key === 'your-progress');
   if (progress) { kit.remove(progress); parts.splice(parts.indexOf(progress), 1); }
   const saved = discoveryState.saved.has(p.id);
-  ['bookmark', 'star'].forEach((style, i) => parts.push(kit.add({ kind: 'pill', x: 1200 + i * 220, y: 248, w: 190, h: 60, name: 'discovery-save-' + style, accent: saved,
+  mockPill(kit, 0, 0, params.saveStyle === 'star' ? 'Bookmark save button' : 'Star save button',
+    () => nav.go('discovery-preview', { ...params, saveStyle: params.saveStyle === 'star' ? 'bookmark' : 'star' }));
+  [params.saveStyle === 'star' ? 'star' : 'bookmark'].forEach((style) => parts.push(kit.add({ kind: 'pill', x: 1310, y: 248, w: 190, h: 60, name: 'discovery-save-' + style, accent: saved,
     onSelect: () => {
       if (!signedIn()) { nav.go('signin', { from: 'discovery-preview', fromParams: params }); return; }
       saved ? discoveryState.saved.delete(p.id) : discoveryState.saved.add(p.id); nav.refresh();
@@ -58,15 +60,14 @@ function preview(env) {
       } else T(g, saved ? '★' : '☆', 34, 40, { size: 28, align: 'center' });
       T(g, saved ? 'Saved' : 'Save', 60, 37, { size: 20, max: W - 80 });
     } })));
-  parts.push(note(kit, 1310, 315, 420, 58, 'Bookmark · default     Star · comparison', 'discovery-save-caption'));
-  parts.push(note(kit, 1310, 389, 420, 68, 'A · One heart (recommended)     B · Six emojis', 'discovery-reaction-caption'));
+
   parts.push(kit.add({ kind: 'pill', x: params.reactionPopup ? 1150 : 1200, y: 470, w: params.reactionPopup ? 170 : 190, h: 62, name: 'discovery-heart', accent: selected(p) === '❤️', label: `♥ ${count(p, '❤️')}`, size: 25,
     onSelect: () => react(p, '❤️', nav, params) }));
   parts.push(kit.add({ kind: 'pill', x: 1420, y: 470, w: 190, h: 62, name: 'discovery-emojis', label: '6 emojis ›', size: 22,
     onSelect: () => nav.go('playlist-reactions', { ...params }) }));
   parts.push(note(kit, 1310, 550, 420, 68, selected(p) ? `Your reaction: ${selected(p)} · replace or tap to remove.` : 'One editable reaction per account. No negative reactions.', 'discovery-reaction-status'));
   parts.push(kit.add({ kind: 'pill', x: 1310, y: 645, w: 360, h: 66, label: '⚠ Issue', name: 'discovery-issue', onSelect: () => nav.go('playlist-issue', { ...params }) }));
-  parts.push(mockPill(kit, 800, 750, 'ranking alternatives', () => nav.go('discovery-alternatives', { ...params }), 320));
+  mockPill(kit, 800, 750, 'Ranking options', () => nav.go('discovery-alternatives', { ...params }), 320);
   return parts;
 }
 function reactions(env) {
@@ -78,7 +79,7 @@ function reactions(env) {
   for (const it of parts) if (it.target && it.key !== 'discovery-heart') it.set({ disabled: true });
   // Keep A visible beside B, so Derrick can judge the extra six-row clutter directly.
   parts.push(kit.add({ kind: 'panel', x: 1410, y: 465, w: 310, h: 550, depth: 1.35, name: 'discovery-reaction-popup', draw: (g, W) => {
-    T(g, 'B · Positive emojis', W / 2, 45, { size: 20, align: 'center', max: W - 44 });
+    T(g, 'Reactions', W / 2, 45, { size: 20, align: 'center', max: W - 44 });
     T(g, 'One at a time · tap to remove', W / 2, 75, { size: 14, weight: 400, align: 'center', max: W - 44 });
   } }));
   POSITIVE_REACTIONS.forEach((emoji, i) => parts.push(kit.add({ kind: 'pill', x: 1410, y: 310 + i * 60, w: 260, h: 48, depth: 1.2, name: 'discovery-reaction-' + i, accent: selected(p) === emoji,
@@ -98,10 +99,10 @@ function issue({ kit, nav, params }) {
   parts.push(back(kit, nav, 'Playlist preview')); return parts;
 }
 function alternatives({ kit, nav, params }) {
-  const parts = [heading(kit, 800, 165, 'Ranking alternatives', 'Design choices, not a production ranking promise')];
+  const parts = [heading(kit, 800, 165, 'Sort playlists')];
   ['Recent activity', 'Most hearts this week', 'Completed workouts'].forEach((label, i) => parts.push(kit.add({ kind: 'pill', x: 800, y: 350 + i * 100, w: 660, h: 72, label, name: 'discovery-ranking-' + i, accent: feedbackState.ranking === label,
     onSelect: () => { feedbackState.ranking = label; nav.refresh(); } })));
-  parts.push(note(kit, 800, 680, 900, 82, 'Trending is the default Community view. These alternatives are review choices; no ranking decision blocks the mockup.', 'discovery-ranking-note'));
+
   parts.push(back(kit, nav, 'Playlist preview')); return parts;
 }
 const previewBack = p => ['discovery-preview', { ...p }];

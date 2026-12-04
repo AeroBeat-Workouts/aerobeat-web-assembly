@@ -1,5 +1,5 @@
 // Screenshots of every screen, flat (1600x1000) and in VR (IWER emulated Quest 3, local-floor).
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs [url] [--next-release-only] [only...]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs [url] [--home-v2-only | --next-release-only] [only...]
 // Flat full pass closes before VR full pass; never holds two contexts at once.
 // Next-release captures use explicit mock fixtures, not interaction/backend evidence.
 // Writes design/menu-layouts/shots/<n>-<screen>-flat.jpg and -vr.jpg, and shots/index.html (a sheet).
@@ -21,9 +21,12 @@ mkdirSync(out, { recursive: true });
 const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
 const newFirst = process.argv.includes('--new-first');
 const nextReleaseOnly = process.argv.includes('--next-release-only');
-const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only'].includes(a));
+const homeV2Only = process.argv.includes('--home-v2-only');
+if (nextReleaseOnly && homeV2Only) throw new Error('Choose one focused capture flag');
+const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only', '--home-v2-only'].includes(a));
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
+if (homeV2Only) { const home = new URL(url); home.searchParams.set('review', 'home-v2'); url = home.href; }
 
 // Explicit screenshot fixture setup, NOT native-input or service proof. Keep this
 // inventory representative rather than multiplying every tier/modifier combination.
@@ -49,10 +52,15 @@ const ghostFixture = (patch = {}) => nextFixture('next-ghosts', 'nextSocialState
 // Form baseline is cloned from the source's own page-load seed (three owned slots).
 const formFixture = (screen, patch = {}) =>
   `Object.assign(window.__ml.nextFormState, structuredClone(window.__mlShotFormSeed), { preview: false, notice: '', fixture: 'Capture fixture' }, ${JSON.stringify(patch)}); window.__ml.nav.go(${JSON.stringify(screen)}, {});`;
-const formAllowed = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed (mock)', side: 'Allowed (mock)' } };
-const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner', title: 'Mock pending workout', views: ['Front', 'Side'], setup: ['front:camera-a:position-1', 'side:camera-b:position-1'], status, finalized: false, partial: false, analysis: true });
+const formAllowed = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed', side: 'Allowed' } };
+const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner', title: 'Latest workout', views: ['Front', 'Side'], setup: ['front:camera-a:position-1', 'side:camera-b:position-1'], status, finalized: false, partial: false, analysis: true });
 
-// [label, screen, params, state patch, setup js]
+// Home v2 fixtures initialise named visual anchors only; E2E proves native interactions.
+const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
+  view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
+});
+// [label, screen, params, state patch, setup js, optional flat viewport]
+// A narrow anchor runs once, in the sequential flat context, never as a misleading XR duplicate.
 export const SHOTS = [
   ['welcome', 'setup', {}, { account: 'guest', returning: false }],
   ['welcome-back', 'setup', {}, { account: 'free', returning: false }],
@@ -101,7 +109,7 @@ export const SHOTS = [
   // My Music (screens-music.js); 'library' above is the Songs tab
   ['music-songs-play', 'library', { tab: 'songs', sel: 1 }, { account: 'premium' }],
   ['music-add', 'library', { tab: 'add' }, { account: 'premium' }],
-  ['music-add-form', 'library', { tab: 'add' }, { account: 'premium' }, "window.__ml.nav.go('library', { tab: 'add' }); window.__ml.select('music-add-open'); const l = document.getElementById('music-link'); if (l) { l.value = 'https://www.youtube.com/watch?v=example'; document.getElementById('music-title').value = 'Harbour Run'; }"],
+  ['music-add-form', 'library', { tab: 'add' }, { account: 'premium' }],
   ['music-add-vr', 'library', { tab: 'add', vr: true }, { account: 'premium' }],
   ['music-playlists', 'library', { tab: 'playlists', pl: 'mine-1' }, { account: 'premium' }],
   ['music-share', 'music-share', { id: 'mine-1' }, { account: 'premium' }],
@@ -176,7 +184,7 @@ export const SHOTS = [
   ['next-form-free-locked', 'next-form', {}, { account: 'free' }, formFixture('next-form', { account: 'free' })],
   ['next-form-one-camera', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { ...formAllowed, preview: true })],
   ['next-form-two-cameras', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { ...formAllowed, side: true, preview: true, compare: true })],
-  ['next-form-permission-denied', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { consent: { 'review-owner:front': true }, permission: { front: 'Denied (mock)', side: 'Not requested' } })],
+  ['next-form-permission-denied', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { consent: { 'review-owner:front': true }, permission: { front: 'Denied', side: 'Not requested' } })],
   ['next-form-three-slots', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { page: 'workouts' })],
   ['next-feedback-uploading', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { pending: pendingForm('Uploading') })],
   ['next-feedback-upload-failed', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { pending: pendingForm('Upload failed') })],
@@ -188,9 +196,27 @@ export const SHOTS = [
   ['next-history-free', 'next-history', {}, { account: 'free' }],
   ['next-history-pro', 'next-history', {}, { account: 'premium' }],
   ['next-plan', 'next-plan', {}, { account: 'free' }],
+  // Additive IDs: retain previous capture meanings and numbering.
+  ['home-v2-guest', 'home-v2', {}, { account: 'guest' }, v2Fixture()],
+  ['home-v2-free', 'home-v2', {}, { account: 'free' }, v2Fixture()],
+  ['home-v2-pro', 'home-v2', {}, { account: 'premium' }, v2Fixture()],
+  ...['loading', 'empty', 'error'].map(feed => [`home-v2-${feed}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ feed })]),
+  ['home-v2-activity', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity' })],
+  ['home-v2-friends-offline', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'offline' })],
+  ['home-v2-friends-empty', 'home-v2', {}, { account: 'free' }, v2Fixture({ friends: 'empty' })],
+  ['home-v2-two-rows', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows' })],
+  ['home-v2-two-rows-lower', 'home-v2', {}, { account: 'premium' }, v2Fixture({ view: 'two-rows', firstRow: 1 })],
+  ['home-v2-settings', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings' })],
+  ['home-v2-narrow-settings', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'settings', narrow: 'tabs' }), { width: 390, height: 844 }],
+  ['home-v2-lobby', 'home-v2', {}, { account: 'free' }, v2Fixture({ panel: 'lobby' })],
+  ['home-v2-weekly-settings', 'weekly-goal', { from: 'next-settings', edit: true, days: 5 }, { account: 'free' }],
+  ['home-v2-weekly-signup', 'weekly-goal', { from: 'setup', next: 'account', days: 3 }, { account: 'free' }],
+  ...['pan', 'rotate'].flatMap(narrow => [-1, 0, 1].map(bodyX => [`home-v2-narrow-${narrow}-${bodyX + 1}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow, bodyX }), { width: 390, height: 844 }])),
+  ...['stats', 'workouts', 'community'].map(tab => [`home-v2-narrow-tabs-${tab}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow: 'tabs', tab }), { width: 390, height: 844 }]),
 ];
 const ALL = SHOTS.map(([l]) => l);
-SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
+SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
+if (!SHOTS.length) throw new Error('No matching capture states');
 // Legacy labels must NEVER silently capture the replacement Home/Settings.
 // Explicit next-* routes work without review mode, so mixed/full passes remove
 // the query alias. /home-round5/ forces aliases in source and has no bypass:
@@ -217,6 +243,15 @@ async function open(xr) {
   const context = await browser.newContext({ viewport: xr ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } });
   activeContext = context;
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__mlShotText = new WeakMap();
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+      const rows = window.__mlShotText.get(this.canvas) || [];
+      rows.push(String(text)); window.__mlShotText.set(this.canvas, rows);
+      return fillText.call(this, text, ...args);
+    };
+  });
   page.on('pageerror', (e) => errors.push(`${xr ? 'vr' : 'flat'}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()}`); });
   if (xr) await page.addInitScript({ content: readFileSync(iwerPath, 'utf8') + `
@@ -229,7 +264,7 @@ async function open(xr) {
   return page;
 }
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
-async function show(page, [, screen, params, patch, js]) {
+async function show(page, [label, screen, params, patch, js]) {
   await page.evaluate(([screen, params, patch, js]) => {
     const ml = window.__ml;
     // Standalone menu captures must finish the preceding workout fixture through its
@@ -244,6 +279,17 @@ async function show(page, [, screen, params, patch, js]) {
   await page.waitForTimeout(400);
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
+  if (label === 'music-add-form') {
+    const r = await page.evaluate(() => {
+      const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'music-add-open');
+      const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+      return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+    });
+    if (!r) throw new Error('Add-song form target not projected');
+    await page.mouse.click(r.x, r.y); await page.mouse.move(-10, -10);
+    await page.locator('#music-link').fill('https://www.youtube.com/watch?v=example');
+    await page.locator('#music-title').fill('Harbour Run');
+  }
   const actual = await page.evaluate(() => window.__screen);
   if (actual !== screen) throw new Error(`Capture state mismatch: expected ${screen}, got ${actual}`);
   if (['playlist', 'discovery-preview', 'playlist-reactions', 'playlist-issue', 'next-preview'].includes(screen) && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
@@ -271,7 +317,7 @@ async function checkCornerGeometry(page, label) {
 }
 async function checkBackBounds(page, label) {
   const bad = await page.evaluate(() => {
-    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
+    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && (i.label === 'Back' || i.key === 'v2-back'));
     const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];
     return live.flatMap((i) => {
       const rows = bounds.filter((b) => b.id === i.id);
@@ -293,12 +339,25 @@ for (const xr of [false, true]) {
     await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
     await page.locator('#vr').click();
     await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
-    if (await page.locator('#test-mode').isVisible()) throw new Error('Flat Test mode must hide in XR');
+    if (await page.locator('#demo').isVisible()) throw new Error('Flat Demo button must hide in XR; world-space Demo replaces it');
+    await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-open'), null, { timeout: 15000 });
     await page.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
-  } else if (!await page.locator('#test-mode').isVisible()) throw new Error('Test mode must be visible in flat view');
+  } else if (!await page.locator('#demo').isVisible()) throw new Error('Reusable Demo must be visible in flat view (approved Test mode UI replacement)');
   for (const s of SHOTS) {
+    if (xr && s[5]) continue;
+    if (!xr) await page.setViewportSize(s[5] || { width: 1600, height: 1000 });
     const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
     await show(page, s);
+    const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+      .flatMap(i => window.__mlShotText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
+    if (dx.length) errors.push(`Superseded developer copy on ${s[0]} ${mode}: ${JSON.stringify(dx)}`);
+    if (s[1] === 'home-v2') {
+      const meaningful = await page.evaluate(() => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        return live.some(i => i.key?.startsWith('v2-')) && live.some(i => (window.__mlShotText.get(i.canvas) || []).some(Boolean));
+      });
+      if (!meaningful) throw new Error(`Empty Home v2 capture: ${s[0]} ${mode}`);
+    }
     await checkCornerGeometry(page, `${s[0]} ${mode}`);
     await checkBackBounds(page, `${s[0]} ${mode}`);
     await checkWebcamBounds(page, `${s[0]} ${mode}`);
@@ -319,7 +378,7 @@ for (const xr of [false, true]) {
       await page.evaluate(() => window.__ml.nav.go('setup-webcam', { step: 'framing-ok' }));
       await checkWebcamBounds(page, `framing-ok ${mode}`);
     }
-    if (!xr) rows.push(id);
+    if (!xr) rows.push({ id, viewport: s[5] || null });
     console.log(checksOnly ? 'checked (images retained)' : 'shot', id, mode);
   }
   await activeContext.close();
@@ -327,12 +386,12 @@ for (const xr of [false, true]) {
 }
 if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
-<h1>Menu layouts mockup: ${nextReleaseOnly ? 'next-release candidates' : 'every screen'}, flat and VR (IWER Quest 3)</h1>
+<h1>Menu layouts mockup: ${homeV2Only ? 'Home v2 candidates' : nextReleaseOnly ? 'next-release candidates' : 'every screen'}, flat and VR (IWER Quest 3)</h1>
 <p>Next-release anchors use explicit mock fixture setup. Captures are design candidates, not native-input, service, entitlement, camera or stored-footage proof.</p>
-${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`).join('\n')}`);
+${rows.map(({ id, viewport }) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat ${viewport ? `${viewport.width}×${viewport.height}` : '1600×1000'}</figcaption></figure>${viewport ? '' : `<figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`}`).join('\n')}`);
 } finally {
   try { await activeContext?.close(); }
   finally { await browser.close(); server?.close(); }
 }
 if (errors.length) { console.log('ERRORS\n' + [...new Set(errors)].join('\n')); process.exit(1); }
-console.log(`${rows.length} screens, flat + VR, no page errors`);
+console.log(`${rows.length} states: ${rows.filter(r => !r.viewport).length} flat + VR, ${rows.filter(r => r.viewport).length} narrow flat-only; no page errors`);

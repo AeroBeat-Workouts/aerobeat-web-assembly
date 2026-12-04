@@ -2,6 +2,8 @@
 // Parent merges nextSocialScreens into its registry under More → Settings.
 import { T, SOFT, wrapLines } from './kit.js';
 import { heading } from './screens.js';
+import { demoAction } from './demo-picker.js';
+import { state } from './data.js';
 
 export const nextSocialState = {
   themes: {
@@ -69,8 +71,8 @@ function themes({ kit, nav }) {
   const s = nextSocialState.themes, earned = effectiveEarned(s), current = effectiveTheme(s);
   const parts = [heading(kit, 800, 130, 'Themes', 'Settings · earn on Free or Pro; Pro equips earned rewards', 1240)];
   parts.push(panel(kit, 'next-themes-status', 800, 235, 1220, 80, [
-    `Effective: ${themeCatalog.find(t => t.id === current)?.title ?? 'Aqua'} · Saved preference: ${s.savedThemeId}`,
-    `Mock account: ${s.account ?? 'signed out'} · ${s.tier} · collection ${s.collection} · First Steps: ${s.account && s.collection === 'ready' && s.completedWorkouts >= 1 ? 'Earned' : 'Not earned'} (1 completed workout; badge only)`,
+    `Current: ${themeCatalog.find(t => t.id === current)?.title ?? 'Aqua'} · Your choice: ${themeCatalog.find(t => t.id === s.savedThemeId)?.title ?? 'Aqua'}`,
+    `${!s.account ? 'Signed out' : paid(s.tier) ? 'Pro Athlete' : 'Free Athlete'} · ${s.collection === 'loading' ? 'Loading rewards…' : s.collection === 'failed' ? 'Unable to load rewards' : 'Your rewards'} · First Steps: ${s.account && s.collection === 'ready' && s.completedWorkouts >= 1 ? 'Earned' : 'Not earned'} (1 workout)`,
   ]));
   themeCatalog.forEach((theme, i) => {
     const unlocked = theme.id === 'aqua' || earned.includes(theme.id);
@@ -83,11 +85,16 @@ function themes({ kit, nav }) {
   parts.push(panel(kit, 'next-themes-rules', 800, 700, 1220, 100, [
     'Annual Return · missed holiday? Earn it in the same UTC window next year.',
     'No paid Vault bypass. Downgrade keeps your saved preference; Aqua is effective while ineligible.',
-    'Playlist-provided themes are separate from personal unlocks. No browser evidence guesses ownership.',
+    'Playlist themes are separate from your personal collection.',
   ]));
-  parts.push(pill(kit, nav, 'next-themes-fixture', 1010, 785, 760, 'Mock fixtures · ' + s.fixture,
-    () => setThemeFixture(themeFixtures[(themeFixtures.indexOf(s.fixture) + 1) % themeFixtures.length])));
-  parts.push(panel(kit, 'next-themes-fixture-note', 1040, 855, 820, 62, ['Mock eligibility examples only · no real grants or world/theme changes.']));
+  const labels = ['Free · no rewards yet', 'Pro · no rewards yet', 'First workout completed', 'Free · rewards earned',
+    'Pro · rewards earned', 'Admin · rewards earned', 'Changed to Free', 'Rewards loading', 'Rewards unavailable', 'Signed out', 'Different athlete'];
+  themeFixtures.forEach((name, i) => demoAction({ kit, name: 'next-themes-fixture-' + name,
+    group: 'Themes', label: 'Themes · ' + labels[i], onSelect: () => {
+      setThemeFixture(name);
+      state.account = !s.account ? 'guest' : paid(s.tier) ? 'premium' : 'free';
+      state.chrome?.rebuild(); nav.refresh();
+    } }));
   parts.push(back(kit, nav, 'next-themes'));
   return parts;
 }
@@ -107,7 +114,7 @@ function friendReason(s) {
   if (!paid(s.tier)) return 'Pro required for Friend ghosts; owner sharing and withdrawal stay Free.';
   if (s.friend === 'revoked') return 'Friend access revoked: this run is no longer eligible.';
   if (s.friend !== 'accepted') return 'No eligible shared run is available from this current Friend.';
-  return 'Current Friend accepted · eligible shared numeric run available (Mock).';
+  return 'Your friend has a shared run available.';
 }
 function ghosts({ kit, nav }) {
   const s = nextSocialState.ghosts;
@@ -127,8 +134,8 @@ function ghosts({ kit, nav }) {
   });
   parts.push(panel(kit, 'next-ghosts-friend-reason', 450, 565, 600, 100, [friendReason(s), 'Unshared runs are not discoverable. No leaderboard.']));
   parts.push(panel(kit, 'next-ghosts-preview', 450, 695, 600, 120, [
-    `Look A · ${s.source === 'off' ? 'Off' : s.source === 'friend' ? 'Friend' : 'Personal best'}`,
-    'Unobtrusive path / points · not a human model. Local best and cloud shares are separate.',
+    `Ghost · ${s.source === 'off' ? 'Off' : s.source === 'friend' ? 'Friend' : 'Personal best'}`,
+    'Follow a subtle movement trail. Your personal best stays on this device.',
   ]));
   if (s.source !== 'off') {
     // Tiny path-only design sample on contrast backing; not an actor, theme asset or playback.
@@ -167,16 +174,18 @@ function ghosts({ kit, nav }) {
     parts.push(pill(kit, nav, 'next-ghosts-manage-close', 1110, 500, 300, 'Done managing', () => { s.manage = false; }));
   }
   parts.push(panel(kit, 'next-ghosts-withdrawal-note', 1110, 600, 660, 130, [
-    'Withdrawal blocks NEW metadata and download requests.',
+    'Withdrawal prevents new access to this shared run.',
     'Already issued links may last 1 hour. Downloaded numeric data cannot be recalled.',
     'Local personal best is separate and is not removed by cloud withdrawal.',
   ]));
-  parts.push(pill(kit, nav, 'next-ghosts-fixture', 1110, 720, 660, 'Mock fixtures · ' + s.fixture,
-    () => setGhostFixture(ghostFixtures[(ghostFixtures.indexOf(s.fixture) + 1) % ghostFixtures.length])));
-  parts.push(panel(kit, 'next-ghosts-fixture-note', 1060, 825, 800, 110, [
-    `Mock · ${s.tier} · ${s.account ?? 'guest'} · current run ${s.currentStatus}`,
-    'Fixtures switch eligibility examples, not account policy. Share / Withdraw change local mock state only; nothing is uploaded.',
-  ]));
+  const labels = ['Guest · personal best', 'Free · workout completed', 'Pro · friend available', 'Free · existing shared runs',
+    'Friend access removed', 'Friend run unavailable', 'No completed workout', 'Sharing in progress', 'Workout already shared', 'Workout withdrawn'];
+  ghostFixtures.forEach((name, i) => demoAction({ kit, name: 'next-ghosts-fixture-' + name,
+    group: 'Ghosts', label: 'Ghosts · ' + labels[i], onSelect: () => {
+      setGhostFixture(name);
+      state.account = !s.account ? 'guest' : paid(s.tier) ? 'premium' : 'free';
+      state.chrome?.rebuild(); nav.refresh();
+    } }));
   parts.push(back(kit, nav, 'next-ghosts'));
   return parts;
 }

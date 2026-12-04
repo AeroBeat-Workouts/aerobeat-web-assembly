@@ -8,6 +8,7 @@ import { C, SOFT, T, glyph, crown, hairline, sunPill, toggle, rr, wrapLines, cov
 import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } from './data.js';
 import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
+import { demoAction } from './demo-picker.js';
 
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const val = (v) => (typeof v === 'function' ? v() : v);
@@ -74,7 +75,8 @@ const GROUPS = [
 ];
 function settings({ kit, nav }) {
   const parts = [heading(kit, 800, 120, 'Settings')];
-  const groups = state.dev || state.account === 'premium' ? [...GROUPS, ['dev', 'Dev mode', 'settings']] : GROUPS;
+  if (state.dev || state.account === 'premium') demoAction({ kit, name: 'settings-dev', label: 'Advanced controls', onSelect: () => nav.go('settings-dev') });
+  const groups = GROUPS;
   groups.forEach(([id, label, icon], i) => {
     const col = i % 3, rowI = Math.floor(i / 3);
     parts.push(kit.add({ kind: 'bubble', x: 520 + col * 280, y: 330 + rowI * 270, w: 220, icon, label, name: 'settings-' + id,
@@ -114,7 +116,7 @@ function themeSwap({ kit, nav, params, menu }) {
   setTimeout(() => { fade.classList.remove('on'); if (nav.current === 'theme-swap') nav.go('settings-theme', {}, { push: false }); }, 1300);
   return [kit.add({ kind: 'panel', x: 800, y: 470, w: 900, h: 120, depth: 1.5, name: 'theme-swap-note', draw: (g, W) => {
     T(g, menu.xr.active ? 'Fade to black, then the new theme' : 'Crossfade to the new theme', W / 2, 52, { size: 30, align: 'center', max: W - 40 });
-    T(g, `${t?.name ?? ''} (only Frutiger Aqua is built in this mockup)`, W / 2, 92, { size: 20, weight: 400, align: 'center', max: W - 40 }); } })];
+    T(g, t?.name ?? '', W / 2, 92, { size: 20, weight: 400, align: 'center', max: W - 40 }); } })];
 }
 function comfort({ kit, nav }) {
   const c = state.comfort;
@@ -144,12 +146,13 @@ function input({ kit, nav }) {
 }
 const devFlags = { fps: false, research: false };
 function dev({ kit, nav }) {
-  return [heading(kit, 800, 120, 'Dev mode', 'Admin and dev accounts only'),
-    row(kit, 800, 280, 620, { name: 'dev-fps', label: 'Show frame rate', on: () => devFlags.fps, onSelect: flipRow(devFlags, 'fps') }),
-    row(kit, 800, 370, 620, { name: 'dev-tier', label: 'Pretend tier', value: () => state.account,
-      onSelect: (it) => { state.account = { guest: 'free', free: 'premium', premium: 'guest' }[state.account]; state.chrome.rebuild(); it.redraw(); } }),
-    row(kit, 800, 460, 620, { name: 'dev-research', label: 'Research items in Library', on: () => devFlags.research, onSelect: flipRow(devFlags, 'research') }),
-    backCorner(kit, nav, 'Settings')];
+  demoAction({ kit, name: 'dev-fps', label: `${devFlags.fps ? 'Hide' : 'Show'} frame rate`,
+    onSelect: () => { devFlags.fps = !devFlags.fps; nav.refresh(); } });
+  demoAction({ kit, name: 'dev-tier', label: 'Change account tier',
+    onSelect: () => { state.account = { guest: 'free', free: 'premium', premium: 'guest' }[state.account]; state.chrome.rebuild(); nav.refresh(); } });
+  demoAction({ kit, name: 'dev-research', label: `${devFlags.research ? 'Hide' : 'Show'} research items`,
+    onSelect: () => { devFlags.research = !devFlags.research; nav.refresh(); } });
+  return [heading(kit, 800, 120, 'Settings'), backCorner(kit, nav, 'Settings')];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -204,7 +207,7 @@ function privacy({ kit, nav }) {
   L.forEach(([k, label, sub, lock], i) => parts.push(row(kit, 560 + (i % 2) * 480, 220 + Math.floor(i / 2) * 84, 440,
     { name: 'privacy-' + k, label, sub, on: lock ? false : () => p[k], lockLabel: lock ? '18+' : null, onSelect: lock ? () => {} : flipRow(p, k) })));
   // the teen/adult mock changes which rows are locked: a layout change, so the screen re-renders
-  parts.push(mockPill(kit, 1300, 860, teen ? 'adult account' : 'teen account', () => { state.age = teen ? 'adult' : 'teen'; nav.refresh(); }));
+  mockPill(kit, 1300, 860, teen ? 'Adult account' : 'Teen account', () => { state.age = teen ? 'adult' : 'teen'; nav.refresh(); });
   parts.push(backCorner(kit, nav, 'Account'));
   return parts;
 }
@@ -231,7 +234,7 @@ function notifications({ kit, nav, params }) {
       T(g, 'Enter the 6-digit code we texted', 26, 40, { size: 18, max: W - 52 });
       for (let k = 0; k < 6; k++) { rr(g, 26 + k * 66, 62, 54, 62, 10); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); if (k < 3) T(g, '418'[k], 53 + k * 66, 106, { size: 30, align: 'center', max: 44 }); }
     } }));
-    parts.push(mockPill(kit, 1040, 580, 'code accepted', () => { n.sms = true; nav.go('notifications', {}); }));
+    mockPill(kit, 1040, 580, 'Code accepted', () => { n.sms = true; nav.go('notifications', {}); });
   }
   parts.push(backCorner(kit, nav, 'Account'));
   return parts;
@@ -249,13 +252,12 @@ function signin({ kit, nav, menu, params }) {
   const complete = () => nav.go('signin-done', { ...params });
   let hosted = null;
   const hostedLabel = () => params.newAccount === true ? 'Continue to sign up' : 'Continue to sign in';
-  const pathLabel = () => `Mock · ${params.newAccount === true ? 'new account' : 'returning'}`;
-  const path = kit.add({ kind: 'pill', x: 800, y: vr ? 760 : 560, w: 340, h: 46, depth: 1.9, size: 16, name: 'signin-account-path', label: pathLabel(),
-    onSelect: (it) => { params.newAccount = params.newAccount !== true; it.set({ label: pathLabel() }); hosted?.set({ label: hostedLabel() }); } });
+  demoAction({ kit, name: 'signin-account-path', label: params.newAccount === true ? 'Returning account' : 'New account',
+    onSelect: () => again({ newAccount: params.newAccount !== true }) });
   if (!vr) {
     hosted = kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: hostedLabel(), name: 'signin-flat', onSelect: complete });
-    return [heading(kit, 800, 150, 'Sign in', 'Mock hosted login return. No popup is opened.'), hosted,
-      kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }), path,
+    return [heading(kit, 800, 150, 'Sign in'), hosted,
+      kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }),
       backCorner(kit, nav)];
   }
   const code = 'K7QM';
@@ -270,13 +272,13 @@ function signin({ kit, nav, menu, params }) {
     const msg = { waiting: 'Waiting for you to approve…', expired: 'This code expired. Get a new one.', done: 'Signed in' }[status];
     if (status === 'waiting') sunPill(g, msg, 40, 312, 17); else T(g, msg, 40, 336, { size: 20, max: tw });
     qr(g, `https://aerobeat-workouts.com/link?code=${code}`, W - 300, 60, 260);
-    T(g, 'Mock QR · not a live login', W - 170, 350, { size: 16, weight: 400, align: 'center', color: SOFT, max: 260 });
+
   } }));
   parts.push(kit.add({ kind: 'pill', x: 640, y: 680, w: 360, h: 66, icon: 'browser', label: 'Open in browser', name: 'signin-open-browser',
     onSelect: () => nav.go('leave-vr', { why: 'sign in', from: 'signin', fromParams: { ...params } }) }));
   if (status === 'expired') parts.push(kit.add({ kind: 'pill', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code', name: 'signin-new-code', onSelect: () => again({ status: 'waiting' }) }));
-  parts.push(path, mockPill(kit, 1180, 860, 'approved on phone', complete));
-  parts.push(mockPill(kit, 1180, 800, 'code expires', () => again({ status: 'expired' })));
+  mockPill(kit, 1180, 860, 'Approved on phone', complete);
+  mockPill(kit, 1180, 800, 'Code expires', () => again({ status: 'expired' }));
   parts.push(backCorner(kit, nav));
   return parts;
 }
@@ -326,7 +328,11 @@ function age({ kit, nav, params }) {
       if (years < 13) nav.go('age', { result: 'under13' });
       else {
         state.birthday = { m: params.m, d: params.d, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
-        const [id, p] = params.edit ? ['account', {}] : signinReturn(params); nav.go(id, p);
+        if (params.edit) nav.go('account', {});
+        else {
+          const [next, nextParams] = signinReturn(params);
+          nav.go('weekly-goal', { from: 'age', fromParams: { ...params }, next, nextParams });
+        }
       }
     } }));
   } else {
@@ -394,7 +400,7 @@ function handle({ kit, nav, params, menu }) {
     parts.push(speak(1250, 440, 180));
   }
   parts.push(save);
-  parts.push(mockPill(kit, 1250, 860, 'refused name', () => setName('rude_word', { err: REFUSED })));
+  mockPill(kit, 1250, 860, 'Handle refused', () => setName('rude_word', { err: REFUSED }));
   parts.push(backCorner(kit, nav, 'Keep playing as a guest'));
   return parts;
 }
@@ -433,7 +439,7 @@ export function drawMockAvatar(g, cx, cy, r, avatar = state.avatar) {
 }
 function avatar({ kit, nav, params }) {
   params.avatar ??= 'cat';
-  const parts = [heading(kit, 800, 110, 'Pick an avatar', 'Placeholder art mock · premade AeroBeat avatars only · no photos or uploads')];
+  const parts = [heading(kit, 800, 110, 'Pick an avatar', 'Choose your AeroBeat avatar')];
   const choices = new Map();
   AVATARS.forEach(([category, label, options], col) => {
     const x = 380 + col * 280;
@@ -462,7 +468,7 @@ function upgrade({ kit, nav, menu, params }) {
   } else if (!vr) {
     parts.push(kit.add({ kind: 'pill', x: 800, y: 330, w: 460, h: 80, accent: true, icon: 'crown', label: 'Upgrade with Stripe', name: 'upgrade-checkout', onSelect: () => nav.go('upgrade-done') }));
     parts.push(note(kit, 800, 450, 720, 'Opens Stripe Checkout in a popup. Card details never touch AeroBeat.', { h: 70, size: 17 }));
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 540, w: 320, h: 56, label: 'Show the VR version', size: 18, name: 'upgrade-vr', onSelect: () => nav.go('upgrade', { vr: true }) }));
+    demoAction({ kit, name: 'upgrade-vr', label: 'VR upgrade screen', onSelect: () => nav.go('upgrade', { vr: true }) });
   } else if (params.link) {
     parts.push(kit.add({ kind: 'panel', x: 800, y: 420, w: 760, h: 360, depth: 1.75, name: 'payment-link', draw: (g, W) => {
       const tw = W - 360;
@@ -473,7 +479,7 @@ function upgrade({ kit, nav, menu, params }) {
       wrapLines(g, 'Your tier updates here as soon as you pay.', tw, { size: 18 }).slice(0, 2).forEach((l, i) => T(g, l, 40, 270 + i * 24, { size: 18, weight: 400, max: tw }));
       qr(g, 'https://aerobeat-workouts.com/pay/K7QM', W - 300, 50, 260);
     } }));
-    parts.push(mockPill(kit, 1180, 860, 'paid on phone', () => nav.go('upgrade-done')));
+    mockPill(kit, 1180, 860, 'Paid on phone', () => nav.go('upgrade-done'));
   } else {
     parts.push(kit.add({ kind: 'panel', x: 800, y: 300, w: 760, h: 110, depth: 1.8, draw: (g, W) => {
       T(g, "Card entry can't be shown inside VR.", W / 2, 46, { size: 22, align: 'center', max: W - 40 });

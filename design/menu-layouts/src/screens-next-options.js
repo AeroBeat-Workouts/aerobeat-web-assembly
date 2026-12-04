@@ -3,6 +3,7 @@
 import { T, SOFT } from './kit.js';
 import { state, isPaid } from './data.js';
 import { heading } from './screens.js';
+import { demoAction } from './demo-picker.js';
 
 /** Page-load-local desired preferences. Stop unlocks; it never resets these values.
  * `knees` is the legacy modifier name: its effect is now an overhead two-hand grab.
@@ -29,7 +30,7 @@ export const nextOptionsState = {
       mode, difficulty: paid ? this.difficulty : 'auto',
       seated: this.seated, oneHanded: this.oneHanded,
       noObstacles: this.noObstacles,
-      knees: mode === 'boxing' && !this.seated && this.knees,
+      knees: mode === 'boxing' && this.knees,
       speed: paid ? this.speed : 1,
       mirror: paid && this.oneHanded === 'off' && this.mirror,
     };
@@ -59,29 +60,27 @@ function options({ kit, nav, params = {} }) {
   const change = (mutate) => { if (s.locked) return; mutate(); rerender(); };
   const lock = s.locked ? 'Stop to change' : '';
   const proReason = lock || (!paid ? 'Pro required' : '');
-  const parts = [heading(kit, 800, 70, 'Workout options', 'Design candidate · local preferences only')];
+  const parts = [heading(kit, 800, 70, 'Workout options', 'Choose your next workout')];
 
-  // Explicit review fixtures, not real run controls or real entitlement changes.
-  parts.push(choice(kit, 'mock-phase', 570, 153, 470, `Mock · phase: ${s.phase}`, () => {
-    const phases = ['ready', 'calibration', 'play', 'pause', 'stopped'];
-    s.phase = phases[(phases.indexOf(s.phase) + 1) % phases.length]; rerender();
-  }));
-  parts.push(choice(kit, 'mock-stop', 950, 153, 230, 'Mock · Stop', () => {
-    s.phase = 'stopped'; rerender(); // Preserve all preferences, including desired No Bombs.
-  }));
-  parts.push(choice(kit, 'mock-account', 1270, 153, 360, `Mock · ${paid ? 'Pro' : 'Free'} account`, () => {
-    state.account = paid ? 'free' : 'premium'; rerender();
-  }));
+  [['ready', 'Ready to start'], ['calibration', 'Calibrating'], ['play', 'Workout running'],
+    ['pause', 'Workout paused'], ['stopped', 'Workout stopped']].forEach(([phase, label]) => {
+    demoAction({ kit, name: 'next-options-phase-' + phase, group: 'Workout state', label: 'Options · ' + label,
+      onSelect: () => { s.phase = phase; rerender(); } });
+  });
+  demoAction({ kit, name: 'next-options-mock-stop', label: 'Options · Stop workout',
+    onSelect: () => { s.phase = 'stopped'; rerender(); } });
+  demoAction({ kit, name: 'next-options-mock-account', label: paid ? 'Options · Switch to Free Athlete' : 'Options · Switch to Pro Athlete',
+    onSelect: () => { state.account = paid ? 'free' : 'premium'; state.chrome?.rebuild(); rerender(); } });
 
   parts.push(panel(kit, 'seated-info', 440, 280, 620, 176, [
     'Seated & overhead grabs · Free',
     'Former knee strikes → overhead two-hand grabs.',
-    s.seated ? 'Seated turns grabs OFF. Standing does not restore them.' : 'Upper body only. No knee tracking is needed.',
+    'Overhead grabs are available seated or standing.',
   ]));
   parts.push(choice(kit, 'seated', 290, 324, 270, `Seated · ${s.seated ? 'On' : 'Off'}`, () => change(() => {
-    s.seated = !s.seated; if (s.seated) s.knees = false;
+    s.seated = !s.seated;
   }), { selected: s.seated, reason: lock, h: 62 }));
-  const kneeReason = lock || (s.seated ? 'Off while seated' : e.mode !== 'boxing' ? 'Boxing only' : '');
+  const kneeReason = lock || (e.mode !== 'boxing' ? 'Boxing only' : '');
   parts.push(choice(kit, 'knees', 590, 324, 280, `Overhead grabs · ${e.knees ? 'On' : 'Off'}`,
     () => change(() => { s.knees = !s.knees; }), { selected: e.knees, reason: kneeReason, h: 62 }));
 
@@ -119,7 +118,7 @@ function options({ kit, nav, params = {} }) {
 
   parts.push(panel(kit, 'difficulty-info', 1160, 391, 620, 150, [
     'Difficulty', 'Automatic is Free. Fixed levels 1–5 are Pro.',
-    proReason ? `Fixed 1–5: ${proReason}. Saved: ${s.difficulty === 'auto' ? 'Automatic' : 'level ' + s.difficulty}.` : 'Automatic follows your local learned preference.',
+    proReason ? `Fixed 1–5: ${proReason}. Saved: ${s.difficulty === 'auto' ? 'Automatic' : 'level ' + s.difficulty}.` : 'Automatic follows your usual difficulty.',
   ]));
   parts.push(choice(kit, 'difficulty-auto', 978, 428, 208, 'Automatic · Free',
     () => change(() => { s.difficulty = 'auto'; }), { selected: e.difficulty === 'auto', reason: lock }));
@@ -146,11 +145,11 @@ function options({ kit, nav, params = {} }) {
     { selected: e.mirror, reason: mirrorReason, pro: true }));
 
   parts.push(panel(kit, 'preferences', 1040, 842, 900, 166, [
-    `Effective: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty} · ${e.speed}×`,
-    `Learned preferences · local mock: ${s.learned.mode === 'flow' ? 'Flow' : 'Boxing'} · level ${s.learned.difficulty}. No real history read.`,
+    `This workout: ${e.mode === 'flow' ? 'Flow' : 'Boxing'} · ${e.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + e.difficulty} · ${e.speed}×`,
+    `Your usual workout: ${s.learned.mode === 'flow' ? 'Flow' : 'Boxing'} · level ${s.learned.difficulty}.`,
     `Saved: ${s.mode === 'flow' ? 'Flow' : 'Boxing'} · ${s.difficulty === 'auto' ? 'Automatic' : 'Fixed ' + s.difficulty} · ${s.speed}× · Mirror ${s.mirror ? 'On' : 'Off'}.`,
-    s.locked ? 'Choices locked during calibration, play and pause. Mock Stop unlocks, without resetting.' : 'Choices unlocked. Stop keeps preferences; only explicit changes replace them.',
-    'Free fallback: Flow / Automatic / 1× / Mirror off. No real entitlement is claimed.',
+    s.locked ? 'Stop your workout to change options. Your preferences are kept.' : 'Ready to change. Your preferences are kept after stopping.',
+    'Free Athlete: Flow / Automatic / 1× / Mirror off.',
     'Misses already let you continue. Upper-body tracking only; no knee tracking.',
   ]));
   const [route, backParams] = backTarget(params);

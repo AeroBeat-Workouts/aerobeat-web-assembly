@@ -1,5 +1,5 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--next-release-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--home-v2-only | --next-release-only | --discovery-only | --test-mode-only | --guest-reaction-only]
 // Default retains all baseline + discovery gates. Next-only uses ?review=next and the
 // existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
@@ -14,7 +14,10 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const homeV2Only = process.argv.includes('--home-v2-only');
 const nextReleaseOnly = process.argv.includes('--next-release-only');
+if ([homeV2Only, nextReleaseOnly, ...['--discovery-only', '--test-mode-only', '--guest-reaction-only'].map(f => process.argv.includes(f))].filter(Boolean).length > 1)
+  throw new Error('Choose one focused suite flag');
 const discoveryOnly = process.argv.includes('--discovery-only');
 const testModeOnly = process.argv.includes('--test-mode-only');
 const guestReactionOnly = process.argv.includes('--guest-reaction-only');
@@ -24,6 +27,9 @@ let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
 // Local next-release review uses the existing runtime route mapping; public home-round5
 // also accepts this explicit query rather than relying on a folder-name inference.
+if (homeV2Only) {
+  const home = new URL(url); home.searchParams.set('review', 'home-v2'); home.searchParams.set('screen', 'home-v2'); url = home.href;
+}
 if (nextReleaseOnly) {
   const next = new URL(url); next.searchParams.set('review', 'next');
   // Review defaults straight to next-home. Explicit startup fixture keeps the
@@ -81,9 +87,46 @@ await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 900
 const ok = (c, msg) => { if (c) { pass++; console.log('  ok  ', msg); } else { fail++; console.log('  FAIL', msg); } };
 const screen = () => page.evaluate(() => window.__screen);
 const settle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(150); };
+/** Use the approved reusable Demo instead of the superseded visible state buttons.
+ * The registry is read only to locate names; every action uses real input. */
+async function demoAction(name) {
+  await page.locator('#demo').click(); await settle();
+  const hold = await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-interaction' && i.label.includes('Hold')));
+  const pages = await page.evaluate(() => Number([...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'demo-title')?.label.match(/of (\d+)$/)?.[1]));
+  if (!Number.isInteger(pages) || pages < 1) throw new Error('Demo pagination title is missing');
+  for (let n = 0; n < pages; n++) {
+    const found = await page.evaluate(name => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === `demo-${name}`), name);
+    if (found) { await demoTarget(`demo-${name}`, hold); return; }
+    const next = await page.evaluate(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-next'));
+    if (!next) break;
+    await demoTarget('demo-next', hold);
+  }
+  throw new Error(`Demo action unavailable: ${name}`);
+}
+async function demoTarget(name, hold) {
+  await settle();
+  const r = await page.evaluate(name => {
+    const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === name);
+    const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id];
+    return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+  }, name);
+  if (!r) throw new Error(`Demo target not projected: ${name}`);
+  if (hold) { await page.mouse.move(r.x, r.y); await page.waitForTimeout(850); }
+  else await page.mouse.click(r.x, r.y);
+  await page.mouse.move(-10, -10); await settle();
+}
+async function demoSelection() {
+  await page.locator('#demo').click(); await settle();
+  const label = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'demo-interaction')?.label);
+  await page.keyboard.press('Escape'); await settle();
+  return label;
+}
 /** Clicks a part by name at the centre of its on-screen hit rectangle (as the runtime's hands.js sees it). */
 async function click(name) {
   await settle();
+  if (await page.evaluate(n => window.__ml.demo?.actions.some(a => a.name === n), name)) {
+    await demoAction(name); return true;
+  }
   const r = await page.evaluate((n) => {
     const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
     if (!it) return null;
@@ -115,10 +158,15 @@ async function checkText() {
   });
   // New candidate modifiers/fixtures share routes: validate every checkpoint, not
   // merely the first rendering of next-options/themes/ghosts/form.
-  if (!nextReleaseOnly && seenScreens.has(stateKey)) return;
+  if (!homeV2Only && !nextReleaseOnly && seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
+  const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+    .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
+  ok(dx.length === 0, `finished-product copy on ${s}: ${JSON.stringify(dx)}`);
+  ok(await page.locator('#demo').isVisible(), `one reusable flat Demo entry on ${s}`);
+  ok(await page.locator('#test-mode').count() === 0, 'superseded visible Test mode toggle is absent');
   await checkWebcamBounds(page, s);
-  if (nextReleaseOnly) await checkAccountChipBounds(page, s);
+  if (nextReleaseOnly || homeV2Only) await checkAccountChipBounds(page, s);
   const bad = await page.evaluate(() => {
     const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id));
     return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
@@ -140,7 +188,7 @@ async function checkText() {
     }));
   ok(badCorners.length === 0, `corner targets are 120px pills with slab geometry, not bubbles, on ${s}: ${JSON.stringify(badCorners)}`);
   const back = await page.evaluate(() => {
-    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && i.label === 'Back');
+    const live = [...window.__ml.kit.items].filter((i) => i.alive && !i.removing && !i.hidden && (i.label === 'Back' || i.key === 'v2-back'));
     const bounds = typeof window.__mlTextBounds === 'function' ? window.__mlTextBounds() : [];
     return live.map((i) => ({ name: i.key, subtitle: Boolean(i.sub), subtitleText: i.sub, bounds: bounds.filter((b) => b.id === i.id) }));
   });
@@ -161,7 +209,7 @@ async function step(name, expect) {
 
 const part = (name) => page.evaluate((n) => {
   const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
-  return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
+  return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, hidden: Boolean(it.hidden), x: it.x, y: it.y, accent: Boolean(it.accent), locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
 async function checkHome(signedIn) {
@@ -262,24 +310,22 @@ async function handleAndAvatar() {
   ok(await page.evaluate(() => window.__ml.nav.params.avatar === 'cat'), 'avatar picker defaults to the premade cat');
   for (const name of ['cat', 'dog', 'bolt', 'star', 'orb', 'diamond', 'leaf', 'flower']) ok(Boolean(await part('avatar-' + name)), `premade placeholder ${name} is present`);
   for (const category of ['pets', 'icons', 'shapes', 'nature']) ok(Boolean(await part('avatar-category-' + category)), `avatar includes ${category} category`);
-  ok((await part('heading'))?.text.join(' ').includes('Placeholder art mock')
-    && await page.locator('input[type="file"]').count() === 0, 'avatar picker honestly shows premade placeholder art without photo upload');
+  ok(await part('signin-account-path') === null && await page.locator('input[type="file"]').count() === 0, 'premade avatar choices have no photo upload or superseded screen state button');
   for (const name of ['cat', 'bolt', 'orb', 'leaf']) await step('avatar-' + name, 'avatar');
   await step('avatar-continue', 'age');
   ok(await page.evaluate(() => window.__ml.state.avatar === 'leaf'), 'selected premade avatar persists into birthday');
 }
 async function codeApproved(toBirthday = true) {
-  ok((await part('signin-account-path'))?.label === 'Mock · returning', 'sign-in defaults to returning athlete');
+  ok(await page.evaluate(() => window.__ml.nav.params.newAccount !== true) && await part('signin-account-path') === null, 'returning athlete is default; account-path selector lives only in Demo');
   await step('signin-account-path', 'signin');
-  ok((await part('signin-account-path'))?.label === 'Mock · new account'
-    && await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'single account-path click selects new account before switching to code');
+  ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'native Demo account-path choice selects new account before switching to code');
   await step('signin-code', 'signin');
-  ok((await part('signin-account-path'))?.label === 'Mock · new account', 'new-account selection survives switching to device code');
+  ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'new-account selection survives switching to device code');
   await step('mock-approved-on-phone', 'handle');
   if (toBirthday) await handleAndAvatar();
 }
 async function returningSignin(method, expect) {
-  ok((await part('signin-account-path'))?.label === 'Mock · returning', 'returning login is the default');
+  ok(await page.evaluate(() => window.__ml.nav.params.newAccount !== true), 'returning login is the default');
   const logStart = await page.evaluate(() => window.__screenLog.length);
   if (method === 'code') await step('signin-code', 'signin');
   await step(method === 'code' ? 'mock-approved-on-phone' : 'signin-flat', expect);
@@ -368,8 +414,15 @@ if (guestReactionOnly) {
   });
   await settle(); await checkGuestReactions();
 }
-const testMode = page.locator('#test-mode');
-if (!nextReleaseOnly && !discoveryOnly && !guestReactionOnly) {
+// Approved presentation change: Demo replaces the visible Test mode toggle.
+// Retain its immediate-click/OFF-hold checks through native Demo interaction actions.
+const testMode = {
+  isVisible: () => page.locator('#demo').isVisible(),
+  boundingBox: () => page.locator('#demo').boundingBox(),
+  click: () => demoAction('interaction'),
+  getAttribute: async () => String((await demoSelection()) === 'Selection · Instant tap'),
+};
+if (!homeV2Only && !nextReleaseOnly && !discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
@@ -411,7 +464,7 @@ async function resetView() {
 }
 console.log('Test mode and scenery look (physical input)');
 await settle();
-ok(await testMode.isVisible(), 'Test mode toggle is visible in flat mode');
+ok(await testMode.isVisible(), 'reusable Demo is visible in flat mode (approved replacement for Test mode toggle)');
 ok(await testMode.getAttribute('aria-pressed') === 'true', 'Test mode defaults ON');
 const toggleBounds = await testMode.boundingBox();
 ok(Boolean(toggleBounds) && Math.abs(toggleBounds.x - 16) <= 1 && Math.abs(toggleBounds.y - 16) <= 1, 'Test mode is at the approved top-left 16px inset');
@@ -505,7 +558,7 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles 
 } // retained physical input checks (skipped only by --discovery-only)
 
 // Focus flags never alter the default full old + new gate.
-if (!nextReleaseOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
+if (!homeV2Only && !nextReleaseOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -520,7 +573,8 @@ ok((await part('signin-flat'))?.label === 'Continue to sign up', 'new hosted pat
 await step('signin-flat', 'handle');
 await handleAndAvatar();
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
-await step('age-confirm', 'setup');
+await step('age-confirm', 'weekly-goal');
+await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && !window.__ml.state.calibrated), 'new hosted signup completes Handle→Avatar→Birthday but still requires setup');
 await step('setup-switch', 'signin');
 await step('signin-account-path', 'signin');
@@ -532,7 +586,7 @@ await step('mock-camera-blocked', 'setup-webcam');
 ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
 await step('camera-retry', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
-ok(Boolean(await part('mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
+ok(await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
 await step('back', 'setup');
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -693,7 +747,8 @@ await step('age-change', 'age');
 await step('day-prev', 'age');
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const selectedBirthday = await page.evaluate(() => { const p = window.__ml.nav.params; return { m: p.m, d: p.d, y: p.y }; });
-await step('age-confirm', 'account');
+await step('age-confirm', 'weekly-goal');
+await step('weekly-goal-3', 'weekly-goal'); await step('weekly-goal-save', 'account');
 ok(await page.evaluate((birthday) => ['m', 'd', 'y'].every((k) => window.__ml.state.birthday?.[k] === birthday[k]), selectedBirthday), 'Confirm saves the full selected month/day/year');
 ok(await page.evaluate(() => window.__ml.state.account === 'free' && window.__ml.state.handle.startsWith('glass_kitex#') && window.__ml.state.avatar === 'leaf'), 'new Handle→Avatar→Birthday signup returns signed-in to its Account origin');
 await step('back', 'home');
@@ -854,7 +909,7 @@ await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
 
-if (!nextReleaseOnly && !testModeOnly && !guestReactionOnly) {
+if (!homeV2Only && !nextReleaseOnly && !testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup-webcam');
@@ -1132,7 +1187,32 @@ async function issueForm(index, guest = false) {
       && await formPage.locator('#handle').inputValue() === (guest ? '' : await page.evaluate(() => window.__ml.state.handle)), guest ? 'guest form has editable empty contact fields' : 'signed-in form prefills contact from same-origin mock session, not URL');
     if (index !== 2) ok(await formPage.locator('#category').inputValue() === category, 'ordinary native select shows requested category');
     if (index === 0 || index === 2) await formShot(formPage, `${guest ? 'guest' : 'prefilled'}-${index === 2 ? 'copyright' : 'report'}`);
-    const submit = formPage.getByRole('button', { name: index === 2 ? 'Simulate copyright report' : 'Simulate report', exact: true });
+    // Approved finished-product presentation replaces Simulate/DX copy; submission
+    // remains local-only, checked by the unchanged request guard above.
+    if (!guest && (index === 0 || index === 2)) {
+      const demo = formPage.locator('#demo'), picker = formPage.locator('#demo-picker');
+      const contactBeforeDemo = [await formPage.locator('#email').inputValue(), await formPage.locator('#handle').inputValue()];
+      async function demoChoice(name) {
+        await demo.click();
+        ok(await picker.isVisible() && await demo.getAttribute('aria-expanded') === 'true', 'external form opens its native shared Demo picker');
+        await formPage.locator(`#demo-${name}`).click();
+        ok(await picker.isHidden() && await demo.getAttribute('aria-expanded') === 'false', `external Demo ${name} action closes the picker`);
+      }
+      for (const tier of ['guest', 'free', 'pro']) {
+        await demoChoice(tier);
+        const expected = tier === 'guest' ? 'Guests are welcome. Enter your contact details below.'
+          : `${tier === 'free' ? 'Free' : 'Pro'} Athlete · Check your contact details before continuing.`;
+        ok(await formPage.locator('#session-note').innerText() === expected, `external Demo ${tier} displays the selected account presentation`);
+      }
+      ok(JSON.stringify([await formPage.locator('#email').inputValue(), await formPage.locator('#handle').inputValue()]) === JSON.stringify(contactBeforeDemo), 'Demo account presentation leaves prefilled contact fields unchanged; it is not authentication');
+      await demoChoice('confirmation');
+      ok(await formPage.locator('#confirmation').isVisible() && await formPage.locator('#confirmation').innerText() === 'Thank you for sharing your concern.', 'Demo thank-you preview displays finished-product copy, not a submission result');
+      await demoChoice('ready');
+      ok(await formPage.locator('#confirmation').isHidden() && await formPage.locator('#issue-form').isVisible(), 'Demo ready action restores the native form before genuine validation/submission');
+      await demo.click(); await formPage.keyboard.press('Escape'); await picker.waitFor({ state: 'hidden' });
+      ok(await picker.isHidden() && await demo.getAttribute('aria-expanded') === 'false', 'Escape closes the native Demo dialog and restores collapsed state');
+    }
+    const submit = formPage.getByRole('button', { name: index === 2 ? 'Send copyright report' : 'Send report', exact: true });
     await submit.click();
     ok(await formPage.locator('#confirmation').isHidden(), 'native required fields reject empty submission without confirmation');
     await formPage.locator('#email').fill('not-an-email');
@@ -1153,9 +1233,10 @@ async function issueForm(index, guest = false) {
       await formPage.locator('#rights-holder').check();
     }
     await submit.click();
-    ok(await formPage.locator('#confirmation').isVisible() && /Simulation complete/.test(await formPage.locator('#confirmation').innerText())
-      && /No .* (sent|saved)/.test(await formPage.locator('#confirmation').innerText()), 'valid native form submission clearly confirms simulation only');
-    ok(submissions.length === 0, 'mock submission makes no non-GET network request');
+    const expectedConfirmation = index === 2 ? 'Thank you for sharing your concern about 1 selected song(s).' : 'Thank you for sharing your concern.';
+    ok(await formPage.locator('#confirmation').isVisible() && await formPage.locator('#confirmation').innerText() === expectedConfirmation,
+      'genuine valid native submit shows approved thank-you copy and the selected copyright-song count');
+    ok(submissions.length === 0, 'local-only form journey makes no blocked submission, fetch/XHR, external-origin request or post-load navigation; no backend delivery is claimed');
     if (index === 0 || index === 2) {
       await formPage.setViewportSize({ width: 390, height: 844 });
       await formShot(formPage, `${guest ? 'guest' : 'prefilled'}-${index === 2 ? 'copyright' : 'report'}-mobile-confirmation`);
@@ -1209,8 +1290,185 @@ try {
   bad.search = '?playlist=qa&category=other&email=forbidden@example.test';
   await badLinkPage.goto(bad.href);
   ok(await badLinkPage.locator('#link-error').isVisible() && await badLinkPage.locator('#issue-form').isHidden(), 'contact-in-URL link is rejected, not silently prefilled');
+  bad.search = '?playlist=qa&category=other&provider=unknown';
+  await badLinkPage.goto(bad.href);
+  ok(await badLinkPage.locator('#link-error').isVisible() && await badLinkPage.locator('#issue-form').isHidden(), 'unsupported provider query is rejected rather than accepted as a report route');
 } finally { await badLinkPage.close(); }
 } // additive discovery journeys
+
+if (homeV2Only) {
+console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
+await page.evaluate(() => { window.__mlV2Seed = structuredClone(window.__ml.homeV2State); });
+const v2 = () => page.evaluate(() => structuredClone(window.__ml.homeV2State));
+const liveText = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+  .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
+const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
+async function checkpoint() { await settle(); await checkText(); }
+async function change(name) { await click(name); await checkpoint(); }
+async function setupV2(patch = {}, account = 'free') {
+  await page.evaluate(([patch, account]) => {
+    window.__ml.state.account = account;
+    window.__ml.state.input = 'webcam';
+    window.__ml.state.calibrated = true;
+    Object.assign(window.__ml.homeV2State, structuredClone(window.__mlV2Seed), { view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', feed: 'ready' }, patch);
+    window.__ml.nav.go('home-v2', {});
+  }, [patch, account]);
+  await checkpoint();
+  ok(await screen() === 'home-v2', 'Home v2 setup reaches the actual registered screen');
+}
+async function backToHome() {
+  const key = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && (i.label === 'Back' || i.key === 'v2-back') && i.target)?.key);
+  if (!key) throw new Error(`Explicit Back target missing on ${await screen()}`);
+  await step(key, 'home-v2');
+  ok((await v2()).panel === 'home', 'explicit Back restores Home panel, not merely the shared route');
+}
+for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['premium', 'Pro Athlete']]) {
+  await setupV2({}, account);
+  ok((await liveText()).includes(label), `${label} is actually drawn on Home v2`);
+  await demoAction(`account-${account === 'premium' ? 'free' : 'premium'}`); await checkpoint();
+  ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
+}
+await setupV2();
+for (let row = 0; row < 3; row++) {
+  const before = await cards(row);
+  ok(before.length >= 3 && before.length <= 4, `row ${row} draws three to four cards`);
+  await change(`v2-row-next-${row}`);
+  ok(JSON.stringify(await cards(row)) !== JSON.stringify(before), `row ${row} Next changes visible absolute card indices`);
+  await change(`v2-row-prev-${row}`);
+  ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} Previous restores its original cards`);
+}
+const previewCard = (await cards(0))[0];
+if (previewCard) {
+  await click(previewCard); await checkpoint();
+  ok(await screen() !== 'home-v2' && await screen() !== 'play', 'card opens a preview rather than starting a workout');
+  await backToHome();
+}
+await change('v2-community-activity');
+ok((await v2()).community === 'activity', 'native Activity tab changes selected community state');
+for (const reaction of ['heart', '100', 'fire']) {
+  const name = `v2-react-0-${reaction}`, before = await part(name), count = (await v2()).reactions[0][reaction];
+  await change(name);
+  const after = await part(name);
+  ok((await v2()).reactions[0][reaction] === count + 1 && after?.text.some(t => t.endsWith(` ${count + 1}`)) && await page.evaluate(key => window.__ml.homeV2State.reacted.has(key), `0-${reaction}`), `${reaction} increments its actual drawn count and selection`);
+  await change(name);
+  ok((await v2()).reactions[0][reaction] === count && JSON.stringify((await part(name))?.text) === JSON.stringify(before?.text), `${reaction} second click restores count and drawing`);
+}
+await change('v2-community-friends');
+ok((await v2()).community === 'friends', 'native Friends tab restores friends list');
+for (const friend of ['sam', 'rio']) ok((await part(`v2-join-${friend}`))?.interactive, `online ${friend} has actionable JOIN`);
+ok(await part('v2-join-juno') === null, 'offline Juno has no JOIN');
+const friendRows = await Promise.all(['sam', 'rio', 'juno', 'pax', 'lee'].map(id => part(`v2-friend-${id}`)));
+ok(friendRows.every((p, i) => p && (i === 0 || p.y > friendRows[i - 1].y)), 'friends render online first, then by last-online recency');
+ok((await part('v2-friend-juno'))?.text.includes('1h ago') && (await part('v2-friend-lee'))?.text.includes('1 day ago'), 'offline friend rows display actual last-online times');
+const online = await part('v2-join-sam');
+if (!online?.interactive) throw new Error('Ready fixture must expose online Sam JOIN');
+await click('v2-join-sam'); await checkpoint();
+ok((await liveText()).includes('COMING SOON'), 'online friend JOIN opens construction-hat Lobby');
+await backToHome();
+await demoAction('v2-friends-offline'); await checkpoint();
+ok((await v2()).friends === 'offline' && await part('v2-join-sam') === null && await part('v2-join-rio') === null, 'native Demo all-offline state removes every online JOIN');
+await demoAction('v2-friends-empty'); await checkpoint();
+ok((await part('v2-friends-empty'))?.text.join(' ').includes('Find your workout crew'), 'empty friends state draws its own invitation');
+await demoAction('v2-friends-mixed'); await checkpoint();
+for (const panel of ['search', 'library', 'lobby', 'settings']) {
+  await click(`v2-nav-${panel}`); await checkpoint();
+  ok(await screen() !== 'home-v2' || (await v2()).panel === panel, `${panel} native navigation changes screen or selected panel`);
+  if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
+  if (panel === 'settings') {
+    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'home-v2');
+    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Save commits and returns to Settings');
+    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await step('weekly-goal-back', 'home-v2');
+    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Back cancels and restores Settings origin');
+    await step('v2-settings-camera', 'setup-webcam');
+    ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
+    await step('allow-camera', 'setup-webcam');
+    ok((await part('camera-framing-help'))?.text.join(' ').includes('nose/head, both shoulders'), 'Home v2 Settings camera uses shared backed framing guidance');
+    await step('back', 'home-v2');
+    ok((await v2()).panel === 'settings', 'camera framing Back restores Home v2 Settings origin');
+  }
+  await backToHome();
+}
+await change('v2-nav-home');
+ok((await v2()).panel === 'home', 'native Home navigation selects Home');
+await step('v2-goal-edit', 'weekly-goal');
+const committedDays = await page.evaluate(() => window.__ml.weeklyGoalState.days);
+await change('weekly-goal-5');
+ok(await page.evaluate(() => window.__ml.nav.params.days === 5) && (await liveText()).includes('5 of 7 days'), 'goal selection displays five days without committing');
+ok(await page.evaluate(days => window.__ml.weeklyGoalState.days === days, committedDays), 'unsaved weekly goal leaves shared value unchanged');
+await step('weekly-goal-save', 'home-v2');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'native Save commits the shared five-day goal');
+await step('v2-goal-edit', 'weekly-goal'); await change('weekly-goal-2'); await step('weekly-goal-back', 'home-v2');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'weekly Back cancels an unsaved change');
+// Hover is genuine input and must reveal full precision on the same points target.
+const pointsBefore = await part('v2-points');
+const point = await page.evaluate(() => {
+  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-points');
+  const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id];
+  return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+});
+if (!point) throw new Error('Compact points hover target is not projected');
+await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
+const pointsHover = await part('v2-points-full');
+ok(pointsBefore?.text.includes('12K') && pointsHover?.hidden === false && pointsHover.text.includes('12,345 points'), 'hover over compact 12K points reveals the full 12,345 value without moving the pointer to a second control');
+await page.mouse.move(-10, -10); await checkpoint();
+ok((await part('v2-points-full'))?.hidden === true, 'leaving compact points hides the full-value display');
+const messages = [];
+for (const feed of ['loading', 'empty', 'error']) {
+  await demoAction(`v2-feed-${feed}`); await checkpoint();
+  ok((await v2()).feed === feed && (await cards(0)).length === 0, `${feed} does not fabricate ready workout cards`);
+  messages.push((await part('v2-feed-state'))?.text.join(' '));
+}
+ok(messages.every(Boolean) && new Set(messages).size === 3, 'loading, empty and error draw distinct visible states');
+await change('v2-retry');
+ok((await v2()).feed === 'ready' && (await cards(0)).length === 3, 'native Retry restores ready cards');
+await demoAction('v2-two-rows'); await checkpoint();
+ok((await v2()).view === 'two-rows', 'native Demo selects the two-row comparison');
+const firstRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
+await change('v2-rows-down');
+const lowerRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
+ok(JSON.stringify(firstRows) !== JSON.stringify(lowerRows), 'two-row Down scrolls to different visible category rows');
+await change('v2-rows-up');
+ok(JSON.stringify(firstRows) === await page.evaluate(() => JSON.stringify([...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort())), 'two-row Up restores the initial rows');
+await page.setViewportSize({ width: 390, height: 844 });
+await setupV2();
+const cameraPose = () => page.evaluate(() => {
+  const c = window.__ml.menu.context.camera, p = c.getPosition(), q = c.getRotation();
+  return { position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w] };
+});
+for (const narrow of ['pan', 'rotate', 'tabs']) {
+  await demoAction(`v2-narrow-${narrow}`); await checkpoint();
+  ok((await v2()).narrow === narrow, `native Demo selects ${narrow} narrow comparison`);
+  if (narrow === 'tabs') for (const [tab, expected] of [['stats', 'v2-stats'], ['community', 'v2-community'], ['workouts', 'v2-row-0']]) {
+    await change(`v2-tab-${tab}`);
+    ok((await v2()).tab === tab && Boolean(await part(expected)), `native narrow ${tab} tab updates selected panel and draws its content`);
+    const other = tab === 'stats' ? 'v2-community' : 'v2-stats';
+    ok(await part(other) === null, `narrow ${tab} omits unselected panel ${other}`);
+  }
+  else {
+    const centre = await cameraPose();
+    for (const [key, value] of [['ArrowLeft', -1], ['ArrowRight', 1]]) {
+      await page.keyboard.press(key); await settle();
+      const moved = await cameraPose();
+      ok((await v2()).bodyX === value, `${narrow} genuine ${key} changes simulated body position`);
+      ok(narrow === 'pan' ? moved.position[0] !== centre.position[0] && JSON.stringify(moved.rotation) === JSON.stringify(centre.rotation)
+        : JSON.stringify(moved.rotation) !== JSON.stringify(centre.rotation) && JSON.stringify(moved.position) === JSON.stringify(centre.position), `${narrow} changes only the intended camera transform`);
+    }
+    await page.keyboard.press('ArrowDown'); await settle();
+    ok((await v2()).bodyX === 0 && JSON.stringify(await cameraPose()) === JSON.stringify(centre), `${narrow} centre input restores the camera`);
+  }
+}
+await page.setViewportSize({ width: 1600, height: 1000 });
+// Account creation starts through real Sign In and traverses the existing registration controls.
+await setupV2({}, 'guest');
+await step('v2-top-bar', 'signin');
+await click('signin-account-path'); await settle();
+ok(await page.evaluate(() => window.__ml.nav.params.newAccount === true), 'native Demo selects new-account return');
+await step('signin-flat', 'handle'); await handleAndAvatar();
+await step('age-continue', 'age'); await checkBirthdayConfirmation();
+await step('age-confirm', 'weekly-goal');
+await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
+} // Home v2 focused journeys
 
 if (nextReleaseOnly) {
 console.log('Next-release candidate · fixtures establish setup only; all actions below use actual mouse targets');
@@ -1257,14 +1515,14 @@ await checkpoint();
 ok(await page.evaluate(() => window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'native calibration completes before Home');
 for (const [i, label] of ['Popular', 'For You', 'Newest', 'Top Rated'].entries()) ok(await textHas('next-row-' + i, label), `Home has ${label} automatic row`);
 ok(await part('daily') === null && await part('next-card-daily') === null, 'no replacement Daily hero');
-ok(await textHas('next-ratings-unavailable', 'No rating source connected'), 'unavailable Top Rated source is honest');
+ok(await textHas('next-ratings-unavailable', 'No ratings yet'), 'unavailable Top Rated has a finished-product empty state, not invented ratings');
 const forYouCards = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'next-card-next-for-you').length);
 ok(forYouCards === 1, 'For You renders exactly ONE automatic workout, not a recommendation list');
 const snapshot = await page.evaluate(() => window.__ml.nextHomeState.sample);
 ok(snapshot.state === 'ready' && snapshot.basis === 'popular-fallback' && snapshot.workout.algorithmVersion === 'for-you-v1'
   && snapshot.workout.songs.length === 4 && snapshot.workout.songs.every(s => s.provider === 'beatsaver' && s.mapId && s.seconds > 0), 'ready For You fixture retains actual public snapshot basis and provider metadata');
 await step('next-card-next-for-you', 'next-preview');
-ok(await textHas('next-preview-source', 'popular-fallback') && await textHas('next-preview-source', 'for-you-v1'), 'For You preview discloses public snapshot basis');
+ok(await textHas('next-preview-source', 'Automatic workout') && !await textHas('next-preview-source', 'for-you-v1'), 'For You preview shows product-facing owner; approved no-DX change removes algorithm metadata from rendering');
 for (let i = 0; i < snapshot.workout.songs.length; i++) ok(await textHas('next-preview-song-' + i, snapshot.workout.songs[i].title), `snapshot song ${i + 1} is actually drawn`);
 ok((await part('next-save'))?.label === 'Sign in to save', 'guest can preview public workout but must sign in to save');
 await step('next-save', 'signin'); await step('back', 'next-home');
@@ -1292,7 +1550,7 @@ await step('next-library-tab-0', 'next-library'); await step('next-card-next-pub
 await step('next-preview-options', 'next-options'); await step('next-options-back', 'next-preview'); await step('next-back', 'next-library');
 ok(await page.evaluate(() => window.__ml.nav.params.tab === 'Community'), 'Options Back → preview Back preserves Library tab');
 await step('next-back', 'next-home');
-await change('next-mock-tier'); // guest -> Free, explicit labelled fixture
+await demoAction('account-free'); await checkpoint(); // explicit native Demo choice replaces old cycling tier button
 ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'labelled mock tier selects Free setup');
 for (let i = 1; i <= 5; i++) {
   await setupFixture('next-preview', { id: `next-public-${i}`, from: 'next-home' });
@@ -1315,8 +1573,10 @@ await disabledReason('next-options-one-handed-right', 'Saved Mirror is on');
 await change('next-options-mirror'); await change('next-options-mode-boxing');
 await disabledReason('next-options-no-bombs', 'Flow only · not a Pro lock');
 o = await nextOptions(); ok(o.noBombs && !('noBombs' in o.effective), 'Boxing retains desired No Bombs but does not apply a Flow-only modifier');
-await change('next-options-seated'); o = await nextOptions(); ok(o.seated && !o.knees && !o.effective.knees, 'Seated explicitly turns overhead grabs off');
-await change('next-options-seated'); o = await nextOptions(); ok(!o.seated && !o.knees && !o.effective.knees, 'standing does not unsolicitedly restore overhead grabs');
+const kneesBeforeSeated = (await nextOptions()).knees;
+await change('next-options-seated'); o = await nextOptions(); ok(o.seated && o.knees === kneesBeforeSeated && o.effective.knees === kneesBeforeSeated, 'approved Seated correction preserves knee/overhead-grab choice');
+await change('next-options-knees'); o = await nextOptions(); ok(o.seated && o.knees !== kneesBeforeSeated && o.effective.knees === o.knees, 'Seated permits changing knee/overhead-grab choice');
+await change('next-options-seated'); o = await nextOptions(); ok(!o.seated && o.knees !== kneesBeforeSeated, 'standing preserves the selected choice');
 await change('next-options-knees'); await change('next-options-difficulty-3'); await change('next-options-speed-1-25');
 ok(await textHas('next-options-speed-info', 'original pitch preserved'), 'speed choice states preserved pitch');
 const desired = await nextOptions();
@@ -1339,7 +1599,7 @@ ok(await page.evaluate(() => window.__ml.state.account === 'free') && o.oneHande
 await step('next-options-back', 'next-preview'); await step('next-back', 'next-home');
 // Settings entry is native: the source framing fixture is NOT used for this journey.
 await step('next-more', 'next-more'); await step('next-more-0', 'next-settings'); await step('next-settings-0', 'setup-webcam');
-ok(await textHas('camera-framing-help', 'Knees are not tracked.') && Boolean(await part('mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
+ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await page.evaluate(() => window.__ml.demo.actions.some(a => a.name === 'mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
 ok((await part('camera-framing-help'))?.kind === 'panel'
   && await textHas('camera-framing-help', 'nose/head, both shoulders')
   && await textHas('camera-framing-help', 'Left elbow and wrist required')
@@ -1351,30 +1611,34 @@ await checkWebcamBounds(page, 'Settings green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }); await checkpoint();
 await page.waitForFunction(() => window.__screen === 'next-settings', null, { timeout: 15000 }); await checkpoint();
 ok(await screen() === 'next-settings', 'Settings recalibration returns to Settings, not unrelated Home');
+await step('settings-4', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'next-settings');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Save commits shared goal and preserves its origin');
+await step('settings-4', 'weekly-goal'); await change('weekly-goal-1'); await step('weekly-goal-back', 'next-settings');
+ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'retained next Settings weekly Back cancels without changing shared goal');
 await step('next-settings-1', 'next-themes');
-ok(await textHas('next-themes-status', 'Effective: Aqua') && (await part('next-themes-aqua'))?.label === 'Current theme', 'Aqua is default without an achievement');
+ok(await textHas('next-themes-status', 'Current: Aqua') && (await part('next-themes-aqua'))?.label === 'Current theme', 'Aqua is default without an achievement');
 ok(await textHas('next-themes-rules', 'Annual Return') && await textHas('next-themes-rules', 'same UTC window next year'), 'holiday Annual Return window is explicit');
 for (const fixture of ['unearned-pro', 'first-steps', 'earned-free', 'earned-pro', 'earned-admin', 'downgraded', 'loading', 'failed', 'signed-out', 'account-changed', 'unearned-free']) {
-  await change('next-themes-fixture');
+  await change('next-themes-fixture-' + fixture);
   ok(await page.evaluate(f => window.__ml.nextSocialState.themes.fixture === f, fixture), `labelled theme fixture ${fixture} selected`);
   if (fixture === 'earned-pro' || fixture === 'earned-admin') {
-    await change('next-themes-frutiger-aero'); ok(await textHas('next-themes-status', 'Effective: Aero'), `${fixture} can equip earned Aero`);
+    await change('next-themes-frutiger-aero'); ok(await textHas('next-themes-status', 'Current: Aero'), `${fixture} can equip earned Aero`);
   } else {
     ok((await part('next-themes-frutiger-aero'))?.disabled, `${fixture} cannot equip ineligible Aero`);
-    ok(await textHas('next-themes-status', 'Effective: Aqua'), `${fixture} safely keeps Aqua effective`);
+    ok(await textHas('next-themes-status', 'Current: Aqua'), `${fixture} safely keeps Aqua effective`);
   }
   if (fixture === 'earned-free') ok((await part('next-themes-frutiger-aero'))?.label === 'Earned / Pro required', 'Free can earn without permission to equip');
-  if (['loading', 'failed'].includes(fixture)) ok(await textHas('next-themes-status', 'collection ' + fixture), `${fixture} collection status stays distinct`);
+  if (['loading', 'failed'].includes(fixture)) ok(await textHas('next-themes-status', fixture === 'loading' ? 'Loading rewards' : 'Unable to load rewards'), `${fixture} collection status stays distinct`);
 }
 await step('next-themes-back', 'next-settings'); await step('next-settings-2', 'next-ghosts');
 ok((await ghost()).source === 'off', 'ghost starts Off');
 await change('next-ghosts-personal-best'); ok((await ghost()).source === 'personal-best' && Boolean(await part('next-ghosts-path-points')), 'guest personal best is Free and uses Look A points');
 ok((await part('next-ghosts-friend'))?.disabled, 'guest Friend ghost locked');
-await change('next-ghosts-fixture'); // free-completed
+await change('next-ghosts-fixture-free-completed');
 await change('next-ghosts-personal-best'); ok((await ghost()).source === 'personal-best', 'signed-in Free personal best remains available');
-await change('next-ghosts-fixture'); // pro-friend
+await change('next-ghosts-fixture-pro-friend');
 await change('next-ghosts-friend'); ok((await ghost()).source === 'friend', 'Pro current eligible Friend ghost selectable');
-await change('next-ghosts-fixture'); // downgraded-owner
+await change('next-ghosts-fixture-downgraded-owner');
 ok((await part('next-ghosts-friend'))?.disabled && (await ghost()).source === 'off', 'downgraded owner cannot keep Friend ghost effective');
 await change('next-ghosts-share-current');
 let g = await ghost(); ok(g.tier === 'free' && g.currentStatus === 'shared' && g.ownedRuns.some(r => r.id === g.currentRunId && r.status === 'shared'), 'downgraded Free owner can explicitly share CURRENT run');
@@ -1386,10 +1650,12 @@ await change('next-ghosts-manage-close'); await step('next-ghosts-back', 'next-s
 await step('next-settings-3', 'next-form');
 let f = await nextForm();
 ok(f.account === 'paid' && Object.keys(f.consent).length === 0 && !f.compare, 'Form Pro fixture begins with per-camera consent and same-setup comparison OFF');
-ok((await part('next-form-permission-front'))?.disabled, 'permission control cannot enable Front before explicit consent');
+const frontPermissionBefore = (await nextForm()).permission.front;
+await change('next-form-permission-front');
+ok((await nextForm()).permission.front === frontPermissionBefore, 'native Demo permission action cannot enable Front before explicit consent');
 await change('next-form-preview'); ok((await part('next-form-play-camera'))?.disabled && (await part('next-form-play-headset'))?.disabled, 'camera and headset capture disabled without consent');
 await change('next-form-edit-setup'); await change('next-form-enable-front'); await change('next-form-permission-front');
-f = await nextForm(); ok(f.consent[`${f.owner}:front`] && f.permission.front === 'Allowed (mock)' && !f.side && !f.compare, 'one-camera path explicitly enables this owner’s Front; comparison stays OFF');
+f = await nextForm(); ok(f.consent[`${f.owner}:front`] && f.permission.front === 'Allowed' && !f.side && !f.compare, 'one-camera path explicitly enables this owner’s Front; comparison stays OFF');
 await change('next-form-preview');
 ok(Boolean(await part('next-form-preview-front')) && await part('next-form-preview-side') === null && !(await part('next-form-play-camera'))?.disabled, 'one camera shows Front only and enables explicit Play');
 const oldSlots = (await nextForm()).slots.map(w => w.id);
@@ -1400,7 +1666,7 @@ await change('next-recording-pause-resume'); await change('next-recording-mock-g
 ok((await nextForm()).recording?.gap && await textHas('next-recording-rec', 'Between songs'), 'labelled gap fixture retains recording across songs');
 await step('next-recording-end', 'next-feedback');
 f = await nextForm(); ok(f.recording === null && f.pending?.status === 'Uploading' && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(oldSlots), 'End immediately opens Uploading Feedback without evicting any old slot');
-ok((await part('next-feedback-play-pause'))?.disabled && await textHas('next-feedback-status', 'No form tips invented'), 'pending Feedback cannot play or invent analysis');
+ok((await part('next-feedback-play-pause'))?.disabled && await textHas('next-feedback-status', 'Form tips unavailable.'), 'pending Feedback cannot play or invent analysis');
 await change('next-feedback-refresh'); f = await nextForm();
 ok(f.pending?.status === 'Processing' && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(oldSlots), 'mock Refresh Processing keeps all three old workouts');
 await change('next-feedback-refresh'); f = await nextForm();
@@ -1411,7 +1677,9 @@ await step('next-feedback-library', 'next-form');
 for (let i = 1; i <= 3; i++) ok(Boolean(await part('next-form-slot-' + i)), `owned slot ${i} visible`);
 ok(await part('next-form-slot-4') === null, 'pending capture never creates fourth slot');
 await change('next-form-tab-setup'); await change('next-form-edit-setup'); await change('next-form-toggle-side');
-ok((await part('next-form-permission-side'))?.disabled, 'adding optional Side does not inherit Front consent');
+const sidePermissionBefore = (await nextForm()).permission.side;
+await change('next-form-permission-side');
+ok((await nextForm()).permission.side === sidePermissionBefore && !(await nextForm()).consent[`${(await nextForm()).owner}:side`], 'adding optional Side does not inherit Front consent; Demo permission action cannot bypass it');
 await change('next-form-preview'); ok((await part('next-form-play-headset'))?.disabled, 'two-camera capture waits for explicit Side consent');
 await change('next-form-edit-setup'); await change('next-form-enable-side'); await change('next-form-permission-side');
 f = await nextForm(); ok(f.side && f.consent[`${f.owner}:side`] && !f.compare && (await part('next-form-same-setup'))?.disabled, 'two cameras enabled independently; changed setup cannot compare to latest one-camera workout');
@@ -1425,9 +1693,8 @@ await step('next-feedback-back', 'next-home');
 ok((await nextForm()).recording === null && !(await nextForm()).playing, 'Feedback Back returns Home with neither recording nor player running');
 // Labelled fixture navigation is explicit setup for independent failure/ownership cases.
 async function formFixture(index, expectedRoute) {
-  await setupFixture('next-form'); await change('next-form-tab-fixtures');
-  const targetPage = Math.floor(index / 6);
-  for (let n = 0; n < 3 && (await nextForm()).fixturePage !== targetPage; n++) await change('next-form-fixture-next');
+  await setupFixture('next-form');
+  // The approved Demo replaces the old screen fixture tab and its extra pagination.
   await step('next-form-fixture-' + index, expectedRoute);
 }
 await formFixture(7, 'next-form');
@@ -1438,7 +1705,7 @@ await formFixture(12, 'next-feedback');
 f = await nextForm();
 ok(f.pending?.status === 'Upload failed' && f.slots.length === 3 && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(['03', '02', '01'])
   && (await part('next-feedback-play-pause'))?.disabled, 'explicit FAILED-UPLOAD fixture keeps all three old workouts and cannot masquerade as saved/playable');
-ok(await textHas('next-feedback-status', 'Analysis unavailable'), 'failed upload does not invent form feedback');
+ok(await textHas('next-feedback-status', 'Form tips unavailable.'), 'failed upload does not invent form feedback');
 await formFixture(15, 'next-feedback');
 f = await nextForm(); const deletingId = f.selected, keptIds = f.slots.filter(w => w.id !== deletingId).map(w => w.id);
 ok(f.account === 'downgraded' && !(await part('next-feedback-play-pause'))?.disabled, 'downgraded owner retains existing private playback');
@@ -1449,7 +1716,7 @@ await change('next-feedback-delete'); await change('next-feedback-delete'); f = 
 ok(!f.slots.some(w => w.id === deletingId) && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(keptIds), 'confirmed delete removes selected owned workout only after downgrade');
 await step('next-feedback-back', 'next-home');
 await setupFixture('next-form'); await change('next-form-tab-setup');
-ok((await part('next-form-enable-front'))?.disabled && (await part('next-form-enable-front'))?.label.includes('Pro locked'), 'downgrade preserves review/delete but locks new capture');
+ok((await part('next-form-enable-front'))?.disabled && (await part('next-form-enable-front'))?.label.includes('Pro required'), 'downgrade preserves review/delete but locks new capture');
 await step('next-form-back', 'next-home');
 // Explicit foreign-selection setup: inaccessible ownership must not create a player.
 await page.evaluate(() => { const s = window.__ml.nextFormState; s.slots.push({ id: 'foreign-test', owner: 'someone-else', title: 'Not owned', views: ['Front'], status: 'Ready' }); s.selected = 'foreign-test'; s.pending = null; window.__ml.nav.go('next-feedback'); });
@@ -1457,22 +1724,23 @@ await checkpoint(); ok(Boolean(await part('next-feedback-empty')) && await part(
 await step('next-feedback-back', 'next-home');
 // Independent final journey: global account tier uses its labelled native control,
 // not the separate social/Form eligibility fixtures or injected feature state.
-for (let n = 0; n < 3 && await page.evaluate(() => window.__ml.state.account !== 'free'); n++) await change('next-mock-tier');
+await demoAction('account-free'); await checkpoint();
 ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'final History journey explicitly uses Free global mock account');
 await step('next-more', 'next-more'); await step('next-more-1', 'next-history');
 const stamps = await part('next-week-stamps');
 ok(stamps?.kind === 'panel' && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].every(day => stamps.text.some(t => t.includes(day)))
-  && stamps.text.includes('Seven-day completion stamps · sample only'), 'Free history has backed seven-day completion stamps explicitly labelled sample');
+  && stamps.text.includes('Your workout days this week'), 'Free history retains backed seven-day completion stamps; approved no-DX change removes sample disclosure');
 const freeHistory = await part('next-history-graph');
 ok(freeHistory?.kind === 'panel' && freeHistory.text.includes('Workout history and graphs · Pro')
   && freeHistory.text.includes('Free includes the seven-day stamps above, not detailed history.')
   && !freeHistory.text.some(t => t.startsWith('Sample:') || t.includes('12 → 16 → 18')), 'Free detailed history is Pro-locked copy, with no detailed history sample exposed');
-await step('next-mock-tier', 'next-history');
+await demoAction('account-premium'); await checkpoint();
+ok(await screen() === 'next-history', 'native Demo tier change retains History route');
 ok(await page.evaluate(() => window.__ml.state.account === 'premium'), 'native labelled mock tier switches global account from Free to Pro');
 const proHistory = await part('next-history-graph');
-ok(proHistory?.kind === 'panel' && proHistory.text.includes('Pro · history and graphs')
-  && proHistory.text.includes('Sample: 12 → 16 → 18 workout minutes across three sessions.')
-  && proHistory.text.includes('Illustrative history, not measured progress or medical advice.'), 'Pro history shows a backed TEXTUAL design sample and explicit unmeasured/nonmedical caveat, not a claimed chart or backend history');
+ok(proHistory?.kind === 'panel' && proHistory.text.includes('Pro · workout history')
+  && proHistory.text.includes('12 → 16 → 18 workout minutes')
+  && proHistory.text.includes('Three workouts. Keep your momentum.'), 'Pro history retains backed textual workout values; approved no-DX change moves design/service caveats out of the UI');
 await step('next-back', 'next-more'); await step('next-more-2', 'next-plan');
 const freeBenefits = await part('next-free-benefits'), proBenefits = await part('next-pro-benefits');
 ok(freeBenefits?.kind === 'panel' && freeBenefits.text.includes('Flow · public catalog · 5 saved playlists')
@@ -1484,16 +1752,16 @@ ok(proBenefits?.kind === 'panel' && proBenefits.text.includes('Boxing · fixed d
   && proBenefits.text.includes('Equip earned theme rewards')
   && proBenefits.text.includes('Form Tips + Record · 3 workout slots')
   && proBenefits.text.includes('Unlimited saved playlists, not unlimited uploads'), 'Pro plan lists exact paid features and distinguishes unlimited saves from uploads');
-ok(await textHas('heading', 'Design summary · not a billing or purchase page'), 'plan is explicitly a design summary, not a purchase flow');
+ok(await textHas('heading', 'Free and Pro') && await textHas('heading', 'Find your fit'), 'plan retains product-facing plan comparison; approved no-DX change removes design disclosure');
 await step('next-back', 'next-more'); await step('next-back', 'next-home');
 await step('next-card-next-public-1', 'next-preview');
 const explicitPlayOrigin = await page.evaluate(() => ({ ...window.__ml.nav.params }));
 ok(explicitPlayOrigin.id === 'next-public-1' && Boolean(await part('next-preview-play')), 'public card opens its preview with actual explicit Play target');
 await step('next-preview-play', 'next-play');
 ok(await page.evaluate(p => JSON.stringify(window.__ml.nav.params) === JSON.stringify(p), explicitPlayOrigin)
-  && await textHas('next-play-boundary', 'Explicit Play selected')
-  && await textHas('next-play-boundary', 'Design placeholder · no audio, actual workout or recording starts.')
-  && (await nextForm()).recording === null, 'native explicit Play reaches same-workout labelled design stand-in, not real audio/workout/recording');
+  && await textHas('next-play-boundary', 'Ready to find your rhythm?')
+  && await textHas('next-play-boundary', 'Choose your workout options below.')
+  && (await nextForm()).recording === null, 'native explicit Play retains same-workout navigation and no recording; approved no-DX change removes stand-in disclosure');
 await step('next-back', 'next-preview');
 ok(await page.evaluate(p => JSON.stringify(window.__ml.nav.params) === JSON.stringify(p), explicitPlayOrigin), 'stand-in Back restores the exact same preview and Home origin');
 await step('next-back', 'next-home');

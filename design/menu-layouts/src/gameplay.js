@@ -10,6 +10,7 @@
 import { C, SOFT, T, glyph, coverDisc, hairline, sunPill, rr, makeCanvas, wrapLines } from './kit.js';
 import { state, signedIn, isPaid, FRIENDS } from './data.js';
 import { cover } from './data.js';
+import { demoAction } from './demo-picker.js';
 
 const NOTE = { L: '#2EC9CF', R: '#FF8A5B' };   // theme kit fixture colours (left/right hand)
 const PLAYFIELD = 'rgba(40,150,255,';
@@ -305,14 +306,13 @@ function buildBetween({ kit, nav }) {
     hairline(g, 26, 284, W - 52);
     const opt = STATS[run.statsOption];
     T(g, `Last song: ${p.songs[run.song - 1].title}`, 32, 316, { size: 17, max: W - 310 });
-    T(g, `Stats option ${run.statsOption} · ${opt.name}`, W - 32, 316, { size: 14, weight: 400, align: 'right', color: SOFT, max: 240 });
+    T(g, opt.name, W - 32, 316, { size: 14, weight: 400, align: 'right', color: SOFT, max: 240 });
     opt.rows(b).forEach(([k, v], i) => {
       const cx2 = 32 + i * ((W - 64) / 3);
       T(g, k, cx2, 352, { size: 15, weight: 400, color: SOFT, max: (W - 64) / 3 - 16 });
       if (v === null) for (let d = 0; d < 5; d++) { g.beginPath(); g.arc(cx2 + 10 + d * 26, 386, 9, 0, 7); if (d < b.last.level) { g.fillStyle = C.sun; g.fill(); } g.lineWidth = 1.3; g.strokeStyle = 'rgba(11,69,102,0.6)'; g.stroke(); }
       else T(g, v, cx2, 398, { size: 34, max: (W - 64) / 3 - 16 });
     });
-    T(g, 'Workout numbers only: no hits or misses here.', 32, H - 24, { size: 14, weight: 400, color: SOFT, max: W - 64 });
   } });
   parts.push(panel);
   // Pause/Resume (holds the countdown), Start now (accent), Exit workout (confirm → Results)
@@ -324,11 +324,11 @@ function buildBetween({ kit, nav }) {
   parts.push(kit.add({ kind: 'pill', x: x + 260, y: by, w: 240, h: 70, icon: 'quit', label: 'Exit workout', size: 22, name: 'between-exit',
     onSelect: () => { const was = b.paused; b.paused = true;
       nav.go('confirm', { ...EXIT_CONFIRM, onYes: () => { run.between = null; finish(nav, true); }, onNo: () => { b.paused = was; nav.go('between', {}, {}); } }); } }));
-  // a mock control: flip between the three stats options
-  parts.push(kit.add({ kind: 'pill', x: 1400, y: 960, w: 300, h: 44, depth: 1.9, name: 'mock-stats-option', size: 15, noMat: true,
-    draw: (g, Wd, Hd) => { rr(g, 2, 2, Wd - 4, Hd - 4, Hd / 2); g.fillStyle = '#E4ECF1'; g.fill(); g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); g.setLineDash([]);
-      T(g, `Mock · stats option ${run.statsOption}`, Wd / 2, Hd / 2 + 6, { size: 15, align: 'center', color: SOFT, max: Wd - 24 }); },
-    onSelect: (it) => { run.statsOption = { A: 'B', B: 'C', C: 'A' }[run.statsOption]; it.redraw(); panel.redraw(); } }));
+  [['A', 'Workout'], ['B', 'Streak & score'], ['C', 'Effort']].forEach(([option, label]) => {
+    demoAction({ name: 'stats-' + option, label: `Between songs · ${label}`, onSelect: () => {
+      run.statsOption = option; panel.redraw();
+    } });
+  });
   run.redrawBetween = () => panel.alive && panel.redraw();
   return parts;
 }
@@ -388,7 +388,7 @@ export const gameplay = {
     Object.assign(run, { playlist, mode, song: 0, t: 0, playing: true, paused: false, score: 0, combo: 1, level: fixedLevel() ?? 3, skipped: false, rewound: false });
   },
   screens: {
-    play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishMock(a)]; }, strip: false, transient: true,
+    play: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = false; run.playing = true; return [...buildPlaying(a), finishDemo(a)]; }, strip: false, transient: true,
       onXr: ({ nav }) => nav.go('play', {}, {}) },
     pause: { build: (a) => { run.paused = true; return buildPaused(a); }, strip: false, transient: true, onXr: ({ nav }) => nav.go('pause', {}, {}) },
     between: { build: (a) => { const w = ensureWorld(a.kit); w.root.enabled = true; run.paused = true; return buildBetween(a); }, strip: false, transient: true,
@@ -434,8 +434,6 @@ window.__mlBetween = (opts = {}) => {
   songDone(ml.nav);
   if (opts.paused && run.between) { run.between.paused = true; ml.nav.go('between', {}, {}); }
 };
-function finishMock({ kit, nav }) {
-  return kit.add({ kind: 'pill', x: 1420, y: 960, w: 250, h: 44, depth: 1.9, name: 'mock-finish', size: 15, noMat: true,
-    draw: (g, W, H) => { rr(g, 2, 2, W - 4, H - 4, H / 2); g.fillStyle = '#E4ECF1'; g.fill(); g.setLineDash([5, 4]); g.lineWidth = 1.4; g.strokeStyle = SOFT; g.stroke(); g.setLineDash([]);
-      T(g, 'Mock · finish playlist', W / 2, H / 2 + 6, { size: 15, align: 'center', color: SOFT }); }, onSelect: () => finish(nav) });
+function finishDemo({ nav }) {
+  return demoAction({ name: 'finish-playlist', label: 'Workout · Playlist completed', onSelect: () => finish(nav) });
 }

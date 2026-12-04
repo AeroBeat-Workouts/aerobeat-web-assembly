@@ -29,7 +29,7 @@ function makePlaylist(id, name, seed, extra) {
   const source = BASE[seed % BASE.length];
   const songs = source.songs.slice(0, 6).map((s, i) => ({ ...s, id: `${id}-song-${i + 1}` }));
   return { id, name, songs, cover: seed % 8 + 1, total: `${Math.round(songs.reduce((n, s) => n + s.sec, 0) / 60)} min`,
-    theme: source.theme, themeName: source.themeName, themeNote: 'A mock mix for your next workout.',
+    theme: source.theme, themeName: source.themeName, themeNote: 'A mix for your next workout.',
     owner: 'AeroBeat', community: 'Official playlist', last: null, best: null, ...extra };
 }
 
@@ -138,7 +138,7 @@ function warning({ kit, nav, params = {} }) {
   return [heading(kit, 800, 170, 'Before you explore Community'),
     note(kit, 'warning', 800, 370, 1000, ['Community content is unmoderated.',
       'Playlists publish immediately, without prior review.', 'Names, songs or artwork may be offensive or unsuitable.',
-      'Use Issue on a playlist to report a problem.', 'This review uses fake content; no real service is connected.']),
+      'Use Issue on a playlist to report a problem.']),
     button(kit, 'warning-continue', 800, 640, 340, 'Continue', () => {
       discoveryState.acceptedWarning = true; nav.go(next, params.nextParams || {});
     }, { accent: true }), back(kit, nav)];
@@ -191,7 +191,7 @@ function search(ctx) {
   const { kit, nav, params = {} } = ctx;
   const from = params.from === 'community' ? 'community' : 'official';
   if (from === 'community') { const gate = communityGate(ctx, 'discovery-search'); if (gate) return gate; }
-  const parts = [heading(kit, 800, 130, 'Find an artist or song', 'Search includes playlist names. Fake catalogue only.')];
+  const parts = [heading(kit, 800, 130, 'Find an artist or song', 'Search includes playlist names.')];
   const field = note(kit, 'search-field', 700, 270, 720, [discoveryState.query || 'Type a name']);
   const setQuery = (value) => { discoveryState.query = value.slice(0, 24); field.set({ draw: (g, W) => T(g, discoveryState.query || 'Type a name', 28, 36, { size: 23, max: W - 56 }) }); };
   const keys = keyboard(kit, { x: 800, y: 400, onKey: (k) => setQuery(k === 'back' ? discoveryState.query.slice(0, -1) : discoveryState.query + (k === '_' ? ' ' : k)) });
@@ -207,7 +207,7 @@ function create(ctx) {
   const { kit, nav, params = {} } = ctx;
   const songs = MUSIC.songs.filter((s) => s.state === 'ready');
   const pages = Math.max(1, Math.ceil(songs.length / 4)), page = pageIndex(params.page, pages);
-  const parts = [heading(kit, 800, 80, 'Create a Community playlist', 'Mock only · publishes immediately, without review')];
+  const parts = [heading(kit, 800, 80, 'Create a Community playlist', 'Publishes immediately, without review')];
   parts.push(button(kit, 'draft-name', 800, 190, 800, discoveryState.draftName || 'Name your playlist', () => nav.go('discovery-name'), { size: 22 }));
   parts.push(note(kit, 'draft-summary', 800, 270, 950, [`${discoveryState.draftSongs.size} songs selected · choose at least 2 ready songs`]));
   songs.slice(page * 4, page * 4 + 4).forEach((s, i) => parts.push(button(kit, 'draft-song-' + i, 800, 350 + i * 80, 980,
@@ -215,7 +215,7 @@ function create(ctx) {
       toggleId(discoveryState.draftSongs, s.id); nav.go('community-create', { page });
     }, { accent: discoveryState.draftSongs.has(s.id), size: 18, h: 62 })));
   parts.push(...pager(kit, nav, 'community-create', params, page, pages, 700));
-  parts.push(button(kit, 'publish', 1230, 830, 430, 'Publish now · mock', () => {
+  parts.push(button(kit, 'publish', 1230, 830, 430, 'Publish now', () => {
     if (!discoveryState.draftName.trim() || discoveryState.draftSongs.size < 2) return;
     const selected = songs.filter((s) => discoveryState.draftSongs.has(s.id)).map((s) => ({ ...s }));
     const id = 'discovery-community-published-' + (discoveryState.published.length + 1);

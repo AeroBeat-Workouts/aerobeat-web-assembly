@@ -13,44 +13,42 @@ const invalid = [...params.keys()].some((key) => !allowed.has(key))
 
 if (invalid) {
   const error = document.querySelector('#link-error');
-  error.textContent = 'This mock link is not supported. Only playlist, repeated song IDs and a matching category are accepted. Return to the playlist and reopen the appropriate form.';
+  error.textContent = 'This link is not supported. Return to the playlist and reopen the appropriate form.';
   error.hidden = false;
   form.hidden = true;
 } else {
   setup();
 }
+mountDemo();
 
 function setup() {
   const playlist = params.get('playlist') ?? 'demo-playlist';
   const suppliedSongs = [...new Set(params.getAll('song'))];
-  // No remote catalog lookup: direct visits use these explicitly fictional local fixtures.
+  // Direct visits use local illustrative catalog rows; no remote catalog lookup.
   const fixtures = [
     { id: 'demo-song-1', title: 'Sunrise Run · Studio A' },
     { id: 'demo-song-2', title: 'Blue Horizon · Lumen Choir' },
     { id: 'demo-song-3', title: 'Glass Garden · The Glass Kites' },
   ];
-  // Same-origin display-only MOCK context written by openIssue, never an auth/session source.
+  // Same-origin display-only context written by openIssue, never an auth/session source.
   let context = null;
   try {
     const stored = JSON.parse(window.localStorage.getItem('aerobeat-review-issue-context') ?? 'null');
     if (stored?.playlist?.id === playlist && Array.isArray(stored.songs)) context = stored;
   } catch {
-    // Direct visits, unavailable storage and malformed mock context fall back to IDs.
+    // Direct visits, unavailable storage and malformed context fall back to IDs.
   }
   const display = (value) => typeof value === 'string' ? value.trim() : '';
   // Resolve only supplied IDs; never add songs from the stored display context.
   // A supplied playlist with no songs is not silently replaced by unrelated demo songs.
   const songs = suppliedSongs.length ? suppliedSongs.map((id) => {
-    const mock = context?.songs.find((song) => song?.id === id);
-    const title = display(mock?.title), artist = display(mock?.artist);
-    return { id, title: title ? `${title}${artist ? ` · ${artist}` : ''}` : `Song ID: ${id}` };
+    const item = context?.songs.find((song) => song?.id === id);
+    const title = display(item?.title), artist = display(item?.artist);
+    return { id, title: title ? `${title}${artist ? ` · ${artist}` : ''}` : `Song: ${id}` };
   }) : params.has('playlist') ? [] : fixtures;
   const playlistName = display(context?.playlist?.name);
-  document.querySelector('#playlist-context').textContent = playlistName
-    ? `${playlistName} · Playlist ID: ${playlist}` : `Playlist ID: ${playlist}`;
-  document.querySelector('#song-context').textContent = suppliedSongs.length
-    ? `${songs.length} song ID${songs.length === 1 ? '' : 's'} supplied. Display names use local mock context when available, not a production service.`
-    : params.has('playlist') ? 'No song IDs were supplied for this playlist.' : 'Direct-visit example: three fictional local songs.';
+  document.querySelector('#playlist-context').textContent = playlistName || (params.has('playlist') ? `Playlist: ${playlist}` : 'Morning Mix');
+  document.querySelector('#song-context').textContent = `${songs.length} song${songs.length === 1 ? '' : 's'}`;
 
   const other = new URL(copyright ? 'report.html' : 'copyright.html', window.location.href);
   other.searchParams.set('playlist', playlist);
@@ -71,7 +69,7 @@ function setup() {
       label.append(check, text); list.append(label); checks.push(check);
     }
     if (!checks.length) {
-      document.querySelector('#song-help').textContent = 'No songs available. Return to the playlist and open this form with its song IDs to simulate a copyright report.';
+      document.querySelector('#song-help').textContent = 'No songs available. Return to the playlist and select the songs for this concern.';
       form.querySelector('button').disabled = true;
     }
     // Native constraint validation for a group: first checkbox carries the group constraint.
@@ -90,7 +88,7 @@ function setup() {
         if (typeof session[key] === 'string') document.getElementById(key).value = session[key];
       }
       if (typeof session.email === 'string' || typeof session.handle === 'string') {
-        document.querySelector('#session-note').textContent = 'Prefilled from this origin’s mock review session, not a verified sign-in. You can edit these details.';
+        document.querySelector('#session-note').textContent = 'Check your contact details before continuing.';
       }
     }
   } catch {
@@ -102,9 +100,43 @@ function setup() {
     if (!form.reportValidity()) return;
     const confirmation = document.querySelector('#confirmation');
     confirmation.textContent = copyright
-      ? `Simulation complete for ${checks.filter((check) => check.checked).length} selected song(s). No copyright report or legal notice was sent. No form contents were saved.`
-      : 'Simulation complete. No report was sent, no moderation action was taken, and no form contents were saved.';
+      ? `Thank you for sharing your concern about ${checks.filter((check) => check.checked).length} selected song(s).`
+      : 'Thank you for sharing your concern.';
     confirmation.hidden = false;
     confirmation.focus();
   });
+}
+
+// Both external pages share this native DOM picker; no scene runtime or second UI framework.
+function mountDemo() {
+  document.querySelector('main').style.paddingTop = '88px';
+  const button = document.createElement('button');
+  button.id = 'demo'; button.type = 'button'; button.textContent = 'Demo';
+  button.style.cssText = 'position:fixed;left:16px;top:16px;margin:0;z-index:10';
+  button.setAttribute('aria-expanded', 'false');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'demo-picker'; dialog.className = 'confirmation';
+  dialog.style.cssText = 'margin:auto;max-width:calc(100% - 32px);width:420px';
+  const heading = document.createElement('h2'); heading.textContent = 'Demo';
+  dialog.append(heading);
+  const close = () => { dialog.close(); button.setAttribute('aria-expanded', 'false'); };
+  const choice = (name, label, action) => {
+    const item = document.createElement('button');
+    item.id = `demo-${name}`; item.type = 'button'; item.textContent = label;
+    item.style.cssText = 'display:block;width:100%;margin-top:12px';
+    item.addEventListener('click', () => { action(); close(); }); dialog.append(item);
+  };
+  for (const tier of ['Guest', 'Free', 'Pro']) choice(tier.toLowerCase(), `${tier} Athlete`, () => {
+    document.querySelector('#session-note').textContent = tier === 'Guest'
+      ? 'Guests are welcome. Enter your contact details below.' : `${tier} Athlete · Check your contact details before continuing.`;
+  });
+  choice('ready', 'Report form', () => { document.querySelector('#confirmation').hidden = true; });
+  choice('confirmation', 'Thank-you message', () => {
+    const message = document.querySelector('#confirmation');
+    message.textContent = 'Thank you for sharing your concern.'; message.hidden = false; message.focus();
+  });
+  choice('close', 'Close', () => {});
+  button.addEventListener('click', () => { dialog.showModal(); button.setAttribute('aria-expanded', 'true'); });
+  dialog.addEventListener('close', () => button.setAttribute('aria-expanded', 'false'));
+  document.body.append(button, dialog);
 }

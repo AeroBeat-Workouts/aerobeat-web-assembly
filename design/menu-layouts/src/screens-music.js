@@ -14,6 +14,7 @@ import { MUSIC, FRIENDS, state, isPaid, signedIn, cover } from './data.js';
 import { heading } from './screens.js';
 import { keyboard } from './screens-account.js';
 import { gameplay } from './gameplay.js';
+import { demoAction } from './demo-picker.js';
 
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const TABS = [['songs', 'Songs'], ['add', 'Add song'], ['playlists', 'My playlists'], ['shared', 'Shared with me']];
@@ -122,7 +123,7 @@ function addTab({ kit, nav, params, menu, top }) {
     T(g, 'We make the maps for you; a new song counts toward 12 new songs a day.', 36, 128, { size: 19, weight: 400, max: Wd - 72 });
   } }));
   parts.push(kit.add({ kind: 'pill', x: X, y: 480, w: 420, h: 76, accent: true, label: 'Choose file / Paste link', size: 22, name: 'music-add-open', onSelect: () => openAddForm(nav) }));
-  parts.push(kit.add({ kind: 'pill', x: X, y: 580, w: 320, h: 56, label: 'Show the VR version', size: 18, name: 'music-add-vr', onSelect: () => nav.go('library', { tab: 'add', vr: true }) }));
+  demoAction({ kit, name: 'music-add-vr', label: 'VR add-song screen', onSelect: () => nav.go('library', { tab: 'add', vr: true }) });
   return parts;
 }
 /** The flat-screen add form (DOM over the canvas). It closes on any screen change. */
