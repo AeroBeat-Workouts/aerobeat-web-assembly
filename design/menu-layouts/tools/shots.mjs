@@ -57,7 +57,7 @@ const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner',
 
 // Home v2 fixtures initialise named visual anchors only; E2E proves native interactions.
 const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
-  view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
+  view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
 });
 // [label, screen, params, state patch, setup js, optional flat viewport]
 // A narrow anchor runs once, in the sequential flat context, never as a misleading XR duplicate.
@@ -213,6 +213,14 @@ export const SHOTS = [
   ['home-v2-weekly-signup', 'weekly-goal', { from: 'setup', next: 'account', days: 3 }, { account: 'free' }],
   ...['pan', 'rotate'].flatMap(narrow => [-1, 0, 1].map(bodyX => [`home-v2-narrow-${narrow}-${bodyX + 1}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow, bodyX }), { width: 390, height: 844 }])),
   ...['stats', 'workouts', 'community'].map(tab => [`home-v2-narrow-tabs-${tab}`, 'home-v2', {}, { account: 'free' }, v2Fixture({ narrow: 'tabs', tab }), { width: 390, height: 844 }]),
+  // Append round2 anchors: original25 state IDs/40 historical image provenance
+  // stay unchanged. These are new actual captures, not relabelled older images.
+  ['home-v2-friends-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ friendsOffset: 1 })],
+  ['home-v2-activity-scrolled', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: 'activity', activityOffset: 1 })],
+  // Both playlist-detail families now retain the shared review bars. These
+  // append-only anchors keep all historical capture IDs unchanged.
+  ['home-v2-preview', 'next-preview', { id: 'next-for-you', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
+  ['home-v2-playlist-preview', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -260,6 +268,14 @@ async function open(xr) {
   await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
   await page.evaluate(() => {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
+    if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
+      const keys = ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+      window.__mlShotBars = keys.map(key => {
+        const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+        if (!i) throw new Error(`Missing shared bar item: ${key}`);
+        return { key, id: i.id, root: i.root };
+      });
+    }
   });
   return page;
 }
@@ -298,6 +314,19 @@ async function show(page, [label, screen, params, patch, js]) {
     throw new Error('Capture sign-in path mismatch');
 }
 
+async function rebaseShotBars(page) {
+  // Main explicitly rebuilds geometry at flat/narrow/XR boundaries. Menu
+  // transitions must retain identity; only those test-owned boundaries rebase.
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    if (!window.__mlShotBars) return;
+    window.__mlShotBars = window.__mlShotBars.map(({ key }) => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+      if (!i) throw new Error(`Missing resized shared bar item: ${key}`);
+      return { key, id: i.id, root: i.root };
+    });
+  });
+}
 async function checkCornerGeometry(page, label) {
   const bad = await page.evaluate(() => [...window.__ml.kit.items]
     .filter((i) => i.alive && !i.removing && !i.hidden && (i.corner || i.kind === 'dome' || ['back', 'play', 'results-home', 'play-again'].includes(i.key)))
@@ -329,6 +358,68 @@ async function checkBackBounds(page, label) {
   });
   if (bad.length) errors.push(`Back text centering on ${label}: ${JSON.stringify(bad)}`);
 }
+async function nativeXrScroll(page, key, prefixes, contentKey, axis, direction, viewport) {
+  // Reuse the existing components E2E's IWER controller ray + trigger. Only
+  // hardware pose/button state is supplied; normal XR input/hold guards run.
+  await page.evaluate(({ key, prefixes, contentKey, viewport }) => {
+    const ml = window.__ml, menu = ml.menu, dev = window.__xrDevice;
+    if (!menu.xr.active) throw new Error('Native scroll check requires actual XR');
+    const live = () => [...ml.kit.items].filter(i => i.alive && !i.removing);
+    const arrow = live().find(i => i.key === key), content = live().find(i => i.key === contentKey);
+    if (!arrow?.target || arrow.disabled || !content) throw new Error(`XR target unavailable: ${key}`);
+    const moving = i => prefixes.some(p => i.key?.startsWith(p));
+    const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
+    const readOffset = () => key.startsWith('v2-row-') ? ml.homeV2State.rowOffsets[0] : ml.homeV2State[key.startsWith('v2-friends-') ? 'friendsOffset' : 'activityOffset'];
+    const probe = { frames: [], changed: [], leaks: [], partialTargets: [], partial: 0, ink: 0, before: readOffset() };
+    window.__mlXrScrollProbe = probe;
+    const start = performance.now();
+    const sample = () => {
+      const p = content.root.getPosition();
+      probe.frames.push({ x: content.x, y: content.y, world: [p.x, p.y, p.z] });
+      for (const s of statics) if (!s.i.alive || s.i.removing || s.i.root !== s.root || s.i.base.distance(s.base) > 0.00001
+        || (!s.i.target && s.i.root.getPosition().distance(s.p) > 0.00001)) probe.changed.push(s.i.key);
+      for (const i of live().filter(i => moving(i) && !i.hidden)) {
+        const left = i.x - i.w / 2, top = i.y - i.h / 2, v = viewport;
+        if (left >= v.x && left + i.w <= v.x + v.w && top >= v.y && top + i.h <= v.y + v.h) continue;
+        probe.partial++;
+        if (i.target && !i.disabled) probe.partialTargets.push(i.key);
+        const c = i.canvas, data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        if (data.some((value, n) => n % 4 === 3 && value > 0)) probe.ink++;
+        let leak = false;
+        for (let y = 0; y < c.height && !leak; y++) for (let x = 0; x < c.width; x++) {
+          const dx = left + (x + 0.5) * i.w / c.width, dy = top + (y + 0.5) * i.h / c.height;
+          if ((dx < v.x - 1 || dx > v.x + v.w + 1 || dy < v.y - 1 || dy > v.y + v.h + 1) && data[(y * c.width + x) * 4 + 3] > 0) { leak = true; break; }
+        }
+        if (leak) probe.leaks.push(i.key);
+      }
+      if (performance.now() - start >= 1100) { menu.app.off('update', sample); probe.after = readOffset(); probe.done = true; }
+    };
+    sample(); menu.app.on('update', sample);
+    const c = dev.controllers.right, R = menu.context.camera.parent.getPosition(), head = dev.position;
+    c.position.set(head.x + 0.15, head.y - 0.3, head.z - 0.2);
+    const t = arrow.root.getPosition(), o = { x: R.x + c.position.x, y: R.y + c.position.y, z: R.z + c.position.z };
+    const length = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z), d = [(t.x - o.x) / length, (t.y - o.y) / length, (t.z - o.z) / length];
+    const q = [d[1], -d[0], 0, 1 - d[2]], n = Math.hypot(...q);
+    c.quaternion.set(...q.map(v => v / n));
+  }, { key, prefixes, contentKey, viewport });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__xrDevice.controllers.right.updateButtonValue('trigger', 1));
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    const c = window.__xrDevice.controllers.right;
+    c.updateButtonValue('trigger', 0); c.quaternion.set(0, 1, 0, 0);
+  });
+  await page.waitForFunction(() => window.__mlXrScrollProbe?.done === true, null, { timeout: 5000 });
+  const p = await page.evaluate(() => window.__mlXrScrollProbe);
+  const values = p.frames.map(f => f[axis]), first = values[0], last = values.at(-1), delta = last - first;
+  const worldDistance = (a, b) => Math.hypot(...a.map((v, n) => v - b[n]));
+  const moved = worldDistance(p.frames[0].world, p.frames.at(-1).world);
+  const intermediate = p.frames.some(f => (f[axis] - first) / delta > 0.02 && (f[axis] - first) / delta < 0.98
+    && worldDistance(f.world, p.frames[0].world) > 0.00001 && worldDistance(f.world, p.frames.at(-1).world) > 0.00001);
+  if (!(p.after - p.before === -direction && delta * direction > 0 && moved > 0.00001 && intermediate && !p.changed.length && p.partial && p.ink && !p.leaks.length && !p.partialTargets.length))
+    throw new Error(`Native IWER ${key} tween/static-root/clip failure: ${JSON.stringify({ before: p.before, after: p.after, delta, moved, intermediate, changed: [...new Set(p.changed)], partial: p.partial, ink: p.ink, leaks: [...new Set(p.leaks)], partialTargets: [...new Set(p.partialTargets)] })}`);
+  console.log(`  native IWER ${key}: intermediate mesh movement, static roots and clipped alpha`);
+}
 const rows = [];
 try {
 // Pico has a ONE-context budget: finish every flat capture and close that
@@ -336,17 +427,52 @@ try {
 for (const xr of [false, true]) {
   const page = await open(xr), mode = xr ? 'VR' : 'flat';
   if (xr) {
-    await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
-    await page.locator('#vr').click();
+    if (homeV2Only) {
+      // Home review hides the redundant floating DOM VR control. Enter through
+      // the real world-space utility with a genuine trusted mouse selection.
+      await show(page, ['home-v2-xr-entry', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true }, v2Fixture()]);
+      if (await page.locator('#vr').isVisible()) throw new Error('Home review must hide its redundant floating VR button');
+      const target = await page.evaluate(() => {
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-vr');
+        const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
+        return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+      });
+      if (!target) throw new Error('Native Home VR utility is not projected');
+      await page.mouse.click(target.x, target.y); await page.mouse.move(-10, -10);
+    } else {
+      await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
+      await page.locator('#vr').click();
+    }
     await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
+    await rebaseShotBars(page);
     if (await page.locator('#demo').isVisible()) throw new Error('Flat Demo button must hide in XR; world-space Demo replaces it');
     await page.waitForFunction(() => [...window.__ml.kit.items].some(i => i.alive && !i.removing && i.key === 'demo-open'), null, { timeout: 15000 });
     await page.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
   } else if (!await page.locator('#demo').isVisible()) throw new Error('Reusable Demo must be visible in flat view (approved Test mode UI replacement)');
   for (const s of SHOTS) {
     if (xr && s[5]) continue;
-    if (!xr) await page.setViewportSize(s[5] || { width: 1600, height: 1000 });
+    if (!xr) {
+      const before = page.viewportSize(), next = s[5] || { width: 1600, height: 1000 };
+      await page.setViewportSize(next);
+      if ((before.width / before.height < 1.05) !== (next.width / next.height < 1.05)) await rebaseShotBars(page);
+    }
     const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
+    if (xr && ['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
+      const feed = s[0].includes('friends') ? 'friends' : 'activity';
+      await show(page, ['home-v2-native-xr-scroll', 'home-v2', {}, { account: 'free' }, v2Fixture({ community: feed })]);
+      if (feed === 'friends') {
+        const viewport = { x: 516, y: 270, w: 568, h: 120 };
+        await nativeXrScroll(page, 'v2-row-next-0', ['v2-card-0-'], 'v2-card-0-1', 'x', -1, viewport);
+        await nativeXrScroll(page, 'v2-row-prev-0', ['v2-card-0-'], 'v2-card-0-1', 'x', 1, viewport);
+      }
+      const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
+      const viewport = { x: x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 };
+      const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
+      const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
+      await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
+      await nativeXrScroll(page, `v2-${feed}-up`, prefixes, content, 'y', 1, viewport);
+      // Restore the named integral capture anchor only AFTER native observations.
+    }
     await show(page, s);
     const dx = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
       .flatMap(i => window.__mlShotText.get(i.canvas) || []).filter(t => /\b(mock|sample|fixture|placeholder|prototype|developer)\b/i.test(t)));
@@ -357,6 +483,27 @@ for (const xr of [false, true]) {
         return live.some(i => i.key?.startsWith('v2-')) && live.some(i => (window.__mlShotText.get(i.canvas) || []).some(Boolean));
       });
       if (!meaningful) throw new Error(`Empty Home v2 capture: ${s[0]} ${mode}`);
+    }
+    if (['home-v2-friends-scrolled', 'home-v2-activity-scrolled'].includes(s[0])) {
+      const feed = s[0].includes('friends') ? 'friends' : 'activity';
+      const valid = await page.evaluate(feed => {
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const offset = window.__ml.homeV2State[`${feed}Offset`];
+        return offset === 1 && live.some(i => i.key === `v2-${feed}-up` && !i.disabled)
+          && live.some(i => i.key === (feed === 'friends' ? 'v2-friend-lee' : 'v2-activity-3'))
+          && !live.some(i => i.key === (feed === 'friends' ? 'v2-friend-sam' : 'v2-activity-0'));
+      }, feed);
+      if (!valid) throw new Error(`Scrolled ${feed} capture has wrong actual identities: ${mode}`);
+    }
+    if (!['play', 'pause', 'between', 'confirm'].includes(s[1])) {
+      const bars = await page.evaluate(() => {
+        if (!window.__mlShotBars) return null; // Other review families keep their own chrome.
+        const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        return window.__mlShotBars.every(b => live.filter(i => i.key === b.key).length === 1
+          && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root))
+          && live.every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)));
+      });
+      if (bars === false) throw new Error(`Shared bars must persist without redundant per-screen Back/Home: ${s[0]} ${mode}`);
     }
     await checkCornerGeometry(page, `${s[0]} ${mode}`);
     await checkBackBounds(page, `${s[0]} ${mode}`);

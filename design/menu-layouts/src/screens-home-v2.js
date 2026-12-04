@@ -6,14 +6,19 @@ import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
-const CTA = C.sun, DARK = '#102C3C', MUTED = '#A6BAC6', WHITE = '#FFFFFF';
+const CTA = C.sun, DARK = C.ink, MUTED = '#A6BAC6', WHITE = C.cloud;
+const DISABLED = '#708392';
 const uploaderIcon = new Image();
 uploaderIcon.src = new URL('./art/beatsaver.png', import.meta.url).href;
 export const homeV2State = {
   view: 'three-rows', narrow: 'tabs', bodyX: 0, panel: 'home', tab: 'workouts',
   community: 'friends', feed: 'ready', friends: 'mixed', rowOffsets: [0, 0, 0],
-  firstRow: 0, points: 12345, level: 12, completedDays: 3, joined: null,
-  reacted: new Set(), reactions: [{ heart: 12, '100': 4, fire: 8 }, { heart: 5, '100': 2, fire: 3 }, { heart: 7, '100': 1, fire: 5 }],
+  firstRow: 0, friendsOffset: 0, activityOffset: 0,
+  points: 12345, level: 12, completedDays: 3, joined: null,
+  reacted: new Set(), reactions: [
+    { heart: 12, '100': 4, fire: 8 }, { heart: 5, '100': 2, fire: 3 }, { heart: 7, '100': 1, fire: 5 },
+    { heart: 9, '100': 3, fire: 2 }, { heart: 4, '100': 2, fire: 6 },
+  ],
 };
 const catalog = [...nextPlaylists, ...Object.values(PLAYLISTS), ...LIBRARY];
 const rows = ['For You', 'Popular', 'Newest'];
@@ -28,6 +33,8 @@ const activity = [
   { name: 'Sam', title: 'Morning Mix', detail: 'Finished · 24 min' },
   { name: 'Rio', title: 'Cloud Steps', detail: 'New personal best' },
   { name: 'Juno', title: 'Night Lights', detail: 'Finished · 18 min' },
+  { name: 'Pax', title: 'Lagoon Drive', detail: 'Finished · 22 min' },
+  { name: 'Lee', title: 'Morning Mix', detail: 'New personal best' },
 ];
 let runtime = null, pointsPart = null, pointsTip = null, pointsHovered = false;
 const dark = (g, W, H) => { rr(g, 0, 0, W, H, 18); g.fillStyle = DARK; g.fill(); };
@@ -55,13 +62,96 @@ function check(g, x, y, yes, radius = 10) {
   if (yes) { g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x - 1, y + 4); g.lineTo(x + 6, y - 5); g.stroke(); }
 }
 function part(kit, name, x, y, w, h, draw, onSelect, extra = {}) {
-  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { dark(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
+  return kit.add({ kind: 'panel', name, x, y, w, h, depth: 1.8, draw: (g, W, H, it) => { if (!extra.noMat) dark(g, W, H); draw?.(g, W, H, it); }, onSelect, ...extra });
 }
 function button(kit, name, x, y, w, h, label, onSelect, selected = false) {
   return part(kit, name, x, y, w, h, (g, W, H) => {
-    if (selected) { rr(g, 3, 3, W - 6, H - 6, 13); g.strokeStyle = CTA; g.lineWidth = 2; g.stroke(); }
     text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? CTA : WHITE, max: W - 18 });
-  }, onSelect, { depth: 1.69 });
+  }, onSelect, { kind: 'plate', noMat: true, depth: 1.69 });
+}
+const scrollMotions = new Set(), scrollParts = new Set();
+function disableTarget(menu, it, disabled) {
+  const changed = it.disabled !== disabled;
+  it.disabled = disabled;
+  const target = menu.hands.targets.find(t => t.name === it.id);
+  if (target) target.disabled = disabled;
+  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
+  return changed;
+}
+// Each moving plate crops its actual texture to the fixed viewport(s). Partial
+// plates cannot select: native hit meshes never claim the transparent crop area.
+function movingPart({ menu }, it, viewports) {
+  const draw = it.draw, origin = { x: it.x, y: it.y, base: it.base.clone() };
+  let lastCrop = null;
+  const ctx = menu.context, dx = ctx.worldAt(it.x + 1, it.y, it.depth).sub(it.base), dy = ctx.worldAt(it.x, it.y + 1, it.depth).sub(it.base);
+  it.draw = (g, W, H, item) => {
+    g.save(); g.beginPath();
+    for (const v of viewports) g.rect(v.x - (item.x - W / 2), v.y - (item.y - H / 2), v.w, v.h);
+    g.clip(); draw?.(g, W, H, item); g.restore();
+  };
+  scrollParts.add(it);
+  return (x, y, busy = false) => {
+    it.x = x; it.y = y;
+    const ox = x - origin.x, oy = y - origin.y;
+    it.base.set(origin.base.x + dx.x * ox + dy.x * oy, origin.base.y + dx.y * ox + dy.y * oy, origin.base.z + dx.z * ox + dy.z * oy);
+    const left = x - it.w / 2, top = y - it.h / 2;
+    it.hidden = !viewports.some(v => left < v.x + v.w && left + it.w > v.x && top < v.y + v.h && top + it.h > v.y);
+    const full = viewports.some(v => left >= v.x - 0.01 && left + it.w <= v.x + v.w + 0.01 && top >= v.y - 0.01 && top + it.h <= v.y + v.h + 0.01);
+    disableTarget(menu, it, busy || !full || it.hidden);
+    // Inactive moving hit regions must not dim the scrolling artwork.
+    it.fade = it.disabled ? 1 / 0.45 : 1;
+    // Fully visible plates reuse their textures while translating; only an
+    // actual changed edge crop needs a new canvas/texture.
+    const crop = full ? 'full' : viewports.map(v => [Math.max(0, v.x - left), Math.max(0, v.y - top), Math.min(it.w, v.x + v.w - left), Math.min(it.h, v.y + v.h - top)].join(',')).join(';');
+    if (!it.hidden && crop !== lastCrop) it.redraw();
+    lastCrop = it.hidden ? null : crop;
+    it.root.enabled = !it.hidden && it.show > 0.001;
+    if (it.show >= 0.99) it.root.setPosition(it.base);
+  };
+}
+// One bounded tween per viewport. Commit logical offsets immediately; physical
+// positions ease between them for300ms. Controls are redrawn, never rebuilt.
+function scrollMotion(menu, initial, limit, commit, apply) {
+  const m = { value: initial, target: initial, busy: false, arrows: [], start: 0, from: initial,
+    paint() {
+      apply(m.value, m.busy);
+      m.arrows.forEach((it, i) => {
+        const disabled = m.busy || (i === 0 ? m.target === 0 : m.target === limit);
+        if (disableTarget(menu, it, disabled)) it.redraw();
+      });
+    },
+    move(delta) {
+      if (m.busy) return;
+      const next = Math.max(0, Math.min(limit, m.target + delta));
+      if (next === m.target) return;
+      m.from = m.value; m.target = next; m.start = performance.now(); m.busy = true;
+      commit(next); m.paint();
+    },
+    tick(now) {
+      if (!m.busy) return;
+      const p = Math.min(1, Math.max(0, (now - m.start) / 300)), ease = p * p * (3 - 2 * p);
+      m.value = m.from + (m.target - m.from) * ease;
+      if (p === 1) m.busy = false;
+      m.paint();
+    },
+  };
+  scrollMotions.add(m); return m;
+}
+// One no-fill circle/chevron for every row and feed direction. Plate bounds are
+// the actual hit region: unlike glass panels they add no padded slab geometry.
+function chevron({ kit, menu }, name, x, y, direction, disabled, onSelect) {
+  const it = kit.add({ kind: 'plate', noMat: true, name, x, y, w: 44, h: 44, depth: 1.69, disabled,
+    draw: (g, W, H, item) => {
+      const cx = W / 2, cy = H / 2;
+      g.strokeStyle = item.disabled ? DISABLED : WHITE; g.lineWidth = 2.5;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.arc(cx, cy, 18, 0, Math.PI * 2); g.stroke();
+      const angle = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[direction];
+      g.save(); g.translate(cx, cy); g.rotate(angle);
+      g.beginPath(); g.moveTo(-4, -7); g.lineTo(4, 0); g.lineTo(-4, 7); g.stroke(); g.restore();
+    }, onSelect });
+  disableTarget(menu, it, disabled); scrollParts.add(it);
+  return it;
 }
 function enter(nav, panel = 'home') { homeV2State.panel = panel; nav.go('home-v2', { panel }); }
 function demo({ kit, nav }) {
@@ -70,17 +160,17 @@ function demo({ kit, nav }) {
   for (const mode of ['pan', 'rotate', 'tabs']) change(`v2-narrow-${mode}`, `Narrow: ${mode === 'pan' ? 'camera pan' : mode === 'rotate' ? 'camera rotation' : 'panel tabs'}`, () => { homeV2State.narrow = mode; homeV2State.bodyX = 0; }, 'Narrow screen');
   for (const [name, x] of [['left', -1], ['centre', 0], ['right', 1]]) change(`v2-body-${name}`, `Body position: ${name}`, () => { homeV2State.bodyX = x; }, 'Narrow screen');
   for (const feed of ['ready', 'loading', 'empty', 'error']) change(`v2-feed-${feed}`, `Workouts: ${feed}`, () => { homeV2State.feed = feed; }, 'Workouts');
-  for (const friends of ['mixed', 'offline', 'empty']) change(`v2-friends-${friends}`, `Friends: ${friends === 'mixed' ? 'online and offline' : friends}`, () => { homeV2State.friends = friends; }, 'Community');
+  for (const friends of ['mixed', 'offline', 'empty']) change(`v2-friends-${friends}`, `Friends: ${friends === 'mixed' ? 'online and offline' : friends}`, () => { homeV2State.friends = friends; homeV2State.friendsOffset = 0; }, 'Community');
   change('v2-goal-complete', 'Weekly goal reached', () => { homeV2State.completedDays = weeklyGoalState.days; }, 'Progress');
   change('v2-goal-start', 'New week', () => { homeV2State.completedDays = 0; }, 'Progress');
 }
 function header({ kit, nav, menu }, narrow) {
-  const W = narrow ? 560 : 720, account = state.account;
-  const name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
+  const W = narrow ? 560 : 720;
   const out = [part(kit, 'v2-top-bar', 800, 114, W, 102, (g, width) => {
+    const account = state.account, name = account === 'guest' ? 'Guest' : state.handle.split('#')[0];
     avatar(g, name, 40, 43, 23); text(g, name, 78, 40, { size: 23, max: width - 310 });
     text(g, account === 'guest' ? 'Login To Save Progress' : account === 'premium' ? 'Pro Athlete' : 'Free Athlete', 78, 70, { size: 16, color: CTA, max: width - 280 });
-  }, account === 'guest' ? () => nav.go('signin', { from: 'home-v2' }) : () => nav.go('account', { from: 'home-v2' }))];
+  }, () => nav.go(state.account === 'guest' ? 'signin' : 'account', { from: nav.current || 'home-v2', fromParams: { ...nav.params } }))];
   const right = 800 + W / 2;
   const utilities = [
     ['fullscreen', 'fullscreen', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})],
@@ -89,11 +179,11 @@ function header({ kit, nav, menu }, narrow) {
   ];
   utilities.forEach(([id, icon, on], i) => out.push(part(kit, `v2-utility-${id}`, right - 145 + i * 54, 114, 44, 52,
     (g, w, h) => {
-      glyph(g, icon, w / 2, h / 2, 12, WHITE);
+      glyph(g, id === 'vr' ? menu.xr.active ? 'exitvr' : 'headset' : icon, w / 2, h / 2, 12, WHITE);
       if (id === 'sound' && state.sound === false) {
         g.beginPath(); g.moveTo(w / 2 - 12, h / 2 - 12); g.lineTo(w / 2 + 12, h / 2 + 12); g.strokeStyle = WHITE; g.lineWidth = 2; g.stroke();
       }
-    }, on, { depth: 1.68 })));
+    }, on, { kind: 'plate', noMat: true, depth: 1.68 })));
   return out;
 }
 function stats({ kit, nav }, x = 220) {
@@ -118,46 +208,65 @@ function stats({ kit, nav }, x = 220) {
     });
     g.restore();
   })];
-  pointsPart = part(kit, 'v2-points', x + 74, 579, 142, 70, (g, W) => text(g, compactPoints(n), W / 2, 47, { size: 39, align: 'center', max: W - 12 }), () => {}, { kind: 'plate', depth: 1.7 });
-  pointsTip = part(kit, 'v2-points-full', x, 638, 274, 46, (g, W) => text(g, `${n.toLocaleString('en-US')} points`, W / 2, 29, { size: 19, align: 'center', max: W - 20 }), undefined, { kind: 'plate', depth: 1.65, hidden: true });
+  pointsPart = part(kit, 'v2-points', x + 74, 579, 142, 70, (g, W) => text(g, compactPoints(n), W / 2, 47, { size: 39, align: 'center', max: W - 12 }), () => {}, { kind: 'plate', noMat: true, depth: 1.7 });
+  pointsTip = part(kit, 'v2-points-full', x, 638, 274, 46, (g, W) => text(g, `${n.toLocaleString('en-US')} points`, W / 2, 29, { size: 19, align: 'center', max: W - 20 }), undefined, { kind: 'plate', noMat: true, depth: 1.65, hidden: true });
   pointsHovered = false;
-  out.push(pointsPart, pointsTip, button(kit, 'v2-goal-edit', x, 789, 230, 48, 'Edit weekly goal', () => nav.go('weekly-goal', { edit: true, from: 'home-v2', fromParams: { panel: 'home' }, next: 'home-v2', nextParams: { panel: 'home' } })));
+  out.push(pointsPart, pointsTip);
   return out;
 }
 function playlistFor(row, absoluteIndex) {
   if (row === 0 && absoluteIndex === 0) return catalog.find(p => p.id === 'next-for-you') || catalog[0];
   return catalog[(absoluteIndex + row * 3) % catalog.length];
 }
+let workoutRowMotion = null;
 function workouts(ctx, narrow = false, library = false) {
-  const { kit, nav } = ctx, width = narrow ? 560 : 720, count = narrow ? 2 : 3;
-  const cardW = narrow ? 205 : 188, total = 8, out = [];
-  const visible = homeV2State.view === 'two-rows' ? [homeV2State.firstRow, homeV2State.firstRow + 1] : [0, 1, 2];
+  const { kit, nav, menu } = ctx, width = narrow ? 560 : 720, count = narrow ? 2 : 3;
+  // 44px arrows, 24px clear hitbox gap, then 2/3 art plates with20px gaps.
+  const cardW = narrow ? 194 : 176, step = cardW + 20, total = 8;
+  const out = [part(kit, 'v2-workouts', 800, 523, width, 610)];
   if (homeV2State.feed !== 'ready') {
     const title = { loading: 'Finding your next workout…', empty: 'Your next workout starts here', error: 'Workouts could not load' }[homeV2State.feed];
     out.push(part(kit, 'v2-feed-state', 800, 490, width, 480, (g, W) => {
       text(g, title, W / 2, 210, { size: 27, align: 'center', max: W - 60 });
       text(g, homeV2State.feed === 'empty' ? 'Explore Search or build your Library.' : homeV2State.feed === 'loading' ? 'This will only take a moment.' : 'Please try again.', W / 2, 259, { size: 18, color: MUTED, align: 'center', max: W - 60 });
-    }));
+    }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
     if (homeV2State.feed === 'error') out.push(button(kit, 'v2-retry', 800, 600, 200, 52, 'Try again', () => { homeV2State.feed = 'ready'; nav.refresh(); }));
     return out;
   }
-  visible.forEach((r, slot) => {
-    const two = homeV2State.view === 'two-rows', h = two ? 280 : 190;
-    const top = 218 + slot * (two ? 305 : 210), cardH = two ? 198 : 120;
-    const offset = homeV2State.rowOffsets[r];
-    out.push(part(kit, `v2-row-${r}`, 800, top + h / 2, width, h, (g) => text(g, library ? ['Saved workouts', 'Recently played', 'Your playlists'][r] : rows[r], 24, 32, { size: 23 })));
-    const cardY = top + 52 + cardH / 2;
-    out.push(button(kit, `v2-row-prev-${r}`, 800 - width / 2 + 27, cardY, 34, 70, '‹', () => { homeV2State.rowOffsets[r] = Math.max(0, offset - 1); nav.refresh(); }),
-      button(kit, `v2-row-next-${r}`, 800 + width / 2 - 27, cardY, 34, 70, '›', () => { homeV2State.rowOffsets[r] = Math.min(total - count, offset + 1); nav.refresh(); }));
-    for (let i = 0; i < count; i++) {
-      const absolute = offset + i, p = library ? LIBRARY[(absolute + r) % LIBRARY.length] : playlistFor(r, absolute);
-      const x = 800 + (i - (count - 1) / 2) * (narrow ? 222 : 210);
-      out.push(kit.add({ kind: 'panel', name: `v2-card-${r}-${absolute}`, x, y: cardY, w: cardW, h: cardH, depth: 1.7,
+  const two = homeV2State.view === 'two-rows', cardH = two ? 198 : 120, rowStep = two ? 305 : 210;
+  const firstLeft = 800 - (count - 1) * step / 2 - cardW / 2, slots = [], rowParts = [[], [], []], motions = [];
+  const viewports = Array.from({ length: two ? 2 : 3 }, (_, s) => ({ x: firstLeft, y: 270 + s * rowStep, w: count * cardW + (count - 1) * 20, h: cardH }));
+  let vertical = null;
+  const updateSlots = () => {
+    slots.forEach(({ title, arrows }, slot) => {
+      const r = (two ? homeV2State.firstRow : 0) + slot, m = motions[r];
+      if (!vertical?.busy && title.rowIndex !== r) { title.redraw(); title.rowIndex = r; }
+      arrows.forEach((it, i) => {
+        const disabled = Boolean(vertical?.busy || m.busy || (i === 0 ? m.target === 0 : m.target === total - count));
+        if (disableTarget(menu, it, disabled)) it.redraw();
+      });
+    });
+    vertical?.arrows.forEach((it, i) => {
+      const disabled = vertical.busy || motions.some(m => m.busy) || (i === 0 ? vertical.target === 0 : vertical.target === 1);
+      if (disableTarget(menu, it, disabled)) it.redraw();
+    });
+  };
+  const renderRow = r => {
+    const m = motions[r];
+    const y = 270 + (r - (two ? vertical?.value ?? homeV2State.firstRow : 0)) * rowStep + cardH / 2;
+    rowParts[r].forEach(({ place, absolute }) => place(firstLeft + cardW / 2 + (absolute - m.value) * step, y, Boolean(m.busy || vertical?.busy)));
+  };
+  for (let r = 0; r < 3; r++) {
+    const offset = Math.max(0, Math.min(total - count, homeV2State.rowOffsets[r])); homeV2State.rowOffsets[r] = offset;
+    motions[r] = scrollMotion(menu, offset, total - count, n => { homeV2State.rowOffsets[r] = n; }, () => { renderRow(r); updateSlots(); });
+    for (let absolute = 0; absolute < total; absolute++) {
+      const p = library ? LIBRARY[(absolute + r) % LIBRARY.length] : playlistFor(r, absolute);
+      const it = kit.add({ kind: 'plate', noMat: true, name: `v2-card-${r}-${absolute}`, x: 800, y: 330, w: cardW, h: cardH, depth: 1.7,
         draw: (g, W, H) => {
           g.save(); rr(g, 0, 0, W, H, 15); g.clip();
           coverRect(g, cover(p.cover), 0, 0, W, H);
-          g.fillStyle = 'rgba(0,12,25,0.43)'; g.fillRect(0, 0, W, H);
-          const strip = Math.max(28, H / 5); g.fillStyle = 'rgba(26,38,49,0.96)'; g.fillRect(0, H - strip, W, strip);
+          g.fillStyle = C.ink; g.globalAlpha = 0.43; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+          const strip = Math.max(28, H / 5); g.fillStyle = C.ink; g.fillRect(0, H - strip, W, strip);
           text(g, clipped(g, p.name, W - 24, 20), 12, H - strip - 15, { size: 20, max: W - 24 });
           const communityUpload = p.id.startsWith('next-public-') || p.source === 'community';
           const owner = p.id === 'next-for-you' ? 'AeroBeat' : p.owner;
@@ -166,19 +275,32 @@ function workouts(ctx, narrow = false, library = false) {
           text(g, clipped(g, owner, W - 75, 13), 35, H - strip / 2 + 5, { size: 13, max: W - 75 });
           check(g, W - 19, H - strip / 2, state.account !== 'guest' && absolute % 3 === 0, 9);
           g.restore();
-        }, onSelect: () => {
-          // Existing preview handles only its own catalogs. Every selected card resolves to its actual object.
-          nav.go(p.id.startsWith('next-') ? 'next-preview' : 'playlist', { id: p.id, from: 'home-v2', fromParams: { panel: library ? 'library' : 'home' } });
-        } }));
+        }, onSelect: () => nav.go(p.id.startsWith('next-') ? 'next-preview' : 'playlist', { id: p.id, from: 'home-v2', fromParams: { panel: library ? 'library' : 'home' } }) });
+      out.push(it); rowParts[r].push({ absolute, place: movingPart(ctx, it, viewports) });
     }
-  });
-  if (homeV2State.view === 'two-rows') {
-    out.push(button(kit, 'v2-rows-up', 800 + width / 2 - 100, 186, 56, 38, '↑', () => { homeV2State.firstRow = 0; nav.refresh(); }, homeV2State.firstRow === 0),
-      button(kit, 'v2-rows-down', 800 + width / 2 - 35, 186, 56, 38, '↓', () => { homeV2State.firstRow = 1; nav.refresh(); }, homeV2State.firstRow === 1));
   }
+  viewports.forEach((v, slot) => {
+    const title = part(kit, `v2-row-${slot}`, 800, 218 + slot * rowStep + (two ? 280 : 190) / 2, width, two ? 280 : 190, g => {
+      const r = (two ? homeV2State.firstRow : 0) + slot;
+      text(g, library ? ['Saved workouts', 'Recently played', 'Your playlists'][r] : rows[r], firstLeft - (800 - width / 2), 32, { size: 23 });
+    }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
+    const arrows = [
+      chevron(ctx, `v2-row-prev-${slot}`, 800 - width / 2 + 30, v.y + cardH / 2, 'left', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(-1)),
+      chevron(ctx, `v2-row-next-${slot}`, 800 + width / 2 - 30, v.y + cardH / 2, 'right', false, () => motions[(two ? homeV2State.firstRow : 0) + slot].move(1)),
+    ];
+    slots.push({ title, arrows }); out.push(title, ...arrows);
+  });
+  if (two) {
+    vertical = scrollMotion(menu, homeV2State.firstRow, 1, n => { homeV2State.firstRow = n; }, () => { for (let r = 0; r < 3; r++) renderRow(r); updateSlots(); });
+    workoutRowMotion = vertical;
+    vertical.arrows = [chevron(ctx, 'v2-rows-up', 764, 802, 'up', false, () => { if (!motions.some(m => m.busy)) vertical.move(-1); }),
+      chevron(ctx, 'v2-rows-down', 836, 802, 'down', false, () => { if (!motions.some(m => m.busy)) vertical.move(1); })];
+    out.push(...vertical.arrows); vertical.paint();
+  } else { for (let r = 0; r < 3; r++) renderRow(r); updateSlots(); }
   return out;
 }
-function community({ kit, nav }, x = 1380) {
+function community(ctx, x = 1380) {
+  const { kit, nav } = ctx;
   const out = [part(kit, 'v2-community', x, 523, 360, 610)];
   for (const [i, tab] of ['friends', 'activity'].entries()) out.push(button(kit, `v2-community-${tab}`, x - 77 + i * 154, 250, 144, 44, tab === 'friends' ? 'Friends' : 'Activity', () => { homeV2State.community = tab; nav.refresh(); }, homeV2State.community === tab));
   if (homeV2State.community === 'friends') {
@@ -186,31 +308,59 @@ function community({ kit, nav }, x = 1380) {
     if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 420, 282, 150, (g, W) => {
       text(g, 'Find your workout crew', W / 2, 65, { size: 20, align: 'center', max: W - 20 });
       text(g, 'Add friends to get started.', W / 2, 103, { size: 16, color: MUTED, align: 'center', max: W - 20 });
-    }, undefined, { depth: 1.75 }));
+    }, undefined, { kind: 'plate', noMat: true, depth: 1.75 }));
+    const limit = Math.max(0, friends.length - 4);
+    homeV2State.friendsOffset = Math.max(0, Math.min(limit, homeV2State.friendsOffset));
+    const offset = homeV2State.friendsOffset, moving = [];
+    const viewport = [{ x: x - 146, y: 285, w: 292, h: 402 }];
+    const motion = scrollMotion(ctx.menu, offset, limit, n => { homeV2State.friendsOffset = n; }, (value, busy) => {
+      moving.forEach(({ place, i, dx = 0, dy = 0 }) => place(x + dx, 330 + (i - value) * 104 + dy, busy));
+    });
     friends.forEach((p, i) => {
-      const y = 330 + i * 104;
-      out.push(part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g) => {
+      const y = 330 + (i - offset) * 104;
+      const friend = part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g) => {
         avatar(g, p.name, 29, 31, 18); text(g, p.name, 56, 26, { size: 20 });
         text(g, p.online ? clipped(g, p.activity, 150, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 56, 53, { size: 15, color: MUTED, weight: 400, max: 154 });
-        g.beginPath(); g.arc(40, 44, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : '#708392'; g.fill();
-      }, undefined, { depth: 1.75 }));
-      if (p.online) out.push(button(kit, `v2-join-${p.id}`, x + 94, y + 14, 82, 36, 'JOIN', () => { homeV2State.joined = p.id; enter(nav, 'lobby'); }, true));
+        g.beginPath(); g.arc(40, 44, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : DISABLED; g.fill();
+      }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
+      out.push(friend); moving.push({ place: movingPart(ctx, friend, viewport), i });
+      if (p.online) {
+        const join = button(kit, `v2-join-${p.id}`, x + 94, y + 14, 82, 36, 'JOIN', () => { homeV2State.joined = p.id; enter(nav, 'lobby'); }, true);
+        out.push(join); moving.push({ place: movingPart(ctx, join, viewport), i, dx: 94, dy: 14 });
+      }
     });
-  } else activity.forEach((a, i) => {
-    const y = 354 + i * 168;
-    out.push(part(kit, `v2-activity-${i}`, x, y, 292, 148, (g) => {
-      avatar(g, a.name, 29, 26, 17); text(g, a.name, 56, 30, { size: 20 });
-      text(g, a.title, 17, 63, { size: 19 }); text(g, a.detail, 17, 84, { size: 14, color: MUTED, weight: 400 });
-    }, undefined, { depth: 1.75 }));
-    ['heart', '100', 'fire'].forEach((type, k) => {
-      const key = `${i}-${type}`, label = type === 'heart' ? '♥' : type === '100' ? '100' : '🔥';
-      out.push(button(kit, `v2-react-${i}-${type}`, x - 94 + k * 94, y + 48, 84, 34, `${label} ${homeV2State.reactions[i][type]}`, () => {
-        if (homeV2State.reacted.has(key)) { homeV2State.reacted.delete(key); homeV2State.reactions[i][type]--; }
-        else { homeV2State.reacted.add(key); homeV2State.reactions[i][type]++; }
-        nav.refresh();
-      }, homeV2State.reacted.has(key)));
+    motion.arrows = [chevron(ctx, 'v2-friends-up', x - 36, 794, 'up', false, () => motion.move(-1)),
+      chevron(ctx, 'v2-friends-down', x + 36, 794, 'down', false, () => motion.move(1))];
+    out.push(...motion.arrows); motion.paint();
+  } else {
+    const limit = Math.max(0, activity.length - 3);
+    homeV2State.activityOffset = Math.max(0, Math.min(limit, homeV2State.activityOffset));
+    const offset = homeV2State.activityOffset, moving = [];
+    const viewport = [{ x: x - 146, y: 280, w: 292, h: 484 }];
+    const motion = scrollMotion(ctx.menu, offset, limit, n => { homeV2State.activityOffset = n; }, (value, busy) => {
+      moving.forEach(({ place, i, dx = 0, dy = 0 }) => place(x + dx, 354 + (i - value) * 168 + dy, busy));
     });
-  });
+    activity.forEach((a, i) => {
+      const y = 354 + (i - offset) * 168;
+      const entry = part(kit, `v2-activity-${i}`, x, y, 292, 148, (g) => {
+        avatar(g, a.name, 29, 26, 17); text(g, a.name, 56, 30, { size: 20 });
+        text(g, a.title, 17, 63, { size: 19 }); text(g, a.detail, 17, 84, { size: 14, color: MUTED, weight: 400 });
+      }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
+      out.push(entry); moving.push({ place: movingPart(ctx, entry, viewport), i });
+      ['heart', '100', 'fire'].forEach((type, k) => {
+        const key = `${i}-${type}`, label = type === 'heart' ? '♥' : type === '100' ? '100' : '🔥';
+        const reaction = button(kit, `v2-react-${i}-${type}`, x - 94 + k * 94, y + 48, 84, 34, `${label} ${homeV2State.reactions[i][type]}`, () => {
+          if (homeV2State.reacted.has(key)) { homeV2State.reacted.delete(key); homeV2State.reactions[i][type]--; }
+          else { homeV2State.reacted.add(key); homeV2State.reactions[i][type]++; }
+          nav.refresh();
+        }, homeV2State.reacted.has(key));
+        out.push(reaction); moving.push({ place: movingPart(ctx, reaction, viewport), i, dx: -94 + k * 94, dy: 48 });
+      });
+    });
+    motion.arrows = [chevron(ctx, 'v2-activity-up', x - 36, 794, 'up', false, () => motion.move(-1)),
+      chevron(ctx, 'v2-activity-down', x + 36, 794, 'down', false, () => motion.move(1))];
+    out.push(...motion.arrows); motion.paint();
+  }
   return out;
 }
 function settings({ kit, nav }, narrow) {
@@ -227,10 +377,10 @@ function settings({ kit, nav }, narrow) {
   entries.forEach(([id, label, on], i) => out.push(button(kit, `v2-settings-${id}`, 800, 330 + i * 77, width - 64, 58, label, on)));
   return out;
 }
-function bottom({ kit, nav }, panel, narrow) {
+function bottom({ kit, nav }, narrow) {
   const items = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['lobby', 'Lobby', 'friends'], ['settings', 'Settings', 'settings']];
   return items.map(([id, label, icon], i) => part(kit, `v2-nav-${id}`, 800 + (i - 2) * (narrow ? 108 : 142), 915, narrow ? 100 : 128, 76, (g, W) => {
-    const ink = panel === id ? CTA : WHITE;
+    const panel = homeV2State.panel, ink = panel === id ? CTA : WHITE;
     if (icon === 'home') {
       g.beginPath(); g.moveTo(W / 2 - 12, 24); g.lineTo(W / 2, 13); g.lineTo(W / 2 + 12, 24);
       g.moveTo(W / 2 - 9, 22); g.lineTo(W / 2 - 9, 35); g.lineTo(W / 2 + 9, 35); g.lineTo(W / 2 + 9, 22);
@@ -239,23 +389,29 @@ function bottom({ kit, nav }, panel, narrow) {
     text(g, label, W / 2, 60, { size: 18, align: 'center', color: panel === id ? CTA : WHITE });
   }, () => enter(nav, id), { depth: 1.7 }));
 }
+/** Existing bars only; the owning shell controls keep/reveal and redraw lifecycle. */
+export function buildHomeV2Bars(ctx) {
+  const narrow = !ctx.menu.xr.active && innerWidth / innerHeight < 1.05;
+  return [...header(ctx, narrow), ...bottom(ctx, narrow)];
+}
 function build(ctx) {
+  scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null;
   resetCamera(); pointsPart = null; pointsTip = null;
   const { kit, nav, menu, params } = ctx;
   const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
   const panel = params.panel || homeV2State.panel; homeV2State.panel = panel;
   demo(ctx);
-  const out = header(ctx, narrow);
-  if (narrow && homeV2State.narrow === 'tabs' && (panel === 'home' || panel === 'library')) {
+  const out = ctx.sharedBars ? [] : header(ctx, narrow);
+  if (narrow && homeV2State.narrow === 'tabs' && panel === 'home') {
     ['stats', 'workouts', 'community'].forEach((tab, i) => out.push(button(kit, `v2-tab-${tab}`, 800 + (i - 1) * 184, 190, 174, 42, tab === 'stats' ? 'My Progress' : tab === 'workouts' ? 'Workouts' : 'Community', () => { homeV2State.tab = tab; nav.refresh(); }, homeV2State.tab === tab)));
     if (homeV2State.tab === 'stats') out.push(...stats(ctx, 800));
     else if (homeV2State.tab === 'community') out.push(...community(ctx, 800));
     else out.push(...workouts(ctx, true, panel === 'library'));
-  } else if (panel === 'home' || panel === 'library') out.push(...stats(ctx), ...workouts(ctx, false, panel === 'library'), ...community(ctx));
+  } else if (panel === 'home') out.push(...stats(ctx), ...workouts(ctx, false), ...community(ctx));
+  else if (panel === 'library') out.push(...workouts(ctx, narrow, true));
   else if (panel === 'settings') out.push(...settings(ctx, narrow));
   else out.push(...buildComingSoon({ ...ctx, title: panel === 'lobby' ? 'Lobby' : 'Search', name: `v2-${panel}`, x: 800, y: 523, w: narrow ? 560 : 720, h: 610, showBack: false, from: 'home-v2' }));
-  if (panel !== 'home') out.push(kit.add({ kind: 'pill', name: 'v2-back', x: narrow ? 800 : 220, y: narrow ? 1070 : 915, w: 320, h: 120, depth: 1.7, corner: true, label: 'Back', sub: 'Home', onSelect: () => enter(nav, 'home') }));
-  out.push(...bottom(ctx, panel, narrow));
+  if (!ctx.sharedBars) out.push(...bottom(ctx, narrow));
   return out;
 }
 export const homeV2Screens = { 'home-v2': { build, back: () => ['home-v2', { panel: 'home' }], strip: false } };
@@ -275,15 +431,21 @@ export function attachHomeV2(menu, nav) {
     const active = nav.current === 'home-v2';
     if (!active) { if (runtime.active) resetCamera(); runtime.active = false; return; }
     runtime.active = true;
+    const now = performance.now();
+    for (const motion of scrollMotions) motion.tick(now);
+    // Keep content and arrow planes on their clipping coordinates, without the
+    // kit's hover lift taking their pixels outside the stationary mask.
+    for (const it of scrollParts) if (it.alive && it.show >= 0.99) it.root.setPosition(it.base);
     const hovered = Boolean(pointsPart?.target?.hover && pointsPart?.target?.live);
     if (pointsTip && hovered !== pointsHovered) { pointsHovered = hovered; pointsTip.hidden = !hovered; }
     if (!menu.xr.active && innerWidth / innerHeight < 1.05) {
       // The shared runtime fits all1600px on phones. These comparisons intentionally
       // frame one panel instead, while leaving the same world and real targets intact.
-      const viewWidth = homeV2State.narrow === 'tabs' ? 640 : 800;
+      const mode = homeV2State.panel === 'home' ? homeV2State.narrow : 'tabs';
+      const viewWidth = mode === 'tabs' ? 640 : 800;
       camera.camera.fov = 2 * Math.atan(runtime.tanBase * (viewWidth / 1000) / (innerWidth / innerHeight)) * 180 / Math.PI;
-      if (homeV2State.narrow === 'pan') camera.setPosition(runtime.position.x + homeV2State.bodyX * 580 * menu.context.pxAt(1.8), runtime.position.y, runtime.position.z);
-      else if (homeV2State.narrow === 'rotate') {
+      if (mode === 'pan') camera.setPosition(runtime.position.x + homeV2State.bodyX * 580 * menu.context.pxAt(1.8), runtime.position.y, runtime.position.z);
+      else if (mode === 'rotate') {
         camera.setPosition(runtime.position); camera.setRotation(runtime.rotation);
         camera.rotateLocal(0, -homeV2State.bodyX * 29, 0);
       }
@@ -299,11 +461,10 @@ export function attachHomeV2(menu, nav) {
   const onResize = () => { if (nav.current === 'home-v2') nav.refresh(); };
   const onWheel = e => {
     if (nav.current !== 'home-v2' || homeV2State.view !== 'two-rows' || Math.abs(e.deltaY) < 10) return;
-    const next = e.deltaY > 0 ? 1 : 0;
-    if (homeV2State.firstRow !== next) { homeV2State.firstRow = next; nav.refresh(); }
+    if (![...scrollMotions].some(m => m !== workoutRowMotion && m.busy)) workoutRowMotion?.move(e.deltaY > 0 ? 1 : -1);
   };
   menu.app.on('update', tick); window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize); menu.canvas?.addEventListener('wheel', onWheel);
   uploaderIcon.addEventListener('load', () => { if (nav.current === 'home-v2') nav.refresh(); }, { once: true });
-  return () => { menu.app.off('update', tick); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); menu.canvas?.removeEventListener('wheel', onWheel); resetCamera(); runtime = null; };
+  return () => { menu.app.off('update', tick); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); menu.canvas?.removeEventListener('wheel', onWheel); resetCamera(); runtime = null; scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null; };
 }

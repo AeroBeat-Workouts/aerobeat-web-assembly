@@ -20,7 +20,7 @@ import { nextSocialState } from './screens-next-social.js';
 import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, attachHomeV2 } from './screens-home-v2.js';
+import { homeV2State, attachHomeV2, buildHomeV2Bars } from './screens-home-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
@@ -52,6 +52,30 @@ menu.app.on('update', (dt) => gameplay.tick(kit, nav, Math.min(0.1, dt)));
 // ---------------------------------------------------------------------------------------------
 // No history: each screen names its own back target (`back(params, state) => [id, params]`),
 // so Back always goes to the same place however the athlete arrived.
+// Gameplay-owned HUD, pause, countdown and stop confirmation retain their controls.
+// Every other canvas menu in this review shares the same persistent bars.
+const reviewMenu = id => homeV2Review && !['play', 'pause', 'between', 'confirm'].includes(id);
+function disableReviewTarget(it, disabled) {
+  it.disabled = disabled;
+  const target = menu.hands.targets.find(t => t.name === it.id);
+  if (target) target.disabled = disabled;
+  if (disabled && it.target) { it.target.hover = false; it.target.arm = 0; }
+}
+function frameReviewContent(parts) {
+  const content = parts.filter(it => !it.removing && Number.isFinite(it.y));
+  if (!content.length) return;
+  const top = Math.min(...content.map(it => it.y - (it.h ?? it.w) / 2 - (it.kind === 'panel' ? 12 : 0)));
+  const bottom = Math.max(...content.map(it => it.y + (it.h ?? it.w) / 2 + (it.kind === 'panel' ? 12 : 0)));
+  // Fit the existing full-width composition between the bars, preserving aspect,
+  // type and its own panel structure instead of squeezing it into Home's column.
+  const scale = Math.min(1, 650 / Math.max(1, bottom - top));
+  const centre = (top + bottom) / 2;
+  for (const it of content) {
+    const x = 800 + (it.x - 800) * scale, y = 525 + (it.y - centre) * scale;
+    it.base.copy(ctx.worldAt(x, y, it.depth ?? 1.75));
+    it.root.setLocalScale(it.px * scale, it.px * scale, it.px * scale);
+  }
+}
 const nav = {
   current: null, params: {},
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
@@ -72,12 +96,26 @@ const nav = {
     demo.close();
     kit.clear();
     nav.current = id; nav.params = params;
-    const buildContext = { kit, nav, ctx, menu, state, params, pc };
+    const sharedBars = reviewMenu(id);
+    const buildContext = { kit, nav, ctx, menu, state, params, pc, sharedBars };
     demo.begin(buildContext);
+    const before = new Set(kit.items);
     const built = screens[id].build(buildContext) ?? [];
+    if (nav.current !== id) return true;
+    if (sharedBars) {
+      const content = [...kit.items].filter(it => !before.has(it) && !it.keep);
+      for (const it of content) {
+        if (it.label === 'Back' || it.label === 'Home' || /(?:^|-)(back|home)$/.test(it.key ?? '')) {
+          it.hidden = true; disableReviewTarget(it, true);
+          kit.remove(it);
+        }
+      }
+      if (id !== 'home-v2') frameReviewContent(content);
+    }
+    reviewBars.sync(sharedBars, buildContext);
     demo.ready();
-    kit.reveal(built.filter(Boolean), { delay: 0.3 });
-    chrome.sync(id !== 'home-v2' && screens[id].strip !== false);
+    kit.reveal(built.filter(it => it && !it.removing), { delay: 0.3 });
+    chrome.sync(!homeV2Review && screens[id].strip !== false);
     window.__screen = id;
     window.__screenLog.push(id);
     document.body.dataset.screen = id;
@@ -91,6 +129,33 @@ const nav = {
   home() { nav.go('home', {}); },
 };
 window.__screenLog = [];
+
+// Home v2 bars are shared entities, not recreated for each menu body.
+const reviewBars = (() => {
+  let parts = [], geometry = null;
+  return {
+    sync(on, buildContext) {
+      if (!homeV2Review) return;
+      const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
+      const nextGeometry = narrow;
+      if (on && (!parts.length || geometry !== nextGeometry)) {
+        for (const it of parts) { it.hidden = true; disableReviewTarget(it, true); kit.remove(it); }
+        parts = buildHomeV2Bars(buildContext);
+        for (const it of parts) it.keep = true;
+        geometry = nextGeometry;
+        kit.reveal(parts, { delay: 0, stagger: 0 });
+      }
+      for (const it of parts) {
+        it.hidden = !on; disableReviewTarget(it, !on);
+        if (on) it.redraw();
+      }
+    },
+  };
+})();
+const syncReviewBars = () => {
+  if (nav.current) reviewBars.sync(reviewMenu(nav.current), { kit, nav, ctx, menu, state, params: nav.params, pc, sharedBars: true });
+};
+window.addEventListener('resize', syncReviewBars);
 
 // ---------------------------------------------------------------------------------------------
 // Always-there chrome: the system strip (bottom centre) and the account chip (top right)
@@ -151,8 +216,8 @@ const chrome = (() => {
   };
 })();
 import { glyph as kitGlyph, T as kitT } from './kit.js';
-menu.xr.onChange(() => { chrome.rebuild(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
-document.addEventListener('fullscreenchange', () => chrome.rebuild());
+menu.xr.onChange(() => { chrome.rebuild(); syncReviewBars(); screens[nav.current]?.onXr?.({ kit, nav, state, menu }); });
+document.addEventListener('fullscreenchange', () => { chrome.rebuild(); syncReviewBars(); });
 kit.onUpgrade = () => nav.go('upgrade');
 state.chrome = chrome;
 
@@ -160,7 +225,9 @@ state.chrome = chrome;
 // The flat Enter VR button (like vr-visual-test): shown only where immersive VR is available
 // ---------------------------------------------------------------------------------------------
 const vrBtn = document.getElementById('vr');
-const syncVr = () => { vrBtn.hidden = !menu.xr.available && !menu.xr.active; vrBtn.textContent = menu.xr.active ? 'Exit VR' : 'Enter VR'; };
+// Home v2 already exposes VR in its shared top bar. Keep the floating control
+// only for the retained reviews; genuine first-run setup and XR guards are unchanged.
+const syncVr = () => { vrBtn.hidden = homeV2Review || (!menu.xr.available && !menu.xr.active); vrBtn.textContent = menu.xr.active ? 'Exit VR' : 'Enter VR'; };
 vrBtn.addEventListener('click', (e) => { e.stopPropagation(); (menu.xr.active ? menu.xr.exit() : menu.xr.enter()).catch((err) => console.warn('VR:', err.message)); });
 menu.xr.onChange(syncVr); syncVr();
 
@@ -238,6 +305,7 @@ menu.destroy = () => {
   previewLook?.dispose(); previewLook = null;
   offTestXr();
   demo.destroy();
+  window.removeEventListener('resize', syncReviewBars);
   canvas.removeEventListener('click', onFlatClick, true);
   canvas.removeEventListener('pointerdown', onTouchDown);
   canvas.removeEventListener('pointerleave', onFlatLeave);

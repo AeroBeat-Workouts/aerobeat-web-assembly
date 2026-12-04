@@ -53,6 +53,18 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @
 await page.addInitScript(() => {
   window.__mlDrawnText = new WeakMap();
   window.__mlDrawnFills = new WeakMap();
+  window.__mlDrawnInk = new WeakMap();
+  window.__mlDrawnStrokes = new WeakMap();
+  window.__mlDrawnArcs = new WeakMap();
+  for (const [method, registry] of [['stroke', '__mlDrawnStrokes'], ['arc', '__mlDrawnArcs']]) {
+    const original = CanvasRenderingContext2D.prototype[method];
+    CanvasRenderingContext2D.prototype[method] = function (...args) {
+      const rows = window[registry].get(this.canvas) ?? [];
+      rows.push(method === 'stroke' ? String(this.strokeStyle).replace(/\s/g, '').toLowerCase() : args);
+      window[registry].set(this.canvas, rows);
+      return original.apply(this, args);
+    };
+  }
   window.__mlInputClicks = [];
   window.__mlOpenedIssues = [];
   const open = window.open;
@@ -79,6 +91,9 @@ await page.addInitScript(() => {
   CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
     const texts = window.__mlDrawnText.get(this.canvas) ?? [];
     texts.push(String(text)); window.__mlDrawnText.set(this.canvas, texts);
+    const ink = window.__mlDrawnInk.get(this.canvas) ?? [];
+    ink.push({ text: String(text), x: args[0], y: args[1], align: this.textAlign });
+    window.__mlDrawnInk.set(this.canvas, ink);
     return fillText.call(this, text, ...args);
   };
 });
@@ -1346,13 +1361,160 @@ try {
 
 if (homeV2Only) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
-await page.evaluate(() => { window.__mlV2Seed = structuredClone(window.__ml.homeV2State); });
+const sharedBarKeys = ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+await page.evaluate(keys => {
+  window.__mlV2Seed = structuredClone(window.__ml.homeV2State); window.__mlV2World = window.__ml.menu;
+  window.__mlV2BarRoots = keys.map(key => {
+    const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    if (!i) throw new Error(`Missing persistent bar item: ${key}`);
+    return { key, id: i.id, root: i.root };
+  });
+}, sharedBarKeys);
+// Main rebuilds bar geometry only on flat/narrow/XR geometry changes, not menu
+// navigation. Rebase identity only at those explicit test-owned resize boundaries.
+async function rebaseSharedBars() {
+  await settle();
+  await page.evaluate(() => {
+    window.__mlV2BarRoots = window.__mlV2BarRoots.map(({ key }) => {
+      const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+      if (!i) throw new Error(`Missing resized shared bar item: ${key}`);
+      return { key, id: i.id, root: i.root };
+    });
+  });
+}
 const v2 = () => page.evaluate(() => structuredClone(window.__ml.homeV2State));
 const liveText = () => page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
   .flatMap(i => window.__mlDrawnText.get(i.canvas) || []).join(' '));
-const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
-async function checkpoint() { await settle(); await checkText(); }
+const cards = row => page.evaluate(row => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && !i.disabled && i.root.enabled && i.key?.startsWith(`v2-card-${row}-`)).map(i => i.key).sort(), row);
+async function checkpoint() {
+  await settle(); await checkText();
+  if (!['play', 'pause', 'between', 'confirm'].includes(await screen())) {
+    ok(!await page.locator('#vr').isVisible(), 'Home review menus hide the redundant floating VR control');
+    ok(await page.evaluate(() => {
+      const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+      return window.__mlV2BarRoots.every(b => live.filter(i => i.key === b.key).length === 1
+        && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root));
+    }), 'all nine shared bar items retain root identity across actual menu transitions');
+    ok(await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden)
+      .every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)))), 'shared menus omit redundant per-screen Back/Home targets');
+    ok(await part('account-chip') === null, 'Home review has no duplicate legacy account chip');
+  }
+}
 async function change(name) { await click(name); await checkpoint(); }
+const surface = key => page.evaluate(key => {
+  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
+  if (!i) return null;
+  const pixels = i.canvas.getContext('2d').getImageData(0, 0, i.canvas.width, i.canvas.height).data;
+  let drawn = 0;
+  for (let n = 3; n < pixels.length; n += 4) if (pixels[n] > 0) drawn++;
+  return { x: i.x, y: i.y, w: i.w, h: i.h, kind: i.kind, glass: i.glassMats.length,
+    coverage: drawn / (i.canvas.width * i.canvas.height),
+    fills: window.__mlDrawnFills.get(i.canvas) || [], strokes: window.__mlDrawnStrokes.get(i.canvas) || [],
+    arcs: window.__mlDrawnArcs.get(i.canvas) || [], ink: window.__mlDrawnInk.get(i.canvas) || [] };
+}, key);
+async function checkArrowClearance(row) {
+  const clearance = await page.evaluate(row => {
+    const items = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const rects = window.__ml.menu.hands.targetsOnScreen();
+    const rowCards = items.filter(i => !i.disabled && i.key?.startsWith(`v2-card-${row}-`)).sort((a, b) => a.x - b.x);
+    return ['prev', 'next'].map((direction, n) => {
+      const arrow = items.find(i => i.key === `v2-row-${direction}-${row}`), card = n ? rowCards.at(-1) : rowCards[0];
+      const a = arrow && rects[arrow.id], c = card && rects[card.id];
+      if (!a || !c) return null;
+      const gap = n ? a.left - c.right : c.left - a.right;
+      return { gap, designGap: gap * arrow.w / (a.right - a.left) };
+    });
+  }, row);
+  ok(clearance.every(r => r && Number.isFinite(r.designGap) && r.gap > 0 && r.designGap >= 24 - 0.1), `row ${row} actual arrow/card hit regions do not overlap and retain24 design-px clearance normalized to live arrow scale: ${JSON.stringify(clearance)}`);
+}
+async function clearControl(key) {
+  const s = await surface(key);
+  // Filled glyph ink (for example headset lenses) is legitimate; a mat fills
+  // most of the canvas. Check actual transparency, not a noMat metadata flag.
+  ok(!!s && s.glass === 0 && s.coverage < 0.4, `${key} has no separate glass or filled button mat (ink coverage ${s?.coverage})`);
+}
+async function circularArrow(key) {
+  await clearControl(key);
+  const s = await surface(key);
+  ok(!!s && s.fills.length === 0 && s.arcs.some(a => Math.abs(a[4] - a[3]) >= Math.PI * 2 - 0.01) && s.strokes.length > 0,
+    `${key} draws an unfilled stroked circle`);
+}
+async function edgeClick(key, readState) {
+  const before = JSON.stringify(await readState()), s = await surface(key), p = await part(key);
+  ok(p?.disabled === true && !p.interactive, `${key} is disabled at its limit`);
+  ok(!!s && s.strokes.includes('#708392'), `${key} draws the shared disabled grey outline`);
+  // Disabled targets may be omitted from the hands registry. Project the actual
+  // part centre and click it anyway; never invoke the handler or inject an offset.
+  const point = await page.evaluate(key => {
+    const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    if (!i) return null;
+    const p = window.__ml.menu.context.camera.camera.worldToScreen(i.root.getPosition());
+    const canvas = window.__ml.menu.app.graphicsDevice.canvas, rect = canvas.getBoundingClientRect();
+    return { x: rect.left + p.x * rect.width / canvas.width, y: rect.top + p.y * rect.height / canvas.height };
+  }, key);
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new Error(`Disabled arrow not projected: ${key}`);
+  await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint();
+  ok(JSON.stringify(await readState()) === before, `${key} disabled native click leaves state unchanged`);
+}
+// Observe the actual meshes and canvases across a trusted native click. Callers
+// supply the product's viewport contract; no callbacks/state are substituted.
+async function smoothChange(name, movingPrefixes, movingKey, axis, direction, viewports) {
+  await settle();
+  await page.evaluate(({ movingPrefixes, movingKey, viewports }) => {
+    const moving = i => movingPrefixes.some(prefix => i.key?.startsWith(prefix));
+    const live = () => [...window.__ml.kit.items].filter(i => i.alive && !i.removing);
+    const content = live().find(i => i.key === movingKey);
+    if (!content) throw new Error(`Missing moving content: ${movingKey}`);
+    const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
+    const frames = [], probe = { frames, clipped: 0, leaks: [], partialTargets: [], staticChanged: [], content };
+    window.__mlScrollProbe = probe;
+    const sample = () => {
+      const p = content.root.getPosition();
+      frames.push({ x: p.x, y: p.y });
+      for (const s of statics) {
+        const p = s.i.root.getPosition();
+        // Native button hover lift may move its root slightly. Its base and
+        // identity must stay fixed; noninteractive panels/titles stay physical too.
+        if (!s.i.alive || s.i.removing || s.i.root !== s.root || s.i.base.distance(s.base) > 0.00001
+          || (!s.i.target && p.distance(s.p) > 0.00001)) probe.staticChanged.push(s.i.key);
+      }
+      for (const i of live().filter(i => moving(i) && !i.hidden)) {
+        const left = i.x - i.w / 2, top = i.y - i.h / 2;
+        if (viewports.some(v => left >= v.x && left + i.w <= v.x + v.w && top >= v.y && top + i.h <= v.y + v.h)) continue;
+        probe.clipped++;
+        if (i.target && !i.disabled) probe.partialTargets.push(i.key);
+        const c = i.canvas, data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let leak = false;
+        for (let y = 0; y < c.height && !leak; y++) for (let x = 0; x < c.width; x++) {
+          const dx = left + (x + 0.5) * i.w / c.width, dy = top + (y + 0.5) * i.h / c.height;
+          if (!viewports.some(v => dx >= v.x - 1 && dx <= v.x + v.w + 1 && dy >= v.y - 1 && dy <= v.y + v.h + 1) && data[(y * c.width + x) * 4 + 3] > 0) { leak = true; break; }
+        }
+        if (leak) probe.leaks.push(i.key);
+      }
+    };
+    sample();
+    window.addEventListener('click', () => {
+      const start = performance.now(); let previous = -Infinity;
+      const tick = now => {
+        if (now - previous >= 50) { sample(); previous = now; }
+        if (now - start < 750) requestAnimationFrame(tick); else probe.done = true;
+      };
+      requestAnimationFrame(tick);
+    }, { once: true, capture: true });
+  }, { movingPrefixes, movingKey, viewports });
+  await click(name);
+  await page.waitForFunction(() => window.__mlScrollProbe?.done === true, null, { timeout: 5000 });
+  const probe = await page.evaluate(() => {
+    const p = window.__mlScrollProbe;
+    return { frames: p.frames, clipped: p.clipped, leaks: [...new Set(p.leaks)], partialTargets: [...new Set(p.partialTargets)], staticChanged: [...new Set(p.staticChanged)] };
+  });
+  const values = probe.frames.map(p => p[axis]), first = values[0], last = values.at(-1), delta = last - first;
+  ok(delta * direction > 0 && values.some(v => (v - first) / delta > 0.02 && (v - first) / delta < 0.98), `${name} moves actual content smoothly in the pressed direction through an intermediate position`);
+  ok(probe.staticChanged.length === 0, `${name} retains static panel/title/button roots and positions (no screen rebuild): ${JSON.stringify(probe.staticChanged)}`);
+  ok(probe.clipped > 0 && probe.leaks.length === 0, `${name} actual partial content texture is clipped to its viewport: ${JSON.stringify(probe.leaks)}`);
+  ok(probe.partialTargets.length === 0, `${name} partial clipped targets cannot select: ${JSON.stringify(probe.partialTargets)}`);
+  await checkpoint();
+}
 async function setupV2(patch = {}, account = 'free') {
   await page.evaluate(([patch, account]) => {
     window.__ml.state.account = account;
@@ -1365,10 +1527,9 @@ async function setupV2(patch = {}, account = 'free') {
   ok(await screen() === 'home-v2', 'Home v2 setup reaches the actual registered screen');
 }
 async function backToHome() {
-  const key = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && (i.label === 'Back' || i.key === 'v2-back') && i.target)?.key);
-  if (!key) throw new Error(`Explicit Back target missing on ${await screen()}`);
-  await step(key, 'home-v2');
-  ok((await v2()).panel === 'home', 'explicit Back restores Home panel, not merely the shared route');
+  await step('v2-nav-home', 'home-v2');
+  ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
+  await checkpoint();
 }
 for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['premium', 'Pro Athlete']]) {
   await setupV2({}, account);
@@ -1377,22 +1538,91 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
   ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
 }
 await setupV2();
+ok(await part('v2-goal-edit') === null, 'statistics panel has no goal-edit shortcut');
+const centrePanels = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (i.key === 'v2-workouts' || /^v2-row-[0-2]$/.test(i.key)) && i.glassMats.length).map(i => i.key));
+ok(JSON.stringify(centrePanels) === JSON.stringify(['v2-workouts']), 'one shared workouts panel replaces the three row backgrounds');
+const tint = await surface('v2-workouts');
+// Approved Aqua palette C.ink, not the previous bespoke #102C3C.
+const blueTint = '#0b4566';
+ok(!!tint && tint.fills.includes(blueTint), 'workouts background uses the existing Aqua ink tint rather than a bespoke grey/black');
+for (const key of ['v2-stats', 'v2-community']) ok(!!blueTint && (await surface(key))?.fills.includes(blueTint), `${key} shares the workouts theme tint`);
+for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', 'v2-points']) await clearControl(key);
 for (let row = 0; row < 3; row++) {
   const before = await cards(row);
+  const title = await surface(`v2-row-${row}`), first = await surface(before[0]);
+  await clearControl(`v2-row-${row}`);
+  ok(!!title && !!first && title.ink.some(t => t.align === 'left' && Math.abs(title.x - title.w / 2 + t.x - (first.x - first.w / 2)) <= 1), `row ${row} title aligns with its first card left edge`);
+  for (const direction of ['prev', 'next']) await circularArrow(`v2-row-${direction}-${row}`);
+  await edgeClick(`v2-row-prev-${row}`, v2);
   ok(before.length >= 3 && before.length <= 4, `row ${row} draws three to four cards`);
-  await change(`v2-row-next-${row}`);
+  const viewport = [{ x: 516, y: 270 + row * 210, w: 568, h: 120 }];
+  await smoothChange(`v2-row-next-${row}`, [`v2-card-${row}-`], before[1], 'x', -1, viewport);
   ok(JSON.stringify(await cards(row)) !== JSON.stringify(before), `row ${row} Next changes visible absolute card indices`);
-  await change(`v2-row-prev-${row}`);
+  await checkArrowClearance(row);
+  await smoothChange(`v2-row-prev-${row}`, [`v2-card-${row}-`], before[1], 'x', 1, viewport);
   ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} Previous restores its original cards`);
+  for (let n = 0; n < 8 && !(await part(`v2-row-next-${row}`))?.disabled; n++) await change(`v2-row-next-${row}`);
+  await edgeClick(`v2-row-next-${row}`, v2);
+  for (let n = 0; n < 8 && !(await part(`v2-row-prev-${row}`))?.disabled; n++) await change(`v2-row-prev-${row}`);
+  ok(JSON.stringify(await cards(row)) === JSON.stringify(before), `row ${row} native reverse scroll restores cards after the far limit`);
 }
 const previewCard = (await cards(0))[0];
 if (previewCard) {
   await click(previewCard); await checkpoint();
   ok(await screen() !== 'home-v2' && await screen() !== 'play', 'card opens a preview rather than starting a workout');
   await backToHome();
+  ok(await page.evaluate(() => window.__ml.menu === window.__mlV2World), 'Home and its preview retain the same theme world/runtime');
+}
+async function scrollFeed(feed) {
+  const offset = `${feed}Offset`, prefix = feed === 'friends' ? 'v2-friend-' : 'v2-activity-';
+  const visible = () => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith(prefix)
+    && (prefix !== 'v2-activity-' || /^v2-activity-\d+$/.test(i.key))).sort((a, b) => a.y - b.y).map(i => i.key), prefix);
+  const initial = await visible(), seen = new Set(initial);
+  const panel = await surface('v2-community');
+  const viewports = [{ x: panel.x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 }];
+  const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
+  for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
+  await edgeClick(`v2-${feed}-up`, v2);
+  for (let n = 0; n < 10 && !(await part(`v2-${feed}-down`))?.disabled; n++) {
+    const before = await visible(), start = (await v2())[offset];
+    if (n === 0) await smoothChange(`v2-${feed}-down`, movingPrefixes, before[1], 'y', 1, viewports);
+    else await change(`v2-${feed}-down`);
+    const after = await visible(); after.forEach(key => seen.add(key));
+    const current = (await v2())[offset];
+    ok(current > start && JSON.stringify(after) !== JSON.stringify(before), `${feed} Down advances offset and actual visible identities`);
+    const order = feed === 'friends' ? ['sam', 'rio', 'juno', 'pax', 'lee'].map(id => `v2-friend-${id}`) : [0, 1, 2, 3, 4].map(id => `v2-activity-${id}`);
+    ok(JSON.stringify(after) === JSON.stringify(order.slice(current, current + initial.length)), `${feed} scroll preserves absolute identity and recency order`);
+  }
+  ok(seen.size > initial.length, `${feed} native scrolling reveals previously hidden entries`);
+  await edgeClick(`v2-${feed}-down`, v2);
+  if (feed === 'friends') ok((await part('v2-friend-lee'))?.text.includes('1 day ago'), 'last Friends page retains Lee last-online time');
+  for (let n = 0; n < 10 && !(await part(`v2-${feed}-up`))?.disabled; n++) {
+    if (n === 0) await smoothChange(`v2-${feed}-up`, movingPrefixes, (await visible())[1], 'y', -1, viewports);
+    else await change(`v2-${feed}-up`);
+  }
+  ok((await v2())[offset] === 0 && JSON.stringify(await visible()) === JSON.stringify(initial), `${feed} Up restores the original entries and offset`);
+  return seen;
 }
 await change('v2-community-activity');
 ok((await v2()).community === 'activity', 'native Activity tab changes selected community state');
+await scrollFeed('activity');
+await change('v2-activity-down');
+const scrolledActivity = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-activity-\d+$/.test(i.key)).sort((a, b) => a.y - b.y).at(-1)?.key);
+if (!scrolledActivity) throw new Error('Scrolled Activity must expose an absolute entry identity');
+const activityId = Number(scrolledActivity.split('-').at(-1)), countsBefore = structuredClone((await v2()).reactions);
+await change(`v2-react-${activityId}-heart`);
+const countsAfter = (await v2()).reactions;
+ok(countsAfter.every((counts, i) => Object.keys(counts).every(type => counts[type] === countsBefore[i][type] + (i === activityId && type === 'heart' ? 1 : 0)))
+  && (await part(`v2-react-${activityId}-heart`))?.text.some(t => t.endsWith(` ${countsBefore[activityId].heart + 1}`)), 'reaction after scroll updates only the visible absolute activity identity and count');
+await change('v2-activity-up');
+ok((await part(`v2-react-${activityId}-heart`))?.hidden === true, 'reacted absolute activity leaves the visible page when scrolling up');
+await change('v2-activity-down');
+ok((await part(`v2-react-${activityId}-heart`))?.text.some(t => t.endsWith(` ${countsBefore[activityId].heart + 1}`))
+  && await page.evaluate(id => window.__ml.homeV2State.reacted.has(`${id}-heart`), activityId), 'selected reaction identity/count survives native scroll away and return');
+await clearControl(`v2-react-${activityId}-heart`);
+await change(`v2-react-${activityId}-heart`);
+ok(JSON.stringify((await v2()).reactions) === JSON.stringify(countsBefore), 'second scrolled reaction click restores every original count');
+await change('v2-activity-up');
 for (const reaction of ['heart', '100', 'fire']) {
   const name = `v2-react-0-${reaction}`, before = await part(name), count = (await v2()).reactions[0][reaction];
   await change(name);
@@ -1405,9 +1635,14 @@ await change('v2-community-friends');
 ok((await v2()).community === 'friends', 'native Friends tab restores friends list');
 for (const friend of ['sam', 'rio']) ok((await part(`v2-join-${friend}`))?.interactive, `online ${friend} has actionable JOIN`);
 ok(await part('v2-join-juno') === null, 'offline Juno has no JOIN');
-const friendRows = await Promise.all(['sam', 'rio', 'juno', 'pax', 'lee'].map(id => part(`v2-friend-${id}`)));
-ok(friendRows.every((p, i) => p && (i === 0 || p.y > friendRows[i - 1].y)), 'friends render online first, then by last-online recency');
-ok((await part('v2-friend-juno'))?.text.includes('1h ago') && (await part('v2-friend-lee'))?.text.includes('1 day ago'), 'offline friend rows display actual last-online times');
+const friendRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-friend-')).sort((a, b) => a.y - b.y).map(i => i.key));
+ok(friendRows[0] === 'v2-friend-sam' && friendRows[1] === 'v2-friend-rio', 'friends initially render online entries first');
+const seenFriends = await scrollFeed('friends');
+ok(['sam', 'rio', 'juno', 'pax', 'lee'].every(id => seenFriends.has(`v2-friend-${id}`)), 'native Friends scrolling exposes every expected identity');
+await change('v2-friends-down');
+const offlineText = await liveText();
+ok(offlineText.includes('1h ago'), 'scrolled offline friends retain actual last-online times');
+await change('v2-friends-up');
 const online = await part('v2-join-sam');
 if (!online?.interactive) throw new Error('Ready fixture must expose online Sam JOIN');
 await click('v2-join-sam'); await checkpoint();
@@ -1427,31 +1662,35 @@ for (const panel of ['search', 'library', 'lobby', 'settings']) {
   await click(`v2-nav-${panel}`); await checkpoint();
   ok(await screen() !== 'home-v2' || (await v2()).panel === panel, `${panel} native navigation changes screen or selected panel`);
   if (panel === 'lobby') ok((await liveText()).includes('COMING SOON'), 'Lobby displays its reusable Coming Soon state');
+  if (panel === 'library') ok(await part('v2-stats') === null && await part('v2-community') === null, 'Library omits Home-only statistics and community sidebars');
   if (panel === 'settings') {
     await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-4'); await step('weekly-goal-save', 'home-v2');
     ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Save commits and returns to Settings');
-    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await step('weekly-goal-back', 'home-v2');
-    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'Settings goal Back cancels and restores Settings origin');
+    await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-7'); await step('v2-nav-settings', 'home-v2');
+    ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 4), 'shared Settings cancels the unsaved goal and restores Settings origin');
     await step('v2-settings-camera', 'setup-webcam');
     ok((await part('allow-camera'))?.interactive, 'Settings camera retains permission before framing');
     await step('allow-camera', 'setup-webcam');
     ok((await part('camera-framing-help'))?.text.join(' ').includes('nose/head, both shoulders'), 'Home v2 Settings camera uses shared backed framing guidance');
-    await step('back', 'home-v2');
-    ok((await v2()).panel === 'settings', 'camera framing Back restores Home v2 Settings origin');
+    await step('v2-nav-settings', 'home-v2');
+    ok((await v2()).panel === 'settings', 'shared Settings returns from camera framing without bypassing its permission guard');
   }
   await backToHome();
 }
 await change('v2-nav-home');
 ok((await v2()).panel === 'home', 'native Home navigation selects Home');
-await step('v2-goal-edit', 'weekly-goal');
+await change('v2-nav-settings');
+await step('v2-settings-weekly', 'weekly-goal');
 const committedDays = await page.evaluate(() => window.__ml.weeklyGoalState.days);
 await change('weekly-goal-5');
 ok(await page.evaluate(() => window.__ml.nav.params.days === 5) && (await liveText()).includes('5 of 7 days'), 'goal selection displays five days without committing');
 ok(await page.evaluate(days => window.__ml.weeklyGoalState.days === days, committedDays), 'unsaved weekly goal leaves shared value unchanged');
 await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'native Save commits the shared five-day goal');
-await step('v2-goal-edit', 'weekly-goal'); await change('weekly-goal-2'); await step('weekly-goal-back', 'home-v2');
-ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'weekly Back cancels an unsaved change');
+ok((await v2()).panel === 'settings', 'weekly Save restores Settings rather than statistics');
+await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-2'); await step('v2-nav-settings', 'home-v2');
+ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'shared Settings cancels an unsaved weekly change without committing it');
+await change('v2-nav-home');
 // Hover is genuine input and must reveal full precision on the same points target.
 const pointsBefore = await part('v2-points');
 const point = await page.evaluate(() => {
@@ -1476,13 +1715,15 @@ await change('v2-retry');
 ok((await v2()).feed === 'ready' && (await cards(0)).length === 3, 'native Retry restores ready cards');
 await demoAction('v2-two-rows'); await checkpoint();
 ok((await v2()).view === 'two-rows', 'native Demo selects the two-row comparison');
-const firstRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
-await change('v2-rows-down');
-const lowerRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
+const firstRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
+const verticalViewports = [{ x: 516, y: 270, w: 568, h: 198 }, { x: 516, y: 575, w: 568, h: 198 }];
+await smoothChange('v2-rows-down', ['v2-card-'], 'v2-card-1-1', 'y', 1, verticalViewports);
+const lowerRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
 ok(JSON.stringify(firstRows) !== JSON.stringify(lowerRows), 'two-row Down scrolls to different visible category rows');
-await change('v2-rows-up');
-ok(JSON.stringify(firstRows) === await page.evaluate(() => JSON.stringify([...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key?.startsWith('v2-card-')).map(i => i.key).sort())), 'two-row Up restores the initial rows');
+await smoothChange('v2-rows-up', ['v2-card-'], 'v2-card-1-1', 'y', -1, verticalViewports);
+ok(JSON.stringify(firstRows) === await page.evaluate(() => JSON.stringify([...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort())), 'two-row Up restores the initial rows');
 await page.setViewportSize({ width: 390, height: 844 });
+await rebaseSharedBars();
 await setupV2();
 const cameraPose = () => page.evaluate(() => {
   const c = window.__ml.menu.context.camera, p = c.getPosition(), q = c.getRotation();
@@ -1496,6 +1737,14 @@ for (const narrow of ['pan', 'rotate', 'tabs']) {
     ok((await v2()).tab === tab && Boolean(await part(expected)), `native narrow ${tab} tab updates selected panel and draws its content`);
     const other = tab === 'stats' ? 'v2-community' : 'v2-stats';
     ok(await part(other) === null, `narrow ${tab} omits unselected panel ${other}`);
+    if (tab === 'workouts') {
+      const before = await cards(0), viewport = [{ x: 596, y: 270, w: 408, h: 120 }];
+      ok(before.length === 2, 'narrow workout row exposes exactly two fully unclipped cards');
+      await smoothChange('v2-row-next-0', ['v2-card-0-'], before[1], 'x', -1, viewport);
+      await checkArrowClearance(0);
+      await smoothChange('v2-row-prev-0', ['v2-card-0-'], before[1], 'x', 1, viewport);
+      ok(JSON.stringify(await cards(0)) === JSON.stringify(before), 'narrow smooth row scroll restores visible identities');
+    }
   }
   else {
     const centre = await cameraPose();
@@ -1511,6 +1760,7 @@ for (const narrow of ['pan', 'rotate', 'tabs']) {
   }
 }
 await page.setViewportSize({ width: 1600, height: 1000 });
+await rebaseSharedBars();
 // Account creation starts through real Sign In and traverses the existing registration controls.
 await setupV2({}, 'guest');
 await step('v2-top-bar', 'signin');
@@ -1526,12 +1776,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 25 && await page.locator('#screens img').count() === 40, 'public gallery contains the intended25 states and40 actual images');
+  ok(await page.locator('#screens > section').count() === 29 && await page.locator('#screens img').count() === 48, 'public gallery contains the intended29 states and48 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all40 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all48 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });
