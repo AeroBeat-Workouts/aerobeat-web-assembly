@@ -2,7 +2,65 @@
 
 Status: requested by Derrick at14:25 ET, relayed by Coordinator43415. Coordinator approved the plan at14:36: three launch choices, one at a time; documented reconstructed ShadowBoxr control with uppercut limits visible on the page. Derrick compares it with real ShadowBoxr on Quest. Owner:C19. Start implementation after the kpb9 HUD counterfactual, not before. This comparison does not clear the kpb9 timing failure or authorize a full release.
 
-## Latest checkpoint — Dec3, 20:40 ET
+## Latest checkpoint — Dec3, 22:37 ET
+
+**No fresh build, frames or browser proof was produced.** The approved correction and completed survey remain pushed in `4018ac91`. The compiled review is still `afe7e96e`; proposed scoring, publication and physical Quest acceptance remain pending.
+
+The fresh Spark-c21:45–22:15 grant used claim `3dd76a5d73bb44488fb5ef4bb1c3fe06`. Actual outcomes:
+
+- Renderer-first normal `npm ci` rejected pinned `445e1d1` with `EUSAGE`: `Missing: @aerobeat/web-gameplay@0.1.0 from lock file`. Job104 exited1 and was collected. No lock/source repair or further SDK install was attempted. Follow-up `aerobeat-web-assembly-uq5cb` records the demonstrated clean-install defect for the renderer owner; it does not change the approved comparison pin or block the approved dependency-reuse route.
+- Official static FFmpeg download failed with curl56, `Recv failure: Connection reset by peer` (job115, collected). The approved task-local venv downloaded about20/61MB of the official ARM64 wheel, then failed SHA-256 verification (job117, exit1/collected). **No hash check was bypassed, FFmpeg never executed, and zero frames were extracted.** The transfer may have been truncated; its cause is unconfirmed.
+- Coordinator approved reusing existing exact-locked portable JavaScript/WebAssembly dependencies instead of changing the renderer lock. Center explicitly amended the remaining window after media work stopped. Parent reviewed the nine-package map/helper and staged it locally. Distinct `fflate` versions remain separate; PlayCanvas comes from the canonical renderer. Native/dev tooling is excluded. Source, locks, normal Vite resolution and all provenance plugins are unchanged.
+- The bounded uncompressed transfer/build pipeline (job122) reported exit124 at22:07:15. Its normal-build log was never created, so the builder was not reached. Partial dependencies are retained. After runtime restoration, `job_output` no longer knew job122; preserve the terminal notice, not a fabricated collected log.
+
+### Late release and current state
+
+A model-visible gap ran22:07–22:30. Native release was **late**, at22:31:20,16minutes20seconds after the window ended. Cleanup-only inspection at22:31:03 found no task-scoped process before or after cleanup. Spark36924/5173 and Pico36924/5173/5184 were absent. No browser/profile had launched. Last pre-gap work was already reported terminated at22:07:15; no physical overrun was observed, but intermediate absence was not measured. That is not a timely registry release.
+
+Center received completion `d282769c`; reminder72 was deleted. **No active claim or grant exists.** Retained375MiB of idle owned source/cache/partial dependencies at `/home/derrick/aerobeat-c19-infinite-7b9033a8`; shared runtime files are unchanged. Only cleanup occurred after expiry.
+
+### Preparation before another booking
+
+Coordinator requires **no rebooking until off-window Pico preparation is verified**. Worker200112a1 has now prepared:
+
+- `portable-deps.tgz`,49,810,621bytes: all nine archived package names/versions rechecked against the owning SDK locks.
+- Official `imageio_ffmpeg-0.8.2-py3-none-manylinux_2_28_aarch64.whl`,60,956,994bytes: one normal official-PyPI-selected TLS download succeeded. SHA-256 `adc2265a001ea60b92b11898c01e47a4d1f3ff8443d7d5992c8e907dbfe8da92` matches the published metadata and the earlier required digest. Corrupt Spark bytes were not reused; no retry/range/header/provider workaround.
+- Extracted `tools-prepared/ffmpeg-linux-aarch64-v9.0.2`,130,865,896bytes, mode0755. Its ELF header identifies AArch64. It was **never executed on Pico**. `SHA256SUMS` covers the compressed dependencies and extracted tool. Parent independently verified both plus the wheel's published digest at22:41; all three checks pass. The off-window input-preparation requirement is met, but a new grant/claim and the independent deadline release arrangement are still needed.
+
+All inputs are ignored under `.tmp/boxing-comparison-input/`. This is preparation, not a build, decoded reference or installed-product result. Copy the smaller verified wheel rather than the uncompressed native executable when practical; extract and verify in owned Spark scratch.
+
+Next claim needs a separate deadline cleanup/release worker in the supported owner context plus a remote compute hard stop. A main-turn reminder alone failed during this stall. Do not copy credentials or bypass native ownership. After parent input verification and a fresh grant/claim, transfer complete compressed inputs, run the unchanged normal build and then the existing trio. Inspect the videos separately. Shipping stays ROW and no publish clearance exists.
+
+## Historical checkpoint — Dec3, 21:30 ET
+
+The approved page and runner correction is committed in `460cc33b`: sample each chart's authored rows, record absent rows, require all three tiers across the trio, and still require genuine proposed scoring. The page explicitly explains Infinite's missing low-row punches. Syntax and diff checks pass. **The new normal build has not completed, so the compiled page and runtime acceptance remain unchanged.** Do not publish yet.
+
+The21:00–21:30 Spark-c grant was returned early. Claim `7b9033a86d0c49fdba169e3c982b5578` was released21:24:39. No browser, tunnel or media extraction launched. All bounded build jobs41/48/57/58/64/70/72/74 are collected with failure results. Independent21:24:13 checks found no task Node/git/npm/ffmpeg process or Spark36924/5173 listener. Pico36924/5184 were absent; another process owns Pico5173, which this task did not start and must not stop. Center received completion `f85ec2d2`. Cleanup reminder71 was deleted. Retained269MiB of idle, task-owned checkouts/cache at `/home/derrick/aerobeat-c19-infinite-7b9033a8`; shared runtime files are unchanged. No further remote work is allowed without a new grant and claim.
+
+### Build-environment diagnosis
+
+- **Exact observed failure:** normal Vite reports `Rolldown failed to resolve import "playcanvas"` from the pinned renderer's `src/gameplay-asset-loader.js`. Earlier failures were missing Vite, the review's relative authoring FFmpeg imports, and `fflate`. Logs are `.tmp/boxing-comparison-input/spark-normal-build-460cc33b-*.log`.
+- **Expected behavior:** the normal build must resolve the pinned SDKs' declared dependencies and preserve every existing provenance plugin. It must produce a fresh review before the corrected trio runs.
+- **Execution path:** fifteen exact source checkouts → assembly-only locked dependency install → normal Vite → renderer source import → SDK-local/parent package lookup → missing PlayCanvas. File-linked sibling SDKs do not receive their own installed dependency trees from the assembly install.
+- **Most likely root cause:** the fresh Spark source layout omitted the SDK-local dependency setup present in the successful Pico build. Pinned renderer metadata declares PlayCanvas as a dependency; authoring declares `fflate` and the FFmpeg dev dependencies. The actual existing PlayCanvas package is under the canonical renderer, not the assembly or its review worktree.
+- **Alternatives:** source-pin drift or a changed punch classifier does not explain absent third-party packages. The transient generic `createRequire.resolve` bridge also selected `fflate`'s Node entry and failed on `worker_threads`; that separate resolver mistake was removed in favor of normal Vite browser resolution. Neither issue justifies a product-code or provenance change.
+- **Why previous fixes failed:** copying individual portable dependencies treated successive missing imports instead of reproducing the dependency layout. Two PlayCanvas copy attempts used the wrong local package root; the final guarded attempt stopped before transfer. Do not repeat this chain.
+- **Unknowns:** the complete minimal SDK install set, any install-script needs outside the sparse checkout, and the next actual build result. Worker `200112a1-b6ae-48ea-9839-109e389c9bc9` owns only an ignored, unexecuted dependency-preparation script and metadata inspection. No remote execution or product edits were delegated.
+- **Minimal reproduction:** build the exact fresh checkouts after only the assembly's locked install. The renderer import remains unresolved.
+- **Proposed verification:** install the required SDK-local dependencies from their existing locks in owned scratch, then run the unchanged normal build and all existing provenance checks. An emitted bundle, not source inspection, confirms the environment fix.
+- **Recommended fix:** use normal SDK-local `npm ci`, not more ad hoc package copies or product/import changes. Center's previous amendment allowed assembly-only install; obtain SDK-local resource scope for the next grant. Keep the shared Node/browser runtime read-only and disable new browser downloads.
+
+Debug record: Problem=fresh build lacks SDK dependencies; observed symptom=unresolved PlayCanvas after earlier missing packages; cause=assembly-only install does not reproduce sibling SDK dependency trees; evidence=pinned package metadata, normal build logs, actual canonical renderer package location; failed approaches=shared browser runtime assumed to contain Vite, Node-only bare resolver, individual dependency copies with wrong roots; corrective action=normal locked SDK-local setup; verification=normal emitted review plus real trio; components=ignored build preparation and pinned SDK dependency layout; uncertainty=complete install set and actual fresh build remain pending.
+
+### Other approved work
+
+The data-only survey is complete in `4018ac91`:21 generated Experts,17 exact-version original pairs, and four explicitly missing original Standard Experts. Parent independently reran the offline SDK analysis; the committed CSV stayed identical. All17 original archive digests match generation manifests. Paired generated theoretical hook shares are1.30% direction,24.42% diagonals-as-hooks and54.16% ROW. These are source-note tallies, not emitted conversion or playability evidence. Shipping stays ROW. Report and CSV: `.plans/evidence/2026-12-03-bsgen-direction-survey.*`; Bead `aerobeat-web-assembly-vsk63` is closed.
+
+Knee work remains plan/ETA only:28–48 provisional engineering hours including the all-mode upper-body rule. No video frames have been inspected. The Spark PATH had no FFmpeg CLI. Coordinator43415 authorized a user-space static FFmpeg or venv package inside task scratch for the next window, with no sudo/system changes. Extract frames only within a fresh CPU grant, sequentially after the comparison browser closes. Menu UI ownership and backend dependencies are unchanged.
+
+**Resume:** finish the bounded dependency script/inspection; obtain SDK-local install scope and the next CPU window; claim and verify the exact resource; reproduce the normal build; run the existing three journeys with genuine proposed scoring; close the one browser before two small video extractions; independently clean up and release. Keep the current compiled build's partial evidence until fresh evidence exists. Local-built, public-installed and physical Quest checks remain separate.
+
+## Historical checkpoint — Dec3, 20:40 ET
 
 The actual trio finished **25/26 FAIL** at19:42. Original and current passed; proposed imported and launched, retained the same player/world/renderer/settings, and passed its high/middle real approach/height checks. All seven calibration differences were zero across all choices. Proposed then failed `No future punch in row 2`; its real scoring step was not reached. Preserve this failure, not a whole-trio pass. Evidence: `.tmp/boxing-comparison-input/actual-three-journeys-5-approved-calibration.log`. Captures remain diagnostic, not accepted5% goldens.
 
