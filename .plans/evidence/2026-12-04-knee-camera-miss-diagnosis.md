@@ -1,6 +1,10 @@
 # Actual camera knee diagnosis
 
-## Exact observed failure
+## Current disposition — December 4, 08:26 ET
+
+The diagnosed equal-song-clock defect is fixed in accepted gameplay18ebb. The normal application was rebuilt at assembly8d45 and all six genuine camera cases passed: Both/Left/Right in Normal and Seated, each one native hit with exact timing tier/points. All six scored screenshots were inspected. See [the actual fixed-build run](2026-12-04-knee-clock-fixed-camera-pass.md). VR and physical acceptance remain separate. The failure records below are historical and remain unchanged; they do not describe the current fixed camera result.
+
+## Historical observed failure
 
 The unchanged normal da35 build actually imports the binary through the authoring service, refreshes the real library, persists selection, passes `downloadedPlayable()`, starts through the menu, calibrates and renders/judges the typed action. The first controlled-CV Both attempt missed. Correcting its camera inverse then produced one native non-shadow HIT, good tier, +50, timing offset+0.333ms. A bounded repeat with identical runtime and motion missed again, despite passing the processed-wrist position check and reporting the shared hold phase at2293ms. Other profiles/cases remain unrun.
 

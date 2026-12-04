@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 08:05 ET
+## Current checkpoint — Dec4, 08:26 ET
+
+**The fixed application now passes all six real camera cases.** Normal build8d45/GP18ebb transformed1,376modules. The unchanged driver exercised real binary import, persisted selection, calibration and guarded menu Start for Both/Left/Right, Normal+Seated. Each case scored once with the exact native tier/points; no retries. All six scored PNGs were inspected. Details and raw artifact locations: [camera run](evidence/2026-12-04-knee-clock-fixed-camera-pass.md). This is controlled camera-output proof on the real build, not optical-model or physical-device acceptance.
+
+- Actual HTML8d0fa96c /index-UoOvwKMp.js b019a47f; full hashes are in the run record. Job341 collectedexit0. No product source or tolerance changed after the accepted clock fix. The passing flat slice and source suites need no further repetition.
+- All raw results/12PNGs/kernel-thread proof copied locally. Independent08:14:19 exactclock-r3unit/cgroup/PIDs/profile/listeners absent. C4 released73d5 at08:15:22; C4+Center received done/complete. No live claim or remote work.
+- Next, C4 explicitly requested the existing VR(IWER) cases and a Quest-ready review build. Task `aerobeat-web-assembly-cj4yw.4` tracks VR. Ordinary coder `88e27646-ba7b-4fa9-b94b-3f2dd4c6725a` was verified running at08:26:32 and owns only NEW ignored VR operational files, no source/build/browser/remote work. Parent owns this result record, actual execution and closure. Obtain a NEW Center window and C4-owned live claim only after the VR helper is frozen. Broader modes/future/safety/physical acceptance remain open; no public rollout.
+
+## Historical checkpoint — Dec4, 08:05 ET
 
 - Actual fixed-app build remains pending. The07:55 attempt successfully normalized the approved owned driver and fast-forwarded the retained sources to exactapp8d45/GP18ebb, both clean. It then stopped before build/context/ANYcase because the service could not resolve bare`node`. Job332 collectedexit127; no retry. Independent07:58:00 exactclock-r2unitnotfound/inactive/MainPID0/cgroupabsent/full-widthownedprocesses[]/ports36926,36927[]; no browser/profileeverstarted. Lastmetadata07:59:22, no latercompute. C4 releasedf8a at08:02:45.
 - Recovered the EXACT existing executable from native owned job287's executed06:35 command (the app ran; the knee case failed): `/home/derrick/aerobeat-menu-int/node/bin/node`. No install, no shared change. Both builder and browser invocation now use that absolute path; the service also fixes its completePATH to that directory plus standard system directories, with the previously successful no-swap/control-group/disabledD-Bus recipe. This is local preparation, not a new live executable probe after release.
