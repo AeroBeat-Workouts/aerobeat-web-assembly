@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 09:20 ET: frozen and ready for actual build/QA
+## Current checkpoint — Dec4, 09:41 ET: all eight affected cases pass
+
+Normal0772/renderer1f41/GP18ebb build passed1376modules; job404 collected0/service1m46.462s. All6IWER+2pairedcamera cases passed, one native good50/Combo1 each, unchanged strict console gate clean. All16 actual preparation/scored PNGs inspected. The large paired-face fracture is gone; a faint dotted internal seam remains as a small non-blocking visual follow-up, not pixel-perfect acceptance. Singleton/Seated reach and no-fake-hand images agree with the native checks. See [actual rebuilt result](evidence/2026-12-04-knee-vr-and-paired-camera-pass.md). Do not repeat passing source/8cases.
+
+Resource cycle COMPLETE: NEW C4 claim4d810 received/live verified/start09:31; all raw8JSON/16PNG/containment LOCAL before done. Independent09:33:21.414160 exact unit/CG/all98startupIDs/profileGAPMoA/processes/listeners absent. C4 confirmed release09:34:11; done BOTH owners, confirmed Center complete adcbc2cb before09:40. No current claim, remote work, worker or job. Old claims never reused. Current compiled HTML714e10ac/index-DmGxK1KQ.js d71d7db8; full hashes in outcome. Public0.1.3 unchanged.
+
+NEXT APPROVED DELIVERY: C4 directed a Quest-playable PRIVATE knee review in Flow/normal theme, bsgen folder-only publication at `review/knee-strike/`. Read release process/normal existing review recipe; prepare the artifact and hand off through the owning publisher/C4. It must retain the genuine import/library/calibration/menu path and explicit untested physical/other-mode scope. Do not retrieve the retained Spark build after release or start another server/browser without the applicable new authority. No new UI or weakened checks. C71 received exact existing evidence/screenshot paths; Ghost ac7c received read-only SOFTWARE launcher recipe, no process/claim transfer.
+
+## Historical checkpoint — Dec4, 09:20 ET: frozen and ready for actual build/QA
 
 Product target0772f7a5fecb99cb5a8256cc16d3440e3cc57c2d/treec474ce0fb06162afed7c6d55305d04052ec33a0b is pushed on existingvr-dec3-recovery. It changes only renderer pin1f41/treeaf6bb plus this plan. Job389 Git/Dolt collected0; job385 prior result/diagnosis3d730f7e also collected0. All ordinary workers finished; no jobs, claim or remote work. Source repair complete, actual repair acceptance pending. Native tracker unchanged501837, public current3/13/ever5/13; do not convert source or partial native hits into full acceptance.
 
