@@ -109,7 +109,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       pollTimer = null;
       if (disposed) return;
       const c = controller, token = generation;
-      const active = () => controller === c && c && !['saving','saved','ended','failed','disposed'].includes(c.snapshot.state);
+      const active = () => controller === c && c && !['saved','ended','failed','disposed'].includes(c.snapshot.state);
       if (active()) await c.poll();
       if (feedbackVisible && selectedId && auth.athlete) {
         try { await refreshFeedback(); changed(); } catch { error = 'Feedback is unavailable. Refresh to try again.'; changed(); }

@@ -187,6 +187,66 @@ test("declaration -> no-auth PUT transport -> ordered manifest, final fragment d
   f.controller.dispose();
 });
 
+test("saving camera refreshes lease while held tail drains without paused or command resurrection", async () => {
+  const f = fixture(); await recording(f);
+  await f.controller.poll(); // Genuine start acknowledgment.
+  await f.controller.setPaused(true);
+  const tail = deferred();
+  f.api.uploadChunk = async (...args) => { f.calls.push(["held-put", ...args]); await tail.promise; };
+  const ending = f.controller.endPlaylist({ partial: true }); await tick();
+  assert.equal(f.controller.snapshot.state, "saving");
+  f.api.heartbeat = async (...args) => {
+    f.calls.push(["drain-heartbeat", ...args]);
+    return f.response({ state: "scheduled", version: 99, startAtMs: f.clock + 10000 });
+  };
+  for (let i = 0; i < 3; i++) {
+    f.advance(1000); await f.controller.poll();
+    assert.equal(f.controller.snapshot.state, "saving");
+    assert.equal(f.media.starts, 1);
+    assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+  }
+  const beats = f.calls.filter((call) => call[0] === "drain-heartbeat");
+  assert.equal(beats.length, 3);
+  for (const call of beats) {
+    assert.equal(call[1], "session-a"); assert.equal(call[2], "camera-a");
+    assert.equal(call[3].ready, false); // Actual backend refreshes seenAt regardless of ready.
+    assert.equal(call[3].recordingState, "stopping");
+    assert.equal(Object.hasOwn(call[3], "paused"), false);
+  }
+  tail.resolve(); assert.equal(await ending, true);
+  assert.equal(f.controller.snapshot.state, "saved");
+  assert.equal(f.calls.filter((call) => call[0] === "finalize").length, 1);
+  assert.equal(f.calls.filter((call) => call[0] === "end").length, 1);
+  assert.equal(f.media.stops, 1);
+  await f.controller.poll();
+  assert.equal(f.calls.filter((call) => call[0] === "drain-heartbeat").length, 3);
+  f.controller.dispose();
+});
+
+test("saving polls reject stale identity, dispose and heartbeat failure without finalizing or restarting", async () => {
+  for (const guard of ["account", "dispose", "heartbeat"]) {
+    const f = fixture(); await recording(f);
+    const tail = deferred(), response = deferred();
+    f.api.uploadChunk = async () => tail.promise;
+    const ending = f.controller.endPlaylist(); await tick();
+    let beats = 0;
+    f.api.heartbeat = async () => { beats++; if (guard === "heartbeat") throw new Error("network"); return response.promise; };
+    const polling = f.controller.poll();
+    if (guard === "account") f.account({ id: "other", signedIn: true, pro: true });
+    if (guard === "dispose") f.controller.dispose();
+    response.resolve(f.response({ state: "recording", version: 100, startAtMs: f.clock + 10000 }));
+    await polling;
+    // A second poll detects changed account before any further authenticated call.
+    await f.controller.poll();
+    tail.resolve(); await ending; await tick();
+    assert.equal(beats, 1);
+    assert.equal(f.controller.snapshot.state, guard === "dispose" ? "disposed" : "failed");
+    assert.equal(f.media.starts, 1);
+    assert.equal(f.calls.some((call) => call[0] === "finalize"), false);
+    f.controller.dispose();
+  }
+});
+
 test("poll requests coalesce and post-signout responses cannot change state or start", async () => {
   const gate = deferred(); const f = fixture(); await f.controller.enableCamera({ userGesture: true });
   let calls = 0, signal;

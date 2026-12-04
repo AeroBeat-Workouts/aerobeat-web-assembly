@@ -220,9 +220,10 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     state = "disposed"; emit();
   };
 
+  const draining = () => terminal && state === "saving" && recorder?.state === "stopping";
   const poll = () => {
     if (pollPromise) return pollPromise;
-    if (!alive || terminal || !sessionId || !deviceId || !requireAccount()) return Promise.resolve(snapshot());
+    if (!alive || (terminal && !draining()) || !sessionId || !deviceId || !requireAccount()) return Promise.resolve(snapshot());
     pollPromise = (async () => {
       try {
         let sentPaused;
@@ -230,12 +231,12 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           sentPaused = desiredPaused;
           const command = await timed(() => api.heartbeat(sessionId, deviceId,
             { ready: !terminal, version, localTimeMs: now(), recordingState: recorder?.state ?? "none",
-              ...(localInitiator && Number.isFinite(scheduledStartMs)
+              ...(!terminal && localInitiator && Number.isFinite(scheduledStartMs)
                 && observedServerTimeMs >= scheduledStartMs ? { paused: sentPaused } : {}) }, options()));
           apply(command);
           // A manual change during a coalesced poll must follow its response.
         } while (alive && !terminal && localInitiator && desiredPaused !== sentPaused && requireAccount());
-      } catch { if (alive && !terminal) fail("heartbeat_failed"); }
+      } catch { if (alive && (!terminal || draining())) fail("heartbeat_failed"); }
       return snapshot();
     })().finally(() => { pollPromise = null; });
     return pollPromise;
