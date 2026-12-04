@@ -1521,6 +1521,21 @@ await step('age-continue', 'age'); await checkBirthdayConfirmation();
 await step('age-confirm', 'weekly-goal');
 await change('weekly-goal-6'); await step('weekly-goal-save', 'home-v2');
 ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__ml.state.account === 'free'), 'new account chooses a shared six-day weekly goal before returning Home');
+// The separately published review also delivers its browsable image gallery.
+// Stay in this existing real-browser suite; scroll naturally so lazy images load.
+if (new URL(url).pathname.startsWith('/review/home-v2/')) {
+  const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
+  ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
+  ok(await page.locator('#screens > section').count() === 25 && await page.locator('#screens img').count() === 40, 'public gallery contains the intended25 states and40 actual images');
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
+  await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
+  const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
+  ok(broken.length === 0, `all40 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
+  mkdirSync(shotsOut, { recursive: true });
+  await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });
+}
 } // Home v2 focused journeys
 
 if (nextReleaseOnly) {
