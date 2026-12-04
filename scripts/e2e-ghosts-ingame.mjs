@@ -48,6 +48,7 @@ try {
    report.moduleScripts = await page.locator('script[type=module][src]').evaluateAll(n => n.map(e=>e.src));
    await page.waitForFunction(() => { const g=document.querySelector('aero-game');return g?.graph && g.ghost?.mode==='personal_best' && g.graph.content.getSnapshot().packageId==='ab-songpkg-bad-hatter-ebcf0c878055-easy' && !g.pendingLibrarySelection; }, null, { timeout: 180000 });
    const ready = await snapshot('ready'); check('review bootstrap selects real song and existing PB mode without starting', ready.packageId==='ab-songpkg-bad-hatter-ebcf0c878055-easy' && ready.ghostMode==='personal_best' && ready.state!=='playing' && !ready.lastError, ready);
+   const readyShot=path.join(dir,'review-ready.png');await page.screenshot({path:readyShot,animations:'disabled'});report.screenshots.push(readyShot);
    const menu = game.locator('[data-role=menu-button]'); if(await menu.getAttribute('data-menu-state')!=='open') await menu.click();
    await game.locator(`aero-prototype-selector input[data-intent=gameplay-mode-select][value=${mode==='boxing'?'boxing_collider_v1':'flow_colliders_v1'}]`).check();
    await page.waitForFunction(mode => document.querySelector('aero-game').graph.content.getSnapshot().selectedVariant?.mode===mode, mode);
