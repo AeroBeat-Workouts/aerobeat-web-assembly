@@ -1,17 +1,20 @@
 // End-to-end click-through of the menu layouts mockup with real mouse clicks on the canvas.
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--discovery-only | --test-mode-only | --guest-reaction-only]
-// Default runs every retained check plus discovery; --discovery-only uses genuine setup then new flows.
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/e2e.mjs [url] [--next-release-only | --discovery-only | --test-mode-only | --guest-reaction-only]
+// Default retains all baseline + discovery gates. Next-only uses ?review=next and the
+// existing real mouse helper; page-local fixtures are setup, never service/input proof.
 // Website form PNGs go to shots/ (or SHOTS_OUT), using only simulated native submissions.
 // Default url: a local server over design/. Pass https://www.aerobeat-workouts.com/review/menu-layouts/
 // to run on the published page. Each step clicks a named part where it is drawn (its projected
 // screen rectangle from the runtime's hit test) and checks the screen that follows. Exit 1 on failure.
 import { serve, pw, GPU_ARGS } from '../../components/serve.mjs';
 import { checkAccountChipBounds } from './account-chip-bounds.mjs';
+import { checkWebcamBounds } from './webcam-bounds.mjs';
 
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const nextReleaseOnly = process.argv.includes('--next-release-only');
 const discoveryOnly = process.argv.includes('--discovery-only');
 const testModeOnly = process.argv.includes('--test-mode-only');
 const guestReactionOnly = process.argv.includes('--guest-reaction-only');
@@ -19,6 +22,14 @@ const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const shotsOut = process.env.SHOTS_OUT || join(dirname(fileURLToPath(import.meta.url)), '../shots');
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
+// Local next-release review uses the existing runtime route mapping; public home-round5
+// also accepts this explicit query rather than relying on a folder-name inference.
+if (nextReleaseOnly) {
+  const next = new URL(url); next.searchParams.set('review', 'next');
+  // Review defaults straight to next-home. Explicit startup fixture keeps the
+  // first-run journey genuine from Welcome, then native calibration reaches Home.
+  next.searchParams.set('screen', 'setup'); url = next.href;
+}
 // A launchServer endpoint keeps Chromium on the assigned Spark. Closing a connected
 // Browser disconnects this client, not the shared launchServer process.
 const browser = process.env.BROWSER_WS
@@ -102,8 +113,12 @@ async function checkText() {
     const discovery = /^(official|community|discovery-|playlist-issue|playlist-reactions)/.test(window.__screen) ? { discoveryParams: p } : {};
     return `${window.__screen}:${JSON.stringify({ confirm: p.confirm, edit: p.edit, birthdayGreeting, newAccount: p.newAccount, vr: p.vr, from: p.from, fromTab: p.fromParams?.tab, ...discovery })}`;
   });
-  if (seenScreens.has(stateKey)) return;
+  // New candidate modifiers/fixtures share routes: validate every checkpoint, not
+  // merely the first rendering of next-options/themes/ghosts/form.
+  if (!nextReleaseOnly && seenScreens.has(stateKey)) return;
   seenScreens.add(stateKey);
+  await checkWebcamBounds(page, s);
+  if (nextReleaseOnly) await checkAccountChipBounds(page, s);
   const bad = await page.evaluate(() => {
     const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id));
     return (window.__mlOverflow ?? []).filter((r) => live.has(r.part));
@@ -146,7 +161,7 @@ async function step(name, expect) {
 
 const part = (name) => page.evaluate((n) => {
   const it = [...window.__ml.kit.items].find((i) => i.key === n && i.alive && !i.removing);
-  return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled),
+  return it ? { kind: it.kind, h: it.h, label: it.label, sub: it.sub, icon: it.icon, locked: Boolean(it.locked), disabled: Boolean(it.disabled), interactive: Boolean(it.target && !it.target.disabled && !it.disabled),
     text: window.__mlDrawnText.get(it.canvas) ?? [], fills: window.__mlDrawnFills.get(it.canvas) ?? [] } : null;
 }, name);
 async function checkHome(signedIn) {
@@ -354,7 +369,7 @@ if (guestReactionOnly) {
   await settle(); await checkGuestReactions();
 }
 const testMode = page.locator('#test-mode');
-if (!discoveryOnly && !guestReactionOnly) {
+if (!nextReleaseOnly && !discoveryOnly && !guestReactionOnly) {
 console.log('Setup');
 ok(await screen() === 'setup', 'opens on setup');
 // Exercise the actual flat input path before the retained journeys. All gestures below are
@@ -490,7 +505,7 @@ ok(await testMode.getAttribute('aria-pressed') === 'true', 'real OFF/ON toggles 
 } // retained physical input checks (skipped only by --discovery-only)
 
 // Focus flags never alter the default full old + new gate.
-if (!testModeOnly && !discoveryOnly && !guestReactionOnly) {
+if (!nextReleaseOnly && !testModeOnly && !discoveryOnly && !guestReactionOnly) {
 await settle(); await checkText();
 await step('setup-signin', 'signin');
 await step('back', 'setup');
@@ -513,15 +528,18 @@ await step('signin-flat', 'handle');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.account === 'guest'), 'canceling hosted signup restores guest setup');
 await step('setup-webcam', 'setup-webcam');
+await step('mock-camera-blocked', 'setup-webcam');
+ok((await part('camera-preview'))?.text.includes('The camera is blocked'), 'permission blocked shows recovery guidance');
+await step('camera-retry', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
-await step('mock-only-torso-in-view', 'setup-webcam');
+ok(Boolean(await part('mock-upper-body-in-view')) && await part('torso-continue') === null, 'single upper-body framing replaces obsolete torso choice');
 await step('back', 'setup');
 await step('setup-signin', 'signin');
 await step('back', 'setup');
 ok(await page.evaluate(() => window.__ml.state.input === 'webcam' && !window.__ml.state.calibrated), 'choosing webcam without calibration does not let sign-in Back bypass setup');
 await step('setup-webcam', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
-await click('mock-whole-body-in-view');
+await click('mock-upper-body-in-view');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }).catch(() => {});
 ok(await screen() === 'tpose', 'body in view → T-pose starts on its own');
 await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 15000 }).catch(() => {});
@@ -836,12 +854,12 @@ await playlistPreview('music-shared-play-1', 'shared-2', 'shared');
 await step('play', 'play');
 } // full retained journeys
 
-if (!testModeOnly && !guestReactionOnly) {
+if (!nextReleaseOnly && !testModeOnly && !guestReactionOnly) {
 console.log('Official / Community discovery (physical native targets)');
 if (discoveryOnly) {
   await step('setup-webcam', 'setup-webcam');
   await step('allow-camera', 'setup-webcam');
-  await click('mock-whole-body-in-view');
+  await click('mock-upper-body-in-view');
   await page.waitForFunction(() => window.__screen === 'home', null, { timeout: 20000 });
   ok(await screen() === 'home', 'focused discovery reaches Home through genuine setup/calibration');
 } else {
@@ -1193,6 +1211,238 @@ try {
   ok(await badLinkPage.locator('#link-error').isVisible() && await badLinkPage.locator('#issue-form').isHidden(), 'contact-in-URL link is rejected, not silently prefilled');
 } finally { await badLinkPage.close(); }
 } // additive discovery journeys
+
+if (nextReleaseOnly) {
+console.log('Next-release candidate · fixtures establish setup only; all actions below use actual mouse targets');
+// Read observed canvas text and exported page-local state, never invoke handlers/select().
+const textHas = async (name, fragment) => (await part(name))?.text.some(t => t.includes(fragment)) === true;
+const nextOptions = () => page.evaluate(() => { const s = window.__ml.nextOptionsState; return { ...s, effective: { ...s.effective } }; });
+const nextForm = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ml.nextFormState)));
+const ghost = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ml.nextSocialState.ghosts)));
+async function checkpoint() { await settle(); await checkText(); }
+async function change(name) { await click(name); await checkpoint(); }
+async function disabledReason(name, reason) {
+  const p = await part(name);
+  ok(p?.disabled === true && !p.interactive && p.sub === reason, `${name} disabled with explicit reason: ${reason}`);
+  const before = JSON.stringify(await nextOptions());
+  await click(name); await settle();
+  ok(await screen() === 'next-options' && JSON.stringify(await nextOptions()) === before, `${name} ignores actual mouse activation while disabled`);
+}
+async function setupFixture(route, params = {}, patch = {}) {
+  console.log('  fixture setup:', route, JSON.stringify(params));
+  await page.evaluate(([route, params, patch]) => { Object.assign(window.__ml.state, patch); window.__ml.nav.go(route, params); }, [route, params, patch]);
+  await checkpoint();
+}
+// First-run permission, blocked recovery, framing Back and automatic calibration.
+ok(await screen() === 'setup', 'next review starts at native first-run Welcome');
+await step('setup-webcam', 'setup-webcam');
+await step('mock-camera-blocked', 'setup-webcam');
+ok(await textHas('camera-preview', 'The camera is blocked'), 'blocked permission does not claim camera access');
+await step('camera-retry', 'setup-webcam');
+await step('allow-camera', 'setup-webcam');
+ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await textHas('camera-framing-help', 'overhead two-hand grab'), 'first-run requires upper body and explains replacement for knees');
+ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
+await step('back', 'setup');
+await step('setup-webcam', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
+await click('mock-upper-body-in-view');
+await checkWebcamBounds(page, 'first-run green success');
+await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 });
+ok(await screen() === 'tpose', 'upper-body success starts native T-pose'); await checkpoint();
+await page.waitForFunction(() => window.__screen === 'next-home', null, { timeout: 15000 });
+await checkpoint();
+ok(await page.evaluate(() => window.__ml.state.calibrated && window.__ml.state.input === 'webcam'), 'native calibration completes before Home');
+for (const [i, label] of ['Popular', 'For You', 'Newest', 'Top Rated'].entries()) ok(await textHas('next-row-' + i, label), `Home has ${label} automatic row`);
+ok(await part('daily') === null && await part('next-card-daily') === null, 'no replacement Daily hero');
+ok(await textHas('next-ratings-unavailable', 'No rating source connected'), 'unavailable Top Rated source is honest');
+const forYouCards = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'next-card-next-for-you').length);
+ok(forYouCards === 1, 'For You renders exactly ONE automatic workout, not a recommendation list');
+const snapshot = await page.evaluate(() => window.__ml.nextHomeState.sample);
+ok(snapshot.state === 'ready' && snapshot.basis === 'popular-fallback' && snapshot.workout.algorithmVersion === 'for-you-v1'
+  && snapshot.workout.songs.length === 4 && snapshot.workout.songs.every(s => s.provider === 'beatsaver' && s.mapId && s.seconds > 0), 'ready For You fixture retains actual public snapshot basis and provider metadata');
+await step('next-card-next-for-you', 'next-preview');
+ok(await textHas('next-preview-source', 'popular-fallback') && await textHas('next-preview-source', 'for-you-v1'), 'For You preview discloses public snapshot basis');
+for (let i = 0; i < snapshot.workout.songs.length; i++) ok(await textHas('next-preview-song-' + i, snapshot.workout.songs[i].title), `snapshot song ${i + 1} is actually drawn`);
+ok((await part('next-save'))?.label === 'Sign in to save', 'guest can preview public workout but must sign in to save');
+await step('next-save', 'signin'); await step('back', 'next-home');
+for (const [row, id] of [['Popular', 'next-public-1'], ['Newest', 'next-public-4']]) {
+  const before = await page.evaluate(() => window.__screenLog.length);
+  await step('next-card-' + id, 'next-preview');
+  ok(await page.evaluate(([id, before]) => window.__ml.nav.params.id === id && JSON.stringify(window.__screenLog.slice(before)) === JSON.stringify(['next-preview']), [id, before])
+    && Boolean(await part('next-preview-play')), `${row} native card opens its public preview, never automatic Play`);
+  await step('next-back', 'next-home');
+}
+// Explicit feed setup is not request proof; real Retry must change the visible state.
+for (const [feed, message] of [['loading', 'Finding your workout'], ['insufficient_catalog', 'No suitable workout'], ['error', 'For You is unavailable'], ['forbidden_tier', 'Account access restricted']]) {
+  await page.evaluate(feed => { window.__ml.nextHomeState.feed = feed; window.__ml.nav.go('next-home'); }, feed); await checkpoint();
+  ok(await textHas('next-feed-message', message) && await part('next-card-next-for-you') === null && await part('daily') === null, `${feed} has distinct message, no invented workout or Daily fallback`);
+  if (['insufficient_catalog', 'error'].includes(feed)) { await change('next-feed-retry'); ok(Boolean(await part('next-card-next-for-you')), `${feed} Retry restores visible snapshot workout`); }
+  else ok(await part('next-feed-retry') === null, `${feed} does not expose an inappropriate Retry`);
+}
+await page.evaluate(() => { window.__ml.nextHomeState.feed = 'ready'; window.__ml.nav.go('next-home'); }); await checkpoint();
+await step('next-library', 'next-library');
+ok(Boolean(await part('next-card-next-public-1')) && (await part('next-card-next-public-1'))?.locked === false, 'guest public Community catalog is not subscription-locked');
+await step('next-library-tab-1', 'next-library'); ok(await textHas('next-beatsaver-state', 'connection unavailable'), 'unavailable public provider is not a fabricated private mirror');
+await change('next-beatsaver-retry');
+await step('next-library-tab-3', 'next-library'); ok(await textHas('next-private-signin', 'Sign in'), 'guest private Shared is not public content');
+await step('next-library-tab-0', 'next-library'); await step('next-card-next-public-1', 'next-preview');
+await step('next-preview-options', 'next-options'); await step('next-options-back', 'next-preview'); await step('next-back', 'next-library');
+ok(await page.evaluate(() => window.__ml.nav.params.tab === 'Community'), 'Options Back → preview Back preserves Library tab');
+await step('next-back', 'next-home');
+await change('next-mock-tier'); // guest -> Free, explicit labelled fixture
+ok(await page.evaluate(() => window.__ml.state.account === 'free'), 'labelled mock tier selects Free setup');
+for (let i = 1; i <= 5; i++) {
+  await setupFixture('next-preview', { id: `next-public-${i}`, from: 'next-home' });
+  await change('next-save');
+  ok(await page.evaluate(i => window.__ml.nextHomeState.saved.size === i, i), `Free native Save stores playlist ${i} of 5`);
+}
+await setupFixture('next-preview', { id: 'next-public-6', from: 'next-home' });
+ok((await part('next-save'))?.disabled && (await part('next-save'))?.label === 'Free limit: 5 saved', 'sixth Free save disabled at five, not public playback');
+await step('next-preview-options', 'next-options');
+for (const name of ['mode-boxing', 'speed-0-75', 'speed-1-25', 'mirror']) await disabledReason('next-options-' + name, 'Pro required');
+ok(await textHas('next-options-difficulty-info', 'Pro required'), 'Free fixed difficulty explains Pro requirement');
+ok((await part('next-options-difficulty-3'))?.disabled, 'Free fixed difficulty disabled');
+await change('next-options-no-obstacles'); await change('next-options-no-bombs'); await change('next-options-one-handed-left');
+let o = await nextOptions(); ok(o.noObstacles && o.noBombs && o.oneHanded === 'left', 'Free obstacles, Flow bombs and selected wrist change through native controls');
+await disabledReason('next-options-mirror', 'Turn One-handed off first');
+await change('next-options-mock-account'); // Free -> Pro fixture
+await change('next-options-one-handed-off'); await change('next-options-mirror');
+await disabledReason('next-options-one-handed-left', 'Saved Mirror is on');
+await disabledReason('next-options-one-handed-right', 'Saved Mirror is on');
+await change('next-options-mirror'); await change('next-options-mode-boxing');
+await disabledReason('next-options-no-bombs', 'Flow only · not a Pro lock');
+o = await nextOptions(); ok(o.noBombs && !('noBombs' in o.effective), 'Boxing retains desired No Bombs but does not apply a Flow-only modifier');
+await change('next-options-seated'); o = await nextOptions(); ok(o.seated && !o.knees && !o.effective.knees, 'Seated explicitly turns overhead grabs off');
+await change('next-options-seated'); o = await nextOptions(); ok(!o.seated && !o.knees && !o.effective.knees, 'standing does not unsolicitedly restore overhead grabs');
+await change('next-options-knees'); await change('next-options-difficulty-3'); await change('next-options-speed-1-25');
+ok(await textHas('next-options-speed-info', 'original pitch preserved'), 'speed choice states preserved pitch');
+const desired = await nextOptions();
+for (const phase of ['calibration', 'play', 'pause']) {
+  // Phase is a labelled source fixture, never an actual workout/recording claim.
+  await page.evaluate(phase => { window.__ml.nextOptionsState.phase = phase; window.__ml.nav.refresh(); }, phase); await checkpoint();
+  await disabledReason('next-options-seated', 'Stop to change'); await disabledReason('next-options-mode-boxing', 'Stop to change');
+  ok((await part('next-options-difficulty-3'))?.disabled, `${phase} locks fixed difficulty`);
+}
+await change('next-options-mock-stop'); o = await nextOptions();
+ok(!o.locked && o.phase === 'stopped' && o.speed === desired.speed && o.difficulty === desired.difficulty && o.knees === desired.knees && o.noBombs === desired.noBombs && o.noObstacles === desired.noObstacles, 'Mock Stop unlocks without resetting saved preferences');
+await change('next-options-mock-account'); o = await nextOptions();
+ok(o.mode === 'boxing' && o.speed === 1.25 && o.difficulty === 3 && o.effective.mode === 'flow' && o.effective.speed === 1 && o.effective.difficulty === 'auto' && !o.effective.mirror, 'Free downgrade uses safe effective values without deleting desired Pro preferences');
+await step('next-options-back', 'next-preview'); await step('next-back', 'next-home');
+// Settings entry is native: the source framing fixture is NOT used for this journey.
+await step('next-more', 'next-more'); await step('next-more-0', 'next-settings'); await step('next-settings-0', 'setup-webcam');
+ok(await textHas('camera-framing-help', 'Knees are not tracked.') && Boolean(await part('mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
+await step('back', 'next-settings'); await step('next-settings-0', 'setup-webcam'); await click('mock-upper-body-in-view');
+await checkWebcamBounds(page, 'Settings green success');
+await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }); await checkpoint();
+await page.waitForFunction(() => window.__screen === 'next-settings', null, { timeout: 15000 }); await checkpoint();
+ok(await screen() === 'next-settings', 'Settings recalibration returns to Settings, not unrelated Home');
+await step('next-settings-1', 'next-themes');
+ok(await textHas('next-themes-status', 'Effective: Aqua') && (await part('next-themes-aqua'))?.label === 'Current theme', 'Aqua is default without an achievement');
+ok(await textHas('next-themes-rules', 'Annual Return') && await textHas('next-themes-rules', 'same UTC window next year'), 'holiday Annual Return window is explicit');
+for (const fixture of ['unearned-pro', 'first-steps', 'earned-free', 'earned-pro', 'earned-admin', 'downgraded', 'loading', 'failed', 'signed-out', 'account-changed', 'unearned-free']) {
+  await change('next-themes-fixture');
+  ok(await page.evaluate(f => window.__ml.nextSocialState.themes.fixture === f, fixture), `labelled theme fixture ${fixture} selected`);
+  if (fixture === 'earned-pro' || fixture === 'earned-admin') {
+    await change('next-themes-frutiger-aero'); ok(await textHas('next-themes-status', 'Effective: Aero'), `${fixture} can equip earned Aero`);
+  } else {
+    ok((await part('next-themes-frutiger-aero'))?.disabled, `${fixture} cannot equip ineligible Aero`);
+    ok(await textHas('next-themes-status', 'Effective: Aqua'), `${fixture} safely keeps Aqua effective`);
+  }
+  if (fixture === 'earned-free') ok((await part('next-themes-frutiger-aero'))?.label === 'Earned / Pro required', 'Free can earn without permission to equip');
+  if (['loading', 'failed'].includes(fixture)) ok(await textHas('next-themes-status', 'collection ' + fixture), `${fixture} collection status stays distinct`);
+}
+await step('next-themes-back', 'next-settings'); await step('next-settings-2', 'next-ghosts');
+ok((await ghost()).source === 'off', 'ghost starts Off');
+await change('next-ghosts-personal-best'); ok((await ghost()).source === 'personal-best' && Boolean(await part('next-ghosts-path-points')), 'guest personal best is Free and uses Look A points');
+ok((await part('next-ghosts-friend'))?.disabled, 'guest Friend ghost locked');
+await change('next-ghosts-fixture'); // free-completed
+await change('next-ghosts-personal-best'); ok((await ghost()).source === 'personal-best', 'signed-in Free personal best remains available');
+await change('next-ghosts-fixture'); // pro-friend
+await change('next-ghosts-friend'); ok((await ghost()).source === 'friend', 'Pro current eligible Friend ghost selectable');
+await change('next-ghosts-fixture'); // downgraded-owner
+ok((await part('next-ghosts-friend'))?.disabled && (await ghost()).source === 'off', 'downgraded owner cannot keep Friend ghost effective');
+await change('next-ghosts-share-current');
+let g = await ghost(); ok(g.tier === 'free' && g.currentStatus === 'shared' && g.ownedRuns.some(r => r.id === g.currentRunId && r.status === 'shared'), 'downgraded Free owner can explicitly share CURRENT run');
+await change('next-ghosts-manage'); await change('next-ghosts-owned-run-picker'); await change('next-ghosts-withdraw-selected');
+g = await ghost(); ok(g.currentStatus === 'withdrawn' && g.ownedRuns.find(r => r.id === 'older-run')?.status === 'shared' && g.localBest, 'withdraw selected owned current run only; older shared run and local PB retained');
+ok(await textHas('next-ghosts-withdrawal-note', '1 hour') && await textHas('next-ghosts-withdrawal-note', 'cannot be recalled'), 'withdrawal explains issued-link and downloaded-data limits');
+await change('next-ghosts-manage-close'); await step('next-ghosts-back', 'next-settings');
+// Form tests continue below: explicit camera consent, retention and owner controls.
+await step('next-settings-3', 'next-form');
+let f = await nextForm();
+ok(f.account === 'paid' && Object.keys(f.consent).length === 0 && !f.compare, 'Form Pro fixture begins with per-camera consent and same-setup comparison OFF');
+ok((await part('next-form-permission-front'))?.disabled, 'permission control cannot enable Front before explicit consent');
+await change('next-form-preview'); ok((await part('next-form-play-camera'))?.disabled && (await part('next-form-play-headset'))?.disabled, 'camera and headset capture disabled without consent');
+await change('next-form-edit-setup'); await change('next-form-enable-front'); await change('next-form-permission-front');
+f = await nextForm(); ok(f.consent[`${f.owner}:front`] && f.permission.front === 'Allowed (mock)' && !f.side && !f.compare, 'one-camera path explicitly enables this owner’s Front; comparison stays OFF');
+await change('next-form-preview');
+ok(Boolean(await part('next-form-preview-front')) && await part('next-form-preview-side') === null && !(await part('next-form-play-camera'))?.disabled, 'one camera shows Front only and enables explicit Play');
+const oldSlots = (await nextForm()).slots.map(w => w.id);
+await step('next-form-play-camera', 'next-recording');
+f = await nextForm(); ok(f.recording?.source === 'camera' && JSON.stringify(f.recording.views) === JSON.stringify(['Front']) && !f.recording.compare, 'native Play starts one-camera whole-playlist design recording without comparison');
+await change('next-recording-pause-resume'); ok((await nextForm()).recording?.paused, 'recording Pause follows playlist state');
+await change('next-recording-pause-resume'); await change('next-recording-mock-gap');
+ok((await nextForm()).recording?.gap && await textHas('next-recording-rec', 'Between songs'), 'labelled gap fixture retains recording across songs');
+await step('next-recording-end', 'next-feedback');
+f = await nextForm(); ok(f.recording === null && f.pending?.status === 'Uploading' && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(oldSlots), 'End immediately opens Uploading Feedback without evicting any old slot');
+ok((await part('next-feedback-play-pause'))?.disabled && await textHas('next-feedback-status', 'No form tips invented'), 'pending Feedback cannot play or invent analysis');
+await change('next-feedback-refresh'); f = await nextForm();
+ok(f.pending?.status === 'Processing' && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(oldSlots), 'mock Refresh Processing keeps all three old workouts');
+await change('next-feedback-refresh'); f = await nextForm();
+ok(f.pending?.status === 'Ready' && f.pending.finalized && f.slots.length === 3 && f.slots[0].id === f.pending.id
+  && !f.slots.some(w => w.id === oldSlots[2]) && f.slots[1].id === oldSlots[0], 'only finalized Ready replaces oldest; exactly three slots stay newest-first');
+ok((await part('next-feedback-view-side'))?.disabled && !(await part('next-feedback-view-front'))?.disabled, 'one-camera Feedback exposes only saved Front');
+await step('next-feedback-library', 'next-form');
+for (let i = 1; i <= 3; i++) ok(Boolean(await part('next-form-slot-' + i)), `owned slot ${i} visible`);
+ok(await part('next-form-slot-4') === null, 'pending capture never creates fourth slot');
+await change('next-form-tab-setup'); await change('next-form-edit-setup'); await change('next-form-toggle-side');
+ok((await part('next-form-permission-side'))?.disabled, 'adding optional Side does not inherit Front consent');
+await change('next-form-preview'); ok((await part('next-form-play-headset'))?.disabled, 'two-camera capture waits for explicit Side consent');
+await change('next-form-edit-setup'); await change('next-form-enable-side'); await change('next-form-permission-side');
+f = await nextForm(); ok(f.side && f.consent[`${f.owner}:side`] && !f.compare && (await part('next-form-same-setup'))?.disabled, 'two cameras enabled independently; changed setup cannot compare to latest one-camera workout');
+await change('next-form-preview');
+ok(Boolean(await part('next-form-preview-front')) && Boolean(await part('next-form-preview-side')), 'two-camera preview draws both distinct roles, never a third camera');
+await step('next-form-play-headset', 'next-recording');
+f = await nextForm(); ok(f.recording.source === 'headset' && f.recording.views.length === 2 && !f.recording.compare, 'headset Play starts only explicit enabled two-camera setup');
+await step('next-recording-back', 'next-feedback');
+ok((await nextForm()).recording === null, 'Recording Back ends capture rather than silently resuming');
+await step('next-feedback-back', 'next-home');
+ok((await nextForm()).recording === null && !(await nextForm()).playing, 'Feedback Back returns Home with neither recording nor player running');
+// Labelled fixture navigation is explicit setup for independent failure/ownership cases.
+async function formFixture(index, expectedRoute) {
+  await setupFixture('next-form'); await change('next-form-tab-fixtures');
+  const targetPage = Math.floor(index / 6);
+  for (let n = 0; n < 3 && (await nextForm()).fixturePage !== targetPage; n++) await change('next-form-fixture-next');
+  await step('next-form-fixture-' + index, expectedRoute);
+}
+await formFixture(7, 'next-form');
+ok((await part('next-form-same-setup'))?.label.includes('OFF') && !(await part('next-form-same-setup'))?.disabled, 'matching setup fixture offers comparison OFF, not automatic opt-in');
+await change('next-form-same-setup'); ok((await nextForm()).compare, 'same-camera comparison requires explicit opt-in');
+await change('next-form-toggle-side'); ok(!(await nextForm()).compare && (await part('next-form-same-setup'))?.disabled, 'changing camera roles clears comparison and disables mismatched setup');
+await formFixture(12, 'next-feedback');
+f = await nextForm();
+ok(f.pending?.status === 'Upload failed' && f.slots.length === 3 && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(['03', '02', '01'])
+  && (await part('next-feedback-play-pause'))?.disabled, 'explicit FAILED-UPLOAD fixture keeps all three old workouts and cannot masquerade as saved/playable');
+ok(await textHas('next-feedback-status', 'Analysis unavailable'), 'failed upload does not invent form feedback');
+await formFixture(15, 'next-feedback');
+f = await nextForm(); const deletingId = f.selected, keptIds = f.slots.filter(w => w.id !== deletingId).map(w => w.id);
+ok(f.account === 'downgraded' && !(await part('next-feedback-play-pause'))?.disabled, 'downgraded owner retains existing private playback');
+await change('next-feedback-play-pause'); ok((await nextForm()).playing, 'owned saved clip Play is explicit');
+await change('next-feedback-delete'); ok((await nextForm()).deleting && !(await nextForm()).playing, 'Delete asks confirmation and pauses playback');
+await change('next-feedback-cancel-delete'); ok((await nextForm()).slots.some(w => w.id === deletingId), 'cancel deletion retains selected owned workout');
+await change('next-feedback-delete'); await change('next-feedback-delete'); f = await nextForm();
+ok(!f.slots.some(w => w.id === deletingId) && JSON.stringify(f.slots.map(w => w.id)) === JSON.stringify(keptIds), 'confirmed delete removes selected owned workout only after downgrade');
+await step('next-feedback-back', 'next-home');
+await setupFixture('next-form'); await change('next-form-tab-setup');
+ok((await part('next-form-enable-front'))?.disabled && (await part('next-form-enable-front'))?.label.includes('Pro locked'), 'downgrade preserves review/delete but locks new capture');
+await step('next-form-back', 'next-home');
+// Explicit foreign-selection setup: inaccessible ownership must not create a player.
+await page.evaluate(() => { const s = window.__ml.nextFormState; s.slots.push({ id: 'foreign-test', owner: 'someone-else', title: 'Not owned', views: ['Front'], status: 'Ready' }); s.selected = 'foreign-test'; s.pending = null; window.__ml.nav.go('next-feedback'); });
+await checkpoint(); ok(Boolean(await part('next-feedback-empty')) && await part('next-feedback-delete') === null && await part('next-feedback-play-pause') === null, 'foreign saved selection exposes no private player or delete control');
+await step('next-feedback-back', 'next-home');
+ok(await page.evaluate(() => window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-preview')
+  && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-options')
+  && window.__mlInputClicks.some(e => e.trusted && e.button === 0 && e.screen === 'next-recording')), 'new journeys include trusted actual mouse dispatch into preview, Options and recording');
+} // focused next-release journeys
 
 } finally {
   try { await context.close(); }

@@ -9,6 +9,10 @@ import { accountScreens } from './screens-account.js';
 import { musicScreens } from './screens-music.js';
 import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-discovery.js';
 import { feedbackScreens } from './screens-feedback.js';
+import { nextHomeScreens } from './screens-next-home.js';
+import { nextSocialScreens } from './screens-next-social.js';
+import { nextOptionsScreens } from './screens-next-options.js';
+import { nextFormScreens } from './screens-next-form.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
 export const playlistById = (id) => allPlaylists()[id] ?? PLAYLISTS.daily;
@@ -50,50 +54,54 @@ function setup({ kit, nav, state: st }) {
   ];
 }
 function setupWebcam({ kit, nav, params, state: st }) {
-  const step = params.step ?? 'permission';
-  const parts = [heading(kit, 800, 140, 'Webcam setup', 'Camera, then framing, then a T-pose')];
-  const ok = step === 'framing-ok', torso = step === 'torso';
+  // Old torso links now open the single upper-body framing flow, not a second play mode.
+  const step = params.step === 'torso' ? 'framing' : params.step ?? 'permission';
+  const again = (step) => nav.go('setup-webcam', { ...params, step });
+  const parts = [heading(kit, 800, 140, 'Webcam setup', 'UPPER BODY ONLY · camera, framing, then a T-pose')];
+  const ok = step === 'framing-ok';
   const preview = kit.add({ kind: 'panel', x: 800, y: 440, w: 560, h: 340, depth: 1.8, name: 'camera-preview', draw: (g, W, H) => {
     if (step === 'permission' || step === 'blocked') {
       glyph(g, 'webcam', W / 2, 100, 44);
       T(g, step === 'blocked' ? 'The camera is blocked' : 'AeroBeat needs your camera', W / 2, 200, { size: 24, align: 'center', max: W - 40 });
-      T(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Video stays on this device. Nothing is recorded.', W / 2, 236, { size: 18, weight: 400, align: 'center', color: SOFT, max: W - 40 });
+      T(g, step === 'blocked' ? 'Allow it in the address bar, then try again.' : 'Tracking stays local; recording is a separate opt-in.', W / 2, 236, { size: 18, weight: 400, align: 'center', color: SOFT, max: W - 40 });
       return;
     }
-    // a mirrored camera stand-in with the framing box and a body outline (knees out of view when torso-only)
+    // Upper-body UI schematic, not theme content or a real camera/detection result.
     rr(g, 20, 20, W - 40, H - 96, 18); g.fillStyle = '#3C5A6B'; g.fill();
-    const guide = { x: W / 2 - 130, y: 34, w: 260, h: H - 124 }, margin = 16, guideStroke = 3;
-    // Include the head's radius and round stroke caps, not just joint positions.
-    const top = -120, bottom = torso ? 23 : 103, halfWidth = 63;
+    const guide = { x: W / 2 - 160, y: 34, w: 320, h: H - 124 }, margin = 16, guideStroke = 3;
+    // Include the head radius and round stroke caps in the actual drawing's fit.
+    const top = -120, bottom = 23, halfWidth = 123;
     const scale = Math.min(0.85, (guide.w - guideStroke - margin * 2) / (halfWidth * 2), (guide.h - guideStroke - margin * 2) / (bottom - top));
     g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 96); g.clip();
     g.translate(guide.x + guide.w / 2, guide.y + guide.h / 2 - (top + bottom) / 2 * scale); g.scale(scale, scale);
     g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.lineCap = 'round';
     g.beginPath(); g.arc(0, -95, 22, 0, 7); g.stroke();
-    g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20); g.moveTo(-60, -40); g.lineTo(0, -55); g.lineTo(60, -40);
-    // Torso-only remains an upper-body stand-in: do not imply knees were detected.
-    if (!torso) { g.moveTo(0, 20); g.lineTo(-30, 100); g.moveTo(0, 20); g.lineTo(30, 100); }
+    g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 20);
+    g.moveTo(-120, -55); g.lineTo(-80, -55); g.lineTo(-40, -55); g.lineTo(40, -55); g.lineTo(80, -55); g.lineTo(120, -55);
     g.stroke(); g.restore();
     g.setLineDash([10, 8]); g.lineWidth = guideStroke; g.strokeStyle = ok ? '#3FDDB0' : C.sun; rr(g, guide.x, guide.y, guide.w, guide.h, 14); g.stroke(); g.setLineDash([]);
     // the status line sits on the panel's own mat, below the camera picture
-    const msg = ok ? 'Body in view: starting the T-pose' : torso ? 'Knees not in view: you can play torso-only' : 'Step back until your body is in view';
+    const msg = ok ? 'Upper body in view: starting T-pose' : 'Keep your head and arms inside the guide';
     sunPill(g, msg, W / 2, H - 62, 17, { align: 'center', fill: ok ? '#BFF3E3' : C.sun });
   } });
   parts.push(preview);
   if (step === 'permission') {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Allow camera', icon: 'webcam', name: 'allow-camera', onSelect: () => nav.go('setup-webcam', { step: 'framing' }) }));
-    parts.push(mockPill(kit, 800, 790, 'camera blocked', () => nav.go('setup-webcam', { step: 'blocked' })));
+    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 320, h: 66, accent: true, label: 'Allow camera', icon: 'webcam', name: 'allow-camera', onSelect: () => again('framing') }));
+    parts.push(mockPill(kit, 800, 790, 'camera blocked', () => again('blocked')));
   } else if (step === 'blocked') {
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 260, h: 60, label: 'Try again', name: 'camera-retry', onSelect: () => nav.go('setup-webcam', { step: 'permission' }) }));
-  } else if (step === 'framing') {
-    parts.push(mockPill(kit, 680, 690, 'whole body in view', () => nav.go('setup-webcam', { step: 'framing-ok' }), 290));
-    parts.push(mockPill(kit, 1000, 690, 'only torso in view', () => nav.go('setup-webcam', { step: 'torso' }), 290));
-  } else if (torso) {
-    parts.push(kit.add({ kind: 'panel', x: 800, y: 680, w: 640, h: 70, depth: 1.75, draw: (g, W, H) => T(g, 'Knee strikes are turned off while your knees are out of view.', W / 2, H / 2 + 7, { size: 18, weight: 400, align: 'center', max: W - 40 }) }));
-    parts.push(kit.add({ kind: 'pill', x: 800, y: 780, w: 340, h: 64, accent: true, label: 'Continue torso-only', name: 'torso-continue', onSelect: () => { st.torsoOnly = true; nav.go('tpose'); } }));
+    parts.push(kit.add({ kind: 'pill', x: 800, y: 690, w: 260, h: 60, label: 'Try again', name: 'camera-retry', onSelect: () => again('permission') }));
   } else {
-    // body in view: the T-pose starts on its own
-    setTimeout(() => { if (nav.current === 'setup-webcam' && nav.params.step === 'framing-ok') { st.torsoOnly = false; nav.go('tpose'); } }, 1600);
+    parts.push(kit.add({ kind: 'panel', x: 800, y: 670, w: 840, h: 100, depth: 1.75, name: 'camera-framing-help', draw: (g, W) => {
+      T(g, 'Show your nose/head, both shoulders, and playing elbows and wrists.', W / 2, 28, { size: 19, weight: 400, align: 'center', max: W - 40 });
+      T(g, st.prefs.options.oneHanded ? 'One-handed: only the selected arm is required; the other arm is optional.' : 'Two-handed: keep both elbows and both wrists in view.', W / 2, 55, { size: 18, weight: 400, align: 'center', max: W - 40 });
+      T(g, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', W / 2, 82, { size: 18, weight: 400, align: 'center', max: W - 40 });
+    } }));
+    if (step === 'framing') parts.push(mockPill(kit, 800, 760, 'upper body in view', () => again('framing-ok'), 320));
+    if (ok) setTimeout(() => {
+      if (nav.current === 'setup-webcam' && nav.params === params) {
+        st.input = 'webcam'; nav.go('tpose', { then: params.from });
+      }
+    }, 1600);
   }
   parts.push(backCorner(kit, nav));
   return parts;
@@ -117,11 +125,11 @@ function tpose({ kit, nav, state: st, params }) {
     const r = W / 2;
     g.save(); g.translate(r, r - 28); g.scale(0.82, 0.82); g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
     g.beginPath(); g.arc(0, -82, 20, 0, 7); g.fillStyle = C.ink; g.fill();
-    g.beginPath(); g.moveTo(-105, -45); g.lineTo(105, -45); g.moveTo(0, -58); g.lineTo(0, 25); g.moveTo(0, 25); g.lineTo(-38, 100); g.moveTo(0, 25); g.lineTo(38, 100); g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(-105, -45); g.lineTo(105, -45); g.moveTo(0, -58); g.lineTo(0, 25); g.stroke(); g.restore();
     T(g, it.done ? 'Calibrated' : 'Hold a T-pose', r, W - 56, { size: 24, align: 'center', max: W * 0.55 });
   } });
   ring.accent = false;
-  const parts = [heading(kit, 800, 120, 'Calibration', 'Arms out to the sides. This happens once per session.'), ring];
+  const parts = [heading(kit, 800, 120, 'Calibration', st.input === 'vr' ? 'Arms out to the sides. This happens once per session.' : 'Upper body only. Head, both shoulders and playing arms in view.'), ring, backCorner(kit, nav)];
   let k = 0;
   const tick = setInterval(() => {
     if (!ring.alive || ring.removing) { clearInterval(tick); return; }
@@ -130,7 +138,11 @@ function tpose({ kit, nav, state: st, params }) {
     ring.armSm = 0;
     if (k >= 1) {
       clearInterval(tick); ring.done = true; ring.redraw();
-      setTimeout(() => { st.calibrated = true; st.returning = true; if (params.then) nav.go(params.then, params.thenParams ?? {}); else nav.home(); }, 700);
+      setTimeout(() => {
+        if (nav.current !== 'tpose' || nav.params !== params) return;
+        st.calibrated = true; st.returning = true;
+        if (params.then) nav.go(params.then, params.thenParams ?? {}); else nav.home();
+      }, 700);
     }
   }, 50);
   // the kit drives uProg from the hold; keep ours by flagging the ring as an accent-free display
@@ -301,9 +313,9 @@ function options({ kit, nav, state: st }) {
 // ---------------------------------------------------------------------------------------------
 export const screens = {
   setup: { build: setup, strip: false },
-  'setup-webcam': { build: setupWebcam, strip: false, back: () => ['setup', {}] },
+  'setup-webcam': { build: setupWebcam, strip: false, back: (p) => [p.from ?? 'setup', {}] },
   'setup-vr': { ...setupVrScreen, back: () => ['setup', {}] },
-  tpose: { build: tpose, strip: false },
+  tpose: { build: tpose, strip: false, back: (p) => p.then ? [p.then, p.thenParams ?? {}] : state.input === 'vr' ? ['setup-vr', {}] : ['setup-webcam', { step: 'framing' }] },
   home: { build: home },
   search: { build: search, back: () => ['home', {}] },
   playlist: { build: playlist, back: (p) => [p.from ?? 'home', p.fromParams ?? {}] },
@@ -313,4 +325,8 @@ export const screens = {
   ...musicScreens,
   ...discoveryScreens,
   ...feedbackScreens,
+  ...nextHomeScreens,
+  ...nextSocialScreens,
+  ...nextOptionsScreens,
+  ...nextFormScreens,
 };

@@ -137,7 +137,9 @@ function audio({ kit, nav }) {
 function input({ kit, nav }) {
   return [heading(kit, 800, 120, 'Input', `Playing with ${state.input === 'vr' ? 'a VR headset' : 'a webcam'}`),
     row(kit, 800, 290, 620, { name: 'input-recalibrate', label: 'Recalibrate', sub: 'Hold a T-pose again', value: 'Start ›', onSelect: () => nav.go('tpose', { then: 'settings-input' }) }),
-    row(kit, 800, 380, 620, { name: 'input-setup', label: 'Camera or VR setup', sub: 'Switch input or reframe the camera', value: 'Open ›', onSelect: () => nav.go('setup') }),
+    row(kit, 800, 380, 620, { name: 'input-setup', label: 'Camera or VR setup', sub: 'Switch input', value: 'Open ›', onSelect: () => nav.go('setup') }),
+    row(kit, 800, 470, 620, { name: 'input-camera-framing', label: 'Camera framing', sub: 'Upper body only · head, shoulders and playing arms', value: 'Open ›', onSelect: () => nav.go('setup-webcam', { step: 'framing', from: 'settings-input' }) }),
+    note(kit, 800, 580, 840, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', { name: 'input-camera-note', size: 18 }),
     backCorner(kit, nav, 'Settings')];
 }
 const devFlags = { fps: false, research: false };

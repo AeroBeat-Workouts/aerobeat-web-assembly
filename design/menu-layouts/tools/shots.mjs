@@ -1,5 +1,7 @@
 // Screenshots of every screen, flat (1600x1000) and in VR (IWER emulated Quest 3, local-floor).
-//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs [url] [only...]
+//   flock ~/.dsh/projects/aerobeat/.browser.lock node design/menu-layouts/tools/shots.mjs [url] [--next-release-only] [only...]
+// Flat full pass closes before VR full pass; never holds two contexts at once.
+// Next-release captures use explicit mock fixtures, not interaction/backend evidence.
 // Writes design/menu-layouts/shots/<n>-<screen>-flat.jpg and -vr.jpg, and shots/index.html (a sheet).
 // Exit 1 on any page error.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,9 +20,37 @@ const checksOnly = process.env.SHOTS_CHECKS_ONLY === '1';
 mkdirSync(out, { recursive: true });
 const arg = process.argv[2]?.startsWith('http') ? process.argv[2] : null;
 const newFirst = process.argv.includes('--new-first');
-const only = process.argv.slice(arg ? 3 : 2).filter(a => a !== '--new-first');
+const nextReleaseOnly = process.argv.includes('--next-release-only');
+const only = process.argv.slice(arg ? 3 : 2).filter(a => !['--new-first', '--next-release-only'].includes(a));
 let server = null, url = arg;
 if (!url) { const s = await serve(); server = s.server; url = s.url.replace('/components/', '/menu-layouts/'); }
+
+// Explicit screenshot fixture setup, NOT native-input or service proof. Keep this
+// inventory representative rather than multiplying every tier/modifier combination.
+const nextFixture = (screen, family, patch = {}, params = {}) =>
+  `Object.assign(window.__ml.${family}, ${JSON.stringify(patch)}); window.__ml.nav.go(${JSON.stringify(screen)}, ${JSON.stringify(params)});`;
+const homeFixture = (screen, patch = {}, params = {}) =>
+  `Object.assign(window.__ml.nextHomeState, { feed: 'ready', saved: new Set(), useTheme: true }); ${nextFixture(screen, 'nextHomeState', patch, params)}`;
+const optionsFixture = (patch = {}) => nextFixture('next-options', 'nextOptionsState', {
+  phase: 'ready', seated: false, oneHanded: 'off', noObstacles: false, noBombs: false,
+  knees: true, speed: 1, mirror: false, mode: 'flow', difficulty: 'auto',
+  learned: { mode: 'flow', difficulty: 3 }, ...patch,
+});
+const themeFixture = (patch = {}) => nextFixture('next-themes', 'nextSocialState.themes', {
+  fixture: 'capture fixture', tier: 'free', account: 'fixture-owner', collection: 'ready',
+  earnedThemeIds: [], completedWorkouts: 0, savedThemeId: 'aqua', ...patch,
+});
+const ghostFixture = (patch = {}) => nextFixture('next-ghosts', 'nextSocialState.ghosts', {
+  fixture: 'capture fixture', tier: 'free', account: 'fixture-owner', source: 'off', localBest: true,
+  friend: 'accepted', eligibleCurrentRun: true, busy: false, currentRunId: 'current-run',
+  currentStatus: 'unshared', manage: false, selectedRunId: 'older-run',
+  ownedRuns: [{ id: 'older-run', label: 'Earlier shared run', status: 'shared' }], ...patch,
+});
+// Form baseline is cloned from the source's own page-load seed (three owned slots).
+const formFixture = (screen, patch = {}) =>
+  `Object.assign(window.__ml.nextFormState, structuredClone(window.__mlShotFormSeed), { preview: false, notice: '', fixture: 'Capture fixture' }, ${JSON.stringify(patch)}); window.__ml.nav.go(${JSON.stringify(screen)}, {});`;
+const formAllowed = { consent: { 'review-owner:front': true, 'review-owner:side': true }, permission: { front: 'Allowed (mock)', side: 'Allowed (mock)' } };
+const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner', title: 'Mock pending workout', views: ['Front', 'Side'], setup: ['front:camera-a:position-1', 'side:camera-b:position-1'], status, finalized: false, partial: false, analysis: true });
 
 // [label, screen, params, state patch, setup js]
 export const SHOTS = [
@@ -28,7 +58,7 @@ export const SHOTS = [
   ['welcome-back', 'setup', {}, { account: 'free', returning: false }],
   ['setup-webcam-permission', 'setup-webcam', {}, {}],
   ['setup-webcam-framing', 'setup-webcam', { step: 'framing' }, {}],
-  ['setup-webcam-torso-only', 'setup-webcam', { step: 'torso' }, {}],
+  ['setup-webcam-upper-body-alias', 'setup-webcam', { step: 'torso' }, {}],
   ['tpose', 'tpose', {}, {}],
   // Signed-in Home captures include the account chip's score + second-row week stamps.
   ['home-guest', 'home', {}, { account: 'guest' }],
@@ -120,20 +150,68 @@ export const SHOTS = [
   ['discovery-positive-reactions', 'playlist-reactions', { id: 'discovery-official-2026-12', from: 'official' }, { account: 'premium' }],
   ['discovery-issue-categories', 'playlist-issue', { id: 'discovery-official-2026-12', from: 'official' }, { account: 'premium' }],
   ['discovery-ranking-alternatives', 'discovery-alternatives', { id: 'discovery-official-2026-12', from: 'official', fromParams: { year: 2026, month: 11 } }, { account: 'premium' }],
+  // Next-release candidates: fixture-driven visual anchors, not input proof.
+  ['next-home-ready', 'next-home', {}, { account: 'free' }, homeFixture('next-home')],
+  ['next-home-loading', 'next-home', {}, { account: 'free' }, homeFixture('next-home', { feed: 'loading' })],
+  ['next-home-empty', 'next-home', {}, { account: 'free' }, homeFixture('next-home', { feed: 'insufficient_catalog' })],
+  ['next-home-error', 'next-home', {}, { account: 'free' }, homeFixture('next-home', { feed: 'error' })],
+  ['next-library-community', 'next-library', { tab: 'Community' }, { account: 'free' }, homeFixture('next-library', {}, { tab: 'Community' })],
+  ['next-library-favorites-empty', 'next-library', { tab: 'Favorites' }, { account: 'free' }, homeFixture('next-library', {}, { tab: 'Favorites' })],
+  ['next-preview-for-you', 'next-preview', { id: 'next-for-you' }, { account: 'free' }, homeFixture('next-preview', {}, { id: 'next-for-you' })],
+  ['next-options-free', 'next-options', {}, { account: 'free' }, optionsFixture({ seated: true, knees: false, noObstacles: true, noBombs: true })],
+  ['next-options-pro-boxing', 'next-options', {}, { account: 'premium' }, optionsFixture({ mode: 'boxing', difficulty: 4, speed: 0.75, noBombs: true })],
+  ['next-options-mirror-conflict', 'next-options', {}, { account: 'premium' }, optionsFixture({ mirror: true, speed: 1.25 })],
+  ['next-options-one-handed-conflict', 'next-options', {}, { account: 'premium' }, optionsFixture({ oneHanded: 'left' })],
+  ['next-options-pause-locked', 'next-options', {}, { account: 'premium' }, optionsFixture({ phase: 'pause', difficulty: 3, speed: 1.25 })],
+  ['next-options-stopped-downgrade', 'next-options', {}, { account: 'free' }, optionsFixture({ phase: 'stopped', mode: 'boxing', difficulty: 4, speed: 0.75, mirror: true })],
+  ['next-themes-unearned', 'next-themes', {}, { account: 'free' }, themeFixture()],
+  ['next-themes-earned-free', 'next-themes', {}, { account: 'free' }, themeFixture({ earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], completedWorkouts: 5 })],
+  ['next-themes-earned-pro', 'next-themes', {}, { account: 'premium' }, themeFixture({ tier: 'paid', earnedThemeIds: ['frutiger-aero', 'winter-holidays', 'new-years'], completedWorkouts: 5, savedThemeId: 'frutiger-aero' })],
+  ['next-themes-collection-failed', 'next-themes', {}, { account: 'premium' }, themeFixture({ tier: 'paid', collection: 'failed', savedThemeId: 'frutiger-aero' })],
+  ['next-ghosts-personal-best-free', 'next-ghosts', {}, { account: 'free' }, ghostFixture({ source: 'personal-best' })],
+  ['next-ghosts-friend-pro', 'next-ghosts', {}, { account: 'premium' }, ghostFixture({ tier: 'paid', source: 'friend' })],
+  ['next-ghosts-friend-revoked', 'next-ghosts', {}, { account: 'premium' }, ghostFixture({ tier: 'paid', friend: 'revoked', source: 'friend' })],
+  ['next-ghosts-withdrawn-owner', 'next-ghosts', {}, { account: 'free' }, ghostFixture({ manage: true, ownedRuns: [{ id: 'older-run', label: 'Earlier shared run', status: 'withdrawn' }] })],
+  ['next-form-consent-off', 'next-form', {}, { account: 'premium' }, formFixture('next-form')],
+  ['next-form-free-locked', 'next-form', {}, { account: 'free' }, formFixture('next-form', { account: 'free' })],
+  ['next-form-one-camera', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { ...formAllowed, preview: true })],
+  ['next-form-two-cameras', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { ...formAllowed, side: true, preview: true, compare: true })],
+  ['next-form-permission-denied', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { consent: { 'review-owner:front': true }, permission: { front: 'Denied (mock)', side: 'Not requested' } })],
+  ['next-form-three-slots', 'next-form', {}, { account: 'premium' }, formFixture('next-form', { page: 'workouts' })],
+  ['next-feedback-uploading', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { pending: pendingForm('Uploading') })],
+  ['next-feedback-upload-failed', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { pending: pendingForm('Upload failed') })],
+  ['next-feedback-ready', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback')],
+  ['next-feedback-partial', 'next-feedback', {}, { account: 'premium' }, formFixture('next-feedback', { slots: [{ ...pendingForm('Ready'), finalized: true, partial: true, analysis: false, views: ['Front'] }], selected: 'capture-pending' })],
+  ['next-settings-upper-body', 'next-settings', {}, { account: 'free' }],
+  ['next-settings-camera-framing', 'setup-webcam', { step: 'framing', from: 'next-settings' }, { account: 'free' }],
 ];
 const ALL = SHOTS.map(([l]) => l);
-SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => !only.length || only.includes(l)));
+SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
+// Legacy labels must NEVER silently capture the replacement Home/Settings.
+// Explicit next-* routes work without review mode, so mixed/full passes remove
+// the query alias. /home-round5/ forces aliases in source and has no bypass:
+// reject legacy Home/Settings there rather than relabel different content.
+const captureUrl = new URL(url);
+if (SHOTS.some(([, screen]) => ['home', 'settings'].includes(screen))) {
+  if (captureUrl.pathname.includes('/home-round5/')) {
+    server?.close();
+    throw new Error('Legacy Home/Settings require a non-/home-round5/ URL; use --next-release-only for this public route.');
+  }
+  if (captureUrl.searchParams.get('review') === 'next') captureUrl.searchParams.delete('review');
+} else if (!arg && nextReleaseOnly) captureUrl.searchParams.set('review', 'next');
+url = captureUrl.href;
 // Inspect affected designs early without skipping baseline states or changing stable image IDs.
 if (newFirst) SHOTS.sort((a, b) => Number(ALL.indexOf(a[0]) < 72) - Number(ALL.indexOf(b[0]) < 72));
 
 const browser = process.env.BROWSER_WS
   ? await pw.chromium.connect(process.env.BROWSER_WS)
   : await pw.chromium.launch({ args: GPU_ARGS });
-const contexts = [];
+let activeContext = null;
 const errors = [];
 async function open(xr) {
+  if (activeContext) throw new Error('Close the preceding context before opening another');
   const context = await browser.newContext({ viewport: xr ? { width: 1280, height: 800 } : { width: 1600, height: 1000 } });
-  contexts.push(context);
+  activeContext = context;
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${xr ? 'vr' : 'flat'}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${xr ? 'vr' : 'flat'}: ${m.text()}`); });
@@ -141,6 +219,9 @@ async function open(xr) {
     ;(() => { const d = new IWER.XRDevice(IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();` });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__mlReady === true, null, { timeout: 90000 });
+  await page.evaluate(() => {
+    if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
+  });
   return page;
 }
 const jpg = (png, dst, extra = []) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', png, ...extra, '-q:v', '3', dst]);
@@ -161,7 +242,7 @@ async function show(page, [, screen, params, patch, js]) {
   await page.waitForTimeout(500);
   const actual = await page.evaluate(() => window.__screen);
   if (actual !== screen) throw new Error(`Capture state mismatch: expected ${screen}, got ${actual}`);
-  if (['playlist', 'discovery-preview', 'playlist-reactions', 'playlist-issue'].includes(screen) && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
+  if (['playlist', 'discovery-preview', 'playlist-reactions', 'playlist-issue', 'next-preview'].includes(screen) && !await page.evaluate((id) => window.__ml.nav.params.id === id, params.id))
     throw new Error(`Capture playlist mismatch: expected ${params.id}`);
   if (screen === 'signin' && !await page.evaluate((isNew) => (window.__ml.nav.params.newAccount === true) === isNew, params.newAccount === true))
     throw new Error('Capture sign-in path mismatch');
@@ -200,55 +281,53 @@ async function checkBackBounds(page, label) {
 }
 const rows = [];
 try {
-const flat = await open(false);
-if (!await flat.locator('#test-mode').isVisible()) throw new Error('Test mode must be visible in flat view');
-const vr = await open(true);
-await vr.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
-await vr.locator('#vr').click();
-await vr.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
-if (await vr.locator('#test-mode').isVisible()) throw new Error('Flat Test mode must hide in XR');
-await vr.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
-for (const s of SHOTS) {
-  const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
-  await show(flat, s);
-  await checkCornerGeometry(flat, `${s[0]} flat`);
-  await checkBackBounds(flat, `${s[0]} flat`);
-  await checkWebcamBounds(flat, `${s[0]} flat`);
-  await checkAccountChipBounds(flat, `${s[0]} flat`);
-  // text-overflow check (kit.js T): every label on this screen fits its part
-  const over = await flat.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
-  if (over.length) errors.push(`text overflow on ${s[0]}: ${JSON.stringify(over.slice(0, 6))}`);
-  if (!checksOnly) {
-    const fp = join(out, `${id}-flat.png`); await flat.screenshot({ path: fp }); jpg(fp, fp.replace(/\.png$/, '.jpg')); rmSync(fp);
-  }
-  await show(vr, s);
-  await checkCornerGeometry(vr, `${s[0]} VR`);
-  await checkBackBounds(vr, `${s[0]} VR`);
-  await checkWebcamBounds(vr, `${s[0]} VR`);
-  await checkAccountChipBounds(vr, `${s[0]} VR`);
-  const vrOver = await vr.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
-  if (vrOver.length) errors.push(`text overflow on ${s[0]} VR: ${JSON.stringify(vrOver.slice(0, 6))}`);
-  if (!checksOnly) {
-    const vp = join(out, `${id}-vr.png`);
-    for (let i = 0; i < 30; i++) { const b = await vr.screenshot({ path: vp }); if (b.length > 30000) break; await vr.waitForTimeout(80); }
-    jpg(vp, vp.replace(/\.png$/, '.jpg')); rmSync(vp);
-  }
-  // The green success state auto-advances after1.6s: check its actual draw immediately.
-  if (s[0] === 'setup-webcam-framing') {
-    for (const [page, mode] of [[flat, 'flat'], [vr, 'VR']]) {
+// Pico has a ONE-context budget: finish every flat capture and close that
+// context before opening IWER. Keep every validator active in both full passes.
+for (const xr of [false, true]) {
+  const page = await open(xr), mode = xr ? 'VR' : 'flat';
+  if (xr) {
+    await page.waitForFunction(() => !document.getElementById('vr').hidden, null, { timeout: 15000 });
+    await page.locator('#vr').click();
+    await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 });
+    if (await page.locator('#test-mode').isVisible()) throw new Error('Flat Test mode must hide in XR');
+    await page.evaluate(() => { const p = -6 * Math.PI / 360; window.__xrDevice.quaternion.set(Math.sin(p), 0, 0, Math.cos(p)); });
+  } else if (!await page.locator('#test-mode').isVisible()) throw new Error('Test mode must be visible in flat view');
+  for (const s of SHOTS) {
+    const id = `${String(ALL.indexOf(s[0]) + 1).padStart(2, '0')}-${s[0]}`;
+    await show(page, s);
+    await checkCornerGeometry(page, `${s[0]} ${mode}`);
+    await checkBackBounds(page, `${s[0]} ${mode}`);
+    await checkWebcamBounds(page, `${s[0]} ${mode}`);
+    await checkAccountChipBounds(page, `${s[0]} ${mode}`);
+    // text-overflow check (kit.js T): every label on this screen fits its part
+    const over = await page.evaluate(() => { const live = new Set([...window.__ml.kit.items].filter((i) => i.alive && !i.removing).map((i) => i.key ?? i.id)); return (window.__mlOverflow ?? []).filter((r) => live.has(r.part)); });
+    if (over.length) errors.push(`text overflow on ${s[0]} ${mode}: ${JSON.stringify(over.slice(0, 6))}`);
+    if (!checksOnly) {
+      const png = join(out, `${id}-${xr ? 'vr' : 'flat'}.png`);
+      if (xr) {
+        for (let i = 0; i < 30; i++) { const b = await page.screenshot({ path: png }); if (b.length > 30000) break; await page.waitForTimeout(80); }
+      } else await page.screenshot({ path: png });
+      jpg(png, png.replace(/\.png$/, '.jpg')); rmSync(png);
+    }
+    // Green success auto-advances after1.6s: inspect its draw immediately,
+    // without show()'s settling delay, in BOTH passes (also next-only Settings).
+    if (['setup-webcam-framing', 'next-settings-camera-framing'].includes(s[0])) {
       await page.evaluate(() => window.__ml.nav.go('setup-webcam', { step: 'framing-ok' }));
       await checkWebcamBounds(page, `framing-ok ${mode}`);
     }
+    if (!xr) rows.push(id);
+    console.log(checksOnly ? 'checked (images retained)' : 'shot', id, mode);
   }
-  rows.push(id);
-  console.log(checksOnly ? 'checked (images retained)' : 'shot', id);
+  await activeContext.close();
+  activeContext = null;
 }
 if (!only.length) writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Menu layouts: screenshots</title>
 <style>body{font:14px system-ui;background:#eef4f8;color:#0B4566;margin:20px}figure{display:inline-block;margin:6px;vertical-align:top}img{width:480px;display:block;border:1px solid #9bb}h2{margin:18px 6px 4px}</style>
-<h1>Menu layouts mockup: every screen, flat and VR (IWER Quest 3)</h1>
+<h1>Menu layouts mockup: ${nextReleaseOnly ? 'next-release candidates' : 'every screen'}, flat and VR (IWER Quest 3)</h1>
+<p>Next-release anchors use explicit mock fixture setup. Captures are design candidates, not native-input, service, entitlement, camera or stored-footage proof.</p>
 ${rows.map((id) => `<h2>${id}</h2><figure><img src="${id}-flat.jpg"><figcaption>flat 1600×1000</figcaption></figure><figure><img src="${id}-vr.jpg"><figcaption>VR (IWER Quest 3 browser mirror, 1280×800)</figcaption></figure>`).join('\n')}`);
 } finally {
-  try { await Promise.all(contexts.map((context) => context.close())); }
+  try { await activeContext?.close(); }
   finally { await browser.close(); server?.close(); }
 }
 if (errors.length) { console.log('ERRORS\n' + [...new Set(errors)].join('\n')); process.exit(1); }

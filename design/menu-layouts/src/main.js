@@ -15,6 +15,11 @@ import { gameplay } from './gameplay.js';
 import { drawMockAvatar } from './screens-account.js';
 import { discoveryState, discoveryPlaylists } from './screens-discovery.js';
 import { feedbackState, syncReviewSession } from './screens-feedback.js';
+import { nextHomeState } from './screens-next-home.js';
+import { nextSocialState } from './screens-next-social.js';
+import { nextOptionsState } from './screens-next-options.js';
+import { nextFormState } from './screens-next-form.js';
+const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
 const canvas = document.getElementById('c');
 const progressEl = document.getElementById('progress');
@@ -47,6 +52,8 @@ const nav = {
   current: null, params: {},
   /** Goes to a screen: what is shown sinks into the sea, the new screen bubbles up. */
   go(id, params = {}) {
+    if (nextReview && id === 'home') id = 'next-home';
+    if (nextReview && id === 'settings') id = 'next-settings';
     if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
     const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');
@@ -105,7 +112,7 @@ const chrome = (() => {
           // day stamps so all content keeps breathing room around its curved corners.
           drawMockAvatar(g, 48, 43, 22);
           kitT(g, state.handle.split('#')[0], 80, 34, { size: 20, max: W - 170 });
-          kitT(g, state.account === 'premium' ? 'Premium' : 'Free', 80, 56, { size: 14, weight: 400, color: '#4E7A93' });
+          kitT(g, state.account === 'premium' ? (nextReview ? 'Pro' : 'Premium') : 'Free', 80, 56, { size: 14, weight: 400, color: '#4E7A93' });
           g.beginPath(); g.arc(W - 50, 43, 24, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2EC9CF'; g.stroke();
           kitT(g, String(state.score), W - 50, 51, { size: 22, align: 'center' });
           const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -232,11 +239,11 @@ const Q = new URLSearchParams(location.search);
 if (Q.get('account')) state.account = Q.get('account');
 if (Q.get('returning') === '1') state.returning = true;
 const start = Q.get('screen');
-nav.go(start && screens[start] ? start : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
+nav.go(start && screens[start] ? start : nextReview ? 'next-home' : 'setup', Q.get('params') ? JSON.parse(Q.get('params')) : {});
 
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
-  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, screens: Object.keys(screens),
+  nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
   get testMode() { return testMode; },
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),

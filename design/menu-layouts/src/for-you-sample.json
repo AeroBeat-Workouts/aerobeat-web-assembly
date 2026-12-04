@@ -1,0 +1,15 @@
+{
+  "state": "ready",
+  "basis": "popular-fallback",
+  "workout": {
+    "title": "For You",
+    "songs": [
+      { "provider": "beatsaver", "mapId": "100e6", "title": "Flowering", "artist": "Dareharu", "seconds": 228, "nps": 3.255, "npsDifficulty": "Expert" },
+      { "provider": "beatsaver", "mapId": "1023", "title": "I Wanna Be Like You (Sim Gretina Remix)", "artist": "Jungle Book", "seconds": 172, "nps": 3.276, "npsDifficulty": "Expert" },
+      { "provider": "beatsaver", "mapId": "10377", "title": "Hocus Pocus", "artist": "Marnik", "seconds": 242, "nps": 4.12, "npsDifficulty": "Expert" },
+      { "provider": "beatsaver", "mapId": "10793", "title": "Planetes", "artist": "EGOIST", "seconds": 258, "nps": 3.292, "npsDifficulty": "Expert" }
+    ],
+    "totalSeconds": 900,
+    "algorithmVersion": "for-you-v1"
+  }
+}
