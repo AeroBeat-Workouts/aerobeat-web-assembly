@@ -1839,7 +1839,7 @@ async function round5FirstVertical(J) {
         c.quaternion.set(...q);
       }, p.id);
       await sleep(400);
-      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await ev((id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id));
+      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       await trigger(1);
       try {

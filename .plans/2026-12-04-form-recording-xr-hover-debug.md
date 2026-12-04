@@ -1,6 +1,8 @@
 # Recording runner: wait for genuine XR hover
 
-Status: diagnosis complete before code changes, Dec4 07:46 ET. Parent owns `aerobeat-web-assembly-f0hw.21`; approved delivery plan is `2026-12-03-form-recording-design.md`. Workerafb supplied a read-only source trace. Parent independently read the relevant source and actual runtime artifacts and viewed the failure image. No new browser authority exists.
+Status: diagnosis checkpoint a647b053 was committed/pushed BEFORE code changes. Local repair ready Dec4 07:53 ET: one existing native hover read now uses the existing six-second predicate wait. All200/400ms leave/settle delays and trigger/real-input/score/clock checks remain. Parent16/16 affected driver tests, syntax, JSDoc, imports and whitespace passed (job329 collected0). Three new tests execute the actual XR helper body: delayed hover, never hover, and unchanged disabled-target path. In-memory removal of the one-line fix fails exactly the delayed/bounded-never-hover checks; it does not modify source. These are source regressions, NOT a native hit/pause pass. Product a9ed0805/API82 are unchanged; no application rebuild is needed for a runner-only edit.
+
+Parent owns `aerobeat-web-assembly-f0hw.21`; approved delivery plan is `2026-12-03-form-recording-design.md`. Workerafb supplied a read-only source trace. Parent independently read the relevant source and actual runtime artifacts and viewed the failure image. Native acceptance and a new Center/C4 window remain pending; no browser authority exists.
 
 ## Exact Observed Failure
 

@@ -153,3 +153,69 @@ test('remote fixture path comparison preserves all actual-browser recording guar
   assert.ok(Object.values(check([...flags, '--use-file-for-fake-video-capture=/pico/fixture.y4m'], { AEROBEAT_E2E_BROWSER_CAMERA_Y4M: '/ignored/fixture.y4m' })).every(Boolean));
   for (const missing of recorded) assert.ok(!Object.values(check(recorded.filter(value => value !== missing), remote)).every(Boolean));
 });
+
+// Execute the existing XR selection body, not a second implementation. Controlled
+// native-state updates here are source regression data, NEVER browser/input evidence.
+const selectStart = source.indexOf('  const select = async (key, allowDisabled = false) => {');
+assert.ok(selectStart > 0);
+const xrSelectSource = source.slice(selectStart, source.indexOf('\n    } else {', selectStart)) + '\n    }\n  };';
+const xrSelection = (hoverStates, allowDisabled = false) => {
+  const target = { id: 'recording-back#0:39', disabled: allowDisabled, flash: 0,
+    root: { getPosition: () => ({ x: 0, y: 1, z: -2 }) } };
+  const nativeTarget = { name: target.id, hovered: false };
+  const pressed = [], sleeps = [], waits = [], quaternions = [], inputs = [];
+  const controller = { position: { set(x, y, z) { Object.assign(this, { x, y, z }); } },
+    quaternion: { set(...values) { quaternions.push(values); } } };
+  const select = vm.runInNewContext(`(() => { ${xrSelectSource} return select; })()`, {
+    window: { __integration: { menu: { xr: { active: true }, hands: { targets: [nativeTarget] },
+      context: { camera: { parent: { getPosition: () => ({ x: 0, y: 0, z: 0 }) } } } },
+      round5: { kit: { items: [target] } } },
+      __xrDevice: { position: { x: 0, y: 1.65, z: 0 }, controllers: { right: controller } } },
+    target: async () => target, ev: async (fn, arg) => fn(arg), page: {}, J: { j: 'source-only' }, inputs,
+    sleep: async ms => { sleeps.push(ms); }, must: (label, ok) => assert.ok(ok, label),
+    trigger: async value => {
+      if (value === 1 && !allowDisabled) assert.equal(nativeTarget.hovered, true, 'never press before actual predicate');
+      pressed.push(value); if (value === 1) target.flash = 1;
+    },
+    until: async (_page, predicate, arg, timeout) => {
+      waits.push(timeout);
+      if (pressed.includes(1)) return Boolean(predicate(arg));
+      for (const hovered of hoverStates) {
+        nativeTarget.hovered = hovered;
+        if (predicate(arg)) return true;
+      }
+      return false;
+    },
+  });
+  return { run: () => select('recording-back', allowDisabled), pressed, sleeps, waits, quaternions, inputs };
+};
+
+test('source-executed XR selection waits for delayed native hover before its single trigger press', async () => {
+  const actor = xrSelection([false, false, true]);
+  await actor.run();
+  assert.deepEqual(actor.pressed, [0, 1, 0]);
+  assert.deepEqual(actor.sleeps, [200, 400, 150], 'keep established leave/settle/hold-release timing');
+  assert.deepEqual(actor.waits, [6000, 6000], 'bounded hover and existing hold');
+  assert.equal(actor.quaternions.length, 2, 'one leave and one genuine aim, no re-aim retry');
+  assert.equal(actor.inputs.length, 1);
+  assert.equal(actor.inputs[0].type, 'iwer-ray-trigger');
+});
+
+test('source-executed XR selection never presses or records success when native hover stays false', async () => {
+  const actor = xrSelection([false, false, false]);
+  await assert.rejects(actor.run(), /ray hovers recording-back/);
+  assert.deepEqual(actor.pressed, [0]);
+  assert.deepEqual(actor.sleeps, [200, 400]);
+  assert.deepEqual(actor.waits, [6000]);
+  assert.equal(actor.quaternions.length, 2);
+  assert.equal(actor.inputs.length, 0);
+});
+
+test('source-executed XR disabled-target probe keeps its existing bounded hold path', async () => {
+  const actor = xrSelection([], true);
+  await actor.run();
+  assert.deepEqual(actor.pressed, [0, 1, 0]);
+  assert.deepEqual(actor.sleeps, [200, 400, 900, 150]);
+  assert.deepEqual(actor.waits, [], 'disabled probe must not require hover or a successful selection');
+  assert.equal(actor.inputs[0].disabled, true);
+});
