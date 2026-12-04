@@ -186,7 +186,7 @@ function community({ kit, nav }, x = 1380) {
     if (!friends.length) out.push(part(kit, 'v2-friends-empty', x, 420, 282, 150, (g, W) => {
       text(g, 'Find your workout crew', W / 2, 65, { size: 20, align: 'center', max: W - 20 });
       text(g, 'Add friends to get started.', W / 2, 103, { size: 16, color: MUTED, align: 'center', max: W - 20 });
-    }));
+    }, undefined, { depth: 1.75 }));
     friends.forEach((p, i) => {
       const y = 330 + i * 104;
       out.push(part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g) => {

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroBeat · Home</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#102c3c;color:#fff}*{box-sizing:border-box}body{margin:0}header,main{max-width:1680px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:16px}h1{font-size:28px;margin:0}h2{font-size:21px;margin:0 0 12px}a{color:inherit}header a{border:1px solid #f4ca55;border-radius:24px;padding:10px 20px;text-decoration:none}section{margin:0 0 40px;scroll-margin-top:20px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}figure{margin:0}img{display:block;width:100%;height:auto;border-radius:12px;background:#0a202d}figcaption{color:#a6bac6;padding-top:6px}.phone img{width:min(100%,390px)}@media(max-width:760px){header,main{padding:16px}.pair{grid-template-columns:1fr}header{align-items:flex-start}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><h1>AeroBeat · Home</h1><a href="./?review=home-v2">Open AeroBeat</a></header>
+<main id="screens"></main>
+<script>
+// Images are copied from the actual completed current capture batch at publication.
+const states = [
+['126-home-v2-guest','Guest'],
+['127-home-v2-free','Free'],
+['128-home-v2-pro','Pro'],
+['129-home-v2-loading','Finding workouts'],
+['130-home-v2-empty','A fresh start'],
+['131-home-v2-error','Connection interrupted'],
+['132-home-v2-activity','Activity'],
+['133-home-v2-friends-offline','Friends · Offline'],
+['134-home-v2-friends-empty','Find your crew'],
+['135-home-v2-two-rows','Workouts · Two rows'],
+['136-home-v2-two-rows-lower','Workouts · More categories'],
+['137-home-v2-settings','Settings'],
+['138-home-v2-narrow-settings','Settings · Narrow',true],
+['139-home-v2-lobby','Lobby'],
+['140-home-v2-weekly-settings','Edit your weekly goal'],
+['141-home-v2-weekly-signup','Set your weekly goal'],
+['142-home-v2-narrow-pan-0','Camera pan · Left',true],
+['143-home-v2-narrow-pan-1','Camera pan · Centre',true],
+['144-home-v2-narrow-pan-2','Camera pan · Right',true],
+['145-home-v2-narrow-rotate-0','Camera rotation · Left',true],
+['146-home-v2-narrow-rotate-1','Camera rotation · Centre',true],
+['147-home-v2-narrow-rotate-2','Camera rotation · Right',true],
+['148-home-v2-narrow-tabs-stats','Tabs · My goal',true],
+['149-home-v2-narrow-tabs-workouts','Tabs · Workouts',true],
+['150-home-v2-narrow-tabs-community','Tabs · Friends',true],
+];
+const root = document.getElementById('screens');
+for (const [name, title, phone] of states) {
+  const section = document.createElement('section'); section.id = name;
+  const heading = document.createElement('h2'); heading.textContent = title; section.append(heading);
+  const grid = document.createElement('div'); grid.className = phone ? 'phone' : 'pair';
+  for (const mode of phone ? ['flat'] : ['flat','vr']) {
+    const figure = document.createElement('figure'), link = document.createElement('a'), image = document.createElement('img'), caption = document.createElement('figcaption');
+    image.src = `./shots/${name}-${mode}.jpg`; image.alt = `${title} · ${phone ? 'Narrow' : mode === 'vr' ? 'VR' : 'Desktop'}`; image.loading = 'lazy';
+    image.width = phone ? 390 : mode === 'vr' ? 1280 : 1600; image.height = phone ? 844 : mode === 'vr' ? 800 : 1000;
+    link.href = image.src; link.append(image); caption.textContent = phone ? 'Narrow' : mode === 'vr' ? 'VR' : 'Desktop';
+    figure.append(link,caption); grid.append(figure);
+  }
+  section.append(grid); root.append(section);
+}
+</script>
+</body>
+</html>

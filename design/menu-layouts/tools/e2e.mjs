@@ -1396,6 +1396,11 @@ await demoAction('v2-friends-offline'); await checkpoint();
 ok((await v2()).friends === 'offline' && await part('v2-join-sam') === null && await part('v2-join-rio') === null, 'native Demo all-offline state removes every online JOIN');
 await demoAction('v2-friends-empty'); await checkpoint();
 ok((await part('v2-friends-empty'))?.text.join(' ').includes('Find your workout crew'), 'empty friends state draws its own invitation');
+ok(await page.evaluate(() => {
+  const live = key => window.__ml.kit.items.find(i => i.key === key && i.alive && !i.removing);
+  const invitation = live('v2-friends-empty'), panel = live('v2-community');
+  return !!invitation && !!panel && Number.isFinite(invitation.depth) && invitation.depth < panel.depth;
+}), 'empty Friends invitation is in front of its depth-tested parent, never coplanar in stereo');
 await demoAction('v2-friends-mixed'); await checkpoint();
 for (const panel of ['search', 'library', 'lobby', 'settings']) {
   await click(`v2-nav-${panel}`); await checkpoint();
