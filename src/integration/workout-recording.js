@@ -140,8 +140,10 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
           sameSetup = null;
           if (snapshot.state !== 'saving') releaseStream();
           if (snapshot.sessionId) selectedId = snapshot.sessionId;
-          if (snapshot.state === 'saving') quitPlaylist();
-          if (getMenu() && snapshot.state !== 'failed') navigate('workout-feedback');
+          if (!snapshot.recordingLimitReached) {
+            if (snapshot.state === 'saving') quitPlaylist();
+            if (getMenu() && snapshot.state !== 'failed') navigate('workout-feedback');
+          }
         }
         changed();
       }
@@ -202,7 +204,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       sameSetup: Boolean(sameSetup), canCompareSetup: Boolean(latestSetup()) && auth.athlete?.athleteId === accountId,
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
       state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),
-      status: error || projected?.status || (s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
+      status: error || projected?.status || (s?.recordingLimitReached ? 'Recording stopped at the time limit. Your workout can continue.' : s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
       recordingId: selectedId ?? s?.sessionId, slots, replacesLabel,
       observations: projected?.observations ?? [], comparison: projected?.comparison ?? '',
       frontAvailable: projected?.frontAvailable ?? false,

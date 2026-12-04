@@ -50,8 +50,10 @@ export function isRecordablePlaylist({ purpose, playlistId, fullPlaylist, queue 
  * Private hit metadata uses first-publication scoring-commit frame timestamps
  * in the renderer's performance clock, frozen against the winning start's server mapping.
  * These are frame-resolution score commits, not physical-contact or authored-note times.
- * The camera duration bound is the lower of the API limit and 60 minutes;
- * coordinated graceful limit ending still requires the backend's duration grace contract.
+ * Camera and camera-less winning player stop recording at the lower of the actual
+ * API limit and approved 59:30 shared wall deadline; gameplay continues independently.
+ * Local stop/tail upload are immediate; finalize waits for authoritative end,
+ * no later than the approved API duration plus 15 seconds.
  * Transport owns bounded deadlines/retries; each call gets AbortSignal.
  * @param {object} options
  * @returns {object}
@@ -77,7 +79,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let startTimer, durationTimer, pollPromise, enablePromise, startPromise, endPromise, stopPromise;
   const manifest = [], pauses = [];
   let pauseStartMs = null;
-  let localInitiator = false, desiredPaused = false;
+  let localInitiator = false, desiredPaused = false, limitStartLocalMs = null, limitDeadlineLocalMs = null;
+  let acknowledgeSessionEnd;
+  const sessionEnded = new Promise((resolve) => { acknowledgeSessionEnd = resolve; });
   let effectiveDurationMs = Math.min(maxDurationMs, 3600000), hitStartLocalMs = null, hitsAvailable = null;
   let seenJudgements = new WeakSet(), gameplaySourceId = null;
   // Mirror gameplay updateScore's hit-counter predicate, not the presentation result label.
@@ -96,7 +100,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const snapshot = () => ({ state, error, sessionId, deviceId, version,
     cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
     scheduledStartMs, actualStartMs, actualEndMs, partial, pauseSupported,
-    recordingState: recorder?.state ?? "idle" });
+    recordingState: recorder?.state ?? "idle", recordingLimitReached: stopReason === "duration_limit",
+    recordingLimitRemainingMs: terminal || limitDeadlineLocalMs === null ? null : Math.max(0, limitDeadlineLocalMs - now()) });
   const emit = () => { try { onState(snapshot()); } catch { /* Host rendering cannot break capture. */ } };
   const cancelTimers = () => { clearTimer(startTimer); clearTimer(durationTimer); };
   const accountMatches = () => {
@@ -117,7 +122,9 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const fail = (code) => {
     if (!alive || state === "failed") return;
     error = code; state = "failed"; terminal = true; partial = true;
-    cancelTimers();
+    clearTimer(startTimer);
+    // Failed capture cannot remove the winning player's duty to close paired cameras at the cap.
+    if (!localInitiator) clearTimer(durationTimer);
     // A failed command/transport must release camera resources, not just hide UI.
     recorder?.dispose();
     emit();
@@ -128,6 +135,20 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     return false;
   };
   const options = () => ({ signal: abort.signal });
+  const armLimit = () => {
+    if (terminal || !Number.isFinite(scheduledStartMs) || !Number.isFinite(offsetMs)) return;
+    if (limitStartLocalMs === null) limitStartLocalMs = scheduledStartMs - offsetMs;
+    // Approved policy: stop recording at 59:30 wall elapsed; a smaller actual API limit wins.
+    const deadline = limitStartLocalMs + Math.min(effectiveDurationMs, 59.5 * 60 * 1000);
+    if (limitDeadlineLocalMs !== null && deadline >= limitDeadlineLocalMs) return;
+    limitDeadlineLocalMs = deadline;
+    clearTimer(durationTimer);
+    durationTimer = setTimer(() => {
+      if (!alive || (terminal && !(state === "failed" && localInitiator)) || !requireAccount()) return;
+      if (localInitiator) void controller.endPlaylist({ partial: true, reason: "duration_limit" });
+      else void endLocally("duration_limit", true); // Paired camera stops locally, never claims player authority.
+    }, Math.max(0, deadline - now()));
+  };
   // All command responses and clock samples pass through this boundary.
   const timed = async (call) => {
     if (!requireAccount()) throw new Error("account_required");
@@ -137,7 +158,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive || abort.signal.aborted || !accountMatches()) throw new Error("stale_result");
     const command = normalizeResponse(raw);
     if (sessionId !== null && command.sessionId !== sessionId) throw new Error("wrong_session");
-    if (command.maxDurationMs !== undefined) effectiveDurationMs = Math.min(effectiveDurationMs, command.maxDurationMs);
+    if (command.maxDurationMs !== undefined) { effectiveDurationMs = Math.min(effectiveDurationMs, command.maxDurationMs); armLimit(); }
+    if (command.state === "ended") acknowledgeSessionEnd();
     // Even unchanged command versions acknowledge time; estimated local time can run ahead.
     observedServerTimeMs = Math.max(observedServerTimeMs, command.serverTimeMs);
     const rtt = Math.max(0, received - sent);
@@ -159,7 +181,6 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     actualStartMs = serverNow();
     if (!recorder.start()) { fail("camera_start_failed"); return; }
     state = "recording";
-    durationTimer = setTimer(() => { if (alive && !terminal) fail("duration_limit"); }, effectiveDurationMs);
     emit();
   };
   const endLocally = (reason, isPartial) => {
@@ -172,12 +193,15 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive || terminal || command.sessionId !== sessionId || command.version <= version) return;
     version = command.version; cameras = command.cameras;
     clearTimer(startTimer);
-    if (Number.isFinite(command.startAtMs)) scheduledStartMs = command.startAtMs;
+    if (Number.isFinite(command.startAtMs)) { scheduledStartMs = command.startAtMs; armLimit(); }
     if (command.state === "ended") {
       void endLocally(command.reason, command.reason !== "complete"); return;
     }
+    if (command.state === "ready" && actualStartMs === null) {
+      state = "ready"; scheduledStartMs = null; clearTimer(durationTimer);
+      limitStartLocalMs = null; limitDeadlineLocalMs = null;
+    }
     if (!recorder) { state = command.state; emit(); return; }
-    if (command.state === "ready" && actualStartMs === null) { state = "ready"; scheduledStartMs = null; }
     if (["scheduled", "recording", "paused"].includes(command.state) && actualStartMs === null) {
       if (!Number.isFinite(command.startAtMs) || offsetMs === null) { fail("missing_start_time"); return; }
       scheduledStartMs = command.startAtMs;
@@ -225,6 +249,17 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   };
   const finalize = async ({ elapsedMs, mimeType, signal }) => {
     if (!allowed() || signal.aborted) throw new Error("stale_finalize");
+    // Stop/tail upload do not wait for end RTT, but the API only finalizes ended sessions.
+    await new Promise((resolve, reject) => {
+      const cleanup = () => { clearTimer(endTimer); signal.removeEventListener("abort", cancelled); };
+      const cancelled = () => { cleanup(); reject(new Error("stale_finalize")); };
+      const endTimer = setTimer(() => { cleanup(); reject(new Error("session_end_unconfirmed")); },
+        Math.max(0, limitStartLocalMs + effectiveDurationMs + 15000 - now()));
+      signal.addEventListener("abort", cancelled, { once: true });
+      void sessionEnded.then(() => { cleanup(); resolve(); });
+      if (signal.aborted) cancelled();
+    });
+    if (!allowed() || signal.aborted) throw new Error("stale_finalize");
     // Transport owns this small immutable-in-practice manifest snapshot after send.
     const finalPauses = pauseStartMs === null ? [...pauses] : [...pauses, { startMs: pauseStartMs, endMs: actualEndMs }];
     await api.finalize(sessionId, deviceId, { chunks: [...manifest], partial, reason: stopReason,
@@ -263,7 +298,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     return pollPromise;
   };
 
-  return {
+  const controller = {
     get snapshot() { return snapshot(); },
     /** Explicit consent precedes both camera permission and server registration. */
     enableCamera({ userGesture, stream, role = "front" } = {}) {
@@ -333,6 +368,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
         // Keep failed capture terminal: no stop/finalize, command application or state reset.
         if (state !== "failed" || !localInitiator || !sessionId || !deviceId
           || abort.signal.aborted || !allowed()) return Promise.resolve(false);
+        clearTimer(durationTimer);
         const timeline = endTimeline();
         endPromise = (async () => {
           try {
@@ -348,7 +384,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
       endPromise = (async () => {
         try {
           // Normalize only the public command; retain the detailed local/finalize reason.
-          const endReason = reason === "complete" || reason === "early_end"
+          const endReason = reason === "duration_limit" ? "early_end" : reason === "complete" || reason === "early_end"
             ? (isPartial ? "early_end" : reason) : "camera_failure";
           if (sessionId && deviceId && requireAccount()) await timed(() => api.end(sessionId,
             { requestId: requestId(), deviceId, reason: endReason, ...timeline }, options()));
@@ -397,4 +433,5 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     signOut: dispose,
     dispose
   };
+  return controller;
 }

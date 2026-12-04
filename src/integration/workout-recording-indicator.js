@@ -11,16 +11,25 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
   function update() {
     if (disposed) return;
     const snapshot = getSnapshot();
-    const active = Boolean(snapshot?.sessionId && ['scheduled','recording','paused','saving'].includes(snapshot.state));
-    const start = snapshot?.actualStartMs ?? snapshot?.scheduledStartMs;
+    const limited = snapshot?.recordingLimitReached === true;
+    const active = Boolean(snapshot?.sessionId && (['scheduled','recording','paused','saving'].includes(snapshot.state)
+      || (limited && ['saved','ended'].includes(snapshot.state))));
+    const start = snapshot?.scheduledStartMs ?? snapshot?.actualStartMs;
     const seconds = Number.isFinite(start) && Number.isFinite(snapshot?.offsetMs) ? Math.max(0, Math.floor((now() + snapshot.offsetMs - start) / 1000)) : 0;
     const elapsed = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-    const label = snapshot?.state === 'saving' ? 'Saving video…' : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
-    const signature = `${active}/${label}`;
+    const remaining = snapshot?.recordingLimitRemainingMs;
+    const countdown = !limited && Number.isFinite(remaining) && remaining >= 0 && remaining <= 60000;
+    const left = Math.ceil(remaining / 1000);
+    const countdownText = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+    const label = snapshot?.state === 'saving' ? 'Saving video…' : limited ? 'Recording stopped'
+      : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
+    const sub = limited ? 'Workout continues' : snapshot?.state === 'saving' ? 'Feedback is loading'
+      : countdown && snapshot?.state === 'paused' ? 'Paused · End workout' : 'End workout';
+    const signature = `${active}/${snapshot?.state}/${label}/${sub}`;
     if (signature !== last) {
       last = signature;
       part.set({ hidden: !active, disabled: !['recording','paused'].includes(snapshot?.state), label,
-        sub: snapshot?.state === 'saving' ? 'Feedback is loading' : 'End workout' });
+        sub });
     }
   }
   menu.app.on('update', update);

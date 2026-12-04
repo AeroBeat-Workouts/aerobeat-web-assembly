@@ -255,15 +255,112 @@ test('stale account or disposed source cannot publish private end hit metadata',
   }
 });
 
-test('camera duration bound consumes actual API limit and never exceeds approved 60 minutes', async () => {
+test('scheduled duration bound consumes actual API limit and never exceeds approved 59:30 stop', async () => {
   for (const advertised of [500, 7200000]) {
     const f = fixture();
     f.api.start = async () => f.command('start', { state: 'scheduled', version: 2,
       startAtMs: f.clock + 10000 + 100, limits: { maxDurationMs: advertised } });
     await recording(f);
     const durationTimer = [...f.timers.values()].find((timer) => timer.due > f.clock);
-    assert.equal(durationTimer.due - f.clock, Math.min(advertised, 3600000));
+    const scheduledLocal = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+    assert.equal(durationTimer.due - scheduledLocal, Math.min(advertised, 3570000));
     f.controller.dispose();
+  }
+});
+
+test('winning camera stops at shared 59:30 deadline before end RTT and finalizes only after authoritative end', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock));
+  const hitCommit = f.clock;
+  f.controller.observeGameplay(gameplayPublication(hitCommit, [scoredJudgement(null, { result: 'miss', tier: 'almost' })]));
+  let releaseEnd;
+  f.api.end = (...args) => { f.calls.push(['end', ...args]); return new Promise((resolve) => { releaseEnd = resolve; }); };
+  f.advance(f.controller.snapshot.recordingLimitRemainingMs - 1);
+  assert.equal(f.media.stops, 0); f.advance(1);
+  assert.equal(f.media.stops, 1, 'local native stop cannot await remote end RTT');
+  assert.equal(f.controller.snapshot.state, 'saving'); assert.equal(f.controller.snapshot.recordingLimitReached, true);
+  await tick();
+  assert.equal(f.calls.some((call) => call[0] === 'finalize'), false, 'server requires ended session before finalize');
+  await f.controller.poll();
+  const heartbeat = f.calls.filter((call) => call[0] === 'heartbeat').at(-1)[3];
+  assert.equal(heartbeat.ready, false); assert.equal(Object.hasOwn(heartbeat, 'paused'), false);
+  const end = f.calls.find((call) => call[0] === 'end')[2];
+  assert.equal(end.reason, 'early_end'); assert.equal(end.elapsedMs, 3570000);
+  assert.deepEqual(end.scoredHitTimesMs, [hitCommit - anchor]);
+  releaseEnd(f.response({ state: 'ended', version: 10 })); await tick();
+  assert.equal(await f.controller.endPlaylist(), true); assert.equal(f.controller.snapshot.state, 'saved');
+  assert.equal(f.calls.filter((call) => call[0] === 'end').length, 1);
+  const final = f.calls.find((call) => call[0] === 'finalize')[3];
+  assert.equal(final.actualEndMs - f.controller.snapshot.scheduledStartMs, 3570000);
+  assert.equal(final.reason, 'duration_limit'); assert.equal(final.partial, true);
+  f.controller.dispose();
+});
+
+test('camera-less winning player sends one metadata end at 59:30 with no camera permission', async () => {
+  const f = fixture(); await f.controller.startPlaylist(playlist);
+  f.controller.observeGameplay(gameplayPublication(f.clock)); // Prestart baseline.
+  f.advance(f.controller.snapshot.recordingLimitRemainingMs - 1);
+  assert.equal(f.calls.some((call) => call[0] === 'end'), false);
+  f.advance(1); await tick();
+  assert.equal(f.controller.snapshot.state, 'ended'); assert.equal(f.controller.snapshot.recordingLimitReached, true);
+  assert.equal(f.permissions, 0); assert.equal(f.media, undefined);
+  const ends = f.calls.filter((call) => call[0] === 'end'); assert.equal(ends.length, 1);
+  assert.equal(ends[0][2].elapsedMs, 3570000); assert.equal(ends[0][2].reason, 'early_end');
+  assert.equal(await f.controller.endPlaylist(), true); assert.equal(f.calls.filter((call) => call[0] === 'end').length, 1);
+  f.controller.dispose();
+});
+
+test('paired camera stops independently at shared cap, keeps saving lease, never issues player end', async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  const scheduled = f.clock + 10000 + 100;
+  f.api.heartbeat = async (...args) => { f.calls.push(['heartbeat', ...args]); return f.response({ state: 'scheduled', version: 2, startAtMs: scheduled }); };
+  await f.controller.poll(); f.advance(100);
+  assert.equal(f.media.starts, 1);
+  f.advance(f.controller.snapshot.recordingLimitRemainingMs);
+  assert.equal(f.media.stops, 1); await tick();
+  assert.equal(f.calls.some((call) => call[0] === 'end'), false);
+  assert.equal(f.calls.some((call) => call[0] === 'finalize'), false);
+  assert.equal(f.controller.snapshot.state, 'saving');
+  f.api.heartbeat = async (...args) => { f.calls.push(['heartbeat', ...args]); return f.response({ state: 'ended', version: 3 }); };
+  await f.controller.poll(); await tick();
+  assert.equal(f.calls.filter((call) => call[0] === 'finalize').length, 1);
+  assert.equal(f.calls.some((call) => call[0] === 'end'), false);
+  assert.equal(f.controller.snapshot.state, 'saved'); assert.equal(f.media.starts, 1); assert.equal(f.media.stops, 1);
+  f.controller.dispose();
+});
+
+test('paired cap cannot retain an unconfirmed session beyond approved 60:00 plus15s window', async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  const scheduled = f.clock + 10000 + 100;
+  f.api.heartbeat = async () => f.response({ state: 'scheduled', version: 2, startAtMs: scheduled });
+  await f.controller.poll(); f.advance(100);
+  f.advance(f.controller.snapshot.recordingLimitRemainingMs); await tick();
+  assert.equal(f.controller.snapshot.state, 'saving');
+  f.advance(45000); await tick();
+  assert.equal(f.controller.snapshot.state, 'failed'); assert.equal(f.media.stops, 1);
+  assert.equal(f.calls.some((call) => call[0] === 'end' || call[0] === 'finalize'), false);
+  assert.equal(f.stream.tracks[0].stops, 1); f.controller.dispose();
+});
+
+test('cap preserves failed winning end duty but never stale account or disposed authority', async () => {
+  for (const mode of ['failed', 'account', 'disposed']) {
+    const f = fixture(); await recording(f);
+    const untilCap = f.controller.snapshot.recordingLimitRemainingMs;
+    if (mode === 'failed') { f.media.dispatchEvent(new Event('error')); await tick(); }
+    else if (mode === 'account') f.account({ id: 'other-athlete', signedIn: true, pro: true });
+    else f.controller.dispose();
+    const before = f.controller.snapshot;
+    f.advance(untilCap); await tick();
+    const ends = f.calls.filter((call) => call[0] === 'end');
+    assert.equal(ends.length, mode === 'failed' ? 1 : 0);
+    if (mode === 'failed') {
+      assert.equal(ends[0][2].reason, 'camera_failure'); assert.equal(ends[0][2].elapsedMs, 3570000);
+      assert.deepEqual(f.controller.snapshot, before);
+      assert.equal(await f.controller.endPlaylist(), true); assert.equal(f.calls.filter((call) => call[0] === 'end').length, 1);
+    }
+    assert.equal(f.calls.some((call) => call[0] === 'finalize'), false);
+    assert.equal(f.media.starts, 1); f.controller.dispose();
   }
 });
 
@@ -497,7 +594,7 @@ test("foreign-session and excessively late starts fail closed without throwing i
   }
 });
 
-test("bounded manifest and duration fail recording explicitly", async () => {
+test("bounded manifest fails explicitly while duration stops through ordinary end", async () => {
   const f = fixture({ maxChunks: 1 }); await recording(f);
   f.media.chunk("first"); await tick();
   f.media.chunk("second"); await tick();
@@ -506,8 +603,12 @@ test("bounded manifest and duration fail recording explicitly", async () => {
   assert.equal(f.calls.filter((call) => call[0] === "finalize").length, 0);
   f.controller.dispose();
   const duration = fixture({ maxDurationMs: 500 }); await recording(duration);
-  duration.advance(500);
-  assert.equal(duration.controller.snapshot.error, "duration_limit");
+  duration.advance(duration.controller.snapshot.recordingLimitRemainingMs);
+  assert.equal(duration.media.stops, 1);
+  assert.equal(duration.controller.snapshot.recordingLimitReached, true);
+  await tick();
+  assert.equal(duration.controller.snapshot.error, null);
+  assert.equal(duration.controller.snapshot.state, 'saved');
   assert.equal(duration.stream.tracks[0].stops, 1); duration.controller.dispose();
 });
 
@@ -614,6 +715,8 @@ test("newer ready command invalidates a pending scheduled callback", async () =>
   f.api.heartbeat = async () => f.response({ state: "ready", version: 40 });
   await f.controller.poll(); f.advance(1000);
   assert.equal(f.media.starts, 0);
+  assert.equal(f.controller.snapshot.recordingLimitRemainingMs, null);
+  f.advance(3570000); assert.equal(f.calls.some((call) => call[0] === 'end'), false);
   const { signOut } = f.controller; signOut();
   assert.equal(f.controller.snapshot.state, "disposed");
 });

@@ -75,7 +75,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     getCameraStream: () => new Stream([new Track()]), navigate: (route) => routes.push(route),
     playPlaylist: () => {}, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
   t.after(() => feature.dispose());
-  return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; },
+  return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; }, get mediaState() { return media?.state; },
     retained(value) { retained = value; }, tier(value) { tier = value; },
     menuMode(active) { nextMenu = { xr: { active } }; },
     failEncoder() { media.dispatchEvent(new Event('error')); },
@@ -123,6 +123,28 @@ for (const ending of ['complete', 'early_end', 'camera_failure']) {
       reason: ending, elapsedMs: 750, scoredHitTimesMs: [500] });
     assert.equal(Object.hasOwn(f.feature.view(), 'scoredHitTimesMs'), false);
     if (ending === 'camera_failure') assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+  });
+}
+
+for (const localCamera of [false, true]) {
+  test(`59:30 recording cap leaves gameplay running and feedback waits for actual game end (camera=${localCamera})`, async (t) => {
+    const f = scheduledFixture(t, { holdTail: true });
+    if (localCamera) await f.feature.action('enable-camera');
+    assert.equal(await startFeature(f), true);
+    f.advance(3569999); await flush();
+    assert.equal(f.calls.some((call) => call.url.endsWith('/end')), false);
+    f.advance(1);
+    if (localCamera) assert.equal(f.mediaState, 'inactive', 'native stop is immediate at approved deadline');
+    await flush();
+    assert.equal(f.quits, 0); assert.deepEqual(f.routes, []);
+    assert.match(f.feature.view().status, /time limit.*workout can continue/u);
+    const ends = f.calls.filter((call) => call.url.endsWith('/end')); assert.equal(ends.length, 1);
+    assert.equal(ends[0].body.reason, 'early_end'); assert.equal(ends[0].body.elapsedMs, 3570000);
+    if (localCamera) { f.releaseTail(); await flush(); }
+    await f.feature.endPlaylist({ partial: false, reason: 'complete' }); await flush();
+    assert.ok(f.routes.includes('workout-feedback'));
+    assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 1, 'actual game end cannot duplicate earlier cap end');
+    assert.equal(f.quits, 0);
   });
 }
 
