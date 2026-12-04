@@ -1,6 +1,18 @@
 # One served35 guest VR runtime check
 
-Status December4,15:24 ET: **R3 operational attempt started as managed job90 after C4 approved explicit retained full Chromium. No product result claimed yet. R1/R2 both aborted before context; exact cleanup passed. C4 standing claim stays held.**
+Status December4,15:43 ET: **R3 EXECUTED, test FAIL165/166 in378s. No product PASS. Exact cleanup complete. C4 approved one R4 after Integration supplies the minimal Resume-checkpoint correction and regression test; awaiting that handoff. No owned browser/job remains.**
+
+## Actual result and next acceptance check
+
+The unchanged guest VR Flow case passed Setup, IWER entry, Home, native Play, T-pose, Playing, natural completed-song Between and Pause in one app/camera/root/rig/theme. The sole failed assertion is `Between Resume starts genuine fresh three countdown` at frozen runner1879. Actual driver exit1,165/166 assertions,378s;0 pageErrors. Metrics contain assembly972a9803+ and all18 OLD package IDs. This is one automated guest case, not the26-row matrix, physical-headset acceptance or knee scoring.
+
+Native evidence also records the CURRENT Resume gesture consumed at360069.1ms, then trigger-release360606.8ms with session=countdown/state=three/value3. Later it records playing. Parent inspected the failure PNG: already gameplay. The failure therefore does not establish broken Resume; a missed post-selection observation is a hypothesis. Preserve the FAIL until the corrected case runs. Do not weaken the requirement or fabricate a green result from the trace.
+
+Actual raw folder: `/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/public-20261204-202455/`. It contains metrics, full native trace,11 stage PNGs/observations and failure PNG. Native trace14068–14218 gives the exact gesture/timeline. The current selector1490–1547 records gesture consume/release and then waits350ms;1879 polls for3 only after selection returns. C4 received result79a7d823 and relayed it to Integration.
+
+Cleanup was completed BEFORE opening product logs. Job90 collected0 is an operational collector, not test success. Its initial strict absence found all9 captured PIDs/TIDs,cgroup,profile directories and remote WS35847/listener gone, but one stale own SingletonSocket remained. Fresh independent checks proved no captured PID/TID or root-tagged process, no cgroup, no profile and no kernel binding; only then was that exact captured owned socket unlinked. The UNCHANGED strict checker passed20:34:06.418215Z. Pico driver MainPID0/emptyCG/local57281/control socket absent. Failed/143 owner state is preserved, not reset. Job98 collected0; raw `.tmp/served35-r3/absence-after-socket-cleanup.json` and `socket-cleanup.json`. C4 standing claim remains held; run root retained as evidence.
+
+C4 approved15:43: Integration467 owns a minimal Resume-checkpoint correction WITH regression test; C19 reruns the SAME guest case ONCE after their handoff. Technical evidence sentc8871449 to exact owner `session-4672642e-3b18-4eaa-b364-1df9269fb221`, reply to C19 `session-c19cd218-3f85-4a64-bfcb-ac617b1fc6bc`. Do not edit their live tree. On handoff, inspect the bounded diff, run the focused regression, pin its actual new runner hash, use freshR4 identities and unchanged private owner6500/neutral86bd/product18OLD/budgets/admission/cleanup. No R4 before that artifact; no new matrix or product change. Record the ACTUAL R4 result after strict cleanup.
 
 ## Latest run — R3
 
@@ -10,7 +22,7 @@ Fresh native claim extraction by worker5ca before R3 confirms f54952b6c61c43f79c
 
 R2 actual resolver/API succeeded(Node22.23.5), proving PWroot `/home/derrick/aerobeat-menu-int/aerobeat-web-assembly-release-candidate/node_modules/playwright`. Its frozen owner defaulted to absent headless-shell1234 and exited1 before endpoint/context/driver. Job75 collected0 is an operational collector, NOT productPASS. Diagnosis `.plans/2026-12-04-served35-r2-startup-diagnosis.md`. Job80 fresh exact absence20:16:24.776896Z PASS: MainPID0/emptyCG/no-rootPIDs, failedunitstate retainedtruthfully, noPicoDriver/socket/forward. R2root retainedfor diagnosis; no process remains.
 
-Next: collect job90; verify actual independent absence/raw LOCAL BEFORE opening product logs. If no admission, perform exact fresh fallback absence as forR2. Do not repeat or invent a PASS from operational exit0. Report actual count/time/native/PNGs to C4 and integration467. The existing case, fixture, product pins and strict errors remain unchanged.
+R3 collection and exact cleanup are complete; actual result/evidence are recorded above. Current dependency is Integration's corrected driver and positive/negative regression handoff. Worker2686 is preparing ONLY two NEW local R4 operational copies with fresh identities and an unmatchable pending-driver-hash marker; no remote work or launch. Parent must inspect/pin the actual approved new hash and freshly confirm the assigned LIVE claim before the ONE R4. The product, fixture, case scope and strict errors remain unchanged.
 
 ## Current resource authority — December4,14:52 ET
 

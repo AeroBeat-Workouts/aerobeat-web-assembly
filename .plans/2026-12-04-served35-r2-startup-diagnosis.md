@@ -2,7 +2,7 @@
 
 December4,15:17 ET. Owner C19; Bead `aerobeat-web-assembly-f8q9q`.
 
-Update15:24 ET: C4 approved the private one-property owner correction at15:21. New helper6500e3fe differs from frozen4852 ONLY by explicit executablePath; Node syntax/exact-delta test pass. R3 operational attempt job90 is now running with identical case command; no product result claimed. Original R1/R2 files, root cause and cleanup evidence below are preserved.
+Update15:24 ET: C4 approved the private one-property owner correction at15:21. New helper6500e3fe differs from frozen4852 ONLY by explicit executablePath; Node syntax/exact-delta test pass. R3 actually started the retained browser and ran the identical case: the executable-selection correction worked. Case result165/166FAIL378s on a later Resume transient-state assertion, despite native trace showing fresh3 then playing. This is not the original startup failure. Exact strict cleanup passed20:34:06Z after safely removing one proven unbound own socket; original failed state and raw proof remain. C4 approved one corrected-checkpoint R4 after Integration's regression-tested handoff; current status is in the main guest plan. Original R1/R2 files, root cause and cleanup evidence below are preserved.
 
 ## Exact observed failure
 
