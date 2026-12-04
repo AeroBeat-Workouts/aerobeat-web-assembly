@@ -1,10 +1,18 @@
 # Combined recording: test the real save path
 
-Status: diagnosed; bounded runner fix next. Owner: session-aea0dbac-1652-439d-97e6-f016fdc9eb49. Bead: aerobeat-web-assembly-f0hw.24.5. This supports the approved Form Tips + Record Workout plan; it does not change the product design or authorize deployment.
+Status: diagnosed; source-only runner fix verified under24.5.1; Parent review and genuine combined flow pending. Owner: session-aea0dbac-1652-439d-97e6-f016fdc9eb49. Bead: aerobeat-web-assembly-f0hw.24.5. This supports the approved Form Tips + Record Workout plan; it does not change the product design or authorize deployment.
 
 ## Decision and next check
 
 Use the existing local backend and HTTP relay for the combined player/front-camera natural journey. Keep the actual app83b3/API82 builds, original four-song935-second Daily, native encoder and existing time budgets. After focused runner regressions pass, run that genuine flow on the standing Spark-B assignment. No new simulation, server implementation, worker, transport setting or proof framework.
+
+## Source result — December4, source-only24.5.1
+
+The runner now selects the existing actual backend for combined flat/natural, including the existing monthly-paused flag. The local relay participant is derived without assigning the actor's recordingRole, so combined keeps real webcam gameplay rather than selecting quiet-camera or XR behavior. The actual wire identity is one device with kind=player and role=front. A combined actor owns one empty SDK HTTP context and disposes it on success or failure. The relay implementation is unchanged: native video GET retains its same-connection SDK response, while control/uploads use the Pico-local HTTP context.
+
+The combined target no longer consumes simulated save/status assertions. It requires actual Start/complete End, consented combined identity, ordered credential-free PUT byte sizes matching the complete manifest and continuous silent encoder, one committed owned slot, complete Front feedback, genuine unavailable/monthly-paused analysis and full stored-video decode. Existing native CV calibration, four-song natural boundaries, same-world Feedback and external budgets remain unchanged. The runner never stops borrowed CV tracks; the product owns its camera handoff. Paired/default/interruption/hit/local-Stop branches remain unchanged apart from shared actual-backend selection/observation metadata.
+
+Validation: runner syntax PASS; focused driver/HTTP suites50/50 PASS with the existing pinned Playwright loader; affected recording/recorder/surface/driver suites244/244 PASS with that same loader. Five focused tests cover selectors/routing/HTTP lifetime and execute the new save assertions with controlled DTOs, including12 rejection mutations. These are source checks, not native acceptance. An initial unpinned invocation found a missing URL global in the new VM test (fixed) and the existing HTTP socket-message assertion's SDK suffix difference; the frozen pinned SDK passes without changing transport or weakening that assertion. Parent still owns review, live resources, actual935-second combined execution and runtime results. App83b3/API82 source and dist are untouched.
 
 ## Exact observed failure
 

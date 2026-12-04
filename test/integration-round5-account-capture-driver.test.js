@@ -9,7 +9,7 @@ const configSource = source.slice(source.indexOf('function accountCaptureConfig(
 const config = vm.runInNewContext(`(${configSource})`);
 const workoutFlags = (values = {}, overrides = {}) => vm.runInNewContext(`(() => {
   ${source.slice(source.indexOf('const workoutPaired ='), source.indexOf('let pairedBackend ='))}
-  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause, workoutFrontInterruption };
+  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause, workoutFrontInterruption, workoutCombinedNatural, workoutActualBackend };
 })()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse', round5PlayMode: 'flow',
   process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } }, ...overrides });
 
@@ -176,7 +176,7 @@ function cameraObservation(state, { local = false, stops = 1, starts = 1, comple
   const events = [{ type: 'forward-error', participant: 'side', message: 'route.fetch: socket hang up', path: '/v1/workout-recordings/s/devices/d/heartbeat' }];
   const context = { window: { __integration: { workoutRecording: recording }, __workoutMedia: { recorders: media },
     __workoutQuietObservation: { localStopComplete: complete } }, J, page: {}, localFront: local, interruptedFront: false,
-    workoutNatural: true, workoutActualHitPause: false, workoutNaturalTimeoutMs: 3000000, workoutPaired: true, prefix: 'workout-paired-side', outDir: '/source-only',
+    workoutNatural: true, workoutActualHitPause: false, workoutNaturalTimeoutMs: 3000000, workoutPaired: true, workoutActualBackend: true, prefix: 'workout-paired-side', outDir: '/source-only',
     recordingFixture: { summary: () => ({ events, actualBackend: true }) }, path: { join: (...parts) => parts.join('/') },
     readRecording: async () => JSON.parse(JSON.stringify({ ...recording, media })), ev: async (fn, arg) => fn(arg),
     until: (_page, fn, arg) => fn(arg) ? Promise.resolve(true) : new Promise(() => {}),
@@ -270,7 +270,7 @@ test('early snapshot cannot replace the existing actual-hit post-handler-bounds 
   assert.equal(done.media[0].nativeEvents[0].afterDispatchMs, 20, 'existing later acceptance consumes the post-bounds snapshot');
 });
 
-const forwardSource = source.slice(source.indexOf('  const forwardActual = async (route)'), source.indexOf('  if (workoutPaired) await J.page.route', source.indexOf('  const forwardActual = async (route)')));
+const forwardSource = source.slice(source.indexOf("  const participant = J.recordingRole ?? 'combined';"), source.indexOf('  if (workoutActualBackend) await J.page.route', source.indexOf('  const forwardActual = async (route)')));
 test('actual forward settlement persists sanitized participant errors before finally without throwing callback write failures', async () => {
   for (const error of [false, true]) for (const writeFails of [false, true]) {
     const f = cameraObservation('failed', { writeFails }), events = [];
@@ -395,6 +395,126 @@ test('natural is opt-in for combined flat and existing paired VR, never another 
   assert.throws(() => workoutFlags({ 'workout-natural': true }, { journeys: ['workout-recording', 'home'], round5Mode: 'flat' }), /combined/);
 });
 
+test('combined flat natural selects the actual backend and permits existing monthly pause without paired/XR roles', () => {
+  for (const paused of [false, true]) {
+    const flags = workoutFlags({ 'workout-natural': true, 'workout-budget-paused': paused }, { round5Mode: 'flat' });
+    assert.equal(flags.workoutCombinedNatural, true);
+    assert.equal(flags.workoutActualBackend, true);
+    assert.equal(flags.workoutPaired, false);
+  }
+  assert.equal(workoutFlags({}, { round5Mode: 'flat' }).workoutActualBackend, false);
+  assert.equal(workoutFlags({ 'workout-paired': true }).workoutActualBackend, true);
+  assert.throws(() => workoutFlags({ 'workout-budget-paused': true }, { round5Mode: 'flat' }), /requires the actual/);
+  assert.throws(() => workoutFlags({ 'workout-natural': true }, { round5Mode: 'flat', process: { env: {} } }), /AEROBEAT_WORKOUT_BACKEND_REPO/);
+  assert.throws(() => workoutFlags({ 'workout-natural': true, 'workout-paired': true }, { round5Mode: 'flat' }), /requires.*vr/);
+  assert.match(source, /if \(workoutActualBackend\) pairedBackend = await actualWorkoutBackend\(\)/);
+  assert.match(source, /workoutPaired \? pairedWorkoutRecording : workoutCombinedNatural \? combinedWorkoutRecording : round5FirstVertical/);
+});
+
+test('combined actual HTTP routes reuse the relay and participant without mutating recordingRole', async () => {
+  const fixtureSource = source.slice(source.indexOf('async function workoutRecordingFixture('), source.indexOf('async function round5FirstVertical('));
+  const routes = [], forwarded = [], J = { recordingRole: undefined, errors: [], page: {
+    addInitScript: async () => {}, route: async (pattern, callback) => routes.push({ pattern, callback }) } };
+  const backend = { events: [], origin: 'http://local-only', browserOrigin: 'http://native-only', http: {} };
+  const fixture = vm.runInNewContext(`(${fixtureSource})`, {
+    workoutActualBackend: true, workoutActualHitPause: false, workoutNatural: true, workoutFrontInterruption: false,
+    URL, pairedBackend: backend, observeWorkoutMedia() {}, forwardWorkoutRecordingRequest: async (_route, options) => forwarded.push(options) });
+  const adapter = await fixture(J);
+  assert.equal(J.recordingRole, undefined, 'combined must retain flat gameplay and normal camera UI semantics');
+  assert.equal(routes.length, 2);
+  assert.ok(routes[0].pattern.endsWith('/local-workout-media/*'));
+  assert.ok(routes[1].pattern.endsWith('/v1/**'));
+  assert.ok(!routes.some(({ pattern }) => pattern.includes('__e2e-workout-put')));
+  await routes[0].callback({});
+  await routes[1].callback({ request: () => ({ url: () => 'https://api.aerobeat-workouts.com/v1/workout-recordings/sessions',
+    method: () => 'POST', allHeaders: async () => ({ authorization: 'Bearer workout-recording-local-fixture' }), postData: () => null }) });
+  assert.equal(forwarded.length, 2);
+  assert.ok(forwarded.every((options) => options.participant === 'combined' && options.http === backend.http));
+  backend.events.push({ participant: 'combined', type: 'put' }, { participant: 'side', type: 'put' });
+  assert.equal(adapter.events.length, 1);
+  assert.equal(adapter.summary().actualBackend, true);
+  assert.equal(Object.hasOwn(adapter, 'finalized'), false, 'actual target has no simulated save state');
+});
+
+test('combined actor owns one empty HTTP context and disposes it on normal completion and failures', async () => {
+  const combined = source.slice(source.indexOf('async function combinedWorkoutRecording('), source.indexOf('/** Same existing journey/controls in three independent contexts;'));
+  for (const failure of ['none', 'context', 'journey', 'persistence']) {
+    let creates = 0, disposes = 0, calls = 0;
+    const sentinel = new Error(failure), J = {};
+    const run = vm.runInNewContext(`(${combined})`, {
+      httpRequest: { newContext: async (...args) => { creates++; assert.equal(args.length, 0);
+        if (failure === 'context') throw sentinel; return { dispose: async () => { disposes++; } }; } },
+      pairedBackend: { releaseUploads() {}, summary: () => ({}) },
+      round5FirstVertical: async (actor) => { calls++; assert.equal(actor, J); assert.equal(actor.recordingRole, undefined);
+        if (failure === 'journey') throw sentinel; },
+      writeFileSync: () => { if (failure === 'persistence') throw sentinel; },
+      path: { join: (...args) => args.join('/') }, outDir: 'source-only',
+    });
+    if (failure === 'none') await run(J); else await assert.rejects(run(J), (error) => error === sentinel);
+    assert.equal(creates, 1); assert.equal(calls, failure === 'context' ? 0 : 1); assert.equal(disposes, failure === 'context' ? 0 : 1);
+  }
+});
+
+// Controlled data executes the actual new acceptance body, not a second save implementation.
+// It proves rejection predicates only; no browser/backend/native acceptance is implied.
+function combinedSaveObservation() {
+  const begin = source.indexOf('      if (workoutCombinedNatural) {', source.indexOf('final actual fragment drains'));
+  const body = source.slice(begin, source.indexOf('      const deadline = Date.now() + 30000;', begin));
+  assert.ok(begin > 0 && body.includes('actual stored Front native video'));
+  const manifest = { partial: false, reason: 'complete', actualStartMs: 1, actualEndMs: 100,
+    chunks: [{ index: 0, byteSize: 20 }] };
+  const events = [
+    { type: 'api', path: '/v1/workout-recordings/sessions/s/devices', status: 200, deviceId: 'f',
+      participant: 'combined', sessionId: 's', kind: 'player', role: 'front', consentVersion: 1 },
+    { type: 'start', status: 200, deviceId: 'f' },
+    { type: 'put', status: 204, deviceId: 'f', index: 0, bytes: 20, noAuthorization: true, noCookie: true, epochMs: 50 },
+    { type: 'end', status: 200, deviceId: 'f', ending: { reason: 'complete' }, epochMs: 100 },
+    { type: 'finalize', status: 200, deviceId: 'f', manifest, epochMs: 101 },
+  ];
+  const feedback = { cameraCount: 1, views: [{ view: 'front', state: 'complete' }],
+    analysis: { status: 'unavailable', reason: 'monthly_compute_budget', message: 'Analysis is paused this month.', observations: [] } };
+  const stored = { slots: ['s'], sessions: { s: { committed: true, state: 'ended', reason: 'complete', devices: { f: {
+    finalized: true, partial: false, videoKey: 'real-key', timing: { actualStartMs: 1, actualEndMs: 100 } } } } } };
+  const media = [{ starts: 1, stops: 1, pauses: 0, resumes: 0, videoTracks: 1, audioTracks: 0, bytes: 20, startedEpochMs: 1, stoppedEpochMs: 100 }];
+  const native = { state: 'partial', frontAvailable: true, observations: [], analysis: feedback.analysis, status: feedback.analysis.message };
+  const streams = [{ role: 'front', streams: [{ codec_type: 'video', nb_read_frames: '10' }] }];
+  const checks = [], backend = { events: [...events, { type: 'analysis-admission', reason: 'monthly_compute_budget' }],
+    sessionId: 's', ownerId: 'owned', store: { read: async () => stored }, origin: 'source-only', persist: async () => streams };
+  const context = { workoutCombinedNatural: true, workoutBudgetPaused: true, J: { j: 'workout-recording', naturalObservation: {
+    initial: { playingEpochMs: 2 }, songEnds: [{ epochMs: 100 }] } }, recordingFixture: { events }, pairedBackend: backend,
+    successfulWorkoutDeviceEvents: (items) => items.filter((event) => event.type === 'api' && event.status === 200 && event.path.endsWith('/devices')),
+    page: {}, window: { __integration: { workoutRecording: native } },
+    must: (label, passed) => { assert.ok(passed, label); checks.push(label); },
+    until: async (_page, predicate, arg) => predicate(arg), readRecording: async () => ({ media }),
+    fetch: async () => ({ status: 200, json: async () => feedback }), select: async () => {}, snapshot: async () => {},
+    sameWorld: async () => {}, noErrors() {}, writeFileSync() {}, path: { join: (...args) => args.join('/') }, outDir: 'source-only' };
+  const run = vm.runInNewContext(`(async () => { ${body} })`, context);
+  return { run, events, manifest, stored, feedback, media, streams, native, checks };
+}
+
+test('combined actual save acceptance consumes real event/store/media DTO shapes and truthful monthly feedback', async () => {
+  const f = combinedSaveObservation(); await f.run(); assert.equal(f.checks.length, 10);
+});
+
+test('combined save rejects wrong topology/consent, partial or unordered bytes, unsaved storage, invented analysis and bad decode', async () => {
+  for (const change of [
+    (f) => { f.events[0].kind = 'camera'; },
+    (f) => { f.events[0].consentVersion = 0; },
+    (f) => { f.manifest.partial = true; },
+    (f) => { f.events[2].index = 1; },
+    (f) => { f.events[2].bytes = 19; },
+    (f) => { f.events[2].noAuthorization = false; },
+    (f) => { f.media[0].pauses = 1; },
+    (f) => { f.stored.slots = []; },
+    (f) => { f.feedback.analysis.status = 'processing'; },
+    (f) => { f.feedback.analysis.message = 'Pretend success'; },
+    (f) => { f.native.frontAvailable = false; },
+    (f) => { f.streams[0].streams.push({ codec_type: 'audio' }); },
+  ]) {
+    const f = combinedSaveObservation(); change(f); await assert.rejects(f.run(), /workout-recording/);
+  }
+});
+
 test('actual nonpaired fixture limit admits observed full video only in natural mode and retains both ceilings', () => {
   const limit = source.match(/const fixtureByteLimit = [^;]+;/)[0];
   const condition = source.match(/if \((\[\.\.\.chunks\.values\(\)\]\.reduce\([^\n]+)\) \{/)[1];
@@ -435,10 +555,11 @@ test('combined natural reuses actual song boundaries and requires genuine CV pla
   assert.match(natural, /songEnds\.length === queue\.length/);
   assert.match(natural, /runEnds\[0\]\.end === 'completed'/);
   assert.doesNotMatch(natural, /holdUploads\(|select\(|button\(|endPlaylist\(|dispatchEvent\(/);
-  assert.match(combined, /recordingFixture\.finalized\.partial === false && recordingFixture\.finalized\.reason === 'complete'/);
-  assert.match(combined, /puts\.length === recordingFixture\.finalized\.chunks\.length/);
+  assert.match(combined, /manifest\.partial === false && manifest\.reason === 'complete'/);
+  assert.match(combined, /puts\.length === manifest\.chunks\.length/);
   assert.match(combined, /media\[0\]\.pauses === 0 && media\[0\]\.resumes === 0/);
-  assert.match(combined, /else must\(`\$\{J\.j\} exactly one partial early end/);
+  assert.doesNotMatch(combined, /track\.stop\(|\.cv\.stop\(|stopMenuCamera\(/, 'runner never stops borrowed CV tracks; native host owns handoff');
+  assert.match(combined, /must\(`\$\{J\.j\} exactly one partial early end/);
   assert.match(source, /workoutPaired \? 'workout-paired-natural\.json' : 'workout-combined-natural\.json'/);
 });
 
