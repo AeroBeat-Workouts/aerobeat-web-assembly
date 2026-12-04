@@ -49,17 +49,41 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
   check("actual fixture identities are distinct", snapshots.free.athleteId !== snapshots.paid.athleteId);
   audit.identities = ["FixtureFree#0259:free", "FixtureDev2#3277:paid"];
   const uploadUrls = new Set(), downloadUrls = new Set(), pending = new Set(); let wireFailure = false;
+  // Diagnostics only: never rewrite fetch URLs or weaken private-object authorization.
+  const canonical = raw => { const url = new URL(raw); url.searchParams.sort(); return url.href; };
+  const putRequests = new WeakMap();
+  const observation = audit.uploadObservation = { putRequestsSeen: 0, exactMatches: 0, canonicalOnlyMatches: 0, urlObservationErrors: 0, bodyUnavailable: 0, bodyObservationErrors: 0, requests: [] };
   const onRequest = request => {
-    if (request.method() !== "PUT" || !uploadUrls.has(request.url())) return;
-    try { const bytes = request.postDataBuffer(); if (!bytes) { wireFailure = true; return; } writeFileSync(fixturePath, bytes); audit.numericFixture = fixturePath; audit.uploads.push({ bytes: bytes.length, sha256: hashBytes(bytes) }); }
-    catch { wireFailure = true; }
+    if (request.method() !== "PUT") return;
+    observation.putRequestsSeen++;
+    if (!uploadUrls.has(request.url())) {
+      try { if ([...uploadUrls].some(url => canonical(url) === canonical(request.url()))) observation.canonicalOnlyMatches++; }
+      catch { observation.urlObservationErrors++; }
+      return;
+    }
+    observation.exactMatches++;
+    const entry = { method: "PUT", exactAllocationMatch: true, responseStatus: null, failure: null };
+    putRequests.set(request, entry); observation.requests.push(entry);
+    // Chromium may omit CDP postDataEntries for a real fetch(Blob). Missing
+    // observer bytes are NOT a failed upload; mandatory private readback is below.
+    try { const bytes = request.postDataBuffer(); if (!bytes) { observation.bodyUnavailable++; return; } audit.uploads.push({ bytes: bytes.length, sha256: hashBytes(bytes) }); }
+    catch { observation.bodyObservationErrors++; }
   };
   const onResponse = response => {
+    const put = putRequests.get(response.request());
+    if (put) { put.responseStatus = response.status(); return; }
     if (!downloadUrls.has(response.url())) return;
     const work = (async () => { const bytes = await response.body(); audit.downloads.push({ status: response.status(), bytes: bytes.length, sha256: hashBytes(bytes) }); })().catch(() => { wireFailure = true; });
     pending.add(work); void work.finally(() => pending.delete(work));
   };
-  page.on("request", onRequest); page.on("response", onResponse);
+  const onRequestFailed = request => {
+    const put = putRequests.get(request); if (!put) return;
+    const text = request.failure()?.errorText ?? "";
+    put.failure = /^net::ERR_[A-Z_]+$/u.test(text) ? text : "other";
+    // No suppression here. Parent owns policy and needs same-request 200,
+    // publication AND matching readback before considering response cleanup.
+  };
+  page.on("request", onRequest); page.on("response", onResponse); page.on("requestfailed", onRequestFailed);
   await page.exposeFunction("__ghostFriendQaRequest", async (role, path, options = {}) => {
     const method = options.method ?? (options.body ? "POST" : "GET");
     if (!["free", "paid"].includes(role) || !(path === "/v1/friends/ghosts/find" || /^\/v1\/ghosts(?:\/[A-Za-z0-9_-]+(?:\/complete)?)?$/u.test(path)) || !["GET", "POST", "DELETE"].includes(method)) return { error: { code: "qa_route_refused", status: 400 } };
@@ -123,7 +147,23 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
   const submitted = audit.submittedRun;
   check("real explicit share allocation/PUT/complete publishes current run", audit.published === true && submitted?.requestId === initial.run.requestId && submitted.score === initial.run.score && submitted.completed && submitted.explicitConsent && submitted.identityHash === fingerprint(initial.run.compatibleIdentity) && shared.visible && shared.disabled && shared.owned.includes(shared.ghostId));
   check("current explicit share is not an existing live owner baseline record", !audit.baselineOwnedIds.includes(shared.ghostId));
-  check("private browser PUT bytes equal actual current recorder export", audit.uploads.length === 1 && audit.uploads[0].bytes === current.bytes && audit.uploads[0].sha256 === current.sha256, current);
+  let storedBytes, metadataStatus, readbackStatus;
+  try {
+    const metadata = await apis.free.request(`/v1/ghosts/${encodeURIComponent(shared.ghostId)}`, { method: "GET" });
+    metadataStatus = metadata.status;
+    if (metadataStatus !== 200 || metadata.body?.ghostId !== shared.ghostId || metadata.body?.byteSize !== current.bytes) throw new Error("metadata mismatch");
+    const response = await fetch(metadata.body.downloadUrl, { credentials: "omit", signal: AbortSignal.timeout(30000) });
+    readbackStatus = response.status; storedBytes = Buffer.from(await response.arrayBuffer());
+  } catch { throw new Error("Authorized private current-run readback failed; sensitive details suppressed"); }
+  const storedHash = hashBytes(storedBytes);
+  audit.uploadReadback = { source: "real Node owner API metadata + private S3 GET", metadataStatus, status: readbackStatus, bytes: storedBytes.length, sha256: storedHash, exactCurrentExportMatch: readbackStatus === 200 && storedBytes.length === current.bytes && storedHash === current.sha256 };
+  check("published private object bytes equal actual current recorder export", audit.published === true && audit.uploadReadback.exactCurrentExportMatch, audit.uploadReadback);
+  check("any available CDP PUT body also matches current export", audit.uploads.every(row => row.bytes === current.bytes && row.sha256 === current.sha256), { observedBodies: audit.uploads.length, unavailable: observation.bodyUnavailable });
+  // Actual private numeric object, verified byte-identical to the real current
+  // export. Never persist a bearer, signed URL, response DTO or invented capture.
+  try { writeFileSync(fixturePath, storedBytes); }
+  catch { throw new Error("Verified numeric fixture could not be written"); }
+  audit.numericFixture = fixturePath; audit.numericFixtureSource = "verified actual private object readback";
   audit.currentRun = { inputKind: initial.run.inputKind, compatibleIdentity: initial.run.compatibleIdentity, score: initial.run.score, bytes: current.bytes, sha256: current.sha256, ghostId: shared.ghostId };
   await shot("friend-owner-shared");
   await game.locator('[data-role="ghost-mode"]').selectOption("personal_best");
@@ -180,7 +220,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
         await Promise.all([...pending]);
         check("real private transfer observation had no suppressed failures", !wireFailure);
         audit.finished = true;
-      } finally { page.off("request", onRequest); page.off("response", onResponse); }
+      } finally { page.off("request", onRequest); page.off("response", onResponse); page.off("requestfailed", onRequestFailed); }
     }
   };
 }
