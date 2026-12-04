@@ -90,7 +90,7 @@ async function pitchProbe(game) {
       if (before.source?.kind !== 'array-buffer' || !content.song?.audio?.filePath) throw new Error('Imported source cannot be restored through public content asset/audio APIs');
       const asset = g.graph.content.readAsset(content.song.audio.filePath);
       restoreBytes = asset.buffer.slice(asset.byteOffset, asset.byteOffset + asset.byteLength);
-      const sampleRate = 44100, length = sampleRate * 3;
+      const sampleRate = 44100, length = sampleRate * 4;
       const wav = new ArrayBuffer(44 + length * 2), view = new DataView(wav);
       const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
       text(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); text(8, 'WAVE'); text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, length * 2, true);
@@ -113,7 +113,7 @@ async function pitchProbe(game) {
         record.source.connect(analyser); // Observe real audio samples, without rerouting the Music bus.
         const playing = await bounded(audio.play());
         if (playing.status.state !== 'playing') throw new Error(`Pitch WAV play failed: ${JSON.stringify(playing.status)}`);
-        const sample = () => ({ clock: audio.getClockSnapshot(), contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state, sourceId: audio.getSource()?.id, sourceCount: window.__accessibilityMedia.length, sameNativeSource: window.__accessibilityMedia.at(-1)?.element === record.element && window.__accessibilityMedia.at(-1)?.source === record.source });
+        const sample = () => ({ clock: audio.getClockSnapshot(), wallTimeMs: performance.now(), leaseState: audio.getStatus().leaseState, contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state, sourceId: audio.getSource()?.id, sourceCount: window.__accessibilityMedia.length, sameNativeSource: window.__accessibilityMedia.at(-1)?.element === record.element && window.__accessibilityMedia.at(-1)?.source === record.source });
         const a = sample();
         await new Promise(resolve => setTimeout(resolve, 1500));
         const b = sample(), bins = new Float32Array(analyser.frequencyBinCount);
@@ -122,6 +122,12 @@ async function pitchProbe(game) {
         for (let i = Math.floor(200 * analyser.fftSize / record.context.sampleRate); i < Math.ceil(800 * analyser.fftSize / record.context.sampleRate); i++) if (bins[i] > peakDb) { peakDb = bins[i]; peakIndex = i; }
         evidence.results.push({ rate, a, b, sourceId: audio.getSource()?.id, peakDb: Number.isFinite(peakDb) ? peakDb : null, peakHz: peakIndex * record.context.sampleRate / analyser.fftSize, contextDelta: b.contextTimeSeconds - a.contextTimeSeconds, mediaRatio: (b.mediaPositionSeconds - a.mediaPositionSeconds) / (b.contextTimeSeconds - a.contextTimeSeconds), clockRatio: (b.clock.positionSeconds - a.clock.positionSeconds) / (b.clock.contextTimeSeconds - a.clock.contextTimeSeconds) });
         const lifecycle = evidence.results.at(-1).lifecycle = {};
+        lifecycle.stallA = sample();
+        const stallStart = performance.now();
+        while (performance.now() - stallStart < 500) { /* actual main-thread stall; native audio is untouched */ }
+        // Media time can be stable within a task: observe it only after a real task yield.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        lifecycle.stallB = sample();
         await bounded(audio.pause()); lifecycle.pausedA = sample();
         await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.pausedB = sample();
         await bounded(audio.seek(.5)); lifecycle.pausedSeekA = sample();
@@ -693,15 +699,20 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && ['stopped', 'completed'].includes(probe.before.session) && probe.after.session === probe.before.session && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
     check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && (() => {
       const l = result.lifecycle;
-      if (!l || Object.keys(l).length !== 8) return false;
+      if (!l || Object.keys(l).length !== 10) return false;
+      const wallDelta = (l.stallB.wallTimeMs - l.stallA.wallTimeMs) / 1000;
+      const stallContextDelta = l.stallB.contextTimeSeconds - l.stallA.contextTimeSeconds;
+      const stallMediaDelta = l.stallB.mediaPositionSeconds - l.stallA.mediaPositionSeconds;
+      const stallClockDelta = l.stallB.clock.positionSeconds - l.stallA.clock.positionSeconds;
+      if (!(wallDelta >= .5 && stallContextDelta > .4 && Math.abs(stallContextDelta / wallDelta - 1) < .08 && [stallMediaDelta, stallClockDelta].every(delta => Number.isFinite(delta) && Math.abs(delta / stallContextDelta - result.rate) < .08 && Math.abs(delta / wallDelta - result.rate) < .08))) return false;
       const frozen = (a, b) => Math.abs(a.mediaPositionSeconds - b.mediaPositionSeconds) < .005 && Math.abs(a.clock.positionSeconds - b.clock.positionSeconds) < .005;
       const paused = s => s.paused && !s.clock.playing;
       const running = s => !s.paused && s.clock.playing && s.contextState === 'running' && Math.abs(s.mediaPositionSeconds - s.clock.positionSeconds) < .05;
-      return Object.values(l).every(s => s.sameNativeSource && s.sourceCount === result.a.sourceCount && s.sourceId === result.sourceId && s.preservesPitch === true && s.rate === result.rate && s.localBlob && Number.isFinite(s.mediaPositionSeconds) && Number.isFinite(s.clock.positionSeconds) && Number.isFinite(s.contextTimeSeconds) && Number.isFinite(s.clock.contextTimeSeconds) && Math.abs(s.contextTimeSeconds - s.clock.contextTimeSeconds) < .03)
+      return Object.values(l).every(s => s.sameNativeSource && s.leaseState === 'active' && s.leaseState === result.a.leaseState && s.sourceCount === result.a.sourceCount && s.sourceId === result.sourceId && s.preservesPitch === true && s.rate === result.rate && s.localBlob && Number.isFinite(s.mediaPositionSeconds) && Number.isFinite(s.clock.positionSeconds) && Number.isFinite(s.contextTimeSeconds) && Number.isFinite(s.clock.contextTimeSeconds) && Math.abs(s.contextTimeSeconds - s.clock.contextTimeSeconds) < .03)
         && [l.pausedA, l.pausedB, l.pausedSeekA, l.pausedSeekB].every(paused)
         && frozen(l.pausedA, l.pausedB) && frozen(l.pausedSeekA, l.pausedSeekB)
         && Math.abs(l.pausedSeekA.clock.positionSeconds - .5) < .005
-        && [l.resumedA, l.resumedB, l.playingSeekA, l.playingSeekB].every(running)
+        && [l.stallA, l.stallB, l.resumedA, l.resumedB, l.playingSeekA, l.playingSeekB].every(running)
         && Math.abs(l.resumedA.clock.positionSeconds - .5) < .08
         && Math.abs(l.playingSeekA.clock.positionSeconds - 1) < .08
         && l.resumedB.clock.positionSeconds - l.resumedA.clock.positionSeconds > .03
