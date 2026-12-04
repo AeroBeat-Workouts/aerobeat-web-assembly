@@ -33,9 +33,9 @@ The account-capture input recipe leaves a held recorded pose over the global Set
 
 Earlier fixes protect genuine mouse/ray dwell identity and native520ms Resume; those worked in their scoped guest runs. They do not move real recorded camera wrists during long account waits. No account-recipe fix or product-code fix has been attempted for this new failure. Do not blindly retry or race the dwell with a faster screenshot.
 
-## Unknowns
+## Selected correction and actual result
 
-An existing genuine neutral recording, or a normal visible camera/input action that leaves hands clear during account captures, still needs selection. Legacy Stop camera exists but its DOM widgets are hidden by the Round5 controller; programmatically clicking the hidden button is not the proposed normal-user fix. No new UI/control is proposed. C4 was asked to approve an existing neutral real recording, or bounded real-video reframe, under a NEW Center-cleared recipe. C4 approved the genuine-neutral recording/reframe and standard SSH ControlPath07:03. Worker6ce subsequently prepared the real0.4–1.2s source trim/reframe in3.28; the owning plan now records exact selected bytes/recipe and parent media checks. No synthetic pose, default replacement or live workload was created. Actual production CV and Home retention remain unverified until the NEW07:25–07:45 reservation and assigned live claim.
+C4 approved genuine neutral real-video input and a standard unique SSH ControlPath07:03. Worker6ce selected the real0.4–1.2s trim/reframe recorded in3.28; the owning plan gives its exact recipe and SHA86bd5d62. No synthetic pose or default/product/driver/guard change was needed. Under the NEW07:25–07:45 assignment, ALL FOUR actual cases passed172/172: flat/free22, flat/paid52, IWER/free22 and IWER/paid76. Parent read all194 log lines/build maps and viewed all four actual signed-free Home/paid Fixed3 captures AFTER C4 actually released07:32:05. Real production CV reports four poses, camera cursors are visibly clear of Settings, and Home survives genuine authentication. Actual paid Fixed1–5 and free downgrade/lock also pass. The rights/setup/no-Play/native/same-world/strict-error guards remain intact. This is local-built functional proof, not full fidelity, public, physical-Quest or complete-workout acceptance. Media3.28 closed07:49:03; summary/paint3.16 remains open for structural comparison3.29.
 
 ## Minimal reproduction and distinguishing verification
 
@@ -45,11 +45,11 @@ For the corrected recipe, keep every identity/setup/entitlement/no-Play/native/e
 
 ## Recommended smallest fix
 
-Choose genuine neutral camera input for account-only captures if C4 clears it; preserve actual production CV and the existing fixture/account boundaries. Prefer an already-existing recording. Do not alter product auth/navigation, disable native dwell/tracking through state writes, invoke hidden controls, fabricate poses, change the canonical viewport/world or weaken assertions. Owner/Center readiness must name the selected recipe before another run.
+The approved genuine neutral input was used successfully for account-only captures, preserving actual production CV and the existing fixture/account boundaries. Prefer an already-existing recording. Do not alter product auth/navigation, disable native dwell/tracking through state writes, invoke hidden controls, fabricate poses, change the canonical viewport/world or weaken assertions. Owner/Center readiness must name the selected recipe before another run.
 
 ## Separate observed cleanup failure
 
-The exact owner unit auto-stopped at06:48:15 (exit0), but the cross-job PID identity guard refused tunnel termination with AssertionError. The exact managed tunnel job290 was then stopped at06:50:35 and collected as SIGTERM. The guard did not kill an unverified process. The precise cross-job PID mismatch is not yet independently established. Smallest operational alternative: an explicit unique standard SSH ControlPath and `ssh -O exit` for the same owned private tunnel, not a new transport or token destination. C4 has the proposal. No new cleanup implementation or extra proof framework has been added.
+The exact owner unit auto-stopped at06:48:15 (exit0), but the cross-job PID identity guard refused tunnel termination with AssertionError. The exact managed tunnel job290 was then stopped at06:50:35 and collected as SIGTERM. The guard did not kill an unverified process. The precise cross-job PID mismatch is not yet independently established. Smallest operational alternative: an explicit unique standard SSH ControlPath and `ssh -O exit` for the same owned private tunnel, not a new transport or token destination. C4 approved this ordinary cleanup. AUTH28's exact unit stop and `ssh -O exit` both returned0 at07:30:05. The managed master job returned255 with an empty tunnel log; the explicit control command succeeded and independent checks prove its socket and every owned port absent. No cross-job raw-PID kill or new proof framework was needed.
 
 ## Resource return before analysis
 
@@ -65,4 +65,4 @@ Failed approaches: none for this new defect; previous guest input repairs solve 
 Corrective action: select an approved genuine neutral input recipe; keep product and guards unchanged.
 Verification test: real new-build free Home and paid Fixed3/free-downgrade in flat/IWER, original four serial cases under a NEW GO/claim.
 Related files/components: scripts/e2e-integration.mjs; src/menu/webcam.js; src/integration/app.js; original24-line adapter; owning Round5 plan/Bead3.16.
-Remaining uncertainty: selected neutral recording/action; exact rights predicate in failed case; exact cross-job PID mismatch; unattempted paid/VR cases.
+Remaining uncertainty: the old failed case did not print the exact rights predicate, and the old cross-job PID mismatch cause is not established. The new four-case proof passes all original rights/setup predicates and paid/VR cases. Full structural fidelity is separately pending3.29; post-context CPU affinity and physical-Quest performance are not claimed.
