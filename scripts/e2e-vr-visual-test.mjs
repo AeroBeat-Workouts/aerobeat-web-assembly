@@ -1145,9 +1145,18 @@ async function journeyBoxingComparison(J) {
   }, choice);
   must(`${j} 4 same one-player Expert VR world, shared settings, distinct charts`, binding.xr && binding.input === 'xr' && binding.ruleset === 'boxing_collider_vr_v1' && binding.packageId === prepared.packageId && binding.forced && binding.samePlayer && binding.sameCalibration && binding.sharedSetup && binding.savedSetupUnchanged && binding.distinct && binding.sharedBsgen && binding.walls === false && !binding.adaptive, JSON.stringify(binding));
   must(`${j} 5 common 34WU/1100ms/.40 tiers, zero offsets/hop/sky`, binding.distance === 34 && Math.abs(binding.speed - 34 / 1100) < 1e-12 && binding.spacing === .4 && Object.values(binding.offsets).every((v) => v === 0) && binding.hop === 0 && binding.sky === 'off', JSON.stringify(binding));
+  // Infinite's direction-converted bsgen has no horizontal arrows/hooks, hence no low punches.
+  // C4 approved sampling real authored rows, with all three tiers still required across the trio.
+  const authoredRows = await game.evaluate((g) => {
+    const punches = g.graph.content.getSnapshot().resolvedEvents.filter((e) => /^(straight|hook|uppercut)_(left|right)$/u.test(e.authoredBeat?.type ?? ''));
+    const counts = [0, 1, 2].map((row) => punches.filter((e) => Math.floor(e.authoredBeat.spatialTarget?.targetCell / 4) === row).length);
+    return { punches: punches.length, counts, present: counts.flatMap((count, row) => count ? [row] : []), absent: counts.flatMap((count, row) => count ? [] : [row]) };
+  });
+  must(`${j} 6a actual authored punch rows (absent rows are not fabricated)`, authoredRows.punches > 0 && authoredRows.counts.reduce((sum, count) => sum + count, 0) === authoredRows.punches && (choice !== 'proposed' || authoredRows.counts[2] === 0), JSON.stringify(authoredRows));
+  J.comparisonTierRows ??= new Set();
   // Observe consecutive real renderer model clocks. A first appearance must bracket its actual
   // 1100ms gate; no seek, synthetic frame, hand-input injection or changed world position.
-  for (const row of [0, 1, 2]) {
+  for (const row of authoredRows.present) {
     const sample = await game.evaluate(async (g, wantedRow) => {
       const r = g.graph.renderer, tuning = g.boxingHeightTuning(g.graph), now = r.lastModel.nowMs, c = g.xrPresentation.calibration, pc = r.playcanvas;
       const ref = (y) => r.xr.rig.getWorldTransform().clone().invert().transformPoint(r.worldRoot.getWorldTransform().transformPoint(new pc.Vec3(0, y, 0), new pc.Vec3()), new pc.Vec3()).y;
@@ -1176,6 +1185,7 @@ async function journeyBoxingComparison(J) {
       return { error: 'No real rendered 250..400ms punch sample within 45s', row: wantedRow, eventId: event.eventId, onset };
     }, row);
     must(`${j} 6 row ${row} actual approach and shared judge-height tuning`, !sample.error && Math.abs(sample.drawnM - sample.judgedM) < .01 && Math.abs(sample.judgedM - sample.expectedM) < .01 && sample.onset.previousMs !== null && sample.onset.previousMs < sample.gateMs + .1 && sample.onset.nowMs >= sample.gateMs - .1 && sample.onset.beforeMs > 0 && sample.onset.beforeMs <= 1100.1, JSON.stringify(sample));
+    J.comparisonTierRows.add(row);
     await shot(`diagnostic-${j}-tier-${row}`);
   }
   await installSwingDriver(game, 'controllers', true);
@@ -1865,6 +1875,10 @@ try {
       }).catch(() => {});
       if (!comparison) await J.context.close();
     }
+  }
+  if (['shadow', 'current', 'proposed'].every((choice) => journeys.includes(`${COMPARISON_PREFIX}${choice}`))) {
+    const observed = [...(comparisonJourney?.comparisonTierRows ?? [])].sort();
+    must('boxing-comparison all three actual tiers covered across the trio', [0, 1, 2].every((row) => observed.includes(row)), JSON.stringify({ observed, required: [0, 1, 2] }));
   }
 } finally {
   await comparisonJourney?.context.close();

@@ -2,7 +2,28 @@
 
 Status: requested by Derrick at14:25 ET, relayed by Coordinator43415. Coordinator approved the plan at14:36: three launch choices, one at a time; documented reconstructed ShadowBoxr control with uppercut limits visible on the page. Derrick compares it with real ShadowBoxr on Quest. Owner:C19. Start implementation after the kpb9 HUD counterfactual, not before. This comparison does not clear the kpb9 timing failure or authorize a full release.
 
-## Latest checkpoint — Dec3, 17:58 ET
+## Latest checkpoint — Dec3, 20:40 ET
+
+The actual trio finished **25/26 FAIL** at19:42. Original and current passed; proposed imported and launched, retained the same player/world/renderer/settings, and passed its high/middle real approach/height checks. All seven calibration differences were zero across all choices. Proposed then failed `No future punch in row 2`; its real scoring step was not reached. Preserve this failure, not a whole-trio pass. Evidence: `.tmp/boxing-comparison-input/actual-three-journeys-5-approved-calibration.log`. Captures remain diagnostic, not accepted5% goldens.
+
+The19:30–19:50 Spark window was cleaned and returned early. Exact Node3494695/Chrome3494707, profile and owned helper were independently absent at19:43:57; remote36924/5173 and local36924/5173/5184 were absent. Claim175398d70525401390dddd3b6058143c was released19:44:15 and Center received completion. Jobs84/86 are collected. The later20:10–20:30 grant was **unused**: no new claim or remote work started. A model-visible gap ran20:02–20:37; Center was told to cancel the unused slot. There is no active hardware or browser. Rebook only after source/runner readiness.
+
+### Diagnosis: the proposed chart has no low-row punches
+
+- **Exact observed failure:** the existing runner at1155 finds no future row2 punch and stops before proposed scoring.
+- **Expected behavior:** compare real authored targets without fabricating a target absent from that chart. Retain all three tier checks across the complete comparison and require genuine scoring in every choice.
+- **Execution path:** cached raw Expert → normal queued Worker direction conversion → real VR Play → actual high/middle samples → the runner unconditionally requests row2.
+- **Root cause:** the raw input has no horizontal arrows. Its1049notes are402up,405down,58up-left,53up-right,62down-left,54down-right and15dots. The existing direction rule emits hooks only for horizontal arrows. Its shared spatial policy fixes straights to row0 and clamps uppercuts to rows0/1. Therefore no punch can occupy row2 in this proposed chart.
+- **Alternatives:** a late row-selection race is contradicted by zero row2 punches throughout the source-derived chart. A calibration/world regression is contradicted by the actual matching references and seven zero deltas. A product geometry mismatch was not observed: both available proposed tiers matched rendering and judgement.
+- **Previous fixes:** neutral tracked poses, numeric calibration checks and failure-path XR exit resolved/exercised the earlier calibration path. They cannot create a nonexistent authored tier; this is a separate oracle assumption.
+- **Unknowns:** the full actual runtime chart count was not dumped. Source-only diagnostic totals are not runtime acceptance or a claim of package byte identity. Both observed proposed event IDs and positions reproduce through the existing SDK from the exact source hash.
+- **Minimal reproduction:** run the existing three journeys on the built review; proposed always asks for its nonexistent low punch after high and middle.
+- **Verification:** log full actual punch counts/absent rows before sampling, sample every present row, retain the aggregate three-tier assertion, then require a genuine proposed punch/score.
+- **Approved correction,19:58:** Coordinator43415 approved exactly that coverage change and a visible review-page statement that proposed Infinite produces no low-row punches because it has no horizontal arrows. No classifier, chart, geometry, tolerance or saved-setting change is approved or needed.
+
+Debug record: Problem=impossible per-chart tier assertion; symptom=no future row2 punch; cause=no hooks in direction-converted bsgen; evidence=exact raw directions, existing classifier/spatial policy, source-only SDK diagnostic reproducing two actual events; prior fixes=calibration/exit, unrelated; action=approved actual-row sampling plus explicit absent-row record; verification=real trio/all-tier aggregate/every-choice scoring; files=existing runner and review source page; uncertainty=next built run and public/Quest acceptance remain pending.
+
+## Historical checkpoint — Dec3, 17:58 ET
 
 Approved clarification18:12, Coordinator43415 answer to `c5fae6f7-9e77-41b8-b341-72a1110cb6fd`: normal Exit → choose → Play and a fresh XR session/calibration per choice are acceptable. Validate each calibration and compare within tolerance, not byte-equal; preserve one game/world/renderer. The runner now checks finite dimensions/centre/yaw, positive shoulder/arm-span/cell and nonnegative hit distance, then compares all seven components to the first choice within1e-6 metres/radians. This is the fixture's existing numerical-geometry precision, not the separate unchanged5% visual gate. It logs both arrays, signed component differences and the explicit tolerance. This approved change supersedes the earlier exact-JSON instruction below; no product calibration is copied or modified. The observed failure-path `exitVr()` cleanup is also in place. Both changes still need the next real trio; no new acceptance is inferred from them.
 
