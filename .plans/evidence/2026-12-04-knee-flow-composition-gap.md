@@ -1,5 +1,55 @@
 # Flow knee composition: diagnosis before the source correction
 
+## Dec4, 12:03 ET — missing Flow visuals: diagnosis completed before renderer edits
+
+### Exact observed failure
+
+The ONE normal built Flow VR Both Normal case on app040828c5/GPb8/content294/renderer1f41 failed: `AssertionError [ERR_ASSERTION]: no native cue/trail objects`, scored-play driver161. Job60 exit1; service runtime9.859s. Raw `.tmp/knee-flow-r1/result.json`, actual failed PNG, containment and independent absence are LOCAL. Parent inspected the actual PNG: normal Flow lake, two sabers, Score0/Combo0, no knee shields; **not paused**. No contact/scoring pass.
+
+### Expected behavior and execution path
+
+The existing typed two-hand action should display its authored preparation cue and trails in genuine Flow, using the same shared upper-body sequence as Boxing. Normal import → actual Flow variant → knee toggle → XR calibration → guarded Start now succeeds. The runtime has canonical/bound/active knee counts1, inputKindxr, a distinct local composite identity and session playing565.333ms. Audio is active, visibility visible, lastErrornull, noise[]. Preparation is117–2117ms. Driver156–158 found the event in the app renderer frame and public gameplay sequence and deep-equaled them;159 confirmed no ordinary Flow target fallback;160 confirmed no fake knee collider. It fails only when checking the native renderer's model objects.
+
+Assembly `src/index.js:3580–3584` forwards the gameplay sequence without a mode restriction and sets kneeEnabled from its length;3610 returns overlaynone. Renderer `renderer-facade.js:351` builds lastModel from buildGameplaySceneModel. **`gameplay-scene-model.js:250` constructs knee objects only when `frame.kneeEnabled===true && frame.presentation!=="flow" && frame.overlay!=="tracking_lost"`.** Thus genuine Flow is unconditionally excluded before rasterization. The matching legacy knee targets are intentionally removed from ordinary target motion at251–256, so there is no legitimate fallback visual.
+
+### Most likely root cause and alternatives
+
+The explicit Flow exclusion is a demonstrated sufficient cause of zero objects, independent of calibration quality or shader behavior. Parent independently read the source in the original clean renderer1f41 root after worker4f31's read-only trace. The existing `scripts/validate-knee-visuals.js:45` even expects Flow to produce zero objects, encoding the obsolete scope.
+
+A stale renderer frame is possible in principle, but no amount of waiting can defeat this unconditional mode exclusion;565ms is not a preparation boundary. Missing measured progress does not suppress preparation cues: model625–640 skips inactive/missing hands, but creates cue, endpoint and trail for each active authored hand; progress is optional. Raster/depth/material faults cannot explain absent model objects. Prior camera input service being uncalibrated is expected in this XR case; the actual XR calibration is valid. The raw failure did not separately retain the full prepared object array/frame flags, so do not invent them. Existing source and passing shared-sequence assertions establish the relevant data path; the fresh positive model regression and next actual build will verify the correction.
+
+### Why previous fixes did not finish the behavior
+
+The app/content pair corrections enabled canonical Flow composition. GPb8 then removed the native configuration exclusion and now demonstrably allows binding/start. Those changes addressed real earlier barriers, but none altered this renderer restriction. Eight earlier Boxing positives did not exercise Flow; the old renderer test actively preserved Flow suppression. This is a later, newly reached boundary, not evidence that the GP fix failed or that its safety/clock rules need weakening.
+
+### Minimal reproduction and proposed verification
+
+Source reproduction: pass the existing valid shared sequence fixture to buildGameplaySceneModel with kneeEnabledtrue, presentationflow and no tracking-loss overlay. The obsolete condition yields zero target-owned objects; the same fixture under Boxing yields eight. Actual reproduction is the normal genuine Flow import/calibration/Start case above, without injection or relabeling.
+
+Before another booking, update the **existing** visual regression to require Flow/Boxing target-owned object parity for the same shared sequence, including explicit single-hand/moving progress and Seated cases. Keep disabled/empty/inactive/tracking-loss/legacy negatives. Normally build the corrected pinned source, then ONE newly assigned actual Flow case must show native cues/trails and complete measured hold/path with unchanged native Great100 scoring and strict console checks. No new framework or broad green rerun.
+
+### Recommended fix and remaining uncertainty
+
+Remove ONLY `frame.presentation!=="flow"` from the existing model250 condition. Preserve enabled/tracking-loss guards, active-view validation, shared authored coordinates, paired raster state, no leg/ordinary-target fallback and all scoring/safety behavior. Use the original clean renderer branch and a new exact pin. No product edit has been made at this diagnostic checkpoint. Actual Flow scoring and physical comfort remain unverified; a later genuine case may reveal a separate boundary, which must be observed rather than guessed.
+
+### Resource outcome and debugging record
+
+New C claim4eb6597987f2422eace4f5363fe270c7 was released by C4 at11:56:16ET. Independent11:53:27.709 exact unit/cgroup/all99 startup IDs/profile/process/listener absence:true; local raw recovered before closure. Both owners got done. Center completion attempt was accepted by destination but timed out15s awaiting response; delivery is unconfirmed, no blind retry. No further remote or new booking.
+
+```text
+Problem: genuine Flow knee action starts but has no native cue/trail visuals.
+Observed symptom: driver161 fails at playing565ms; active shared knee1, no native objects; actual PNG has no shields.
+Root cause: renderer model250 explicitly excludes presentation flow.
+Evidence: source condition; obsolete negative test45; driver158 shared-sequence parity; actual result/PNG.
+Failed approaches: composition and GP admission corrections removed earlier real barriers, not renderer exclusion.
+Corrective action: proposed removal of only Flow exclusion; preserve all existing safety/geometry guards.
+Verification test: existing scene-model Flow/Boxing parity, then corrected normal build and one new actual Flow case.
+Related files/components: assembly rendererFrame; GP sequence publication; gameplay-scene-model; renderer-facade; validate-knee-visuals.
+Remaining uncertainty: corrected actual cue/scoring result and physical Quest comfort/timing.
+```
+
+## Historical: initial composition diagnosis
+
 ## Exact observed failure
 
 The private-review builder found two explicit restrictions in frozen app0772/content8536. Assembly `src/index.js:210` returns the ordinary snapshot unless mode is boxing and the ruleset is boxing_collider_v1 or boxing_collider_vr_v1. Canonical `src/knee-timed-actions.js:31` rejects a nonempty Flow composition with `knee_timed_action_invalid`: “Knee drops require an ordinary Boxing collider or VR collider variant”. The parent read both restrictions. No genuine Flow knee artifact was built or run; this is an observed source exclusion, not a claimed new device failure. All eight earlier actual cases selected Boxing explicitly.
