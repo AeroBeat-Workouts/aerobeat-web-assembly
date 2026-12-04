@@ -143,7 +143,7 @@ const workoutRecording = createWorkoutRecordingFeature({ auth,
   onChange: () => {
     const snapshot = workoutRecording.view();
     camera?.setMenuInputEnabled(!snapshot.cameraOnly);
-    const quiet = Boolean(snapshot.cameraOnly && snapshot.cameraArmed), changed = quiet !== quietCameraScreen;
+    const quiet = Boolean(snapshot.cameraOnlyScreen), changed = quiet !== quietCameraScreen;
     quietCameraScreen = quiet;
     if (quiet && (changed || vertical.route !== "workout-recording")) showRound5("workout-recording");
     else if (changed && round5Host?.active) showRound5(vertical.route);
@@ -489,7 +489,7 @@ function chromeParts(kit) {
 function showRound5(route, supplied = null, actions = null) {
   if (!round5Host || state.mode !== "menu") return;
   const recording = workoutRecording.view();
-  if (recording.cameraOnly && recording.cameraArmed && route !== "workout-recording") {
+  if (recording.cameraOnlyScreen && route !== "workout-recording") {
     route = "workout-recording"; supplied = null; actions = null;
   }
   if (supplied && round5Host.active && round5Host.route === route) { round5Host.update(supplied); return; }
@@ -582,7 +582,7 @@ function showRound5(route, supplied = null, actions = null) {
     if (route === "preview") screen.parts.push(kit.add({ kind: "pill", key: "playlist-issue", name: "playlist-issue",
       x: 1310, y: 160, w: 220, h: 60, size: 20, label: "⚠ Issue", onSelect: () => showRound5("issue") }));
     const recording = workoutRecording.view();
-    const chrome = recording.cameraOnly && recording.cameraArmed ? [] : chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
+    const chrome = recording.cameraOnlyScreen ? [] : chromeParts(kit).map((spec) => kit.add({ ...spec, key: spec.name }));
     const extras = screen.parts.filter((p) => ["home-friends", "daily-swapped"].includes(p.key));
     const remove = screen.remove.bind(screen), reveal = screen.reveal.bind(screen), update = screen.update.bind(screen);
     return { ...screen, parts: [...screen.parts, ...chrome],

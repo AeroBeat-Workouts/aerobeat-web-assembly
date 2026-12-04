@@ -78,9 +78,9 @@ for (const cameraRole of ['front', 'side']) for (const fromSetup of [false, true
     const panel = createWorkoutRecordingPanel({ kit: s.kit, onAction: (...args) => calls.push(args) });
     const find = (key) => [...s.kit.items].find((it) => it.key === key && !it.removing);
     const state = { pro: true, cameraOnly: true, cameraRole, cameraMode: `${cameraRole}-only`, state: 'ready' };
-    panel.show({ ...state, cameraArmed: !fromSetup });
+    panel.show({ ...state, cameraArmed: !fromSetup, cameraOnlyScreen: !fromSetup });
     const stop = find('recording-stop-camera');
-    if (fromSetup) panel.update({ cameraArmed: true });
+    if (fromSetup) panel.update({ cameraArmed: true, cameraOnlyScreen: true });
     assert.equal(find('recording-stop-camera'), stop, 'polling/reuse retains the same native target');
     for (const [state, label] of [['ready', 'Stop camera'], ['recording', 'End camera recording']]) {
       panel.update({ state }); s.tick();

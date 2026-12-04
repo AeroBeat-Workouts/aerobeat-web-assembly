@@ -43,7 +43,8 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     disabled, onSelect: () => {
       if (disposed || !shown || disabled || !used.has(`recording-${name}`)) return;
       // A pending old target cannot start or leave a newly armed camera-only screen.
-      if (snapshot.cameraOnly && (action === "play" || (snapshot.cameraArmed && action !== "stop-camera"))) return;
+      if (snapshot.cameraOnly && (action === "play" || (snapshot.cameraOnlyScreen
+        && (action !== "stop-camera" || !snapshot.cameraArmed || ["saving", "uploading"].includes(snapshot.state))))) return;
       if (action === "camera-role" && (snapshot.busy || snapshot.cameraArmed)) return;
       onAction(action, data);
     }
@@ -55,7 +56,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     const isFeedback = state.screen === "feedback";
     const recording = state.state === "recording" || state.state === "paused";
     const status = text(state.status, "Enable recording mode on each camera device, then play.");
-    if (state.cameraOnly && state.cameraArmed) {
+    if (state.cameraOnlyScreen) {
       const role = state.cameraRole === "side" ? "Side" : "Front";
       const cameraStatus = { ready: "Ready · Start the workout on your player.", scheduled: "Recording starts soon.",
         recording: "REC · Recording", paused: "REC paused", saving: "Saving video…", uploading: "Saving video…" }[state.state] ?? status;
@@ -64,7 +65,8 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
           const { T, wrapLines } = kit.draw;
           T(g, `${role} camera only`, 36, 72, { size: 38, max: 650 });
           let y = 170;
-          for (const line of [cameraStatus, "This camera does not play or control the workout.", "Use the button to stop only this camera."]) {
+          for (const line of [cameraStatus, "This camera does not play or control the workout.", ["saving", "uploading"].includes(state.state)
+             ? "Keep this page open until the player ends the workout and your video is saved." : "Use the button to stop only this camera."]) {
             for (const wrapped of wrapLines(g, line, 650, { size: 25, weight: 400 })) {
               T(g, wrapped, 36, y, { size: 25, weight: 400, max: 650 }); y += 38;
             }
@@ -73,7 +75,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
         }
       });
       button("stop-camera", recording ? "End camera recording" : "Stop camera", 800, 840, "stop-camera", undefined,
-        state.busy || ["saving", "uploading"].includes(state.state));
+        !state.cameraArmed || state.busy || ["saving", "uploading"].includes(state.state));
       prune();
       return;
     }
