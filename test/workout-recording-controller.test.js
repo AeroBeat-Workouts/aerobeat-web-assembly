@@ -100,6 +100,18 @@ test("actual signed-in Pro guard blocks camera/API; no inferred URL entitlement"
   }
 });
 
+test("optional owner-selected comparison context travels only on the existing start request", async () => {
+  for (const comparisonContext of [undefined, { setupId: 'owned-prior-setup', mode: 'vr' }]) {
+    const f = fixture();
+    assert.equal(await f.controller.startPlaylist({ ...playlist, ...(comparisonContext ? { comparisonContext } : {}) }), true);
+    const call = f.calls.find((item) => item[0] === 'start');
+    assert.equal(Object.hasOwn(call[2], 'comparisonContext'), Boolean(comparisonContext));
+    if (comparisonContext) assert.deepEqual(call[2].comparisonContext, comparisonContext);
+    assert.equal(call[2].deviceId, 'camera-a');
+    f.controller.dispose();
+  }
+});
+
 test("permission precedes registration; same borrowed webcam survives sign-out", async () => {
   const external = new Stream(); const f = fixture();
   await f.controller.enableCamera({ userGesture: true, stream: external, role: "side" });

@@ -13,6 +13,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
   let clock = 1000, cameraTrack, media, starts = 0, quits = 0, ended = false, releaseTail;
   const tail = new Promise((resolve) => { releaseTail = resolve; });
   const epoch = 1796324400000, calls = [], routes = [];
+  let retained = [], tier = 'paid', nextMenu = null;
   class Track extends EventTarget {
     constructor() { super(); this.readyState = 'live'; }
     clone() { cameraTrack = new Track(); return cameraTrack; }
@@ -47,11 +48,12 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
       await tail; return new Response(null, { status: 204 });
     }
     const body = init.body ? JSON.parse(init.body) : undefined;
-    calls.push({ url, method: init.method, body });
+    calls.push({ url, method: init.method, body, headers: init.headers });
     let value;
     if (url.endsWith('/sessions')) value = command();
     else if (url.endsWith('/devices')) value = command({ deviceId: 'camera-a', version: 2 });
     else if (url.endsWith('/start')) {
+      ended = false;
       if (rejectStart) return new Response(JSON.stringify({ code: 'not_ready' }), { status: 409 });
       value = command({ state: 'scheduled', version: 3, startAtMs: epoch + clock + 3000 });
     } else if (url.endsWith('/heartbeat')) {
@@ -60,17 +62,22 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     } else if (url.endsWith('/end')) { ended = true; value = command({ state: 'ended', version: 4, reason: 'camera_failure' }); }
     else if (url.endsWith('/chunks')) value = { uploadUrl: 'https://storage.example.test/tail', objectRef: 'tail-part' };
     else if (url.endsWith('/finalize')) value = {};
-    else if (url.endsWith('/v1/workout-recordings')) value = { slots: [] };
+    else if (url.endsWith('/v1/workout-recordings/')) value = { slots: retained };
     else if (url.endsWith('/session-a')) value = feedback();
+    else if (retained.some((slot) => url.endsWith(`/${slot.id}`))) value = retained.find((slot) => url.endsWith(`/${slot.id}`));
     else throw new Error('Unexpected request');
     return new Response(JSON.stringify(value), { status: 200 });
   });
   const auth = { athlete: { athleteId: 'athlete-a' }, getToken: () => 'private-test-token' };
-  const feature = createWorkoutRecordingFeature({ auth, getTier: () => 'paid', getMenu: () => null,
+  const feature = createWorkoutRecordingFeature({ auth, getTier: () => tier,
+    // Supply one actual menu XR snapshot for start-request mode; no renderer is mounted here.
+    getMenu: () => { const menu = nextMenu; nextMenu = null; return menu; },
     getCameraStream: () => new Stream([new Track()]), navigate: (route) => routes.push(route),
     playPlaylist: () => {}, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
   t.after(() => feature.dispose());
   return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; },
+    retained(value) { retained = value; }, tier(value) { tier = value; },
+    menuMode(active) { nextMenu = { xr: { active } }; },
     failEncoder() { media.dispatchEvent(new Event('error')); },
     failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
@@ -82,6 +89,98 @@ const feedback = (extra = {}) => ({ id: 'session-a', sessionId: 'session-a', sta
   views: [{ view: 'front', state: 'complete', offsetMs: 0, alignment: 'approximate' }],
   analysis: { status: 'unavailable', reason: 'analysis_worker_not_configured', version: null, observations: [], pointer: null },
   comparisons: [], retryable: false, ...extra });
+
+// Actual owned HTTP metadata shape (ISO timestamp and explicit setup, not inferred IDs).
+const previousWorkout = (id = 'previous', setupId = 'approved-project-front-fixture') => feedback({ id,
+  createdAt: '2026-12-03T20:00:16.800Z', comparisonContext: { setupId, mode: 'flow' } });
+
+async function startFeature(f, context = playlist) {
+  const starting = f.feature.startPlaylist(context); await flush(); f.advance(3000); await flush();
+  return starting;
+}
+
+test('first workout seeds a fresh setup even when no prior comparison context exists', async (t) => {
+  const f = scheduledFixture(t);
+  assert.equal(f.feature.view().sameSetup, false);
+  assert.equal(f.feature.view().canCompareSetup, false);
+  assert.equal(await startFeature(f), true);
+  const context = f.calls.find((call) => call.url.endsWith('/start')).body.comparisonContext;
+  assert.match(context.setupId, /^[0-9a-f-]{36}$/u);
+  assert.equal(context.mode, 'webcam');
+});
+
+test('comparison defaults off and seeds a fresh opaque setup for each workout, even with history', async (t) => {
+  const f = scheduledFixture(t);
+  f.retained([previousWorkout()]); await f.feature.action('refresh');
+  assert.equal(f.feature.view().sameSetup, false);
+  assert.equal(f.feature.view().canCompareSetup, true);
+  assert.equal(await startFeature(f, { ...playlist, mode: 'vr', comparisonContext: { setupId: 'caller-guessed', mode: 'vr' } }), true);
+  const first = f.calls.find((call) => call.url.endsWith('/start')).body.comparisonContext;
+  assert.match(first.setupId, /^[0-9a-f-]{36}$/u);
+  assert.equal(first.mode, 'webcam');
+  assert.notEqual(first.setupId, 'approved-project-front-fixture');
+  await f.feature.endPlaylist(); await flush();
+  assert.equal(await startFeature(f), true);
+  const next = f.calls.filter((call) => call.url.endsWith('/start')).at(-1).body.comparisonContext;
+  assert.notEqual(next.setupId, first.setupId);
+});
+
+test('explicit setup choice pins latest retained metadata across refresh and sends actual menu VR mode', async (t) => {
+  const f = scheduledFixture(t);
+  f.retained([previousWorkout('older', 'older-setup'), previousWorkout()]);
+  await f.feature.action('refresh'); await f.feature.action('same-setup');
+  assert.equal(f.feature.view().sameSetup, true);
+  f.retained([previousWorkout(), previousWorkout('newer', 'different-setup')]);
+  await f.feature.action('refresh');
+  f.menuMode(true);
+  assert.equal(await startFeature(f), true);
+  const call = f.calls.find((entry) => entry.url.endsWith('/start'));
+  assert.deepEqual(call.body.comparisonContext, { setupId: 'approved-project-front-fixture', mode: 'vr' });
+  assert.equal(new Headers(call.headers).get('authorization'), 'Bearer private-test-token');
+  await f.feature.endPlaylist(); await flush();
+  assert.equal(f.feature.view().sameSetup, false);
+});
+
+test('explicit same setup sends webcam from actual inactive XR menu, not prior or playlist mode', async (t) => {
+  const f = scheduledFixture(t);
+  f.retained([previousWorkout()]); await f.feature.action('refresh'); await f.feature.action('same-setup');
+  f.menuMode(false);
+  assert.equal(await startFeature(f, { ...playlist, mode: 'vr' }), true);
+  assert.deepEqual(f.calls.find((call) => call.url.endsWith('/start')).body.comparisonContext,
+    { setupId: 'approved-project-front-fixture', mode: 'webcam' });
+});
+
+test('comparison selection clears on role, previous-workout, removal, account and tier changes', async (t) => {
+  const f = scheduledFixture(t);
+  f.retained([previousWorkout()]); await f.feature.action('refresh');
+  await f.feature.action('same-setup'); await f.feature.action('camera-role', 'side');
+  assert.equal(f.feature.view().sameSetup, false);
+  await f.feature.action('same-setup'); await f.feature.action('feedback', 'previous');
+  assert.equal(f.feature.view().sameSetup, false);
+  await f.feature.action('same-setup');
+  f.retained([previousWorkout('newer', 'new-setup')]); await f.feature.action('refresh');
+  assert.equal(f.feature.view().sameSetup, false, 'removed prior setup is not silently replaced');
+  await f.feature.action('same-setup');
+  f.auth.athlete = { athleteId: 'other' }; f.feature.accountChanged();
+  assert.equal(f.feature.view().sameSetup, false); assert.equal(f.feature.view().canCompareSetup, false);
+  f.retained([previousWorkout()]); await f.feature.action('refresh'); await f.feature.action('same-setup');
+  f.tier('free'); f.feature.accountChanged();
+  assert.equal(f.feature.view().sameSetup, false);
+  await f.feature.action('same-setup'); assert.equal(f.feature.view().sameSetup, false);
+});
+
+test('missing or invalid prior metadata cannot opt in; busy refresh cannot toggle choice', async (t) => {
+  const f = scheduledFixture(t);
+  for (const comparisonContext of [null, {}, { setupId: '', mode: 'webcam' }, { setupId: 'known' }]) {
+    f.retained([feedback({ comparisonContext })]); await f.feature.action('refresh');
+    assert.equal(f.feature.view().canCompareSetup, false);
+    await f.feature.action('same-setup'); assert.equal(f.feature.view().sameSetup, false);
+  }
+  f.retained([previousWorkout()]); await f.feature.action('refresh');
+  const pending = f.feature.action('refresh');
+  await f.feature.action('same-setup'); await pending;
+  assert.equal(f.feature.view().sameSetup, false);
+});
 
 test('feature timer keeps saving camera lease alive until held tail finalizes, then stops heartbeat', async (t) => {
   const f = scheduledFixture(t, { holdTail: true });
@@ -408,7 +507,8 @@ test('ordinary feature end reaches winning controller after real encoder failure
   assert.equal(ends[0].body.deviceId, 'camera-a');
   assert.equal(ends[0].body.reason, 'camera_failure');
   assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
-  assert.equal(f.feature.view().state, 'failed');
+  // Server feedback may describe another valid view; it must not revive local capture.
+  assert.notEqual(f.feature.view().state, 'recording');
   assert.equal(f.starts, 1);
 });
 

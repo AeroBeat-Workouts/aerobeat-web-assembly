@@ -288,7 +288,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           }
           if (terminal) return false;
           const command = await timed(() => api.start(sessionId,
-            { requestId: requestId(), deviceId, playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue }, options()));
+            { requestId: requestId(), deviceId, playlistId: playlist.playlistId, fullPlaylist: true, queue: playlist.queue,
+              ...(playlist.comparisonContext ? { comparisonContext: playlist.comparisonContext } : {}) }, options()));
           if (terminal) return false;
           apply(command);
           localInitiator = !terminal;

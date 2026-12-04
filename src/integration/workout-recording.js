@@ -68,6 +68,11 @@ export function projectWorkoutRecordingFeedback(feedback) {
     observations: measured.observations, comparison: measured.comparisons[0]?.text ?? '' };
 }
 
+// Only the authenticated owned-list/feedback DTO supplies a reusable setup; never infer it.
+const ownedComparisonContext = (value) => typeof value?.setupId === 'string' && value.setupId.length > 0 && value.setupId.length <= 128
+  && typeof value.mode === 'string' && value.mode.length > 0 && value.mode.length <= 64
+  ? { setupId: value.setupId, mode: value.mode } : null;
+
 /** Retention order, not createdAt order, identifies the next replaced slot. */
 export function projectWorkoutRecordingSlots(list) {
   const slots = (Array.isArray(list?.slots) ? list.slots.slice(0, 3) : [])
@@ -76,7 +81,7 @@ export function projectWorkoutRecordingSlots(list) {
       // Current GET producer stores ISO8601 UTC; earlier local fixtures used epoch ms.
       const date = Number.isFinite(slot.createdAt) || (typeof slot.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}T/u.test(slot.createdAt)) ? new Date(slot.createdAt) : null;
       const when = date && Number.isFinite(date.getTime()) ? date.toLocaleString() : 'time unavailable';
-      return { id: slot.id, label: `Workout · ${when}` };
+      return { id: slot.id, label: `Workout · ${when}`, comparisonContext: ownedComparisonContext(slot.comparisonContext) };
     });
   const reserved = slots.find((slot) => slot.id === list?.reservation?.replacesId);
   return { slots, replacesLabel: reserved?.label ?? (slots.length === 3 ? slots[0].label : '') };
@@ -101,13 +106,15 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   }
   let disposed = false, generation = 0, busy = false, error = '', role = 'front', lastPaused = null;
   let slots = [], replacesLabel = '', selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
+  let sameSetup = null;
+  const latestSetup = () => slots.slice().reverse().find((slot) => slot.comparisonContext);
   const pro = () => getTier() === 'paid';
   const changed = () => { if (!disposed) onChange(view()); };
   const releaseStream = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
   function reset() {
-    generation++; lastPaused = null; clearTimeout(pollTimer); pollTimer = null;
+    generation++; lastPaused = null; sameSetup = null; clearTimeout(pollTimer); pollTimer = null;
     controller?.dispose(); api?.signOut(); controller = null; api = null;
-    releaseStream(); surface?.clear(); feedback = null; selectedId = null; playback = false;
+    releaseStream(); surface?.clear(); feedback = null; selectedId = null; playback = false; slots = []; replacesLabel = '';
   }
   function current() {
     const id = auth.athlete?.athleteId ?? null;
@@ -127,6 +134,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
         ensureIndicator();
         if (snapshot.error) error = 'Recording unavailable. Your workout can continue.';
         if (['saving','saved','ended','failed'].includes(snapshot.state)) {
+          sameSetup = null;
           if (snapshot.state !== 'saving') releaseStream();
           if (snapshot.sessionId) selectedId = snapshot.sessionId;
           if (snapshot.state === 'saving') quitPlaylist();
@@ -172,7 +180,12 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   async function refreshSlots() {
     if (!auth.athlete) { slots = []; replacesLabel = ''; return; }
     const client = current(), token = generation, data = await client.list();
-    if (!disposed && token === generation) ({ slots, replacesLabel } = projectWorkoutRecordingSlots(data));
+    if (!disposed && token === generation) {
+      ({ slots, replacesLabel } = projectWorkoutRecordingSlots(data));
+      // Keep the explicitly chosen prior setup, never silently switch to a newer slot.
+      if (sameSetup && !slots.some((slot) => slot.id === sameSetup.id
+        && slot.comparisonContext?.setupId === sameSetup.setupId && slot.comparisonContext?.mode === sameSetup.mode)) sameSetup = null;
+    }
   }
   async function refreshFeedback(id = selectedId) {
     if (!id) return;
@@ -183,6 +196,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     const s = controller?.snapshot;
     const projected = feedback ? projectWorkoutRecordingFeedback(feedback) : null;
     return { pro: pro() && Boolean(auth.athlete), busy, cameraRole: role,
+      sameSetup: Boolean(sameSetup), canCompareSetup: Boolean(latestSetup()) && auth.athlete?.athleteId === accountId,
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
       state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),
       status: error || projected?.status || (s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? 'Camera ready. Play from here or your headset.' : 'Enable recording on one or two signed-in camera devices.'),
@@ -227,16 +241,23 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       return { parts: [], update() { panel.update(project()); }, reveal() {}, remove() { feedbackVisible = false; panel.dispose(); surface?.hide(); } };
     },
     async action(action, payload = {}) {
+      if (action === 'same-setup') {
+        if (busy || disposed || !auth.athlete || !pro()) return;
+        current();
+        const prior = latestSetup();
+        sameSetup = sameSetup ? null : prior ? { id: prior.id, ...prior.comparisonContext } : null;
+        changed(); return;
+      }
       if (action === 'back') { navigate('home'); return; }
       if (action === 'play') { await playPlaylist(); return; }
       if (action === 'end') { await feature.endPlaylist({ partial: true, reason: 'early_end' }); quitPlaylist(); return; }
       await task(async () => {
         if (action === 'enable-camera') return enableCamera();
         if (action === 'stop-camera') return stopCamera();
-        if (action === 'camera-role') { role = payload === 'side' ? 'side' : 'front'; return; }
+        if (action === 'camera-role') { role = payload === 'side' ? 'side' : 'front'; sameSetup = null; return; }
         if (action === 'pause-playback' && playback) { if (playbackPaused) { if (await surface?.resume()) playbackPaused = false; } else { surface?.pause(); playbackPaused = true; } return; }
         if (action === 'refresh') { await refreshSlots(); await refreshFeedback(); return; }
-        if (action === 'feedback' && typeof payload === 'string') { selectedId = payload; feedback = null; navigate('workout-feedback'); await refreshFeedback(); return; }
+        if (action === 'feedback' && typeof payload === 'string') { if (selectedId !== payload) sameSetup = null; selectedId = payload; feedback = null; navigate('workout-feedback'); await refreshFeedback(); return; }
         if (action === 'delete' && typeof payload === 'string') { await current().delete(payload); if (selectedId === payload) { selectedId = null; feedback = null; playback = false; surface?.clear(); } await refreshSlots(); return; }
         if (action === 'playback' && payload.id) {
           const data = await current().playback(payload.id, payload.view);
@@ -246,7 +267,10 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     },
     async startPlaylist(context) {
       if (!pro() || !auth.athlete || !context.fullPlaylist || context.purpose !== 'play') return false;
-      const started = await capture().startPlaylist(context);
+      const activeController = capture(); // Refresh account before reading its per-workout choice.
+      const comparisonContext = { setupId: sameSetup?.setupId ?? crypto.randomUUID(),
+        mode: getMenu()?.xr?.active ? 'vr' : 'webcam' };
+      const started = await activeController.startPlaylist({ ...context, comparisonContext });
       if (started) {
         const active = controller, token = generation;
         selectedId = active.snapshot.sessionId; schedulePoll();

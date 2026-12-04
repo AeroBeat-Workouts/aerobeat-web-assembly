@@ -51,12 +51,11 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     const cameras = Array.isArray(state.cameras) ? state.cameras.slice(0, 2) : [];
     const lines = [
       WORKOUT_RECORDING_COPY.slots,
-      `${slots.length} of 3 slots used${state.replacesLabel ? ` · Next replaces ${text(state.replacesLabel)}` : ""}`,
-      status,
-      ...cameras.map((camera) => `${text(camera.role, "Camera")}: ${text(camera.status, "Not ready")}`)
+      `${slots.length} of 3 slots used${state.replacesLabel ? ` · Next replaces ${text(state.replacesLabel)}` : ""}`
     ];
+    const cameraLines = cameras.map((camera) => `${text(camera.role, "Camera")}: ${text(camera.status, "Not ready")}`);
     if (isFeedback) {
-      lines.push(WORKOUT_RECORDING_COPY.estimates);
+      lines.push(status, ...cameraLines, WORKOUT_RECORDING_COPY.estimates);
       if (state.state === "processing" || state.state === "uploading") lines.push("You can leave and return while your workout is processed.");
       const observations = Array.isArray(state.observations) ? state.observations : [];
       for (const observation of observations.slice(0, 3)) {
@@ -65,7 +64,9 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       if (!observations.length && state.state === "ready") lines.push("Not enough usable tracking for form tips.");
       if (state.comparison) lines.push(text(state.comparison));
     } else {
-      lines.push(WORKOUT_RECORDING_COPY.consent, WORKOUT_RECORDING_COPY.permission);
+      // Required consent/permission copy precedes optional status and setup details.
+      lines.push(WORKOUT_RECORDING_COPY.consent, WORKOUT_RECORDING_COPY.permission,
+        'Same camera setup as previous workout.', status, ...cameraLines);
       if (!state.pro) lines.push("Sign in with Pro to record. Existing recordings remain available to view or delete.");
       else if (!cameras.some((camera) => camera.status === "ready")) lines.push("At least one ready webcam is required, including for VR play.");
     }
@@ -98,6 +99,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       button("side", "Play side video", 1210, 880, "playback", { id: state.recordingId, view: "side" }, !state.sideAvailable);
       button("delete", "Delete workout", 1210, 790, "delete", state.recordingId, !state.recordingId);
     } else {
+      button("same-setup", `Same setup: ${state.sameSetup ? 'On' : 'Off'}`, 390, 790, "same-setup", undefined, !state.pro || state.busy || !state.canCompareSetup);
       button("enable", "Enable recording mode", 800, 790, "enable-camera", { role: state.cameraRole ?? "front" }, !state.pro || state.busy || state.cameraArmed);
       button("role", state.cameraRole === "side" ? "Camera: Side" : "Camera: Front", 1210, 790, "camera-role", state.cameraRole === "side" ? "front" : "side", state.busy || state.cameraArmed);
       button("play", "Play", 800, 880, "play", undefined, !state.pro || state.busy || !cameras.some((camera) => camera.status === "ready"));

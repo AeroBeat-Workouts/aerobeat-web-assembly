@@ -71,6 +71,33 @@ test('feedback playback and deletion carry owned recording identifier; no metric
   assert.deepEqual(s.calls, [['playback',{id:'r1',view:'front'}],['delete','r1']]);
 });
 
+test('same setup native pill defaults off, uses empty action cell, and toggles only with explicit eligible choice', () => {
+  const s = setup(); s.panel.show({ pro: true });
+  const button = s.live.get('recording-same-setup');
+  assert.equal(button.label, 'Same setup: Off'); assert.equal(button.disabled, true);
+  assert.equal(button.x, 390); assert.equal(button.y, 790);
+  button.onSelect(); assert.deepEqual(s.calls, []);
+  s.panel.update({ canCompareSetup: true }); button.onSelect();
+  assert.deepEqual(s.calls, [['same-setup', undefined]]);
+  s.panel.update({ sameSetup: true }); assert.equal(button.label, 'Same setup: On');
+  s.draw(); assert.ok(s.drawn.includes('Same camera setup as previous workout.'));
+  assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.permission));
+  for (const state of [{ busy: true }, { busy: false, pro: false }, { pro: true, canCompareSetup: false }]) {
+    s.panel.update(state); assert.equal(button.disabled, true);
+    button.onSelect(); assert.equal(s.calls.length, 1);
+  }
+});
+
+test('preview keeps permission and consent before optional status and comparison detail', () => {
+  const s = setup();
+  s.panel.show({ pro: true, mediaVisible: true, status: 'Long status '.repeat(20),
+    replacesLabel: 'Long replacement '.repeat(20), cameras: [{ role: 'front', status: 'ready' }, { role: 'side', status: 'ready' }] });
+  s.draw();
+  assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.consent));
+  assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.permission));
+  assert.ok(s.drawn.indexOf(WORKOUT_RECORDING_COPY.permission) < s.drawn.indexOf('Same camera setup as previous workout.'));
+});
+
 test('hide/dispose release parts and stale event handlers cannot record', () => {
   const s = setup(); s.panel.show({pro:true}); const callback = s.live.get('recording-enable').onSelect;
   s.panel.hide(); assert.equal(s.live.size,0); callback(); assert.deepEqual(s.calls,[]);
