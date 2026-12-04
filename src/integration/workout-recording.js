@@ -208,6 +208,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       analysis: s?.analysis, errorCode: s?.error || null,
       startClock: s?.startClock ? { ...s.startClock } : null,
       sameSetup: Boolean(sameSetup), canCompareSetup: Boolean(latestSetup()) && auth.athlete?.athleteId === accountId,
+      cameraOnlyScreen: cameraMode !== 'play-front' && Boolean(stream || s?.state === 'saving'),
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
       state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),
       status: [error || projected?.status || (s?.recordingLimitReached ? 'Recording stopped at the time limit. Your workout can continue.' : s?.state === 'paused' && s?.pauseSupported === false ? 'This browser keeps recording while your workout is paused.' : s?.state === 'saved' ? 'Video saved. Refresh feedback to check availability.' : stream ? cameraMode === 'play-front' ? 'Camera ready. Play from here or your headset.' : 'Camera ready. Start the workout on your player.' : 'Enable recording on one or two signed-in camera devices.'),
@@ -257,6 +258,8 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       return { parts: [], update() { panel.update(project()); }, reveal() {}, remove() { feedbackVisible = false; panel.dispose(); surface?.hide(); } };
     },
     async action(action, payload = {}) {
+      // Old controls cannot leave the dedicated page or cancel its retained save.
+      if (view().cameraOnlyScreen && (controller?.snapshot.state === 'saving' || !['stop-camera','end'].includes(action))) return false;
       if (action === 'same-setup') {
         if (busy || disposed || !auth.athlete || !pro()) return;
         current();
@@ -270,7 +273,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
         cameraMode = payload; role = cameraMode === 'side-only' ? 'side' : 'front'; sameSetup = null;
         changed(); return true;
       }
-      if (action === 'back') { if (cameraMode !== 'play-front' && stream) return false; navigate('home'); return; }
+      if (action === 'back') { navigate('home'); return; }
       if (action === 'play') { if (disposed || busy || starting || cameraMode !== 'play-front') return false; await playPlaylist(); return; }
       if (action === 'end') {
         if (cameraMode !== 'play-front') return task(stopCamera);

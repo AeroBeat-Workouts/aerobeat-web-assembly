@@ -137,6 +137,7 @@ for (const [cameraMode, kind, role] of [['play-front', 'player', 'front'], ['fro
     await f.feature.action('enable-camera');
     assert.equal(f.feature.view().startClock, null);
     assert.equal(f.feature.view().cameraArmed, true);
+    assert.equal(f.feature.view().cameraOnlyScreen, cameraMode !== 'play-front');
     const registrations = f.calls.filter((call) => call.url.endsWith('/devices'));
     assert.equal(registrations.length, 1);
     assert.equal(registrations[0].body.kind, kind); assert.equal(registrations[0].body.role, role);
@@ -154,6 +155,7 @@ for (const [cameraMode, kind, role] of [['play-front', 'player', 'front'], ['fro
       assert.equal(f.feature.view().startClock, null);
       await f.feature.action('end'); // Even stale global End action is LOCAL in quiet-camera mode.
       assert.equal(f.cameraEnded, true); assert.equal(f.feature.view().cameraArmed, false);
+      assert.equal(f.feature.view().cameraOnlyScreen, false, 'pre-start cancellation restores setup');
       assert.equal(f.quits, 0); assert.equal(f.routes.includes('workout-feedback'), false);
       assert.equal(f.calls.filter((call) => call.method === 'DELETE' && call.url.endsWith('/devices/camera-a')).length, 1);
       assert.equal(f.feature.view().cameraMode, cameraMode); assert.equal(f.feature.view().cameraOnly, true);
@@ -332,6 +334,15 @@ for (const cameraMode of ['play-front', 'front-only', 'side-only']) {
     assert.equal(f.mediaState, 'inactive'); assert.equal(f.cameraEnded, true, 'only silent lease is released');
     assert.equal(f.borrowedCameraEnded, false, 'borrowed CV/session track stays live');
     assert.equal(f.feature.view().busy, false, 'local stop does not wait for global End');
+    assert.equal(f.feature.view().cameraArmed, false, 'released lease must not be presented as armed');
+    assert.equal(f.feature.view().cameraOnlyScreen, cameraMode !== 'play-front');
+    if (cameraMode !== 'play-front') {
+      const count = f.calls.length, routes = [...f.routes];
+      for (const action of ['back','enable-camera','camera-role','feedback','delete','playback','same-setup','refresh','play','stop-camera','end']) {
+        assert.equal(await f.feature.action(action, 'play-front'), false, `pending quiet save rejects stale ${action}`);
+      }
+      assert.equal(f.calls.length, count); assert.deepEqual(f.routes, routes);
+    }
     assert.equal(f.calls.some((call) => call.url === 'https://storage.example.test/tail'), true);
     assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
     const polls = f.calls.filter((call) => call.url.endsWith('/heartbeat')).length;
@@ -348,8 +359,28 @@ for (const cameraMode of ['play-front', 'front-only', 'side-only']) {
     assert.equal(finals[0].body.partial, true); assert.equal(finals[0].body.reason, 'early_end');
     assert.equal(finals[0].body.actualEndMs - finals[0].body.actualStartMs, 500);
     assert.equal(finals[0].body.elapsedMs, 500);
+    assert.equal(f.feature.view().cameraOnlyScreen, false, 'saving complete releases the quiet page');
     assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, cameraMode === 'play-front' ? 1 : 0);
     assert.equal(f.calls.some((call) => call.method === 'DELETE'), false);
+  });
+}
+
+for (const recovery of ['encoder failure','signout','app disposal']) {
+  test(`pending camera-only quiet page releases on ${recovery}`, async (t) => {
+    const f = scheduledFixture(t, { holdTail: true });
+    await f.feature.action('camera-role', 'front-only'); await f.feature.action('enable-camera');
+    f.advance(3000); await flush(); f.advance(0); await flush(); f.advance(500);
+    await f.feature.action('end'); await flush();
+    assert.equal(f.feature.view().cameraArmed, false); assert.equal(f.feature.view().cameraOnlyScreen, true);
+    if (recovery === 'encoder failure') f.failEncoder();
+    else if (recovery === 'signout') { f.auth.athlete = null; f.feature.accountChanged(); }
+    else f.feature.dispose();
+    await flush();
+    assert.equal(f.feature.view().cameraOnlyScreen, false); assert.equal(f.feature.view().cameraArmed, false);
+    assert.equal(f.borrowedCameraEnded, false);
+    f.releaseTail(); await flush();
+    assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+    if (recovery !== 'app disposal') { await f.feature.action('back'); assert.equal(f.routes.at(-1), 'home'); }
   });
 }
 

@@ -61,15 +61,15 @@ test('three approved modes cycle their pinned payloads, independently of video r
     ['front-only', true, 'Front camera only', 'side-only'],
     ['side-only', true, 'Side camera only', 'play-front']
   ]) {
-    s.panel.update({ cameraMode, cameraOnly, cameraArmed: false, busy: false });
+    s.panel.update({ cameraMode, cameraOnly, cameraOnlyScreen: false, cameraArmed: false, busy: false });
     const role = s.live.get('recording-role'), stale = role.onSelect;
     assert.equal(role.label, label); role.onSelect();
     assert.deepEqual(s.calls.at(-1), ['camera-role', next]);
     const count = s.calls.length;
     s.panel.update({ busy: true }); stale(); assert.equal(s.calls.length, count);
-    s.panel.update({ busy: false, cameraArmed: true }); stale(); assert.equal(s.calls.length, count);
-    // Local Stop leaves this exact camera-only mode selected and restores the roles/consent panel.
-    s.panel.update({ cameraArmed: false });
+    s.panel.update({ busy: false, cameraArmed: true, cameraOnlyScreen: cameraOnly }); stale(); assert.equal(s.calls.length, count);
+    // Setup-only cancellation (no retained save) restores consent without changing the selected mode.
+    s.panel.update({ cameraArmed: false, cameraOnlyScreen: false });
     assert.equal(s.live.get('recording-role').label, label);
     assert.equal(s.live.has('recording-play'), !cameraOnly);
   }
@@ -130,7 +130,7 @@ test('armed camera-only screen prunes all navigation/play and stale callbacks, k
   const s = setup(); s.panel.show({ pro: true, cameras: [{ role: 'front', status: 'ready' }] });
   const stalePlay = s.live.get('recording-play').onSelect, staleBack = s.live.get('recording-back').onSelect;
   for (const role of ['front', 'side']) {
-    s.panel.update({ cameraOnly: true, cameraArmed: true, cameraRole: role, state: 'recording', mediaVisible: true });
+    s.panel.update({ cameraOnly: true, cameraOnlyScreen: true, cameraArmed: true, cameraRole: role, state: 'recording', mediaVisible: true });
     assert.deepEqual([...s.live.keys()].sort(), ['recording-content', 'recording-stop-camera']);
     assert.equal(s.live.get('recording-content').w, 1480);
     s.draw(); assert.ok(s.drawn.includes(`${role === 'side' ? 'Side' : 'Front'} camera only`));
@@ -139,8 +139,14 @@ test('armed camera-only screen prunes all navigation/play and stale callbacks, k
   const stop = s.live.get('recording-stop-camera');
   assert.equal(stop.label, 'End camera recording'); stop.onSelect();
   assert.deepEqual(s.calls, [['stop-camera', undefined]], 'never global end');
-  s.panel.update({ state: 'uploading' });
+  const staleStop = stop.onSelect;
+  s.panel.update({ state: 'uploading', cameraArmed: false, cameraOnlyScreen: true });
+  assert.deepEqual([...s.live.keys()].sort(), ['recording-content', 'recording-stop-camera']);
   assert.equal(s.live.get('recording-stop-camera').disabled, true);
+  s.draw(); assert.ok(s.drawn.some((text) => text.startsWith('Keep this page open until the player ends')));
+  staleStop(); staleBack(); stalePlay(); assert.equal(s.calls.length, 1, 'stale callbacks cannot cancel or leave a pending save');
+  s.panel.update({ state: 'saved', cameraOnlyScreen: false });
+  assert.ok(s.live.has('recording-back')); assert.ok(s.live.has('recording-role')); assert.ok(s.live.has('recording-enable'));
 });
 
 test('camera-only setup has no Play; returning to combined mode restores normal webcam controls', () => {

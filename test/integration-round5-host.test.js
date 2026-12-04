@@ -11,6 +11,7 @@ import { renderIssueChooser, playlistIssueContext, issueFormUrl } from '../src/i
 import { renderSettings, renderAccount, renderSetupBirthday, renderSetupHandle, renderSetupRights } from '../src/integration/round5-account.js';
 import { renderPlaying, renderPaused, renderBetween } from '../src/integration/round5-gameplay.js';
 import { renderDeviceSignIn } from '../src/integration/round5-account-extra.js';
+import { createWorkoutRecordingPanel } from '../src/menu/workout-recording-panel.js';
 
 const source = readFileSync(new URL('../src/integration/app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('function bindRound5('), source.indexOf('// Menu → game'));
@@ -45,6 +46,7 @@ function fixture() {
   const menu = menuFixture(), kit = kitFixture(), calls = [];
   const daily = { id: 'daily-real', name: 'Real daily', source: 'aerobeat-api', maps: [{ id: 'map-real', songName: 'Real song', artist: 'Real artist' }] };
   const snapshot = { obstaclesEnabled: true, untouched: 'existing setup' };
+  const recording = { pro: true, cameraOnly: false, cameraOnlyScreen: false, cameraArmed: false, state: 'ready' };
   const mix = { musicVolume: 0.5, sfxVolume: 0.5 };
   const context = {
     menu, pc: {}, round5Host: null, vertical: { route: 'setup', difficulty: 'auto', error: '', busy: false, page: 0 },
@@ -57,6 +59,11 @@ function fixture() {
     friendsCtl: null, kitHost: null, overlays: { reset() {} },
     window: { open(...args) { calls.push(['popup', ...args]); } }, stopMenuCamera() { calls.push(['camera-stop']); },
     auth: { athlete: null, async signIn() { calls.push(['sign-in']); } },
+    workoutRecording: { view: () => ({ ...recording }), render(kit, feedback) {
+      const panel = createWorkoutRecordingPanel({ kit, onAction: (...args) => calls.push(['recording', ...args]) });
+      panel.show({ ...recording, screen: feedback ? 'feedback' : 'setup' });
+      return { parts: [], reveal() {}, update() { panel.update(recording); }, remove() { panel.dispose(); } };
+    } },
     themeCatalog: { themes: [] }, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
@@ -75,8 +82,27 @@ function fixture() {
   vm.runInContext(`${block}\nthis.probe = {bindRound5, showRound5, selectPlaylist, syncDifficulty, refreshRound5, leaveRound5, mountFlatGameplay, flatGameCommand, syncFlatGameplay};`, context);
   context.probe.bindRound5(menu);
   const part = (name) => [...kit.items].find((p) => p.key === name);
-  return { context, menu, kit, calls, daily, snapshot, part };
+  return { context, menu, kit, calls, daily, snapshot, recording, part };
 }
+
+test('dedicated pending save retains quiet route and real panel without normal chrome after camera lease ends', () => {
+  for (const xr of [false, true]) {
+    const f = fixture(), c = f.context; c.menu.xr.active = xr;
+    Object.assign(f.recording, { cameraOnly: true, cameraOnlyScreen: true, cameraArmed: false, state: 'uploading' });
+    for (const staleRoute of ['home', 'settings', 'workout-feedback']) {
+      c.probe.showRound5(staleRoute);
+      assert.equal(c.vertical.route, 'workout-recording');
+      assert.deepEqual([...f.kit.items].map((p) => p.key).sort(), ['recording-content', 'recording-stop-camera']);
+      assert.equal(f.part('recording-stop-camera').disabled, true);
+    }
+    Object.assign(f.recording, { cameraOnlyScreen: false, state: 'saved' });
+    c.probe.showRound5('settings'); assert.equal(c.vertical.route, 'settings');
+    assert.ok(f.part('strip-settings')); assert.ok(f.part('strip-fullscreen'));
+    Object.assign(f.recording, { cameraOnly: false, cameraArmed: true, state: 'recording' });
+    c.probe.showRound5('workout-recording');
+    assert.ok(f.part('recording-end')); assert.ok(f.part('recording-back')); assert.ok(f.part('strip-settings'));
+  }
+});
 
 test('host binds existing build identity to the same noninteractive Settings footer in flat and XR', () => {
   for (const xr of [false, true]) {
