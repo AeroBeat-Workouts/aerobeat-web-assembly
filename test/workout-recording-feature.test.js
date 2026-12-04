@@ -10,7 +10,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 // Real feature/controller/recorder with browser primitives replaced only at globals.
 function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  let clock = 1000, cameraTrack, starts = 0, quits = 0, ended = false, releaseTail;
+  let clock = 1000, cameraTrack, media, starts = 0, quits = 0, ended = false, releaseTail;
   const tail = new Promise((resolve) => { releaseTail = resolve; });
   const epoch = 1796324400000, calls = [], routes = [];
   class Track extends EventTarget {
@@ -25,7 +25,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
   }
   class Media extends EventTarget {
     static isTypeSupported(type) { return type === 'video/webm'; }
-    constructor() { super(); this.state = 'inactive'; }
+    constructor() { super(); this.state = 'inactive'; media = this; }
     start() { this.state = 'recording'; starts++; }
     stop() {
       this.state = 'inactive';
@@ -71,6 +71,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false } = {}) {
     playPlaylist: () => {}, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
   t.after(() => feature.dispose());
   return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; },
+    failEncoder() { media.dispatchEvent(new Event('error')); },
     failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
 }
@@ -391,6 +392,35 @@ test('ordinary ineligibility and rejected server start never issue paired-camera
   assert.equal(await f.feature.startPlaylist(playlist), false);
   assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, 0);
   assert.equal(f.quits, 0);
+});
+
+test('ordinary feature end reaches winning controller after real encoder failure without false finalize', async (t) => {
+  const f = scheduledFixture(t);
+  await f.feature.action('enable-camera');
+  const starting = f.feature.startPlaylist(playlist); await flush(); f.advance(3000);
+  assert.equal(await starting, true);
+  f.failEncoder(); await flush();
+  assert.equal(f.feature.view().state, 'failed');
+  assert.equal(await f.feature.endPlaylist({ partial: true }), true);
+  await f.feature.endPlaylist(); await flush();
+  const ends = f.calls.filter((call) => call.url.endsWith('/end'));
+  assert.equal(ends.length, 1);
+  assert.equal(ends[0].body.deviceId, 'camera-a');
+  assert.equal(ends[0].body.reason, 'camera_failure');
+  assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+  assert.equal(f.feature.view().state, 'failed');
+  assert.equal(f.starts, 1);
+});
+
+test('ordinary failed feature end cannot use a changed account', async (t) => {
+  const f = scheduledFixture(t);
+  await f.feature.action('enable-camera');
+  const starting = f.feature.startPlaylist(playlist); await flush(); f.advance(3000);
+  assert.equal(await starting, true);
+  f.failEncoder(); await flush();
+  f.auth.athlete = { athleteId: 'other-athlete' };
+  await f.feature.endPlaylist({ partial: true });
+  assert.equal(f.calls.some((call) => call.url.endsWith('/end') || call.url.endsWith('/finalize')), false);
 });
 
 test('successful accepted schedule can still proceed without end', async (t) => {

@@ -272,7 +272,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       void controller.setPaused(paused);
     },
     async endPlaylist(ending) {
-      if (!controller?.snapshot.sessionId || ['idle','failed','disposed'].includes(controller.snapshot.state)) return false;
+      if (!controller?.snapshot.sessionId || ['idle','disposed'].includes(controller.snapshot.state)) return false;
       const active = controller;
       selectedId = active.snapshot.sessionId;
       // Route immediately, keeping upload/finalization visible rather than hiding
