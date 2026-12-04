@@ -221,7 +221,7 @@ function bindRound5(m) {
     const id = m.screen?.id;
     if (state.mode === "game") {
       camera?.setVisible(false);
-      if (!gameRunActive() || !flatUi.phase || (!flatGameActive() && flatUi.phase !== "between")) { host.suspend(); game.setHostedXrHudVisible(true); }
+      if (!gameRunActive() || !flatUi.phase || (!flatGameActive() && !["between", "paused"].includes(flatUi.phase))) { host.suspend(); game.setHostedXrHudVisible(true); }
       nativeScreen = id; return;
     }
     if (kitHost?.open) { host.suspend(); game.setHostedXrHudVisible(true); camera?.setVisible(true); nativeScreen = id; return; }
@@ -263,11 +263,16 @@ function flatGameView(snapshot) {
     positionSec: Number.isFinite(session?.timelinePositionMs) ? session.timelinePositionMs / 1000 : undefined,
     durationSec: snapshot?.services?.audio?.durationSeconds ?? flatUi.view?.durationSec,
     volume: { music: mix.musicVolume * 10, sfx: mix.sfxVolume * 10 },
-    busy: !["playing", "countdown", "paused_manual"].includes(session?.state) };
+    busy: !["playing", "countdown", "paused_manual"].includes(session?.state),
+    unavailable: run.xr ? { restart: "No public restart action", calibrate: "XR: use controller stick", recenter: "No public recenter action",
+      rewind: "No seek API", seek: "No seek API", songJump: "No public song-jump action" } : undefined };
 }
 function showFlatGameplay(phase, view = flatUi.view) {
-  // XR keeps its stock gameplay/Pause owner; only approved Between shares this host.
-  if (!gameRunActive() || (phase !== "between" && !flatGameActive())) return;
+  if (!gameRunActive()) return;
+  // XR gameplay/countdown stays native. Only mounted approved Pause/Between cards take presentation.
+  if (state.run.xr && phase !== "between" && phase !== "paused") {
+    flatUi.phase = null; leaveRound5(); if (!menu.hidden) menu.setHidden(true); return;
+  }
   flatUi.phase = phase; flatUi.view = view;
   // Hidden disables ALL native extras. Keep it false while these parts own input;
   // createRound5Host suppresses only stock roots/handles on every update.
@@ -280,20 +285,21 @@ function showFlatGameplay(phase, view = flatUi.view) {
   }) : phase === "paused"
     ? renderPaused(kit, view, {
       resume: () => { void flatGameCommand("resume"); },
-      calibrate: state.run?.purpose === "play" && typeof game.forceCalibrate === "function" ? () => { void flatGameCommand("calibrate"); } : undefined,
-      end: () => { if (!flatUi.busy && flatGameActive()) backButton.click(); },
+      calibrate: flatGameActive() && state.run?.purpose === "play" && typeof game.forceCalibrate === "function" ? () => { void flatGameCommand("calibrate"); } : undefined,
+      end: () => { if (!flatUi.busy && gameRunActive()) backButton.click(); },
+      exitVr: state.run.xr && typeof game.exitVr === "function" ? () => { void game.exitVr().catch((error) => say(message(error))); } : undefined,
       fullscreen: document.documentElement?.requestFullscreen ? () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) => say(message(error))); } : undefined,
       scroll: (scroll) => { flatUi.view = { ...flatUi.view, scroll }; round5Host.update(flatUi.view); },
       volume: (key, value) => {
-        if (!flatGameActive() || flatUi.busy) return;
+        if (!gameRunActive() || flatUi.busy) return;
         const mix = getAudioMixSnapshot();
         setAudioMixSnapshot({ ...mix, [key === "music" ? "musicVolume" : "sfxVolume"]: value / 10 });
         flatUi.view = { ...flatUi.view, volume: { music: getAudioMixSnapshot().musicVolume * 10, sfx: getAudioMixSnapshot().sfxVolume * 10 } };
         round5Host.update(flatUi.view);
       },
     }) : renderPlaying(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
-  // Only the mounted Between card replaces native XR presentation; input remains game-owned.
-  game.setHostedXrHudVisible(!(state.run.xr && round5Host.active && round5Host.route === "between"));
+  // Only actual mounted cards replace native XR presentation; input remains game-owned.
+  game.setHostedXrHudVisible(!(state.run.xr && round5Host.active && ["between", "paused"].includes(round5Host.route)));
 }
 function mountFlatGameplay(run) {
   if (!gameRunActive(run)) return;
@@ -304,7 +310,7 @@ function mountFlatGameplay(run) {
 }
 async function flatGameCommand(command) {
   const run = state.run, map = run?.map;
-  if (!gameRunActive(run, map) || flatUi.busy || (!flatGameActive(run, map) && (flatUi.phase !== "between" || !["pause", "resume"].includes(command)))) return;
+  if (!gameRunActive(run, map) || flatUi.busy || (!flatGameActive(run, map) && (!["between", "paused"].includes(flatUi.phase) || !["pause", "resume"].includes(command)))) return;
   flatUi.busy = true; round5Host.update({ ...flatUi.view, busy: true });
   try {
     // Public methods already return their one authoritative full snapshot. Do not
@@ -357,7 +363,7 @@ function syncFlatGameplay(gameplay) {
     if (!menu.hidden) menu.setHidden(true);
     return;
   }
-  if (syncBetween(gameplay) || !flatGameActive()) return;
+  if (syncBetween(gameplay)) return;
   if (session?.state === "paused_manual" && flatUi.phase !== "paused") {
     showFlatGameplay("paused", flatGameView(game.getSnapshot()));
   } else if (flatUi.phase === "paused" && session?.state !== "paused_manual") {

@@ -90,6 +90,19 @@ test('VR pause has Recenter/Exit VR geometry; unsupported capabilities never act
   assert.deepEqual(calls, []); f.select(part(s, 'pause-exitvr')); assert.deepEqual(calls, [['exitVr']]);
 });
 
+test('XR unsupported actions retain native parts and draw their supplied reasons without acting', (t) => {
+  const f = fixture(t), calls = [], unavailable = { restart: 'No public restart action', calibrate: 'XR: use controller stick', recenter: 'No public recenter action', rewind: 'No seek API', seek: 'No seek API', songJump: 'No public song-jump action' };
+  const s = renderPaused(f.kit, { ...view, xr: true, unavailable }, capture(['resume', 'exitVr', 'end', ...Object.keys(unavailable)], calls)); f.tick();
+  for (const key of ['pause-restart', 'pause-calibrate', 'pause-recenter', 'rewind', 'seek-25', 'seek-50', 'seek-75', 'pause-song-0']) {
+    const p = part(s, key); assert.equal(Boolean(p.hidden), false); assert.equal(p.disabled, true); assert.ok(p.sub); f.select(p); p.onSelect();
+  }
+  assert.deepEqual(calls, []);
+  for (const reason of new Set(Object.values(unavailable))) assert.ok(f.text.some((p) => p.value.startsWith(reason)), `reason drawn: ${reason}`);
+  f.select(part(s, 'pause-resume')); f.select(part(s, 'pause-exitvr')); f.select(part(s, 'pause-quit'));
+  assert.deepEqual(calls, [['resume'], ['exitVr'], ['end']]);
+  assert.deepEqual(shape(part(s, 'pause-panel')), [560, 470, 720, 620, 1.6]);
+});
+
 test('unknown pause position/score/volume has no invented values, fill or played history', (t) => {
   const f = fixture(t), s = renderPaused(f.kit, { playlist, xr: false }, capture(['rewind', 'seek', 'volume'], []));
   assert.equal(part(s, 'rewind').disabled, true); assert.equal(part(s, 'seek-25').disabled, true); assert.equal(part(s, 'vol-music').disabled, true);

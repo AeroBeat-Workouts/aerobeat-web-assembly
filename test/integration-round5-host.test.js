@@ -62,7 +62,7 @@ function fixture() {
     themeCatalog: { themes: [] }, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
-    game: { hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
+    game: { getSnapshot() { calls.push(['snapshot']); return { services: { gameplay: context.flatUi.session } }; }, hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
     accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
@@ -225,22 +225,30 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscriptio
   if (xr) {
     assert.equal(f.menu.hidden, true); assert.equal(c.round5Host.active, false);
     listener(snapshot('paused_manual', null)); f.menu.tick();
-    assert.equal(c.round5Host.active, false, 'ordinary XR Pause/B remains game-owned');
-    assert.equal(c.game.hostedXrHudVisible, true);
-    assert.equal(f.part('hud-pause'), undefined); assert.equal(f.part('pause-resume'), undefined);
-    assert.equal(f.menu.stock.root.enabled, true); assert.equal(f.menu.stock.handle.disabled, false);
+    assert.equal(c.round5Host.route, 'paused', 'ordinary native XR Pause now mounts the registered Pause card');
+    assert.equal(c.game.hostedXrHudVisible, false);
+    assert.equal(f.part('hud-pause'), undefined); assert.ok(f.part('pause-resume'));
+    assert.equal(f.menu.stock.root.enabled, false); assert.equal(f.menu.stock.handle.disabled, true);
+    const reads = f.calls.filter((p) => p[0] === 'snapshot').length;
+    for (let i = 0; i < 20; i++) { listener(snapshot('paused_manual', null)); f.menu.tick(); }
+    assert.equal(f.calls.filter((p) => p[0] === 'snapshot').length, reads, 'no per-frame full snapshots');
+    listener(snapshot('countdown', 3));
+    assert.equal(c.round5Host.route, null); assert.equal(c.game.hostedXrHudVisible, true);
+    assert.equal(f.menu.hidden, true);
   }
   c.round5Host.dispose(); assert.equal(disposals, 1);
   f.menu.destroy(); assert.equal(disposals, 1); listener(snapshot('countdown', 1)); assert.equal(c.round5Host.active, false);
 });
 
-for (const cleanup of ['leave', 'dispose', 'menu-destroy', 'invalid-run', 'stopped']) test(`mounted XR Between returns native HUD ownership on ${cleanup}`, () => {
+for (const phase of ['between', 'paused']) for (const cleanup of ['leave', 'dispose', 'menu-destroy', 'invalid-run', 'stopped']) test(`mounted XR ${phase} returns native HUD ownership on ${cleanup}`, () => {
   const f = fixture(), c = f.context, run = runFixture(f, true);
-  const next = { id: 'next-real', songName: 'Incoming' };
-  run.queue.push(next); run.songs.push({ map: run.map, end: 'completed' }); run.position = 1; run.map = next;
-  c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
-  c.probe.mountFlatGameplay(run);
-  assert.equal(c.round5Host.route, 'between'); assert.equal(c.game.hostedXrHudVisible, false);
+  if (phase === 'between') {
+    const next = { id: 'next-real', songName: 'Incoming' };
+    run.queue.push(next); run.songs.push({ map: run.map, end: 'completed' }); run.position = 1; run.map = next;
+    c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
+    c.probe.mountFlatGameplay(run);
+  } else c.probe.syncFlatGameplay({ session: { state: 'paused_manual' } });
+  assert.equal(c.round5Host.route, phase); assert.equal(c.game.hostedXrHudVisible, false);
   if (cleanup === 'leave') c.probe.leaveRound5();
   if (cleanup === 'dispose') c.round5Host.dispose();
   if (cleanup === 'menu-destroy') f.menu.destroy();
@@ -262,6 +270,34 @@ function runFixture(f, xr = false) {
   return run;
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('XR Pause binds only public supported actions and releases presentation on native Resume', async () => {
+  const f = fixture(), { context: c, part, menu, calls } = f;
+  c.game.forceCalibrate = () => { throw new Error('camera recovery must never run in XR'); };
+  c.game.exitVr = async () => { calls.push(['exit-vr']); };
+  c.game.resume = async () => { calls.push(['resume']); return { services: { gameplay: { session: { state: 'countdown' }, countdown: { value: 3 } } } }; };
+  runFixture(f, true);
+  c.probe.syncFlatGameplay({ session: { state: 'paused_manual', timelinePositionMs: 12340 }, scorePartitions: [{ score: 4321 }] });
+  const resumeId = part('pause-resume').id;
+  assert.equal(c.flatUi.view.xr, true); assert.equal(c.flatUi.view.score, 4321);
+  assert.equal(part('pause-fullscreen'), undefined); assert.equal(c.game.hostedXrHudVisible, false);
+  for (const key of ['pause-restart', 'pause-calibrate', 'pause-recenter', 'rewind', 'seek-25', 'seek-50', 'seek-75', 'pause-song-0']) {
+    assert.equal(part(key).disabled, true); assert.ok(part(key).sub); part(key).onSelect();
+  }
+  await c.probe.flatGameCommand('calibrate');
+  part('vol-music').onSelect(); assert.equal(c.getAudioMixSnapshot().musicVolume, 0.7);
+  part('vol-sfx').onSelect(); assert.equal(c.getAudioMixSnapshot().sfxVolume, 0.7);
+  part('pause-exitvr').onSelect(); part('pause-quit').onSelect(); await flush();
+  assert.equal(calls.filter(([key]) => key === 'exit-vr').length, 1);
+  assert.equal(calls.filter(([key]) => key === 'menu').length, 1);
+  for (let i = 0; i < 20; i++) menu.tick();
+  assert.equal(part('pause-resume').id, resumeId); assert.equal(menu.extra.disabled, false);
+  assert.equal(calls.filter(([key]) => key === 'snapshot').length, 1, 'full snapshot once on Pause transition only');
+  part('pause-resume').onSelect(); await flush();
+  assert.equal(calls.filter(([key]) => key === 'resume').length, 1);
+  assert.equal(calls.filter(([key]) => key === 'snapshot').length, 1, 'reuse Resume return instead of another snapshot');
+  assert.equal(c.round5Host.route, null); assert.equal(c.game.hostedXrHudVisible, true); assert.equal(menu.hidden, true);
+});
 
 test('both queued XR start paths bind the native incoming observer after the existing hosted start', () => {
   const start = source.indexOf('  if (xr) {\n    // One VR scene:');

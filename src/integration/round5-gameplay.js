@@ -40,8 +40,8 @@ function screen(kit, initial, actions) {
     },
     action(spec, name, args = () => [], enabled = () => true, patch = () => ({})) {
       return s.add({ ...spec, onSelect: () => {
-        if (!removed && !view.busy && typeof actions[name] === 'function' && enabled(view)) actions[name](...args(view));
-      } }, (v) => ({ ...patch(v), disabled: Boolean(v.busy || typeof actions[name] !== 'function' || !enabled(v)) }));
+        if (!removed && !view.busy && !view.unavailable?.[name] && typeof actions[name] === 'function' && enabled(view)) actions[name](...args(view));
+      } }, (v) => ({ ...patch(v), sub: v.unavailable?.[name], disabled: Boolean(v.busy || v.unavailable?.[name] || typeof actions[name] !== 'function' || !enabled(v)) }));
     },
     update(nextView) { if (removed) return; view = nextView; for (const [part, patch] of bindings) part.set(patch(view)); },
     reveal(options) { if (!removed) kit.reveal(parts, options); },
@@ -64,6 +64,7 @@ export function renderPlaying(kit, view, actions) {
 
 /**
  * Pause view adds {xr:boolean,scroll?:integer,volume?:{music?:0..10,sfx?:0..10}}.
+ * Optional unavailable[action] reasons keep unsupported native parts visible and disabled.
  * REMOUNT on xr change: the approved flat and VR columns have different geometry.
  * actions:{resume(),restart(),calibrate(),fullscreen(),recenter(),exitVr(),end(),
  * rewind(seconds),seek(seconds),songJump(index),scroll(start),volume(key,value)}.
@@ -93,8 +94,10 @@ export function renderPaused(kit, view, actions) {
   const seekPart = (spec, action, args, enabled) => s.action({ kind: 'plate', y: 362, h: 50, depth: 1.56, noMat: true, ...spec,
     draw: (g, w, h) => {
       soft(kit, g, w, h, false, h / 2);
-      if (spec.icon) { glyph(g, spec.icon, 30, h / 2, 9); T(g, spec.label, 52, h / 2 + 6, { size: 17, max: w - 60 }); }
-      else T(g, spec.label, w / 2, h / 2 + 6, { size: 17, align: 'center', max: w - 16 });
+      const reason = s.view.unavailable?.[action], cy = reason ? h / 2 - 8 : h / 2;
+      if (spec.icon) { glyph(g, spec.icon, 30, cy, 9); T(g, spec.label, 52, cy + 6, { size: 17, max: w - 60 }); }
+      else T(g, spec.label, w / 2, cy + 6, { size: 17, align: 'center', max: w - 16 });
+      if (reason) T(g, reason, w / 2, h - 5, { size: 9, weight: 400, align: 'center', color: SOFT, max: w - 12 });
     } }, action, args, enabled);
   seekPart({ x: 310, w: 140, icon: 'rewind', label: '10 s', name: 'rewind' }, 'rewind', () => [10], (v) => known(v.positionSec) && v.positionSec > 0);
   [0.25, 0.5, 0.75].forEach((fraction, i) => seekPart({ x: 485 + i * 126, w: 110, label: `${fraction * 100}%`, name: 'seek-' + fraction * 100 },
@@ -110,7 +113,7 @@ export function renderPaused(kit, view, actions) {
         else T(g, String(i + 1), 30, h / 2 + 6, { size: 16, color: SOFT, align: 'center', max: 36 });
         coverDisc(g, song.coverImage, 74, h / 2, 20);
         T(g, song.title, 106, h / 2 - 2, { size: 19, max: w - 200 });
-        T(g, song.artist ?? '', 106, h / 2 + 17, { size: 13, weight: 400, color: SOFT, max: w - 200 });
+        T(g, [v.unavailable?.songJump, song.artist].filter(Boolean).join(' · '), 106, h / 2 + 17, { size: 13, weight: 400, color: SOFT, max: w - 200 });
         T(g, now ? 'Now' : completed(v, i) ? 'Played' : song.length ?? time(song.durationSec), w - 22, h / 2 + 6,
           { size: 15, weight: 400, align: 'right', color: SOFT, max: 72 });
       } }, 'songJump', (v) => [start(v) + slot], (v) => Boolean(songs(v)[start(v) + slot]) && index(v) !== start(v) + slot,

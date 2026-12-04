@@ -502,6 +502,21 @@ test('natural Between drive admits XR through unchanged native selection, checks
   assert.match(flow, /window\.__xrRec\.calls\.length === 1 && window\.__xrRec\.ends === 0/);
 });
 
+test('XR Pause uses genuine native Resume then preserves the original B-menu/results checks', () => {
+  const start = source.indexOf('B genuinely pauses hosted Play');
+  const flow = source.slice(source.lastIndexOf('    if (vrMode) {', start), source.indexOf('    } else {', start));
+  assert.equal((flow.match(/await button\('b-button'\)/g) ?? []).length, 3);
+  assert.equal((flow.match(/await select\('pause-resume'\)/g) ?? []).length, 1);
+  for (const key of ['pause-panel', 'pause-resume', 'pause-exitvr', 'pause-quit', 'pause-restart', 'pause-calibrate', 'pause-recenter', 'seek-25']) assert.ok(flow.includes(`'${key}'`));
+  assert.match(flow, /part\(key\)\?\.disabled && Boolean\(part\(key\)\.sub\)/);
+  assert.ok(flow.indexOf("snapshot('paused')") < flow.indexOf("select('pause-resume')"));
+  assert.ok(flow.indexOf("select('pause-resume')") < flow.indexOf('second B pauses'));
+  assert.match(flow, /await sameWorld\('native XR Pause UI resumed', true\)/);
+  assert.match(flow, /await waitScreen\(J, 'results', null, 20000\)/);
+  assert.match(flow, /result\.map === map && result\.end === 'stopped'[\s\S]*?result\.requests === 1 && result\.ends === 0/);
+  assert.doesNotMatch(flow, /game\.(pause|resume|stop|endHostedPlay)\(|dispatchEvent\(|\.fulfill\(/);
+});
+
 test('remote fixture path comparison preserves all actual-browser recording guards', () => {
   // Execute only the real path/argv check, not a simulated browser or product flow.
   const code = source.slice(source.indexOf('const browserY4m ='), source.indexOf('} finally { await cdp.detach(); }'));

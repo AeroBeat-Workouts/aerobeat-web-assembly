@@ -1885,7 +1885,19 @@ async function round5FirstVertical(J) {
     if (vrMode) {
       await button('b-button');
       must(`${J.j} B genuinely pauses hosted Play`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
-      await snapshot('paused'); await button('b-button');
+      must(`${J.j} approved XR Pause card exposes supported actions and visible disabled reasons`, await until(page, () => {
+        const x = window.__integration, parts = [...(x.round5.kit?.items ?? [])], part = (key) => parts.find((p) => p.key === key && !p.removing && !p.hidden && p.root.enabled);
+        return x.round5.route === 'paused' && ['pause-panel', 'pause-resume', 'pause-exitvr', 'pause-quit', 'vol-music', 'vol-sfx'].every((key) => part(key) && !part(key).disabled)
+          && ['pause-restart', 'pause-calibrate', 'pause-recenter', 'rewind', 'seek-25', 'seek-50', 'seek-75', 'pause-song-0'].every((key) => part(key)?.disabled && Boolean(part(key).sub));
+      }));
+      await snapshot('paused');
+      await select('pause-resume');
+      must(`${J.j} genuine XR Pause Resume starts native countdown/playing`, await until(page, () => ['countdown', 'playing'].includes(window.__integration.game.graph.gameplay.getSnapshot().session?.state)));
+      must(`${J.j} genuine XR Pause Resume reaches actual playing`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
+      await sameWorld('native XR Pause UI resumed', true);
+      await button('b-button');
+      must(`${J.j} second B pauses the same hosted Play with the approved card`, await until(page, () => window.__integration.round5.route === 'paused' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
+      await button('b-button');
       must(`${J.j} B menu returns genuine results`, await waitScreen(J, 'results', null, 20000));
       const result = await ev(() => { const x = window.__integration; return { map: x.state.lastResult?.map.id, end: x.state.lastResult?.end, mode: x.state.mode, active: x.menu.xr.active, requests: window.__xrRec.calls.length, ends: window.__xrRec.ends }; });
       must(`${J.j} results preserve actual run and single XR session`, result.map === map && result.end === 'stopped' && result.mode === 'menu' && result.active && result.requests === 1 && result.ends === 0, JSON.stringify(result));
