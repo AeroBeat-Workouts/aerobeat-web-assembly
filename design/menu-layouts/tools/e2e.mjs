@@ -1416,6 +1416,26 @@ async function checkpoint() {
   }
 }
 async function change(name) { await click(name); await checkpoint(); }
+async function hoverTooltip(key, expected, panelKey) {
+  const before = (await part(panelKey))?.text;
+  const point = await page.evaluate(key => {
+    const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
+    const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id];
+    return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+  }, key);
+  if (!point) throw new Error(`Tooltip source is not projected: ${key}`);
+  await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
+  const result = await page.evaluate(() => {
+    const tips = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && i.key === 'v2-tooltip');
+    return tips.map(i => ({ hidden: i.hidden, enabled: i.root.enabled, text: window.__mlDrawnText.get(i.canvas) || [],
+      alpha: i.mats.map(m => m.getParameter('uAlpha')?.data) }));
+  });
+  ok(result.length === 1 && !result[0].hidden && result[0].enabled && result[0].text.join(' ') === expected
+    && result[0].alpha.length > 0 && result[0].alpha.every(n => Number.isFinite(n) && n > 0.9), `${key} real hover draws correct text on the one visible shared v2-tooltip: ${JSON.stringify(result)}`);
+  ok(JSON.stringify((await part(panelKey))?.text) === JSON.stringify(before), `${key} tooltip does not paint extra text onto its owning panel`);
+  await page.mouse.move(-10, -10); await checkpoint();
+  ok((await part('v2-tooltip'))?.hidden === true, `${key} tooltip hides after native pointer leave`);
+}
 const surface = key => page.evaluate(key => {
   const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
   if (!i) return null;
@@ -1590,6 +1610,27 @@ async function edgeClick(key, readState) {
   await page.mouse.click(point.x, point.y); await page.mouse.move(-10, -10); await checkpoint();
   ok(JSON.stringify(await readState()) === before, `${key} disabled native click leaves state unchanged`);
 }
+// Pixel-only probe shared by existing scroll checks and Search's painted lists.
+// A hard clip/rounded corner alone cannot satisfy four increasing edge samples.
+await page.evaluate(() => {
+  window.__mlRenderedFadeRamp = (item, viewports) => {
+    const c = item.canvas, data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const left = item.x - item.w / 2, top = item.y - (item.h ?? item.w) / 2, proofs = [];
+    for (const v of viewports) for (const [axis, edge, sign] of [['x', v.x, 1], ['x', v.x + v.w, -1], ['y', v.y, 1], ['y', v.y + v.h, -1]]) {
+      for (let line = 1; line < (axis === 'x' ? v.h : v.w) - 1; line++) {
+        const alpha = [1, 3, 5, 7, 9].map(distance => {
+          const x = axis === 'x' ? edge + sign * distance : v.x + line, y = axis === 'y' ? edge + sign * distance : v.y + line;
+          const cx = Math.floor((x - left) * c.width / item.w), cy = Math.floor((y - top) * c.height / (item.h ?? item.w));
+          return cx >= 0 && cx < c.width && cy >= 0 && cy < c.height ? data[(cy * c.width + cx) * 4 + 3] : null;
+        });
+        if (alpha.every(Number.isFinite) && alpha[4] > 40 && alpha.slice(1, 4).every((a, n) => a > alpha[n] + 2) && alpha[4] >= alpha[3] - 2) {
+          proofs.push({ key: item.key, axis, edge, alpha }); if (proofs.length >= 4) return proofs;
+        }
+      }
+    }
+    return proofs;
+  };
+});
 // Observe the actual meshes and canvases across a trusted native click. Callers
 // supply the product's viewport contract; no callbacks/state are substituted.
 async function smoothChange(name, movingPrefixes, movingKey, axis, direction, viewports) {
@@ -1600,7 +1641,7 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
     const content = live().find(i => i.key === movingKey);
     if (!content) throw new Error(`Missing moving content: ${movingKey}`);
     const statics = live().filter(i => !i.hidden && !moving(i)).map(i => ({ i, root: i.root, base: i.base.clone(), p: i.root.getPosition().clone() }));
-    const frames = [], probe = { frames, clipped: 0, leaks: [], partialTargets: [], staticChanged: [], content };
+    const frames = [], probe = { frames, clipped: 0, fades: [], leaks: [], partialTargets: [], staticChanged: [], content };
     window.__mlScrollProbe = probe;
     const sample = () => {
       const p = content.root.getPosition();
@@ -1616,6 +1657,7 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
         const left = i.x - i.w / 2, top = i.y - i.h / 2;
         if (viewports.some(v => left >= v.x && left + i.w <= v.x + v.w && top >= v.y && top + i.h <= v.y + v.h)) continue;
         probe.clipped++;
+        if (probe.fades.length < 4) probe.fades.push(...window.__mlRenderedFadeRamp(i, viewports));
         if (i.target && !i.disabled) probe.partialTargets.push(i.key);
         const c = i.canvas, data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         let leak = false;
@@ -1640,13 +1682,14 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
   await page.waitForFunction(() => window.__mlScrollProbe?.done === true, null, { timeout: 5000 });
   const probe = await page.evaluate(() => {
     const p = window.__mlScrollProbe;
-    return { frames: p.frames, clipped: p.clipped, leaks: [...new Set(p.leaks)], partialTargets: [...new Set(p.partialTargets)], staticChanged: [...new Set(p.staticChanged)] };
+    return { frames: p.frames, clipped: p.clipped, fades: p.fades, leaks: [...new Set(p.leaks)], partialTargets: [...new Set(p.partialTargets)], staticChanged: [...new Set(p.staticChanged)] };
   });
   const values = probe.frames.map(p => p[axis]), first = values[0], last = values.at(-1), delta = last - first;
   ok(delta * direction > 0 && values.some(v => (v - first) / delta > 0.02 && (v - first) / delta < 0.98), `${name} moves actual content smoothly in the pressed direction through an intermediate position`);
   ok(probe.staticChanged.length === 0, `${name} retains static panel/title/button roots and positions (no screen rebuild): ${JSON.stringify(probe.staticChanged)}`);
   ok(probe.clipped > 0 && probe.leaks.length === 0, `${name} actual partial content texture is clipped to its viewport: ${JSON.stringify(probe.leaks)}`);
   ok(probe.partialTargets.length === 0, `${name} partial clipped targets cannot select: ${JSON.stringify(probe.partialTargets)}`);
+  ok(probe.fades.length >= 4, `${name} actual scrolled canvas pixels have a gradual edge alpha ramp, not only a hard clip: ${JSON.stringify(probe.fades.slice(0, 4))}`);
   await checkpoint();
 }
 async function setupV2(patch = {}, account = 'free') {
@@ -1905,7 +1948,7 @@ async function checkMoreLegal() {
         : { y: now.getFullYear() - years, m: now.getMonth(), d: now.getDate() };
     }, years);
     await change('v2-nav-settings');
-    ok((await part('v2-settings-data'))?.label === 'More', `${label} has the shared Settings More entry`);
+    ok((await part('v2-settings-data'))?.text.includes('More'), `${label} has the shared Settings More entry`);
     await step('v2-settings-data', 'settings-data'); await checkpoint();
     await checkAccountPanelPadding();
     const before = await page.evaluate(() => ({ account: window.__ml.state.account,
@@ -1932,6 +1975,87 @@ async function checkMoreLegal() {
     await backToHome();
   }
 }
+async function checkSearchV2() {
+  // Initialise only this independent fixture; every interaction below is native input.
+  await setupV2();
+  await page.evaluate(() => Object.assign(window.__ml.searchV2State, { source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
+    query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(), filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results' }));
+  await change('v2-nav-search');
+  const searchState = () => page.evaluate(() => structuredClone(window.__ml.searchV2State));
+  const rows = prefix => page.evaluate(prefix => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled && i.key?.startsWith(prefix))
+    .map(i => ({ key: i.key, text: window.__mlDrawnText.get(i.canvas) || [], strokes: window.__mlDrawnStrokes.get(i.canvas) || [] })), prefix);
+  ok((await v2()).panel === 'search' && await part('v2-stats') === null && await part('v2-community') === null, 'Search footer opens its own three-panel body without Home sidebars');
+  const searchNav = await surface('v2-nav-search'), homeNav = await surface('v2-nav-home');
+  ok(searchNav?.ink.some(r => r.text === 'Search' && r.color !== homeNav?.ink.find(t => t.text === 'Home')?.color), 'Search footer is actually highlighted');
+  ok((await searchState()).source === 'all' && (await searchState()).tab === 'genre', 'Search defaults to Source All and Genre');
+  ok(!/\b(?:Mode|Difficulty|Sort)\b/i.test(await liveText()), 'Search exposes no Mode, Difficulty or sort controls');
+  for (const [tab, label] of [['genre', 'Genre'], ['artist', 'Artist'], ['creator', 'Creator'], ['tag', 'Tag'], ['time', 'Time'], ['search', 'Search']])
+    await hoverTooltip(`search-tab-${tab}`, label, 'search-filters');
+  const groups = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.root.enabled);
+    return [
+      ['search-filters', live.filter(i => /^search-(source-|tab-|filter-title$|field$|hint$|radio-|filter-(up|down)$)/.test(i.key)).map(i => i.key)],
+      ['search-results', live.filter(i => /^search-(results-header$|results-empty$|result-\d+$|results-(up|down)$)/.test(i.key)).map(i => i.key)],
+      ['search-detail', live.filter(i => /^search-(bookmark$|workout$|desc-more$|song-\d+$|songs-(up|down)$)/.test(i.key)).map(i => i.key)],
+    ];
+  });
+  for (const [panel, content] of groups) await checkInnerPadding(panel, content);
+  const initialDetail = (await part('search-detail'))?.text.join(' ');
+  await change('search-result-1');
+  ok((await searchState()).selected === 'search-2' && (await part('search-detail'))?.text.join(' ') !== initialDetail, 'native result selection updates the right detail panel');
+  ok((await part('search-workout'))?.text.includes('Workout') && (await part('search-detail'))?.text.some(t => /^\d+ min · \d+ songs?$/.test(t)), 'selected detail draws Workout CTA and total playlist length/song count');
+  const bookmarkOff = await surface('search-bookmark');
+  await change('search-bookmark');
+  const bookmarkOn = await surface('search-bookmark');
+  ok((await searchState()).saved.has('search-2') && JSON.stringify(bookmarkOn.strokes) !== JSON.stringify(bookmarkOff.strokes), 'bookmark toggles saved membership and actual stroke colour');
+  await change('search-bookmark');
+  ok(!(await searchState()).saved.has('search-2') && JSON.stringify((await surface('search-bookmark')).strokes) === JSON.stringify(bookmarkOff.strokes), 'second bookmark press restores unsaved artwork/state');
+  ok((await part('search-desc-more'))?.text.some(t => t.includes('…')), 'description is visibly truncated with an ellipsis');
+  await change('search-desc-more');
+  ok((await searchState()).popup && !!await part('search-popup') && (await part('search-popup'))?.text.length > 3, 'description ellipsis opens the full in-world description popup');
+  await change('search-popup-close');
+  ok(!(await searchState()).popup && await part('search-popup') === null, 'native Close dismisses the description popup');
+  const songBefore = JSON.stringify(await rows('search-song-'));
+  await smoothChange('search-songs-down', ['search-song-'], 'search-song-1', 'y', 1, [{ x: 1224, y: 592, w: 312, h: 164 }]);
+  ok((await searchState()).songsOffset === 1 && JSON.stringify(await rows('search-song-')) !== songBefore, 'song chevron reveals different actual song entries');
+  await change('search-songs-up');
+  await smoothChange('search-results-down', ['search-result-'], 'search-result-1', 'y', 1, [{ x: 444, y: 270, w: 712, h: 494 }]);
+  ok((await searchState()).resultsOffset === 1 && (await rows('search-result-')).some(r => r.key === 'search-result-5'), 'results chevron changes the actual result window');
+  await change('search-results-up');
+  const initialRadios = await rows('search-radio-'), selectedInk = initialRadios.find(r => r.key === 'search-radio-0')?.strokes[0];
+  ok(!!selectedInk && selectedInk !== '#708392', 'selected radio has a distinct actual stroke colour');
+  for (const [key, genre] of [['search-radio-1', 'Pop'], ['search-radio-2', 'Electronic']]) {
+    await change(key);
+    const radioRows = await rows('search-radio-');
+    ok((await searchState()).genre === genre && radioRows.filter(r => r.strokes.includes(selectedInk)).length === 1
+      && radioRows.find(r => r.key === key)?.strokes.every(c => c === selectedInk)
+      && radioRows.filter(r => r.key !== key).every(r => r.strokes.every(c => c === '#708392')), `${genre} radio selection is one-at-a-time in state and actual white/disabled strokes`);
+  }
+  await change('search-radio-0');
+  await smoothChange('search-filter-down', ['search-radio-'], 'search-radio-1', 'y', 1, [{ x: 64, y: 382, w: 312, h: 374 }]);
+  ok((await searchState()).filterOffset === 1 && (await rows('search-radio-')).some(r => r.text.includes('Latin')), 'filter chevron scrolls to new Genre entries');
+  await change('search-filter-up');
+  await change('search-tab-time');
+  const timeLabels = (await rows('search-radio-')).flatMap(r => r.text);
+  await change('search-filter-down'); timeLabels.push(...(await rows('search-radio-')).flatMap(r => r.text));
+  const buckets = [...new Set(timeLabels.filter(t => t !== 'Any length'))];
+  ok(JSON.stringify(buckets) === JSON.stringify(['Under 5 min', '5–15 min', '15–30 min', '30–45 min', '45+ min']), `Time draws exactly the five specified buckets: ${JSON.stringify(buckets)}`);
+  await change('search-filter-up');
+  for (const source of ['aerobeat', 'beatsaver', 'all']) { await change(`search-source-${source}`); ok((await searchState()).source === source, `native Source ${source} changes the selected catalogue source`); }
+  await change('search-tab-creator'); await click('search-field');
+  await page.keyboard.insertText('kite'); await page.keyboard.press('Enter'); await checkpoint();
+  ok((await searchState()).query.creator === 'kite' && (await rows('search-radio-')).some(r => r.text.includes('kitebeat')), 'native Creator text entry filters the creator radio list');
+  await change('search-radio-1');
+  const creatorResults = (await rows('search-result-')).flatMap(r => r.text).join(' ');
+  ok((await searchState()).creator === 'kitebeat' && creatorResults.includes('Neon Fern Rush') && creatorResults.includes('Little Thunder'), 'Creator radio selection renders matching workout results');
+  await change('search-tab-search'); await click('search-field');
+  await page.keyboard.insertText('Little'); await page.keyboard.press('Enter'); await checkpoint();
+  ok((await searchState()).query.search === 'Little' && (await rows('search-result-')).length === 1, 'native playlist/song search narrows actual results');
+  await step('search-workout', 'play');
+  ok(await screen() === 'play', 'Search Workout CTA starts the selected playlist through the existing gameplay journey');
+  await step('hud-pause', 'pause'); await step('pause-quit', 'confirm'); await step('confirm-yes', 'results');
+  await backToHome();
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -1948,6 +2072,7 @@ await checkUtilities();
 await checkMultiplayer();
 await checkSafetyAndData();
 await checkMoreLegal();
+await checkSearchV2();
 await setupV2();
 await checkFrozenRowArrows();
 await checkStatsBaseline();
@@ -2027,9 +2152,10 @@ async function scrollFeed(feed) {
 await change('v2-community-activity');
 ok((await v2()).community === 'activity', 'native Activity tab changes selected community state');
 await checkCommunityRows('activity');
-for (const [id, expected] of [[0, 'Level up 18 → 24'], [1, 'Achievement earned'], [2, 'New High Score']]) {
+// Drawn leads read naturally: "New High Score on <playlist>", "Finished <playlist>".
+for (const [id, expected] of [[0, 'Level up 18 → 24'], [1, 'Achievement earned'], [2, 'New High Score on']]) {
   const text = (await part(`v2-activity-${id}`))?.text || [];
-  ok(text.includes(expected) && text.filter(t => /^(Level up|Achievement earned|New High Score|Finished playlist)/.test(t)).length === 1, `activity${id} draws exactly one priority event: ${expected}`);
+  ok(text.includes(expected) && text.filter(t => /^(Level up|Achievement earned|New High Score on|Finished)$|^Level up /.test(t)).length === 1, `activity${id} draws exactly one priority event: ${expected}`);
 }
 const icons = [];
 for (const [type, glyph] of [['heart', '♥'], ['applause', '👏'], ['fire', '🔥']]) {
@@ -2049,7 +2175,7 @@ await checkInnerPadding('v2-achievements-panel', ['v2-achievement-first-steps', 
 await backToHome(); await change('v2-community-activity');
 await scrollFeed('activity');
 await change('v2-activity-down'); await change('v2-activity-down');
-ok((await part('v2-activity-3'))?.text.includes('Finished playlist'), 'no qualifying level/achievement/highscore falls back to Finished playlist');
+ok((await part('v2-activity-3'))?.text.includes('Finished'), 'no qualifying level/achievement/highscore falls back to Finished playlist');
 await change('v2-activity-up'); await change('v2-activity-up');
 await change('v2-activity-down');
 const scrolledActivity = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-activity-\d+$/.test(i.key)).sort((a, b) => a.y - b.y).at(-1)?.key);
@@ -2141,19 +2267,10 @@ ok((await v2()).panel === 'settings', 'weekly Save restores Settings rather than
 await step('v2-settings-weekly', 'weekly-goal'); await change('weekly-goal-2'); await step('v2-nav-settings', 'home-v2');
 ok((await v2()).panel === 'settings' && await page.evaluate(() => window.__ml.weeklyGoalState.days === 5), 'shared Settings cancels an unsaved weekly change without committing it');
 await change('v2-nav-home');
-// Hover is genuine input and must reveal full precision on the same points target.
-const pointsBefore = await part('v2-points');
-const point = await page.evaluate(() => {
-  const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-points');
-  const r = i && window.__ml.menu.hands.targetsOnScreen()[i.id];
-  return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
-});
-if (!point) throw new Error('Compact points hover target is not projected');
-await page.mouse.move(point.x, point.y); await page.waitForTimeout(250);
-const pointsHover = await part('v2-points-full');
-ok(pointsBefore?.text.includes('12K') && pointsHover?.hidden === false && pointsHover.text.includes('12,345 points'), 'hover over compact 12K points reveals the full 12,345 value without moving the pointer to a second control');
-await page.mouse.move(-10, -10); await checkpoint();
-ok((await part('v2-points-full'))?.hidden === true, 'leaving compact points hides the full-value display');
+// Hover is genuine input; the same shared tooltip serves Points and Search.
+ok((await part('v2-points'))?.text.includes('12K'), 'compact points retain12K before hover');
+await hoverTooltip('v2-points', '12,345 points', 'v2-stats');
+ok(await part('v2-points-full') === null, 'superseded points-only full-value plate is absent');
 const messages = [];
 for (const feed of ['loading', 'empty', 'error']) {
   await demoAction(`v2-feed-${feed}`); await checkpoint();
@@ -2232,7 +2349,7 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 40 && await page.locator('#screens img').count() === 70, 'public gallery contains the intended40 states and70 actual images');
+  ok(await page.locator('#screens > section').count() === 44 && await page.locator('#screens img').count() === 78, 'public gallery contains the intended44 states and78 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });

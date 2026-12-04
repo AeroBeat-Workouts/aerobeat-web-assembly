@@ -485,7 +485,7 @@ export function createKit(menu, pc) {
   globalThis.__mlTextBounds = textBounds;
 
   return {
-    ctx, pc, add, remove, items, hideTip, showTip, textBounds,
+    ctx, pc, menu, add, remove, items, hideTip, showTip, textBounds,
     set onUpgrade(fn) { onUpgrade = fn; },
     /** Removes every item (screen change), except those flagged `keep`. */
     clear(filter = () => true) { hideTip(); for (const it of items) if (!it.keep && filter(it)) remove(it); },

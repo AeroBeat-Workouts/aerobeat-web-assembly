@@ -4,6 +4,8 @@ import { nextPlaylists } from './screens-next-home.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { buildComingSoon } from './coming-soon.js';
 import { demoAction } from './demo-picker.js';
+import { hoverTip, scrollFadeMask } from './v2-common.js';
+import { buildSearchV2 } from './screens-search-v2.js';
 
 // All state here is review-local. No friend, ranking, goal or reaction service is called.
 const CTA = C.sun, DARK = C.ink, MUTED = '#A6BAC6', WHITE = C.cloud;
@@ -57,7 +59,7 @@ function reactionIcon(g, label, x, y, color) {
   g.translate(x, y); g.scale(24 / Math.max(1, w), 24 / Math.max(1, h));
   g.fillStyle = color; g.fillText(label, m.actualBoundingBoxLeft - w / 2, m.actualBoundingBoxAscent - h / 2); g.restore();
 }
-let runtime = null, pointsPart = null, pointsTip = null, pointsHovered = false;
+let runtime = null, pointsPart = null;
 const dark = (g, W, H) => { rr(g, 0, 0, W, H, 18); g.fillStyle = DARK; g.fill(); };
 const text = (g, s, x, y, opt = {}) => T(g, s, x, y, { color: WHITE, ...opt });
 function clipped(g, value, max, size) {
@@ -108,7 +110,16 @@ function movingPart({ menu }, it, viewports) {
   it.draw = (g, W, H, item) => {
     g.save(); g.beginPath();
     for (const v of viewports) g.rect(v.x - (item.x - W / 2), v.y - (item.y - H / 2), v.w, v.h);
-    g.clip(); draw?.(g, W, H, item); g.restore();
+    g.clip(); draw?.(g, W, H, item);
+    const left = item.x - W / 2, top = item.y - H / 2;
+    for (const v of viewports) {
+      const local = { x: v.x - left, y: v.y - top, w: v.w, h: v.h };
+      // Only crossed edges fade: a fully visible resting card/row stays opaque.
+      // The existing clip and native full-visibility target guard remain intact.
+      scrollFadeMask(g, W, H, local, { axis: 'x', start: left < v.x - 0.01, end: left + W > v.x + v.w + 0.01 });
+      scrollFadeMask(g, W, H, local, { axis: 'y', start: top < v.y - 0.01, end: top + H > v.y + v.h + 0.01 });
+    }
+    g.restore();
   };
   scrollParts.add(it);
   return (x, y, busy = false) => {
@@ -238,9 +249,8 @@ function stats({ kit, nav }, x = 220) {
     g.restore();
   })];
   pointsPart = part(kit, 'v2-points', x + 74, 569, 142, 70, (g, W) => text(g, compactPoints(n), W / 2, 47, { size: 43, align: 'center', max: W - 12 }), () => {}, { kind: 'plate', noMat: true, depth: 1.7 });
-  pointsTip = part(kit, 'v2-points-full', x, 638, 274, 46, (g, W) => text(g, `${n.toLocaleString('en-US')} points`, W / 2, 29, { size: 19, align: 'center', max: W - 20 }), undefined, { kind: 'plate', noMat: true, depth: 1.65, hidden: true });
-  pointsHovered = false;
-  out.push(pointsPart, pointsTip);
+  hoverTip(kit, pointsPart, () => `${(state.account === 'guest' ? 0 : homeV2State.points).toLocaleString('en-US')} points`);
+  out.push(pointsPart);
   return out;
 }
 function playlistFor(row, absoluteIndex) {
@@ -352,7 +362,7 @@ function community(ctx, x = 1380) {
       const friend = part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g, W, H) => {
         rowBackground(g, W, H);
         avatar(g, p.name, 44, 45, 18); text(g, p.name, 70, 41, { size: 20, max: 112 });
-        text(g, p.online ? clipped(g, p.activity, 112, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 70, 63, { size: 15, color: MUTED, weight: 400, max: 112 });
+        text(g, p.online ? clipped(g, p.activity, 112, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 70, 61, { size: 15, color: MUTED, weight: 400, max: 112 });
         g.beginPath(); g.arc(53, 58, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : DISABLED; g.fill();
       }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
       out.push(friend); moving.push({ place: movingPart(ctx, friend, viewport), i });
@@ -460,7 +470,7 @@ export function buildHomeV2Bars(ctx) {
 }
 function build(ctx) {
   scrollMotions.clear(); scrollParts.clear(); workoutRowMotion = null;
-  resetCamera(); pointsPart = null; pointsTip = null;
+  resetCamera(); pointsPart = null;
   const { kit, nav, menu, params } = ctx;
   const narrow = !menu.xr.active && innerWidth / innerHeight < 1.05;
   const panel = params.panel || homeV2State.panel; homeV2State.panel = panel;
@@ -474,7 +484,8 @@ function build(ctx) {
   } else if (panel === 'home') out.push(...stats(ctx), ...workouts(ctx, false), ...community(ctx));
   else if (panel === 'library') out.push(...workouts(ctx, narrow, true));
   else if (panel === 'settings') out.push(...settings(ctx, narrow));
-  else out.push(...buildComingSoon({ ...ctx, title: panel === 'lobby' ? 'Lobby' : 'Search', name: `v2-${panel}`, x: 800, y: 523, w: narrow ? 560 : 720, h: 610, showBack: false, from: 'home-v2' }));
+  else if (panel === 'search') out.push(...buildSearchV2(ctx, narrow));
+  else out.push(...buildComingSoon({ ...ctx, title: 'Lobby', name: `v2-${panel}`, x: 800, y: 523, w: narrow ? 560 : 720, h: 610, showBack: false, from: 'home-v2' }));
   if (!ctx.sharedBars) out.push(...bottom(ctx, narrow));
   return out;
 }
@@ -500,8 +511,6 @@ export function attachHomeV2(menu, nav) {
     // Keep content and arrow planes on their clipping coordinates, without the
     // kit's hover lift taking their pixels outside the stationary mask.
     for (const it of scrollParts) if (it.alive && it.show >= 0.99) it.root.setPosition(it.base);
-    const hovered = Boolean(pointsPart?.target?.hover && pointsPart?.target?.live);
-    if (pointsTip && hovered !== pointsHovered) { pointsHovered = hovered; pointsTip.hidden = !hovered; }
     if (!menu.xr.active && innerWidth / innerHeight < 1.05) {
       // The shared runtime fits all1600px on phones. These comparisons intentionally
       // frame one panel instead, while leaving the same world and real targets intact.

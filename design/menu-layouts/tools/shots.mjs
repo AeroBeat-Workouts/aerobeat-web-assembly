@@ -59,6 +59,16 @@ const pendingForm = (status) => ({ id: 'capture-pending', owner: 'review-owner',
 const v2Fixture = (patch = {}) => nextFixture('home-v2', 'homeV2State', {
   view: 'three-rows', narrow: 'pan', bodyX: 0, panel: 'home', tab: 'workouts', community: 'friends', friends: 'mixed', feed: 'ready', friendsOffset: 0, activityOffset: 0, rowOffsets: [0, 0, 0], firstRow: 0, ...patch,
 });
+// Search anchors reset the exact exported review state, including nested query
+// and Set identity. Popup is opened after settling through its existing control.
+const searchFixture = (patch = {}) => `
+  if (!window.__ml.searchV2State) throw new Error('Missing Search capture contract: __ml.searchV2State');
+  Object.assign(window.__ml.searchV2State, {
+    source: 'all', tab: 'genre', genre: null, artist: null, creator: null, tag: null, time: null,
+    query: { artist: '', creator: '', search: '' }, selected: null, saved: new Set(),
+    filterOffset: 0, resultsOffset: 0, songsOffset: 0, popup: false, typing: false, narrowTab: 'results'
+  }, ${JSON.stringify(patch)});
+  ${v2Fixture({ panel: 'search' })}`;
 // [label, screen, params, state patch, setup js, optional flat viewport]
 // A narrow anchor runs once, in the sequential flat context, never as a misleading XR duplicate.
 export const SHOTS = [
@@ -238,6 +248,13 @@ SHOTS.push(
   ['home-v2-safety-block-confirm', 'safety-confirm', { action: 'block', handle: 'sam#4821', fromParams: { panel: 'settings' } }, { account: 'free' }],
   ['home-v2-data-delete-confirm', 'account-data-delete', { confirm: true, fromParams: { panel: 'settings' } }, { account: 'free' }],
 );
+// Append-only Search IDs166–169; original126–165 remain unchanged.
+SHOTS.push(
+  ['home-v2-search-genre', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture()],
+  ['home-v2-search-time', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ tab: 'time' })],
+  ['home-v2-search-creator', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ source: 'beatsaver', tab: 'creator', creator: 'kitebeat', query: { artist: '', creator: 'kite', search: '' }, selected: 'search-4' })],
+  ['home-v2-search-description', 'home-v2', { panel: 'search' }, { account: 'free' }, searchFixture({ selected: 'search-1' })],
+);
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
 if (!SHOTS.length) throw new Error('No matching capture states');
@@ -317,6 +334,14 @@ async function show(page, [label, screen, params, patch, js]) {
   await page.waitForTimeout(400);
   await page.waitForFunction(() => window.__ml.settled(), null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(500);
+  if (label === 'home-v2-search-description') {
+    // Fixture setup via the real existing callback, not fabricated popup state.
+    if (!await page.evaluate(() => window.__ml.select('search-desc-more')))
+      throw new Error('Search description control unavailable');
+    await page.waitForFunction(() => window.__ml.searchV2State.popup && [...window.__ml.kit.items]
+      .some(i => i.alive && !i.removing && i.key === 'search-popup' && i.show >= 1));
+    await page.waitForTimeout(100);
+  }
   if (label === 'music-add-form') {
     const r = await page.evaluate(() => {
       const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'music-add-open');
@@ -509,6 +534,26 @@ for (const xr of [false, true]) {
         return live.some(i => i.key?.startsWith('v2-')) && live.some(i => (window.__mlShotText.get(i.canvas) || []).some(Boolean));
       });
       if (!meaningful) throw new Error(`Empty Home v2 capture: ${s[0]} ${mode}`);
+    }
+    if (s[0].startsWith('home-v2-search-')) {
+      const valid = await page.evaluate(label => {
+        const ml = window.__ml, state = ml.searchV2State;
+        const live = [...ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const has = key => live.some(i => i.key === key);
+        const ink = key => window.__mlShotText.get(live.find(i => i.key === key)?.canvas) || [];
+        if (!state || ml.homeV2State.panel !== 'search'
+          || !['search-filters', 'search-results', 'search-detail', 'search-result-0', 'search-bookmark', 'search-workout'].every(has)) return false;
+        if (label.endsWith('-creator')) return state.source === 'beatsaver' && state.tab === 'creator'
+          && state.query.creator === 'kite' && state.creator === 'kitebeat' && state.selected === 'search-4'
+          && ink('search-result-0').includes('Neon Fern Rush') && ink('search-result-1').includes('Little Thunder');
+        if (label.endsWith('-time')) return state.tab === 'time' && state.time === null
+          && ink('search-radio-1').includes('Under 5 min') && ink('search-radio-4').includes('30–45 min');
+        if (label.endsWith('-description')) return state.popup === true && state.selected === 'search-1'
+          && has('search-popup') && has('search-popup-close') && ink('search-popup').includes('Harbour Sprint');
+        return state.tab === 'genre' && state.source === 'all' && state.genre === null
+          && state.selected === 'search-1' && ink('search-radio-0').includes('All genres') && !state.popup;
+      }, s[0]);
+      if (!valid) throw new Error(`Search capture contract mismatch: ${s[0]} ${mode}`);
     }
     if (s[0] === 'home-v2-activity') {
       // The existing Activity anchor already contains Rio's achievement event;
