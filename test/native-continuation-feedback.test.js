@@ -22,6 +22,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     between("  async endHostedPlay(", "  /** The PlayCanvas module"),
     between("  releaseHostedVr(", "  /** Re-attach"),
     between("  runXrFrame(", "  /** Controllers first"),
+    between("  pollXrButtons(", "  /** The in-world HUD"),
     between("  syncXrHud(", "  /**\n   * Camera-free Play"),
     between("  async stop()", "  reset()"),
     between("  configureGameplayFromContent(", "  gameplayContentPurpose()"),
@@ -58,7 +59,7 @@ function fixture({ xr = true, prepared: hasPrepared = true } = {}) {
     hostedVr: xr ? host : null, hostedFlat: xr ? null : host, hostedPlayEnding: false,
     hostedCompletedAtMs: null, hostedCompletion: null, hostedContinuationFeedback: null,
     libraryView: { selectedCollectionId: "current", selectedPackageId: "current" }, librarySelectionGeneration: 3,
-    xrPresentation: presentation, frameTimer: 1, sessionInputKind: "xr", sessionStartRequested: true, xrHudKey: "",
+    xrPresentation: presentation, frameTimer: 1, sessionInputKind: "xr", sessionStartRequested: true, xrHudKey: "", hostedXrHudVisible: true,
     lastAthleteResult: null, isConnected: true, lifecycle: "connected", transportIntentTail: Promise.resolve(), sessionActionGeneration: 1,
     isCurrent(generation, current) { return generation === this.connectedGeneration && current === this.graph; },
     boxingReprocessSettings: () => ({ spacing: 1 }), runDisplayFrame() { events.push("frame"); },
@@ -217,6 +218,79 @@ for (const adaptiveSibling of [false, true]) test(`actual content retirement${ad
   f.game.syncXrHud(f.graph);
   assert.equal(f.game.hostedContinuationFeedback, null);
   assert.deepEqual(Array.from(f.hud.at(-1).lines), ["3"]);
+});
+
+test("host-owned XR HUD clears and restores identical Pause text through the native cache", () => {
+  const f = fixture(); f.snapshot.session.state = "paused_manual";
+  f.frame();
+  const stock = structuredClone(f.hud.at(-1));
+  assert.ok(stock.lines[0].startsWith("Paused"));
+  assert.equal(stock.lines[3], "B / Y: menu");
+  f.game.setHostedXrHudVisible(false);
+  assert.equal(f.hud.at(-1), null);
+  const hiddenWrites = f.hud.length;
+  f.game.setHostedXrHudVisible(false);
+  for (let i = 0; i < 10; i++) f.frame();
+  assert.equal(f.hud.length, hiddenWrites, "no per-frame competing renderer writes");
+  f.game.setHostedXrHudVisible(true);
+  assert.deepEqual(structuredClone(f.hud.at(-1)), stock, "same paused payload must repaint after null");
+  f.game.setHostedXrHudVisible(false);
+  f.snapshot.session.state = "countdown";
+  for (const value of [3, 2, 1]) { f.snapshot.countdown.value = value; f.frame(); assert.equal(f.hud.at(-1), null); }
+  f.game.setHostedXrHudVisible(true);
+  assert.equal(f.hud.at(-1).lines[0], "1");
+  assert.equal(f.tasks.length, 0);
+});
+
+test("initial calibration stays native and non-hosted XR ignores hosted-only HUD visibility", () => {
+  const f = fixture(); f.snapshot.session.state = "calibrating"; f.frame();
+  assert.equal(f.hud.at(-1).lines[0], "Get ready");
+  f.game.hostedVr = null; f.game.hostedFlat = null;
+  f.snapshot.session.state = "paused_manual";
+  f.game.setHostedXrHudVisible(false); f.frame();
+  assert.ok(f.hud.at(-1).lines[0].startsWith("Paused"));
+  assert.equal(f.hud.at(-1).lines[3], "B / Y: exit VR");
+});
+
+test("host end/release and disconnected teardown restore default native HUD ownership", async () => {
+  const f = fixture(); f.snapshot.session.state = "paused_manual";
+  f.game.setHostedXrHudVisible(false);
+  await f.game.endHostedPlay("stopped");
+  assert.equal(f.game.hostedXrHudVisible, true);
+  assert.equal(f.game.hostedVr, null);
+  f.game.setHostedXrHudVisible(false); f.game.releaseHostedVr();
+  assert.equal(f.game.hostedXrHudVisible, true, "release resets even without a remaining host");
+  const teardown = vm.runInNewContext(`({${between("  teardown(finalState)", "  assertConnected()")}}).teardown`);
+  f.game.lifecycle = "disconnected"; f.game.setHostedXrHudVisible(false);
+  teardown.call(f.game, "destroyed");
+  assert.equal(f.game.hostedXrHudVisible, true);
+  assert.equal(f.game.lifecycle, "destroyed");
+});
+
+test("hidden hosted HUD does not bypass native B/Y, A/X, stick or held-menu polling", async () => {
+  const f = fixture(), actions = [];
+  delete f.game.pollXrButtons; // Exercise the real extracted native poller, not the default fixture stub.
+  let buttons = {};
+  f.graph.renderer.getXrButtons = () => buttons;
+  f.game.vrEligible = () => true;
+  f.game.pause = async (reason) => { actions.push(reason); f.snapshot.session.state = "paused_manual"; };
+  f.game.resume = async () => { actions.push("resume"); f.snapshot.session.state = "countdown"; };
+  f.game.exitVr = async () => { actions.push("exit"); };
+  f.game.endHostedPlay = async (reason) => { actions.push(reason); };
+  f.snapshot.session.state = "countdown"; f.game.setHostedXrHudVisible(false);
+  buttons = { right: { secondary: true } }; f.frame();
+  assert.deepEqual(actions, ["xr_controller"]); assert.equal(f.hud.at(-1), null);
+  buttons = {}; f.frame(); buttons = { left: { primary: true } }; f.frame();
+  assert.deepEqual(actions, ["xr_controller", "resume"]);
+  f.snapshot.session.state = "paused_manual"; buttons = {}; f.frame();
+  buttons = { right: { stick: true } }; f.frame();
+  assert.equal(f.game.xrPresentation.recalibrate, true); assert.equal(actions.at(-1), "resume");
+  f.snapshot.session.state = "paused_manual"; buttons = {}; f.frame();
+  buttons = { left: { secondary: true } }; f.frame(); await f.flush();
+  assert.equal(actions.at(-1), "menu");
+  f.game.xrPresentation.exiting = false; buttons = { left: { menu: true } }; f.frame();
+  f.time(1100); f.frame(); await f.flush(); assert.equal(actions.at(-1), "exit");
+  assert.equal(f.hud.at(-1), null);
 });
 
 test("native HUD preserves cancelled-pause and restarted-three snapshots without running its own countdown", async () => {

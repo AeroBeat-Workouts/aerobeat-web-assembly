@@ -261,6 +261,7 @@ export class AeroGame extends HTMLElement {
     /** Gameplay input for the current run: the webcam, or VR controllers (camera-free Play). @type {"camera"|"xr"} */
     this.sessionInputKind = "camera";
     this.xrHudKey = "";
+    this.hostedXrHudVisible = true;
     /** @type {string|null} */
     this.xrLoadingLabel = null;
     /** VR presentation (slice 1): the XR session drives display frames instead of window rAF. @type {{generation:number,body:ReturnType<typeof createXrCalibration>,mode:"flow"|"boxing"|null,calibration:ReturnType<typeof createXrCalibration>,recentred:boolean,automaticFeedback:boolean,playCalibrationId:string|null,playCalibrationSeq:number,tposeSinceMs:number|null,lostSinceMs:number|null,pausePressed:boolean,resumePressed:boolean,stickPressed:boolean,recalibrate:boolean,menuSinceMs:number|null,exiting:boolean,fadeInFromMs:number|null}|null} */
@@ -2627,6 +2628,7 @@ export class AeroGame extends HTMLElement {
     if (!graph || this.xrPresentation || this.hostedVr || this.hostedFlat || typeof graph.renderer.attachHosted !== "function") throw new Error("hosted_vr_unavailable");
     if (!host?.app?.xr?.active) throw new Error("xr_host_not_presenting");
     graph.renderer.attachHosted(host);
+    this.hostedXrHudVisible = true;
     this.hostedVr = host; this.hostedAttachSessionGeneration = this.sessionGeneration;
     await this.playInVr(selection);
   }
@@ -2772,6 +2774,19 @@ export class AeroGame extends HTMLElement {
     } finally { this.hostedPlayEnding = false; this.hostedPlayEndReason = null; }
   }
 
+  /**
+   * Let a hosted XR card own presentation without changing native controller input or the world.
+   * Native HUD is visible by default. Pass false while the card is mounted, true when it leaves.
+   * Non-hosted presentation is unaffected; host release/disconnect restores the default.
+   * @param {boolean} [visible=true]
+   */
+  setHostedXrHudVisible(visible = true) {
+    const next = Boolean(visible);
+    if (this.hostedXrHudVisible === next) return;
+    this.hostedXrHudVisible = next;
+    if (this.hostedVr && this.xrPresentation && this.graph) this.syncXrHud(this.graph);
+  }
+
   /** The PlayCanvas module the game renders with; a VR menu sharing the scene (playInHostedVr) must be built with it. */
   get playcanvas() { return this.graph?.renderer?.playcanvas ?? null; }
 
@@ -2781,6 +2796,7 @@ export class AeroGame extends HTMLElement {
    * own (ensureOwnSurface), never at the end of a hosted song (m5ix.19).
    */
   releaseHostedVr() {
+    this.hostedXrHudVisible = true;
     if (!this.hostedVr && !this.hostedFlat) return;
     this.hostedVr = null; this.hostedFlat = null; this.hostedCompletedAtMs = null; this.hostedCompletion = null;
     this.syncVrButton();
@@ -2816,7 +2832,7 @@ export class AeroGame extends HTMLElement {
         onFrame: () => this.runXrFrame(graph, presentation),
         onEnd: () => {
           if (this.xrPresentation === presentation) this.xrPresentation = null;
-          this.xrEquipment = null; this.xrHudKey = ""; this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
+          this.xrEquipment = null; this.xrHudKey = ""; this.hostedXrHudVisible = true; this.xrDevPanelKey = ""; if (this.athleteDevOverlay) this.athleteDevOverlay.hidden = false;
           this.dispatchEvent(new CustomEvent("aerobeat-xr-change", { detail: { presenting: false, ...(this.hostedVr ? { hosted: true } : {}) } }));
           // Leaving VR mid-run pauses camera-free Play; Enter VR and A / X resume it.
           const ended = this.isCurrent(generation, graph) ? graph.gameplay.getSnapshot().session : null;
@@ -3329,6 +3345,7 @@ export class AeroGame extends HTMLElement {
       else if (session.state === "completed") hud = { lines: ["Song complete", score] };
       else if (session.state === "playing") hud = { lines: [score, `Combo ${combo} ${comboMultiplierLabel(combo)}`] };
     } else if (session.purpose === "visual_test" && this.sessionStartRequested) hud = session.state === "paused_manual" ? { lines: [`Paused  Test  ${score}`, "A / X: resume", "Stick click: recenter", "B / Y: exit VR"] } : { lines: [`Test  ${score}`] };
+    if (this.hostedVr && this.hostedXrHudVisible === false) hud = null;
     const key = JSON.stringify(hud);
     if (key !== this.xrHudKey) { this.xrHudKey = key; graph.renderer.setXrHud(hud); }
   }
@@ -5204,6 +5221,7 @@ export class AeroGame extends HTMLElement {
   fullscreenSnapshot() { return Object.freeze({ schema: "aerobeat/fullscreen_snapshot", version: 1, supported: typeof this.requestFullscreen === "function", active: document.fullscreenElement === this, requestPending: this.fullscreenPending, errorCode: this.fullscreenError }); }
 
   teardown(finalState) {
+    this.hostedXrHudVisible = true;
     this.hostedCompletion = null; this.hostedContinuationFeedback = null;
     this.importAcquisitionSnapshot = null;
     if (this.lifecycle !== "connected") { this.lifecycle = finalState; return; }

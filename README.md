@@ -634,6 +634,7 @@ Each connected game exposes serializable `getSnapshot()` state and these direct 
 
 - `configure(options)`
 - `start()`, `pause(reason?)`, `resume()`, `stop()`, `reset()`
+- `setHostedXrHudVisible(visible = true)`: native hosted-XR HUD is visible by default. A mounted host card may pass `false` to own presentation, then `true` when it leaves. This changes only HUD presentation, never controller input or the shared world. Non-hosted XR is unaffected; a new hosted run, host release, XR end or disconnect restores the default. Round5 uses this only while its Between card is mounted, including Pause and Resume countdown; initial calibration and ordinary gameplay Pause remain native.
 - `selectContent(source)`, `selectVariant(variantId, modifierIds?)`
 - `browseBeatSaver(query)`, `importBeatSaver(map, version, options)`
 - `importLocalZip(blobOrBytes, options)`, `cancelImport()`, `deletePackage(handle)`

@@ -205,7 +205,7 @@ function bindRound5(m) {
   const host = round5Host;
   let nativeScreen = m.screen?.id, cameraFrameAt = 0, gameplayService = null, offGameplay = null, tornDown = false;
   const disposeHost = host.dispose.bind(host);
-  host.dispose = () => { tornDown = true; offGameplay?.(); offGameplay = null; disposeHost(); };
+  host.dispose = () => { tornDown = true; offGameplay?.(); offGameplay = null; disposeHost(); game.setHostedXrHudVisible(true); };
   const observeGameplay = () => {
     if (tornDown) return;
     const next = game.graph?.gameplay;
@@ -221,10 +221,10 @@ function bindRound5(m) {
     const id = m.screen?.id;
     if (state.mode === "game") {
       camera?.setVisible(false);
-      if (!gameRunActive() || !flatUi.phase || (!flatGameActive() && flatUi.phase !== "between")) host.suspend();
+      if (!gameRunActive() || !flatUi.phase || (!flatGameActive() && flatUi.phase !== "between")) { host.suspend(); game.setHostedXrHudVisible(true); }
       nativeScreen = id; return;
     }
-    if (kitHost?.open) { host.suspend(); camera?.setVisible(true); nativeScreen = id; return; }
+    if (kitHost?.open) { host.suspend(); game.setHostedXrHudVisible(true); camera?.setVisible(true); nativeScreen = id; return; }
     camera?.setVisible(!host.active);
     // Native Back from an unported domain screen returns to this Home, not a second menu.
     if (!host.active && id !== nativeScreen && ["home", "settings", "more", "account", "preview"].includes(id)) {
@@ -243,7 +243,7 @@ function bindRound5(m) {
     if (state.mode === "game") { tick(); return; }
     if (host.active) showRound5(vertical.route);
   });
-  m.onDestroy(() => { tornDown = true; offGameplay?.(); offGameplay = null; m.app.off("update", tick); offXr(); });
+  m.onDestroy(() => { tornDown = true; offGameplay?.(); offGameplay = null; m.app.off("update", tick); offXr(); game.setHostedXrHudVisible(true); });
   observeGameplay();
   showRound5(vertical.route);
 }
@@ -273,8 +273,8 @@ function showFlatGameplay(phase, view = flatUi.view) {
   // createRound5Host suppresses only stock roots/handles on every update.
   if (menu.hidden) menu.setHidden(false);
   backButton.hidden = true;
-  if (round5Host.active && round5Host.route === phase) { round5Host.update(view); return; }
-  round5Host.show(phase, (kit) => phase === "between" ? renderBetween(kit, view, {
+  if (round5Host.active && round5Host.route === phase) round5Host.update(view);
+  else round5Host.show(phase, (kit) => phase === "between" ? renderBetween(kit, view, {
     countdownPause: (paused) => { void flatGameCommand(paused ? "pause" : "resume"); },
     end: () => { if (!flatUi.busy && gameRunActive()) backButton.click(); },
   }) : phase === "paused"
@@ -292,6 +292,8 @@ function showFlatGameplay(phase, view = flatUi.view) {
         round5Host.update(flatUi.view);
       },
     }) : renderPlaying(kit, view, { pause: typeof game.pause === "function" ? () => { void flatGameCommand("pause"); } : undefined }));
+  // Only the mounted Between card replaces native XR presentation; input remains game-owned.
+  game.setHostedXrHudVisible(!(state.run.xr && round5Host.active && round5Host.route === "between"));
 }
 function mountFlatGameplay(run) {
   if (!gameRunActive(run)) return;
@@ -365,7 +367,7 @@ function syncFlatGameplay(gameplay) {
     if (flatUi.view.busy !== busy) showFlatGameplay("playing", { ...flatUi.view, busy });
   }
 }
-function leaveRound5() { round5Host?.suspend(); overlays?.reset(); }
+function leaveRound5() { round5Host?.suspend(); game.setHostedXrHudVisible(true); overlays?.reset(); }
 function legacyPlace(id) {
   leaveRound5();
   kitHost?.close({ id });

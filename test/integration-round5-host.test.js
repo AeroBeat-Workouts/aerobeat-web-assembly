@@ -62,7 +62,7 @@ function fixture() {
     themeCatalog: { themes: [] }, pickerStorage: () => null, readPlaylistThemeToggle: () => true,
     savePlaylistThemeToggle(...args) { calls.push(['theme-toggle', ...args]); },
     getGameSetupSnapshot: () => snapshot, setGameSetupSnapshot(value) { Object.assign(snapshot, value); calls.push(['setup', value]); },
-    game: { lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
+    game: { hostedXrHudVisible: true, setHostedXrHudVisible(visible) { this.hostedXrHudVisible = visible; calls.push(['xr-hud-visible', visible]); }, lastGameplayRulesetId: 'flow_colliders_v1', setAthleteDifficulty(value, { paid }) { calls.push(['difficulty', value, paid]); return paid ? value : 'auto'; },
       async selectGameplayAxes(id) { calls.push(['axes', id]); this.lastGameplayRulesetId = id; } },
     createRound5Host: (o) => createRound5Host({ ...o, makeKit: () => kit }),
     accountSummarySpec, renderHome, renderPlaylistPreview, renderOptions, renderSetup, renderSetupWebcam, renderPlaying, renderPaused, renderBetween, renderDeviceSignIn,
@@ -200,6 +200,7 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscriptio
   c.game.graph = { gameplay: { subscribe(fn) { subscriptions++; listener = fn; fn(snapshot('countdown', 3)); return () => { disposals++; }; } } };
   f.menu.tick(); c.probe.mountFlatGameplay(run);
   assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.score, 987);
+  assert.equal(c.game.hostedXrHudVisible, !xr, 'only mounted XR Between replaces the native HUD');
   assert.equal(c.flatUi.view.lastSong.title, 'Real song'); assert.equal(c.flatUi.view.nextSong.title, 'Incoming');
   assert.equal(c.flatUi.view.minutesSoFar, undefined); assert.equal(c.flatUi.view.movesLastSong, undefined); assert.equal(c.flatUi.view.caloriesEstimate, undefined);
   const view = c.flatUi.view, id = f.part('between-panel').id;
@@ -211,22 +212,46 @@ for (const xr of [false, true]) test(`${xr ? 'XR' : 'flat'} incoming subscriptio
   c.game.resume = async () => { resumes++; return { services: { gameplay: snapshot('countdown', 3) } }; };
   f.part('between-pause').onSelect(); await flush();
   assert.equal(c.round5Host.route, 'between'); assert.equal(c.flatUi.view.countdownPaused, true); assert.equal(c.flatUi.view.remainingSec, undefined);
+  assert.equal(c.game.hostedXrHudVisible, !xr, 'Pause does not hand presentation back while the card remains');
   f.part('between-pause').onSelect(); await flush();
   assert.equal(pauses, 1); assert.equal(resumes, 1); assert.equal(c.flatUi.view.remainingSec, 3); assert.equal(c.flatUi.view.countdownPaused, false);
+  assert.equal(c.game.hostedXrHudVisible, !xr, 'Resume countdown keeps the same host presentation owner');
   assert.equal(c.flatUi.view.xr, xr); assert.equal(c.flatUi.view.outgoingSummary, run.songs[0]);
   assert.equal(run.position, 1); assert.equal(run.map, next); assert.equal(f.part('between-panel').id, id);
   assert.equal(f.part('between-next').hidden, true); assert.equal(f.part('hud-pause'), undefined);
   listener(snapshot('playing', null)); assert.equal(c.round5Host.route, xr ? null : 'playing');
+  assert.equal(c.game.hostedXrHudVisible, true, 'leaving Between restores native HUD before ordinary gameplay Pause');
   listener(snapshot('countdown', 3)); assert.equal(c.round5Host.route, xr ? null : 'playing', 'later manual resume is not another between-song transition');
   if (xr) {
     assert.equal(f.menu.hidden, true); assert.equal(c.round5Host.active, false);
     listener(snapshot('paused_manual', null)); f.menu.tick();
     assert.equal(c.round5Host.active, false, 'ordinary XR Pause/B remains game-owned');
+    assert.equal(c.game.hostedXrHudVisible, true);
     assert.equal(f.part('hud-pause'), undefined); assert.equal(f.part('pause-resume'), undefined);
     assert.equal(f.menu.stock.root.enabled, true); assert.equal(f.menu.stock.handle.disabled, false);
   }
   c.round5Host.dispose(); assert.equal(disposals, 1);
   f.menu.destroy(); assert.equal(disposals, 1); listener(snapshot('countdown', 1)); assert.equal(c.round5Host.active, false);
+});
+
+for (const cleanup of ['leave', 'dispose', 'menu-destroy', 'invalid-run', 'stopped']) test(`mounted XR Between returns native HUD ownership on ${cleanup}`, () => {
+  const f = fixture(), c = f.context, run = runFixture(f, true);
+  const next = { id: 'next-real', songName: 'Incoming' };
+  run.queue.push(next); run.songs.push({ map: run.map, end: 'completed' }); run.position = 1; run.map = next;
+  c.flatUi.session = { session: { state: 'countdown' }, countdown: { state: 'three', value: 3 } };
+  c.probe.mountFlatGameplay(run);
+  assert.equal(c.round5Host.route, 'between'); assert.equal(c.game.hostedXrHudVisible, false);
+  if (cleanup === 'leave') c.probe.leaveRound5();
+  if (cleanup === 'dispose') c.round5Host.dispose();
+  if (cleanup === 'menu-destroy') f.menu.destroy();
+  if (cleanup === 'invalid-run') { c.state.run = null; f.menu.tick(); }
+  if (cleanup === 'stopped') c.probe.syncFlatGameplay({ session: { state: 'stopped' } });
+  assert.equal(c.round5Host.active, false); assert.equal(c.game.hostedXrHudVisible, true);
+  if (cleanup === 'dispose') {
+    c.probe.mountFlatGameplay(run);
+    assert.equal(c.round5Host.active, false);
+    assert.equal(c.game.hostedXrHudVisible, true, 'a retired host cannot hide HUD without mounting a card');
+  }
 });
 
 function runFixture(f, xr = false) {
