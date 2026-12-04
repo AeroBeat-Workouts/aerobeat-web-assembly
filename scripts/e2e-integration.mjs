@@ -1907,7 +1907,9 @@ try {
     let J = null;
     try {
       J = await openJourney(journey, OPTIONS[journey] ?? {});
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${journey === 'vr-advance' ? 12 : 8} min`)), journey === 'vr-advance' ? 720000 : 480000));
+      const timeoutMinutes = journey === 'vr-advance' ||
+        (journey === 'round5-first-vertical' && process.argv.includes('--round5-between')) ? 12 : 8;
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`journey timed out after ${timeoutMinutes} min`)), timeoutMinutes * 60000));
       await Promise.race([RUN[journey](J), timeout]);
     } catch (error) {
       if (!(error instanceof StepFailure)) step(`${journey} unexpected error`, false, error instanceof Error ? error.stack?.split('\n').slice(0, 3).join(' | ') : String(error));

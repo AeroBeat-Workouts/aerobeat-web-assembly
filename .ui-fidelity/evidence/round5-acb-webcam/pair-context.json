@@ -1,0 +1,254 @@
+{
+  "registeredState": "setup-webcam-framing",
+  "referenceId": "04-setup-webcam-framing",
+  "mode": "flat",
+  "tier": "structural",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.png",
+      "bytes": 895790,
+      "sha256": "ca8b59eafc23798dc4a35555b82b4f22359d171a9da2292a857c8a3a9e25d572"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/04-setup-webcam-framing-flat.json",
+      "bytes": 27386,
+      "sha256": "9f3c896c89f43c3ac426a925120b8177df54dafe2ecf287cacf3db23037ac827"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-034538/round5-startup-flat-flow-mouse-webcam-framing.png",
+      "bytes": 1027186,
+      "sha256": "eabe3399b5e3d20791516ff69549028b641abd6c6684f79464c1143989518cff"
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-034538/round5-startup-flat-flow-mouse-webcam-framing.observation.json",
+      "bytes": 65762,
+      "sha256": "f1bfb78f1e16db6433863b3a8a11e4cd48df5c85abf599e3260f17c02cc53879"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-034538/metrics.json",
+      "bytes": 5971,
+      "sha256": "a11bafbf232678d446dc893ec8ae547054cb92565b372f3d2aab4c417393bb5a"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "referenceCaptureHost": "dgx-spark-a",
+  "referenceContext": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322059026.8,
+    "sampledAt": 5663,
+    "screen": "setup-webcam",
+    "route": "setup-webcam",
+    "params": {
+      "step": "framing"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "xrActive": false,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "acb9a13a",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualTestRevision": "dac2f22e",
+  "actualProductFullCommit": "UNKNOWN: runtime metrics supply only acb9a13a; no expanded commit inferred",
+  "actualBundle": "UNKNOWN: not identified by supplied screenshot observation/run metrics",
+  "actualCaptureHostParentReported": "dgx-spark-a",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "actualBeforeContext": {
+    "label": "round5-startup-flat-flow-mouse-webcam-framing",
+    "phase": "before",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796355940524.7,
+    "sampledAt": 94057.80000019073,
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "route": "setup-webcam",
+    "difficulty": "auto",
+    "signedIn": false,
+    "tier": null,
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": false,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualAfterContext": {
+    "label": "round5-startup-flat-flow-mouse-webcam-framing",
+    "phase": "after",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796355940524.7,
+    "sampledAt": 96169.5,
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "route": "setup-webcam",
+    "difficulty": "auto",
+    "signedIn": false,
+    "tier": null,
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": false,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": false,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "sampleSpanMilliseconds": 2111.699999809265,
+  "beforeAfterPartDeltas": [],
+  "pairingValidity": "VALID bound flat pre-auth framing location; actual video/CV/readiness content differs from mock. Not same camera-content state, free-account, VR or atomic GPU frame proof.",
+  "startupRunContextOnly": {
+    "journey": [
+      "round5-startup"
+    ],
+    "passes": 33,
+    "total": 33,
+    "seconds": {
+      "round5-startup": 149
+    },
+    "pageErrors": []
+  },
+  "parentReportedResourceBoundary": "All completed034538 compute returned22:50:38 before analysis22:50:56. No later/current runtime inputs read."
+}

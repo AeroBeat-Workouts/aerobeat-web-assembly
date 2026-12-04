@@ -1,0 +1,35 @@
+{
+  "scope": "ONE pre-auth flat setup-webcam-framing anchor, not complete setup/account row",
+  "pairing": "VALID",
+  "scopedDisposition": "GO WITH FOLLOW-UPS for measured shared structural layout only; not an unqualified fidelity PASS",
+  "fullRequiredRowAcceptance": "NOT CLAIMED / PARTIAL; parent owns remaining states and tracker",
+  "basis": "Compare observable shared heading/preview/Back layout and Canvas styles. Record state-content, real Continue/Mock, animation and UNKNOWN material/fallback residuals. No inferred private-token pass.",
+  "measuredPropertyStatusesNotAcceptanceCounts": {
+    "ACTUAL-ONLY": 1,
+    "N/A": 11,
+    "PASS": 118,
+    "RESIDUAL": 2,
+    "UNKNOWN": 132
+  },
+  "rawPixels": 828688,
+  "rawPercent": 51.793,
+  "threshold40Pixels": 199181,
+  "threshold40Percent": 12.4488125,
+  "regions": 881,
+  "tinyRegionAccounting": {
+    "regionsAtMost2Pixels": 447,
+    "pixels": 613,
+    "note": "Omitted from region list only, NOT from full-frame metric."
+  },
+  "artifacts": [
+    "token-parity.md",
+    "token-parity.json",
+    "metric.json",
+    "pair-context.json",
+    "residual-deltas.json",
+    "diff-raw.png",
+    "diff-visual-4x.png",
+    "side-by-side.png",
+    "reference-actual-diff.png"
+  ]
+}

@@ -1,0 +1,3375 @@
+[
+  {
+    "part": "back",
+    "property": "x",
+    "reference": 300,
+    "actual": 300,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/x",
+    "actualSource": "actual-observation.json#/before/parts/3/x",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "back",
+    "property": "y",
+    "reference": 830,
+    "actual": 830,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/y",
+    "actualSource": "actual-observation.json#/before/parts/3/y",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "back",
+    "property": "w",
+    "reference": 320,
+    "actual": 320,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/w",
+    "actualSource": "actual-observation.json#/before/parts/3/w",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "back",
+    "property": "h",
+    "reference": 120,
+    "actual": 120,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/h",
+    "actualSource": "actual-observation.json#/before/parts/3/h",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "back",
+    "property": "depth",
+    "reference": 1.75,
+    "actual": "UNKNOWN",
+    "tolerance": "observed equality",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4/depth",
+    "actualSource": "actual-observation.json#/before/parts/3/depth",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "kind",
+    "reference": "pill",
+    "actual": "pill",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/kind",
+    "actualSource": "actual-observation.json#/before/parts/3/kind",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/shown",
+    "actualSource": "actual-observation.json#/before/parts/3/shown",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/want",
+    "actualSource": "actual-observation.json#/before/parts/3/want",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "canvasSize",
+    "reference": [
+      320,
+      120
+    ],
+    "actual": [
+      320,
+      120
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/3/canvasSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "plateSize",
+    "reference": [
+      320,
+      120
+    ],
+    "actual": [
+      320,
+      120
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/3/plateSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "canvas",
+    "reference": {
+      "width": 960,
+      "height": 360
+    },
+    "actual": {
+      "width": 960,
+      "height": 360
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/canvas",
+    "actualSource": "actual-observation.json#/before/parts/3/canvas",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 38px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 38px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/3/fontAvailability",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      316,
+      116,
+      58
+    ],
+    "actual": [
+      2,
+      2,
+      316,
+      116,
+      58
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/0/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/1/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      315,
+      115,
+      57.5
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      315,
+      115,
+      57.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/2/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/3/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/3/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/3/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/3/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/3/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "back",
+    "property": "text[0].font",
+    "reference": "bold 38px \"Aqua Sans\"",
+    "actual": "bold 38px \"Aqua Sans\"",
+    "tolerance": "font family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/font",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/5/font",
+    "note": "Requested Canvas font, selected rendered fallback UNKNOWN."
+  },
+  {
+    "part": "back",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/5/fill",
+    "note": ""
+  },
+  {
+    "part": "back",
+    "property": "text[0].position",
+    "reference": [
+      158.5,
+      73.68
+    ],
+    "actual": [
+      158.5,
+      73.68
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/args",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/5/args",
+    "note": ""
+  },
+  {
+    "part": "back",
+    "property": "text[0].content",
+    "reference": "Back",
+    "actual": "Back",
+    "tolerance": "dynamic state content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/5/args/0",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/5/args/0",
+    "note": "Actual readiness text is not rewritten to reference Step back."
+  },
+  {
+    "part": "back",
+    "property": "back icon.stroke",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/4/stroke",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/4/stroke",
+    "note": ""
+  },
+  {
+    "part": "back",
+    "property": "back icon.lineWidth",
+    "reference": 4.104000091552734,
+    "actual": 4.104000091552734,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/4/drawing/operations/4/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/3/drawing/operations/4/lineWidth",
+    "note": ""
+  },
+  {
+    "part": "back",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/3/fontAvailability",
+    "note": "Loaded/check true does not identify selected rendered fallback family."
+  },
+  {
+    "part": "back",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "private unobserved values",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials",
+    "note": "Null/unobserved is not zero; no screenshot inference."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.depthTest",
+    "reference": "UNKNOWN",
+    "actual": false,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": false,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.cull",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.plate.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/0/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.depthTest",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.cull",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": [
+      1,
+      1,
+      1
+    ],
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": 0.06,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": 0.001,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1000,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "back",
+    "property": "material.slab.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/4",
+    "actualSource": "actual-observation.json#/before/parts/3/materials/rows/1/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-continue",
+    "property": "presence",
+    "reference": false,
+    "actual": true,
+    "tolerance": "scope mapping",
+    "status": "ACTUAL-ONLY",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2",
+    "note": "Mock controls explicitly N/A; real Continue is NOT either Mock choice. Full pixels retained."
+  },
+  {
+    "part": "camera-continue",
+    "property": "x",
+    "reference": "UNKNOWN",
+    "actual": 800,
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/x",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "y",
+    "reference": "UNKNOWN",
+    "actual": 690,
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/y",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "w",
+    "reference": "UNKNOWN",
+    "actual": 320,
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/w",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "h",
+    "reference": "UNKNOWN",
+    "actual": 66,
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/h",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "canvasSize",
+    "reference": "UNKNOWN",
+    "actual": [
+      320,
+      66
+    ],
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/canvasSize",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "plateSize",
+    "reference": "UNKNOWN",
+    "actual": [
+      320,
+      66
+    ],
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/plateSize",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "canvas",
+    "reference": "UNKNOWN",
+    "actual": {
+      "width": 960,
+      "height": 198
+    },
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/canvas",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "drawing",
+    "reference": "UNKNOWN",
+    "actual": {
+      "observed": true,
+      "history": "Calls on this backing canvas since observer installation, not an isolated screenshot-frame paint trace.",
+      "operations": [
+        {
+          "operation": "roundRect",
+          "args": [
+            2,
+            2,
+            316,
+            62,
+            31
+          ],
+          "font": "10px sans-serif",
+          "fill": "#000000",
+          "stroke": "#000000",
+          "lineWidth": 1,
+          "transform": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fill",
+          "args": [],
+          "font": "10px sans-serif",
+          "fill": "#ffd978",
+          "stroke": "#000000",
+          "lineWidth": 1,
+          "transform": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "roundRect",
+          "args": [
+            2.5,
+            2.5,
+            315,
+            61,
+            30.5
+          ],
+          "font": "10px sans-serif",
+          "fill": "#ffd978",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "stroke",
+          "args": [],
+          "font": "10px sans-serif",
+          "fill": "#ffd978",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "operation": "fillText",
+          "args": [
+            "Continue",
+            107.5,
+            41.64
+          ],
+          "font": "bold 24px \"Aqua Sans\"",
+          "fill": "#0b4566",
+          "stroke": "rgba(11, 69, 102, 0.55)",
+          "lineWidth": 1.600000023841858,
+          "transform": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "dropped": 0,
+      "observerErrors": 0
+    },
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/drawing",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-continue",
+    "property": "materials",
+    "reference": "UNKNOWN",
+    "actual": {
+      "rows": [
+        {
+          "entity": "plate",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 0,
+          "parameters": {
+            "uTint": null,
+            "uTube": null,
+            "uBand": null,
+            "uProg": null,
+            "uHead": null,
+            "uHover": null,
+            "uFlash": null,
+            "uMode": null,
+            "uRefl": null,
+            "uBase": null,
+            "uPx": null,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1,
+            "uFloor": -100
+          }
+        },
+        {
+          "entity": "slab",
+          "name": "Untitled",
+          "depthTest": true,
+          "depthWrite": true,
+          "blendType": 4,
+          "cull": 1,
+          "parameters": {
+            "uTint": [
+              1,
+              1,
+              1
+            ],
+            "uTube": 1,
+            "uBand": 1,
+            "uProg": 1,
+            "uHead": 0,
+            "uHover": 0,
+            "uFlash": 0,
+            "uMode": 1,
+            "uRefl": 0,
+            "uBase": 0.06,
+            "uPx": 0.001,
+            "uWob": 0,
+            "uAlpha": 1,
+            "uSink": 1000,
+            "uFloor": -100
+          }
+        }
+      ],
+      "nodesVisited": 3,
+      "truncated": false,
+      "meshRadius": null,
+      "supplierClosure": null
+    },
+    "tolerance": "reference counterpart absent",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts",
+    "actualSource": "actual-observation.json#/before/parts/2/materials",
+    "note": "Actual-only recorded value; no invented counterpart."
+  },
+  {
+    "part": "camera-preview",
+    "property": "x",
+    "reference": 800,
+    "actual": 800,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/x",
+    "actualSource": "actual-observation.json#/before/parts/1/x",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "camera-preview",
+    "property": "y",
+    "reference": 440,
+    "actual": 440,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/y",
+    "actualSource": "actual-observation.json#/before/parts/1/y",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "camera-preview",
+    "property": "w",
+    "reference": 560,
+    "actual": 560,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/w",
+    "actualSource": "actual-observation.json#/before/parts/1/w",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "camera-preview",
+    "property": "h",
+    "reference": 340,
+    "actual": 340,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/h",
+    "actualSource": "actual-observation.json#/before/parts/1/h",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "camera-preview",
+    "property": "depth",
+    "reference": 1.8,
+    "actual": 1.8,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/depth",
+    "actualSource": "actual-observation.json#/before/parts/1/depth",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "kind",
+    "reference": "panel",
+    "actual": "panel",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/kind",
+    "actualSource": "actual-observation.json#/before/parts/1/kind",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/shown",
+    "actualSource": "actual-observation.json#/before/parts/1/shown",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/want",
+    "actualSource": "actual-observation.json#/before/parts/1/want",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "canvasSize",
+    "reference": [
+      560,
+      340
+    ],
+    "actual": [
+      560,
+      340
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/1/canvasSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "plateSize",
+    "reference": [
+      560,
+      340
+    ],
+    "actual": [
+      560,
+      340
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/1/plateSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "canvas",
+    "reference": {
+      "width": 1120,
+      "height": 680
+    },
+    "actual": {
+      "width": 1120,
+      "height": 680
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/canvas",
+    "actualSource": "actual-observation.json#/before/parts/1/canvas",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 17px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 17px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/1/fontAvailability",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      556,
+      336,
+      26
+    ],
+    "actual": [
+      2,
+      2,
+      556,
+      336,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/0/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/1/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      555,
+      335,
+      26
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      555,
+      335,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/2/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/3/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "camera-preview",
+    "property": "text[0].font",
+    "reference": "bold 17px \"Aqua Sans\"",
+    "actual": "bold 17px \"Aqua Sans\"",
+    "tolerance": "font family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/12/font",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/11/font",
+    "note": "Requested Canvas font, selected rendered fallback UNKNOWN."
+  },
+  {
+    "part": "camera-preview",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/12/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/11/fill",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "text[0].position",
+    "reference": [
+      280,
+      299.62
+    ],
+    "actual": [
+      280,
+      299.62
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/12/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/11/args",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "text[0].content",
+    "reference": "Step back until your body is in view",
+    "actual": "Camera on: raise both wrists onto a target and hold",
+    "tolerance": "dynamic state content",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/12/args/0",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/11/args/0",
+    "note": "Actual readiness text is not rewritten to reference Step back."
+  },
+  {
+    "part": "camera-preview",
+    "property": "video region rectangle/radius",
+    "reference": [
+      20,
+      20,
+      520,
+      244,
+      18
+    ],
+    "actual": [
+      20,
+      20,
+      520,
+      244,
+      18
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/4/args",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "framing guide rectangle/radius",
+    "reference": [
+      150,
+      34,
+      260,
+      216,
+      14
+    ],
+    "actual": [
+      150,
+      34,
+      260,
+      216,
+      14
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/8/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/7/args",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "status pill rectangle/radius",
+    "reference": [
+      126.94999999999999,
+      278,
+      306.1,
+      31,
+      15.5
+    ],
+    "actual": [
+      62.94999999999999,
+      278,
+      434.1,
+      31,
+      15.5
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "RESIDUAL",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/10/args",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/9/args",
+    "note": "Actual text is longer: x−64/w+128; y/height/radius unchanged; no mask or automatic structural failure from content alone."
+  },
+  {
+    "part": "camera-preview",
+    "property": "preview background.fill",
+    "reference": "#3c5a6b",
+    "actual": "#3c5a6b",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/5/fill",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "framing guide stroke.stroke",
+    "reference": "#ffd978",
+    "actual": "#ffd978",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/9/stroke",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/8/stroke",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "framing guide stroke.lineWidth",
+    "reference": 3,
+    "actual": 3,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/9/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/8/lineWidth",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "status pill fill.fill",
+    "reference": "#ffd978",
+    "actual": "#ffd978",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/1/drawing/operations/11/fill",
+    "actualSource": "actual-observation.json#/before/parts/1/drawing/operations/10/fill",
+    "note": ""
+  },
+  {
+    "part": "camera-preview",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/1/fontAvailability",
+    "note": "Loaded/check true does not identify selected rendered fallback family."
+  },
+  {
+    "part": "camera-preview",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "private unobserved values",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials",
+    "note": "Null/unobserved is not zero; no screenshot inference."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.depthTest",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.cull",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.plate.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/0/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.depthTest",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.cull",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": [
+      1,
+      1,
+      1
+    ],
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": 0.05,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": 0.001,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1000,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "camera-preview",
+    "property": "material.slab.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/1",
+    "actualSource": "actual-observation.json#/before/parts/1/materials/rows/1/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "x",
+    "reference": 800,
+    "actual": 800,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/x",
+    "actualSource": "actual-observation.json#/before/parts/0/x",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "heading",
+    "property": "y",
+    "reference": 140,
+    "actual": 140,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/y",
+    "actualSource": "actual-observation.json#/before/parts/0/y",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "heading",
+    "property": "w",
+    "reference": 423,
+    "actual": 423,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/w",
+    "actualSource": "actual-observation.json#/before/parts/0/w",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "heading",
+    "property": "h",
+    "reference": 104,
+    "actual": 104,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/h",
+    "actualSource": "actual-observation.json#/before/parts/0/h",
+    "note": "Native layout units, not projected image bounds."
+  },
+  {
+    "part": "heading",
+    "property": "depth",
+    "reference": 1.9,
+    "actual": 1.9,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/depth",
+    "actualSource": "actual-observation.json#/before/parts/0/depth",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "kind",
+    "reference": "panel",
+    "actual": "panel",
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/kind",
+    "actualSource": "actual-observation.json#/before/parts/0/kind",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "shown",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/shown",
+    "actualSource": "actual-observation.json#/before/parts/0/shown",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "want",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/want",
+    "actualSource": "actual-observation.json#/before/parts/0/want",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "canvasSize",
+    "reference": [
+      423,
+      104
+    ],
+    "actual": [
+      423,
+      104
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvasSize",
+    "actualSource": "actual-observation.json#/before/parts/0/canvasSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "plateSize",
+    "reference": [
+      423,
+      104
+    ],
+    "actual": [
+      423,
+      104
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/plateSize",
+    "actualSource": "actual-observation.json#/before/parts/0/plateSize",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "canvas",
+    "reference": {
+      "width": 846,
+      "height": 208
+    },
+    "actual": {
+      "width": 846,
+      "height": 208
+    },
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/canvas",
+    "actualSource": "actual-observation.json#/before/parts/0/canvas",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "fontAvailability",
+    "reference": [
+      {
+        "font": "bold 38px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "actual": [
+      {
+        "font": "bold 38px \"Aqua Sans\"",
+        "check": true
+      },
+      {
+        "font": "21px \"Aqua Sans\"",
+        "check": true
+      }
+    ],
+    "tolerance": "observed equality",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/0/fontAvailability",
+    "note": "Null actual depth UNKNOWN; no inferred replacement."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[0].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[0].args",
+    "reference": [
+      2,
+      2,
+      419,
+      100,
+      26
+    ],
+    "actual": [
+      2,
+      2,
+      419,
+      100,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[0].fill",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[0].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[0].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/0/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/0/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[1].operation",
+    "reference": "fill",
+    "actual": "fill",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[1].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[1].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[1].stroke",
+    "reference": "#000000",
+    "actual": "#000000",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[1].lineWidth",
+    "reference": 1,
+    "actual": 1,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/1/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/1/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[2].operation",
+    "reference": "roundRect",
+    "actual": "roundRect",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[2].args",
+    "reference": [
+      2.5,
+      2.5,
+      418,
+      99,
+      26
+    ],
+    "actual": [
+      2.5,
+      2.5,
+      418,
+      99,
+      26
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[2].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[2].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[2].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/2/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/2/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[3].operation",
+    "reference": "stroke",
+    "actual": "stroke",
+    "tolerance": "exact observed value",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/operation",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/operation",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[3].args",
+    "reference": [],
+    "actual": [],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/args",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[3].fill",
+    "reference": "#f6f9fc",
+    "actual": "#f6f9fc",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/fill",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[3].stroke",
+    "reference": "rgba(11, 69, 102, 0.55)",
+    "actual": "rgba(11, 69, 102, 0.55)",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/stroke",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/stroke",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "shell.operation[3].lineWidth",
+    "reference": 1.600000023841858,
+    "actual": 1.600000023841858,
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/3/lineWidth",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/3/lineWidth",
+    "note": "Canvas shell paint/path only; not native glass mesh/material."
+  },
+  {
+    "part": "heading",
+    "property": "text[0].font",
+    "reference": "bold 38px \"Aqua Sans\"",
+    "actual": "bold 38px \"Aqua Sans\"",
+    "tolerance": "font family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/font",
+    "note": "Requested Canvas font, selected rendered fallback UNKNOWN."
+  },
+  {
+    "part": "heading",
+    "property": "text[0].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/fill",
+    "note": ""
+  },
+  {
+    "part": "heading",
+    "property": "text[0].position",
+    "reference": [
+      211.5,
+      50
+    ],
+    "actual": [
+      211.5,
+      50
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args",
+    "note": ""
+  },
+  {
+    "part": "heading",
+    "property": "text[0].content",
+    "reference": "Webcam setup",
+    "actual": "Webcam setup",
+    "tolerance": "dynamic state content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/4/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/4/args/0",
+    "note": "Actual readiness text is not rewritten to reference Step back."
+  },
+  {
+    "part": "heading",
+    "property": "text[1].font",
+    "reference": "21px \"Aqua Sans\"",
+    "actual": "21px \"Aqua Sans\"",
+    "tolerance": "font family/size match",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/font",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/font",
+    "note": "Requested Canvas font, selected rendered fallback UNKNOWN."
+  },
+  {
+    "part": "heading",
+    "property": "text[1].fill",
+    "reference": "#0b4566",
+    "actual": "#0b4566",
+    "tolerance": "exact color",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/fill",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/fill",
+    "note": ""
+  },
+  {
+    "part": "heading",
+    "property": "text[1].position",
+    "reference": [
+      211.5,
+      84
+    ],
+    "actual": [
+      211.5,
+      84
+    ],
+    "tolerance": "length/radius ±1px",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/args",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/args",
+    "note": ""
+  },
+  {
+    "part": "heading",
+    "property": "text[1].content",
+    "reference": "Camera, then framing, then a T-pose",
+    "actual": "Camera, then framing, then a T-pose",
+    "tolerance": "dynamic state content",
+    "status": "PASS",
+    "referenceSource": "reference-observation.json#/observation/parts/0/drawing/operations/5/args/0",
+    "actualSource": "actual-observation.json#/before/parts/0/drawing/operations/5/args/0",
+    "note": "Actual readiness text is not rewritten to reference Step back."
+  },
+  {
+    "part": "heading",
+    "property": "rendered fallback",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "record fallback",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0/fontAvailability",
+    "actualSource": "actual-observation.json#/before/parts/0/fontAvailability",
+    "note": "Loaded/check true does not identify selected rendered fallback family."
+  },
+  {
+    "part": "heading",
+    "property": "native meshRadius / supplierClosure",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "private unobserved values",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials",
+    "note": "Null/unobserved is not zero; no screenshot inference."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.depthTest",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.cull",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": "UNKNOWN",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.plate.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/0/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.name",
+    "reference": "UNKNOWN",
+    "actual": "Untitled",
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/name",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.depthTest",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/depthTest",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.depthWrite",
+    "reference": "UNKNOWN",
+    "actual": true,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/depthWrite",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.blendType",
+    "reference": "UNKNOWN",
+    "actual": 4,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/blendType",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.cull",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/cull",
+    "note": "Actual public observation retained, no reference parity proof."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uTint",
+    "reference": "UNKNOWN",
+    "actual": [
+      1,
+      1,
+      1
+    ],
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uTint",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uTube",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uTube",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uBand",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uBand",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uProg",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uProg",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uHead",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uHead",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uHover",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uHover",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uFlash",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uFlash",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uMode",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uMode",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uRefl",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uRefl",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uBase",
+    "reference": "UNKNOWN",
+    "actual": 0.05,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uBase",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uPx",
+    "reference": "UNKNOWN",
+    "actual": 0.001,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uPx",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uWob",
+    "reference": "UNKNOWN",
+    "actual": 0,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uWob",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uAlpha",
+    "reference": "UNKNOWN",
+    "actual": 1,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uAlpha",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uSink",
+    "reference": "UNKNOWN",
+    "actual": 1000,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uSink",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "heading",
+    "property": "material.slab.parameters.uFloor",
+    "reference": "UNKNOWN",
+    "actual": -100,
+    "tolerance": "reference unobserved",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/parts/0",
+    "actualSource": "actual-observation.json#/before/parts/0/materials/rows/1/parameters/uFloor",
+    "note": "Missing/unsupported remains UNKNOWN, not inferred."
+  },
+  {
+    "part": "mock-only-torso-in-view",
+    "property": "presence",
+    "reference": true,
+    "actual": false,
+    "tolerance": "scope mapping",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/3",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Mock controls explicitly N/A; real Continue is NOT either Mock choice. Full pixels retained."
+  },
+  {
+    "part": "mock-whole-body-in-view",
+    "property": "presence",
+    "reference": true,
+    "actual": false,
+    "tolerance": "scope mapping",
+    "status": "N/A",
+    "referenceSource": "reference-observation.json#/observation/parts/2",
+    "actualSource": "actual-observation.json#/before/parts",
+    "note": "Mock controls explicitly N/A; real Continue is NOT either Mock choice. Full pixels retained."
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "palette",
+    "reference": "UNKNOWN",
+    "actual": {
+      "ink": "#0B4566",
+      "cloud": "#F6F9FC",
+      "sun": "#FFD978",
+      "sea": "#D1D5DB",
+      "sky": "#F3F4F6",
+      "lagoon": "#2EC9CF",
+      "zenith": "#3C78BE",
+      "shallow": "#3FDDB0",
+      "deep": "#1C9DBE"
+    },
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/palette",
+    "note": "Actual supplier is not evidence every token was painted. Paint compared separately."
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "typeface",
+    "reference": "UNKNOWN",
+    "actual": "Aqua Sans",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/typeface",
+    "note": "Actual supplier is not evidence every token was painted. Paint compared separately."
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "soft",
+    "reference": "UNKNOWN",
+    "actual": "#4E7A93",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/soft",
+    "note": "Actual supplier is not evidence every token was painted. Paint compared separately."
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "hairline",
+    "reference": "UNKNOWN",
+    "actual": "rgba(11,69,102,0.55)",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/hairline",
+    "note": "Actual supplier is not evidence every token was painted. Paint compared separately."
+  },
+  {
+    "part": "runtimeTokens",
+    "property": "lockedOverlay",
+    "reference": "UNKNOWN",
+    "actual": "rgba(0,20,35,0.28)",
+    "tolerance": "reference supplier unavailable",
+    "status": "UNKNOWN",
+    "referenceSource": "reference-observation.json#/observation/runtimePalette",
+    "actualSource": "actual-observation.json#/before/runtimeTokens/lockedOverlay",
+    "note": "Actual supplier is not evidence every token was painted. Paint compared separately."
+  }
+]

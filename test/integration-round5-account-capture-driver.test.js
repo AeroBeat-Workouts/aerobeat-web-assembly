@@ -202,6 +202,30 @@ test('blocked, disabled, hidden, removing, not-live and ray/tracked arms cannot 
   }
 });
 
+test('only full first-vertical with the actual Between flag gets the approved outer budget, beside existing vr-advance', () => {
+  const start = source.indexOf('      const timeoutMinutes =');
+  const end = source.indexOf('      const timeout =', start);
+  const selector = source.slice(start, end);
+  for (const [journey, flags, expected] of [
+    ['round5-first-vertical', ['--round5-between'], 12],
+    ['round5-first-vertical', [], 8],
+    ['round5-first-vertical', ['--round5-between=false'], 8],
+    ['round5-startup', ['--round5-between'], 8],
+    ['round5-account-capture', ['--round5-between'], 8],
+    ['round5-camera', ['--round5-between'], 8],
+    ['round5-settings-version', ['--round5-between'], 8],
+    ['home', ['--round5-between'], 8],
+    ['vr-advance', [], 12],
+    ['vr-advance', ['--round5-between'], 12],
+  ]) {
+    const minutes = vm.runInNewContext(`(() => { ${selector}; return timeoutMinutes; })()`, { journey, process: { argv: ['node', 'driver', ...flags] } });
+    assert.equal(minutes, expected, `${journey} ${flags.join(' ')}`);
+  }
+  const timeout = source.slice(end, source.indexOf('      await Promise.race', end));
+  assert.match(timeout, /journey timed out after \$\{timeoutMinutes\} min/);
+  assert.match(timeout, /timeoutMinutes \* 60000/);
+});
+
 test('startup-only is opt-in and reuses actual native startup through playing, never full-flow acceptance', () => {
   const defaults = source.slice(source.indexOf('const ALL ='), source.indexOf('const round5Mode ='));
   assert.equal(vm.runInNewContext(`(() => { ${defaults}; return ALL.includes('round5-startup'); })()`), false);

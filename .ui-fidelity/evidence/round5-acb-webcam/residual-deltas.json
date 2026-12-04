@@ -1,0 +1,31 @@
+[
+  {
+    "class": "below-tier",
+    "description": "Reference camera content is a mock drawn body with Step back until your body is in view. Actual is decoded recorded video with Camera on: raise both wrists onto a target and hold. These are not equal readiness/content states, and a body image is not proof of full-body readiness. The frozen framing reference is not relabeled as framing-ok or rewritten.",
+    "source": "reference-observation.json#/observation/parts/1/drawing/operations; actual-observation.json#/before/parts/1/drawing/operations"
+  },
+  {
+    "class": "below-tier",
+    "description": "Longer actual readiness text grows the local status pill from width306.1/x126.95 to width434.1/x62.95 (+128/-64). Local y278, height31 and radius15.5 match. Both wordings, dimensions and all raw pixels retained. No structural failure is inferred solely from content-derived width."
+  },
+  {
+    "class": "not-applicable / real-input residual",
+    "description": "Two reference Mock framing-choice pills are explicitly not applicable under the approved plan. Actual has a genuine Continue control at800/690/320/66 and wrist targets rather than those choices. Continue is not mapped to either Mock choice. Native input/readiness guards remain required; this offline pair does not prove their complete interaction behavior."
+  },
+  {
+    "class": "not-applicable",
+    "description": "Reference Test-mode badge/footer are prototype scaffolding, explicitly not applicable under the approved plan. They stay in the unmasked full-frame diff. No reference pixel/state/expected-value changes."
+  },
+  {
+    "class": "below-tier / capture-context",
+    "description": "Water, glass, native shaders, world motion and video are live; CSS-only freeze is not native/shader/video freeze. Before awaited fonts, after did not await again; both font sets loaded and both CSS flags true. Sample span2111.699999809265ms, same recorded part arrays/load/kit/menu/route/IDs and PNG hash binding are observations, not atomic GPU/video-frame proof."
+  },
+  {
+    "class": "observation-limit",
+    "description": "Selected rendered font fallback, gradient/pattern stops, native mesh radius and supplier closure remain UNKNOWN. Actual public material scalars/arrays are recorded, but no corresponding reference observation is available; no equality/inequality or private token values are inferred from pixels. Back actual native depth is null/UNKNOWN, not assumed reference depth1.75."
+  },
+  {
+    "class": "scope-gap",
+    "description": "Only pre-auth flat Webcam framing is compared. No free/paid account, avatar, birthday, device-code, VR or complete setup/account fidelity acceptance is claimed. Completed034538 startup-only33/33 in149s is context, not full-flow acceptance. Parent retains round5-setup-account-fidelity as partial until all required states. No current between10 runtime input is read."
+  }
+]
