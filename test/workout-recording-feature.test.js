@@ -132,7 +132,9 @@ for (const [cameraMode, kind, role] of [['play-front', 'player', 'front'], ['fro
     assert.equal(f.feature.view().cameraMode, cameraMode);
     assert.equal(f.feature.view().cameraOnly, cameraMode !== 'play-front');
     assert.equal(f.feature.view().cameraRole, role);
+    assert.equal(f.feature.view().startClock, null);
     await f.feature.action('enable-camera');
+    assert.equal(f.feature.view().startClock, null);
     assert.equal(f.feature.view().cameraArmed, true);
     const registrations = f.calls.filter((call) => call.url.endsWith('/devices'));
     assert.equal(registrations.length, 1);
@@ -148,6 +150,7 @@ for (const [cameraMode, kind, role] of [['play-front', 'player', 'front'], ['fro
       assert.equal(await f.feature.endPlaylist({ reason: 'early_end' }), false);
       assert.equal(f.plays, 0);
       assert.equal(f.calls.some((call) => /\/(start|end)$/u.test(call.url)), false);
+      assert.equal(f.feature.view().startClock, null);
       await f.feature.action('end'); // Even stale global End action is LOCAL in quiet-camera mode.
       assert.equal(f.cameraEnded, true); assert.equal(f.feature.view().cameraArmed, false);
       assert.equal(f.quits, 0); assert.equal(f.routes.includes('workout-feedback'), false);
@@ -293,6 +296,13 @@ async function startFeature(f, context = playlist) {
 for (const ending of ['complete', 'early_end', 'camera_failure']) {
   test(`actual subscribed source-shaped hit reaches authenticated API end JSON on ${ending}`, async (t) => {
     const f = scheduledFixture(t); await f.feature.action('enable-camera'); await startFeature(f);
+    const expectedClock = { hitStartLocalMs: 4000, scheduledStartMs: 1796324404000,
+      offsetMs: 1796324400000, uncertaintyMs: 0 };
+    const exposedClock = f.feature.view().startClock;
+    assert.deepEqual(exposedClock, expectedClock, 'view exposes only the four frozen clock primitives');
+    assert.notEqual(exposedClock, f.feature.view().startClock);
+    for (const key of Object.keys(exposedClock)) exposedClock[key] = -1;
+    assert.deepEqual(f.feature.view().startClock, expectedClock);
     const publish = (timestampMs, judgements) => f.feature.observeGameplay({
       schema: 'aerobeat/gameplay_coordinator_snapshot', version: 2, generation: 1,
       session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'actual-gameplay',
@@ -312,6 +322,10 @@ for (const ending of ['complete', 'early_end', 'camera_failure']) {
     assert.equal(new Headers(ends[0].headers).get('authorization'), 'Bearer private-test-token');
     assert.deepEqual(ends[0].body, { requestId: ends[0].body.requestId, deviceId: 'camera-a',
       reason: ending, elapsedMs: 750, scoredHitTimesMs: [500] });
+    assert.equal(ends[0].body.scoredHitTimesMs[0], 4500 - f.feature.view().startClock.hitStartLocalMs);
+    assert.deepEqual(f.feature.view().startClock, expectedClock, 'mutating a view cannot move the End clock');
+    assert.equal(Object.hasOwn(f.feature.view(), 'judgements'), false);
+    assert.equal(JSON.stringify(f.feature.view()).includes('private-test-token'), false);
     assert.equal(Object.hasOwn(f.feature.view(), 'scoredHitTimesMs'), false);
     if (ending === 'camera_failure') assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
   });

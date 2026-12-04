@@ -118,6 +118,54 @@ test('raw API command startAtMs/stopAtMs epochs reach the sole adapter and nativ
   assert.equal(f.controller.snapshot.state, 'saved'); f.controller.dispose();
 });
 
+test('startClock copies the player freeze and survives lower RTT polls and returned-object mutation', async () => {
+  const f = fixture();
+  assert.equal(f.controller.snapshot.startClock, null);
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  const accepted = f.controller.snapshot;
+  const expected = { hitStartLocalMs: accepted.scheduledStartMs - accepted.offsetMs,
+    scheduledStartMs: accepted.scheduledStartMs, offsetMs: accepted.offsetMs, uncertaintyMs: accepted.uncertaintyMs };
+  assert.deepEqual(accepted.startClock, expected);
+  assert.notEqual(f.controller.snapshot.startClock, accepted.startClock);
+  for (const key of Object.keys(accepted.startClock)) accepted.startClock[key] = -1;
+  assert.deepEqual(f.controller.snapshot.startClock, expected);
+  f.api.heartbeat = async () => f.response({ state: 'scheduled', version: 10,
+    startAtMs: expected.scheduledStartMs, serverTimeMs: f.clock + 20000 });
+  await f.controller.poll();
+  assert.equal(f.controller.snapshot.offsetMs, 20000);
+  assert.equal(f.controller.snapshot.uncertaintyMs, 0);
+  assert.notEqual(expected.uncertaintyMs, 0, 'later poll really improved RTT');
+  assert.deepEqual(f.controller.snapshot.startClock, expected);
+  f.states.at(-1).startClock.hitStartLocalMs = -1;
+  assert.deepEqual(f.controller.snapshot.startClock, expected, 'onState also receives a copy');
+  f.advance(200);
+  f.controller.observeGameplay(gameplayPublication(f.clock));
+  const hit = scoredJudgement(f.clock);
+  f.controller.observeGameplay(gameplayPublication(f.clock, [hit]));
+  const elapsed = f.clock - expected.hitStartLocalMs;
+  await f.controller.endPlaylist();
+  const body = f.calls.find((call) => call[0] === 'end')[2];
+  assert.deepEqual(body.scoredHitTimesMs, [elapsed]);
+  assert.equal(body.elapsedMs, elapsed);
+  assert.deepEqual(f.controller.snapshot.startClock, expected);
+  f.controller.dispose();
+});
+
+for (const cameraMode of ['front-only', 'side-only']) {
+  test(`${cameraMode} remote capture never invents a player startClock`, async () => {
+    const f = fixture();
+    assert.equal(await f.controller.enableCamera({ userGesture: true, cameraMode }), true);
+    assert.equal(f.controller.snapshot.startClock, null);
+    f.api.heartbeat = async () => f.response({ state: 'scheduled', version: 10, startAtMs: f.clock + 10100 });
+    await f.controller.poll(); f.advance(200);
+    assert.equal(f.media.starts, 1);
+    assert.equal(f.controller.snapshot.startClock, null);
+    assert.equal(await f.controller.startPlaylist(playlist), false);
+    assert.equal(f.controller.snapshot.startClock, null);
+    f.controller.dispose();
+  });
+}
+
 test('private hit metadata uses one scoring-commit clock, exact sorted dedup, and no camera offset subtraction', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;

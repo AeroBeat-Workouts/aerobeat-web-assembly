@@ -92,6 +92,8 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let acknowledgeSessionEnd;
   const sessionEnded = new Promise((resolve) => { acknowledgeSessionEnd = resolve; });
   let effectiveDurationMs = Math.min(maxDurationMs, 3600000), hitStartLocalMs = null, hitsAvailable = null;
+  // Read-only visibility of the actual frozen hit clock, not independent protocol accuracy.
+  let startClock = null;
   let seenJudgements = new WeakSet(), gameplaySourceId = null;
   // Mirror gameplay updateScore's hit-counter predicate, not the presentation result label.
   const isScoredHit = (judgement) => judgement?.schema === "aerobeat/gameplay_judgement" && judgement.version === 2
@@ -110,6 +112,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     analysis: analysis ? { ...analysis, observations: [] } : undefined,
     cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
     scheduledStartMs, actualStartMs, actualEndMs, partial, pauseSupported,
+    startClock: startClock ? { ...startClock } : null,
     recordingState: recorder?.state ?? "idle", recordingLimitReached: stopReason === "duration_limit",
     recordingLimitRemainingMs: terminal || limitDeadlineLocalMs === null ? null : Math.max(0, limitDeadlineLocalMs - now()) });
   const emit = () => { try { onState(snapshot()); } catch { /* Host rendering cannot break capture. */ } };
@@ -377,6 +380,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           if (localInitiator && Number.isFinite(scheduledStartMs) && Number.isFinite(offsetMs)) {
             // Freeze one mapping for the entire playlist: later lower-RTT samples cannot move hits/end.
             hitStartLocalMs = scheduledStartMs - offsetMs;
+            startClock = { hitStartLocalMs, scheduledStartMs, offsetMs, uncertaintyMs };
             scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; gameplaySourceId = null;
           }
           return localInitiator;
