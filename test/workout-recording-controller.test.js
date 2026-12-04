@@ -86,6 +86,86 @@ const gameplayPublication = (timestampMs, judgements = [], extra = {}) => ({ sch
   generation: 1, session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'gameplay-service',
     state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 999999, chartId: 'chart-a' }, judgements, ...extra });
 
+test('local capture stop drains available chunks and preserves winning player clock, pause and scores until real End', async (t) => {
+  const f = fixture(); t.after(() => f.controller.dispose()); await recording(f);
+  const capture = f.controller.snapshot, clock = capture.startClock;
+  const tail = deferred(); let uploads = 0;
+  f.api.uploadChunk = async (...args) => { f.calls.push(['uploadChunk', ...args]); if (++uploads === 2) await tail.promise; };
+  f.api.heartbeat = async (...args) => { f.calls.push(['heartbeat', ...args]); return f.response({
+    version: f.controller.snapshot.version + 1, state: args[2].paused ? 'paused' : 'recording', startAtMs: capture.scheduledStartMs }); };
+  await f.controller.poll(); // Acknowledge server start before publishing a manual pause, as the existing contract requires.
+  f.controller.observeGameplay(gameplayPublication(f.clock));
+  const firstCommit = f.clock, first = scoredJudgement(null);
+  f.controller.observeGameplay(gameplayPublication(firstCommit, [first]));
+  f.media.chunk('available'); await tick();
+  f.advance(1000); await f.controller.setPaused(true); f.advance(3000);
+  const stoppedAt = f.clock;
+  assert.equal(f.controller.endCapture(), true); assert.equal(f.controller.endCapture(), true); await tick();
+  assert.equal(f.media.stops, 1); assert.equal(f.media.state, 'inactive');
+  assert.equal(f.controller.snapshot.recordingStoppedLocally, true);
+  assert.equal(f.calls.some(([name]) => name === 'end' || name === 'finalize'), false);
+  const uploadSignal = f.calls.filter(([name]) => name === 'uploadChunk').at(-1)[3].signal;
+  assert.equal(uploadSignal.aborted, false);
+  assert.equal(await f.controller.enableCamera({ userGesture: true }), false);
+  assert.equal(await f.controller.startPlaylist(playlist), false);
+  f.advance(2000); assert.equal(await f.controller.setPaused(false), true); await f.controller.poll();
+  const secondCommit = f.clock;
+  f.controller.observeGameplay(gameplayPublication(secondCommit, [first, scoredJudgement(null, { tier: 'almost' })]));
+  assert.equal(f.controller.snapshot.state, 'saving'); assert.equal(f.controller.snapshot.error, null);
+  assert.equal(f.media.starts, 1); assert.equal(f.media.stops, 1);
+  assert.deepEqual(f.controller.snapshot.startClock, clock, 'later lower RTT and local capture stop cannot move the hit origin');
+  assert.equal(f.calls.filter(([name]) => name === 'heartbeat').at(-1)[3].paused, false, 'winning player still controls paired-camera pause');
+  const ending = f.controller.endPlaylist({ reason: 'complete' }); await tick();
+  assert.equal(f.calls.filter(([name]) => name === 'end').length, 1);
+  assert.equal(f.calls.some(([name]) => name === 'finalize'), false, 'global End cannot skip final upload drain');
+  f.advance(1000); tail.resolve(); assert.equal(await ending, true); await tick();
+  const finals = f.calls.filter(([name]) => name === 'finalize'); assert.equal(finals.length, 1);
+  const body = finals[0][3];
+  assert.deepEqual(body.chunks.map((chunk) => [chunk.index, chunk.objectRef, chunk.byteSize]), [[0, 'part-0', 9], [1, 'part-1', 4]]);
+  assert.equal(body.partial, true); assert.equal(body.reason, 'early_end');
+  assert.equal(body.actualStartMs, capture.actualStartMs); assert.equal(body.actualEndMs, stoppedAt + capture.offsetMs);
+  assert.equal(body.elapsedMs, 4000); assert.equal(body.clockOffsetMs, capture.offsetMs); assert.equal(body.clockUncertaintyMs, capture.uncertaintyMs);
+  assert.deepEqual(body.pauses, [{ startMs: capture.actualStartMs + 1000, endMs: body.actualEndMs }]);
+  assert.deepEqual(f.calls.find(([name]) => name === 'end')[2].scoredHitTimesMs,
+    [firstCommit - clock.hitStartLocalMs, secondCommit - clock.hitStartLocalMs]);
+  assert.equal(f.controller.snapshot.state, 'saved');
+});
+
+for (const cameraMode of ['front-only', 'side-only']) {
+  test(`local ${cameraMode} capture stop ignores later encoder commands but polls through remote End`, async (t) => {
+    const f = fixture(); t.after(() => f.controller.dispose());
+    assert.equal(await f.controller.enableCamera({ userGesture: true, cameraMode }), true);
+    const startAtMs = f.clock + 10100; let remoteState = 'recording';
+    f.api.heartbeat = async (...args) => { f.calls.push(['heartbeat', ...args]); return f.response({
+      state: remoteState, version: f.controller.snapshot.version + 1, startAtMs }); };
+    await f.controller.poll(); f.advance(200); f.advance(1000);
+    const capture = f.controller.snapshot;
+    assert.equal(f.controller.endCapture(), true); await tick();
+    for (const state of ['paused', 'recording', 'ready', 'recording']) { remoteState = state; await f.controller.poll(); }
+    assert.equal(f.controller.snapshot.state, 'saving'); assert.equal(f.controller.snapshot.error, null);
+    assert.equal(f.media.starts, 1); assert.equal(f.media.stops, 1);
+    assert.equal(f.controller.snapshot.actualStartMs, capture.actualStartMs);
+    assert.equal(f.controller.snapshot.scheduledStartMs, capture.scheduledStartMs);
+    assert.equal(f.calls.some(([name]) => name === 'start' || name === 'end' || name === 'finalize'), false);
+    assert.equal(f.controller.snapshot.participantKind, 'camera');
+    remoteState = 'ended'; await f.controller.poll(); await f.recorder.done;
+    const finals = f.calls.filter(([name]) => name === 'finalize'); assert.equal(finals.length, 1);
+    assert.equal(finals[0][3].partial, true); assert.equal(finals[0][3].reason, 'early_end');
+    assert.equal(finals[0][3].chunks.length, 1); assert.equal(f.controller.snapshot.state, 'saved');
+  });
+}
+
+test('full dispose still cancels transport after a local capture-only stop', async () => {
+  const f = fixture(); await recording(f); const upload = deferred();
+  f.api.uploadChunk = async (...args) => { f.calls.push(['uploadChunk', ...args]); await upload.promise; };
+  assert.equal(f.controller.endCapture(), true); await tick();
+  const signal = f.calls.find(([name]) => name === 'uploadChunk')[3].signal;
+  assert.equal(signal.aborted, false); f.controller.dispose(); assert.equal(signal.aborted, true);
+  upload.resolve(); await f.recorder.done; await tick();
+  assert.equal(f.controller.snapshot.state, 'disposed');
+  assert.equal(f.calls.some(([name]) => name === 'end' || name === 'finalize'), false);
+});
+
 test('raw API command startAtMs/stopAtMs epochs reach the sole adapter and native capture without handler aliases', async () => {
   const f = fixture(); await f.controller.enableCamera({ userGesture: true });
   const epoch = 1796324400000;

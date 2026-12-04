@@ -9,9 +9,9 @@ const playlist = { purpose: 'play', fullPlaylist: true, playlistId: 'workout', q
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // Real feature/controller/recorder with browser primitives replaced only at globals.
-function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnalysis, startAnalysis } = {}) {
+function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnalysis, startAnalysis, onChange } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  let clock = 1000, cameraTrack, media, starts = 0, plays = 0, quits = 0, ended = false, releaseTail;
+  let clock = 1000, cameraTrack, borrowedTrack, media, starts = 0, plays = 0, quits = 0, ended = false, releaseTail;
   const previews = { create: createAnalysis, start: startAnalysis };
   const tail = new Promise((resolve) => { releaseTail = resolve; });
   const epoch = 1796324400000, calls = [], routes = [];
@@ -78,13 +78,14 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnal
   const feature = createWorkoutRecordingFeature({ auth, getTier: () => tier,
     // Supply one actual menu XR snapshot for start-request mode; no renderer is mounted here.
     getMenu: () => { const menu = nextMenu ?? mountedMenu; nextMenu = null; return menu; },
-    getCameraStream: () => new Stream([new Track()]), navigate: (route) => routes.push(route),
-    playPlaylist: () => { plays++; }, quitPlaylist: () => { quits++; }, apiBase: 'https://api.example.test' });
+    getCameraStream: () => new Stream([borrowedTrack = new Track()]), navigate: (route) => routes.push(route),
+    playPlaylist: () => { plays++; }, quitPlaylist: () => { quits++; }, onChange, apiBase: 'https://api.example.test' });
   t.after(() => feature.dispose());
   return { feature, calls, routes, auth, releaseTail: () => releaseTail(), get starts() { return starts; }, get quits() { return quits; }, get mediaState() { return media?.state; },
     retained(value) { retained = value; }, tier(value) { tier = value; },
     preview(command, value) { previews[command] = value; },
     get plays() { return plays; }, get cameraEnded() { return cameraTrack?.readyState === 'ended'; },
+    get borrowedCameraEnded() { return borrowedTrack?.readyState === 'ended'; },
     menuMode(active) { nextMenu = { xr: { active } }; },
     mountMenu(menu, persistent = false) { if (persistent) mountedMenu = menu; else nextMenu = menu; },
     nativePause() { media.pause(); }, nativeResume() { media.resume(); }, remoteEnd() { ended = true; },
@@ -195,7 +196,8 @@ test('camera-only REC caption and actual native callback stop this camera, not t
   assert.equal(f.feature.view().cameraArmed, false); assert.equal(f.cameraEnded, true);
   assert.equal(f.feature.view().cameraOnly, true); assert.equal(f.quits, 0);
   assert.equal(f.calls.some((call) => /\/(start|end)$/u.test(call.url)), false);
-  assert.equal(f.calls.filter((call) => call.method === 'DELETE').length, 1);
+  assert.equal(f.calls.filter((call) => call.method === 'DELETE').length, 0, 'captured device must remain expected for later finalization');
+  assert.equal(f.borrowedCameraEnded, false);
 });
 
 test('remote workout end cannot make a dedicated quiet camera navigate or quit the player', async (t) => {
@@ -291,6 +293,64 @@ const previousWorkout = (id = 'previous', setupId = 'approved-project-front-fixt
 async function startFeature(f, context = playlist) {
   const starting = f.feature.startPlaylist(context); await flush(); f.advance(3000); await flush();
   return starting;
+}
+
+test('capture-only stop as accepted start begins must not cancel gameplay or auto-send global End', async (t) => {
+  let f, stopping = false, stopped;
+  f = scheduledFixture(t, { holdTail: true, onChange(view) {
+    if (view.state === 'recording' && !stopping) { stopping = true; stopped = f.feature.action('stop-camera'); }
+  } });
+  await f.feature.action('enable-camera');
+  assert.equal(await startFeature(f), true); await stopped; await flush();
+  assert.equal(f.starts, 1); assert.equal(f.quits, 0);
+  assert.equal(f.calls.some((call) => call.url.endsWith('/end')), false);
+  assert.equal(f.routes.includes('workout-feedback'), false);
+});
+
+test('combined setup-only stop still disposes/removes without inventing a video or ending gameplay', async (t) => {
+  const f = scheduledFixture(t); await f.feature.action('enable-camera');
+  await f.feature.action('stop-camera'); await flush();
+  assert.equal(f.starts, 0); assert.equal(f.cameraEnded, true); assert.equal(f.borrowedCameraEnded, false);
+  assert.equal(f.calls.filter((call) => call.method === 'DELETE').length, 1);
+  assert.equal(f.calls.some((call) => call.url.endsWith('/finalize') || call.url.endsWith('/end')), false);
+  assert.equal(f.quits, 0);
+});
+
+for (const cameraMode of ['play-front', 'front-only', 'side-only']) {
+  test(`active ${cameraMode} local camera stop retains tail and device until later real End`, async (t) => {
+    const f = scheduledFixture(t, { holdTail: true });
+    if (cameraMode !== 'play-front') await f.feature.action('camera-role', cameraMode);
+    await f.feature.action('enable-camera');
+    if (cameraMode === 'play-front') await startFeature(f);
+    else { f.advance(3000); await flush(); f.advance(0); await flush(); }
+    assert.equal(f.starts, 1);
+    f.advance(500);
+    await f.feature.action(cameraMode === 'play-front' ? 'stop-camera' : 'end'); await flush();
+    assert.equal(f.calls.some((call) => call.method === 'DELETE'), false, 'record-only stop must retain the registered device');
+    assert.equal(f.calls.some((call) => call.url.endsWith('/end')), false);
+    assert.equal(f.quits, 0); assert.equal(f.routes.includes('workout-feedback'), false);
+    assert.equal(f.mediaState, 'inactive'); assert.equal(f.cameraEnded, true, 'only silent lease is released');
+    assert.equal(f.borrowedCameraEnded, false, 'borrowed CV/session track stays live');
+    assert.equal(f.feature.view().busy, false, 'local stop does not wait for global End');
+    assert.equal(f.calls.some((call) => call.url === 'https://storage.example.test/tail'), true);
+    assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+    const polls = f.calls.filter((call) => call.url.endsWith('/heartbeat')).length;
+    f.advance(1000); await flush();
+    assert.ok(f.calls.filter((call) => call.url.endsWith('/heartbeat')).length > polls);
+    assert.equal(f.starts, 1);
+    f.releaseTail(); await flush();
+    assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false, 'API requires actual later session End');
+    if (cameraMode === 'play-front') await f.feature.endPlaylist({ reason: 'complete' });
+    else { f.remoteEnd(); f.advance(1000); await flush(); await flush(); }
+    const finals = f.calls.filter((call) => call.url.endsWith('/finalize'));
+    assert.equal(finals.length, 1);
+    assert.equal(finals[0].body.chunks.length, 1);
+    assert.equal(finals[0].body.partial, true); assert.equal(finals[0].body.reason, 'early_end');
+    assert.equal(finals[0].body.actualEndMs - finals[0].body.actualStartMs, 500);
+    assert.equal(finals[0].body.elapsedMs, 500);
+    assert.equal(f.calls.filter((call) => call.url.endsWith('/end')).length, cameraMode === 'play-front' ? 1 : 0);
+    assert.equal(f.calls.some((call) => call.method === 'DELETE'), false);
+  });
 }
 
 for (const ending of ['complete', 'early_end', 'camera_failure']) {

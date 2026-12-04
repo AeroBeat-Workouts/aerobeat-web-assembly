@@ -143,7 +143,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
             sameSetup = null;
             if (snapshot.state !== 'saving') releaseStream();
             if (snapshot.sessionId) selectedId = snapshot.sessionId;
-            if (!snapshot.recordingLimitReached) {
+            if (!snapshot.recordingLimitReached && !snapshot.recordingStoppedLocally) {
               if (snapshot.state === 'saving' && cameraMode === 'play-front') quitPlaylist();
               if (cameraMode === 'play-front' && getMenu() && snapshot.state !== 'failed') navigate('workout-feedback');
             }
@@ -236,6 +236,10 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   }
   async function stopCamera() {
     const snapshot = controller?.snapshot;
+    if (controller?.endCapture()) {
+      // Keep its registered device and drain alive; release only this feature's silent camera lease.
+      releaseStream(); surface?.clear(); schedulePoll(); changed(); return;
+    }
     controller?.dispose(); controller = null; releaseStream(); surface?.clear();
     if (snapshot?.sessionId && snapshot.deviceId) await current().removeDevice(snapshot.sessionId, snapshot.deviceId);
     changed();
@@ -301,7 +305,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
             const waitMs = Math.max(0, snapshot.scheduledStartMs - (performance.now() + snapshot.offsetMs));
             await new Promise((resolve) => setTimeout(resolve, waitMs));
           }
-          const canPlay = !disposed && token === generation && controller === active && !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state);
+          const canPlay = !disposed && token === generation && controller === active && (active.snapshot.recordingStoppedLocally || !['failed','saving','saved','ended','disposed'].includes(active.snapshot.state));
           // Server already accepted this start. Close paired cameras if local play
           // cannot proceed; controller owns identity/terminal/once-only authority.
           if (!canPlay) await active.endPlaylist({ partial: true, reason: 'camera_failure' });
