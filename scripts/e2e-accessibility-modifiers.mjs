@@ -11,10 +11,13 @@
 // AEROBEAT_POSE_MODE=landmarks: explicit opt-in, real fakecam+CV; synthetic CV OUTPUT only.
 // AEROBEAT_POSE_MODE=camera (default): untouched CV, parent recording must calibrate;
 // controlled missing-hand tests are reported as gaps, never simulated passes.
-// AEROBEAT_CAMERA_MOTION=1: opt-in 20s untouched-CV authored-hit observation using
+// AEROBEAT_CAMERA_LOSS=1: opt-in native track.enabled=false black-frame safety
+// check after manual pause/resume; FULL CAMERA LOSS, never isolated wrist proof.
+// Always restores the native track's prior enabled value; no service/frame injection.
+// AEROBEAT_CAMERA_MOTION=1: opt-in 45s calibration/play untouched-CV observation using
 // held5-then-real-opposite-swings6.y4m (11s loop). No pose/clock injection.
-// MediaStream video.currentTime is NOT known file phase: report raw hits with
-// cut uncertainty unless an actual 11s file-backed preview exposes its phase.
+// MediaStream modulo time is NOT file phase. A tiny raw-pixel/RVFC observer
+// requires >=1.5s unchanged frames then a cut; only .75–4.5s after that cut qualifies.
 // AEROBEAT_IWER points at the project's iwer.min.js; screenshots/results in AEROBEAT_OUT.
 // Adapted from e2e-vr-visual-test.mjs (IWER setup, genuine map import, webcam CV seam).
 // Requires native pitch-preserving graph audio. A separate stopped-session 440Hz
@@ -110,7 +113,7 @@ async function pitchProbe(game) {
         record.source.connect(analyser); // Observe real audio samples, without rerouting the Music bus.
         const playing = await bounded(audio.play());
         if (playing.status.state !== 'playing') throw new Error(`Pitch WAV play failed: ${JSON.stringify(playing.status)}`);
-        const sample = () => ({ clock: audio.getClockSnapshot(), contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state });
+        const sample = () => ({ clock: audio.getClockSnapshot(), contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state, sourceId: audio.getSource()?.id, sourceCount: window.__accessibilityMedia.length, sameNativeSource: window.__accessibilityMedia.at(-1)?.element === record.element && window.__accessibilityMedia.at(-1)?.source === record.source });
         const a = sample();
         await new Promise(resolve => setTimeout(resolve, 1500));
         const b = sample(), bins = new Float32Array(analyser.frequencyBinCount);
@@ -118,6 +121,17 @@ async function pitchProbe(game) {
         let peakDb = -Infinity, peakIndex = 0;
         for (let i = Math.floor(200 * analyser.fftSize / record.context.sampleRate); i < Math.ceil(800 * analyser.fftSize / record.context.sampleRate); i++) if (bins[i] > peakDb) { peakDb = bins[i]; peakIndex = i; }
         evidence.results.push({ rate, a, b, sourceId: audio.getSource()?.id, peakDb: Number.isFinite(peakDb) ? peakDb : null, peakHz: peakIndex * record.context.sampleRate / analyser.fftSize, contextDelta: b.contextTimeSeconds - a.contextTimeSeconds, mediaRatio: (b.mediaPositionSeconds - a.mediaPositionSeconds) / (b.contextTimeSeconds - a.contextTimeSeconds), clockRatio: (b.clock.positionSeconds - a.clock.positionSeconds) / (b.clock.contextTimeSeconds - a.clock.contextTimeSeconds) });
+        const lifecycle = evidence.results.at(-1).lifecycle = {};
+        await bounded(audio.pause()); lifecycle.pausedA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.pausedB = sample();
+        await bounded(audio.seek(.5)); lifecycle.pausedSeekA = sample();
+        await new Promise(resolve => setTimeout(resolve, 150)); lifecycle.pausedSeekB = sample();
+        // Paused decoder seeking may be deferred until play; retain both real positions.
+        await bounded(audio.play()); lifecycle.resumedA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.resumedB = sample();
+        await bounded(audio.seek(1)); lifecycle.playingSeekA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.playingSeekB = sample();
+        // No waiting/stall events are dispatched or assumed.
         await bounded(audio.stop()); analyser.disconnect();
       }
     } catch (error) { evidence.error = error.stack ?? String(error); }
@@ -174,13 +188,23 @@ async function setMissing(page, input, hand, missing) {
 }
 
 async function importFixture(game, page) {
+  let result;
   if (env.AEROBEAT_FIXTURE_ZIP) {
     const bytes = [...readFileSync(env.AEROBEAT_FIXTURE_ZIP)];
-    await game.evaluate((g, bytes) => g.importLocalZip(new Uint8Array(bytes)), bytes);
+    result = await game.evaluate((g, bytes) => g.importLocalZip(new Uint8Array(bytes)), bytes);
   } else {
-    await game.evaluate((g, fixture) => g.importBeatSaverById(fixture.id, fixture.version), { id: env.AEROBEAT_MAP_ID ?? '1dcf4', version: env.AEROBEAT_MAP_VERSION });
+    result = await game.evaluate((g, fixture) => g.importBeatSaverById(fixture.id, fixture.version), { id: env.AEROBEAT_MAP_ID ?? '1dcf4', version: env.AEROBEAT_MAP_VERSION });
   }
   await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g.downloadedPlayable() && !g.pendingLibrarySelection; }, null, { timeout: 180000 });
+  if (env.AEROBEAT_DIFFICULTY !== undefined) {
+    const matches = result?.packages?.filter(entry => entry.difficultyId === env.AEROBEAT_DIFFICULTY) ?? [];
+    if (matches.length !== 1) throw new Error(`Requested exact difficulty ${JSON.stringify(env.AEROBEAT_DIFFICULTY)} is unavailable or ambiguous; imported: ${JSON.stringify(result?.packages?.map(entry => entry.difficultyId) ?? [])}`);
+    const { packageId } = matches[0];
+    // Normal library selection also updates downloaded-playable bookkeeping;
+    // selectContent(handle) alone leaves that selection pointing at the default.
+    await game.evaluate((g, target) => g.requestLibrarySelection(target.collectionId, target.packageId), { collectionId: result.collection.collectionId, packageId });
+    await page.waitForFunction(packageId => { const g = document.querySelector('aero-game'); return g.downloadedPlayable() && !g.pendingLibrarySelection && g.graph.content.getSnapshot().packageId === packageId; }, packageId, { timeout: 180000 });
+  }
 }
 
 function chartChecks(row, data, base, settings) {
@@ -312,11 +336,27 @@ async function hitSelectedVrTarget(page, game, hand) {
   return { hand, hit, attempts, before, after: await scoreState(), elapsedMs: 20000 - Math.max(0, deadline - Date.now()), connections: await page.evaluate(() => Object.fromEntries(['left', 'right'].map(h => [h, window.__xrDevice.controllers[h].connected]))) };
 }
 
-// Observation only: MediaStream elapsed time is not certified fake-file phase.
+// Observe actual commit notifications locally; remote polling can arrive seconds late.
+// MediaStream modulo time is never an authority for the fixture's recording cut.
 async function observeCameraMotion(page, game, hand) {
-  const sample = () => game.evaluate(g => {
-    const state = g.graph.gameplay.getSnapshot(), input = g.graph.input.getSnapshot();
-    let video = null, getter = null, surfaceError = null;
+  return game.evaluate((g, hand) => new Promise(resolve => {
+    const started = performance.now();
+    let finished = false, unsubscribe = () => {}, callbackId = null, video = null;
+    let anchor = null, lastFrame = null, lastPixels = null, stableSince = null, events = null;
+    const result = { hand, observer: 'synchronous gameplay.subscribe', beforeScore: 0, afterScore: 0, observations: [], freshHit: null, continuousMotionHit: null, pixelAnchors: [], pixelError: null, observerError: null, phaseLimitation: 'No actual stable-pixels-to-motion cut anchor yet; continuous-motion phase unknown.', last: null };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      try { unsubscribe(); } catch (error) { result.observerError = String(error); }
+      try { if (callbackId !== null && video) video.cancelVideoFrameCallback(callbackId); } catch (error) { result.pixelError = String(error); }
+      result.elapsedMs = performance.now() - started;
+      resolve(result);
+    };
+    const timeout = setTimeout(finish, 45000);
+    const sample = (state = g.graph.gameplay.getSnapshot()) => {
+    const input = g.graph.input.getSnapshot();
+    let getter = null, surfaceError = null;
     try {
       const surface = g.getCameraPreviewSurface?.();
       video = surface instanceof HTMLVideoElement ? surface : surface?.videoElement ?? surface?.video ?? null;
@@ -324,51 +364,91 @@ async function observeCameraMotion(page, game, hand) {
       if (!(video instanceof HTMLVideoElement) && typeof g.videoElement === 'function') { video = g.videoElement(); getter = 'videoElement'; }
     } catch (error) { surfaceError = String(error); }
     const hasTime = video instanceof HTMLVideoElement && Number.isFinite(video.currentTime);
-    const filePhaseKnown = Boolean(hasTime && !video.srcObject && video.currentSrc && Number.isFinite(video.duration) && Math.abs(video.duration - 11) < .1);
+    const secondsSinceObservedCut = anchor && lastFrame ? lastFrame.mediaTime - anchor.mediaTime : null;
+    const frameFresh = lastFrame && performance.now() - lastFrame.observedAtMs <= 500;
     return { observedAtMs: performance.now(), session: state.session, clock: g.graph.audio.getClockSnapshot(), rate: g.graph.audio.getPlaybackRate(),
       score: state.scorePartitions.filter(p => !String(p.partitionId).endsWith('|input:xr')).reduce((n, p) => n + Number(p.score ?? 0), 0),
-      judgements: g.graph.gameplay.getJudgements().filter(j => !j.shadow),
-      events: g.graph.content.getSnapshot().resolvedEvents.map(e => ({ eventId: e.eventId, authoredBeat: e.authoredBeat })),
+      judgements: state.judgements.filter(j => !j.shadow),
+      events: events ??= g.graph.content.getSnapshot().resolvedEvents.map(e => ({ eventId: e.eventId, authoredBeat: e.authoredBeat })),
       media: { getter, surfaceError, currentTime: hasTime ? video.currentTime : null, duration: Number.isFinite(video?.duration) ? video.duration : null,
         sourceKind: video?.srcObject ? 'MediaStream (file-loop offset unknown)' : video?.currentSrc ? 'file-backed' : 'unavailable',
-        phaseModulo11: hasTime ? ((video.currentTime % 11) + 11) % 11 : null, filePhaseKnown },
+        lastVideoFrame: lastFrame ? { ...lastFrame } : null, pixelCutAnchor: anchor ? { ...anchor } : null, secondsSinceObservedCut,
+        safePhase: Boolean(anchor && frameFresh && secondsSinceObservedCut >= .75 && secondsSinceObservedCut <= 4.5) },
       cv: { status: g.graph.cv.getStatus(), frame: g.graph.cv.getLatestPoseFrame() },
       input: { calibration: input.calibration, tracking: input.tracking, latestEvidence: input.latestEvidence },
       equipment: g.currentEquipmentPoses ?? null };
-  });
-  const before = await sample(), seen = new Set(before.judgements.map(j => `${j.eventId}:${j.result}`));
-  const result = { hand, beforeScore: before.score, afterScore: before.score, observations: [], freshHit: null, continuousMotionHit: null,
-    phaseLimitation: before.media.filePhaseKnown ? null : 'MediaStream/file offset unknown: modulo elapsed time is not certified fixture phase. No continuous-motion hit pass.', last: null };
-  const started = Date.now(), deadline = started + 20000;
-  let previousPollAtMs = before.observedAtMs;
-  while (Date.now() < deadline && !result.continuousMotionHit) {
-    await page.waitForTimeout(75);
-    const current = await sample(), gapMs = current.observedAtMs - previousPollAtMs;
-    previousPollAtMs = current.observedAtMs;
+    };
+    let before;
+    try { before = sample(); } catch (error) { result.observerError = String(error); finish(); return; }
+    const seen = new Set(before.judgements.map(j => `${j.eventId}:${j.result}`));
+    result.beforeScore = result.afterScore = before.score;
+    // Raw readback only: no source/video/pose/clock values are changed.
+    try {
+      if (!(video instanceof HTMLVideoElement) || typeof video.requestVideoFrameCallback !== 'function') throw new Error('Actual video frame callback unavailable');
+      const canvas = new OffscreenCanvas(80, 45), pixels = canvas.getContext('2d', { willReadFrequently: true });
+      if (!pixels) throw new Error('Raw pixel readback unavailable');
+      pixels.imageSmoothingEnabled = false;
+      const onFrame = (now, metadata) => {
+        if (finished) return;
+        try {
+          pixels.drawImage(video, 0, 0, 80, 45);
+          const data = pixels.getImageData(0, 0, 80, 45).data, mediaTime = metadata.mediaTime;
+          const gap = lastFrame ? mediaTime - lastFrame.mediaTime : null;
+          const dense = lastFrame && gap > 0 && gap <= .5 && now - lastFrame.observedAtMs <= 500;
+          const same = dense && lastPixels && data.every((value, index) => value === lastPixels[index]);
+          if (!dense) { stableSince = mediaTime; anchor = null; result.phaseLimitation = 'Video callback gap/rollback prevents a current certified pixel-cut phase.'; }
+          else if (same) stableSince ??= lastFrame.mediaTime;
+          else {
+            if (stableSince !== null && lastFrame.mediaTime - stableSince >= 1.5) {
+              anchor = { mediaTime, observedAtMs: now, stableSeconds: lastFrame.mediaTime - stableSince, transitionUncertaintySeconds: gap };
+              result.pixelAnchors.push(anchor);
+              result.phaseLimitation = 'Pixel-observed cut exists; no qualifying fresh selected hit in its .75–4.5s window yet.';
+            }
+            stableSince = null;
+          }
+          lastPixels = data;
+          lastFrame = { mediaTime, observedAtMs: now, presentedFrames: metadata.presentedFrames };
+          callbackId = video.requestVideoFrameCallback(onFrame);
+        } catch (error) { result.pixelError = String(error); anchor = null; }
+      };
+      callbackId = video.requestVideoFrameCallback(onFrame);
+    } catch (error) { result.pixelError = String(error); }
+    try { unsubscribe = g.graph.gameplay.subscribe(state => {
+      if (finished) return;
+      try {
+    const current = sample(state), previousScore = result.afterScore;
     result.afterScore = current.score;
-    result.last = current;
+    result.last = { session: current.session, media: current.media, score: current.score };
     for (const judgement of current.judgements) {
       const key = `${judgement.eventId}:${judgement.result}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const evidenceAgeMs = Number.isFinite(judgement.evidenceTimestampMs) ? current.session.timestampMs - judgement.evidenceTimestampMs : null;
+      const evidenceAgeMs = Number.isFinite(judgement.evidenceTimestampMs) ? current.observedAtMs - judgement.evidenceTimestampMs : null;
       const committedAgeMs = Number.isFinite(judgement.committedTimelinePositionMs) && current.rate > 0 ? (current.session.timelinePositionMs - judgement.committedTimelinePositionMs) / current.rate : null;
       const beat = current.events.find(e => e.eventId === judgement.eventId)?.authoredBeat;
       const selectedTarget = beat?.hand === hand || (typeof beat?.type === 'string' && beat.type.endsWith(`_${hand}`));
-      const fresh = gapMs <= 500 && evidenceAgeMs !== null && evidenceAgeMs >= 0 && evidenceAgeMs <= 500 && committedAgeMs !== null && committedAgeMs >= 0 && committedAgeMs <= 500;
-      const safePhase = current.media.filePhaseKnown && current.media.phaseModulo11 >= 6 && current.media.phaseModulo11 <= 10.5;
-      const observation = { judgement, firstSeenAtMs: current.observedAtMs, pollGapMs: gapMs, evidenceAgeMs, committedAgeMs, selectedTarget, fresh, media: current.media, score: current.score };
+      const fresh = evidenceAgeMs !== null && evidenceAgeMs >= 0 && evidenceAgeMs <= 500 && committedAgeMs !== null && committedAgeMs >= 0 && committedAgeMs <= 500;
+      const safePhase = current.media.safePhase;
+      const observation = { judgement, firstSeenAtMs: current.observedAtMs, evidenceAgeMs, committedAgeMs, selectedTarget, fresh, media: current.media, score: current.score, previousScore };
       result.observations.push(observation);
-      if (judgement.result === 'hit' && selectedTarget && fresh && current.input.latestEvidence?.provenance === 'measured' && current.session.state === 'playing' && current.score > 0 && current.score > before.score) {
-        const captured = { ...observation, cv: current.cv, input: current.input, equipment: current.equipment, session: current.session, clock: current.clock };
-        result.freshHit ??= captured;
-        if (safePhase) result.continuousMotionHit = captured;
+      if (judgement.result === 'hit') {
+        const captured = structuredClone({ ...observation, cv: current.cv, input: current.input, equipment: current.equipment, session: current.session, clock: current.clock });
+        observation.hitEvidence = captured; // Preserve genuine hits even if freshness/phase fails.
+        const roles = (current.equipment ?? []).map(p => p.role).filter(role => /_wrist$/u.test(role));
+        const selectedOnly = roles.length === 1 && roles[0] === `${hand}_wrist`;
+        if (selectedTarget && selectedOnly && fresh && current.input.latestEvidence?.provenance === 'measured' && current.session.state === 'playing' && current.score > 0 && current.score > previousScore) {
+          result.freshHit ??= captured;
+          if (safePhase) { result.continuousMotionHit = captured; result.phaseLimitation = null; }
+        }
       }
     }
-    if (current.session.state !== 'playing') break;
-  }
-  result.elapsedMs = Date.now() - started;
-  return result;
+    if (current.session.state === 'playing') result.sawPlaying = true;
+    if (result.continuousMotionHit || result.sawPlaying && current.session.state !== 'playing') finish();
+      } catch (error) { result.observerError = String(error); finish(); }
+    });
+    if (finished) unsubscribe(); // subscribe may deliver its initial snapshot immediately.
+    } catch (error) { result.observerError = String(error); finish(); }
+  }), hand);
 }
 
 async function runCase(input, mode, hand, iwer) {
@@ -417,6 +497,19 @@ async function runCase(input, mode, hand, iwer) {
     check(row, 'fixture offers requested real input/mode variant (no fallback)', Boolean(variantId), { ruleset });
     await game.evaluate((g, id) => g.selectVariant(id), variantId);
     const base = (await snapshot(game)).content;
+    // Exercise independent comfort choices against genuine imported authored events.
+    row.hazards = [];
+    for (const choice of [{ noObstacles: true }, { noBombs: true }, { noObstacles: true, noBombs: true }]) {
+      await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, ...choice });
+      const actual = (await snapshot(game)).content;
+      const removed = event => choice.noObstacles && /^(obstacle$|squat$|weave_)/u.test(event.authoredBeat?.type ?? '') || choice.noBombs && mode === 'flow' && event.authoredBeat?.type === 'bomb';
+      const expected = base.resolvedEvents.filter(event => !removed(event)).map(event => event.authoredBeat);
+      const expectedIds = [...(choice.noObstacles ? ['no_obstacles'] : []), ...(choice.noBombs && mode === 'flow' ? ['no_bombs'] : [])];
+      const evidence = { choice, mode, beforeCount: base.resolvedEvents.length, afterCount: actual.resolvedEvents.length, removedCount: base.resolvedEvents.filter(removed).length, modifierIds: actual.selectedVariant.modifierIds, ranked: actual.selectedVariant.ranked, localOnly: actual.selectedVariant.localOnly, identity: actual.selectedVariant.scoreIdentityHash };
+      row.hazards.push(evidence);
+      check(row, `actual ${mode} hazard choice preserves every retained authored target and timing ${JSON.stringify(choice)}`, JSON.stringify(actual.resolvedEvents.map(event => event.authoredBeat)) === JSON.stringify(expected) && expectedIds.every(id => actual.selectedVariant.modifierIds.includes(id)) && !actual.selectedVariant.modifierIds.some(id => !expectedIds.includes(id)) && (expectedIds.length ? actual.selectedVariant.ranked === false && actual.selectedVariant.localOnly === true && actual.selectedVariant.scoreIdentityHash.value !== base.selectedVariant.scoreIdentityHash.value : actual.selectedVariant.scoreIdentityHash.value === base.selectedVariant.scoreIdentityHash.value), evidence);
+      if (expectedIds.length && evidence.removedCount === 0) report.gaps.push(`${row.id}: genuine imported chart has no applicable hazards for ${JSON.stringify(choice)}; identity/filter/reset exercised, actual removal not proven by this case`);
+    }
     // Mirror is tested separately; combining it with one-handed mode is illegal.
     // Compare actual authored beat projections, not only the modifier ID.
     await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, mirror: true });
@@ -479,6 +572,12 @@ async function runCase(input, mode, hand, iwer) {
     await stateWait(page, ['calibrating', 'countdown', 'playing'], 90000);
     const locked = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
     check(row, 'Start locks choices through calibration/play', locked.rejected && locked.snapshot.locked, locked);
+    let cameraMotionPromise = null;
+    if (input === 'flat' && poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
+      await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g?.graph?.cv.getStatus().running && g.videoElement?.()?.readyState >= 2; }, null, { timeout: 45000 });
+      // Watch calibration's real held image before playback reaches the recording cut.
+      cameraMotionPromise = observeCameraMotion(page, game, hand).catch(error => ({ freshHit: null, continuousMotionHit: null, phaseLimitation: String(error), observerError: String(error) }));
+    }
     if (input === 'flat' && poseMode === 'landmarks') {
       await page.waitForFunction(() => Boolean(document.querySelector('aero-game').graph.input.getSnapshot().calibration.calibrationId), null, { timeout: 30000 });
       await page.evaluate(() => { window.__accessibilityPose.mode = 'rest'; });
@@ -522,14 +621,14 @@ async function runCase(input, mode, hand, iwer) {
       check(row, 'real XR score becomes positive and rises after selected-hand hit', xrScore(row.scoredHit.after) > 0 && xrScore(row.scoredHit.after) > xrScore(row.scoredHit.before), { before: row.scoredHit.before, after: row.scoredHit.after });
       await shot('selected-hand-hit');
     } else if (poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
-      row.cameraMotion = await observeCameraMotion(page, game, hand);
+      row.cameraMotion = await cameraMotionPromise;
       // Preserve raw results before a genuine failure throws. Unknown fake-file
       // phase is a gap, never a full continuous-motion pass even with raw hits.
       if (row.cameraMotion.phaseLimitation) report.gaps.push(`${row.id}: ${row.cameraMotion.phaseLimitation}`);
       writeReport();
       await shot('camera-motion-observed');
       check(row, 'untouched camera records a new <=500ms selected-hand authored hit with rising positive score', Boolean(row.cameraMotion.freshHit), row.cameraMotion);
-      check(row, 'authored hit is certified in continuous real-motion fixture phase 6–10.5s, excluding recording cut', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
+      check(row, 'authored hit occurs .75–4.5s after actual pixel-observed held-image cut, excluding recording seam', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
     } else report.gaps.push(`${row.id}: no webcam hit driver; untouched recording is not assumed to hit authored targets`);
     await game.evaluate(g => g.pause());
     const paused = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
@@ -543,7 +642,45 @@ async function runCase(input, mode, hand, iwer) {
       const missing = await snapshot(game);
       check(row, 'selected-hand loss pauses safety and audio', missing.session.state !== 'playing' && !missing.clock.playing, { session: missing.session, clock: missing.clock, equipment: missing.equipment });
       await shot('selected-hand-missing');
-    } else report.gaps.push(`${row.id}: untouched-camera fixture cannot deterministically remove a selected hand; missing-hand check not run`);
+    } else {
+      report.gaps.push(`${row.id}: untouched-camera fixture cannot deterministically remove only the selected wrist; isolated selected-hand loss remains unproven`);
+      if (poseMode === 'camera' && env.AEROBEAT_CAMERA_LOSS === '1') {
+        const track = await game.evaluateHandle(g => { try { return g.videoElement?.()?.srcObject?.getVideoTracks?.()[0] ?? null; } catch { return null; } });
+        const original = await track.evaluate(t => t instanceof MediaStreamTrack ? { enabled: t.enabled, readyState: t.readyState } : null);
+        row.cameraTrackLoss = { kind: 'FULL CAMERA TRACK LOSS, not isolated selected-wrist removal', original, proof: false };
+        try {
+          if (!original || original.readyState !== 'live' || !original.enabled) {
+            report.gaps.push(`${row.id}: live enabled native camera track unavailable; no full-camera loss proof`);
+          } else {
+            await track.evaluate(t => { t.enabled = false; }); // Native black video frames; untouched CV.
+            try { await stateWait(page, ['paused_tracking', 'calibrating'], 15000); }
+            catch (error) { row.cameraTrackLoss.waitError = String(error); }
+            row.cameraTrackLoss.actual = await game.evaluate(g => ({ session: g.graph.gameplay.getSnapshot().session, clock: g.graph.audio.getClockSnapshot(), input: g.graph.input.getSnapshot(), cv: { status: g.graph.cv.getStatus(), frame: g.graph.cv.getLatestPoseFrame() }, equipment: g.currentEquipmentPoses ?? null }));
+            await page.waitForTimeout(350);
+            row.cameraTrackLoss.after = await snapshot(game);
+            row.cameraTrackLoss.trackAfter = await track.evaluate(t => ({ enabled: t.enabled, readyState: t.readyState }));
+            await shot('full-camera-track-loss');
+            writeReport();
+            if (row.cameraTrackLoss.trackAfter.readyState !== 'live') {
+              report.gaps.push(`${row.id}: camera track ended during loss check; no controlled native-mute proof`);
+            } else {
+              const a = row.cameraTrackLoss.actual, b = row.cameraTrackLoss.after;
+              const safe = ['paused_tracking', 'calibrating'].includes(a.session.state) && ['paused_tracking', 'calibrating'].includes(b.session.state) && !a.clock.playing && !b.clock.playing && Math.abs(b.clock.positionSeconds - a.clock.positionSeconds) <= .005;
+              row.cameraTrackLoss.proof = safe;
+            }
+          }
+        } finally {
+          try { if (original) row.cameraTrackLoss.restored = await track.evaluate((t, enabled) => { t.enabled = enabled; return { enabled: t.enabled, readyState: t.readyState }; }, original.enabled); }
+          finally { await track.dispose(); }
+        }
+        if (row.cameraTrackLoss.actual && row.cameraTrackLoss.trackAfter?.readyState === 'live' && row.cameraTrackLoss.restored?.readyState === 'live') {
+          check(row, 'FULL CAMERA TRACK LOSS pauses safety and freezes real audio; not isolated wrist loss', row.cameraTrackLoss.proof, row.cameraTrackLoss);
+        } else if (row.cameraTrackLoss.actual) {
+          row.cameraTrackLoss.proof = false;
+          report.gaps.push(`${row.id}: native camera track ended/unavailable before restoration; no full-camera loss proof`);
+        }
+      }
+    }
     await game.evaluate(g => g.stop());
     const reset = await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
     const resetState = await snapshot(game);
@@ -554,7 +691,22 @@ async function runCase(input, mode, hand, iwer) {
     row.pitchProbe = await pitchProbe(game);
     const probe = row.pitchProbe;
     check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && ['stopped', 'completed'].includes(probe.before.session) && probe.after.session === probe.before.session && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
-    check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
+    check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && (() => {
+      const l = result.lifecycle;
+      if (!l || Object.keys(l).length !== 8) return false;
+      const frozen = (a, b) => Math.abs(a.mediaPositionSeconds - b.mediaPositionSeconds) < .005 && Math.abs(a.clock.positionSeconds - b.clock.positionSeconds) < .005;
+      const paused = s => s.paused && !s.clock.playing;
+      const running = s => !s.paused && s.clock.playing && s.contextState === 'running' && Math.abs(s.mediaPositionSeconds - s.clock.positionSeconds) < .05;
+      return Object.values(l).every(s => s.sameNativeSource && s.sourceCount === result.a.sourceCount && s.sourceId === result.sourceId && s.preservesPitch === true && s.rate === result.rate && s.localBlob && Number.isFinite(s.mediaPositionSeconds) && Number.isFinite(s.clock.positionSeconds) && Number.isFinite(s.contextTimeSeconds) && Number.isFinite(s.clock.contextTimeSeconds) && Math.abs(s.contextTimeSeconds - s.clock.contextTimeSeconds) < .03)
+        && [l.pausedA, l.pausedB, l.pausedSeekA, l.pausedSeekB].every(paused)
+        && frozen(l.pausedA, l.pausedB) && frozen(l.pausedSeekA, l.pausedSeekB)
+        && Math.abs(l.pausedSeekA.clock.positionSeconds - .5) < .005
+        && [l.resumedA, l.resumedB, l.playingSeekA, l.playingSeekB].every(running)
+        && Math.abs(l.resumedA.clock.positionSeconds - .5) < .08
+        && Math.abs(l.playingSeekA.clock.positionSeconds - 1) < .08
+        && l.resumedB.clock.positionSeconds - l.resumedA.clock.positionSeconds > .03
+        && l.playingSeekB.clock.positionSeconds - l.playingSeekA.clock.positionSeconds > .03;
+    })() && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
     await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
     check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
   } catch (error) {
