@@ -1710,7 +1710,10 @@ async function round5FirstVertical(J) {
   // Enabled targets additionally have to contain that point in hands' hit rectangle.
   const target = async (key, allowDisabled = false) => {
     const ready = await until(page, ([key, allowDisabled]) => {
-      const x = window.__integration, p = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
+      const x = window.__integration;
+      // Real camera wrists may finish Continue during this asynchronous lookup.
+      if (key === 'camera-continue' && x?.round5.route === 'home') return true;
+      const p = [...(x?.round5.kit?.items ?? [])].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
       // Visual reveal can finish before runtime's transition guard releases input.
       // The observed Allow miss had show=1 but live=false/menu.moving=true.
       return p && p.show >= 0.99 && p.want === 1 && !x.menu.moving
@@ -1722,9 +1725,11 @@ async function round5FirstVertical(J) {
       return { route: x.round5.route, moving: x.menu.moving, part: p ? { show: p.show, want: p.want,
         disabled: p.disabled, live: p.target?.live, blocked: p.target?.blocked } : null };
     }, key) : null;
-    must(`${J.j} native part ${key} is ready`, ready, readiness ? JSON.stringify(readiness) : undefined);
+    must(`${J.j} native part ${key} is ready${key === 'camera-continue' ? ' or actual Home already reached' : ''}`, ready, readiness ? JSON.stringify(readiness) : undefined);
     return ev(([key, allowDisabled]) => {
-      const x = window.__integration, m = x.menu, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
+      const x = window.__integration;
+      if (key === 'camera-continue' && x.round5.route === 'home') return null;
+      const m = x.menu, p = [...x.round5.kit.items].find((p) => p.key === key && p.alive && !p.removing && !p.hidden);
       const canvas = m.app.graphicsDevice.canvas, bounds = canvas.getBoundingClientRect();
       const point = m.context.camera.camera.worldToScreen(p.root.getPosition());
       const hit = m.hands.targetsOnScreen()[p.id];
@@ -1747,6 +1752,7 @@ async function round5FirstVertical(J) {
   };
   const select = async (key, allowDisabled = false) => {
     const p = await target(key, allowDisabled);
+    if (!p) return; // Continue already completed natively; Home/content/same-world checks still follow.
     const inVr = await ev(() => Boolean(window.__integration.menu.xr.active));
     if (inVr) {
       // Same controller origin/quaternion and hold/release protocol as vr().

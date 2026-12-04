@@ -50,6 +50,10 @@ Inspect the captured native probes against the existing target wait (done: targe
 
 In the existing native target helper, recognize actual Home ONLY for `camera-continue`, both while waiting and when reading coordinates. Return no target when that real destination is already reached; `select` then has nothing left to click. Name the check honestly as target-ready OR Home-completed. Other semantic targets retain their current rules. This closes the observed asynchronous gap without a new framework or production change. A standalone one-line predicate test would not exercise this race; the genuine existing journey is the affected-boundary regression.
 
+## Source verification after repair
+
+At03:01ET script syntax, JSDoc/import policy and diff checks passed. A unit-driver replay executed the ACTUAL target callback source against the captured framing→Home sequence: it returned no stale target. Removing only the new in-wait Home recognition reproduced RED readiness. Missing Continue without real Home still failed, as did an unrelated missing target even on Home. This is unit-driver evidence, not browser acceptance. Existing final Home/content/same-world and all recording assertions remain unchanged; the fresh native run is still required.
+
 ## Cleanup and next authorization
 
 No retry occurred. Helper cleaned exact owned native resources02:53:51; Parent independently verified exact PIDs2163022/2163045, entire service cgroup, root/profile, tunnel2204352 and remote45449/5173 plus local46449/45386 absent02:56:03. Exact native claim449dd37f2f1c41f68c2c263a71c1c3b1 released02:56:15.720, jobs141/142 collected, reminder11 deleted, lifecycleqv9zk closed for cleanup only, Center received completion. Next window needs a new Center GO; per Coordinator's new rule, send `[claim-request] <window>` to Coordinator43415, who owns the next claim/release. Task Lead reports early `[spark-X done]` after independent cleanup. No old GO/claim/endpoint reuse.
