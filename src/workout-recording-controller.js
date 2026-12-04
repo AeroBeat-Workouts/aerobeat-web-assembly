@@ -47,8 +47,9 @@ export function isRecordablePlaylist({ purpose, playlistId, fullPlaylist, queue 
  * onState receives snapshots; subscriber errors never propagate into gameplay.
  * createRecorder defaults to the silent recorder; recorderOptions permits browser
  * dependencies, but upload/finalize cannot override this private transport.
- * Private hit metadata uses actual scored evidence timestamps in the renderer's
- * performance clock, frozen against the winning start's server clock mapping.
+ * Private hit metadata uses first-publication scoring-commit frame timestamps
+ * in the renderer's performance clock, frozen against the winning start's server mapping.
+ * These are frame-resolution score commits, not physical-contact or authored-note times.
  * The camera duration bound is the lower of the API limit and 60 minutes;
  * coordinated graceful limit ending still requires the backend's duration grace contract.
  * Transport owns bounded deadlines/retries; each call gets AbortSignal.
@@ -78,7 +79,10 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   let pauseStartMs = null;
   let localInitiator = false, desiredPaused = false;
   let effectiveDurationMs = Math.min(maxDurationMs, 3600000), hitStartLocalMs = null, hitsAvailable = null;
-  let seenJudgements = new WeakSet();
+  let seenJudgements = new WeakSet(), gameplaySourceId = null;
+  // Mirror gameplay updateScore's hit-counter predicate, not the presentation result label.
+  const isScoredHit = (judgement) => judgement?.schema === "aerobeat/gameplay_judgement" && judgement.version === 2
+    && judgement.sessionPurpose === "play" && judgement.shadow === false && ["great", "good", "almost"].includes(judgement.tier);
   const scoredHitTimesMs = new Set(); // Private: never projected into snapshots, feedback or logs.
   const endTimeline = () => {
     if (!localInitiator || hitStartLocalMs === null) return {};
@@ -233,7 +237,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive) return;
     alive = false; terminal = true; cancelTimers(); abort.abort();
     recorder?.dispose(); manifest.length = 0; pauses.length = 0;
-    scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; hitStartLocalMs = null;
+    scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; hitStartLocalMs = null; gameplaySourceId = null;
     state = "disposed"; emit();
   };
 
@@ -313,6 +317,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           if (localInitiator && Number.isFinite(scheduledStartMs) && Number.isFinite(offsetMs)) {
             // Freeze one mapping for the entire playlist: later lower-RTT samples cannot move hits/end.
             hitStartLocalMs = scheduledStartMs - offsetMs;
+            scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; gameplaySourceId = null;
           }
           return localInitiator;
         } catch { if (alive && !terminal) fail("playlist_start_failed"); return false; }
@@ -359,18 +364,26 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
       if (!alive || terminal || !localInitiator || !allowed() || hitStartLocalMs === null
         || gameplay?.schema !== "aerobeat/gameplay_coordinator_snapshot" || gameplay.version !== 2
         || gameplay.session?.purpose !== "play" || !Number.isFinite(gameplay.session.timestampMs)
-        || gameplay.session.timestampMs < hitStartLocalMs || !Array.isArray(gameplay.judgements)) return;
-      if (hitsAvailable === null) hitsAvailable = true;
+        || typeof gameplay.session.sessionId !== "string" || !Array.isArray(gameplay.judgements)) return;
+      const time = gameplay.session.timestampMs - hitStartLocalMs;
+      if (gameplaySourceId !== gameplay.session.sessionId) {
+        // subscribe() immediately replays a snapshot. Its existing records have unknown commit times.
+        gameplaySourceId = gameplay.session.sessionId;
+        for (const judgement of gameplay.judgements) if (judgement && typeof judgement === "object") seenJudgements.add(judgement);
+        if (time >= 0) {
+          if (gameplay.judgements.some(isScoredHit) && !scoredHitTimesMs.size) hitsAvailable = false;
+          else if (hitsAvailable === null) hitsAvailable = true;
+        }
+        return;
+      }
+      if (time >= 0 && hitsAvailable === null) hitsAvailable = true;
       for (const judgement of gameplay.judgements) {
         if (!judgement || typeof judgement !== "object" || seenJudgements.has(judgement)) continue;
         // Publications copy the array but retain each immutable judgement object, including live chart swaps.
         seenJudgements.add(judgement);
-        if (judgement.schema !== "aerobeat/gameplay_judgement" || judgement.version !== 2
-          || judgement.sessionPurpose !== "play" || judgement.shadow !== false || judgement.result !== "hit"
-          || !["great", "good"].includes(judgement.tier)) continue;
-        if (!Number.isFinite(judgement.evidenceTimestampMs)) { hitsAvailable = false; continue; }
-        const time = judgement.evidenceTimestampMs - hitStartLocalMs;
-        if (time >= 0 && time <= 3600000) scoredHitTimesMs.add(time);
+        if (isScoredHit(judgement) && time >= 0 && time <= 3600000) {
+          scoredHitTimesMs.add(time); hitsAvailable = true;
+        }
       }
     },
     /** Publish manual player intent only; server replies still drive camera pause intervals. */

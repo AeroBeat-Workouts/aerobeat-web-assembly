@@ -84,44 +84,54 @@ const gameplayPublication = (timestampMs, judgements = [], extra = {}) => ({ sch
   generation: 1, session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'gameplay-service',
     state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 999999, chartId: 'chart-a' }, judgements, ...extra });
 
-test('private scored hit end metadata uses measured wall time, exact sorted dedup, and no camera offset subtraction', async () => {
+test('private hit metadata uses one scoring-commit clock, exact sorted dedup, and no camera offset subtraction', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
-  const earlier = f.clock - 50, later = f.clock;
-  f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(later),
-    scoredJudgement(earlier, { eventId: 'event-2', tier: 'good' }), scoredJudgement(later, { eventId: 'event-3' })]));
+  f.controller.observeGameplay(gameplayPublication(f.clock)); // Immediate subscription baseline.
+  f.advance(25);
+  const firstCommit = f.clock, first = scoredJudgement(f.clock - 100);
+  f.controller.observeGameplay(gameplayPublication(firstCommit, [first]));
+  f.advance(25);
+  const secondCommit = f.clock;
+  const second = scoredJudgement(null, { eventId: 'event-2', tier: 'good' });
+  f.controller.observeGameplay(gameplayPublication(secondCommit, [first, second,
+    scoredJudgement(0, { eventId: 'event-3' })])); // Same-frame scores dedup exact timestamp.
   assert.equal(Object.hasOwn(f.controller.snapshot, 'scoredHitTimesMs'), false);
   f.advance(100);
   const elapsed = f.clock - anchor;
   await f.controller.endPlaylist();
   const body = f.calls.find((call) => call[0] === 'end')[2];
-  assert.deepEqual(body.scoredHitTimesMs, [earlier - anchor, later - anchor]);
+  assert.deepEqual(body.scoredHitTimesMs, [firstCommit - anchor, secondCommit - anchor]);
   assert.equal(body.elapsedMs, elapsed);
   assert.ok(body.scoredHitTimesMs[0] > 0, 'session start, not later camera actualStart, is the origin');
   assert.equal(Object.hasOwn(f.calls.find((call) => call[0] === 'finalize')[3], 'scoredHitTimesMs'), false);
   f.controller.dispose();
 });
 
-test('full source-shaped publication excludes misses, near-miss scores, ignored, shadows, Visual Test and prestart evidence', async () => {
+test('actual score-counter predicate includes Almost with null evidence and excludes non-scoring misses, ignored, shadows, Visual Test', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
-  f.controller.observeGameplay(gameplayPublication(f.clock, [
+  f.controller.observeGameplay(gameplayPublication(f.clock));
+  const almost = scoredJudgement(null, { result: 'miss', tier: 'almost', diagnostics: ['near_timing'] });
+  f.controller.observeGameplay(gameplayPublication(f.clock, [almost,
     scoredJudgement(f.clock, { result: 'miss', tier: 'miss' }),
-    scoredJudgement(null, { result: 'miss', tier: 'almost', diagnostics: ['near_timing'] }),
     scoredJudgement(f.clock, { result: 'ignored', tier: 'ignored' }),
-    scoredJudgement(f.clock, { shadow: true }), scoredJudgement(f.clock, { sessionPurpose: 'visual_test' }),
-    scoredJudgement(anchor - 1)
+    scoredJudgement(f.clock, { shadow: true }), scoredJudgement(f.clock, { sessionPurpose: 'visual_test' })
   ]));
+  const commitTime = f.clock - anchor;
+  assert.equal(almost.evidenceTimestampMs, null, 'no fabricated physical sample');
+  f.advance(100);
   const visual = gameplayPublication(f.clock, [scoredJudgement(f.clock)]);
   visual.session.purpose = 'visual_test'; f.controller.observeGameplay(visual);
   await f.controller.endPlaylist();
-  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs, []);
+  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs, [commitTime]);
   f.controller.dispose();
 });
 
 test('pause duration remains in session wall time; later better RTT cannot move hit or end clock anchor', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock));
   const first = scoredJudgement(f.clock);
   f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
   f.api.heartbeat = async () => f.response({ state: 'paused', version: 10, serverTimeMs: f.clock + 20000 });
@@ -144,6 +154,7 @@ test('pause duration remains in session wall time; later better RTT cannot move 
 test('retained judgement identities survive chart generation changes, new run with reused event ID is a new score', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock));
   const first = scoredJudgement(f.clock);
   f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
   f.advance(100);
@@ -154,8 +165,11 @@ test('retained judgement identities survive chart generation changes, new run wi
   const replay = scoredJudgement(f.clock); // configure/start clears array, but coordinator sessionId and authored ID repeat.
   f.controller.observeGameplay(gameplayPublication(f.clock, [replay], { generation: 3 }));
   f.advance(100);
-  const otherService = gameplayPublication(f.clock, [scoredJudgement(f.clock)]);
+  const otherService = gameplayPublication(f.clock);
   otherService.session.sessionId = 'next-coordinator'; f.controller.observeGameplay(otherService);
+  f.advance(100);
+  otherService.session.timestampMs = f.clock; otherService.judgements = [scoredJudgement(f.clock)];
+  f.controller.observeGameplay(otherService);
   const lastHitMs = f.clock;
   await f.controller.endPlaylist();
   assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs,
@@ -164,12 +178,12 @@ test('retained judgement identities survive chart generation changes, new run wi
 });
 
 test('end distinguishes unavailable hit stream from known no scores and keeps prestart metadata absent', async () => {
-  for (const mode of ['unavailable', 'no-scores', 'missing-evidence', 'prestart']) {
+  for (const mode of ['unavailable', 'no-scores', 'history-baseline', 'prestart']) {
     const f = fixture(); await f.controller.startPlaylist(playlist);
     const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
     if (mode !== 'prestart') f.advance(200);
     if (mode === 'no-scores') f.controller.observeGameplay(gameplayPublication(f.clock));
-    if (mode === 'missing-evidence') f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(null)]));
+    if (mode === 'history-baseline') f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(null)]));
     if (mode === 'prestart') f.controller.observeGameplay(gameplayPublication(anchor - 1, [scoredJudgement(anchor - 1)]));
     await f.controller.endPlaylist();
     const body = f.calls.find((call) => call[0] === 'end')[2];
@@ -180,9 +194,43 @@ test('end distinguishes unavailable hit stream from known no scores and keeps pr
   }
 });
 
+test('late first subscription baselines unknown historical scores, then timestamps only new synchronous commits', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const historical = scoredJudgement(null, { result: 'miss', tier: 'almost' });
+  f.controller.observeGameplay(gameplayPublication(f.clock, [historical]));
+  f.advance(200);
+  const commitTime = f.clock;
+  const fresh = scoredJudgement(null, { result: 'miss', tier: 'almost', eventId: 'new-actual-score' });
+  f.controller.observeGameplay(gameplayPublication(commitTime, [historical, fresh]));
+  f.advance(100);
+  f.controller.observeGameplay(gameplayPublication(f.clock, [historical, fresh], { generation: 2 }));
+  const replacement = gameplayPublication(f.clock, [scoredJudgement(null)]);
+  replacement.session.sessionId = 'replacement-source'; f.controller.observeGameplay(replacement);
+  // Unknown replacement history must neither invent a timestamp nor erase an already timed commit.
+  await f.controller.endPlaylist();
+  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs, [commitTime - anchor]);
+  f.controller.dispose();
+});
+
+test('prestart baseline cannot import retained earlier scores into a later commit frame', async () => {
+  const f = fixture(); await f.controller.startPlaylist(playlist);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const old = scoredJudgement(anchor - 10);
+  f.controller.observeGameplay(gameplayPublication(anchor - 10, [old]));
+  f.advance(200);
+  const fresh = scoredJudgement(null, { result: 'miss', tier: 'almost', eventId: 'new-event' });
+  const commitTime = f.clock;
+  f.controller.observeGameplay(gameplayPublication(commitTime, [old, fresh]));
+  await f.controller.endPlaylist();
+  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs, [commitTime - anchor]);
+  f.controller.dispose();
+});
+
 test('failed winning capture retains prior scored hits for one end only without finalize or new hits', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock));
   const first = scoredJudgement(f.clock); f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
   f.media.dispatchEvent(new Event('error')); await tick();
   f.advance(500);

@@ -109,7 +109,7 @@ for (const ending of ['complete', 'early_end', 'camera_failure']) {
     publish(4000, []); // Repeated playing state must still collect later judgements, not only pause changes.
     f.advance(500);
     const hit = Object.freeze({ schema: 'aerobeat/gameplay_judgement', version: 2, sessionPurpose: 'play',
-      eventId: 'actual-scored-event', result: 'hit', shadow: false, tier: 'great', evidenceTimestampMs: 4500,
+      eventId: 'actual-scored-event', result: 'miss', shadow: false, tier: 'almost', evidenceTimestampMs: null,
       committedTimelinePositionMs: 90000, beatCenterTimestampMs: 90000 });
     publish(4500, [hit]); publish(4500, [hit]);
     f.advance(250);
