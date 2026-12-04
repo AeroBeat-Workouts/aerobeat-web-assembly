@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 **Revision:** 5 — published cue candidate, verified transport pickup, approved upper-body knee phases
 **Status:** V3 is public-browser verified; Derrick's design decision and assembled feature acceptance remain pending (0/6). Non-UI coordinatorf5eec26, Backend2 packaging62e9561+52ec2fec and transport authoring261303a/content6a33554 are source-ready, not installed gameplay.
-**Active owners:** Planner/schema/transport source is complete. C19 SOURCEa75caa5/content543b035 independently passed actual loaded-v2→normal composer/One-hand→helper→score6/6 at02:42; explicit synthetic analysis/audio/evidence/trails/gear, not physical calibration or installed acceptance. QA22cc completed34/34 gameplay + content composer/transport, vzbl.1.1 CLOSED/pushed. Actual source gap: a75 has no `configureAuthoredModePlan`; Mixedf5 remains separate. C4 explicitly approved isolated combined SDK integration02:47, then handoff to C19/467 after0.1.3. Original SDK coder c67f02cd-450e-4777-8e3e-ad35e950413b resumed on vzbl.1.2 in NEW owned .mixed-knee-mode-runtime; no foreign-tree changes. C19 retains assembled lifecycle,06 modifiers,467 next-release menu/frame. Generator aqda6 remains6364's queue after separate cost-proof/IAM, tuning C19. Feature0/6; current0.1.3/design holds preserved.
+**Active owners:** Combined Mixed/typed-knee SDK0ee1fc28ee287647ee317ade21bcb441986c34fd is pushed/clean; full check+unit chain PASS, including37 hand/Mixed regressions. Parent actual loaded-v2 boundary PASS6 normal/VR hand profiles plus one joint Mixed/normal/knee/score/seek case. No calibration/device/fresh-music claim; feature0/6. C4-approved vzbl.1.2 source slice is complete; C19/467 received the pin for AFTER0.1.3. C19 owns assembled Start/calibration/render lifecycle;06 modifiers;467 menu/frame. Generator aqda6 stays6364's queue after cost-proof/IAM, initial duration tuning C19. Existing19-event exporter can attach their retained genuine OGG; its analysis remains synthetic. Current0.1.3 and human cue-design holds remain unchanged.
 **Owner:** Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07
 **Coordinator:** pico / session-43415b9f-d800-4133-977e-393b093a76a8
 **Beads:** aerobeat-web-assembly-vzbl (feature),87nja (analyzer),dtsy4 (variant planner); claimed
@@ -106,27 +106,24 @@ At17:03, returned claim e48d7eecd07a416f9621332db189ee38 early after verifying n
 
 At17:05 bsgen6364 confirmed clean base227f711 and original-PCM contract. He owns service `src/pipeline/generate.js` hookup: original `audioPath` in `runClaimed` before `compute.run`; manifest/`stripSong` export after `parseAudioEdits`; alignment uses `manifest.edits.leadSeconds` exactly once (never pad twice). Cache identity/export remain his exclusive ownership. Reuse of adapter log-mel is not established and must not be claimed. At17:13 he routed hookup/export to Coordinator-assigned Backend Lead2 `session-e5a42381-4b4d-4ec5-acb8-1ba73ec55cdb`;6364 retains deploy/live AWS and IAM work. Sent new owner exact261aef3 source/API/actual test results and requested consumed pin, true generator→export proof with nonzero lead and versioned cache response. Analyzer is ready; wait for Backend2's consumed source and actual generator→baked-output proof before consumers, without taking over that source or claiming module tests satisfy pipeline acceptance.
 
-## 02:35 paired-check fixture correction (Dec4)
+## Verified combined source — Dec4 03:20 ET
 
-- **Observed:** ephemeral loaded-knee check stopped at `assert.ok(variant)` (line44). No production source changed.
-- **Expected:** select real normal and VR Boxing variants before testing all three hand profiles.
-- **Execution:** old3c9d package → public export → binary load → find VR ruleset returned undefined.
-- **Root cause/evidence:** direct public loader inspection returned only `boxing_collider_v1` and `flow_colliders_v1`. The producer README explicitly preserves old packages without VR; its existing `validate-boxing-vr.js` demonstrates actual new-import generation.
-- **Alternatives:** loader dropping a VR chart is unsupported by the original fixture's chart set; helper/scoring failure cannot explain the failed variant lookup.
-- **Earlier fixes:** none. Do not relabel an ordinary snapshot as VR or weaken admission.
-- **Unknown:** the paired check's result with an actual newly converted VR package.
-- **Minimal reproduction:** load the unchanged transport fixture and list public selected rulesets.
-- **Verification:** use public `convertDifficulty` to produce the real VR chart, bind its actual package/hash/chart IDs, then run the same normal+VR/profile scenarios.
-- **Smallest correction:** replace only the ephemeral test input with that real public-converter output. No product patch or extra gate.
+Final gameplay0ee1fc28ee287647ee317ade21bcb441986c34fd is pushed clean at review/mixed-knee-coordinator. Runtime3e249fd is a true merge of0456578 and C19a75caa5. Source code is unchanged by the final test/documentation follow-up. Exact pinned content543b035, contracts5b6e536, hash60de87b and authoring1af797f remain in owned isolated copies.
+
+Parent actual public conversion produced genuine normal/VR charts, then baked safe cues against all bound charts, exported/loaded AEROPKG1 v2 and used the normal composer/helper/scorer. Six hand-profile/ruleset cases passed:77 full activity intervals,19 ordinary retained each, cue3317ms, one hit/distinct identity/no duplicate or mutation. A joint Mixed case also passed:17 intervals, exact10s cut, inactive Flow-period knee unjudged, one23.317s Boxing knee and four ordinary hits, with clean bidirectional seeks. All input/audio/analysis/trails/equipment are synthetic; physical calibration and fresh generation are not proved.
+
+`npm run check` and the complete `npm run test:unit` now PASS, including37 hand/Mixed tests. The previously failing old-leg fixture now asserts the approved rejection contract across three rulesets, retaining settings validation and actual body-grid checks. Its existing gate remains registered; the37 positives are now in the same normal chain. No forbidden leg behavior restored.
+
+C4/C19/467 received the combined pin for AFTER0.1.3. C19 requested playable bytes; supplied the existing ignored19-event exporter with optional AEROBEAT_FIXTURE_AUDIO and AEROBEAT_FIXTURE_OUT paths. Use their retained genuine OGG≥28s; public export rebinds the real audio/package hash. No playable artifact or genuine musical analysis is claimed before that run. Retain the scratch scripts and QA trees while integration uses them. Next owned action is a changed dependency handback: actual v2 generation, C19 assembled proof,467 intake or human cue decision. Original parent .1/feature remain open; no release/UI/foreign-tree edit.
 
 ```text
-Problem: paired SDK fixture has no VR variant
-Observed symptom: assert.ok(variant) failed
-Root cause: valid legacy two-chart fixture, not a VR package
-Evidence: public loaded variants list; producer compatibility docs/test
-Failed approaches: no fix attempted
-Corrective action: actual public conversion, not a ruleset rewrite
-Verification test: binary-loaded normal+VR three-profile coordinator check
-Related files/components: ignored .tmp/validate-loaded-knee-consumer.mjs; public producer/content/gameplay
-Remaining uncertainty: RESOLVED02:42. Actual public conversion generated normal+VR charts; all six profile/ruleset cases PASS.77 conservative all-bound-variant/global intervals; one safe cue/profile at3317ms;19 ordinary retained each; one hit, distinct score identity, no duplicate/recovery residue or input mutation. New combined Mixed+typed SDK still pending on vzbl.1.2; none of these source results count as installed acceptance.
+Problem: three incorrect assumptions in temporary boundary fixtures
+Observed symptom: absent VR variant; undefined flat ordinary type; shared hits3 rather than knee-only1
+Root cause: valid legacy package lacks VR; ordinary v3 retains authoredBeat; normal partition includes ordinary scores
+Evidence: loaded rulesets; content-runtime.js:672–675; exact ordinary/knee judgement IDs
+Failed approaches: original legacy input, flat-type discriminator and coarse-clock knee-only counter; no production patches
+Corrective action: actual public conversion; actual cue-ID membership;50ms evidence and full normal score accounting
+Verification test:6 normal/VR profile cases plus joint Mixed with4 ordinary hits and exactly1 knee, all PASS on runtime3e249fd
+Related files/components: ignored .tmp/validate-loaded-knee-consumer.mjs and validate-loaded-mixed-knee.mjs; no field adapter or authored-beat rewrite
+Remaining uncertainty: none for these source-fixture issues; original assembled feature acceptance stays0/6
 ```
