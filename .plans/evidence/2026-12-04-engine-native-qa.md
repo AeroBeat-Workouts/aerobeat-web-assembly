@@ -2,7 +2,7 @@
 
 ## Outcome
 
-All five signs pass local-built structural fidelity and actual native playback on Pico and Spark-D. Publication of the clearly labelled private engine link is queued with publisher6364. There is no engine HTTPS URL to report yet. This does not pass the original six musical/Mixed requirements or a physical headset/performance test.
+All five signs pass local-built structural fidelity and actual native playback on Pico, Spark-D and the independently tested HTTPS deployment. [Play transition signs in-game](https://www.aerobeat-workouts.com/review/transition-engine/). The existing V6 review and review hub carry the correctly labelled link; approved V6 demo scripts are unchanged. This does not pass the original six musical/Mixed requirements or a physical headset/performance test.
 
 The live acceptance tracker is owned by session71. Its engine-boxing, engine-flow, engine-turn-left, engine-turn-right and engine-stance keys carry the actual screenshots and results. Other keys and evidence levels are unchanged. Do not duplicate that live matrix here.
 
@@ -49,8 +49,12 @@ Service exited0 in1minute21.329seconds. The explicit cleanup proof records176own
 
 Pico/Spark have no page/console errors or failed HTTP responses. Synchronous QA readback produces expected GPU-stall warnings; these are disclosed capture effects, not a performance result. Spark is a separate functional/visual run, not a cross-host golden comparison.
 
-## Publication handoff and resume
+## Completed publication and independent check
 
-At16:40ET publisher6364 received the exact frozen normal dist and QA evidence. It is serializing the already approved shared-site changes, then publishing one clearly labelled private real-engine link on the existing transition-cue page. Preserve the dist and frozen Spark closure; do not rebuild or promote root/stable.
+Publisher6364 published exactly the tested43files without rebuild, repack or source repin. Publication commit8ea25e965282817ee4352addebac353d906a7baf and notes-only archive14f7aaa are pushed. Publisher xh0vb is closed. The link is public/not access-controlled and explicitly labelled private/internal review; no stable/root promotion occurred.
 
-Next: collect the exact HTTPS URL and published artifact identity, independently verify the real served native game and retained review page, report the URL to C4, then finish this slice's Beads/checkpoint. Source child.10.1 is closed; its later6a120611 notes-only commit does not rebuild or change the tested060eb93c artifact. Original six, Winter/NewYear engine, physical comfort/performance and full-song scoring remain open.
+The independent actual HTTPS native journey passes normal visible VR Start, original212.91second audio, all five cues, both mode cuts,12→11→12, two correct tools, held body, pause/seek/play and stop/VR-exit/visible-menu/restart. Its uninterrupted original-audio segment naturally observes every cue over1320frames, ending170.115seconds while playing. There are no page/console errors or failed HTTP responses; one ReadPixels GPU-stall warning is disclosed instrumentation.
+
+Independent HTTP checks confirm exact frozen bytes for HTML630bytes/SHAb33a07994c4215487abe385ed81c9e2ece1e93f5f4023b64bc75ed53dca0bbf7, mainJS3737549bytes/SHAbefd8168cfdb0431ca4a53d4e1543acdf2dec9e2383bdb989db46af4da1ae516, CSS, private bootstrap and genuine package. All return200 with correct MIME and no-cache. The cue page has the correct Play transition signs in-game link and byte-identical approved executable demo scripts. The review hub link also resolves to the same engine URL.
+
+Actual public result, independent identity checks and all five original live screenshots are preserved in `transition-engine-published/`. C4 received the URL/completed-slice report at17:04ET. Source child.10.1 and renderer-sve are closed; later6a120611/a9c97cd notes-only commits do not rebuild or change the tested artifact. Original six, Winter/NewYear engine, physical comfort/performance and full-song scoring remain open. Next broader work needs the producer's positive generated handback, not another manual fixture.

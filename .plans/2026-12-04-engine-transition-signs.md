@@ -59,7 +59,15 @@ Structural tier preserves the component hierarchy, frame shapes, art and pose. T
 
 Coverage inventory: five named Aqua states are visual anchors; intermediate poses are rule-covered by the same renderer and captured representative worst-case long labels. Winter/NewYear engine are explicit gaps, not passed by source-palette rules. True event dispatch, modes, headings, pause/seek/restart and target stance are interaction-covered by actual playback. Physical Quest is an explicit gap until actually exercised. Required artifact set: actual screenshots, per-token parity table, comparison images plus metric and tolerance, and an explicit residual-delta list. Mask only documented changing playfield/background regions, not the sign. Existing project Playwright/native Canvas tools are sufficient; no new framework or generic proof layer.
 
-## Current checkpoint —16:44 ET
+## Completed private engine slice —17:05 ET
+
+**Live and independently verified:** [Play transition signs in-game](https://www.aerobeat-workouts.com/review/transition-engine/). The existing [V6 cue review](https://www.aerobeat-workouts.com/review/transition-cue/) and review hub carry the labelled link. The approved V6 executable demo scripts are unchanged. This is a public, not access-controlled, internal-review link; no stable/root promotion.
+
+The actual HTTPS game passes the same normal VR Start/original audio/all-five/native mode and heading cuts/two correct tools/held body/transport/stop-exit-visible-menu-restart journey. Its uninterrupted original-audio segment records1320frames and every cue, ending170.115seconds while playing. No page/console errors or HTTP failures; one expected capture-induced ReadPixels GPU-stall warning. Critical served HTML, JS, CSS, bootstrap and genuine package independently match the exact local+Spark tested bytes. Actual public result, identity checks and five live screenshots are retained under `.plans/evidence/transition-engine-published/`.
+
+Publisher commit8ea25e965282817ee4352addebac353d906a7baf and notes-only archive14f7aaa are pushed; publisher xh0vb, source child.10.1 and renderer-sve are closed. Publisher checked all43files against the frozen Spark archive; our independent browser and critical-byte checks are separate. C4 received the actual URL and completed-slice report at17:04ET. Owned4187 preview is stopped; slice Bead.10 is closed and replicated under the actual Lead identity. Final completed publication evidence is preserved with this checkpoint. The broader original six remain open and require the producer's positive generated handback; do not count the manual review as that evidence.
+
+### Prior checkpoint —16:44 ET (historical)
 
 **The five signs pass real normal-game QA locally and on Spark. Private publication is underway; no engine URL has been reported yet.** Tested assembly060eb93c8ab4a6ef39a6ac1c358fb693f097ed49 pins authoring7bf1625/contentf52a674/renderer475a1167/SDK7a8d3a92. The genuine15e09Easy original audio and all533events are unchanged. Both affected native contract/cache defects are fixed. Normal Start, every actual cue, Flow↔Boxing cuts,12→11→12, two correct tools, held body, normal transport and stop/VR-exit/visible-menu/restart pass.
 

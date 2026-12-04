@@ -1,6 +1,6 @@
 # Normal transition-engine build
 
-**Current,16:48ET:** final normal private assembly060eb93c/renderer475a/SDK7a8 builds1380modules and passes actual native five-cue/audio/transport/restart checks on Pico and Spark. The earlier dependency/build history below is retained; current full results are in `2026-12-04-engine-native-qa.md`. Private HTTPS publication is queued, not yet verified.
+**Current,16:48ET:** final normal private assembly060eb93c/renderer475a/SDK7a8 builds1380modules and passes actual native five-cue/audio/transport/restart checks on Pico and Spark. The earlier dependency/build history below is retained; current full results are in `2026-12-04-engine-native-qa.md`. Private HTTPS publication is now independently verified at the transition-engine review URL; see the current native QA record.
 
 ## Dependency diagnosis,13:24 ET
 
