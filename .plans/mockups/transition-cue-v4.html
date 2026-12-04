@@ -76,7 +76,7 @@ const gloveLocal=gloveSource.paths.map(d=>resample(d).map(v=>{const [x,y]=transf
 const footLocal=footPaths.map(d=>resample(d).map(([x,y])=>[(x-88.298415)*.0064,(188.026505-y)*.0064]));
 // Source is up in SVG space. A clockwise quarter-turn makes it point right.
 const arrowLocal=resample(arrowSource.path).map(v=>{const [x,y]=transformed(v,arrowSource.matrix);return [(256-y)*.0064,-(x-256)*.0064];});
-function footPose(sign,p){const rear=sign<0?p:1-p;return {x:sign*.91,y:sign*.72*(2*p-1),angle:-sign*.32*rear};}
+function footPose(sign,p){const rear=Math.max(0,sign<0?2*p-1:1-2*p);return {x:sign*.91,y:sign*.72*(2*p-1),angle:-sign*.32*rear};}
 function footPoint([x,y],sign,p){const pose=footPose(sign,p),a=pose.angle;return [pose.x+Math.cos(a)*(-sign*x)-Math.sin(a)*y,pose.y+Math.sin(a)*(-sign*x)+Math.cos(a)*y];}
 function swordPoint([x,y],sign){const a=sign*.62;return [Math.cos(a)*x-Math.sin(a)*y,Math.sin(a)*x+Math.cos(a)*y];}
 function glovePoint([x,y],sign){return [sign*1.15-sign*x,y];}
