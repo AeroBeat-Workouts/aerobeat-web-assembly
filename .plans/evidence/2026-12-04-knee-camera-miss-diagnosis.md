@@ -47,6 +47,31 @@ Keep runtime, timing, confidence, geometry and scoring unchanged. Correct only t
 
 The input service calls `cameraPreviewToAthlete` BEFORE `normalizeAgainstBounds`; the contract explicitly returns `x:1−point.x`. Change raw camera X to `1−(bounds.left+((worldX+.5)/4)*(bounds.right−bounds.left))`. Apply the inverse flip AFTER reconstructing athlete coordinates from the actual bounds; flipping only the normalized fraction happens to work for this symmetric fixture but is wrong for asymmetric calibration. Keep Y and named hands unchanged. Independent worker4f31 confirmed the exact source chain and no equipment-kind change is indicated. Add one read-only hold checkpoint to the existing runner to catch this exact mapping regression. No SDK, product geometry, phase, tolerance, scoring or UI change is indicated.
 
+## Follow-up diagnosis: actual native hit, incorrect score expectation
+
+1. **Exact failure:** the corrected05:40 attempt passed the native wrist round-trip check and held at2325ms. Native judgement was one non-shadow `hit`, `good`, score+50, offset+0.333ms, no diagnostics/no browser noise. The runner then failed its unrelated `scoreDelta>=100` assertion. Result: `.tmp/knee-scored-play-0540/first/result.json`; no remaining cases ran.
+2. **Expected behavior:** accept the actual normal Boxing knee tier and its ordinary score, not require a nonexistent front-face bonus. Keep all input/hold/path/hit assertions.
+3. **Execution path:** shared knee reducer contacts→coordinator `recordJudgementAt` with default null depth half→`resolveScoringTier` returns `good`→`updateScore` awards base50 at first-hit x1→driver wrongly requires100.
+4. **Root cause:** fixture score expectation is wrong. Exact9531 coordinator2307–2316 assigns `good` when depthHalf is null;2378 applies normal points;3019 defines good50/great100. No scoring change is justified.
+5. **Alternatives:** a product score defect is contradicted by normal source policy matching the actual+50. Missing input/hold is contradicted by actual held view and successful native hit. These statements concern this one Boxing case, not unrun profiles/modes/devices.
+6. **Previous correction:** the camera inverse fix succeeded at the actual boundary. It did not fix this independent, previously unexercised test assertion. No scoring fix/retry has been attempted.
+7. **Unknowns:** other five flat cases, VR and future-mode paths remain unrun. Physical QA remains pending. Combo behavior outside this isolated first-hit fixture is not being changed.
+8. **Minimal reproduction:** run the frozen c3eb fixture against actual da35 with unchanged9531; the actual result is good/+50 and fails only>=100.
+9. **Verification:** preserve the real first-hit Boxing fixture and assert exact native good tier/+50, then require the same native hit/pose/scoring journey across the existing cases. Reuse the same actual runtime, with no source scoring/timing/tolerance change.
+10. **Recommended fix:** fixture-only expectation correction, after the resource owners approve a freeze exception or a new slot. Current job266 is collected exit1; exact0540 unit/cgroup/PIDs638437+638455/profilesIzQVC/listeners independently absent05:43:23. C4 and Center were asked; no further remote work before the answer.
+
+```text
+Problem: corrected real gesture hits but the fixture rejects its valid normal score.
+Observed symptom: native good/+50 at3317.333ms, followed by >=100 assertion failure.
+Root cause: runner mistakenly requires great-tier points from normal good-tier knee scoring.
+Evidence: actual result; unchanged GP resolveScoringTier/updateScore/TIER_BASE_POINTS.
+Failed approaches: none for this assertion; previous X correction succeeds.
+Corrective action: expect exact good/+50 in the isolated first-hit Boxing fixture, not change product scoring.
+Verification test: actual guarded Start/hold/path/native judgement across remaining existing cases.
+Related files/components: existing browser driver and native coordinator scoring policy.
+Remaining uncertainty: unrun cases and physical QA; resource freeze exception pending.
+```
+
 ## Debugging record
 
 ```text

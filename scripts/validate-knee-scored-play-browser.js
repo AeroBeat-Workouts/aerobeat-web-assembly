@@ -156,7 +156,7 @@ try {
       const after = await game.evaluate(g => g.graph.gameplay.getSnapshot());
       row.judgements = after.judgements.filter(j => j.eventId === row.bound.event.eventId);
       row.scoreDelta = after.scorePartitions.reduce((sum,p)=>sum+Number(p.score??0),0)-prepared.score;
-      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit'); assert.ok(row.scoreDelta >=100,'real hold/path did not produce normal score');
+      assert.equal(row.judgements.length,1,'exactly one normal judgement'); assert.equal(row.judgements[0].result,'hit','normal knee judgement must itself hit'); assert.equal(row.judgements[0].tier,'good','native Boxing knee uses the ordinary good tier'); assert.equal(row.scoreDelta,50,'first native good-tier knee hit must award the unchanged normal score');
       row.checks.push('shared native render stream, no legs/Flow ghost, real native-clock hold/path scored exactly once');
       const scoredShot=path.join(output,`${id}-scored.png`); await page.screenshot({path:scoredShot}); row.screenshots.push(scoredShot);
       row.noise = noise; assert.deepEqual(noise,[],'unexpected built browser noise');
