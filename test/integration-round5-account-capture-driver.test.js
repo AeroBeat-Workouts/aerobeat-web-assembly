@@ -99,6 +99,104 @@ test('paired local Stop retains one Front manifest and exact existing partial re
   assert.match(footer, /both actual ordered native videos decode silently/);
 });
 
+// Execute only the actual runner observation code; no browser, files or native capture.
+const outcomeSource = source.slice(source.indexOf('function cameraRecordingOutcome('), source.indexOf('/** Test-owned HTTP boundary only.'));
+const cameraWaitSource = source.slice(source.indexOf('        const outcome = await until(page, cameraRecordingOutcome'), source.indexOf('        const quiet = await ev', source.indexOf('        const outcome = await until(page, cameraRecordingOutcome')));
+function cameraObservation(state, { local = false, stops = 1, starts = 1, complete = true, writeFails = false } = {}) {
+  const recording = { state, errorCode: state === 'failed' ? 'heartbeat_failed' : null };
+  const media = [{ starts, stops, nativeEvents: [{ type: 'start', eventTimeStampMs: 12 }] }];
+  const writes = [], checks = [], J = { j: 'workout-recording', recordingRole: 'side', errors: [] };
+  const events = [{ type: 'forward-error', participant: 'side', message: 'route.fetch: socket hang up', path: '/v1/workout-recordings/s/devices/d/heartbeat' }];
+  const context = { window: { __integration: { workoutRecording: recording }, __workoutMedia: { recorders: media },
+    __workoutQuietObservation: { localStopComplete: complete } }, J, page: {}, localFront: local,
+    workoutNatural: true, workoutActualHitPause: false, workoutNaturalTimeoutMs: 3000000, workoutPaired: true, prefix: 'workout-paired-side', outDir: '/source-only',
+    recordingFixture: { summary: () => ({ events, actualBackend: true }) }, path: { join: (...parts) => parts.join('/') },
+    readRecording: async () => JSON.parse(JSON.stringify({ ...recording, media })), ev: async (fn, arg) => fn(arg),
+    until: (_page, fn, arg) => fn(arg) ? Promise.resolve(true) : new Promise(() => {}),
+    writeFileSync: (file, text) => { if (writeFails) throw new Error('private filesystem detail'); writes.push({ file, data: JSON.parse(text) }); },
+    must: (label, pass) => { checks.push({ label, pass, writes: writes.length }); assert.equal(pass, true, 'actual camera success remains required'); } };
+  const run = vm.runInNewContext(`(() => { ${outcomeSource}; return { wait: async () => { ${cameraWaitSource} return done; }, outcome: cameraRecordingOutcome }; })()`, context);
+  return { ...run, context, recording, media, writes, checks, J, events };
+}
+
+test('actual camera wait retains feature failure/disposal before rejecting the unchanged success gate', async () => {
+  for (const state of ['failed', 'disposed']) for (const local of [false, true]) for (const stops of [0, 1]) {
+    const f = cameraObservation(state, { local, stops });
+    assert.equal(f.outcome({ local, wakeOnFailure: true }), true, `${state} wakes without waiting for native stop`);
+    assert.equal(f.outcome({ local }), false, `${state} is never success, even after local Stop`);
+    await assert.rejects(f.wait(), /actual camera success remains required/);
+    assert.equal(f.writes.length, 1); assert.equal(f.checks[0].writes, 1, 'retained before must throws/finally');
+    assert.equal(f.writes[0].file, '/source-only/workout-paired-side-fixture.json');
+    assert.equal(f.writes[0].data.recording.state, state); assert.equal(f.writes[0].data.recording.errorCode, f.recording.errorCode);
+    assert.deepEqual(f.writes[0].data.recording.media, f.media); assert.deepEqual(f.writes[0].data.events, f.events);
+  }
+});
+
+test('actual camera success still needs saved/partial or completed local Stop and exactly one native start/stop', async () => {
+  for (const state of ['saved', 'partial', 'uploading']) {
+    const local = state === 'uploading', f = cameraObservation(state, { local });
+    await f.wait(); assert.equal(f.checks[0].pass, true); assert.equal(f.writes.length, 1);
+    for (const bad of [{ starts: 0 }, { starts: 2 }, { stops: 0 }, { stops: 2 }]) {
+      assert.equal(cameraObservation(state, { local, ...bad }).outcome({ local, wakeOnFailure: true }), false);
+    }
+  }
+  for (const state of ['ready', 'recording', 'paused', 'uploading', 'unavailable']) {
+    const f = cameraObservation(state); let settled = false;
+    void f.wait().then(() => { settled = true; }); await Promise.resolve(); await Promise.resolve();
+    assert.equal(settled, false, `${state} is not a guessed terminal controller state`);
+    assert.equal(f.writes.length, 0); assert.equal(f.checks.length, 0);
+  }
+  assert.equal(cameraObservation('uploading', { local: true, complete: false }).outcome({ local: true, wakeOnFailure: true }), false);
+});
+
+test('early snapshot cannot replace the existing actual-hit post-handler-bounds media read', async () => {
+  const f = cameraObservation('saved'); f.context.workoutActualHitPause = true;
+  f.media[0].nativeEvents[0].afterDispatchMs = null;
+  f.context.until = async (_page, fn, arg) => {
+    if (!fn(arg)) f.media[0].nativeEvents[0].afterDispatchMs = 20;
+    return fn(arg);
+  };
+  const done = await f.wait();
+  assert.equal(f.writes[0].data.recording.media[0].nativeEvents[0].afterDispatchMs, null, 'first outcome is retained immediately');
+  assert.equal(f.checks.length, 2); assert.ok(f.checks.every((check) => check.pass));
+  assert.equal(done.media[0].nativeEvents[0].afterDispatchMs, 20, 'existing later acceptance consumes the post-bounds snapshot');
+});
+
+const forwardSource = source.slice(source.indexOf('  const forwardActual = async (route)'), source.indexOf('  if (workoutPaired) await J.page.route', source.indexOf('  const forwardActual = async (route)')));
+test('actual forward settlement persists sanitized participant errors before finally without throwing callback write failures', async () => {
+  for (const error of [false, true]) for (const writeFails of [false, true]) {
+    const f = cameraObservation('failed', { writeFails }), events = [];
+    f.J.recordingObservation = { ...f.recording, media: f.media };
+    f.J.recordingFixtureObserved = { recorders: f.media };
+    const forward = vm.runInNewContext(`(() => { ${outcomeSource}; ${forwardSource}; return forwardActual; })()`, {
+      ...f.context, pairedBackend: { browserOrigin: 'http://source-only', events },
+      forwardWorkoutRecordingRequest: async (_route, options) => {
+        assert.equal(options.participant, 'side');
+        events.push({ participant: 'front', type: 'forward-error' });
+        if (error) events.push(f.events[0]);
+      } });
+    await assert.doesNotReject(forward({}));
+    assert.equal(f.J.errors.length, error && writeFails ? 1 : 0);
+    assert.equal(f.writes.length, error && !writeFails ? 1 : 0);
+    if (f.writes.length) {
+      assert.deepEqual(f.writes[0].data.events, f.events, 'does not mix other participant errors');
+      assert.deepEqual(f.writes[0].data.recording, f.J.recordingObservation);
+      assert.deepEqual(f.writes[0].data.observed, f.J.recordingFixtureObserved, 'late settlement retains prior native observation');
+    }
+    assert.ok(f.J.errors.every((message) => !message.includes('private filesystem detail')));
+  }
+});
+
+test('early observation retains existing final persistence, native observer and independent acceptance assertions', () => {
+  assert.match(source, /addInitScript\(observeWorkoutMedia, workoutActualHitPause \|\| workoutNatural\)/);
+  assert.match(source, /persistWorkoutRecordingFixture\(prefix, recordingFixture.summary\(\), J, observed\)/);
+  assert.match(source, /native event handler bounds completed/);
+  assert.match(source, /done.media.length === 1 && done.media\[0\].audioTracks === 0/);
+  assert.match(source, /actual handler accepted exactly one drained manifest/);
+  assert.match(source, /recordingFixture.events.filter\(\(event\) => event.type === 'finalize' && event.status === 200\).length === 1/);
+  assert.match(source, /both actual ordered native videos decode silently/);
+});
+
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
 const selected = ['round5-account-capture'];
 const forbiddenEnv = new Proxy({}, { get() { throw new Error('must not read credentials'); } });

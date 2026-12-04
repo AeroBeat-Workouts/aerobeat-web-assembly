@@ -1652,6 +1652,22 @@ async function installWorkoutActualHitPause(page) {
   });
 }
 
+function cameraRecordingOutcome({ local, wakeOnFailure = false }) {
+  const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
+  // Feature view exposes controller failed/disposed unchanged (saving alone becomes uploading).
+  if (['failed', 'disposed'].includes(s.state)) return wakeOnFailure;
+  return media?.starts === 1 && media.stops === 1 && (local
+    ? window.__workoutQuietObservation.localStopComplete === true
+    : ['saved', 'partial'].includes(s.state));
+}
+
+function persistWorkoutRecordingFixture(prefix, summary, J, observed) {
+  if (observed !== undefined) J.recordingFixtureObserved = observed;
+  writeFileSync(path.join(outDir, `${prefix}-fixture.json`), JSON.stringify({ ...summary,
+    observed: J.recordingFixtureObserved, recording: J.recordingObservation,
+    evidenceLevel: workoutPaired ? 'local-built client with actual backend handler/stores/media; synthetic identity; NOT deployed/physical-camera proof' : 'local-built client flow with synthetic authenticated HTTP API; NOT deployed analysis proof' }, null, 2));
+}
+
 /** Test-owned HTTP boundary only. Never sends the synthetic token off this fixture. */
 async function workoutRecordingFixture(J) {
   const origin = 'https://api.aerobeat-workouts.com';
@@ -1664,9 +1680,16 @@ async function workoutRecordingFixture(J) {
   const command = () => ({ sessionId: 'qa-workout', deviceId: 'qa-front', state, version,
     serverTimeMs: Date.now(), ...(startAtMs ? { startAtMs } : {}), reason: ended ? endReason : 'complete',
     cameras: [{ deviceId: 'qa-front', role: 'front', ready: true }] });
-  await J.page.addInitScript(observeWorkoutMedia, workoutActualHitPause);
-  const forwardActual = (route) => forwardWorkoutRecordingRequest(route, {
-    browserOrigin: pairedBackend.browserOrigin, participant: J.recordingRole, events: pairedBackend.events });
+  await J.page.addInitScript(observeWorkoutMedia, workoutActualHitPause || workoutNatural);
+  const forwardActual = async (route) => {
+    await forwardWorkoutRecordingRequest(route, {
+      browserOrigin: pairedBackend.browserOrigin, participant: J.recordingRole, events: pairedBackend.events });
+    const events = pairedBackend.events.filter((event) => event.participant === J.recordingRole);
+    if (events.some((event) => event.type === 'forward-error')) {
+      try { persistWorkoutRecordingFixture(`workout-paired-${J.recordingRole}`, { events, actualBackend: true }, J); }
+      catch { J.errors.push('Workout fixture observation could not be persisted.'); }
+    }
+  };
   if (workoutPaired) await J.page.route(`${origin}/local-workout-media/*`, forwardActual);
   if (!workoutPaired) await J.page.route(`${origin}/__e2e-workout-put/*`, async (route) => {
     const req = route.request(), index = Number(new URL(req.url()).pathname.split('/').at(-1));
@@ -2303,15 +2326,15 @@ async function round5FirstVertical(J) {
           window.__workoutMedia.recorders[0]?.starts === 1 && window.__integration.workoutRecording.state === 'recording', null, 420000));
         await snapshot('paired-remote-recording');
         const localFront = workoutLocalStop && J.recordingRole === 'front';
-        must(`${J.j} ${J.recordingRole} follows ${localFront ? 'native local Stop' : 'player end and drains native final fragment'}`, await until(page, (local) => {
-          const media = window.__workoutMedia.recorders[0], s = window.__integration.workoutRecording;
-          return media?.starts === 1 && media.stops === 1 && (local
-            ? window.__workoutQuietObservation.localStopComplete === true
-            : ['saved', 'partial'].includes(s.state));
-        }, localFront, workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000));
+        const outcome = await until(page, cameraRecordingOutcome, { local: localFront, wakeOnFailure: true },
+          workoutNatural ? workoutNaturalTimeoutMs + 300000 : 180000);
+        J.recordingObservation = await readRecording();
+        persistWorkoutRecordingFixture(prefix, recordingFixture.summary(), J);
+        must(`${J.j} ${J.recordingRole} follows ${localFront ? 'native local Stop' : 'player end and drains native final fragment'}`,
+          outcome && await ev(cameraRecordingOutcome, { local: localFront }));
         if (workoutActualHitPause) must(`${J.j} native event handler bounds completed`, await until(page, () =>
           window.__workoutMedia.recorders.every((m) => m.nativeEvents?.every((e) => Number.isFinite(e.afterDispatchMs))), null, 5000));
-        const done = await readRecording();
+        const done = workoutActualHitPause ? await readRecording() : J.recordingObservation;
         const quiet = await ev(() => window.__workoutQuietObservation);
         must(`${J.j} genuine moving-camera CV never navigates or starts local gameplay`, quiet.frames > 0
           && quiet.lastPoseCount > quiet.firstPoseCount + 3 && quiet.violations.length === 0
@@ -2659,8 +2682,7 @@ async function round5FirstVertical(J) {
         return { ...window.__workoutMedia, targetHistory: window.__workoutTargetHistory,
           authClock: window.__workoutAuthClock, quietObservation: window.__workoutQuietObservation };
       }).catch(() => null);
-      writeFileSync(path.join(outDir, `${prefix}-fixture.json`), JSON.stringify({ ...recordingFixture.summary(), observed,
-        evidenceLevel: workoutPaired ? 'local-built client with actual backend handler/stores/media; synthetic identity; NOT deployed/physical-camera proof' : 'local-built client flow with synthetic authenticated HTTP API; NOT deployed analysis proof' }, null, 2));
+      persistWorkoutRecordingFixture(prefix, recordingFixture.summary(), J, observed);
     }
     await probe('final-or-failure').catch(() => {});
     if (vrMode) await trigger(0).catch(() => {});
