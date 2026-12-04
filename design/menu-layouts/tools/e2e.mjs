@@ -588,7 +588,7 @@ await birthdayYear(await page.evaluate(() => new Date().getFullYear() - 10));
 await step('age-continue', 'age'); await checkBirthdayConfirmation();
 const under13Before = await page.evaluate(() => ({ log: window.__screenLog.length, birthday: JSON.stringify(window.__ml.state.birthday), goal: window.__ml.weeklyGoalState.days }));
 await step('age-confirm', 'age');
-ok((await params()).result === 'under13' && (await part('heading'))?.text.join(' ').includes('accounts are for 13 and over')
+ok(await page.evaluate(() => window.__ml.nav.params.result === 'under13') && (await part('heading'))?.text.join(' ').includes('accounts are for 13 and over')
   && (await part('age-guest'))?.interactive && await part('age-confirm') === null && await part('weekly-goal-save') === null,
   'under-13 Confirm displays the age block and native guest recovery, not weekly goal or another Confirm');
 ok(await page.evaluate(before => !window.__screenLog.slice(before.log).includes('weekly-goal')
