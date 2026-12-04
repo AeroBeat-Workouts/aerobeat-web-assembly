@@ -101,10 +101,11 @@ export function authoredTransitionStateAt(timeline, songMs) {
 export function authoredXrLaneState(baseCalibration, headingDegrees) {
   const b = baseCalibration;
   if (!b || ![b.shoulderHeightM, b.armSpanM, b.facingYawRad, b.hitPlaneDistanceM, b.cellMetres, b.bodyCentreM?.x, b.bodyCentreM?.z].every(Number.isFinite) || b.shoulderHeightM <= 0 || b.armSpanM <= 0 || b.cellMetres <= 0 || b.hitPlaneDistanceM < 0 || !Number.isFinite(headingDegrees)) throw new TypeError('Invalid authored XR lane calibration/heading');
-  const angle = -headingDegrees * Math.PI / 180;
+  const yawDegrees = ((-headingDegrees + 180) % 360 + 360) % 360 - 180;
+  const angle = yawDegrees * Math.PI / 180;
   const distance = b.hitPlaneDistanceM / b.cellMetres;
   const calibration = Object.freeze({ ...b, bodyCentreM: Object.freeze({ ...b.bodyCentreM }), facingYawRad: b.facingYawRad + angle });
-  const lane = Object.freeze({ pivot: Object.freeze({ x: 0, y: 0, z: distance }), yawDegrees: clean(-headingDegrees) });
+  const lane = Object.freeze({ pivot: Object.freeze({ x: 0, y: 0, z: distance }), yawDegrees: clean(yawDegrees) });
   return Object.freeze({ calibration, lane });
 }
 

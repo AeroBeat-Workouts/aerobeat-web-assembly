@@ -17,6 +17,13 @@ test('prospective equipment follows playing audio but never drifts across a pend
   assert.equal(authoredFrameSongMs({state:'playing',timelinePositionMs:17999},{playing:false,positionSeconds:18.001}),17999);
 });
 
+test('approved sign variant is explicit, defaults Aqua and never guesses a native theme ID', () => {
+  const base = {packageId:'approved-package',mode:'mixed',direction:'ninety'};
+  assert.equal(normalizeAuthoredTransitionSelection(base).cueTheme,'aqua');
+  for (const cueTheme of ['aqua','winter','newyear']) assert.equal(normalizeAuthoredTransitionSelection({...base,cueTheme}).cueTheme,cueTheme);
+  for (const cueTheme of ['winter-holidays','new-years',null,undefined,'']) assert.throws(() => normalizeAuthoredTransitionSelection({...base,cueTheme}));
+});
+
 const durationMs = 60000;
 const timing = { anchorMs: 0, tempoSegments: [{ startBeat: 0, bpm: 120 }], stopSegments: [], timeSignatureSegments: [{ startBeat: 0, numerator: 4, denominator: 4 }] };
 const policy = { cueLeadMs: 3000, recoveryMs: 500, maximumShiftMs: 0, minimumSpacingMs: 4000, beatStep: .25 };

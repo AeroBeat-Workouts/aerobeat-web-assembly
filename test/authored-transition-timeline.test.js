@@ -131,7 +131,7 @@ test('XR headed judge projection and renderer lane agree in fixed baseline WU fo
   const before = structuredClone(base);
   for (const degrees of [0, 30, 60, 300, 330, -30, 360]) {
     const { calibration, lane } = authoredXrLaneState(base, degrees);
-    near(calibration.facingYawRad, base.facingYawRad - degrees * Math.PI / 180);
+    near(calibration.facingYawRad, base.facingYawRad + lane.yawDegrees * Math.PI / 180);
     assert.deepEqual(calibration.bodyCentreM, base.bodyCentreM);
     for (const p of [{ x: 1.1, y: 1.2, z: -3 }, { x: 2.3, y: 1.45, z: -1.7 }, { x: -1, y: .2, z: 4 }]) {
       const expected = project(base, p), actual = apply(lane, project(calibration, p));
@@ -150,6 +150,8 @@ test('XR clockwise right and wrapped left move lane toward the correct body side
   const rightOrigin = apply(right.lane, {x:0,y:0,z:0}), leftOrigin = apply(left.lane, {x:0,y:0,z:0});
   assert.ok(rightOrigin.x > 0);
   assert.ok(leftOrigin.x < 0);
+  assert.equal(left.lane.yawDegrees, 30, 'clock11=330 clockwise maps once to native PC yaw+30');
+  assert.equal(right.lane.yawDegrees, -30, 'clock1=30 clockwise maps once to native PC yaw-30');
   near(rightOrigin.x, distance * .5);
   near(leftOrigin.x, -distance * .5);
   near(rightOrigin.z, leftOrigin.z);

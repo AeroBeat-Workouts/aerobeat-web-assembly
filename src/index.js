@@ -308,7 +308,7 @@ export class AeroGame extends HTMLElement {
   }
 
   syncAuthoredTransitionPresentation(prepared) {
-    const theme = { "winter-holidays": "winter", "new-years": "newyear" }[this.themeKitId] ?? "aqua";
+    const theme = this.authoredTransitionSelection?.cueTheme ?? "aqua";
     if (prepared === this.presentedAuthoredTransitions && theme === this.presentedTransitionTheme) return;
     const renderer = this.graph.renderer;
     if (prepared && typeof renderer.setTransitionCueTimeline !== "function") throw new Error("Renderer does not support authored transition cues");

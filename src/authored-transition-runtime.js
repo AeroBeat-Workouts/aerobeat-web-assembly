@@ -8,10 +8,11 @@ export function normalizeAuthoredTransitionSelection(value) {
   if (value === null) return null;
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Authored transition selection is invalid");
   const fields = Object.getOwnPropertyDescriptors(value);
-  if (Reflect.ownKeys(fields).length !== 3 || !["packageId", "mode", "direction"].every(key => fields[key]?.enumerable && "value" in fields[key])) throw new TypeError("Authored transition selection requires packageId, mode and direction");
-  const packageId = fields.packageId.value;
-  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || fields.mode.value !== "mixed" || fields.direction.value !== "ninety") throw new TypeError("Expected one package's authored Mixed and ninety plans");
-  return Object.freeze({ packageId, mode: "mixed", direction: "ninety" });
+  const keys = Reflect.ownKeys(fields);
+  if (!keys.every(key => ["packageId", "mode", "direction", "cueTheme"].includes(String(key))) || !["packageId", "mode", "direction"].every(key => fields[key]?.enumerable && "value" in fields[key]) || keys.some(key => !fields[key].enumerable || !("value" in fields[key]))) throw new TypeError("Authored transition selection requires packageId, mode and direction, with optional cueTheme");
+  const packageId = fields.packageId.value, cueTheme = Object.hasOwn(fields, "cueTheme") ? fields.cueTheme.value : "aqua";
+  if (typeof packageId !== "string" || !packageId || packageId.length > 512 || fields.mode.value !== "mixed" || fields.direction.value !== "ninety" || !["aqua", "winter", "newyear"].includes(cueTheme)) throw new TypeError("Expected one package's authored Mixed and ninety plans and an approved sign theme");
+  return Object.freeze({ packageId, mode: "mixed", direction: "ninety", cueTheme });
 }
 
 /** Select both real native streams while the normal transport is idle. No chart is invented or rewritten.
