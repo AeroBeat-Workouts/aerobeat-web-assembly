@@ -31,5 +31,35 @@ All four implementation workers complete, source syntax/whitespace/callback test
 
 For You is one ready workout, not a feed. Actual public guest snapshot19:55 has basis popular-fallback,workout title/songs(provider,mapId,title,artist,seconds,nps,npsDifficulty),totalSeconds900,algorithmVersionfor-you-v1. Authenticated taste uses same shape; empty HTTP200 insufficient_catalog/workoutnull; non2xx code/message/retryable,terminated bearer403forbidden_tier. No ratings/artwork/savedflag/playlistID. Other three category endpoints do not exist in this feature: Popular/Newest are clearly illustrative layout rows, TopRated honestly unavailable rather than fabricated. No private recommendation response is published. Library saves are explicitly local simulations of signed-in private snapshots,5Free/unlimitedPro.
 
+## Bounded camera integration diagnosis (21:06)
+### Exact observed failure
+Source observation, not yet a captured runtime failure: camera instructions at screens.js96 select “Two-handed: keep both elbows and both wrists in view” from `st.prefs.options.oneHanded`. New Options writes `nextOptionsState.oneHanded`; these are different stores. The current native run exercises the original pin; do not relabel it as a pass on the forthcoming fix.
+### Expected behavior
+A Left/Right selection in new Options must make Settings camera say the selected playing arm is required and the inactive arm optional. Head/nose and both shoulders remain required.
+### Execution path
+Native Left/Right → Options callback changes nextOptionsState → Back/More/Settings → camera with from=next-settings → webcamSetup reads unrelated legacy Boolean → two-handed copy despite the selected-arm preference.
+### Most likely root cause
+The four independently bounded modules were integrated without connecting the new Options preference to the existing camera instruction reader. Source contains both values and the camera predicate explicitly reads only the old one.
+### Alternatives
+Wrong route params is less likely: new Settings explicitly sends from=next-settings. A stale build can hide a change, but cannot explain the contradictory source predicates. Input failure is another possibility; the added native regression will assert the selected value before entering camera.
+### Previous fixes
+None for this mismatch. Earlier Form Back geometry corrections and the E2E Welcome-start fixture correction solve different observed issues and do not connect these stores.
+### Unknowns
+The exact live text after a native Left selection has not yet been captured. Run the existing E2E with its new assertion on the old pin to reproduce, then rebuild the fix and rerun the affected journey/public suite.
+### Minimal reproduction
+Open new Options while unlocked and Mirror Off; choose Left wrist, return Home, open More→Settings→Camera. Legacy Options/first-run defaults are controls: they must retain their existing two-arm instruction.
+### Proposed verification
+Assert the actual native Left selection, then read rendered camera panel text and require optional inactive-arm copy plus both shoulders. Keep actual guide/drawing bounds and Back/calibration checks. This distinguishes stale legacy state from a failed click or wrong route.
+### Recommended fix
+Camera reads nextOptionsState only for from=next-settings; the existing legacy/default reader remains for the separately retained old candidate. No copied preference store or new global adapter. One source worker owns that predicate/import; the existing test worker adds the native regression. Parent alone rebuilds/runs.
+### Debugging record
+Problem: next-release camera ignores selected playing arm. Observed symptom: different source stores; runtime reproduction pending. Root cause: new Options writes a string state while camera reads the old Boolean. Evidence: screens-next-options.js12–16 and screens.js96, actual next-settings route params. Failed approaches: none. Corrective action: choose the owning source for the explicit new Settings entry. Verification: real native Left→Settings camera, optional inactive arm, both shoulders, bounds/Back retained. Components: screens.js, screens-next-options.js, existing e2e.mjs. Uncertainty: actual old-pin runtime assertion and fixed-build rerun outstanding.
+
+## Actual first-pass findings and bounded corrections
+- Seven actual built flat smoke captures on first CvTPmAcA build completed exit0, no page errors/overflow; Home, Options, Themes, Ghosts, Form setup/Feedback and camera images inspected. These are early candidate renders, not final pinned acceptance. Actual Theme capture shows New Year’s panel frame crossing Annual Return’s first line: row ends643, following panel starts630. Move only rule panel center680→700. Ghost preview ends775 against Back starting770; move it705/h140→695/h120. No content or feature changes. Final actual captures still required.
+- Actual next-only r2 on committed9e3ea3b9/index-Bs-fJS4d reaches all families; at line657 the issued-link/download caveat assertion fails even though the inspected actual Ghost image clearly shows “1 hour” and “cannot be” / “recalled” on successive rows. Cause: newly added next-only textHas checks each canvas draw call separately. Expectation remains full wording in the same backed panel. Minimal fix joins that single panel’s actual drawn rows before substring matching; does not join different parts, inject state, alter UI, or weaken wording. No previous fix attempted. Next actual public run must pass this assertion and keep native owner withdrawal checks. Remaining uncertainty is actual fixed-run result, not privacy policy.
+- First attempted current-run E2E started on new default Home while its first-run test expected Welcome; it failed with missing setup-webcam targets and timed out. Existing next-only runner now requests explicit screen=setup. Actual r2 confirms Welcome/blocked/retry/framing/Back/calibration→Home succeed, with actual guide margins45.7px minimum. This changes setup of the test, not default product navigation.
+- Source9e3ea3b9 pushed21:04. Source whitespace checks pass; raw cached generated bundle check flags one inherited third-party shader literal at generated line11909. Preserve the exact Vite bytes; check authored files explicitly rather than rewrite the shader literal. No runtime gate removed.
+
 ## Publication and documentation
 Publish separate next-release review folder through existing bsgen owner6364dc40. Include interactive candidate and actual screenshot gallery, list mocked vs real boundaries, new terminology, explicit decisions and open review choices. Update design/menu-layouts/README.md and this plan. Commit/push only explicit owned paths on menu-layouts. Archive completed plan only when actual product checks and published review outcome support completion.

@@ -11,7 +11,7 @@ import { discoveryScreens, discoveryPlaylists, discoveryState } from './screens-
 import { feedbackScreens } from './screens-feedback.js';
 import { nextHomeScreens } from './screens-next-home.js';
 import { nextSocialScreens } from './screens-next-social.js';
-import { nextOptionsScreens } from './screens-next-options.js';
+import { nextOptionsScreens, nextOptionsState } from './screens-next-options.js';
 import { nextFormScreens } from './screens-next-form.js';
 
 const allPlaylists = () => ({ ...PLAYLISTS, ...Object.fromEntries([...LIBRARY, ...MUSIC.playlists, ...MUSIC.shared, ...discoveryPlaylists].map((p) => [p.id, p])) });
@@ -93,7 +93,9 @@ function setupWebcam({ kit, nav, params, state: st }) {
   } else {
     parts.push(kit.add({ kind: 'panel', x: 800, y: 670, w: 840, h: 100, depth: 1.75, name: 'camera-framing-help', draw: (g, W) => {
       T(g, 'Show your nose/head, both shoulders, and playing elbows and wrists.', W / 2, 28, { size: 19, weight: 400, align: 'center', max: W - 40 });
-      T(g, st.prefs.options.oneHanded ? 'One-handed: only the selected arm is required; the other arm is optional.' : 'Two-handed: keep both elbows and both wrists in view.', W / 2, 55, { size: 18, weight: 400, align: 'center', max: W - 40 });
+      const arm = params.from === 'next-settings' ? nextOptionsState.oneHanded : st.prefs.options.oneHanded ? 'selected' : 'off';
+      const armHelp = arm === 'left' ? 'Left elbow and wrist required; right arm optional.' : arm === 'right' ? 'Right elbow and wrist required; left arm optional.' : 'One-handed: only the selected arm is required; the other arm is optional.';
+      T(g, arm !== 'off' ? armHelp : 'Two-handed: keep both elbows and both wrists in view.', W / 2, 55, { size: 18, weight: 400, align: 'center', max: W - 40 });
       T(g, 'Knees are not tracked. Knee strikes become an overhead two-hand grab.', W / 2, 82, { size: 18, weight: 400, align: 'center', max: W - 40 });
     } }));
     if (step === 'framing') parts.push(mockPill(kit, 800, 760, 'upper body in view', () => again('framing-ok'), 320));

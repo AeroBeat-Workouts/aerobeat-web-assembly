@@ -80,7 +80,7 @@ function themes({ kit, nav }) {
     parts.push(pill(kit, nav, 'next-themes-' + theme.id, 1270, 335 + i * 90, 290, label,
       () => { if (theme.id === 'aqua' || (effectiveEarned(s).includes(theme.id) && paid(s.tier))) s.savedThemeId = theme.id; }, !allowed, current === theme.id));
   });
-  parts.push(panel(kit, 'next-themes-rules', 800, 680, 1220, 100, [
+  parts.push(panel(kit, 'next-themes-rules', 800, 700, 1220, 100, [
     'Annual Return · missed holiday? Earn it in the same UTC window next year.',
     'No paid Vault bypass. Downgrade keeps your saved preference; Aqua is effective while ineligible.',
     'Playlist-provided themes are separate from personal unlocks. No browser evidence guesses ownership.',
@@ -126,7 +126,7 @@ function ghosts({ kit, nav }) {
       () => { if (id !== 'friend' || (!!s.account && paid(s.tier) && s.friend === 'accepted')) s.source = id; }, !allowed, s.source === id));
   });
   parts.push(panel(kit, 'next-ghosts-friend-reason', 450, 565, 600, 100, [friendReason(s), 'Unshared runs are not discoverable. No leaderboard.']));
-  parts.push(panel(kit, 'next-ghosts-preview', 450, 705, 600, 140, [
+  parts.push(panel(kit, 'next-ghosts-preview', 450, 695, 600, 120, [
     `Look A · ${s.source === 'off' ? 'Off' : s.source === 'friend' ? 'Friend' : 'Personal best'}`,
     'Unobtrusive path / points · not a human model. Local best and cloud shares are separate.',
   ]));

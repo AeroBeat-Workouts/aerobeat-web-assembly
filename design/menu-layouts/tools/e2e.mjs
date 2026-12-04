@@ -1215,7 +1215,8 @@ try {
 if (nextReleaseOnly) {
 console.log('Next-release candidate · fixtures establish setup only; all actions below use actual mouse targets');
 // Read observed canvas text and exported page-local state, never invoke handlers/select().
-const textHas = async (name, fragment) => (await part(name))?.text.some(t => t.includes(fragment)) === true;
+// Match actual drawn prose within ONE part across its wrapped canvas rows, not across unrelated panels.
+const textHas = async (name, fragment) => (await part(name))?.text.join(' ').replace(/\s+/g, ' ').includes(fragment) === true;
 const nextOptions = () => page.evaluate(() => { const s = window.__ml.nextOptionsState; return { ...s, effective: { ...s.effective } }; });
 const nextForm = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ml.nextFormState)));
 const ghost = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__ml.nextSocialState.ghosts)));
@@ -1241,6 +1242,9 @@ ok(await textHas('camera-preview', 'The camera is blocked'), 'blocked permission
 await step('camera-retry', 'setup-webcam');
 await step('allow-camera', 'setup-webcam');
 ok(await textHas('camera-framing-help', 'Knees are not tracked.') && await textHas('camera-framing-help', 'overhead two-hand grab'), 'first-run requires upper body and explains replacement for knees');
+ok((await part('camera-framing-help'))?.kind === 'panel'
+  && await textHas('camera-framing-help', 'nose/head, both shoulders')
+  && await textHas('camera-framing-help', 'Two-handed: keep both elbows and both wrists in view.'), 'first-run defaults to backed head/both-shoulders/both-playing-arms guidance');
 ok(await part('mock-only-torso-in-view') === null && await part('torso-continue') === null, 'no obsolete torso-only choice');
 await step('back', 'setup');
 await step('setup-webcam', 'setup-webcam'); await step('allow-camera', 'setup-webcam');
@@ -1326,10 +1330,22 @@ await change('next-options-mock-stop'); o = await nextOptions();
 ok(!o.locked && o.phase === 'stopped' && o.speed === desired.speed && o.difficulty === desired.difficulty && o.knees === desired.knees && o.noBombs === desired.noBombs && o.noObstacles === desired.noObstacles, 'Mock Stop unlocks without resetting saved preferences');
 await change('next-options-mock-account'); o = await nextOptions();
 ok(o.mode === 'boxing' && o.speed === 1.25 && o.difficulty === 3 && o.effective.mode === 'flow' && o.effective.speed === 1 && o.effective.difficulty === 'auto' && !o.effective.mirror, 'Free downgrade uses safe effective values without deleting desired Pro preferences');
+// Carry a real Free One-handed choice across the feature boundary into Camera.
+// Stop and Mirror Off were selected natively above; never patch legacy prefs.
+ok(!o.locked && !o.mirror, 'Free camera journey starts unlocked with saved Mirror Off');
+await change('next-options-one-handed-left');
+o = await nextOptions();
+ok(await page.evaluate(() => window.__ml.state.account === 'free') && o.oneHanded === 'left' && o.effective.oneHanded === 'left', 'Free Left wrist selected through actual Options target before leaving');
 await step('next-options-back', 'next-preview'); await step('next-back', 'next-home');
 // Settings entry is native: the source framing fixture is NOT used for this journey.
 await step('next-more', 'next-more'); await step('next-more-0', 'next-settings'); await step('next-settings-0', 'setup-webcam');
 ok(await textHas('camera-framing-help', 'Knees are not tracked.') && Boolean(await part('mock-upper-body-in-view')), 'Settings uses the same upper-body framing instructions');
+ok((await part('camera-framing-help'))?.kind === 'panel'
+  && await textHas('camera-framing-help', 'nose/head, both shoulders')
+  && await textHas('camera-framing-help', 'Left elbow and wrist required')
+  && await textHas('camera-framing-help', 'right arm optional')
+  && !await textHas('camera-framing-help', 'Two-handed:'), 'Settings camera follows native Free Left selection: head and BOTH shoulders required, only playing arm required, inactive arm optional on backed help');
+ok((await nextOptions()).oneHanded === 'left', 'camera guidance does not silently change selected playing wrist');
 await step('back', 'next-settings'); await step('next-settings-0', 'setup-webcam'); await click('mock-upper-body-in-view');
 await checkWebcamBounds(page, 'Settings green success');
 await page.waitForFunction(() => window.__screen === 'tpose', null, { timeout: 10000 }); await checkpoint();
