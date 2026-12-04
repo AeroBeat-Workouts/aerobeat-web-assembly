@@ -72,6 +72,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { installRound5CanvasObserver, captureRound5Snapshot } from './round5-capture-observation.mjs';
+import { witnessedCameraContinue, witnessedBetweenResume } from './round5-checkpoint-witness.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const projects = path.resolve(repo, '..');
@@ -1544,6 +1545,7 @@ async function round5FirstVertical(J) {
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
     }
     await sleep(350);
+    return p;
   };
   const snapshot = async (label) => { await probe(label); await J.shot(`${prefix}-${label}`); };
   const sameWorld = async (label, hosted = false) => {
@@ -1687,13 +1689,29 @@ async function round5FirstVertical(J) {
     } else {
       must(`${J.j} recorded camera fixture exists (no replacement pose/readiness)`, Boolean(y4m));
       await select('setup-webcam'); must(`${J.j} native Webcam presentation`, await route('setup-webcam'));
-      await snapshot('webcam-permission'); await select('allow-camera');
+      await snapshot('webcam-permission');
+      // Capture this generation while still hidden, BEFORE Allow can start native
+      // camera input. A fresh mark after the four-pose wait would miss real consumption.
+      const cameraCheckpoint = J.j === 'round5-first-vertical' ? await ev(() => {
+        const x = window.__integration;
+        const p = [...x.round5.kit.items].find((p) => p.key === 'camera-continue' && p.alive && !p.removing);
+        return { route: x.round5.route, id: p?.id ?? null, startedAt: performance.now() };
+      }) : null;
+      if (cameraCheckpoint) must(`${J.j} current Continue generation captured before Allow`, Boolean(cameraCheckpoint.id) && cameraCheckpoint.route === 'setup-webcam');
+      await select('allow-camera');
       const ready = await until(page, () => { const c = window.__integration.camera; return Boolean(c?.session && c.video?.readyState >= 2 && c.session.cv.getStatus().poseFrameCount > 3); }, null, 120000);
       must(`${J.j} actual production video frame and CV poses, not a timer`, ready, JSON.stringify((await probe('camera-ready')).camera));
-      must(`${J.j} camera framing has not started gameplay calibration`, (await probe('before-continue')).session !== 'calibrating');
-      await snapshot('webcam-framing');
-      if (cameraOnly) { await sameWorld('camera framing'); noErrors(J, 'camera-only'); return; }
-      await select('camera-continue');
+      const beforeContinue = await probe('before-continue');
+      must(`${J.j} camera framing has not started gameplay calibration`, beforeContinue.session !== 'calibrating');
+      await snapshot(beforeContinue.route === 'home' ? 'home-before-continue' : 'webcam-framing');
+      if (cameraOnly) {
+        must(`${J.j} camera-only capture remains actual framing, not Home`, beforeContinue.route === 'setup-webcam' && (await probe('after-framing')).route === 'setup-webcam');
+        await sameWorld('camera framing'); noErrors(J, 'camera-only'); return;
+      }
+      const completion = cameraCheckpoint ? await ev(() => ({ route: window.__integration.round5.route, events: window.__round5RayObservation.events })) : null;
+      if (completion?.route === 'home') {
+        must(`${J.j} already Home has fresh exact-generation native Continue consumption`, witnessedCameraContinue(cameraCheckpoint, completion.route, completion.events));
+      } else await select('camera-continue');
     }
     must(`${J.j} native Continue reaches Home with real content`, await route('home') && await until(page, () => { const c = window.__integration.content; return c?.recommended?.length >= 3 && c.recommended.every((p) => p.maps.length > 0 && p.source !== 'loading'); }, null, 90000));
     await sameWorld('Setup to Home'); if (!accountOnly) await snapshot('home');
@@ -1875,8 +1893,12 @@ async function round5FirstVertical(J) {
       must(`${J.j} native Between Pause truthfully cancels countdown`, await until(page, () => window.__integration.round5.route === 'between' && window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'paused_manual'));
       must(`${J.j} unsupported Start now is hidden, never a fake disabled button`, await ev(() => { const p = [...window.__integration.round5.kit.items].find((p) => p.key === 'between-next'); return !p || !p.root.enabled; }));
       await sameWorld('native Between paused', true); await snapshot('between-paused');
-      await select('between-pause');
-      must(`${J.j} Between Resume starts genuine fresh three countdown`, await until(page, () => { const g = window.__integration.game.graph.gameplay.getSnapshot(); return g.session?.state === 'countdown' && g.countdown?.value === 3; }));
+      const resume = await select('between-pause');
+      // Native trigger-release can observe three before select() returns. Use only
+      // this exact consumed Resume attempt, never an earlier song's countdown.
+      const resumeAttempt = await ev(() => window.__round5RayObservation.attempt);
+      must(`${J.j} Between Resume starts genuine fresh three countdown`, witnessedBetweenResume(resume, resumeAttempt)
+        || await until(page, () => { const g = window.__integration.game.graph.gameplay.getSnapshot(); return g.session?.state === 'countdown' && g.countdown?.value === 3; }));
       must(`${J.j} actual next song plays after natural completion`, await until(page, () => window.__integration.game.graph.gameplay.getSnapshot().session?.state === 'playing'));
       const next = await ev(() => { const r = window.__integration.state.run; return { position: r.position, map: r.map.id, outgoing: r.songs[0]?.map?.id }; });
       must(`${J.j} queued song advances once and preserves outgoing identity`, next.position === 1 && next.map !== outgoingMap && next.outgoing === outgoingMap, JSON.stringify(next));
