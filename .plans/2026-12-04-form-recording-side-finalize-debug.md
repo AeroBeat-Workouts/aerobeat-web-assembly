@@ -1,0 +1,75 @@
+# Side camera stopped before the full playlist ended
+
+Owner: Pico Task Lead `session-aea0dbac-1652-439d-97e6-f016fdc9eb49`; Bead `aerobeat-web-assembly-f0hw.24`. Frozen execution source: `fc36c9e5` over runner `d9f52c7e`, actual product `a9ed0805`, API `82decef`. Diagnosis checkpoint: Dec4,09:49 ET. No product change or new native booking is authorized by this record.
+
+## Exact observed failure
+
+The sole full-playlist case `local-20261204-135353`, job369, reached genuine same-world Feedback after all four real Daily songs. The external26-minute deadline then ended the process with exit124 at09:19:55. The Side camera task never satisfied its saved/partial condition. There is no retained Side frontend error or final manifest, and no overall natural-completion pass.
+
+The accepted server session ended09:17:20.990. Front has568 uploaded fragments/166,743,114 bytes and an accepted nonpartial1,181.12-second manifest. Side has only364 fragments/102,748,469 bytes. Its last stored heartbeat is09:10:17.900 and last upload09:10:18.629, about seven minutes BEFORE End. The last accepted fragment gaps remain about2.1 seconds; its largest accepted blob is343,246 bytes. Those facts do not reveal an unseen later upload backlog.
+
+Local postmortem job420 concatenated the actual private PUT fragments in index order and fully decoded them. Front:12,792 silent VP8 frames at640×360, probe/decode exit0, no warnings,20.15 seconds. Side:7,876 silent VP8 frames, probe/decode exit0, with explicit `File ended prematurely` warnings,12.70 seconds. This is valid available partial footage, NOT an accepted Side save or user playback proof.
+
+## Expected behavior
+
+Both consenting camera pages record the unchanged full playlist, receive the actual player End, drain their final native fragments and submit accepted manifests. The existing journey must fail promptly and retain the real reason if either camera instead fails. A shorter external deadline must not erase that failure by killing a success-only wait first.
+
+## Execution path
+
+1. `pairedWorkoutRecording` opens three isolated contexts. The player owns Start/End; camera tasks stay alive after arming. It awaits all three existing journeys.
+2. The feature schedules controller polls. `workout-recording-api.js:43,57–118` bounds token acquisition, fetch and JSON to30 seconds. It has NO request retry.
+3. `workout-recording-controller.js:304–321` sends a heartbeat, normalizes/applies its command, and turns any rejected/throwing result into `fail('heartbeat_failed')`.
+4. `fail:135–143` marks failed/terminal/partial and disposes the recorder. Future camera polls return without requests. Integration `workout-recording.js:138–149,173–179` releases the failed lease and stops active polling. This path does not finalize partial media.
+5. Independently, serial chunk declaration/PUT rejection or eight-pending backpressure fails `workout-video-recorder.js:136–181`. It aborts upload, removes handlers, stops the encoder and releases tracks. Controller `watchRecorder:250–254` propagates that failure. Native encoder/page/account failures offer other terminal paths.
+6. The camera wait at frozen driver2294–2299 accepts only saved/partial with a stopped encoder. Natural mode allows55 minutes. A failed feature cannot satisfy it; the26-minute external kill prevented Side's existing `finally` persistence at2610–2628.
+7. `workout-recording-http-fixture.mjs:22–39` records a sanitized forwarding error in memory and aborts the route. It does not persist that event immediately or repair the connection.
+
+## Most likely root cause
+
+**The exact Side trigger is unproven.** A terminal frontend failure after transport trouble is the strongest working family: it explains the permanent loss of both heartbeat and upload while player/Front continue, and an earlier natural run actually reported a Side-heartbeat socket hangup. That historical error is not evidence that the same request failed here.
+
+**The lost diagnosis has a demonstrated cause:** the existing success-only55-minute wait outlives the external26-minute deadline, so a terminal failure can remain hidden and its existing final persistence never runs. This is the next smallest correctable runner defect, not proof of a product networking cause.
+
+## Alternative hypotheses
+
+- Heartbeat rejection/normalization failure versus stalled upload/backpressure: equally unresolved within the leading transport family. Successful server handling does not prove the browser received the response. About nine2-second fragments can exceed eight pending before a30-second request deadline.
+- Native encoder, page/account disposal or browser failure: possible; no first error/state was retained.
+- Oversized accepted blob, total-byte/chunk count, duration or start-lateness cap: not supported by the retained values. A later unseen blob/backlog is not excluded.
+- Slow post-End drain alone: cannot explain the seven-minute pre-End loss of both streams.
+- Corrupt whole Front recording: contradicted by accepted complete metadata and the full clean postmortem decode. Side's premature EOF is consistent with its missing final tail, not a proven encoder cause.
+
+## Why previous fixes did not settle this
+
+`0c5885af` contained an unhandled forwarding callback rejection, recorded a sanitized error and aborted honestly. It did not repair TCP or add retries. A client failure remains the intended fail-closed result. The quiet-page and native-hover fixes passed their own actual checks and do not establish a long-recording transport fix. Do not weaken authentication, buffer bounds or existing failure behavior on this hypothesis.
+
+## Unknowns
+
+The first Side feature errorCode/time, native stop/error order, pending upload count and any current sanitized forwarding error are lost. Retained launcher output contains the launch identity, not a Side runtime diagnosis. The underlying historical TCP cause is unknown. Native playing-to-End was1,131.55 seconds versus935 seconds of declared songs; the exact loading/transition/runtime split of that extra time is not measured.
+
+## Minimal reproduction
+
+No reliable reproduction is established. The observed sequence is the original unmodified full935-second, four-song, paired VR natural journey with the monthly analysis budget already paused. Six-minute bounded paired/hit/pause checks passed; they cannot reproduce this twelve-minute-plus failure. No replay, extension, shortened playlist, synthetic success or new native case has occurred.
+
+## Proposed verification
+
+Use the existing `readRecording()` at the FIRST failed/disposed camera outcome, and persist that snapshot plus existing sanitized forwarding events immediately. Wake the existing camera wait for failure as well as success, then keep the original saved/partial and encoder assertions unchanged: failure must FAIL, not become accepted completion. Persist existing forwarding errors when the callback settles rather than only in camera `finally`. Reuse existing artifacts/helpers; no new framework or page-state mutation.
+
+Source checks must execute the real wait/error-persistence behavior and prove a failure wakes, is retained, and still fails the original success predicate. A separately approved genuine natural run would then distinguish `heartbeat_failed`, `upload_failed`, `upload_backpressure`, native errors or page loss by correlating the earliest error, native observer, sanitized forward event and backend operation. It requires fresh C4/Center authority after Parent reviews the final source and recipes; no booking before the diagnostic patch is ready.
+
+## Recommended fix
+
+Change runner observation/persistence only. Do not change product retry/finalization/authentication policy without the actual first error. Preserve the full playlist, source timing, existing success conditions and external hard stop. The separate combined-natural fixture cap correction `f0hw.25` addresses a proven128MiB test-fixture mismatch with the observed166.7MB Front clip; it does not explain paired Side failure.
+
+## Debugging record
+
+```text
+Problem: Side manifest missing after a full real playlist.
+Observed symptom: Side heartbeat/upload stopped about seven minutes before End; outer deadline124 hid its terminal outcome.
+Root cause: Actual capture trigger UNPROVEN; success-only long wait demonstrably loses first-failure evidence.
+Evidence: Retained actual backend/natural events, accepted Front manifest, two honest postmortem decodes, frozen source and existing tests.
+Failed approaches: Callback containment was not TCP recovery; bounded success was not full-duration proof.
+Corrective action: Observe/persist first terminal camera failure and sanitized forward errors in the existing runner.
+Verification test: Actual runner wait/persistence source checks, then one separately authorized full genuine affected run.
+Related files/components: Recording API/controller/recorder/integration, existing E2E driver and HTTP-forward helper.
+Remaining uncertainty: Which Side failure happened and why its underlying operation failed.
+```
