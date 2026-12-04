@@ -957,8 +957,10 @@ test('accepted scheduled start ends paired setup once if local camera fails befo
   const starting = f.feature.startPlaylist(playlist);
   await flush();
   assert.equal(f.calls.filter((call) => call.url.endsWith('/start')).length, 1);
+  assert.equal(f.feature.view().errorCode, null);
   f.failCamera(); await flush();
   assert.equal(f.feature.view().state, 'failed');
+  assert.equal(f.feature.view().errorCode, 'device_lost', 'existing fixed failure code remains available to native diagnostics');
   f.advance(3000);
   assert.equal(await starting, false);
   assert.deepEqual(f.calls.filter((call) => call.url.endsWith('/end')).map((call) => call.body), [

@@ -205,7 +205,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     const s = controller?.snapshot;
     const projected = feedback ? projectWorkoutRecordingFeedback(feedback) : null;
     return { pro: pro() && Boolean(auth.athlete), busy: busy || starting, cameraRole: role, cameraMode, cameraOnly: cameraMode !== 'play-front',
-      analysis: s?.analysis,
+      analysis: s?.analysis, errorCode: s?.error || null,
       sameSetup: Boolean(sameSetup), canCompareSetup: Boolean(latestSetup()) && auth.athlete?.athleteId === accountId,
       cameraArmed: Boolean(stream), cameras: (s?.cameras ?? []).map((camera) => ({ role: camera.role, status: camera.ready ? 'ready' : 'Not ready' })),
       state: projected?.state ?? (s?.state === 'saving' ? 'uploading' : s?.state ?? 'ready'),

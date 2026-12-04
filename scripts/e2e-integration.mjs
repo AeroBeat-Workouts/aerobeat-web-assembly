@@ -1691,8 +1691,9 @@ async function round5FirstVertical(J) {
   const route = (id, timeout = 20000) => until(page, (wanted) => window.__integration?.round5.route === wanted && !window.__integration.menu.moving, id, timeout);
   const probe = async (label) => {
     const state = await ev(() => {
-      const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session;
-      return { route: x.round5.route, mode: x.state.mode, guest: !x.auth.athlete,
+      const x = window.__integration, g = x.game, session = g.graph?.gameplay.getSnapshot().session, recording = x.workoutRecording;
+      return { recording: recording ? { state: recording.state, errorCode: recording.errorCode ?? null,
+        cameraMode: recording.cameraMode, cameraArmed: recording.cameraArmed } : null, route: x.round5.route, mode: x.state.mode, guest: !x.auth.athlete,
         xr: Boolean(x.menu.xr.active), session: session?.state ?? null, purpose: session?.purpose ?? null,
         difficulty: x.round5.difficulty, obstaclesEnabled: g.desiredGameSetup?.obstaclesEnabled,
         camera: { session: Boolean(x.camera?.session), readyState: x.camera?.video?.readyState ?? null,

@@ -72,12 +72,43 @@ function fixture(overrides = {}) {
     get acquisitions() { return acquisitions; }, setClock(value) { clock = value; } };
 }
 
+test('normal serial upload latency stays sustainable without relaxing pending-fragment limits', async () => {
+  for (const timesliceMs of [1000, 2000, undefined]) {
+    let clock = 0, pending = null, finalizations = 0;
+    const f = fixture({ timesliceMs, now: () => clock,
+      upload: () => new Promise((resolve) => { pending = { at: clock + 1300, resolve }; }),
+      finalize: async () => { finalizations++; }
+    });
+    await f.controller.arm({ userGesture: true }); f.controller.start();
+    const advance = async (until) => {
+      for (; clock <= until; clock += 100) {
+        if (pending && pending.at <= clock) { const { resolve } = pending; pending = null; resolve(); }
+        await tick();
+        if (clock > 0 && clock % f.recorder.timeslice === 0 && f.controller.state === 'recording') {
+          f.recorder.chunk('video'); await tick();
+        }
+      }
+    };
+    await advance(60000);
+    if (timesliceMs === 1000) {
+      assert.equal((await f.controller.done).reason, 'upload_backpressure', 'one-second production outruns 1.3-second serial transport');
+      assert.equal(finalizations, 0, 'the existing eight-fragment bound is not weakened');
+    } else {
+      assert.equal(f.controller.state, 'recording', `${timesliceMs ?? 'default'} cadence must keep up for a minute`);
+      const stopped = f.controller.stop('early_end');
+      await advance(65000);
+      assert.equal((await stopped).status, 'complete');
+      assert.equal(finalizations, 1, 'the actual ordered queue drains and finalizes once');
+    }
+  }
+});
+
 test('native encoder receives explicit 2.5Mbps default or positive override without changing codec, video-only stream or slices', async () => {
   for (const videoBitsPerSecond of [undefined, 4_000_000]) {
     const f = fixture({ videoBitsPerSecond }); await f.controller.arm({ userGesture: true });
     assert.deepEqual(f.recorder.options, { mimeType: 'video/webm', videoBitsPerSecond: videoBitsPerSecond ?? 2_500_000 });
     assert.equal(f.recorder.stream.getTracks().every((track) => track.kind === 'video'), true);
-    assert.equal(f.controller.start(), true); assert.equal(f.recorder.timeslice, 1000);
+    assert.equal(f.controller.start(), true); assert.equal(f.recorder.timeslice, 2000);
     await f.controller.dispose();
   }
 });
@@ -101,7 +132,7 @@ test("explicit consent arms silently; playlist start/stop is idempotent", async 
   assert.equal(f.controller.start(), true);
   assert.equal(f.controller.start(), true);
   assert.equal(f.recorder.starts, 1);
-  assert.equal(f.recorder.timeslice, 1000);
+  assert.equal(f.recorder.timeslice, 2000);
   f.setClock(1100);
   const stopped = f.controller.stop("early_end");
   assert.equal(f.controller.stop(), stopped);

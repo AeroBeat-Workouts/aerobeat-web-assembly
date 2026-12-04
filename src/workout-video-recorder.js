@@ -54,7 +54,8 @@ export function createWorkoutVideoRecorder({
   createVideoStream = (tracks) => new MediaStream(tracks),
   now = () => performance.now(),
   maxPendingBytes = 8 * 1024 * 1024, maxPendingChunks = 8,
-  timesliceMs = 1000, videoBitsPerSecond = 2_500_000, stopTimeoutMs = 5000
+  // Serial declaration + PUT took over one second in paired capture; reduce request cadence, not bounds.
+  timesliceMs = 2000, videoBitsPerSecond = 2_500_000, stopTimeoutMs = 5000
 }) {
   if (typeof upload !== "function" || typeof finalize !== "function"
     || ![maxPendingBytes, maxPendingChunks, timesliceMs, videoBitsPerSecond, stopTimeoutMs].every((n) => Number.isFinite(n) && n > 0)) {
