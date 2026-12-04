@@ -41,14 +41,14 @@ This branch puts the shared menu (`src/menu`) in front of the real game. main ke
 
 This is one Pro feature for webcam and VR workouts. It is not enabled in the public release yet. The client is on `form-recording-review`; deployed storage, server analysis and complete browser checks are still pending. Plan: `.plans/2026-12-03-form-recording-design.md`.
 
-- Open Settings → More → Form Tips + Record Workout. Sign into the same account on each camera device and explicitly choose **Enable recording mode**. One webcam is required; a second, placed to your side, is optional. Keep camera pages open and in the foreground.
+- Open Settings → More → Form Tips + Record Workout. Sign into the same account on each camera device and explicitly choose **Enable recording mode**. Default **Play here + Front camera** plays and records on one page. **Front camera only** and **Side camera only** show quiet camera status; body movement cannot navigate menus or start gameplay there. Start from a player page or headset. One webcam is required; a second side camera is optional. Keep camera pages open and in the foreground.
 - The preview uses your existing camera where possible. Choose **Always allow** only if your browser offers it; AeroBeat cannot force permanent permission. Permission alone does not start recording.
-- Play records the whole playlist, including gaps between songs, until completion or **End workout**. A persistent **REC** notice shows the elapsed time. Visual Test and individual-song playback do not create workout videos.
+- Play records the whole playlist, including gaps between songs, until completion or **End workout**, up to **59:30**. The persistent **REC** notice shows elapsed time and a last-minute countdown. Reaching the recording limit stops video, not gameplay. Visual Test and individual-song playback do not create workout videos.
 - Video is silent: no microphone, song audio or screen capture. It is stored privately on AeroBeat for automated form feedback, separately from numeric **Capture Data**.
 - There are **three workout slots**. The next durable save replaces the oldest; a failed upload must not erase an older workout. Retained workouts remain available to their owner for viewing and deletion after a downgrade.
-- Ending early still opens feedback. Saving and analysis take time; limited visibility can mean no usable form tips. Two uncalibrated webcams do not provide medical assessment or measured 3D punch speed.
+- Ending early still opens feedback. Saving and analysis take time; limited visibility can mean no usable form tips. A real monthly budget pause shows **“Analysis is paused this month.”** up front. It pauses analysis only: finalized video still saves, takes its normal slot and remains playable. The preview is not a reservation or promise of later analysis. Two uncalibrated webcams do not provide medical assessment or measured 3D punch speed.
 - Comparisons default to off. Choose **Same camera setup as previous workout** only when the camera arrangement still matches. Otherwise the workout starts a new setup. Reported changes describe visible 2D movement, not proof of better form.
-- Stop camera, signing out or closing the camera page ends capture. Interrupted uploads may be incomplete; closing a page is not a promise of background recovery. Actual server size/duration limits will be documented when the API contract is finalized.
+- **End camera recording** stops only that camera, not the player’s workout. Signing out or closing the camera page also ends capture. Interrupted uploads may be incomplete; closing a page is not a promise of background recovery. Returned server byte limits still apply and can stop capture sooner.
 
 ## BeatSaver import compatibility
 
