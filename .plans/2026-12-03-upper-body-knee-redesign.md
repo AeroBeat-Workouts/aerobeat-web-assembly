@@ -2,7 +2,15 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 12:51 ET: Flow verified; private review handed to publisher
+## Current checkpoint — Dec4, 12:59 ET: private review is live; physical feedback remains open
+
+[Play knee-strike review](https://www.aerobeat-workouts.com/review/knee-strike/) is LIVE. The [review index](https://www.aerobeat-workouts.com/review/) has the exact `Play knee-strike review` button pointing to this folder. Normal theme, genuine Flow selected with Knee strikes enabled, native Boxing choice and calibration/Start/VR Play remain available. This is published static delivery, not physical Quest or new published-gameplay acceptance.
+
+Publisher6364 completed all42 artifact HTTP200/exact-byte/MIME checks, narrow CloudFront invalidation and ten-button index verification. Its proof54683bb169210a445a927470dfc6df7c313a841a is pushed; publication Bead5w7r closed. Parent job137 independently downloaded entry/JS/CSS/binary: all200, correct MIME and exact frozen local bytes. Parent also fetched the live review-index anchor and public root. Root SHA256 **347ce4dd9da66a4e0ec43c16e7471458b0ec8dcfe86eb4d8ce049d777bce7931** matches publisher's before/after baseline; public0.1.3/4c6 and all old nine buttons are unchanged. No new browser/Spark case was run. C4 received the live URL and limits in report470f4be9 at12:58. Private6 is ready to close for delivery; physical timing/comfort and broader acceptance remain open. No queued Boxing follow-up implementation has begun.
+
+The lower dated checkpoints preserve history; their earlier waits and intended publication steps are not current instructions.
+
+### Preserved prepublication checkpoint — Dec4, 12:51 ET
 
 The private build is ready, but its URL is **not yet reported as live**. Existing recipe passed1377modules/1.82s, normal theme and native Flow+Boxing controls. Parent read the final HANDOFF/HTML and independently matched final HTMLb1cf3a5238da7709bed3f146f0d14b9e525ecb3b1c10d25a55d51c74760f084c, JS`index-D3G9xnbn.js`a22c38b00ae6050701e48bb60809232c17d1a5f16bae8d3e64d37422bf147010, CSS66414968 and package2c483665. Exact fifteen-source tuple and limits are in `.knee-private-review-c19/HANDOFF.md`; build log `private-build-c4b6da19.log`. Normal candidate bytes remain unchanged. Publisher6364 received request5f610d3b at12:48: directory CONTENTS to `review/knee-strike/`, plus the explicitly approved review-index button only. Await its actual publication/HTTP/MIME/root-preservation results, then independently verify and report the URL to C4. No extra browser or fleet check was commissioned. Bead8 CLOSED12:47:28; private6 IN_PROGRESS. CLI uses explicit actual agent `--actor C19`, not a force override or default human actor.
 
