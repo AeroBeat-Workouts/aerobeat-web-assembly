@@ -61,6 +61,15 @@ test('existing REC pill never claims native pause when this browser keeps record
   assert.ok(f.drawn.includes('REC · 00:30 left')); assert.ok(f.drawn.includes('Pause unsupported'));
 });
 
+test('capacity stop uses the same REC notice and cannot issue another End', (t) => {
+  const f = fixture(t); f.update({ state: 'failed', error: 'capacity_limit', recordingLimitRemainingMs: null });
+  assert.ok(f.drawn.includes('Recording stopped')); assert.ok(f.drawn.includes('Storage limit reached'));
+  assert.equal(f.targets.size, 1); assert.equal(f.views.length, 1);
+  const position = f.targets.values().next().value.entity.getPosition();
+  assert.deepEqual([position.x, position.y, f.views[0].w, f.views[0].h], [1450, 720, 280, 104]);
+  f.targets.values().next().value.onSelect(); assert.equal(f.ended, 0);
+});
+
 test('capped saving and saved notice say workout continues, cannot end again, and dispose removes updates', (t) => {
   const f = fixture(t);
   f.update({ state: 'saving', recordingLimitReached: true, recordingLimitRemainingMs: null });

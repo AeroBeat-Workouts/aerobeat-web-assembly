@@ -11,12 +11,13 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
   function update() {
     if (disposed) return;
     const snapshot = getSnapshot();
-    const limited = snapshot?.recordingLimitReached === true;
+    const capacityStopped = snapshot?.state === 'failed' && snapshot?.error === 'capacity_limit';
+    const limited = snapshot?.recordingLimitReached === true || capacityStopped;
     const pauseUnsupported = snapshot?.state === 'paused' && snapshot?.pauseSupported === false;
     const budgetMessage = snapshot?.analysis?.status === 'unavailable' && snapshot.analysis.reason === 'monthly_compute_budget'
       ? snapshot.analysis.message : '';
     const active = Boolean(snapshot?.sessionId && (['scheduled','recording','paused','saving'].includes(snapshot.state)
-      || (budgetMessage && snapshot.state === 'ready') || (limited && ['saved','ended'].includes(snapshot.state))));
+      || (budgetMessage && snapshot.state === 'ready') || capacityStopped || (limited && ['saved','ended'].includes(snapshot.state))));
     const start = snapshot?.scheduledStartMs ?? snapshot?.actualStartMs;
     const seconds = Number.isFinite(start) && Number.isFinite(snapshot?.offsetMs) ? Math.max(0, Math.floor((now() + snapshot.offsetMs - start) / 1000)) : 0;
     const elapsed = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -27,7 +28,7 @@ export function createWorkoutRecordingIndicator({ menu, getSnapshot, onEnd, now 
     const label = snapshot?.state === 'saving' ? 'Saving video…' : limited ? 'Recording stopped'
       : snapshot?.state === 'ready' ? 'Camera ready' : countdown ? `REC · ${countdownText} left` : snapshot?.state === 'scheduled' ? 'REC starts soon' : `${pauseUnsupported ? 'REC continues' : snapshot?.state === 'paused' ? 'REC paused' : 'REC'} ${elapsed}`;
     const endLabel = snapshot?.cameraOnly ? 'End camera' : 'End workout';
-    const sub = limited ? 'Workout continues' : snapshot?.state === 'saving' ? 'Feedback is loading'
+    const sub = capacityStopped ? 'Storage limit reached' : limited ? 'Workout continues' : snapshot?.state === 'saving' ? 'Feedback is loading'
       : pauseUnsupported && !snapshot?.cameraOnly ? 'Pause unsupported' : countdown && snapshot?.state === 'paused' ? `Paused · ${endLabel}` : endLabel;
     const signature = `${active}/${snapshot?.state}/${label}/${sub}/${budgetMessage}`;
     if (signature !== last) {

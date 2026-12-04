@@ -172,8 +172,10 @@ export function createWorkoutVideoRecorder({
       if (!active) return;
       try {
         await upload(chunk);
-      } catch {
-        finish("failed", "upload_failed");
+      } catch (error) {
+        // Preserve only the server's known capacity code, never its private message.
+        const capacity = error !== null && typeof error === 'object' && 'code' in error && error.code === 'quota_exhausted';
+        finish("failed", capacity ? "capacity_limit" : "upload_failed");
       } finally {
         pendingBytes -= blob.size;
         pendingChunks--;

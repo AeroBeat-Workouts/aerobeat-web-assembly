@@ -9,7 +9,7 @@ const playlist = { purpose: 'play', fullPlaylist: true, playlistId: 'workout', q
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // Real feature/controller/recorder with browser primitives replaced only at globals.
-function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnalysis, startAnalysis, onChange } = {}) {
+function scheduledFixture(t, { rejectStart = false, holdTail = false, denyCapacity = false, createAnalysis, startAnalysis, onChange } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let clock = 1000, cameraTrack, borrowedTrack, media, starts = 0, plays = 0, quits = 0, ended = false, releaseTail;
   const previews = { create: createAnalysis, start: startAnalysis };
@@ -66,7 +66,10 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnal
       if (ended) assert.equal(Object.hasOwn(body, 'paused'), false);
       value = command({ state: ended ? 'ended' : 'scheduled', version: ended ? 4 : 3, startAtMs: epoch + 4000 });
     } else if (url.endsWith('/end')) { ended = true; value = command({ state: 'ended', version: 4, reason: 'camera_failure' }); }
-    else if (url.endsWith('/chunks')) value = { uploadUrl: 'https://storage.example.test/tail', objectRef: 'tail-part' };
+    else if (url.endsWith('/chunks')) {
+      if (denyCapacity) return new Response(JSON.stringify({ code: 'quota_exhausted', message: 'Recording byte limit reached', retryable: false }), { status: 429 });
+      value = { uploadUrl: 'https://storage.example.test/tail', objectRef: 'tail-part' };
+    }
     else if (url.endsWith('/finalize')) value = {};
     else if (url.endsWith('/v1/workout-recordings/')) value = { slots: retained };
     else if (url.endsWith('/session-a')) value = feedback();
@@ -89,6 +92,7 @@ function scheduledFixture(t, { rejectStart = false, holdTail = false, createAnal
     menuMode(active) { nextMenu = { xr: { active } }; },
     mountMenu(menu, persistent = false) { if (persistent) mountedMenu = menu; else nextMenu = menu; },
     nativePause() { media.pause(); }, nativeResume() { media.resume(); }, remoteEnd() { ended = true; },
+    chunk() { const event = new Event('dataavailable'); Object.defineProperty(event, 'data', { value: new Blob(['silent-fragment']) }); media.dispatchEvent(event); },
     failEncoder() { media.dispatchEvent(new Event('error')); },
     failCamera() { cameraTrack.readyState = 'ended'; cameraTrack.dispatchEvent(new Event('ended')); },
     advance(ms) { clock += ms; t.mock.timers.tick(ms); } };
@@ -121,6 +125,23 @@ function nativeRecordingMenu(t) {
   };
   return { menu, targets, drawn, update() { drawn.length = 0; for (let i = 0; i < 8; i++) app.emit('update', 0.1); } };
 }
+
+test('authoritative capacity denial stops only recording, stays visible and never PUTs the denied fragment', async (t) => {
+  const f = scheduledFixture(t, { denyCapacity: true }), native = nativeRecordingMenu(t);
+  f.mountMenu(native.menu, true);
+  await f.feature.action('enable-camera'); await startFeature(f);
+  f.chunk(); await flush(); await flush(); native.update();
+  assert.equal(f.feature.view().state, 'failed');
+  assert.equal(f.feature.view().status, 'Recording stopped at the storage limit. Your workout can continue.');
+  assert.ok(native.drawn.includes('Recording stopped')); assert.ok(native.drawn.includes('Storage limit reached'));
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/chunks')).length, 1);
+  assert.equal(f.calls.some((call) => call.url === 'https://storage.example.test/tail'), false);
+  assert.equal(f.calls.some((call) => call.url.endsWith('/finalize') || call.url.endsWith('/end')), false);
+  assert.equal(f.mediaState, 'inactive'); assert.equal(f.borrowedCameraEnded, false);
+  assert.equal(f.quits, 0); assert.deepEqual(f.routes, []);
+  f.advance(1000); await flush();
+  assert.equal(f.calls.filter((call) => call.url.endsWith('/chunks')).length, 1, 'no retry or client aggregate reservation');
+});
 
 // Pinned optional command contract through real feature/controller/API JSON parsing.
 const commandBudgetPause = { status: 'unavailable', reason: 'monthly_compute_budget', observations: [],

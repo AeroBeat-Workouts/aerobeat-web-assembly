@@ -138,7 +138,9 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
         onState(snapshot) {
           if (disposed) return;
           ensureIndicator();
-          if (snapshot.error) error = 'Recording unavailable. Your workout can continue.';
+          if (snapshot.error) error = snapshot.error === 'capacity_limit'
+            ? 'Recording stopped at the storage limit. Your workout can continue.'
+            : 'Recording unavailable. Your workout can continue.';
           if (['saving','saved','ended','failed'].includes(snapshot.state)) {
             sameSetup = null;
             if (snapshot.state !== 'saving') releaseStream();
