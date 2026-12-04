@@ -46,10 +46,11 @@ function panel(kit, title, subtitle) {
 }
 function text(kit, name, lines, y, h = 100) {
   return kit.add({ kind: 'plate', name, x: 800, y, w: 1060, h, depth: 1.72,
-    draw: (g, W) => lines.forEach((line, i) => T(g, line, 12, 26 + i * 26, { size: 18, weight: 400, max: W - 24 })) });
+    // 24px inset; the line block is vertically centred in its rounded row.
+    draw: (g, W) => { const y0 = (h - lines.length * 26 + 35) / 2; lines.forEach((line, i) => T(g, line, 24, y0 + i * 26, { size: 18, weight: 400, max: W - 48 })); } });
 }
 function policyLink(kit, nav, from, fromParams, y = 680, x = 800) {
-  return button(kit, 'multiplayer-privacy', 'Privacy policy', x, y, 310, () => nav.go('privacy-policy', { from, fromParams }));
+  return button(kit, 'multiplayer-privacy', 'Privacy policy', x, y, 280, () => nav.go('privacy-policy', { from, fromParams }));
 }
 const OPTIONS = [
   ['presence', 'Live presence', 'Accepted friends see when you are online and your shared workout activity.'],
@@ -72,16 +73,17 @@ function options({ kit, nav, params = {} }) {
   const busy = params.status === 'saving';
   const parts = [panel(kit, 'Multiplayer Options', band === 'teen' ? 'Start with everything off. Turn on only what you want to use.' : 'Choose what you share. You can change these options in Settings.')];
   OPTIONS.forEach(([key, label, sub], i) => {
-    const it = kit.add({ kind: 'plate', name: 'multiplayer-' + key, x: 800, y: 325 + i * 82, w: 1060, h: 76, depth: 1.72, disabled: busy,
+    const it = kit.add({ kind: 'plate', name: 'multiplayer-' + key, x: 800, y: 318 + i * 90, w: 1060, h: 84, depth: 1.72, disabled: busy,
       draw: (g, W) => {
-        T(g, label, 12, 29, { size: 23, max: W - 160 });
-        T(g, sub, 12, 57, { size: 17, weight: 400, color: SOFT, max: W - 160 });
-        toggle(g, W - 82, 22, params.draft[key]);
+        T(g, label, 24, 36, { size: 23, max: W - 176 });
+        T(g, sub, 24, 62, { size: 17, weight: 400, color: SOFT, max: W - 176 });
+        toggle(g, W - 96, 26, params.draft[key]);
       }, onSelect: () => { if (!busy) { params.draft[key] = !params.draft[key]; it.redraw(); } } });
     parts.push(it);
   });
-  parts.push(text(kit, 'multiplayer-permission-note', ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'], 648, 64));
-  const privacy = policyLink(kit, nav, route, params, 711, 470);
+  if (params.status !== 'error') parts.push(text(kit, 'multiplayer-permission-note', ['Saving never opens your microphone or camera. On room entry, choose', 'Enable microphone or Continue muted. Device permission is separate.'], 680, 80));
+  // One action row: Cancel/Edit birthday · Privacy policy · Save, with clear gaps.
+  const privacy = policyLink(kit, nav, route, params, 770, 800);
   privacy.disabled = busy;
   parts.push(privacy);
   const save = () => {
@@ -96,10 +98,11 @@ function options({ kit, nav, params = {} }) {
       else nav.go(...target(params));
     }, 350);
   };
-  parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : signup ? 'Save and continue' : 'Save', 1130, 770, 360, save, { accent: true, disabled: busy }));
+  parts.push(button(kit, 'multiplayer-save', busy ? 'Saving…' : signup ? 'Save and continue' : 'Save', 1130, 770, 320, save, { accent: true, disabled: busy }));
   parts.push(button(kit, 'multiplayer-cancel', signup ? 'Edit birthday' : 'Cancel', 470, 770, 280, () => nav.go(...(signup ? ['age', params.ageParams || {}] : target(params)))));
-  if (params.status === 'error') parts.push(kit.add({ kind: 'plate', name: 'multiplayer-save-error', x: 1030, y: 711, w: 600, h: 36, depth: 1.7,
-    draw: (g, W) => T(g, 'Could not save. Your changes are still here. Try again.', 12, 25, { size: 17, color: '#B3261E', max: W - 24 }) }));
+  // The save error takes the note's place so nothing overlaps the action row.
+  if (params.status === 'error') parts.push(kit.add({ kind: 'plate', name: 'multiplayer-save-error', x: 800, y: 680, w: 1060, h: 80, depth: 1.71,
+    draw: (g, W, H) => T(g, 'Could not save. Your changes are still here. Try again.', 24, H / 2 + 6, { size: 18, color: '#B3261E', max: W - 48 }) }));
   demoAction({ kit, name: 'multiplayer-save-failure', label: 'Save unavailable', onSelect: () => { multiplayerState.failNextSave = true; save(); } });
   return parts;
 }
@@ -110,13 +113,13 @@ function safety({ kit, nav, params = {} }) {
   FRIENDS.slice(0, 3).forEach((f, i) => parts.push(button(kit, 'safety-athlete-' + i, f.handle, 450 + i * 350, 324, 320,
     () => nav.go('settings-safety', { handle: f.handle }), { accent: f.handle === selected })));
   const muted = multiplayerState.muted.has(selected), blocked = multiplayerState.blocked.has(selected);
-  parts.push(text(kit, 'safety-status', [selected, `${muted ? 'Muted' : 'Not muted'} · ${blocked ? 'Blocked' : 'Not blocked'}`], 415, 76));
+  parts.push(text(kit, 'safety-status', [selected, `${muted ? 'Muted' : 'Not muted'} · ${blocked ? 'Blocked' : 'Not blocked'}`], 415, 92));
   parts.push(button(kit, 'safety-mute', muted ? 'Unmute' : 'Mute', 450, 510, 300, () => {
     muted ? multiplayerState.muted.delete(selected) : multiplayerState.muted.add(selected); nav.refresh();
   }));
   parts.push(button(kit, 'safety-block', blocked ? 'Unblock' : 'Block', 800, 510, 300, () => nav.go('safety-confirm', { handle: selected, action: blocked ? 'unblock' : 'block' })));
   parts.push(button(kit, 'safety-report', 'Report', 1150, 510, 300, () => nav.go('safety-report', { handle: selected })));
-  parts.push(text(kit, 'safety-history', [multiplayerState.reports.some(r => r.handle === selected) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', 'In a live room, use Mute, Block, Report or Leave whenever you need to.'], 626, 80));
+  parts.push(text(kit, 'safety-history', [multiplayerState.reports.some(r => r.handle === selected) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', 'In a live room, use Mute, Block, Report or Leave whenever you need to.'], 626, 92));
   return parts;
 }
 function safetyConfirm({ kit, nav, params }) {
@@ -152,7 +155,7 @@ function data({ kit, nav }) {
     button(kit, 'data-copyright', 'Copyright / DMCA', 800, 550, 1000, () => openLegal('copyright'), { disabled: !accountLegalUrls.copyright }),
     button(kit, 'data-download', 'Download my data', 800, 625, 1000, () => nav.go('account-data-download')),
     button(kit, 'data-delete', 'Delete my account', 800, 700, 1000, () => nav.go('account-data-delete')),
-    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 775, 64)];
+    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 775, 80)];
 }
 function rights({ kit, nav, params = {} }) {
   const deleting = nav.current === 'account-data-delete';

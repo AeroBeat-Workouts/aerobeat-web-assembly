@@ -87,6 +87,9 @@ function part(kit, name, x, y, w, h, draw, onSelect, extra = {}) {
 }
 function button(kit, name, x, y, w, h, label, onSelect, selected = false) {
   return part(kit, name, x, y, w, h, (g, W, H) => {
+    // Same translucent rounded row backing as Friends/Activity, so every action reads as a control.
+    rowBackground(g, W, H);
+    if (selected) { rr(g, 1, 1, W - 2, H - 2, 13); g.strokeStyle = palette.highlight; g.lineWidth = 2; g.stroke(); }
     text(g, label, W / 2, H / 2 + 6, { size: 18, align: 'center', color: selected ? palette.highlight : palette.text, max: W - 18 });
   }, onSelect, { kind: 'plate', noMat: true, depth: 1.69 });
 }
