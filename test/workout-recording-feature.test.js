@@ -141,6 +141,33 @@ test('explicit setup choice pins latest retained metadata across refresh and sen
   assert.equal(f.feature.view().sameSetup, false);
 });
 
+test('unknown most recent workout cannot reuse older known setup and still starts with fresh metadata', async (t) => {
+  const f = scheduledFixture(t);
+  for (const comparisonContext of [null, { setupId: '', mode: 'webcam' }]) {
+    f.retained([previousWorkout('older-known'), feedback({ id: 'latest-unknown', comparisonContext })]);
+    await f.feature.action('refresh');
+    assert.equal(f.feature.view().canCompareSetup, false);
+    await f.feature.action('same-setup'); assert.equal(f.feature.view().sameSetup, false);
+  }
+  assert.equal(await startFeature(f), true);
+  const context = f.calls.find((call) => call.url.endsWith('/start')).body.comparisonContext;
+  assert.match(context.setupId, /^[0-9a-f-]{36}$/u);
+  assert.notEqual(context.setupId, 'approved-project-front-fixture');
+});
+
+test('new latest unknown metadata clears an already chosen older setup without selecting another', async (t) => {
+  const f = scheduledFixture(t);
+  f.retained([previousWorkout()]); await f.feature.action('refresh'); await f.feature.action('same-setup');
+  assert.equal(f.feature.view().sameSetup, true);
+  f.retained([previousWorkout(), feedback({ id: 'new-latest', comparisonContext: null })]);
+  await f.feature.action('refresh');
+  assert.equal(f.feature.view().sameSetup, false);
+  assert.equal(f.feature.view().canCompareSetup, false);
+  assert.equal(await startFeature(f), true);
+  assert.notEqual(f.calls.find((call) => call.url.endsWith('/start')).body.comparisonContext.setupId,
+    'approved-project-front-fixture');
+});
+
 test('explicit same setup sends webcam from actual inactive XR menu, not prior or playlist mode', async (t) => {
   const f = scheduledFixture(t);
   f.retained([previousWorkout()]); await f.feature.action('refresh'); await f.feature.action('same-setup');

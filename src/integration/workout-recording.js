@@ -107,7 +107,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
   let disposed = false, generation = 0, busy = false, error = '', role = 'front', lastPaused = null;
   let slots = [], replacesLabel = '', selectedId = null, feedback = null, playback = false, playbackPaused = false, pollTimer = null, feedbackVisible = false;
   let sameSetup = null;
-  const latestSetup = () => slots.slice().reverse().find((slot) => slot.comparisonContext);
+  const latestSetup = () => slots.at(-1)?.comparisonContext ? slots.at(-1) : null;
   const pro = () => getTier() === 'paid';
   const changed = () => { if (!disposed) onChange(view()); };
   const releaseStream = () => { stream?.getTracks().forEach((track) => track.stop()); stream = null; };
@@ -182,9 +182,9 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
     const client = current(), token = generation, data = await client.list();
     if (!disposed && token === generation) {
       ({ slots, replacesLabel } = projectWorkoutRecordingSlots(data));
-      // Keep the explicitly chosen prior setup, never silently switch to a newer slot.
-      if (sameSetup && !slots.some((slot) => slot.id === sameSetup.id
-        && slot.comparisonContext?.setupId === sameSetup.setupId && slot.comparisonContext?.mode === sameSetup.mode)) sameSetup = null;
+      // Unknown newest setup cannot mean "same as previous"; never fall back or switch silently.
+      if (sameSetup && (!latestSetup() || !slots.some((slot) => slot.id === sameSetup.id
+        && slot.comparisonContext?.setupId === sameSetup.setupId && slot.comparisonContext?.mode === sameSetup.mode))) sameSetup = null;
     }
   }
   async function refreshFeedback(id = selectedId) {
