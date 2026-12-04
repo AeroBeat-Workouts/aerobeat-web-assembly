@@ -1732,6 +1732,8 @@ async function round5FirstVertical(J) {
         await snapshot('signed-free-home'); noErrors(J, 'signed-free-home'); return;
       }
       await select('daily'); must(`${J.j} paid native Daily opens preview without Play`, await route('preview'));
+      // Registered Premium Preview, before Options or the real free-account switch.
+      await snapshot('paid-preview');
       await select('options'); must(`${J.j} paid native Options opens`, await route('options'));
       must(`${J.j} paid Options begins with unlocked real Automatic`, await until(page, () => {
         const x = window.__integration, p = [...x.round5.kit.items].find((p) => p.key === 'opt-difficulty' && !p.removing);

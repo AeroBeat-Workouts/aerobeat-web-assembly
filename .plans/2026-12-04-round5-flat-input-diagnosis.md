@@ -61,3 +61,44 @@ Corrective action: Propose one genuine full-motion input reframe; retain product
 Verification test: One existing original guest flat first-vertical with real CV/calibration and all required downstream flow under NEW approval/GO/assignment.
 Related components: scripts/e2e-integration.mjs; src/menu/webcam.js; src/integration/app.js; owning Round5 plan.
 Remaining uncertainty: Candidate selection and actual full-motion CV/calibration remain unproven.
+
+## Flat31: lower-strip conflict cleared, upper Account chip selected instead
+
+### Failure and expected behavior
+
+The original frozen guest case on product9d78/driverd347/testb1d5f9a5 now passes42/43 checks in53seconds. It reaches genuine video readyState4/CV4poses, Home, Preview, Flow, Issue Back and the offensive canonical website handoff with no opener/token/form submission. It fails `native part issue-broken is ready` on the next chooser visit. No Play, calibration, Between or Results is certified. The unchanged case should remain in Preview, select Issue and then the broken-content category.
+
+### Actual causal evidence and execution path
+
+Parent first read the full47-line `.tmp/013-flat31-capture.log` after08:59:16, AFTER C4's ACTUAL owner release08:58:17. Returned directory `.tmp/integration-e2e/local-20261204-135436/`; parent read metrics and the native timeline and viewed the actual1600x1000 failure PNG, SHA6f1b5c16e8677db2d078cfe96d08dd9d970f9953ff5d528b3514b574089ae0f6. The image shows Account with tracked wrists around(1433,123)/(1541,125), not Settings or the Issue chooser.
+
+Native JSON lines6785–6865 show an unblocked/live/fully shown `account-chip#0:81` arming from34.8713s, then consumed35.435s with route becoming Account. The camera hover slots identify Issue and Account, with no ray. Trusted mouse moves to the genuine Issue target at35.421s; pointerdown35.617s is later and already sees Account (lines1570–1601). The new camera selection therefore precedes the intended mouse action. `src/integration/app.js:477–481` explicitly wires the account summary to `showAccountPlace()`. The video drives camera wrists continuously as described above.
+
+### Diagnosis, alternatives and failed approach
+
+The input-only f68f reframe resolved the observed bottom Settings interference far enough to pass the previously failing Issue Back and an actual website handoff. It moved raised wrists into the upper Account chip, causing a second simultaneous-input conflict. This is directly observed, not a newly inferred Issue handler or auth defect. Correct mouse coordinates and successful first chooser/Back/offensive handoff contradict a general Issue handler failure. Actual camera/CV frames contradict absent-camera failure. All owned threads/memory passed both admission checks; this is not an observed CPU admission failure. This attempt does not prove gameplay suitability.
+
+The prepared full-motion image occupied y32–248 of360 pixels. Avoiding only the bottom strip was insufficient: the entire raised-to-lowered wrist range must also clear the upper Account chip and other right-side interactive controls. Six sampled source phases were a preparation check, not an actual native landmark bound or menu acceptance. No reference, assertion, source, default, SDK or product guard was changed to excuse this failure. There was no retry or hidden camera stop.
+
+### Remaining uncertainty and discriminating next check
+
+A further candidate must be derived against BOTH upper and lower native chrome bounds, not guessed from the final pose alone. Retain every original temporal phase and all available actor pixels; never manufacture missing feet/fingertips, clone poses, insert a neutral prefix or bypass real CV/calibration. A smaller uniformly scaled actor/right-side placement may clear the controls but could reduce CV accuracy or fail genuine calibration. Offline pixel bounds cannot certify production landmarks. Only a separately approved new original case can establish that boundary. No further candidate or code change has been made yet.
+
+Independent approved fidelity work also found that original11-playlist requires Premium, while the returned Preview images are guests. These pairs are INVALID, not product FAIL. The minimal separate capture is genuine paid Daily→Preview before Play in both modes using the proven account-neutral input and existing account case/observation mechanism. Such later work must not add contexts to the completed flat31 GO or silently change its frozen driver.
+
+### Resource return and operational correction
+
+C4's NEW actual LIVE claimaf5e2b1fa2ec4100be3891aa33675862 (owner43415, aerobeat16GiB/gpu=false, created13:50:43Z) was assigned for Center's08:50–09:15 window. Its full receipt arrived08:51:41; only then and after08:50 did the owned clip transfer/start run. The copied f68f clip and existing helper4852 remote hashes both passed. Exact unitflat31/invocation7f7de3b1418d43f6bb931ee0594d5b07. Both all-PID/all-thread8–15 plus16GiB/swap0 checks passed before the original driver was admitted08:54:35.844240, before latest08:55.
+
+Driver372 exited1. Exact automatic unit stop0 and ordinary qa31 ControlExit0 completed08:55:29. Jobs364expected143/370expected255(controlExit0)/372exit1 were collected. First independent check correctly found all six PIDs/group absent but stopped because it over-specifically expected inactive/dead; the helper actually exits143 and leaves terminal failed/failed/MainPID0. A fresh complete NEWSSH check08:57:17.365975 proved exact PIDs2594470/2594482/2594484/2594485/2594501/2594506, exact group and all owned profiles absent; terminal failed/failed/MainPID0/Result=exit-code/ExecMainStatus143 retained honestly; remote41061/5173 refused111. Local57:17.404968 proved43931/5301 refused111 and qa31 absent. No failed-state reset or running-resource waiver was used. Done went to C4+Center08:58:10; C4 ACTUALLY released08:58:17/cancelled fallback BEFORE first product read after08:59:16. No process, token, resource, continuing GO or retry remains; the new owned71MB recording/cache is intentionally retained.
+
+### Compact debugging record
+
+Problem: Full-motion camera input interrupts the original flat mouse journey.
+Observed symptom:42/43FAIL53s; issue-broken absent; actual Account failure image.
+Root cause: Genuine camera Account consumption35.435s before Issue mouse pointerdown35.617s.
+Evidence: Actual PNG, full capture/metrics and native arming/consumption/trusted pointer timeline, actual account action source.
+Failed approach: f68f cleared lower strip but raised wrists reached upper Account control.
+Smallest proposed correction: One input-only reframe whose full motion clears BOTH chrome bounds, with unchanged original CV/calibration/flow guards; approval and actual new case still required.
+Separate next fidelity step: Correct paid Preview pair via existing account capture, never guest-to-Premium fabrication.
+Unknowns: Further candidate geometry, real CV reliability and actual gameplay calibration remain unproven.
