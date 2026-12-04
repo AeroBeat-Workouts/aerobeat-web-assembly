@@ -12,7 +12,7 @@ import { createKit } from './kit.js';
 import { state } from './data.js';
 import { screens, playlistById } from './screens.js';
 import { gameplay } from './gameplay.js';
-import { drawMockAvatar } from './screens-account.js';
+import { drawMockAvatar, multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-account.js';
 import { discoveryState, discoveryPlaylists } from './screens-discovery.js';
 import { feedbackState, syncReviewSession } from './screens-feedback.js';
 import { nextHomeState } from './screens-next-home.js';
@@ -20,7 +20,7 @@ import { nextSocialState } from './screens-next-social.js';
 import { nextOptionsState } from './screens-next-options.js';
 import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
-import { homeV2State, attachHomeV2, buildHomeV2Bars } from './screens-home-v2.js';
+import { homeV2State, homeV2Activity, homeV2ActivityEvent, attachHomeV2, buildHomeV2Bars } from './screens-home-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
 import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
 Object.assign(screens, homeV2UtilityScreens);
@@ -336,7 +336,8 @@ nav.go(start && screens[start] ? start : homeV2Review ? 'home-v2' : nextReview ?
 // Probe hooks for shots.mjs and e2e.mjs
 window.__ml = {
   nav, kit, menu, state, discoveryState, feedbackState, discoveryPlaylists, nextHomeState, nextSocialState, nextOptionsState, nextFormState, screens: Object.keys(screens),
-  demo, registerDemoStates, homeV2State, weeklyGoalState,
+  demo, registerDemoStates, homeV2State, homeV2Activity, homeV2ActivityEvent, weeklyGoalState,
+  multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration,
   get testMode() { return testMode; },
   /** Every live selectable part: name, design-frame centre, size. */
   targets: () => [...kit.items].filter((it) => it.target && it.alive && !it.removing && it.want === 1).map((it) => ({ name: it.key, x: it.x, y: it.y, w: it.w, h: it.h ?? it.w, shown: it.show > 0.99 })),

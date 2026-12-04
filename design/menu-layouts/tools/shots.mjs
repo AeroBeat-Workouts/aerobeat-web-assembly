@@ -225,6 +225,7 @@ export const SHOTS = [
   // limit pair (normal values are interaction-covered by the existing E2E).
   ['home-v2-calibrate-webcam', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'webcam', calibrated: true }],
   ['home-v2-calibrate-vr', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'vr', calibrated: true }],
+  ['home-v2-achievements', 'home-v2-achievements', { achievementId: 'first-steps', animateAchievement: true, from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'free' }],
   ['home-v2-audio-limits', 'home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' }, "Object.assign(window.__ml.state.audio, { music: 0, sfx: 10 }); window.__ml.nav.go('home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } });"],
 ];
 // Explicit drafts are visual fixtures, not evidence of saved/default preferences.
@@ -284,9 +285,8 @@ async function open(xr) {
   await page.evaluate(() => {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
-      // The mode action changes with selected input/XR; only invariant roots
-      // belong to the persistent-identity baseline.
-      const keys = ['v2-top-bar', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+      // Mode glyph/action changes with selected input/XR; its root is invariant.
+      const keys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
       window.__mlShotBars = keys.map(key => {
         const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!i) throw new Error(`Missing shared bar item: ${key}`);
@@ -309,7 +309,7 @@ async function show(page, [label, screen, params, patch, js]) {
     // Every standalone anchor owns its footer origin, never the previous Lobby.
     // Home fixtures may then select their explicit panel in setup JS.
     ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
-      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio'].includes(screen) ? 'settings'
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio', 'home-v2-achievements'].includes(screen) ? 'settings'
       : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
@@ -456,7 +456,7 @@ for (const xr of [false, true]) {
       await show(page, ['home-v2-xr-entry', 'home-v2', {}, { account: 'free', input: 'vr', calibrated: true }, v2Fixture()]);
       if (await page.locator('#vr').isVisible()) throw new Error('Home review must hide its redundant floating VR button');
       const target = await page.evaluate(() => {
-        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-vr');
+        const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-mode');
         const r = it && window.__ml.menu.hands.targetsOnScreen()[it.id];
         return r && { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
       });
@@ -467,7 +467,7 @@ for (const xr of [false, true]) {
       await page.locator('#vr').click();
     }
     await page.waitForFunction(() => window.__ml.menu.xr.active, null, { timeout: 15000 }).catch(async error => {
-      console.error('XR entry diagnostic', await page.evaluate(() => ({ screen: window.__ml.nav.current, xr: { available: window.__ml.menu.xr.available, active: window.__ml.menu.xr.active }, controls: [...window.__ml.kit.items].filter(i => i.alive && !i.removing && ['v2-top-bar', 'v2-utility-vr'].includes(i.key)).map(i => ({ key: i.key, disabled: i.disabled, show: i.show, want: i.want, rect: window.__ml.menu.hands.targetsOnScreen()[i.id] })) })));
+      console.error('XR entry diagnostic', await page.evaluate(() => ({ screen: window.__ml.nav.current, xr: { available: window.__ml.menu.xr.available, active: window.__ml.menu.xr.active }, controls: [...window.__ml.kit.items].filter(i => i.alive && !i.removing && ['v2-top-bar', 'v2-utility-mode'].includes(i.key)).map(i => ({ key: i.key, disabled: i.disabled, show: i.show, want: i.want, rect: window.__ml.menu.hands.targetsOnScreen()[i.id] })) })));
       throw error;
     });
     await rebaseShotBars(page);
@@ -551,8 +551,8 @@ for (const xr of [false, true]) {
       const bars = await page.evaluate(() => {
         if (!window.__mlShotBars) return null; // Other review families keep their own chrome.
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-        const modeKeys = ['v2-utility-fullscreen', 'v2-utility-vr'];
-        const expectedMode = window.__ml.menu.xr.active || window.__ml.state.input === 'vr' ? 'v2-utility-vr' : 'v2-utility-fullscreen';
+        const modeKeys = ['v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-mode'];
+        const expectedMode = 'v2-utility-mode';
         if (live.filter(i => modeKeys.includes(i.key)).length !== 1 || !live.some(i => i.key === expectedMode)
           || live.filter(i => i.key === 'v2-utility-calibrate').length !== 1) return false;
         return window.__mlShotBars.every(b => live.filter(i => i.key === b.key).length === 1

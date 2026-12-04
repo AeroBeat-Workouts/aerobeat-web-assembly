@@ -12,7 +12,7 @@ The last correction tightens only the three Home hit regions through the existin
 
 ## Home v2 round 3 (December 4, f3fm2) — in progress
 
-Derrick approved another **design-only** pass at13:01 ET, corrected at13:05. Current source is being implemented and built; no round3 native, collector, image-review or public acceptance is claimed yet. Round2's published results below remain historical and do not verify this changed source.
+Derrick approved another **design-only** pass at13:01 ET, corrected at13:05. Integrated source built successfully as `index-D6PGZ0yX.js` (SHA256 `89b8884e87b62ad58661e3b222ab207beb0da779899c706b9a0cf8f3138c72ea`), with source syntax/whitespace checks passing. The existing collector/gallery selects40 states/70 intended images. No round3 native, actual captures, image-review or public acceptance is claimed yet. Round2's published results below remain historical and do not verify this changed source.
 
 The pass aligns statistics values; widens and heightens the workout panel without moving row arrows; and measures a common24-pixel minimum from the **coloured inner background**, not the outer glass. Native checks will cover that observed boundary. Top navigation shows one current-input mode action plus Calibrate. Sound opens **Settings → Audio**, with Music/Sound Effects values and the same circular chevrons changing by two within their existing0–10 range. Calibrate opens **Settings → Calibrate**, not mode selection. Both pages hide Home side panels while retaining shared bars and the Settings highlight. Input changes remain in Settings.
 

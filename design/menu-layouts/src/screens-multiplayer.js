@@ -38,10 +38,10 @@ export function resetMultiplayerRegistration() {
 const target = p => [p.from || 'settings', p.fromParams || {}];
 const button = (kit, name, label, x, y, w, onSelect, extra = {}) => kit.add({ kind: 'pill', name, label, x, y, w, h: 60, depth: 1.7, onSelect, ...extra });
 function panel(kit, title, subtitle) {
-  return kit.add({ kind: 'panel', name: 'multiplayer-panel', x: 800, y: 485, w: 1160, h: 650, depth: 1.8,
+  return kit.add({ kind: 'panel', name: 'multiplayer-panel', x: 800, y: 485, w: 1160, h: 720, depth: 1.8,
     draw: (g, W) => {
-      T(g, title, 40, 64, { size: 34, max: W - 80 });
-      T(g, subtitle, 40, 104, { size: 19, weight: 400, color: SOFT, max: W - 80 });
+      T(g, title, 48, 72, { size: 34, max: W - 96 });
+      T(g, subtitle, 48, 112, { size: 19, weight: 400, color: SOFT, max: W - 96 });
     } });
 }
 function text(kit, name, lines, y, h = 100) {
@@ -105,7 +105,7 @@ function options({ kit, nav, params = {} }) {
 }
 function safety({ kit, nav, params = {} }) {
   const selected = params.handle || FRIENDS[0]?.handle;
-  const parts = [panel(kit, 'Safety', 'Manage the sample athletes here. Changes stay in this review.')];
+  const parts = [panel(kit, 'Safety', 'Choose an athlete to manage mute, block and report options.')];
   if (!selected) return [...parts, text(kit, 'safety-empty', ['No athletes to manage.'], 390)];
   FRIENDS.slice(0, 3).forEach((f, i) => parts.push(button(kit, 'safety-athlete-' + i, f.handle, 450 + i * 350, 324, 320,
     () => nav.go('settings-safety', { handle: f.handle }), { accent: f.handle === selected })));
@@ -116,17 +116,17 @@ function safety({ kit, nav, params = {} }) {
   }));
   parts.push(button(kit, 'safety-block', blocked ? 'Unblock' : 'Block', 800, 510, 300, () => nav.go('safety-confirm', { handle: selected, action: blocked ? 'unblock' : 'block' })));
   parts.push(button(kit, 'safety-report', 'Report', 1150, 510, 300, () => nav.go('safety-report', { handle: selected })));
-  parts.push(text(kit, 'safety-history', [`${multiplayerState.reports.filter(r => r.handle === selected).length} reports saved in this review. No report has been sent.`, 'In a live room, use Mute, Block, Report or Leave whenever you need to.'], 626, 80));
+  parts.push(text(kit, 'safety-history', [multiplayerState.reports.some(r => r.handle === selected) ? 'Report could not be sent. Try again later.' : 'Choose Report to select a reason before sending.', 'In a live room, use Mute, Block, Report or Leave whenever you need to.'], 626, 80));
   return parts;
 }
 function safetyConfirm({ kit, nav, params }) {
   const report = params.action === 'report', unblock = params.action === 'unblock';
   const back = () => nav.go('settings-safety', { handle: params.handle });
-  return [panel(kit, report ? 'Save this report?' : `${unblock ? 'Unblock' : 'Block'} ${params.handle}?`, 'This action applies only inside this review.'),
-    text(kit, 'safety-confirm-body', report ? [params.handle, params.reason, 'The report will be saved here, not submitted to a moderation service.'] :
-      [unblock ? 'Remove this athlete from your blocked list?' : 'Add this athlete to your blocked list?', 'No live room or account service is connected here.'], 410, 130),
+  return [panel(kit, report ? 'Send this report?' : `${unblock ? 'Unblock' : 'Block'} ${params.handle}?`, report ? 'Check the athlete and reason before sending.' : 'Confirm your blocked-list change.'),
+    text(kit, 'safety-confirm-body', report ? [params.handle, params.reason, 'You can cancel and choose another reason.'] :
+      [unblock ? 'Remove this athlete from your blocked list?' : 'Add this athlete to your blocked list?'], 410, 130),
     button(kit, 'safety-confirm-cancel', 'Cancel', 590, 650, 300, back),
-    button(kit, 'safety-confirm-yes', report ? 'Save report' : unblock ? 'Unblock' : 'Block', 1010, 650, 300, () => {
+    button(kit, 'safety-confirm-yes', report ? 'Send report' : unblock ? 'Unblock' : 'Block', 1010, 650, 300, () => {
       if (report) multiplayerState.reports.push({ handle: params.handle, reason: params.reason });
       else if (unblock) multiplayerState.blocked.delete(params.handle);
       else multiplayerState.blocked.add(params.handle);
@@ -134,7 +134,7 @@ function safetyConfirm({ kit, nav, params }) {
     }, { accent: true })];
 }
 function safetyReport({ kit, nav, params }) {
-  return [panel(kit, `Report ${params.handle}`, 'Choose a reason. You can review it before saving.'),
+  return [panel(kit, `Report ${params.handle}`, 'Choose a reason. You can check it before sending.'),
     ...['Offensive handle', 'Harassment', 'Cheating'].map((reason, i) => button(kit, 'safety-reason-' + i, reason, 800, 355 + i * 95, 800,
       () => nav.go('safety-confirm', { ...params, action: 'report', reason })))];
 }
@@ -144,12 +144,12 @@ function data({ kit, nav }) {
     button(kit, 'data-policy', 'Privacy policy', 800, 415, 1000, () => nav.go('privacy-policy', { from: 'settings-data' })),
     button(kit, 'data-download', 'Download my data', 800, 505, 1000, () => nav.go('account-data-download')),
     button(kit, 'data-delete', 'Delete my account', 800, 595, 1000, () => nav.go('account-data-delete')),
-    text(kit, 'data-review-note', ['This review is not connected to your account. Nothing here downloads', 'personal account data or deletes a real account.'], 717, 80)];
+    text(kit, 'data-review-note', ['Your sharing preferences and device permissions are separate.', 'You control what you share in Multiplayer Options.'], 717, 80)];
 }
 function rights({ kit, nav, params = {} }) {
   const deleting = nav.current === 'account-data-delete';
-  const lines = deleting ? ['Deleting an account removes access to its profile and social features.', 'This review cannot delete your real account. No deletion request will be sent.'] :
-    ['An account download should include the data actually kept about you.', 'This review has no account archive to download. It does not retain live voice', 'or live movement recordings, and cannot export a real account.'];
+  const lines = deleting ? ['Deleting an account removes access to its profile and social features.', 'Check this choice carefully. Your account has not been deleted.'] :
+    ['Account download is unavailable. Please try again later.', 'No account archive has been downloaded.'];
   return [panel(kit, deleting ? 'Delete my account' : 'Download my data', deleting ? 'Review this choice before continuing.' : 'Keep a copy of your account information.'),
     text(kit, 'account-rights-explanation', lines, 415, 140),
     ...(deleting && !params.confirm ? [button(kit, 'data-delete-review', 'Review deletion', 800, 610, 420, () => nav.go('account-data-delete', { confirm: true }))] : []),
@@ -157,17 +157,17 @@ function rights({ kit, nav, params = {} }) {
       button(kit, 'data-delete-confirm', 'Delete my account', 800, 565, 420, () => {
         params.status = 'unavailable'; nav.refresh();
       }, { disabled: params.status === 'unavailable' }),
-      ...(params.status === 'unavailable' ? [text(kit, 'data-delete-unavailable', ['Account deletion is unavailable in this review. Your account is unchanged.'], 635, 60)] : []),
+      ...(params.status === 'unavailable' ? [text(kit, 'data-delete-unavailable', ['Account deletion is unavailable. Your account has not been deleted.'], 635, 60)] : []),
     ] : []),
     button(kit, 'account-rights-back', deleting ? 'Keep my account' : 'Back to privacy & data', 800, 710, 440, () => nav.go('settings-data'))];
 }
 function policy({ kit, nav, params = {} }) {
-  return [panel(kit, 'Privacy policy', 'About the information used in this review.'),
+  return [panel(kit, 'Privacy policy', 'Understand your sharing choices and device permissions.'),
     kit.add({ kind: 'plate', name: 'privacy-policy-copy', x: 800, y: 490, w: 1060, h: 380, depth: 1.72, draw: (g, W) => {
-      const paragraphs = ['Account choices and sample safety actions stay in this page’s local review state. They are not sent to an account service.',
+      const paragraphs = ['Choose what you share in Multiplayer Options. You can change these choices in Settings.',
         'Live presence is for accepted friends. Live movement and voice are for people in the room, who may include friends of friends. Saving a preference does not grant device permissions or start sharing.',
         'Microphone access needs a separate local action and device permission when entering a room. You can continue muted.',
-        'No real account download, deletion or report submission takes place here. Read the current account privacy policy in your browser for account information.'];
+        'Find Download my data and Delete my account in Settings, under Privacy & account data. Read the full privacy policy in your browser for more about your account information.'];
       let y = 30;
       for (const p of paragraphs) { for (const line of wrapLines(g, p, W - 24, { size: 20 })) { T(g, line, 12, y, { size: 20, weight: 400, max: W - 24 }); y += 28; } y += 18; }
     } }), button(kit, 'privacy-policy-open', 'Read full privacy policy', 800, 700, 520, () => {

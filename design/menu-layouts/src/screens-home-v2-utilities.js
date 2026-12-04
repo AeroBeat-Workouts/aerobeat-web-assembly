@@ -73,8 +73,33 @@ function calibrate(ctx) {
   }
   return out;
 }
+function achievements({ kit, params }) {
+  homeV2State.panel = 'settings';
+  const out = [panel(kit, 'v2-achievements-panel', 'Achievements', 'Milestones to celebrate along the way.')];
+  for (const [i, achievement] of [
+    { id: 'first-steps', title: 'First Steps', detail: 'Complete your first workout.' },
+    { id: 'aero', title: 'Aero', detail: 'Complete five workouts.' },
+  ].entries()) {
+    const selected = params.achievementId === achievement.id;
+    const card = kit.add({ kind: 'panel', name: `v2-achievement-${achievement.id}`, x: 800, y: 465 + i * 190, w: 864, h: 150, depth: 1.72,
+      draw: (g, W, H) => {
+        rr(g, 0, 0, W, H, 18); g.fillStyle = '#234859'; g.fill();
+        g.beginPath(); g.arc(62, H / 2, 24, 0, Math.PI * 2); g.fillStyle = selected ? C.sun : MUTED; g.fill();
+        g.strokeStyle = C.ink; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(49, H / 2); g.lineTo(58, H / 2 + 9); g.lineTo(76, H / 2 - 11); g.stroke();
+        T(g, achievement.title, 112, 58, { size: 27, color: selected ? C.sun : WHITE, max: W - 160 });
+        T(g, achievement.detail, 112, 98, { size: 21, weight: 400, color: WHITE, max: W - 160 });
+      } });
+    // Reuse the kit's genuine, decaying glass-flash animation on this item only.
+    // This celebrates the linked milestone; it does not grant it to this account.
+    if (selected && params.animateAchievement) card.flash = 1;
+    out.push(card);
+  }
+  return out;
+}
 const back = () => ['home-v2', { panel: 'settings' }];
 export const homeV2UtilityScreens = {
   'home-v2-audio': { build: audio, back },
+  'home-v2-achievements': { build: achievements, back: p => [p.from ?? 'home-v2', p.fromParams ?? { panel: 'settings' }] },
   'home-v2-calibration': { build: calibrate, back, onXr: ({ nav }) => nav.refresh() },
 };

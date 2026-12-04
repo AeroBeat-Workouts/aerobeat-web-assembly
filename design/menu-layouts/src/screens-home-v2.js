@@ -351,14 +351,14 @@ function community(ctx, x = 1380) {
       const y = 330 + (i - offset) * 104;
       const friend = part(kit, `v2-friend-${p.id}`, x, y, 292, 90, (g, W, H) => {
         rowBackground(g, W, H);
-        avatar(g, p.name, 29, 45, 18); text(g, p.name, 56, 40, { size: 20 });
-        text(g, p.online ? clipped(g, p.activity, 136, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 56, 64, { size: 15, color: MUTED, weight: 400, max: 136 });
-        g.beginPath(); g.arc(40, 58, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : DISABLED; g.fill();
+        avatar(g, p.name, 44, 45, 18); text(g, p.name, 70, 41, { size: 20, max: 112 });
+        text(g, p.online ? clipped(g, p.activity, 112, 15) : p.ago < 60 ? 'Just now' : p.ago < 1440 ? `${Math.floor(p.ago / 60)}h ago` : '1 day ago', 70, 63, { size: 15, color: MUTED, weight: 400, max: 112 });
+        g.beginPath(); g.arc(53, 58, 5, 0, Math.PI * 2); g.fillStyle = p.online ? CTA : DISABLED; g.fill();
       }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
       out.push(friend); moving.push({ place: movingPart(ctx, friend, viewport), i });
       if (p.online) {
-        const join = button(kit, `v2-join-${p.id}`, x + 94, y, 82, 36, 'JOIN', () => { homeV2State.joined = p.id; enter(nav, 'lobby'); }, true);
-        out.push(join); moving.push({ place: movingPart(ctx, join, viewport), i, dx: 94 });
+        const join = button(kit, `v2-join-${p.id}`, x + 90, y, 64, 36, 'JOIN', () => { homeV2State.joined = p.id; enter(nav, 'lobby'); }, true);
+        out.push(join); moving.push({ place: movingPart(ctx, join, viewport), i, dx: 90 });
       }
     });
     motion.arrows = [chevron(ctx, 'v2-friends-up', x - 36, 794, 'up', false, () => motion.move(-1)),
@@ -368,36 +368,39 @@ function community(ctx, x = 1380) {
     const limit = Math.max(0, activity.length - 3);
     homeV2State.activityOffset = Math.max(0, Math.min(limit, homeV2State.activityOffset));
     const offset = homeV2State.activityOffset, moving = [];
-    const viewport = [{ x: x - 146, y: 280, w: 292, h: 484 }];
+    const viewport = [{ x: x - 146, y: 276, w: 292, h: 492 }];
     const motion = scrollMotion(ctx.menu, offset, limit, n => { homeV2State.activityOffset = n; }, (value, busy) => {
       moving.forEach(({ place, i, dx = 0, dy = 0 }) => place(x + dx, 354 + (i - value) * 168 + dy, busy));
     });
     activity.forEach((a, i) => {
       const y = 354 + (i - offset) * 168, event = homeV2ActivityEvent(a);
       const p = catalog.find(p => p.name === a.title) || playlistFor(0, i);
-      const entry = part(kit, `v2-activity-${i}`, x, y, 292, 148, (g, W, H) => {
+      const earned = event === 'Achievement earned';
+      const entry = part(kit, `v2-activity-${i}`, x, y, 292, 156, (g, W, H) => {
         rowBackground(g, W, H);
-        avatar(g, a.name, 29, 26, 17); text(g, a.name, 56, 32, { size: 20 });
-        text(g, a.title, 17, 63, { size: 17, max: 188 });
-        text(g, event, 17, 86, { size: 14, color: MUTED, weight: 400, max: 188 });
+        avatar(g, a.name, 41, 41, 17); text(g, a.name, 68, 47, { size: 20, max: 132 });
+        const lead = event === 'New High Score' ? 'New High Score on' : event === 'Finished playlist' ? 'Finished' : event;
+        text(g, lead, 24, 75, { size: 14, color: MUTED, weight: 400, max: 176 });
+        text(g, earned ? 'First Steps' : a.title, 24, 95, { size: 14, weight: 400, max: 176 });
       }, undefined, { kind: 'plate', noMat: true, depth: 1.75 });
       out.push(entry); moving.push({ place: movingPart(ctx, entry, viewport), i });
-      const art = part(kit, `v2-activity-cover-${i}`, x + 104, y - 33, 56, 56,
-        (g, W, H) => coverRect(g, cover(p.cover), 0, 0, W, H, 12),
-        () => nav.go(p.id.startsWith('next-') ? 'next-preview' : 'playlist', { id: p.id, from: 'home-v2', fromParams: { panel: 'home' } }),
-        { kind: 'plate', noMat: true, depth: 1.7 });
-      out.push(art); moving.push({ place: movingPart(ctx, art, viewport), i, dx: 104, dy: -33 });
-      if (event === 'Achievement earned') {
-        const award = part(kit, `v2-activity-achievement-${i}`, x + 104, y + 12, 40, 28,
-          (g, W, H) => reactionIcon(g, '★', W / 2, H / 2, CTA),
-          // Parent utility screen focuses/pulses this exact earned item.
-          () => { homeV2State.panel = 'settings'; nav.go('home-v2-achievements', { achievementId: a.achievement, animateAchievement: true, from: 'home-v2', fromParams: { panel: 'home' } }); },
-          { kind: 'plate', noMat: true, depth: 1.69 });
-        out.push(award); moving.push({ place: movingPart(ctx, award, viewport), i, dx: 104, dy: 12 });
-      }
+      const art = part(kit, earned ? `v2-activity-achievement-${i}` : `v2-activity-cover-${i}`, x + 94, y - 26, 56, 56,
+        (g, W, H) => {
+          if (earned) {
+            rr(g, 0, 0, W, H, 12); g.fillStyle = '#31596B'; g.fill();
+            reactionIcon(g, '★', W / 2, H / 2, CTA);
+          } else coverRect(g, cover(p.cover), 0, 0, W, H, 12);
+        },
+        () => {
+          if (earned) {
+            homeV2State.panel = 'settings';
+            nav.go('home-v2-achievements', { achievementId: a.achievement, animateAchievement: true, from: 'home-v2', fromParams: { panel: 'home' } });
+          } else nav.go(p.id.startsWith('next-') ? 'next-preview' : 'playlist', { id: p.id, from: 'home-v2', fromParams: { panel: 'home' } });
+        }, { kind: 'plate', noMat: true, depth: 1.7 });
+      out.push(art); moving.push({ place: movingPart(ctx, art, viewport), i, dx: 94, dy: -26 });
       ['heart', 'applause', 'fire'].forEach((type, k) => {
         const key = `${i}-${type}`, label = type === 'heart' ? '♥' : type === 'applause' ? '👏' : '🔥';
-        const reaction = part(kit, `v2-react-${i}-${type}`, x - 94 + k * 94, y + 48, 84, 34, (g, W, H) => {
+        const reaction = part(kit, `v2-react-${i}-${type}`, x - 80 + k * 80, y + 38, 72, 32, (g, W, H) => {
           const ink = homeV2State.reacted.has(key) ? CTA : WHITE;
           reactionIcon(g, label, 23, H / 2, type === 'heart' ? '#FF78B0' : ink);
           text(g, String(homeV2State.reactions[i][type]), 46, H / 2 + 6, { size: 18, color: ink });
@@ -406,7 +409,7 @@ function community(ctx, x = 1380) {
           else { homeV2State.reacted.add(key); homeV2State.reactions[i][type]++; }
           nav.refresh();
         }, { kind: 'plate', noMat: true, depth: 1.69 });
-        out.push(reaction); moving.push({ place: movingPart(ctx, reaction, viewport), i, dx: -94 + k * 94, dy: 48 });
+        out.push(reaction); moving.push({ place: movingPart(ctx, reaction, viewport), i, dx: -80 + k * 80, dy: 38 });
       });
     });
     motion.arrows = [chevron(ctx, 'v2-activity-up', x - 36, 794, 'up', false, () => motion.move(-1)),

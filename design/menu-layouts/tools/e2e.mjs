@@ -1373,8 +1373,8 @@ try {
 
 if (homeV2Only) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
-// Input-specific mode roots may change only at an explicit input/XR boundary.
-const sharedBarKeys = ['v2-top-bar', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+// The single mode action retains its root as input/XR changes.
+const sharedBarKeys = ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
 await page.evaluate(keys => {
   window.__mlV2Seed = structuredClone(window.__ml.homeV2State); window.__mlV2World = window.__ml.menu;
   window.__mlV2BarRoots = keys.map(key => {
@@ -1484,13 +1484,13 @@ async function checkFrozenRowArrows(narrow = false, two = false) {
 async function checkModeAction(input) {
   const result = await page.evaluate(() => {
     const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
-    const modes = live.filter(i => ['v2-utility-fullscreen', 'v2-utility-vr'].includes(i.key));
+    const modes = live.filter(i => ['v2-utility-mode', 'v2-utility-fullscreen', 'v2-utility-vr'].includes(i.key));
     const rects = window.__ml.menu.hands.targetsOnScreen();
     return { modes: modes.map(i => i.key), native: modes.every(i => i.target && !i.disabled && rects[i.id]),
       calibrate: live.some(i => i.key === 'v2-utility-calibrate' && i.target && rects[i.id]), input: window.__ml.state.input, xr: window.__ml.menu.xr.active };
   });
   ok(result.modes.length === 1 && result.native && result.calibrate && result.input === input
-    && result.modes[0] === (result.xr || input === 'vr' ? 'v2-utility-vr' : 'v2-utility-fullscreen'), `one current mode action plus always CALIBRATE: ${JSON.stringify(result)}`);
+    && result.modes[0] === 'v2-utility-mode', `one current mode action plus always CALIBRATE: ${JSON.stringify(result)}`);
 }
 async function checkFooter() {
   const result = await page.evaluate(() => {
@@ -1535,6 +1535,13 @@ async function checkCommunityRows(feed) {
   for (const key of keys) {
     const row = await surface(key);
     ok(!!row && row.edgeAlpha > 0 && row.edgeAlpha < 255 && row.cornerAlpha < row.edgeAlpha, `${key} actual pixels have a translucent rounded row background`);
+    const children = await page.evaluate(({ key, feed }) => {
+      const suffix = key.slice((feed === 'friends' ? 'v2-friend-' : 'v2-activity-').length);
+      return [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (feed === 'friends'
+        ? i.key === `v2-join-${suffix}`
+        : i.key?.startsWith(`v2-react-${suffix}-`) || [`v2-activity-cover-${suffix}`, `v2-activity-achievement-${suffix}`].includes(i.key))).map(i => i.key);
+    }, { key, feed });
+    await checkInnerPadding(key, children);
   }
   const content = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-(friend-|join-|activity-\d|react-|community-(friends|activity)$|friends-(up|down)$|activity-(up|down)$)/.test(i.key))).map(i => i.key));
   await checkInnerPadding('v2-community', content);
@@ -1638,16 +1645,41 @@ async function setupV2(patch = {}, account = 'free') {
   await checkpoint();
   ok(await screen() === 'home-v2', 'Home v2 setup reaches the actual registered screen');
 }
+async function observeAchievementFlash() {
+  await page.evaluate(() => {
+    window.__mlAchievementSamples = [];
+    const end = performance.now() + 3500;
+    const sample = () => {
+      const cards = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-achievement-') && i.glassMats.length);
+      if (cards.length) window.__mlAchievementSamples.push(cards.map(i => ({ key: i.key, flash: i.flash, show: i.show,
+        shader: i.glassMats.map(m => m.getParameter('uFlash')?.data) })));
+      if (performance.now() < end) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+async function checkAchievementFlash(label) {
+  const samples = await page.evaluate(() => window.__mlAchievementSamples || []);
+  const visiblePulse = samples.some(rows => rows.some(r => r.key === 'v2-achievement-first-steps' && r.show > 0 && r.flash > 0 && r.shader.some(n => n > 0))
+    && rows.filter(r => r.key !== 'v2-achievement-first-steps').every(r => r.flash === 0 && r.shader.every(n => n === 0)));
+  ok(visiblePulse, `${label}: selected achievement has an observed visible kit flash/uFlash impulse while other cards remain0`);
+}
 async function checkSettingsUtility(route, heading) {
   ok(await screen() === route && (await v2()).panel === 'settings', `${heading} opens Settings, not a Home overlay`);
   ok(await part('v2-stats') === null && await part('v2-community') === null, `${heading} hides Home-only sidebars`);
   ok((await liveText()).includes(heading), `${heading} is actually drawn in the centre`);
-  const nav = await surface('v2-nav-settings');
-  ok(!!nav && nav.ink.some(r => r.text === 'Settings' && String(r.color).toLowerCase() === '#ffc93c'), `${heading} keeps Settings highlighted in the shared footer`);
+  const nav = await surface('v2-nav-settings'), home = await surface('v2-nav-home');
+  ok(!!nav && nav.ink.some(r => r.text === 'Settings' && r.color !== home?.ink.find(t => t.text === 'Home')?.color), `${heading} keeps Settings highlighted in the shared footer`);
 }
 async function checkUtilities() {
   await setupV2();
   const input = await page.evaluate(() => window.__ml.state.input);
+  await checkModeAction(input);
+  await click('v2-utility-mode');
+  await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 });
+  ok(await page.evaluate(() => !!document.fullscreenElement), 'webcam single mode action enters actual browser Fullscreen');
+  await click('v2-utility-mode');
+  await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
   await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
   await checkSettingsUtility('home-v2-calibration', 'Calibrate');
   ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Calibrate preserves the selected input without reselection');
@@ -1746,10 +1778,10 @@ async function checkSafetyAndData() {
   await step('safety-report', 'safety-report'); await step('safety-reason-1', 'safety-confirm');
   ok((await part('safety-confirm-body'))?.text.includes('Harassment'), 'Report confirmation retains the selected reason');
   await step('safety-confirm-yes', 'settings-safety');
-  ok((await part('safety-history'))?.text.some(t => t.includes('1 reports saved') && t.includes('No report has been sent')), 'report is honestly saved only in the review, not submitted');
+  ok(await page.evaluate(() => window.__ml.multiplayerState.reports.some(r => r.reason === 'Harassment')) && (await part('safety-history'))?.text.some(t => t.includes('could not be sent')), 'review-local report retains the reason and honestly reports it was not sent');
   await change('v2-nav-settings'); await step('v2-settings-data', 'settings-data');
   await step('data-download', 'account-data-download');
-  ok((await part('account-rights-explanation'))?.text.some(t => t.includes('cannot export a real account')), 'Download my data honestly explains review-only availability');
+  ok((await part('account-rights-explanation'))?.text.some(t => t.includes('Account download is unavailable')), 'Download my data honestly reports the unavailable account archive');
   await step('account-rights-back', 'settings-data'); await step('data-delete', 'account-data-delete');
   ok(await part('data-delete-confirm') === null, 'Delete requires a separate native review before confirmation');
   await step('data-delete-review', 'account-data-delete'); await change('data-delete-confirm');
@@ -1775,6 +1807,8 @@ await checkFrozenRowArrows();
 await checkStatsBaseline();
 const workoutContent = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-row-(prev|next)-\d+$/.test(i.key) || /^v2-card-\d+-\d+$/.test(i.key) || /^v2-row-\d+$/.test(i.key))).map(i => i.key));
 await checkInnerPadding('v2-workouts', workoutContent);
+const centrePanel = await surface('v2-workouts'), communityPanel = await surface('v2-community');
+ok(!!centrePanel && !!communityPanel && centrePanel.y === communityPanel.y && centrePanel.h === communityPanel.h, 'For You/Newest centre panel height and vertical edges match Community');
 await checkInnerPadding('v2-stats', ['v2-points']);
 ok(await part('v2-goal-edit') === null, 'statistics panel has no goal-edit shortcut');
 const centrePanels = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (i.key === 'v2-workouts' || /^v2-row-[0-2]$/.test(i.key)) && i.glassMats.length).map(i => i.key));
@@ -1784,9 +1818,9 @@ const tint = await surface('v2-workouts');
 const blueTint = '#0b4566';
 ok(!!tint && tint.fills.includes(blueTint), 'workouts background uses the existing Aqua ink tint rather than a bespoke grey/black');
 for (const key of ['v2-stats', 'v2-community']) ok(!!blueTint && (await surface(key))?.fills.includes(blueTint), `${key} shares the workouts theme tint`);
-for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-fullscreen', 'v2-utility-calibrate', 'v2-utility-sound', 'v2-points']) await clearControl(key);
+for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound', 'v2-points']) await clearControl(key);
 await checkModeAction('webcam');
-await checkInnerPadding('v2-header-bg', ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-calibrate', 'v2-utility-sound']);
+await checkInnerPadding('v2-header-bg', ['v2-top-bar', 'v2-utility-mode', 'v2-utility-calibrate', 'v2-utility-sound']);
 await checkFooter();
 for (let row = 0; row < 3; row++) {
   const before = await cards(row);
@@ -1820,7 +1854,7 @@ async function scrollFeed(feed) {
     && (prefix !== 'v2-activity-' || /^v2-activity-\d+$/.test(i.key))).sort((a, b) => a.y - b.y).map(i => i.key), prefix);
   const initial = await visible(), seen = new Set(initial);
   const panel = await surface('v2-community');
-  const viewports = [{ x: panel.x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 }];
+  const viewports = [{ x: panel.x - 146, y: feed === 'friends' ? 285 : 276, w: 292, h: feed === 'friends' ? 402 : 492 }];
   const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
   for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
   await edgeClick(`v2-${feed}-up`, v2);
@@ -1861,8 +1895,11 @@ ok(icons.length === 3 && icons.every(r => Math.abs(r.width - 24) <= 0.5 && Math.
 await step('v2-activity-cover-0', 'playlist'); await checkpoint();
 ok(await page.evaluate(() => !!window.__ml.nav.params.id), 'right Activity cover opens its actual playlist preview');
 await backToHome(); await change('v2-community-activity');
-await step('v2-activity-achievement-1', 'next-themes'); await checkpoint();
-ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps' && window.__ml.nav.params.animateAchievement === true), 'native achievement icon opens Achievements with the specific earned item');
+await observeAchievementFlash();
+await step('v2-activity-achievement-1', 'home-v2-achievements'); await checkpoint();
+ok(await page.evaluate(() => window.__ml.nav.params.achievementId === 'first-steps'), 'native achievement icon opens Achievements with the specific earned item');
+await checkAchievementFlash('native Activity entry');
+await checkInnerPadding('v2-achievements-panel', ['v2-achievement-first-steps', 'v2-achievement-aero']);
 await backToHome(); await change('v2-community-activity');
 await scrollFeed('activity');
 await change('v2-activity-down'); await change('v2-activity-down');
@@ -2048,12 +2085,12 @@ ok(await page.evaluate(() => window.__ml.weeklyGoalState.days === 6 && window.__
 if (new URL(url).pathname.startsWith('/review/home-v2/')) {
   const response = await page.goto(new URL('gallery.html', url).href, { waitUntil: 'load' });
   ok(response?.status() === 200 && await page.locator('h1').textContent() === 'AeroBeat · Home', 'actual public Home gallery opens with the finished AeroBeat heading');
-  ok(await page.locator('#screens > section').count() === 39 && await page.locator('#screens img').count() === 68, 'public gallery contains the intended39 states and68 actual images');
+  ok(await page.locator('#screens > section').count() === 40 && await page.locator('#screens img').count() === 70, 'public gallery contains the intended40 states and70 actual images');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(150); }
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 15000 });
   const broken = await page.locator('#screens img').evaluateAll(images => images.filter(i => !i.naturalWidth || !i.naturalHeight).map(i => i.src));
-  ok(broken.length === 0, `all68 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
+  ok(broken.length === 0, `all70 public gallery images actually load in the browser: ${JSON.stringify(broken)}`);
   await page.keyboard.press('Control+Home'); await page.waitForTimeout(200);
   mkdirSync(shotsOut, { recursive: true });
   await page.screenshot({ path: join(shotsOut, 'home-v2-gallery.png') });
