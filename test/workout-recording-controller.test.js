@@ -86,6 +86,38 @@ const gameplayPublication = (timestampMs, judgements = [], extra = {}) => ({ sch
   generation: 1, session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'gameplay-service',
     state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 999999, chartId: 'chart-a' }, judgements, ...extra });
 
+test('raw API command startAtMs/stopAtMs epochs reach the sole adapter and native capture without handler aliases', async () => {
+  const f = fixture(); await f.controller.enableCamera({ userGesture: true });
+  const epoch = 1796324400000;
+  // Shape read directly from API command(s, extra), not a guessed top-level startAt.
+  // Synthetic IDs/local-test limits; this is NOT a production capacity profile.
+  const rawStart = { sessionId: f.controller.snapshot.sessionId, recordingId: f.controller.snapshot.sessionId, state: 'scheduled', version: 2,
+    serverTimeMs: epoch + f.clock, startAtMs: epoch + f.clock + 3000,
+    limits: { maxChunkBytes: 8388608, maxSessionBytes: 134217728, maxChunks: 2048,
+      maxDurationMs: 3600000, heartbeatMs: 15000, uploadWindowMs: 86400000, startDelayMs: 3000, finalizationGraceMs: 600000 },
+    replacesId: null, reservedSlot: 'session1', cameras: [{ deviceId: f.controller.snapshot.deviceId, role: 'front', ready: true }] };
+  assert.equal(Object.hasOwn(rawStart, 'startAt'), false);
+  const normalized = normalizeWorkoutRecordingResponse(rawStart);
+  assert.equal(normalized.startAtMs, rawStart.startAtMs); assert.equal(normalized.maxDurationMs, 3600000);
+  f.api.start = async (...args) => { f.calls.push(['start', ...args]); return rawStart; };
+  assert.equal(await f.controller.startPlaylist(playlist), true);
+  assert.equal(f.controller.snapshot.scheduledStartMs, rawStart.startAtMs);
+  f.advance(2999); assert.equal(f.media.starts, 0);
+  f.advance(1); assert.equal(f.media.starts, 1); assert.equal(f.controller.snapshot.actualStartMs, rawStart.startAtMs);
+  f.advance(500);
+  const rawEnd = { ...rawStart, state: 'ended', version: 3, serverTimeMs: epoch + f.clock,
+    stopAtMs: epoch + f.clock - 50, reason: 'early_end' };
+  assert.equal(normalizeWorkoutRecordingResponse(rawEnd).state, 'ended');
+  assert.equal(normalizeWorkoutRecordingResponse(rawEnd).startAtMs, rawStart.startAtMs);
+  f.api.heartbeat = async () => rawEnd; await f.controller.poll(); await tick();
+  const final = f.calls.find((call) => call[0] === 'finalize')[3];
+  assert.equal(final.scheduledStartMs, rawStart.startAtMs); assert.equal(final.actualStartMs, rawStart.startAtMs);
+  assert.equal(final.actualEndMs, epoch + f.clock); assert.equal(final.elapsedMs, 500);
+  assert.notEqual(final.actualEndMs, rawEnd.stopAtMs, 'server session marker must NOT backdate this view native stop');
+  assert.equal(f.calls.some((call) => call[0] === 'end'), false, 'already ended raw command needs no duplicate end');
+  assert.equal(f.controller.snapshot.state, 'saved'); f.controller.dispose();
+});
+
 test('private hit metadata uses one scoring-commit clock, exact sorted dedup, and no camera offset subtraction', async () => {
   const f = fixture(); await recording(f);
   const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;

@@ -4,8 +4,10 @@ import { createWorkoutVideoRecorder } from "./workout-video-recorder.js";
 /**
  * The ONE command-response adapter. Backend/client integration should change this
  * boundary, not scatter aliases through the controller. Expected JSON:
- * {sessionId, deviceId?, state, version, serverTimeMs, startAtMs?, reason?,
+ * {sessionId, deviceId?, state, version, serverTimeMs, startAtMs?, stopAtMs?, reason?,
  * cameras?: [{deviceId, role:'front'|'side', ready:boolean}]}.
+ * Raw API startAtMs is used directly; there is no handler startAt remap.
+ * stopAtMs marks the session end, never this view's actual native capture end.
  * States: ready, scheduled, recording, paused, ended. Times are server epoch ms.
  * Chunk declaration separately returns {uploadUrl, objectRef}; no other aliases.
  * @param {object} value
