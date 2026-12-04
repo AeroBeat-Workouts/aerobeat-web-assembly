@@ -1,5 +1,7 @@
 # Actual native review Start failure —4 December
 
+**Resolved,16:48ET:** SDK7a8d3a92 and assemblya6730e0c fix both observed contract/cache failures. Final060eb93c normal native five-cue/audio/gear/body/transport/restart passes on Pico and Spark. The history below is retained for the causal diagnosis; current results are in `2026-12-04-engine-native-qa.md`.
+
 ## Exact observed failure
 
 Private build7670c466/e0078d0/d76cd9c/renderer1f0a9c2d/SDK8212b748 boots and imports the genuine15e09Easy package correctly. Its137-event Flow selection and all five authored windows load. Clicking the existing Play in VR button leaves the session calibrating, with no audio playback or sign captures. Native `lastError` is `{code:"authored_mode_plan_invalid",message:"Record contains unknown or symbolic fields"}`. The real browser result is `.tmp/engine-review-7670/result.json`; page/console errors, warnings and HTTP failures are all zero. This is not a five-event acceptance pass.

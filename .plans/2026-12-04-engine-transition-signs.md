@@ -24,7 +24,7 @@ C19's current Flow-knee case FAILED because native rendered knee objects were mi
 1. Renderer worker: port the approved component into the actual normal world renderer, including theme frame, supplied paths, motion and outlined labels. Reuse one texture; place the sign behind notes in the authoritative lane frame. Consume the real playback clock, not wall-clock demo timers. Expose the smallest normal renderer timeline/configuration hook needed by assembly; agree its data shape early. Hide when no authored event is active. Pause, seek, restart and disposal must behave normally. Never rotate the athlete's head or the world.
 2. Planner/transport worker: add closed typed Boxing-only stance actions with neutral target-stance names, preserve source versions/negative gates and full note retention, then carry them through the real package loader/getter. Create the authored review sidecar against the genuine approved map once its source is identified. Use safe existing gaps; do not delete ordinary notes or fabricate detector results. Record manual authorship in the plan/artifact. Keep end-forward12 and avoid overlapping incompatible cue windows.
 3. Parent: integrate source pins and actual sidecars into an isolated normal assembly; bind true SDK mode/heading changes and stance cues to the same song clock. Build and exercise the real normal menu→song→gameplay path. No replacement server for DSH and no unrelated game/menu feature work.
-4. Parent actual QA: exercise all five events, full retention, geometry/scoring continuity, pause/seek/restart, actual VR visibility, all three themes and existing performance checks. Capture the fidelity artifact set below. Request C4's Spark claim/window with `[claim-request]` only when the build is ready; do not use Spark GPU beside another recipe without that window.
+4. Parent actual QA: exercise all five events, full retention, native geometry/equipment continuity, pause/seek/restart and real Aqua VR visibility. Capture the fidelity artifact set below. Use C4's standing Spark-D claim on CPUs8–15 with the approved aggregate resource limits and exact owned cleanup; no new claim or Center GO. Source budget checks do not imply physical/performance or full-song scoring acceptance; those remain explicit gaps.
 5. After actual QA, hand the private build to publisher6364. It adds one clearly labelled Quest-playable engine-review link to the existing transition-cue page. No stable0.1.3 promotion or unrelated public prefixes. Independently verify the served build and report its URL to C4. Update plans/Beads, commit/push each owning repo and verify remote pins.
 
 ## UI Fidelity
@@ -37,10 +37,13 @@ ui_fidelity:
     repo: /home/derrick/.dsh/projects/aerobeat/.mixed-direction-plan
     files: [.plans/mockups/transition-cue-v6.html, .plans/mockups/assets/derrick-v4/]
     approved: 2026-12-04
-    revision: 6
+    revision: 7 # V6 art plus C4-approved native anchor-only amendment, Dec4 16:04 ET
+    art_revision: 6
+    native_amendment: .plans/evidence/2026-12-04-engine-native-qa.md
     commit: 8a155b34addeed0f83d73dd136da327bb2fb1fff
   viewports:
-    desktop: {width: 1440, height: 1300}
+    desktop: {width: 1440, height: 1300} # pinned reference page
+    native_xr: {width: 1280, height: 720, deviceScaleFactor: 1} # actual normal XR framebuffer
   states:
     - {state: Flow-to-Boxing, tier: structural, mockup: {file: .plans/mockups/transition-cue-v6.html, anchor: 'state=boxing&frame=.12'}}
     - {state: Boxing-to-Flow, tier: structural, mockup: {file: .plans/mockups/transition-cue-v6.html, anchor: 'state=flow&frame=.8'}}
@@ -54,9 +57,19 @@ ui_fidelity:
 
 Structural tier preserves the component hierarchy, frame shapes, art and pose. Token checks retain exact label text, SVG geometry and hex colours; document structural length tolerance ±1px and rendered Arial fallback. Approved defaults: Flow/Boxing2400ms full sequences, arrow600ms out/back, stance1000ms one-way; Boxing attack96ms and return480ms. World placement must be safe and readable in the real playfield; changing the prototype background to the real theme is an expected declared delta, not permission to redesign the sign. No physical headset or performance pass is implied by approval of v6.
 
-Coverage inventory: five named states are visual anchors; the other two themes and intermediate poses are rule-covered by the same real renderer and captured representative worst-case long labels. True event dispatch, modes, headings, pause/seek/restart and target stance are interaction-covered by actual playback. Physical Quest is an explicit gap until actually exercised. Required artifact set: actual screenshots, per-token parity table, comparison images plus metric and tolerance, and an explicit residual-delta list. Mask only documented changing playfield/background regions, not the sign. Existing project Playwright/native Canvas tools are sufficient; no new framework or generic proof layer.
+Coverage inventory: five named Aqua states are visual anchors; intermediate poses are rule-covered by the same renderer and captured representative worst-case long labels. Winter/NewYear engine are explicit gaps, not passed by source-palette rules. True event dispatch, modes, headings, pause/seek/restart and target stance are interaction-covered by actual playback. Physical Quest is an explicit gap until actually exercised. Required artifact set: actual screenshots, per-token parity table, comparison images plus metric and tolerance, and an explicit residual-delta list. Mask only documented changing playfield/background regions, not the sign. Existing project Playwright/native Canvas tools are sufficient; no new framework or generic proof layer.
 
-## Current checkpoint —15:40 ET
+## Current checkpoint —16:44 ET
+
+**The five signs pass real normal-game QA locally and on Spark. Private publication is underway; no engine URL has been reported yet.** Tested assembly060eb93c8ab4a6ef39a6ac1c358fb693f097ed49 pins authoring7bf1625/contentf52a674/renderer475a1167/SDK7a8d3a92. The genuine15e09Easy original audio and all533events are unchanged. Both affected native contract/cache defects are fixed. Normal Start, every actual cue, Flow↔Boxing cuts,12→11→12, two correct tools, held body, normal transport and stop/VR-exit/visible-menu/restart pass.
+
+Completed live GPU screenshots show all five labels/art unobscured. C4 approved raising only the fixed native anchor above the unchanged score panel at16:04 ET. This is native-layout amendment7 to V6 art, not new artwork: rootY=10×distance scale, unchanged size/depth/HUD. Final tinted frame colours now render exactly; the source fix decodes final sRGB vertex colours before the linear shader. Complete actual PNG/token/diff/side-by-side/residual artifacts are in `.ui-fidelity/evidence/engine-v6-native-060eb93c/README.md` and `report.json`. All40 same-load computed text-token checks pass. Full1024² ink differences: Boxing17pixels, Flow/left/right0, stance168; maximum0.016022%, below5%. Actual live field pixels match#101c2c. Unmasked whole-world differences are about99% and explicitly advisory at structural tier because the normal world, camera and approved placement differ; no whole-world pixel match is claimed.
+
+Spark run `20261204T212041Z-2900711` passed the same real native flow, including1729 uninterrupted original-audio frames spanning all five cues. Actual kernel limits were8GiB and800000/100000 CPU quota;110 pre-context TIDs and the browser/driver/server PIDs shared the exact owned unit and CPUs8–15. All176 recorded IDs, cgroup, generated profile, PID files and listeners are gone. Standing claim5fd664b3ec02442d828cc42286932fff remains held by C4. Only capture-induced ReadPixels GPU-stall warnings occurred; no page/console errors or HTTP failures. Physical headset/performance and other themes remain untested.
+
+Publisher6364 received the exact tested private dist at16:40 ET and is adding only the clearly labelled engine link to the existing review page. **Resume:** collect its exact HTTPS URL/artifact identity, independently verify normal published import/Start/five cues and retained review page, then report URL to C4 and finish this slice's Beads. Do not rebuild or promote stable/root. Native tracker belongs to session71: engine-boxing/engine-flow/engine-turn-left/engine-turn-right/engine-stance now pass at local-built level; original six remain open at their original evidence levels. See `.plans/evidence/2026-12-04-engine-native-qa.md` for the compact build/Spark record.
+
+### Prior checkpoint —15:40 ET (historical)
 
 **The real VR game now starts with the genuine song. The five-sign review is not yet accepted or published.** SDK7a8d3a92 fixed the approved timing-field and manual-route contract. Assembly0d5cbdfc pins that fix plus final authoring7bf1625/contentf52a674 and renderer1f0a9c2d. Its actual normal private build passes (1380modules/2.21s). Native Start plays the original212.91s audio, loads all five windows and correctly locks the selected authored run.
 
