@@ -1,4 +1,14 @@
-# Transition cue proposal 1 — awaiting Derrick's approval
+# Transition cue proposal 2 — awaiting Derrick's approval
+
+Derrick19:05 replaced v1 with a real 3D element: Aqua uses a large circle behind the farthest note-spawn distance, with NO TEXT on the cue. Two crossed sabers animate into paired gloves and back. Lane and stance cues use the same icon-only language. His19:10 refinement requires lane arrows to point toward the new lane and move toward it and back repeatedly.
+
+`transition-cue-v2.html` implements that proposal as a self-contained procedural WebGL scene. The cue sits atZ−21, behind the farthest illustrative note atZ−16; those are mockup dimensions, not production spawn defaults. It allocates no image textures. Aqua uses a circular rim, Winter Holidays an ice hexagon and New Year's a faceted diamond. All are proposed styling, not claims to reproduce accepted theme assets. Example noteColors/playfieldColor inputs supply every scene colour. No humans/animals or forced camera/world rotation.
+
+The interactive morph slider and query `frame=0|.5|1` expose saber, intermediate and glove frames. Left/right arrows move toward the actual indicated destination and back on a repeating time curve. Query `motion=0|1` freezes home/out positions for screenshots. Stance proposes paired equipment icons exchanging the lead position; it is explicitly a manual illustration, with no existing runtime stance state, timing or trigger.
+
+Ten actual1440×1180/DPR1 WebGL captures are named `captures/transition-cue-v2-*.png`: three morph frames, both positions of each arrow, stance, Winter and New Year's. The live arrow animation was also exercised in the browser. Zero page/console errors. These are design candidates, NOT product/VR or fidelity acceptance. Runtime UI remains held for Derrick's review. Publisher6364 replaces the old page at the same review prefix, not a new server.
+
+## Superseded v1 and historical capture diagnosis
 
 Derrick's18:40 decision supersedes the small-HUD proposal. Use one large themed background element centred on the lane, readable in flat and VR views. Animate mode and Boxing stance changes on it; show an advance left/right arrow for VR lane changes. No new screen/scene, theme noteColors/playfieldColor only, contrast backing, existing96MiB texture budget.
 
