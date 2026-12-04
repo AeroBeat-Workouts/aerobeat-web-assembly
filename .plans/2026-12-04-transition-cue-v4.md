@@ -1,6 +1,19 @@
 # Transition cue v4: live timing review
 
-Status: controls implemented and actual Chromium QA passed. Derrick's SVGs are the next dependency; v4 is not published.
+Status: implementing Derrick's supplied SVG artwork, received08:34 ET Dec4. All seven originals copied successfully from cookie Downloads without modification. Controls remain complete; v4 is still unpublished.
+
+## Current approved artwork slice
+
+C4 relayed Derrick's exact instructions08:34. Parent.6 remains claimed by Lead71; focused coder.6.2 owns v4 HTML and the derived clean saber only. Lead owns original intake, docs, rendered QA and publication handoff. Checkpoint this plan and original assets before code. Next passing check: actual Chromium displays the supplied glove/foot/arrow and clean filled saber, including the enlarged sheet, correct morph/stance/arrow motion and unchanged controls; then bsgen6364 publishes the same review URL and Lead verifies it.
+
+- Originals are in mockups/assets/derrick-v4/: boxing-glove.svg, flow-sword{,-2,-3}.svg, flow-sword-in-progress.png, footprint.svg and arrow.svg. Remote originals stay untouched.
+- Boxing: one supplied left palm-up glove with knuckles up, plus its horizontally mirrored right copy. Preserve the supplied silhouette and cut-outs, not provisional v3 details.
+- Flow: use filled flow-sword-3 as the reference, not the hollow earlier files. Parent inspected its rendered SVG and the progress PNG. Redraw one clean, minimal-point upright filled beam, rounded tip, compact collar and handle/pommel matching that reference. Cross two rotated copies; handles do not touch and the icon stays inside the circle. No invented large crossguard or hollow beam.
+- Footprint: use the supplied print plus a mirror, preserving separate forefoot/heel. Rear-moving foot rotates outward away from the front foot; front foot remains pointing up.
+- Arrow: supplied up arrow rotated horizontal, points and swings toward the next lane and back.
+- Keep true contour interpolation from crossed sabers to gloves, not a crossfade. Preserve all three independent exact-ms controls and pause/manual behavior. No lettering/dev labels in the world cue. Update the existing large icon sheet from the same artwork.
+- This is an authorised revision of a review mockup, not production UI recreation or an approved full-page golden. Supplied art is the source geometry truth; rigid transforms, theme tint and the explicitly requested clean saber redraw are intentional. Functional geometry checks and real rendered captures protect this slice; no new matcher, parser framework or product acceptance gate.
+- Publish only this review candidate through existing publisher6364 after affected QA. No game runtime, production release, SDK or generator changes.
 Beads: aerobeat-web-assembly-vzbl.6 owned by Lead71; .6.1 is the focused controls-coder lane.
 Owner: Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07. Coordinator: pico/session-43415b9f-d800-4133-977e-393b093a76a8.
 
