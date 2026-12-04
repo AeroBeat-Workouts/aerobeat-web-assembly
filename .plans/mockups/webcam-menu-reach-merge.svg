@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1060" viewBox="0 0 1200 1060" role="img" aria-labelledby="title desc">
-  <title id="title">PROPOSAL / NOT IMPLEMENTED — webcam menu comfort reach and merge confirmation</title>
-  <desc id="desc">Four static schematic panels for review, not a runtime screenshot or approved golden. Each hand maps its own shoulder-based comfort box to the full menu grid. Hover precedes one merge confirmation. Merge enters at 0.25 shoulder widths and exits at 0.35; individual wrist identities are ignored while merged. A dwell alternative and missing recorded-video coverage remain for review.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1490" viewBox="0 0 1200 1490" role="img" aria-labelledby="title desc">
+  <title id="title">NOT IMPLEMENTED — approved two-hand Option A and NEW one-hand PROPOSAL</title>
+  <desc id="desc">Six static schematic panels, not runtime screenshots. Two-hand Option A with Merge default and520ms Settings Dwell fallback is approved but not implemented. Preserve each hand's own shoulder-to-wrist reach and full-grid mapping. New one-handed panels propose one pointer ring, hover latch and a short downward 2D flick; no other wrist or ghost hand is required. Push depth and hand openness remain unknown producer signals. One-hand visuals and gesture need Derrick's review; this SVG remains unrendered here, not an acceptance verdict.</desc>
   <defs>
     <style>
       text{font-family:system-ui,sans-serif;fill:#1e3446;font-size:15px}
@@ -13,10 +13,10 @@
     </style>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#526c80"/></marker>
   </defs>
-  <rect width="1200" height="1060" fill="#edf3f7"/>
+  <rect width="1200" height="1490" fill="#edf3f7"/>
   <rect x="0" y="0" width="1200" height="91" fill="#fff0c7"/>
-  <text x="30" y="35" class="title">PROPOSAL / NOT IMPLEMENTED</text>
-  <text x="30" y="62">Next release • webcam MENUS ONLY • static state diagrams, NOT runtime captures</text>
+  <text x="30" y="35" class="title">NOT IMPLEMENTED — NEW ONE-HAND PROPOSAL</text>
+  <text x="30" y="62">Two-hand Option A APPROVED • Merge default / 520ms Settings Dwell fallback • menus ONLY</text>
   <text x="30" y="83" class="small note">Review before production visuals. Gameplay, XR, mouse, touch, current 0.1.3 release and scene remain unchanged.</text>
 
   <g transform="translate(25 110)">
@@ -92,16 +92,49 @@
     <text x="196" y="146" class="small">Between thresholds: keep current state.</text>
     <text x="20" y="181">Separate + leave/rehover → eligible for the next action.</text>
     <rect x="20" y="204" width="520" height="95" fill="#f5f8fb" stroke="#c5d4df" rx="9"/>
-    <text x="36" y="231">Proposed setting: Selection · Merge / Dwell</text>
+    <text x="36" y="231">APPROVED: Merge default / Settings Dwell fallback</text>
     <text x="36" y="255" class="small">Dwell alternative: one reliable wrist, existing 520ms hold.</text>
-    <text x="36" y="278" class="small">Never both confirmation modes at once; default needs review.</text>
+    <text x="36" y="278" class="small">Never both modes at once. Two-hand Option A is not implemented.</text>
     <text x="20" y="330">Tracking loss or moving/disabled target → cancel.</text>
     <text x="20" y="355" class="small note">Retain existing release rules; do not manufacture a tracked hand.</text>
     <text x="20" y="377" class="small note">Recordings must prove real CV behavior, not pose-unit fixtures.</text>
   </g>
 
-  <text x="30" y="948" class="heading">Review: merged midpoint/target latch • Merge/Dwell default • calibrated-span handoff</text>
-  <text x="30" y="977">Coverage gap: no verified recorded clip yet for all unilateral corners, threshold sweeps or overlap identity swaps.</text>
-  <text x="30" y="1004" class="small note">Illustration only. No product visuals, SDK changes, browser run, real gesture test or acceptance verdict exists from this proposal.</text>
-  <text x="30" y="1035" class="small note">Bead aerobeat-web-assembly-zffk.9 • diagram labels are explanations, not proposed on-screen production copy.</text>
+  <g transform="translate(25 932)" id="one-hand-latch-proposal">
+    <rect class="panel" width="560" height="337" rx="16"/>
+    <text x="20" y="34" class="heading">5. ONE-HAND PROPOSAL: hover → latch</text>
+    <text x="20" y="59" class="small note">A: recommended 2D hold + small downward flick.</text>
+    <rect x="66" y="91" width="206" height="105" class="active" rx="12"/>
+    <circle cx="151" cy="143" r="27" fill="#fff" stroke="#2478bb" stroke-width="4"/>
+    <path d="M151 116 A27 27 0 0 1 178 143" fill="none" stroke="#238762" stroke-width="5"/>
+    <text x="302" y="121">ONE pointer ring</text>
+    <text x="302" y="146" class="small">Brief hold fills the ring.</text>
+    <text x="302" y="171" class="small">Latch this target before flick.</text>
+    <text x="20" y="226">Keep ring on the target while the wrist makes its short flick.</text>
+    <text x="20" y="253" class="small note">No second wrist. No ghost hand. No two-wrist merge detector.</text>
+    <text x="20" y="279" class="small note">Same own-shoulder FULL-grid mapping; each hand has its own R.</text>
+    <text x="20" y="307" class="small note">Hold/flick timing and travel are NOT tuned or approved.</text>
+  </g>
+
+  <g transform="translate(615 932)" id="one-hand-confirm-proposal">
+    <rect class="panel" width="560" height="337" rx="16"/>
+    <text x="20" y="34" class="heading">6. ONE-HAND PROPOSAL: confirm once</text>
+    <text x="20" y="59" class="small note">Adapt the merge ring's confirmation pulse, not its detector.</text>
+    <rect x="66" y="91" width="206" height="105" class="active" rx="12"/>
+    <circle cx="151" cy="143" r="27" fill="#fff" stroke="#238762" stroke-width="5"/>
+    <text x="302" y="122">Latched target</text><text x="302" y="150">ONE confirmation pulse</text>
+    <path class="arrow" d="M151 207 V249"/>
+    <text x="185" y="230" class="small">Physical wrist flick ↓ (not a second pointer)</text>
+    <text x="20" y="276" class="small note">Then settle + leave/re-enter with that SAME wrist to rearm.</text>
+    <text x="20" y="301" class="small note">Loss, active-hand switch or invalid target cancels. No repeat.</text>
+    <text x="20" y="324" class="small note">Settings Dwell remains available; never fires alongside flick.</text>
+  </g>
+
+  <text x="30" y="1304" class="heading">Review tomorrow: A / downward flick and single-ring latch — or use Dwell alone?</text>
+  <text x="30" y="1334">B: forward push — depth / wrist size UNKNOWN. C: closed→open — hand openness UNKNOWN.</text>
+  <text x="30" y="1362" class="small note">Current public worker:13 body landmarks with x/y/confidence, not finger joints, wrist boxes or depth. B/C need producer proof.</text>
+  <text x="30" y="1390" class="small note">Missing recorded proof: one-wrist hold/flick, false positives, corner visibility, rearm, loss/ID changes; two-hand gaps remain.</text>
+  <text x="30" y="1418" class="small note">UNRENDERED here • static diagrams, NOT runtime captures • no product/SDK changes, video gesture test or acceptance claim.</text>
+  <text x="30" y="1446" class="small note">Beads aerobeat-web-assembly-zffk.9 / .10 • two-hand approval does NOT approve this new one-hand gesture or visual.</text>
+  <text x="30" y="1474" class="small note">Diagram labels explain the proposal, not production copy. No changes to 0.1.3, gameplay, XR, mouse, touch or calibration.</text>
 </svg>
