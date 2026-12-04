@@ -1709,7 +1709,8 @@ async function smoothChange(name, movingPrefixes, movingKey, axis, direction, vi
   ok(probe.staticChanged.length === 0, `${name} retains static panel/title/button roots and positions (no screen rebuild): ${JSON.stringify(probe.staticChanged)}`);
   ok(probe.clipped > 0 && probe.leaks.length === 0, `${name} actual partial content texture is clipped to its viewport: ${JSON.stringify(probe.leaks)}`);
   ok(probe.partialTargets.length === 0, `${name} partial clipped targets cannot select: ${JSON.stringify(probe.partialTargets)}`);
-  ok(probe.fades.length >= 4, `${name} actual scrolled canvas pixels have a gradual edge alpha ramp, not only a hard clip: ${JSON.stringify(probe.fades.slice(0, 4))}`);
+  // Filled rows yield up to4 line proofs; text-only rows yield one banded glyph proof per crossed edge.
+  ok(probe.fades.length >= (probe.fades.some(f => f.glyphBands) ? 1 : 4), `${name} actual scrolled canvas pixels have a gradual edge alpha ramp, not only a hard clip: ${JSON.stringify(probe.fades.slice(0, 4))}`);
   await checkpoint();
 }
 async function setupV2(patch = {}, account = 'free') {
@@ -1813,7 +1814,10 @@ async function checkPanelAnimation() {
       const moving = rows.filter(r => r.show > 0 && r.show < 1), a = moving[0], b = moving.at(-1);
       const fading = rows.filter(r => r.alpha > 0 && r.alpha < 1), c = fading[0], d = fading.at(-1);
       const lifts = moving.map(r => r.lift);
-      return { key, start: rows.find(r => r.want === 1)?.wall, complete: rows.some(r => r.show === 1), samples: moving.length,
+      // Software rendering can put two40ms-apart starts in one frame, so extrapolate the
+      // actual linear show progress back to zero for a sub-frame start time.
+      const rate = a && b && b.show > a.show ? (b.show - a.show) / (b.time - a.time) : null;
+      return { key, start: rate ? a.time - a.show / rate : null, complete: rows.some(r => r.show === 1), samples: moving.length,
         travel: lifts.length ? Math.max(...lifts) - Math.min(...lifts) : 0,
         materialDuration: c && d && d.alpha > c.alpha ? 1.4 * (d.time - c.time) / (d.alpha - c.alpha) : null,
         duration: a && b && b.show > a.show ? (b.time - a.time) / (b.show - a.show) : null };
@@ -1828,8 +1832,9 @@ async function checkPanelAnimation() {
   ok(owners.every(r => r?.complete && r.samples >= 2 && Number.isFinite(r.travel) && r.travel > 1 && Number.isFinite(r.duration) && Math.abs(r.duration - 0.375) <= 0.015
     && Number.isFinite(r.materialDuration) && Math.abs(r.materialDuration - 0.375) <= 0.015),
     `actual panel progress is0.375s (25% shorter than0.5s), not a declared timing token: ${JSON.stringify(owners)}`);
-  ok(owners.every(r => Number.isFinite(r?.start)) && owners.slice(1).every((r, i) => r.start >= owners[i].start && r.start - owners[i].start <= 150)
-    && owners.at(-1).start > owners[0].start, 'three actual Home panels reveal in order with a small sequential stagger');
+  // Times are seconds; 40ms stagger allows a few ms of frame-quantised progress error.
+  ok(owners.every(r => Number.isFinite(r?.start)) && owners.slice(1).every((r, i) => r.start - owners[i].start >= 0.025 && r.start - owners[i].start <= 0.15),
+    `three actual Home panels reveal in order with a small sequential stagger: ${JSON.stringify(owners.map(r => r && [r.key, r.start]))}`);
 }
 async function checkSettingsUtility(route, heading) {
   ok(await screen() === route && (await v2()).panel === 'settings', `${heading} opens Settings, not a Home overlay`);
