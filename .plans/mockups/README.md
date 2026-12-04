@@ -4,6 +4,12 @@
 
 Footprint SVGs illustrate orthodox↔southpaw: opposite forward/back travel, straight front foot and slightly outward rear foot. The large static icon sheet reuses the same path data for sabers, gloves, footprints, lane arrow and morph0/.5/1. Labels appear outside the world canvas only. Stance remains manual; no runtime trigger is invented. Thirteen candidate captures include the dedicated1360×741icon-sheet capture and orthodox/mid/southpaw states.
 
+## Public verification — 2026-12-04 00:01 ET
+
+Publisher6364 reports the same review prefix now serves v3:14objects updated, all13PNG assets exact/200, cue-prefix CloudFront invalidation completed. Parent independently fetched the actual public page:200,20,674bytes, exact source SHA25615233a7131b2d91c884378158f58f5ba1da44ec3a6806ea5e17bc54db6e9a743. Actual public Chromium rendered southpaw footprints and all7icon-sheet cards with no lettering on the cue and zero page/console/WebGL errors.
+
+Parent screenshots: `captures/transition-cue-v3-public-stance.png` and `captures/transition-cue-v3-public-icon-sheet.png`. This confirms publication only. Derrick's design decision, runtime UI and assembled/physical acceptance remain pending. No broader deployment release is inferred.
+
 ## Signed-zero test diagnosis (23:23 checkpoint)
 
 Observed failure: the child validation stopped on Node strict equality for `-0` versus `0`, after captures and bounds checks. Expected: a front-foot angle numerically equal to zero. Path: `footPose(1,1)` multiplies a negative sign by a zero rear-foot factor, producing JavaScript negative zero. Strict Node equality distinguishes signed zero; sine/cosine render the same straight orientation. Alternative visual-angle failure is contradicted by the formula and inspected endpoint captures. There were no previous attempted fixes. Remaining unknown: final revised-source live-motion and browser-error checks. Minimal reproduction: compare that returned angle with strict zero. Verify with numeric absolute-angle tolerance and rerun actual stance/arrow/control/error checks; do not change the renderer.
