@@ -1,6 +1,14 @@
 # Transition cue review
 
-## V5 separate labelled signs — published and independently verified
+## V6 quick up-and-away jabs — local QA passed, publication pending
+
+Derrick's11:24 feedback is implemented in `transition-cue-v6.html` at8a155b34. Flow is larger and lower. Each Boxing glove quickly travels up and away, then returns, left before right; it is no longer a fixed-centre size pulse. Labels have a dark outline, with no backing rectangle. The final names remain FLOW, BOXING, TURN LEFT, TURN RIGHT and SWITCH STANCE. Defaults are arrow600ms per out/back cycle and stance1000ms per one-way swap; Flow and Boxing remain2400ms per full sequence.
+
+Actual local Chromium job51 exited0: eight world frames,15theme/sign combinations, artwork/label containment, visibly changing playing glove centres and depth, ordered96ms attacks, four independent clocks, sign activation, pause/manual, ten-card sheet and390px controls, with no console/page/WebGL errors. Measured test periods were600/800/400/1000ms across124frames. Parent inspected the crossed Flow, both jab peaks, Winter/New Year long labels and enlarged sheet. The white text/dark outline stays legible without boxes. Original paths and corrected stance are retained. Source child vzbl.9.1 is closed; parent.9 waits for publication and independent public QA.
+
+The page is30,764bytes, SHA2560f0033ba863c6a5f4ec19998f16fcf04fc1094b8d0abb3d8ef1397ec7bb703c0. Run `node scripts/validate-transition-cue-v6.mjs`; add the existing `REVIEW_URL` environment variable for the published page. Candidate captures use `captures/transition-cue-v6-`; plan `.plans/2026-12-04-transition-cue-v6.md`. Publisher6364 has the exact page for the same review URL. This paragraph is not a public-pass claim. The sign still uses the existing world-space texture with projected glove depth, not new product meshes or physical headset proof. Original feature acceptance remains0/6.
+
+## V5 separate labelled signs — prior published candidate, preserved history
 
 Derrick's10:13 feedback replaces the Flow/Boxing morph with separate animations: two sabers swing in and CROSS; left glove jabs forward, then right. His final10:17 labels are FLOW, BOXING, TURN LEFT, TURN RIGHT and SWITCH STANCE, beneath the icons on opaque contrast backing in the same world-space sign. Supplied SVG geometry, glove cut-outs, heel gap and corrected stance remain. The obsolete contour-matching/morph machinery is gone from v5; v4 and original artwork are unchanged.
 

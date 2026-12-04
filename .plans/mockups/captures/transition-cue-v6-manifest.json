@@ -1,0 +1,55 @@
+{
+  "status": "review candidate, not an accepted production golden",
+  "sourceCommit": "8a155b34addeed0f83d73dd136da327bb2fb1fff",
+  "sourceFile": ".plans/mockups/transition-cue-v6.html",
+  "sourceBytes": 30764,
+  "sourceSha256": "0f0033ba863c6a5f4ec19998f16fcf04fc1094b8d0abb3d8ef1397ec7bb703c0",
+  "authority": "Derrick via C4, 2026-12-04 11:24 ET; final labels 11:26 ET",
+  "bead": "aerobeat-web-assembly-vzbl.9",
+  "sourceBead": "aerobeat-web-assembly-vzbl.9.1",
+  "labels": ["FLOW", "BOXING", "TURN LEFT", "TURN RIGHT", "SWITCH STANCE"],
+  "desktopViewport": {"width": 1440, "height": 1300, "deviceScaleFactor": 1},
+  "mobileViewport": {"width": 390, "height": 1000, "deviceScaleFactor": 1},
+  "worldScreenshot": {"selector": "#world", "width": 1360, "height": 766},
+  "worldStates": [
+    {"name": "flow-start", "state": "flow", "phase": 0},
+    {"name": "flow-cross", "state": "flow", "phase": 0.8},
+    {"name": "boxing-left", "state": "boxing", "phase": 0.12},
+    {"name": "boxing-right", "state": "boxing", "phase": 0.59},
+    {"name": "left", "state": "left", "phase": 0.5},
+    {"name": "right", "state": "right", "phase": 0.5},
+    {"name": "stance-quarter", "state": "stance", "phase": 0.25},
+    {"name": "stance-three-quarter", "state": "stance", "phase": 0.75}
+  ],
+  "captureNaming": {
+    "localWorld": "transition-cue-v6-{name}.png",
+    "publicWorld": "transition-cue-v6-public-{name}.png",
+    "publicDiff": "transition-cue-v6-public-{name}-diff.png",
+    "supportingNames": ["winter-stance", "newyear-stance", "icon-sheet", "controls", "mobile"]
+  },
+  "local": {
+    "status": "pass",
+    "command": "node scripts/validate-transition-cue-v6.mjs",
+    "job": "bash-51",
+    "exitCode": 0,
+    "resultFile": ".tmp/v6-local-qa.json",
+    "worldAnchors": 8,
+    "themeSignAssertions": 15,
+    "pngs": 13,
+    "clockTargetsMs": [600, 800, 400, 1000],
+    "clockMeasuredMs": [600.0000000000002, 800, 400, 1000],
+    "clockSampleFrames": 124,
+    "errors": [],
+    "motion": "Actual playing centre/depth travel; ordered up-away jabs and ready return; enlarged/lowered Flow; corrected stance",
+    "labels": "White glyphs with dark stroke, no painted backing; contrast, safe-area fit and all-theme containment pass",
+    "controls": "Four independent exact-ms inputs, activation restart, pause/manual, mobile and ten-card sheet pass",
+    "visualInspection": ["flow-cross", "boxing-left", "boxing-right", "winter-stance", "newyear-stance", "icon-sheet"]
+  },
+  "public": {
+    "status": "pending",
+    "url": "https://www.aerobeat-workouts.com/review/transition-cue/",
+    "command": "REVIEW_URL=https://www.aerobeat-workouts.com/review/transition-cue/ node scripts/validate-transition-cue-v6.mjs",
+    "allowedPixelDifferenceFraction": 0.05
+  },
+  "limits": "Existing world-space texture with projected glove depth. No physical XR, installed game, fresh musical generation, accepted production golden or original-feature acceptance is claimed. Original six required rows remain 0/6."
+}
