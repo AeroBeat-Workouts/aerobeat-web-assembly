@@ -49,3 +49,15 @@ Corrective action: accept the genuine Flow pair in the two existing gates, with 
 Verification test: valid Flow composition and mismatch rejection, then one actual normal-built imported Flow VR action.
 Related components: assembly dispatch, canonical content compositor, existing review packaging and scored-play driver.
 Remaining uncertainty: downstream native Flow behavior and physical comfort.
+
+## Correction and first actual launch — Dec4
+
+The two accepted-pair gates are corrected in app4a9b5d50 and canonical content2946623 (based directly on8536). The real-compositor assembly lifecycle regression passes12/12, including genuine Flow, both Boxing pairs and crossed-pair refusals. Content's admitted-Flow and unchanged retention/identity checks pass. Normal exact-isolated build455 passes1376modules in2.39s. These are source/build results, not a Flow contact.
+
+The first approved Spark A launch did **not reach a browser context or game case**. App entry hashes matched the local normal build. Chromium then aborted with `Socket path too long` for `/home/derrick/aerobeat-c19-knee-flow-4a9b5d50-r1/tmp-knee-flow-r1/org.chromium.Chromium.mqcxbp/SingletonSocket` (110bytes). Service runtime469ms, ChromePID2716149, signalSIGABRT. No test result, preparation/scored PNG or startup containment proof was produced. Job470 collected exit1. This is a runner configuration failure, not evidence about native Flow.
+
+No retry was made under that grant. Independent10:45:06.444552 ET observation confirms the exact service absent, its app.slice cgroup absent, known ChromePID/profile absent, no owned-root processes and neither36928 nor36929 listening. Raw observation is LOCAL `.tmp/knee-flow-startup-absence-r1.json`. C4 confirmed claim20c164c8a6a04ce0a3e47b7f9030be04 released10:46:05; both owners received done. Do not touch that remote assignment again.
+
+The smallest correction needs **no source or helper edit**: supply the existing root parameter as fresh short owned `/home/derrick/c19kf2`. The same socket path becomes82bytes, below the108byte Unix limit. All four fully read helper hashes remain unchanged: runnerbf4bd2ee/native8df53972/launcher0fa00a33/observer0bc41505; syntax checks passed. Center grants NEW A10:55–11:05, compute stop11:01, independent absence11:04 and owner release/complete11:05. Require its NEW C4 native claim/assignment/live check and10:55 before any probe or transfer. Still exactly one normal-built imported Flow VR Both Normal case, strict console/scoring unchanged, no extra case/retry/installation/shared SDK copy.
+
+The generic development console suite separately has a stale fake content getter and non-isolated dev resolution warnings, filed cj4yw.9. No full npm-check pass is claimed and no production fallback/filter is added. Its finally closes its browser and servers. The next meaningful product check remains the normal built Flow case above.
