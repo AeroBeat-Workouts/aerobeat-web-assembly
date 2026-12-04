@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 **Revision:** 5 — published cue candidate, verified transport pickup, approved upper-body knee phases
 **Status:** V3 is public-browser verified; Derrick's design decision and assembled feature acceptance remain pending (0/6). Non-UI coordinatorf5eec26, Backend2 packaging62e9561+52ec2fec and transport authoring261303a/content6a33554 are source-ready, not installed gameplay.
-**Active owners:** Transport and knee planner/schema workers finished. Actual both-version public Node and secure/insecure HTTP Chromium checks PASS, including all three hand profiles. Knee source8919a38 and content regression5c5a7c3 are pushed; C19 has the exact contract pin. C19 owns normal content consumption/resolved-action/judgement/scoring integration;06f3 consumes for modifiers;4672642 picks up only after0.1.3. C4 has assigned the actual v2 generation hook to bsgen6364dc40 (aqda6), with initial configured durations/tuning from C19; it is queued after bsgen's separate cost-proof work. No shared Infinite checkout, collision geometry or unapproved runtime cue UI was edited.
+**Active owners:** Planner/schema/transport source is complete. C19 SOURCEa75caa5/content543b035 independently passed actual loaded-v2→normal composer/One-hand→helper→score6/6 at02:42; explicit synthetic analysis/audio/evidence/trails/gear, not physical calibration or installed acceptance. QA22cc completed34/34 gameplay + content composer/transport, vzbl.1.1 CLOSED/pushed. Actual source gap: a75 has no `configureAuthoredModePlan`; Mixedf5 remains separate. C4 explicitly approved isolated combined SDK integration02:47, then handoff to C19/467 after0.1.3. Original SDK coder c67f02cd-450e-4777-8e3e-ad35e950413b resumed on vzbl.1.2 in NEW owned .mixed-knee-mode-runtime; no foreign-tree changes. C19 retains assembled lifecycle,06 modifiers,467 next-release menu/frame. Generator aqda6 remains6364's queue after separate cost-proof/IAM, tuning C19. Feature0/6; current0.1.3/design holds preserved.
 **Owner:** Task Lead session-71ffe928-8498-46be-9215-f39fd4eb9f07
 **Coordinator:** pico / session-43415b9f-d800-4133-977e-393b093a76a8
 **Beads:** aerobeat-web-assembly-vzbl (feature),87nja (analyzer),dtsy4 (variant planner); claimed
@@ -105,3 +105,28 @@ Goal goal-3f46fad9-a325-45d9-998f-438f2b875f21 remains active, maximum safe inte
 At17:03, returned claim e48d7eecd07a416f9621332db189ee38 early after verifying no exact owned analyzer Python processes remained. Center received completion. Interpreter/env untouched. Pure analyzer source261aef3 is pushed/clean; NumPy2.5.5/Python3.12.3 ran11tests in0.135s, all passed. Real soundfile0.14MP3 diagnostic decoded263.4304s stereo48kHz; original mono analysis twice byte-identical,15sections/4candidate drops at48/112/176/208s,0.1828s first run/33671JSONbytes. Musical accuracy is NOT human-reviewed; beat map absent so beat fields null. Private fixture/output retained in owned remote directory and local ignored testdata; raw audio not committed. bsgen received exact source/API/results for hookup. Overall acceptance remains0/6 pending, not a module-test-derived pass.
 
 At17:05 bsgen6364 confirmed clean base227f711 and original-PCM contract. He owns service `src/pipeline/generate.js` hookup: original `audioPath` in `runClaimed` before `compute.run`; manifest/`stripSong` export after `parseAudioEdits`; alignment uses `manifest.edits.leadSeconds` exactly once (never pad twice). Cache identity/export remain his exclusive ownership. Reuse of adapter log-mel is not established and must not be claimed. At17:13 he routed hookup/export to Coordinator-assigned Backend Lead2 `session-e5a42381-4b4d-4ec5-acb8-1ba73ec55cdb`;6364 retains deploy/live AWS and IAM work. Sent new owner exact261aef3 source/API/actual test results and requested consumed pin, true generator→export proof with nonzero lead and versioned cache response. Analyzer is ready; wait for Backend2's consumed source and actual generator→baked-output proof before consumers, without taking over that source or claiming module tests satisfy pipeline acceptance.
+
+## 02:35 paired-check fixture correction (Dec4)
+
+- **Observed:** ephemeral loaded-knee check stopped at `assert.ok(variant)` (line44). No production source changed.
+- **Expected:** select real normal and VR Boxing variants before testing all three hand profiles.
+- **Execution:** old3c9d package → public export → binary load → find VR ruleset returned undefined.
+- **Root cause/evidence:** direct public loader inspection returned only `boxing_collider_v1` and `flow_colliders_v1`. The producer README explicitly preserves old packages without VR; its existing `validate-boxing-vr.js` demonstrates actual new-import generation.
+- **Alternatives:** loader dropping a VR chart is unsupported by the original fixture's chart set; helper/scoring failure cannot explain the failed variant lookup.
+- **Earlier fixes:** none. Do not relabel an ordinary snapshot as VR or weaken admission.
+- **Unknown:** the paired check's result with an actual newly converted VR package.
+- **Minimal reproduction:** load the unchanged transport fixture and list public selected rulesets.
+- **Verification:** use public `convertDifficulty` to produce the real VR chart, bind its actual package/hash/chart IDs, then run the same normal+VR/profile scenarios.
+- **Smallest correction:** replace only the ephemeral test input with that real public-converter output. No product patch or extra gate.
+
+```text
+Problem: paired SDK fixture has no VR variant
+Observed symptom: assert.ok(variant) failed
+Root cause: valid legacy two-chart fixture, not a VR package
+Evidence: public loaded variants list; producer compatibility docs/test
+Failed approaches: no fix attempted
+Corrective action: actual public conversion, not a ruleset rewrite
+Verification test: binary-loaded normal+VR three-profile coordinator check
+Related files/components: ignored .tmp/validate-loaded-knee-consumer.mjs; public producer/content/gameplay
+Remaining uncertainty: RESOLVED02:42. Actual public conversion generated normal+VR charts; all six profile/ruleset cases PASS.77 conservative all-bound-variant/global intervals; one safe cue/profile at3317ms;19 ordinary retained each; one hit, distinct score identity, no duplicate/recovery residue or input mutation. New combined Mixed+typed SDK still pending on vzbl.1.2; none of these source results count as installed acceptance.
+```
