@@ -2,7 +2,21 @@
 
 Status: **approved implementation IN PROGRESS.** Derrick approved23:48 Dec3 via Coordinator43415. The prerequisite Boxing comparison is published and passed31/31 actual public checks; gate `aerobeat-web-assembly-oavfu` is closed and all compute was returned. Owner C19; implementation `aerobeat-web-assembly-cj4yw`; completed planning `aerobeat-web-assembly-cmhu8`.
 
-## Current checkpoint — Dec4, 08:59 ET
+## Current checkpoint — Dec4, 09:13 ET
+
+**Both observed renderer defects now have one combined source fix.** Final renderer1f41ed848798b73c40ba1f8fe963b4cb9ffd87cd/treeaf6bbf38cc04d0cb71134106abc8a066f3590490 is pushed and clean. It includes the paired raster-depth repair and the owned HUD/dev-panel readback option from their first 2D context acquisition. Parent inspected the product changes. Source visuals/facade/types/unchanged strict console/all17 renderer scripts pass; these do not establish actual repaired appearance or console silence. Workerf19 is finished, no new review chain. Renderer bugsg21/5in closed SOURCE ONLY; assembly QA4/5 remain open.
+
+Assembly now pins ONLY that renderer change; GP18ebb, authoring4bade, content8536, other dependencies and the scored-play driver remain unchanged. Commit/push this coherent pin before the normal affected build. Ops worker88 is still preparing the bounded eight-case R2 wrapper. Freeze it and the exact new app target before asking C4 for the NEW09:30 claim. New build is NOT run yet; last actual8d45/oldrenderer results remain historical. See the09:10 window bounds and prior outcome below.
+
+## Historical checkpoint — Dec4, 09:10 ET
+
+Renderer source repair is progressing, not yet rebuilt. Original workerf19 returned and pushed paired-depth repair1cdf4635/tree3f208427 from exact23c17 base in its original `.vr-height-fix/aerobeat-web-renderer` worktree. Parent inspected the product diff: right paired material raster offset only, authored states restored on reuse; no calibrated target/world movement or native logic change. Focused visuals/types/all17 existing source scripts passed. Its queued owned HUD readback fix remains in progress; wait for the final coherent pin before updating assembly. Do not mistake the geometry source result for actual visual acceptance.
+
+Ops worker88e27646 was resumed and verified running09:10:24 for minimal existing-wrapper adaptation: normal build with new app/renderer pins, unchangedGP18ebb, then6VR+2affectedpairedcamera cases. No remote work, new framework, historical driver restore/reset or all-flat/source rerun.
+
+**New conditional Center window: spark-c09:30–09:40 ET**, CPU4–7/8GiB/gpu=false/one software context. Normal affected build, first VRBoth PASS+honest fit before remaining5VR and exactly2pairedcamera states. Freeze source/checks/pins/helpers before the NEW C4 claim request. No claim is live yet. Start09:30, compute stop09:36, exact independent absence09:39, done both owners with release margin/complete09:40. Cancel/rebook if unready; no retries, extra cases, extension or carryover. Source diagnosis and full prior outcome are below and in the linked evidence. All raw evidence remains local; no further remote work after08:51:34 release.
+
+## Historical checkpoint — Dec4, 08:59 ET
 
 **First actual VR knee scored once; the complete case failed its console gate.** Job358 collectedexit1 after15.061seconds. Genuine IWER/controller calibration and normal VR Play produced a native good/+50 hit at+43ms, shared streams and no leg/Flow ghost. One Canvas2D repeated-readback hint then failed the unchanged final console check. No retry; other five unrun. Both real VR PNGs inspected. See [actual VR result](evidence/2026-12-04-knee-vr-first-warning.md).
 
