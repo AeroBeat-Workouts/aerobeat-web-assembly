@@ -2760,11 +2760,11 @@ async function pairedWorkoutRecording(J) {
       const puts = events.filter((put) => put.type === 'put' && put.participant === event.participant);
       const localFront = workoutLocalStop && event.participant === 'front';
       const front = cameras[0].recordingMedia?.[0], side = cameras[1].recordingMedia?.[0];
-      // Local Stop currently has no defined manifest reason: do not invent one or alias it to global End.
-      // Keep the real partial flag and native stop ordering; default/Side reason checks stay exact.
-      const endingMatches = localFront ? event.manifest.partial === true && front?.stops === 1 && side?.stops === 1
-        && front.stoppedEpochMs < side.stoppedEpochMs
-        : event.manifest.partial === !workoutNatural && event.manifest.reason === (workoutNatural ? 'complete' : 'early_end');
+      // Existing controller partial terminal default is early_end (not a new wire reason).
+      // Local Front must retain that partial manifest without acquiring global End authority.
+      const endingMatches = event.manifest.partial === !workoutNatural
+        && event.manifest.reason === (workoutNatural ? 'complete' : 'early_end')
+        && (!localFront || (front?.stops === 1 && side?.stops === 1 && front.stoppedEpochMs < side.stoppedEpochMs));
       return endingMatches && puts.length === event.manifest.chunks.length
         && puts.every((put, index) => put.index === index && put.epochMs <= event.epochMs);
     }));

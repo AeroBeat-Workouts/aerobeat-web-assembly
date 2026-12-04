@@ -32,11 +32,11 @@ test('local Front Stop uses existing native target selection without focus or pr
   assert.doesNotMatch(local, /bringToFront|dispatchEvent|\.action\(|endPlaylist\(|\.dispose\(|\.click\(/);
 });
 
-test('paired local Stop retains one Front manifest and exact normal/Side reason and ordered drain checks', () => {
+test('paired local Stop retains one Front manifest and exact existing partial reason and ordered drain checks', () => {
   const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
   assert.match(footer, /event\.status === 200 && event\.participant === 'front'\)\.length === 1/);
   assert.match(footer, /const localFront = workoutLocalStop && event\.participant === 'front'/);
-  assert.match(footer, /event\.manifest\.reason === \(workoutNatural \? 'complete' : 'early_end'\)/);
+  assert.match(footer, /const endingMatches = event\.manifest\.partial === !workoutNatural\s*&& event\.manifest\.reason === \(workoutNatural \? 'complete' : 'early_end'\)/);
   assert.match(footer, /puts\.length === event\.manifest\.chunks\.length/);
   assert.match(footer, /put\.index === index && put\.epochMs <= event\.epochMs/);
   assert.match(footer, /front\.stoppedEpochMs < side\.stoppedEpochMs/);
