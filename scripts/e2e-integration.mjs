@@ -1453,7 +1453,10 @@ async function round5FirstVertical(J) {
         width: innerWidth, height: innerHeight };
     }, [key, allowDisabled]);
   };
-  const trigger = (value) => ev((v) => window.__xrDevice.controllers.right.updateButtonValue('trigger', v), value);
+  const trigger = (value) => ev((v) => {
+    window.__xrDevice.controllers.right.updateButtonValue('trigger', v);
+    window.__round5RayObservation?.record(v ? 'trigger-press' : 'trigger-release');
+  }, value);
   const grips = (left, right) => ev(([left, right]) => {
     const d = window.__xrDevice;
     d.controllers.left.position.set(...left); d.controllers.right.position.set(...right);
@@ -1484,15 +1487,19 @@ async function round5FirstVertical(J) {
         c.quaternion.set(...q);
       }, p.id);
       await sleep(400);
-      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await ev((id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id));
+      if (!allowDisabled) must(`${J.j} ray hovers ${key}`, await ev((id) => {
+        window.__round5RayObservation?.record('ray-hover');
+        return window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true;
+      }, p.id));
       if (key === 'opt-difficulty') must(`${J.j} ray hover alone cannot open Premium`, await ev(() => ![...window.__integration.round5.kit.items].some((p) => p.key === 'premium-tip' && !p.removing)));
       await trigger(1);
       try {
         if (allowDisabled) await sleep(900);
-        else must(`${J.j} completed trigger hold ${key}`, await until(page, (id) => {
-          const kit = window.__integration.round5.kit, p = [...kit.items].find((p) => p.id === id);
-          return !p || p.removing || p.flash > 0 || (p.locked && [...kit.items].some((p) => p.key === 'premium-tip' && !p.removing));
-        }, p.id, 6000));
+        else must(`${J.j} completed trigger hold ${key}`, await until(page, ({ id, attemptStartedAt }) => {
+          // Retirement/flash can also come from the real countdown, not this gesture.
+          const attempt = window.__round5RayObservation?.attempt;
+          return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'ray' && attempt.consumed === true;
+        }, p, 6000));
         await sleep(150);
       } finally { await trigger(0); }
       inputs.push({ type: 'iwer-ray-trigger', key, id: p.id, disabled: p.disabled });
@@ -1519,7 +1526,7 @@ async function round5FirstVertical(J) {
             must(`${J.j} fresh native mouse dwell selects ${key}`, await until(page, ({ id, attemptStartedAt }) => {
               const observation = window.__round5RayObservation, attempt = observation?.attempt;
               observation?.record('last-read');
-              return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.consumed === true;
+              return attempt?.id === id && attempt.startedAt === attemptStartedAt && attempt.input === 'mouse' && attempt.consumed === true;
             }, p, 6000));
             mark('native-dwell-consumed');
           }
@@ -1591,7 +1598,7 @@ async function round5FirstVertical(J) {
       let last = '', lastAt = -Infinity, frames = 0, lastConsumed = null, arm = null;
       // Constant-space attempt latch continues after the diagnostic history reaches its cap.
       const observation = { events, attempt: null, dispose: null,
-        // Only discrete consumption/click events and explicit driver read checks.
+        // Only discrete input/consumption events and explicit driver read checks.
         // Keep one bounded attempt after the frame-history cap, never full snapshots.
         record(kind) {
           const attempt = observation.attempt;
@@ -1599,9 +1606,10 @@ async function round5FirstVertical(J) {
           const g = x.game?.graph?.gameplay?.getSnapshot();
           const p = [...x.round5.kit.items].find((p) => p.id === attempt.id);
           const entry = { kind, ms: performance.now(), epochMs: Date.now(), route: x.round5.route,
-            consumed: attempt.consumed, session: g?.session?.state ?? null,
+            consumed: attempt.consumed, input: attempt.input ?? null, session: g?.session?.state ?? null,
             countdown: { state: g?.countdown?.state ?? null, value: g?.countdown?.value ?? null },
-            label: p?.label ?? null, disabled: p?.disabled ?? null };
+            label: p?.label ?? null, disabled: p?.disabled ?? null, removing: p?.removing ?? null,
+            flash: p?.flash ?? null, hovered: x.menu.hands.targets.some((t) => t.name === attempt.id && t.hovered) };
           if (kind === 'last-read') attempt.lastRead = entry;
           else {
             const timeline = attempt.timeline ??= [];
@@ -1614,12 +1622,15 @@ async function round5FirstVertical(J) {
         const id = s.consumed?.name ?? s.arming?.target.name ?? s.hover[0]?.name;
         const p = [...x.round5.kit.items].find((p) => p.id === id);
         const consumed = s.consumed?.name ?? null, attempt = observation.attempt;
+        // Ray input takes native priority over retained camera wrists; tracked wrists
+        // alone are never a mouse gesture. The arm and consumption must agree.
+        const input = s.ray ? (s.ray.pressed ? 'ray' : null) : s.tracked ? null : 'mouse';
         if (consumed && consumed !== lastConsumed && attempt?.id === consumed
-          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && !s.ray && !s.tracked) {
-          attempt.consumed = true; observation.record('consume');
+          && arm?.id === consumed && arm.startedAt >= attempt.startedAt && arm.eligible && input && arm.input === input) {
+          attempt.consumed = true; attempt.input = input; observation.record('consume');
         }
         lastConsumed = consumed;
-        arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt,
+        arm = s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt, input,
           eligible: Boolean(p?.target?.live && !p.target.blocked && !p.disabled && !p.hidden && !p.removing && p.show >= 0.99 && p.want === 1) } : null;
         const state = { ray: s.ray ? { ...s.ray } : null, hover: s.hover.map((t) => t?.name ?? null),
           consumed: s.consumed?.name ?? null, arming: s.arming ? { id: s.arming.target.name, startedAt: s.arming.startedAt } : null,
