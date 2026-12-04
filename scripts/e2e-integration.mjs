@@ -1675,7 +1675,9 @@ async function workoutRecordingFixture(J) {
     if (req.method() !== 'PUT' || headers.authorization || headers.cookie || !bytes?.length
       || !declarations.has(index) || bytes.length !== declarations.get(index).byteSize) violations.push(`invalid_put_${index}`);
     if (hold) await gate;
-    if ([...chunks.values()].reduce((sum, part) => sum + part.length, 0) + (bytes?.length ?? 0) > 128 * 1024 * 1024) {
+    // Real full-playlist Front exceeded 128MiB (166743114 bytes); natural uses the API's 4GiB/session ceiling.
+    const fixtureByteLimit = workoutNatural ? 4294967296 : 128 * 1024 * 1024;
+    if ([...chunks.values()].reduce((sum, part) => sum + part.length, 0) + (bytes?.length ?? 0) > fixtureByteLimit) {
       violations.push('fixture_byte_limit'); await route.fulfill({ status: 413 }); return;
     }
     chunks.set(index, bytes ?? Buffer.alloc(0));

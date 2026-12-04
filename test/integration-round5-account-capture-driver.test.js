@@ -163,6 +163,21 @@ test('natural is opt-in for combined flat and existing paired VR, never another 
   assert.throws(() => workoutFlags({ 'workout-natural': true }, { journeys: ['workout-recording', 'home'], round5Mode: 'flat' }), /combined/);
 });
 
+test('actual nonpaired fixture limit admits observed full video only in natural mode and retains both ceilings', () => {
+  const limit = source.match(/const fixtureByteLimit = [^;]+;/)[0];
+  const condition = source.match(/if \((\[\.\.\.chunks\.values\(\)\]\.reduce\([^\n]+)\) \{/)[1];
+  // Execute the actual arithmetic with length metadata only: no large buffers or native acceptance claim.
+  const rejects = (workoutNatural, stored, incoming) => vm.runInNewContext(`(() => { ${limit} return ${condition}; })()`,
+    { workoutNatural, chunks: new Map([[0, { length: stored }]]), bytes: { length: incoming } });
+  const observedBytes = 166743114, shortLimit = 128 * 1024 * 1024, naturalLimit = 4294967296;
+  assert.equal(rejects(true, observedBytes - 512, 512), false);
+  assert.equal(rejects(false, observedBytes - 512, 512), true);
+  assert.equal(rejects(false, shortLimit - 1, 1), false);
+  assert.equal(rejects(false, shortLimit, 1), true);
+  assert.equal(rejects(true, naturalLimit - 1, 1), false);
+  assert.equal(rejects(true, naturalLimit, 1), true);
+});
+
 test('local fixture command echoes the real client End reason, complete as well as early_end', () => {
   const fixture = source.slice(source.indexOf('async function workoutRecordingFixture('), source.indexOf('async function round5FirstVertical('));
   const command = fixture.match(/const command = \(\) => \(\{[\s\S]*?\}\);/)[0];
