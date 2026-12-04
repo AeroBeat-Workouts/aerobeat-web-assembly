@@ -1,57 +1,61 @@
-# Cached bsgen Expert direction survey — partial actual dataset
+# Cached bsgen Expert direction survey
 
-**Result:** one generated map (304ea), one original Expert comparator, **one confirmed generation-to-original version match** (original ZIP SHA-256 equals the generation manifest's source archive hash). Intended cap: about 21 map pairs (20 cached maps plus 304ea). The available data supports the 304ea result below, not a corpus-wide conclusion. Bead: `aerobeat-web-assembly-vsk63`. Approved scope: C19's read-only Dec 3 data survey; no product/classifier changes. Documentation is this report and its companion CSV.
+**21 generated Expert charts counted; 17 exact-version original Expert pairs verified.** Four maps have no Standard Expert in public BeatSaver metadata: `10217`, `1021f`, `10586`, `106bf`. Their generated Expert charts are counted, but original counts and generation-era version matches remain unavailable. No ExpertPlus substitutions. Bead: `aerobeat-web-assembly-vsk63`.
 
-## Cut directions
+Backend6364 selected the first 20 deterministic unique cached IDs plus `304ea`, from 4,334 cached rows / 4,332 maps. This is a nonrandom cache-ordered sample, not a population estimate. All selected recipes record bsgen 1.5.3, seed 42, stars 2–6. Each generated Expert was selected from its Standard Info entry, not guessed from its filename.
 
-Counts are normalized **source color notes**, not emitted Boxing events. Percent denominator is each chart's source-note total. Bombs, obstacles, arc tails and burst checkpoints are not extra color notes.
+## All nine cut directions
 
-| Direction | Generated 304ea Expert (1,049) | Original Expert (1,094; version matched) |
-|---|---:|---:|
-| Up (0) | 402 (38.32%) | 267 (24.41%) |
-| Down (1) | 405 (38.61%) | 350 (31.99%) |
-| Left (2) | 0 (0.00%) | 18 (1.65%) |
-| Right (3) | 0 (0.00%) | 20 (1.83%) |
-| Up-left (4) | 58 (5.53%) | 123 (11.24%) |
-| Up-right (5) | 53 (5.05%) | 116 (10.60%) |
-| Down-left (6) | 62 (5.91%) | 82 (7.50%) |
-| Down-right (7) | 54 (5.15%) | 85 (7.77%) |
-| Dot (8) | 15 (1.43%) | 33 (3.02%) |
+Cells are **source-note count (percent)**, pooled by note count rather than averaged per song. Paired columns use the same 17 maps. The companion CSV contains per-map counts, percentages, hashes, version status and four explicit missing-original rows.
 
-## Theoretical per-source-note punch families
+| Direction | All 21 generated (15,611 notes) | Paired 17 generated (13,205) | Matched 17 originals (15,065) |
+|---|---:|---:|---:|
+| Up (0) | 5,207 (33.35%) | 4,533 (34.33%) | 4,946 (32.83%) |
+| Down (1) | 5,196 (33.28%) | 4,412 (33.41%) | 5,101 (33.86%) |
+| Left (2) | 88 (0.56%) | 79 (0.60%) | 346 (2.30%) |
+| Right (3) | 97 (0.62%) | 93 (0.70%) | 354 (2.35%) |
+| Up-left (4) | 815 (5.22%) | 668 (5.06%) | 742 (4.93%) |
+| Up-right (5) | 908 (5.82%) | 719 (5.44%) | 942 (6.25%) |
+| Down-left (6) | 1,066 (6.83%) | 903 (6.84%) | 1,002 (6.65%) |
+| Down-right (7) | 897 (5.75%) | 763 (5.78%) | 810 (5.38%) |
+| Dot (8) | 1,337 (8.56%) | 1,035 (7.84%) | 822 (5.46%) |
 
-Every note is assigned exactly once. **These are not actual emitted conversions or runtime results.** Existing guards, simultaneous-note merging, spacing, feasibility/obstacle filtering, hand selection and replacement rules are deliberately not represented. No converter was run for this survey.
+304ea remains exactly **1,049 generated notes**: directions 0–8 = `402/405/0/0/58/53/62/54/15`; original Expert has 1,094 notes. Five generated charts have no pure horizontal notes (`1021f`, `103fb`, `10473`, `1059c`, `304ea`); others contain them. The sample does not support “bsgen never emits left/right.”
 
-| Classifier | Generated straight / hook / uppercut | Original straight / hook / uppercut |
-|---|---:|---:|
-| Current direction | 647 / 0 / 402 | 789 / 38 / 267 |
-| All diagonals as hooks | 420 / 227 / 402 | 383 / 444 / 267 |
-| Existing ROW | 190 / 572 / 287 | 342 / 610 / 142 |
+## Theoretical punch families — not emitted conversions
 
-Definitions, inspected in SDK `abf9a1e`:
+Every source color note is assigned once. Bombs, obstacles, arc tails and burst checkpoints are not extra color notes. **Existing guard selection, simultaneous-note merging, spacing, hand/repetition choices, feasibility and obstacle filtering are not represented. No converter or runtime was run.** Shipping Boxing uses ROW; “direction” below refers to the existing review-direction classifier.
 
-- **Current direction:** 0 → uppercut; 2/3 → hook; 1/4/5/6/7/8 → straight (`src/converter.js:695`). This is the review direction classifier, not a claim that shipping imports use it: shipping Boxing uses ROW.
-- **All diagonals as hooks variant:** 0 remains uppercut; 2/3/**4/5/6/7** → hook; only 1/8 → straight. In particular, up-diagonals are hooks, not uppercuts. This is a tally definition, not implemented product behavior.
-- **ROW:** parse with existing `parseBeatMapDifficulty`; normalized `cell` retains bottom-left source coordinates. Exact SDK `topLeftRow(cell)` is `2 - clamp(floor(cell/4),0,2)` (`converter.js:705`). Top-left row 0 → uppercut, 1 → straight, 2 → hook (`:695`). Generated top/middle/bottom counts are 287/190/572; original 142/342/610. No guessed raw-Y classification or target-row balancing is used.
+| Sample / classifier | Straight | Hook | Uppercut |
+|---|---:|---:|---:|
+| All 21 generated / direction | 10,219 (65.46%) | 185 (1.19%) | 5,207 (33.35%) |
+| All 21 generated / diagonals as hooks | 6,533 (41.85%) | 3,871 (24.80%) | 5,207 (33.35%) |
+| All 21 generated / ROW | 3,493 (22.38%) | 8,424 (53.96%) | 3,694 (23.66%) |
+| Paired 17 generated / direction | 8,500 (64.37%) | 172 (1.30%) | 4,533 (34.33%) |
+| Paired 17 generated / diagonals as hooks | 5,447 (41.25%) | 3,225 (24.42%) | 4,533 (34.33%) |
+| Paired 17 generated / ROW | 2,967 (22.47%) | 7,152 (54.16%) | 3,086 (23.37%) |
+| Matched 17 originals / direction | 9,419 (62.52%) | 700 (4.65%) | 4,946 (32.83%) |
+| Matched 17 originals / diagonals as hooks | 5,923 (39.32%) | 4,196 (27.85%) | 4,946 (32.83%) |
+| Matched 17 originals / ROW | 3,437 (22.81%) | 9,243 (61.35%) | 2,385 (15.83%) |
 
-**Recommendation:** 304ea's lack of pure horizontal arrows explains why its direction-only tally has no hooks. Assigning all diagonals to hooks would create 227 theoretical hooks (21.64%) without reducing its 402 uppercuts (38.32%). ROW yields 572 theoretical hooks (54.53%) and 287 uppercuts (27.36%). Do not choose a shipping classifier from this one chart: obtain the approved cached sample and matched original versions, then compare actual existing-converter output separately if authorized.
+Definitions inspected in SDK `abf9a1e`:
 
-## Identity and missing data
+- **Direction:** 0 → uppercut; 2/3 → hook; all others → straight (`src/converter.js:695`).
+- **Diagonals as hooks:** 0 remains uppercut; 2/3/**4/5/6/7** → hook; only 1/8 → straight. Up-diagonals are explicitly hooks, not uppercuts. This tally variant is not implemented product behavior.
+- **ROW:** existing `parseBeatMapDifficulty` preserves bottom-left source cells. Exact SDK `topLeftRow(cell)` is `2 - clamp(floor(cell/4),0,2)` (`converter.js:705`); top-left row 0 → uppercut, 1 → straight, 2 → hook (`:695`). No guessed raw-Y classification or generated target-row balancing.
 
-- Guest cache GET returned HTTP 200 on Dec 3 at 20:42 ET, with gzip JSON, without authentication or a stars query. The response is a converted package, not raw source arrows. It exposes `rawChartsKey = raw/208a02f3bdf63c383a0efbd9339699a3594277183d24961198abf0adddb2754a.zip`; no object-store URL or access was inferred from that pointer.
-- Existing raw generated input: `design/boxing-comparison/input/bsgen-304ea/ExpertStandard.dat`. SHA-256 `a68834e8292208fa8938b01c22919dd762e7094f3fdb794db50368a2b2eedaa0`; SDK normalized source hash `aefe82e261d8aa2eb5018dd3f772e18c2c9a96c913fb76d0c562127a9619ad2c`. Both equal the current guest package's Expert source metadata. Its generation manifest records the **original input archive** SHA-256 `36a2183ab3b978dc7e10054f9b655f893f881eceb8efbea57f52bf685be47a7a`; package sourceVersionHash is its first 40 hex characters, not a BeatSaver SHA-1. The first report incorrectly described this as a generated archive hash; backend6364 clarified its meaning and the local original ZIP independently matches it.
-- Existing original archive: sibling `.vr-authoring-comparison-dec3/.tmp/comparison/304ea.zip`. Existing vendor `computeBeatSaverMapHash` verifies `cdc4954fd328c760e246da7d43e26a6a22157978`. Public BeatSaver map metadata lists that version and its Standard Expert. The ZIP SHA-256 also exactly equals `audioManifest.source.archiveSha256` in the returned generated package and local generation manifest. **This confirms the original version used for generation by archive identity**, even though the package does not directly store the original BeatSaver SHA-1. Backend6364 confirmed the raw inputs and original ZIP at 20:50 ET; source audio lead is 0.3 seconds, applied once by generation. This survey reads chart data only and makes no lead edits.
-- No approved cached-map list/raw-input access for another ~20 maps was supplied during this quick pass. C19 was asked to relay backend owner6364's exact read-only access. No guessed endpoints, generation/pick requests, credentials, cache writes, browsers, audio decoding or builds were used. Further corpus collection remains pending that access.
+**Recommendation:** direction alone offers few hooks: 1.30% of paired generated notes versus 4.65% in their originals. All diagonals as hooks is a candidate for a separately approved existing-converter comparison: it raises generated theoretical hooks to 24.42%, nearer the originals' 27.85%, but leaves uppercuts at 34.33%. ROW produces a different mix (54.16% hooks / 23.37% uppercuts). These are design tradeoffs, not evidence of playability or of shares surviving actual conversion.
+
+## Identity, acquisition and limits
+
+- Generated chart-only export: `aerobeat-vendor-aws/.tmp/cached-expert-survey-20261203/export.json`, with `generated/MAPID/Info.dat`, DATs and `aerobeat-generation.json`. Owner extraction excluded audio/covers and invoked no generation/picks.
+- Public metadata returned 200 for all 21 IDs, each listing one version. For all 17 eligible originals, downloaded ZIP SHA-256 **equals generation manifest `source.archiveSha256`**. All 17 pair versions are confirmed; zero digest mismatches. Original Info/Expert came from original ZIPs, never generated Info. Four metadata-absent originals remain uncounted and their generation-era version matches unresolved.
+- Initial urllib ZIP GETs returned 403 for the 16 new eligible originals; errors remain in scratch. The existing SDK `BeatSaverTransport.getBytes` (also used by `acquireVersion`) returned 200 for each, one request and zero retries. It used its existing Accept header and credential-free transport, with no invented headers/hosts, proxy, authentication or challenge bypass. 304ea reused its existing local ZIP. Only Info/Expert entries were extracted; no audio decoding/extraction.
+- 304ea original ZIP SHA-256: `36a2183ab3b978dc7e10054f9b655f893f881eceb8efbea57f52bf685be47a7a`; original BeatSaver version: `cdc4954fd328c760e246da7d43e26a6a22157978`. Generated Expert raw SHA-256: `a68834e8292208fa8938b01c22919dd762e7094f3fdb794db50368a2b2eedaa0`; normalized hash: `aefe82e261d8aa2eb5018dd3f772e18c2c9a96c913fb76d0c562127a9619ad2c`. Both match the guest package GET without a stars query. The initial unresolved-version statement was corrected after checking the original ZIP digest. Generation applies source lead once; this survey makes no timing edits.
+- Only this report and CSV are committed. Raw inputs, downloaded archives and scripts remain ignored. No product edits, credentials, generation/pick requests, browsers or builds. Source-data evidence only; screenshot/build/installed acceptance is not applicable. C19 retains product/runner/build/publication ownership.
 
 ## Reproduce and checks
 
-Run from `.vr-height-dec3` (all downloads/scripts remain in ignored `.tmp/bsgen-direction-survey/`):
+From `.vr-height-dec3`, scratch is ignored `.tmp/bsgen-direction-survey/`. Already-completed public acquisition commands: `node .tmp/bsgen-direction-survey/fetch-metadata.mjs`, `node .tmp/bsgen-direction-survey/probe-vendor.mjs` (100e6), `node .tmp/bsgen-direction-survey/download-sdk.mjs` (remaining15). Do not repeat network reads unnecessarily.
 
-```sh
-curl --fail-with-body --max-time 30 -sS -D .tmp/bsgen-direction-survey/304ea-package.headers https://api.aerobeat-workouts.com/v1/maps/beatsaver/304ea/package -o .tmp/bsgen-direction-survey/304ea-package.json
-curl --fail-with-body --max-time 30 -sS https://api.beatsaver.com/maps/id/304ea -o .tmp/bsgen-direction-survey/304ea-beatsaver.json
-node -e "const fs=require('fs'),z=require('zlib');fs.writeFileSync('.tmp/bsgen-direction-survey/304ea-package-decoded.json',z.gunzipSync(fs.readFileSync('.tmp/bsgen-direction-survey/304ea-package.json')))"
-node .tmp/bsgen-direction-survey/count.mjs
-```
-
-Actual count command passed: raw/package hash equality, normalized source hash equality, original archive hash calculation, 1,049 generated notes, exact supplied nine-direction reference, valid directions 0–8, and conservation of notes under all three tally definitions. Data-only/source-level evidence; screenshot/build/installed acceptance is not applicable. Companion `2026-12-03-bsgen-direction-survey.csv` stores both actual charts, explicit version status, direction counts/percentages and theoretical family counts. No product source or other documentation changed. Push is withheld pending C19's conflict confirmation.
+Offline commands: `python3 .tmp/bsgen-direction-survey/extract-only.py` (Info/Expert only) and `node .tmp/bsgen-direction-survey/analyze.mjs` (existing SDK parser, counts and CSV). Checks pass valid directions, note conservation, supplied 304ea reference, exact original archive-version matches, and CSV totals/percentages against parsed results. CSV has 42 rows: 21 generated, 17 available originals, four explicit absence rows with blank counts (not zeros). Each percentage uses its row's source-note count.
