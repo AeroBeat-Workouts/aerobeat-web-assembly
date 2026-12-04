@@ -25,6 +25,8 @@ export function normalizeWorkoutRecordingResponse(value) {
   return { sessionId: value.sessionId, deviceId: value.deviceId, state: value.state,
     version: value.version, serverTimeMs: value.serverTimeMs, startAtMs: value.startAtMs,
     reason: typeof value.reason === "string" ? value.reason : "complete",
+    maxDurationMs: Number.isFinite(value.limits?.maxDurationMs) && value.limits.maxDurationMs > 0
+      ? value.limits.maxDurationMs : undefined,
     cameras: cameras.map(({ deviceId, role, ready }) => ({ deviceId, role, ready })) };
 }
 
@@ -45,8 +47,10 @@ export function isRecordablePlaylist({ purpose, playlistId, fullPlaylist, queue 
  * onState receives snapshots; subscriber errors never propagate into gameplay.
  * createRecorder defaults to the silent recorder; recorderOptions permits browser
  * dependencies, but upload/finalize cannot override this private transport.
- * maxChunks=7200/maxDurationMs=2h are provisional safety bounds: reconcile with
- * backend limits before launch. Manifest/pauses are bounded; no video is retained.
+ * Private hit metadata uses actual scored evidence timestamps in the renderer's
+ * performance clock, frozen against the winning start's server clock mapping.
+ * The camera duration bound is the lower of the API limit and 60 minutes;
+ * coordinated graceful limit ending still requires the backend's duration grace contract.
  * Transport owns bounded deadlines/retries; each call gets AbortSignal.
  * @param {object} options
  * @returns {object}
@@ -56,7 +60,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   normalizeResponse = normalizeWorkoutRecordingResponse,
   now = () => performance.now(), requestId = () => crypto.randomUUID(),
   setTimer = setTimeout, clearTimer = clearTimeout,
-  maxChunks = 7200, maxDurationMs = 2 * 60 * 60 * 1000, maxStartLatenessMs = 5000
+  maxChunks = 7200, maxDurationMs = 60 * 60 * 1000, maxStartLatenessMs = 5000
 }) {
   if (!api || typeof getAccount !== "function" || !Number.isSafeInteger(maxChunks) || maxChunks < 1
     || !Number.isFinite(maxDurationMs) || maxDurationMs <= 0
@@ -73,6 +77,17 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
   const manifest = [], pauses = [];
   let pauseStartMs = null;
   let localInitiator = false, desiredPaused = false;
+  let effectiveDurationMs = Math.min(maxDurationMs, 3600000), hitStartLocalMs = null, hitsAvailable = null;
+  let seenJudgements = new WeakSet();
+  const scoredHitTimesMs = new Set(); // Private: never projected into snapshots, feedback or logs.
+  const endTimeline = () => {
+    if (!localInitiator || hitStartLocalMs === null) return {};
+    const elapsedMs = now() - hitStartLocalMs; // Wall time, including every pause; fixed start-clock mapping.
+    if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return {};
+    return { elapsedMs, ...(hitsAvailable === true ? {
+      scoredHitTimesMs: [...scoredHitTimesMs].filter((time) => time <= elapsedMs).sort((a, b) => a - b)
+    } : {}) };
+  };
 
   const snapshot = () => ({ state, error, sessionId, deviceId, version,
     cameras: cameras.map((camera) => ({ ...camera })), offsetMs, uncertaintyMs,
@@ -118,6 +133,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive || abort.signal.aborted || !accountMatches()) throw new Error("stale_result");
     const command = normalizeResponse(raw);
     if (sessionId !== null && command.sessionId !== sessionId) throw new Error("wrong_session");
+    if (command.maxDurationMs !== undefined) effectiveDurationMs = Math.min(effectiveDurationMs, command.maxDurationMs);
     // Even unchanged command versions acknowledge time; estimated local time can run ahead.
     observedServerTimeMs = Math.max(observedServerTimeMs, command.serverTimeMs);
     const rtt = Math.max(0, received - sent);
@@ -139,7 +155,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     actualStartMs = serverNow();
     if (!recorder.start()) { fail("camera_start_failed"); return; }
     state = "recording";
-    durationTimer = setTimer(() => { if (alive && !terminal) fail("duration_limit"); }, maxDurationMs);
+    durationTimer = setTimer(() => { if (alive && !terminal) fail("duration_limit"); }, effectiveDurationMs);
     emit();
   };
   const endLocally = (reason, isPartial) => {
@@ -217,6 +233,7 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
     if (!alive) return;
     alive = false; terminal = true; cancelTimers(); abort.abort();
     recorder?.dispose(); manifest.length = 0; pauses.length = 0;
+    scoredHitTimesMs.clear(); seenJudgements = new WeakSet(); hitsAvailable = null; hitStartLocalMs = null;
     state = "disposed"; emit();
   };
 
@@ -293,6 +310,10 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           if (terminal) return false;
           apply(command);
           localInitiator = !terminal;
+          if (localInitiator && Number.isFinite(scheduledStartMs) && Number.isFinite(offsetMs)) {
+            // Freeze one mapping for the entire playlist: later lower-RTT samples cannot move hits/end.
+            hitStartLocalMs = scheduledStartMs - offsetMs;
+          }
           return localInitiator;
         } catch { if (alive && !terminal) fail("playlist_start_failed"); return false; }
       })();
@@ -307,15 +328,17 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
         // Keep failed capture terminal: no stop/finalize, command application or state reset.
         if (state !== "failed" || !localInitiator || !sessionId || !deviceId
           || abort.signal.aborted || !allowed()) return Promise.resolve(false);
+        const timeline = endTimeline();
         endPromise = (async () => {
           try {
             await timed(() => api.end(sessionId,
-              { requestId: requestId(), deviceId, reason: "camera_failure" }, options()));
+              { requestId: requestId(), deviceId, reason: "camera_failure", ...timeline }, options()));
             return allowed() && !abort.signal.aborted;
           } catch { return false; } // Preserve the original local failure; do not retry.
         })();
         return endPromise;
       }
+      const timeline = endTimeline();
       const drained = endLocally(reason, Boolean(isPartial));
       endPromise = (async () => {
         try {
@@ -323,13 +346,32 @@ export function createWorkoutRecordingController({ api, getAccount, onState = ()
           const endReason = reason === "complete" || reason === "early_end"
             ? (isPartial ? "early_end" : reason) : "camera_failure";
           if (sessionId && deviceId && requireAccount()) await timed(() => api.end(sessionId,
-            { requestId: requestId(), deviceId, reason: endReason }, options()));
+            { requestId: requestId(), deviceId, reason: endReason, ...timeline }, options()));
           await drained;
           if (alive && !recorder && state !== "failed") { state = "ended"; emit(); }
           return alive && state !== "failed";
         } catch { if (alive) fail("playlist_end_failed"); return false; }
       })();
       return endPromise;
+    },
+    /** Full synchronous coordinator publications, never public telemetry or authored/song timing. */
+    observeGameplay(gameplay) {
+      if (!alive || terminal || !localInitiator || !allowed() || hitStartLocalMs === null
+        || gameplay?.schema !== "aerobeat/gameplay_coordinator_snapshot" || gameplay.version !== 2
+        || gameplay.session?.purpose !== "play" || !Number.isFinite(gameplay.session.timestampMs)
+        || gameplay.session.timestampMs < hitStartLocalMs || !Array.isArray(gameplay.judgements)) return;
+      if (hitsAvailable === null) hitsAvailable = true;
+      for (const judgement of gameplay.judgements) {
+        if (!judgement || typeof judgement !== "object" || seenJudgements.has(judgement)) continue;
+        // Publications copy the array but retain each immutable judgement object, including live chart swaps.
+        seenJudgements.add(judgement);
+        if (judgement.schema !== "aerobeat/gameplay_judgement" || judgement.version !== 2
+          || judgement.sessionPurpose !== "play" || judgement.shadow !== false || judgement.result !== "hit"
+          || !["great", "good"].includes(judgement.tier)) continue;
+        if (!Number.isFinite(judgement.evidenceTimestampMs)) { hitsAvailable = false; continue; }
+        const time = judgement.evidenceTimestampMs - hitStartLocalMs;
+        if (time >= 0 && time <= 3600000) scoredHitTimesMs.add(time);
+      }
     },
     /** Publish manual player intent only; server replies still drive camera pause intervals. */
     setPaused(paused) {

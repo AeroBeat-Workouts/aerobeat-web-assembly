@@ -76,6 +76,149 @@ async function recording(f) {
   assert.equal(f.media.starts, 1);
 }
 
+// Exact synchronous coordinator publication shape; objects are retained across array copies/chart swaps.
+const scoredJudgement = (timestampMs, extra = {}) => Object.freeze({ schema: 'aerobeat/gameplay_judgement', version: 2,
+  sessionPurpose: 'play', eventId: 'event-1', result: 'hit', shadow: false, tier: 'great',
+  committedTimelinePositionMs: 999999, beatCenterTimestampMs: 999999, evidenceTimestampMs: timestampMs, ...extra });
+const gameplayPublication = (timestampMs, judgements = [], extra = {}) => ({ schema: 'aerobeat/gameplay_coordinator_snapshot', version: 2,
+  generation: 1, session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'gameplay-service',
+    state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 999999, chartId: 'chart-a' }, judgements, ...extra });
+
+test('private scored hit end metadata uses measured wall time, exact sorted dedup, and no camera offset subtraction', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const earlier = f.clock - 50, later = f.clock;
+  f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(later),
+    scoredJudgement(earlier, { eventId: 'event-2', tier: 'good' }), scoredJudgement(later, { eventId: 'event-3' })]));
+  assert.equal(Object.hasOwn(f.controller.snapshot, 'scoredHitTimesMs'), false);
+  f.advance(100);
+  const elapsed = f.clock - anchor;
+  await f.controller.endPlaylist();
+  const body = f.calls.find((call) => call[0] === 'end')[2];
+  assert.deepEqual(body.scoredHitTimesMs, [earlier - anchor, later - anchor]);
+  assert.equal(body.elapsedMs, elapsed);
+  assert.ok(body.scoredHitTimesMs[0] > 0, 'session start, not later camera actualStart, is the origin');
+  assert.equal(Object.hasOwn(f.calls.find((call) => call[0] === 'finalize')[3], 'scoredHitTimesMs'), false);
+  f.controller.dispose();
+});
+
+test('full source-shaped publication excludes misses, near-miss scores, ignored, shadows, Visual Test and prestart evidence', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  f.controller.observeGameplay(gameplayPublication(f.clock, [
+    scoredJudgement(f.clock, { result: 'miss', tier: 'miss' }),
+    scoredJudgement(null, { result: 'miss', tier: 'almost', diagnostics: ['near_timing'] }),
+    scoredJudgement(f.clock, { result: 'ignored', tier: 'ignored' }),
+    scoredJudgement(f.clock, { shadow: true }), scoredJudgement(f.clock, { sessionPurpose: 'visual_test' }),
+    scoredJudgement(anchor - 1)
+  ]));
+  const visual = gameplayPublication(f.clock, [scoredJudgement(f.clock)]);
+  visual.session.purpose = 'visual_test'; f.controller.observeGameplay(visual);
+  await f.controller.endPlaylist();
+  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs, []);
+  f.controller.dispose();
+});
+
+test('pause duration remains in session wall time; later better RTT cannot move hit or end clock anchor', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const first = scoredJudgement(f.clock);
+  f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
+  f.api.heartbeat = async () => f.response({ state: 'paused', version: 10, serverTimeMs: f.clock + 20000 });
+  await f.controller.setPaused(true); // zero RTT improves estimate by 10 seconds; metadata must not jump.
+  assert.equal(f.controller.snapshot.offsetMs, 20000);
+  f.advance(2000);
+  f.api.heartbeat = async () => f.response({ state: 'recording', version: 11, serverTimeMs: f.clock + 20000 });
+  await f.controller.setPaused(false);
+  const second = scoredJudgement(f.clock, { eventId: 'event-2' });
+  f.controller.observeGameplay(gameplayPublication(f.clock, [first, second]));
+  const elapsed = f.clock - anchor;
+  await f.controller.endPlaylist();
+  const body = f.calls.find((call) => call[0] === 'end')[2];
+  assert.deepEqual(body.scoredHitTimesMs, [first.evidenceTimestampMs - anchor, second.evidenceTimestampMs - anchor]);
+  assert.equal(body.elapsedMs, elapsed);
+  assert.equal(body.scoredHitTimesMs[1] - body.scoredHitTimesMs[0], 2000);
+  f.controller.dispose();
+});
+
+test('retained judgement identities survive chart generation changes, new run with reused event ID is a new score', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const first = scoredJudgement(f.clock);
+  f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
+  f.advance(100);
+  const second = scoredJudgement(f.clock, { eventId: 'event-2' });
+  f.controller.observeGameplay(gameplayPublication(f.clock, [first, second], { generation: 2 }));
+  f.controller.observeGameplay(gameplayPublication(f.clock, [first, second], { generation: 2 }));
+  f.advance(100);
+  const replay = scoredJudgement(f.clock); // configure/start clears array, but coordinator sessionId and authored ID repeat.
+  f.controller.observeGameplay(gameplayPublication(f.clock, [replay], { generation: 3 }));
+  f.advance(100);
+  const otherService = gameplayPublication(f.clock, [scoredJudgement(f.clock)]);
+  otherService.session.sessionId = 'next-coordinator'; f.controller.observeGameplay(otherService);
+  const lastHitMs = f.clock;
+  await f.controller.endPlaylist();
+  assert.deepEqual(f.calls.find((call) => call[0] === 'end')[2].scoredHitTimesMs,
+    [first.evidenceTimestampMs, second.evidenceTimestampMs, replay.evidenceTimestampMs, lastHitMs].map((time) => time - anchor));
+  f.controller.dispose();
+});
+
+test('end distinguishes unavailable hit stream from known no scores and keeps prestart metadata absent', async () => {
+  for (const mode of ['unavailable', 'no-scores', 'missing-evidence', 'prestart']) {
+    const f = fixture(); await f.controller.startPlaylist(playlist);
+    const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+    if (mode !== 'prestart') f.advance(200);
+    if (mode === 'no-scores') f.controller.observeGameplay(gameplayPublication(f.clock));
+    if (mode === 'missing-evidence') f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(null)]));
+    if (mode === 'prestart') f.controller.observeGameplay(gameplayPublication(anchor - 1, [scoredJudgement(anchor - 1)]));
+    await f.controller.endPlaylist();
+    const body = f.calls.find((call) => call[0] === 'end')[2];
+    assert.equal(Object.hasOwn(body, 'scoredHitTimesMs'), mode === 'no-scores');
+    if (mode === 'no-scores') assert.deepEqual(body.scoredHitTimesMs, []);
+    assert.equal(Object.hasOwn(body, 'elapsedMs'), mode !== 'prestart');
+    f.controller.dispose();
+  }
+});
+
+test('failed winning capture retains prior scored hits for one end only without finalize or new hits', async () => {
+  const f = fixture(); await recording(f);
+  const anchor = f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs;
+  const first = scoredJudgement(f.clock); f.controller.observeGameplay(gameplayPublication(f.clock, [first]));
+  f.media.dispatchEvent(new Event('error')); await tick();
+  f.advance(500);
+  f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(f.clock)]));
+  const ending = f.controller.endPlaylist({ partial: true });
+  assert.equal(f.controller.endPlaylist(), ending); assert.equal(await ending, true);
+  const ends = f.calls.filter((call) => call[0] === 'end'); assert.equal(ends.length, 1);
+  assert.equal(ends[0][2].reason, 'camera_failure');
+  assert.deepEqual(ends[0][2].scoredHitTimesMs, [first.evidenceTimestampMs - anchor]);
+  assert.equal(f.calls.some((call) => call[0] === 'finalize'), false);
+  f.controller.dispose();
+});
+
+test('stale account or disposed source cannot publish private end hit metadata', async () => {
+  for (const ending of ['account', 'dispose']) {
+    const f = fixture(); await recording(f);
+    f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(f.clock)]));
+    if (ending === 'account') f.account({ id: 'other', signedIn: true, pro: true }); else f.controller.dispose();
+    f.controller.observeGameplay(gameplayPublication(f.clock, [scoredJudgement(f.clock)]));
+    await f.controller.endPlaylist();
+    assert.equal(f.calls.some((call) => call[0] === 'end'), false); f.controller.dispose();
+  }
+});
+
+test('camera duration bound consumes actual API limit and never exceeds approved 60 minutes', async () => {
+  for (const advertised of [500, 7200000]) {
+    const f = fixture();
+    f.api.start = async () => f.command('start', { state: 'scheduled', version: 2,
+      startAtMs: f.clock + 10000 + 100, limits: { maxDurationMs: advertised } });
+    await recording(f);
+    const durationTimer = [...f.timers.values()].find((timer) => timer.due > f.clock);
+    assert.equal(durationTimer.due - f.clock, Math.min(advertised, 3600000));
+    f.controller.dispose();
+  }
+});
+
 test("full playlist filter excludes visual tests and single-song play before API or permission", async () => {
   const f = fixture();
   for (const input of [{ ...playlist, purpose: "visual_test" }, { ...playlist, fullPlaylist: false },
@@ -348,12 +491,13 @@ test("winning player still ends paired capture exactly once after local recorder
     assert.equal(f.controller.snapshot.state, "failed");
     const failed = f.controller.snapshot;
     const starts = f.media.starts;
+    const elapsedMs = f.clock - (failed.scheduledStartMs - failed.offsetMs);
     const first = f.controller.endPlaylist({ partial: true });
     assert.equal(f.controller.endPlaylist(), first);
     assert.equal(await first, true);
     const ends = f.calls.filter((call) => call[0] === "end");
     assert.equal(ends.length, 1);
-    assert.deepEqual(ends[0][2], { requestId: "synthetic-request", deviceId: "camera-a", reason: "camera_failure" });
+    assert.deepEqual(ends[0][2], { requestId: "synthetic-request", deviceId: "camera-a", reason: "camera_failure", elapsedMs });
     assert.equal(ends[0][1], "session-a");
     assert.equal(ends[0][3].signal instanceof AbortSignal, true);
     assert.deepEqual(f.controller.snapshot, failed);
@@ -654,9 +798,10 @@ test("end body has canonical reason without partial while finalize retains detai
     [{ partial: false, reason: "upload_backpressure" }, "camera_failure"]
   ]) {
     const f = fixture(); await recording(f);
+    const elapsedMs = f.clock - (f.controller.snapshot.scheduledStartMs - f.controller.snapshot.offsetMs);
     await f.controller.endPlaylist(input);
     const end = f.calls.find((call) => call[0] === "end")[2];
-    assert.deepEqual(end, { requestId: "synthetic-request", deviceId: "camera-a", reason: canonical });
+    assert.deepEqual(end, { requestId: "synthetic-request", deviceId: "camera-a", reason: canonical, elapsedMs });
     const final = f.calls.find((call) => call[0] === "finalize")[3];
     assert.equal(final.partial, Boolean(input.partial));
     assert.equal(final.reason, input.reason ?? (input.partial ? "early_end" : "complete"));

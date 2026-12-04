@@ -99,6 +99,33 @@ async function startFeature(f, context = playlist) {
   return starting;
 }
 
+for (const ending of ['complete', 'early_end', 'camera_failure']) {
+  test(`actual subscribed source-shaped hit reaches authenticated API end JSON on ${ending}`, async (t) => {
+    const f = scheduledFixture(t); await f.feature.action('enable-camera'); await startFeature(f);
+    const publish = (timestampMs, judgements) => f.feature.observeGameplay({
+      schema: 'aerobeat/gameplay_coordinator_snapshot', version: 2, generation: 1,
+      session: { schema: 'aerobeat/gameplay_session_snapshot', version: 2, sessionId: 'actual-gameplay',
+        state: 'playing', purpose: 'play', timestampMs, timelinePositionMs: 90000 }, judgements });
+    publish(4000, []); // Repeated playing state must still collect later judgements, not only pause changes.
+    f.advance(500);
+    const hit = Object.freeze({ schema: 'aerobeat/gameplay_judgement', version: 2, sessionPurpose: 'play',
+      eventId: 'actual-scored-event', result: 'hit', shadow: false, tier: 'great', evidenceTimestampMs: 4500,
+      committedTimelinePositionMs: 90000, beatCenterTimestampMs: 90000 });
+    publish(4500, [hit]); publish(4500, [hit]);
+    f.advance(250);
+    if (ending === 'camera_failure') { f.failEncoder(); await flush(); }
+    assert.equal(await f.feature.endPlaylist({ partial: ending !== 'complete', reason: ending }), true);
+    await flush();
+    const ends = f.calls.filter((call) => call.url.endsWith('/end')); assert.equal(ends.length, 1);
+    assert.equal(ends[0].method, 'POST');
+    assert.equal(new Headers(ends[0].headers).get('authorization'), 'Bearer private-test-token');
+    assert.deepEqual(ends[0].body, { requestId: ends[0].body.requestId, deviceId: 'camera-a',
+      reason: ending, elapsedMs: 750, scoredHitTimesMs: [500] });
+    assert.equal(Object.hasOwn(f.feature.view(), 'scoredHitTimesMs'), false);
+    if (ending === 'camera_failure') assert.equal(f.calls.some((call) => call.url.endsWith('/finalize')), false);
+  });
+}
+
 test('first workout seeds a fresh setup even when no prior comparison context exists', async (t) => {
   const f = scheduledFixture(t);
   assert.equal(f.feature.view().sameSetup, false);
@@ -502,7 +529,7 @@ test('accepted scheduled start ends paired setup once if local camera fails befo
   f.advance(3000);
   assert.equal(await starting, false);
   assert.deepEqual(f.calls.filter((call) => call.url.endsWith('/end')).map((call) => call.body), [
-    { requestId: f.calls.find((call) => call.url.endsWith('/end')).body.requestId, deviceId: 'camera-a', reason: 'camera_failure' }
+    { requestId: f.calls.find((call) => call.url.endsWith('/end')).body.requestId, deviceId: 'camera-a', reason: 'camera_failure', elapsedMs: 0 }
   ]);
   assert.equal(f.starts, 0);
   assert.equal(f.quits, 0);

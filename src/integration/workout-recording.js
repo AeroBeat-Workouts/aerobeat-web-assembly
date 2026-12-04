@@ -288,6 +288,7 @@ export function createWorkoutRecordingFeature({ auth, getTier, getMenu, getCamer
       return false;
     },
     observeGameplay(gameplay) {
+      controller?.observeGameplay(gameplay);
       const state = gameplay?.session?.state;
       if (!controller || !['playing','countdown','paused_manual'].includes(state)) return;
       const paused = state === 'paused_manual';

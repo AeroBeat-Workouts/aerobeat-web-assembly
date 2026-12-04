@@ -94,6 +94,7 @@ test('preview keeps permission and consent before optional status and comparison
     replacesLabel: 'Long replacement '.repeat(20), cameras: [{ role: 'front', status: 'ready' }, { role: 'side', status: 'ready' }] });
   s.draw();
   assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.consent));
+  assert.match(WORKOUT_RECORDING_COPY.consent, /60 minutes.*silent video.*privately/u);
   assert.ok(s.drawn.includes(WORKOUT_RECORDING_COPY.permission));
   assert.ok(s.drawn.indexOf(WORKOUT_RECORDING_COPY.permission) < s.drawn.indexOf('Same camera setup as previous workout.'));
 });

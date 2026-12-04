@@ -4,7 +4,7 @@
 export const WORKOUT_RECORDING_COPY = Object.freeze({
   title: "Form Tips + Record Workout · Pro",
   slots: "3 recording slots · Oldest automatically replaced",
-  consent: "Silent video is stored privately on AeroBeat for automated form tips.",
+  consent: "Up to 60 minutes of silent video, stored privately on AeroBeat for automated form tips.",
   permission: "Choose Always allow if your browser offers it. Permission is browser-controlled.",
   estimates: "Movement estimates, not a medical assessment."
 });
