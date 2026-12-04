@@ -4,13 +4,13 @@ FREEFORM; no required token/pixel assertions. No mapped DOM token assertions app
 
 Approved concept: a0994ad96b710e291b1e4c26c684eb428d1328de. Canonical viewport 1440×1200, DPR1. Composite order: reference | actual | diff. Full frames; no masking, clipping or rescaling.
 
-Reference rendered in local Chromium with fonts ready and CSS frozen. Actual PNGs copied byte-for-byte from supplied real Play reports; same-load observations preserved. No actual browser renderer/fixture, resize, mask or clip. Parent owns same-host run provenance; old reports lacking host identity do not independently establish it.
+Reference rendered in local Chromium with fonts ready and CSS frozen. Actual PNGs copied byte-for-byte from supplied real Play reports; same-load observations preserved. No actual browser renderer/fixture, resize, mask or clip. Reference SVG rendered on Pico; actual Play on contained Spark, both1440×1200 DPR1. No same-host pixel, physical-Quest or hardware-performance claim.
 
 FREEFORM: no required token or pixel assertions. No mapped DOM token asserts exist for this WebGL/concept-board pairing. Table reports same-load native observations and explicit noncommensurate/N/A values, never CSS stand-ins.
 
 ## ghost-playing-flow
 
-Capture qualification: QUALIFIED. Fidelity: NOT ASSESSED; parent image review and human gate pending.
+Capture qualification: QUALIFIED. Fidelity: parent GO WITH FOLLOW-UPS for private review only; physical Quest human gate remains open in kx9vq. Full body and both mode tools inspected; thin cyan contrast/foreground overlap remain human judgment.
 
 - reference: /home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/.ui-fidelity/evidence/ghosts-ingame-a1107ed5/approved-a-reference.png
 - real: /home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/.ui-fidelity/evidence/ghosts-ingame-a1107ed5/flow-actual.png
@@ -35,14 +35,14 @@ Changed pixels: 1728000/1728000 (100.000000%). Exact RGBA inequality; zero thres
 | color | "SVG cyan rim/bands; layered gradients" | "N/A: no actual color readback" | freeform / NOT ASSERTED | No exact color claim, CSS token assertion or fabricated pass. |
 
 ### Residual differences and limits
-- **below-tier**: Background/layout: reference is a two-mode annotated concept board; actual is the full live Photosphere/game HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score.
+- **below-tier**: Background/layout: reference is a two-mode annotated concept board; actual is the full normal Aqua game world/HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score.
 - **below-tier**: Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 22-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies.
 - **below-tier**: Pose/placement: concept has a fixed neutral stance and illustration transforms; actual preserves the recorded paused pose, lateral world-space offset and camera projection. Full body and both mode tools must be inspected; no cropping or masking hides defects.
 - **below-tier**: Material: concept gradients, blurred halo and sparse irregular lines differ from runtime rim/band shader, transparency and scene compositing. Uniforms are not screen color/alpha measurements.
 
 ## ghost-playing-boxing
 
-Capture qualification: QUALIFIED. Fidelity: NOT ASSESSED; parent image review and human gate pending.
+Capture qualification: QUALIFIED. Fidelity: parent GO WITH FOLLOW-UPS for private review only; physical Quest human gate remains open in kx9vq. Full body and both mode tools inspected; thin cyan contrast/foreground overlap remain human judgment.
 
 - reference: /home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/.ui-fidelity/evidence/ghosts-ingame-a1107ed5/approved-a-reference.png
 - real: /home/derrick/.dsh/projects/aerobeat/.ghosts-runtime-candidate/.ui-fidelity/evidence/ghosts-ingame-a1107ed5/boxing-actual.png
@@ -67,7 +67,7 @@ Changed pixels: 1728000/1728000 (100.000000%). Exact RGBA inequality; zero thres
 | color | "SVG cyan rim/bands; layered gradients" | "N/A: no actual color readback" | freeform / NOT ASSERTED | No exact color claim, CSS token assertion or fabricated pass. |
 
 ### Residual differences and limits
-- **below-tier**: Background/layout: reference is a two-mode annotated concept board; actual is the full live Photosphere/game HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score.
+- **below-tier**: Background/layout: reference is a two-mode annotated concept board; actual is the full normal Aqua game world/HUD and pause controls. Whole-frame pixel difference is necessarily high and advisory, not a mannequin similarity score.
 - **below-tier**: Geometry: SVG uses smooth authored 2D outlines; runtime uses a pooled 22-part 3D mannequin. Joint seams, volume, perspective and inferred torso/legs are not exact copies.
 - **below-tier**: Pose/placement: concept has a fixed neutral stance and illustration transforms; actual preserves the recorded paused pose, lateral world-space offset and camera projection. Full body and both mode tools must be inspected; no cropping or masking hides defects.
 - **below-tier**: Material: concept gradients, blurred halo and sparse irregular lines differ from runtime rim/band shader, transparency and scene compositing. Uniforms are not screen color/alpha measurements.
