@@ -1218,6 +1218,8 @@ async function smsConsent(J) {
 
 /** Normal privacy UI against two disposable actors; B becomes a teen through the real age API. */
 async function friendsPrivacy(J) {
+  const { enterPublicHome, selectPublicPart } = await import('./e2e-birthday-day-public.mjs');
+  const currentRoute = id => until(J.page, id => {const x=window.__integration;return x.round5?.active && x.round5.route===id && !x.menu.moving;},id,20000);
   const ta = process.env.AEROBEAT_API_TOKEN_A ?? '', tb = process.env.AEROBEAT_API_TOKEN_B ?? '';
   if (!ta || !tb) { console.log(`SKIP ${J.j}: requires two owned actor tokens`); return; }
   const ids = ['workouts', 'streak', 'week', 'bests', 'score'];
@@ -1226,17 +1228,15 @@ async function friendsPrivacy(J) {
     return { status: r.status, body: await r.json() };
   }, [token, path, method, body]);
   const openPrivacy = async () => {
-    await press(J, 'more'); await waitScreen(J, 'more');
-    await press(J, 'bubble-1'); await waitScreen(J, 'settings');
-    const actions = await J.ev(() => (/** @type {any} */ (window)).__integration.settingsPlace().items.map((it) => it.action));
-    await press(J, `bubble-${actions.indexOf('privacy') + 1}`); await waitScreen(J, 'privacy');
+    await selectPublicPart(J.page,'strip-settings'); must(`${J.j} native Settings route`,await currentRoute('settings'));
+    await selectPublicPart(J.page,'settings-privacy'); await waitScreen(J, 'privacy');
     await press(J, 'bubble-3');
     return until(J.page, () => (/** @type {any} */ (window)).__integration.kitHost.open && (/** @type {any} */ (window)).__integration.friends.state.section === 'privacy', null, 15000);
   };
   const backHome = async () => {
     await pressKit(J, 'friends-back'); await waitScreen(J, 'privacy');
     await press(J, 'back');
-    must(`${J.j} ordinary menu Back returns Home`, await waitScreen(J, 'home'));
+    must(`${J.j} ordinary menu Back returns actual Home`, await currentRoute('home'));
   };
   const settled = async () => {
     const ready = await until(J.page, () => {
@@ -1247,6 +1247,8 @@ async function friendsPrivacy(J) {
     if (!ready) throw new StepFailure(`${J.j}: adult privacy controls did not become interactive`);
   };
   await openPage(J);
+  await enterPublicHome(J.page);
+  must(`${J.j} actual native Home reached with authorized test-camera input, not physical camera proof`,await currentRoute('home'));
   await J.ev((t) => (/** @type {any} */ (window)).__integration.setApiToken(t), ta);
   const initial = await api(ta);
   must(`${J.j} adult defaults are Friends on, all five categories shared and searchable`, initial.status === 200 && initial.body.ageBand === 'adult' && initial.body.enabled && initial.body.searchable && ids.every((id) => initial.body.share[id] === true));
@@ -1269,7 +1271,7 @@ async function friendsPrivacy(J) {
   await pressKit(J, 'friends-enabled'); await settled();
   must(`${J.j} Friends off persists and clears stale social data`, (await api(ta)).body.enabled === false && await J.ev(() => { const s = (/** @type {any} */ (window)).__integration.friends.state; return !s.me.enabled && !s.list && !s.feed && !s.news && !s.invite; }));
   await settle(J, 1500); await shot(J, 'friends-privacy-off');
-  await backHome(); await pressKit(J, 'home-friends');
+  await backHome(); await selectPublicPart(J.page,'home-friends');
   must(`${J.j} Home card opens privacy when Friends is off`, await until(J.page, () => (/** @type {any} */ (window)).__integration.friends.state.section === 'privacy' && !(/** @type {any} */ (window)).__integration.friends.privacy().friendsOn, null, 15000));
   await pressKit(J, 'friends-enabled'); await settled();
   must(`${J.j} Friends can be re-enabled through its normal control`, (await api(ta)).body.enabled === true);
@@ -1282,7 +1284,7 @@ async function friendsPrivacy(J) {
   await pressKit(J, 'share-search'); await settled();
   const restored = (await api(ta)).body;
   must(`${J.j} all adult choices restore through real checkbox clicks`, restored.searchable && ids.every((id) => restored.share[id] === true));
-  await backHome(); await pressKit(J, 'home-friends');
+  await backHome(); await selectPublicPart(J.page,'home-friends');
   must(`${J.j} enabled Home card preserves normal Your code entry`, await until(J.page, () => (/** @type {any} */ (window)).__integration.friends.state.section === 'code', null, 15000));
   await backHome();
   const age = await api(tb, '/v1/me/age', 'PUT', { year: new Date().getUTCFullYear() - 15, month: 1 });

@@ -4,6 +4,41 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+// Same live-part projection as the original served35 driver; native click is the
+// parallel mouse path in hands.js. Never call onSelect or mutate route/readiness.
+export async function selectPublicPart(page, key) {
+  await page.waitForFunction(key => {
+    const x = window.__integration, p = [...(x?.round5?.kit?.items || [])].find(p => p.key === key && p.alive && !p.removing && !p.hidden);
+    return p && p.show >= .99 && p.want === 1 && !x.menu.moving && !p.disabled && !p.locked && p.target?.live;
+  }, key, {timeout:20000});
+  const p = await page.evaluate(key => {
+    const x = window.__integration, m = x.menu, p = [...x.round5.kit.items].find(p => p.key === key && p.alive && !p.removing && !p.hidden);
+    const canvas = m.app.graphicsDevice.canvas, b = canvas.getBoundingClientRect();
+    const s = m.context.camera.camera.worldToScreen(p.root.getPosition()), hit = m.hands.targetsOnScreen()[p.id];
+    return {x:b.left+s.x*b.width/canvas.width,y:b.top+s.y*b.height/canvas.height,
+      hit:Boolean(hit && s.x>=hit.left && s.x<=hit.right && s.y>=hit.top && s.y<=hit.bottom),width:innerWidth,height:innerHeight};
+  }, key);
+  assert.ok(p.hit && p.x>0 && p.y>0 && p.x<p.width && p.y<p.height, `native viewport/hit ${key}`);
+  await page.mouse.click(p.x,p.y,{delay:60});
+  await page.mouse.move(2,2);
+}
+
+export async function enterPublicHome(page) {
+  assert.ok(process.env.AEROBEAT_E2E_CAMERA_Y4M, 'approved test-camera fixture required, not physical-input proof');
+  const route = id => page.waitForFunction(id => window.__integration.round5?.route===id && !window.__integration.menu.moving,id,{timeout:20000});
+  await route('setup'); await selectPublicPart(page,'setup-webcam'); await route('setup-webcam');
+  await selectPublicPart(page,'allow-camera');
+  await page.waitForFunction(() => {
+    const c=window.__integration.camera;
+    return Boolean(c?.session && c.video?.readyState>=2 && c.session.cv.getStatus().poseFrameCount>3);
+  },null,{timeout:120000});
+  await selectPublicPart(page,'camera-continue'); await route('home');
+  await page.waitForFunction(() => {
+    const c=window.__integration.content;
+    return c?.recommended?.length>=3 && c.recommended.every(p => p.maps.length>0 && p.source!=='loading');
+  },null,{timeout:90000});
+}
+
 export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
   const target = new URL(url);
   assert.equal(target.origin, 'https://www.aerobeat-workouts.com');
@@ -17,7 +52,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
   const ok = (condition, label) => { assert.ok(condition, label); checks++; results.push(label); console.log('PASS', label); };
   const wait = (fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
   const state = () => page.evaluate(() => ({ ...window.__integration.setup }));
-  const screen = id => wait(id => { const m = window.__integration.menu; return m.screen.id === id && !m.moving; }, id);
+  const screen = id => wait(id => { const x=window.__integration; return x.round5?.active && x.round5.route === id && !x.menu.moving; }, id);
   const saves = kind => ageRequests.filter(r => r.kind === kind);
   const drawn = () => page.evaluate(() => window.__birthdayDrawn.map(x => x.text));
   async function api(method, path, kind) {
@@ -29,28 +64,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     await page.waitForTimeout(800);
     const file = join(out, name + '.png'); await page.screenshot({ path: file }); captures.push(file);
   }
-  async function rest() {
-    const rs = await page.evaluate(() => Object.values(window.__integration.menu.hands.targetsOnScreen()));
-    const spots = [[1250,360],[30,360],[640,700],[30,30],[1250,30],[640,30]];
-    const p = spots.find(([x,y]) => rs.every(r => x < r.left-20 || x > r.right+20 || y < r.top-20 || y > r.bottom+20)) || spots[0];
-    await page.mouse.move(...p);
-  }
-  async function press(key, kit = false) {
-    await wait(([key,kit]) => {
-      const x = window.__integration, m = x.menu, on = m.hands.targetsOnScreen();
-      if (kit) return [...(x.kitHost?.kit?.items || [])].some(it => it.alive && !it.removing && it.key === key && !it.disabled) && Object.keys(on).some(n => n.startsWith(key+'#'));
-      return !m.moving && m.targets.some(it => it.name === key && it.visible) && Boolean(on[key]);
-    }, [key,kit]);
-    await page.waitForTimeout(700);
-    const r = await page.evaluate(([key,kit]) => {
-      const on = window.__integration.menu.hands.targetsOnScreen();
-      const n = kit ? Object.keys(on).filter(n => n.startsWith(key+'#')).sort((a,b) => Number(b.split('#')[1])-Number(a.split('#')[1]))[0] : key;
-      return on[n];
-    }, [key,kit]);
-    assert.ok(r, `visible native target ${key}`);
-    await page.mouse.click((r.left+r.right)/2, (r.top+r.bottom)/2); await rest();
-  }
-  const kit = key => press(key, true);
+  const kit = key => selectPublicPart(page,key);
   async function year(target) {
     for (let n=0; n<30; n++) {
       const before = (await state()).year;
@@ -83,18 +97,17 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     assert.equal(response.status(),200);
     await wait(() => Boolean(window.__integration?.menu), null, 90000);
     await page.evaluate(() => window.__integration.contentShown);
-    await screen('home');
+    await enterPublicHome(page);
     // Existing approved QA token entry receives a REAL Cognito-issued token.
     await page.evaluate(token => window.__integration.setApiToken(token), tokens[kind]);
   }
   async function account() {
-    await screen('home'); await press('more'); await screen('more'); await press('bubble-1'); await screen('settings');
-    const index = await page.evaluate(() => window.__integration.settingsPlace().items.findIndex(it => it.action==='account'));
-    assert.ok(index>=0); await press(`bubble-${index+1}`); await screen('account');
+    await screen('home'); await selectPublicPart(page,'strip-settings'); await screen('settings');
+    await selectPublicPart(page,'settings-account'); await screen('account');
   }
-  async function edit() { await press('bubble-1'); await wait(() => window.__integration.setup.ageOpen && window.__integration.setup.editing); }
+  async function edit() { await selectPublicPart(page,'account-birthday'); await wait(() => window.__integration.setup.ageOpen && window.__integration.setup.editing); }
   async function noGreeting(label) {
-    await wait(() => Object.keys(window.__integration.menu.hands.targetsOnScreen()).some(n => n.startsWith('home-friends#')));
+    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.active&&x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
     await page.waitForTimeout(1000); ok(!(await drawn()).some(s => s.includes('Happy Birthday')), label);
   }
   async function persisted(kind, expected, transientYear) {
@@ -112,7 +125,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     browser = await chromium.connect(ws);
     await open('new'); await wait(() => window.__integration.setup.ageOpen);
     ok((await state()).day===null, 'new setup does not invent day'); await shot('setup-unknown');
-    await kit('setup-cancel'); await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
+    await kit('back'); await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
     ok(saves('new').length===0, 'initial Cancel signs out without age write');
 
     await open('legacy'); await noGreeting('legacy unknown birthday has no Home greeting');
@@ -124,7 +137,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     await kit('age-continue'); await wait(() => window.__integration.setup.confirming);
     await wait(() => !Object.keys(window.__integration.menu.hands.targetsOnScreen()).some(n => /^age-(month|day|year)-/.test(n)));
     ok(saves('legacy').length===count, 'separate confirmation has no editable arrows or write'); await shot('confirmation-unknown');
-    await kit('age-change'); await wait(() => !window.__integration.setup.confirming); await kit('setup-cancel'); await screen('account');
+    await kit('age-change'); await wait(() => !window.__integration.setup.confirming); await kit('back'); await screen('account');
     ok(saves('legacy').length===count, 'Change then Cancel does not write');
     await edit(); await kit('age-continue'); await kit('age-confirm'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
     const legacySave=saves('legacy').at(-1);
@@ -132,7 +145,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     ok((await api('GET','/v1/me','legacy')).body.birthday===null, 'month/year save does not invent persisted birthday');
     await edit(); await year(1988); await kit('age-day-next'); ok((await state()).day===1, 'native day-next explicitly selects first day');
     await kit('age-continue'); await wait(() => window.__integration.setup.confirming);
-    await wait(() => window.__birthdayDrawn.some(x => x.text==='January 1 1988: is your birthday?'));
+    await wait(() => window.__birthdayDrawn.some(x => x.text==='January 1, 1988: is your birthday?'));
     ok(true,'confirmation visibly draws exact selected date'); await shot('confirmation-selected-day');
     await kit('age-confirm'); await screen('account'); await wait(() => !window.__integration.setup.ageOpen);
     assert.deepEqual(saves('legacy').at(-1).body,{month:1,year:1988,day:1}); ok(true,'explicit day reaches real PUT only after Confirm');
@@ -142,7 +155,7 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     const s=await state(); ok(s.month===2 && s.day===29 && s.year!==1988,'known own leap date prefills without stored year');
     await year(1988); await shot('editor-known-leap'); count=saves('known').length;
     await kit('age-year-up'); await wait(() => window.__integration.setup.year===1989);
-    await wait(() => [...window.__integration.kitHost.kit.items].some(it => it.alive && !it.removing && it.key==='age-continue' && it.disabled));
+    await wait(() => [...window.__integration.round5.kit.items].some(it => it.alive && !it.removing && it.key==='age-continue' && it.disabled));
     ok((await state()).day===29 && !(await state()).confirming && saves('known').length===count,'invalid leap draft remains visible, Continue disabled, no write');
     ok((await drawn()).includes('Choose a valid day for that month and year.'),'actual invalid-date correction text drawn'); await shot('editor-invalid-leap');
     await kit('age-day-prev'); ok((await state()).day===28,'native day arrow corrects invalid leap draft');
@@ -153,24 +166,24 @@ export async function runBirthdayPublic({ chromium, ws, url, out, tokens }) {
     assert.deepEqual(saves('known').at(-1).body,{month:2,year:1989,day:28}); ok(saves('known').length===count+1,'corrected exact date saves once after Confirm');
     await persisted('known',{month:2,day:28},1989);
     await edit(); const reentered=await state(); ok(reentered.month===2 && reentered.day===28 && reentered.year!==1989,'re-entry prefills own month/day only');
-    count=saves('known').length; await kit('age-day-next'); await kit('setup-cancel'); await screen('account');
+    count=saves('known').length; await kit('age-day-next'); await kit('back'); await screen('account');
     ok(saves('known').length===count && (await api('GET','/v1/me','known')).body.birthday.day===28,'Cancel leaves real known saved value unchanged');
 
     await open('today');
     localCalendar=await page.evaluate(() => {const d=new Date(); return {month:d.getMonth()+1,day:d.getDate(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone};});
     const todayMe=await api('GET','/v1/me','today'); assert.equal(todayMe.status,200); assert.deepEqual(todayMe.body.birthday,{month:localCalendar.month,day:localCalendar.day});
-    await wait(() => Object.keys(window.__integration.menu.hands.targetsOnScreen()).some(n => n.startsWith('home-friends#')));
+    await wait(() => { const x=window.__integration,p=[...(x.round5.kit?.items||[])].find(p=>p.key==='home-friends'&&p.alive&&!p.removing); return x.round5.active&&x.round5.route==='home'&&p?.show>=.99&&p.target?.live&&Boolean(x.menu.hands.targetsOnScreen()[p.id]); });
     await wait(() => window.__birthdayDrawn.some(x => x.text==='Happy Birthday!'));
-    ok(await page.evaluate(() => window.__integration.auth.signedIn && window.__integration.menu.screen.id==='home'),'matching real local birthday draws Home greeting'); await shot('home-happy-birthday');
+    ok(await page.evaluate(() => window.__integration.auth.signedIn && window.__integration.round5.active && window.__integration.round5.route==='home'),'matching real local birthday draws Home greeting'); await shot('home-happy-birthday');
     await open('known'); await noGreeting('nonmatching own birthday has no Home greeting'); await shot('home-no-greeting');
 
     await open('under13'); await account(); await edit(); await year(2020); await kit('age-continue'); await kit('age-confirm');
     await wait(() => !window.__integration.auth.signedIn && !window.__integration.setup.ageOpen);
     ok((await api('GET','/v1/me','under13')).status===401,'actual under13 save removes owned account and returns guest'); await shot('under13-guest');
     ok(pageErrors.length===0,'no browser page errors');
-    return {level:'installed',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length};
+    return {level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length};
   } finally {
-    await writeFile(join(out,'birthday-result.json'),JSON.stringify({level:'installed',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length},null,2));
+    await writeFile(join(out,'birthday-result.json'),JSON.stringify({level:'installed',input:'C4-authorized test-camera input; not physical camera/XR proof',checks,results,captures,pageErrors,localCalendar,ageWrites:ageRequests.length},null,2));
     await context?.close().catch(()=>{}); await browser?.close().catch(()=>{});
   }
 }
