@@ -4,7 +4,7 @@
 // Every owned asset is hash-checked as in the friend game; unlike the signed friend game it does not
 // require clean sibling trees, because it is a review build of a branch.
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { environmentAssetFiles } from "./src/environment-asset-catalog.js";
 import { execFileSync } from "node:child_process";
@@ -15,22 +15,28 @@ const root = new URL("./", import.meta.url);
 const rootPath = realpathSync(fileURLToPath(root));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
+// The four integration-only suppliers outside the friend-game release pins, at their approved 0.1.3 commits.
+const integrationOnlyCommits = Object.freeze({
+  "@aerobeat/web-cv": "c76057d2fd252e81ba46576cc912624cab8c4791",
+  "@aerobeat/web-style": "c6f11dc24257c83153b994c7edfa8162df6f39e3",
+  "@aerobeat/web-vendor-mediapipe": "8514747d20803606df862264a23bbb93794e3a53",
+  "@aerobeat/web-video": "eb48431914d24daed1a9e856c1896d21c28cc33d"
+});
 const packages = Object.entries(pkg.dependencies ?? {}).filter(([, spec]) => typeof spec === "string" && spec.startsWith("file:")).map(([name, spec]) => {
-  let path = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
-  // Themes, renderer and content SDK are consumed at their release pin, not from a live sibling.
-  // A stale renderer can bundle successfully but fail startup on a required runtime API.
-  if (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer" || name === "@aerobeat/web-content") {
-    const pin = releaseDependencyPins.find((p) => p.name === name);
-    if (!pin) throw new Error(`Integration theme has no release pin: ${name}`);
-    const snapshot = fileURLToPath(new URL(`.tmp/theme-snapshots/${pin.directory}/`, root));
-    rmSync(snapshot, { recursive: true, force: true }); mkdirSync(snapshot, { recursive: true });
-    execFileSync("sh", ["-c", `git -C "$1" archive "$2" | tar -x -C "$3"`, "sh", path, pin.commit, snapshot]);
-    if (name === "@aerobeat/web-renderer") symlinkSync(`${path}/node_modules`, `${snapshot}/node_modules`, "dir");
-    path = realpathSync(snapshot);
-  }
+  const sibling = realpathSync(fileURLToPath(new URL(`${spec.slice(5)}/`, root)));
+  // Every supplier is consumed at its approved commit (a git archive snapshot), never from a live
+  // sibling HEAD. A stale or newer sibling can bundle successfully but change behaviour.
+  const commit = releaseDependencyPins.find((p) => p.name === name)?.commit ?? integrationOnlyCommits[name];
+  if (!commit) throw new Error(`Integration supplier has no approved commit: ${name}`);
+  const snapshot = fileURLToPath(new URL(`.tmp/theme-snapshots/${sibling.split("/").pop()}/`, root));
+  rmSync(snapshot, { recursive: true, force: true }); mkdirSync(snapshot, { recursive: true });
+  execFileSync("sh", ["-c", `git -C "$1" archive "$2" | tar -x -C "$3"`, "sh", sibling, commit, snapshot]);
+  // Third-party packages (playcanvas, fflate, @mediapipe/tasks-vision) come from the sibling's install.
+  if (existsSync(`${sibling}/node_modules`)) symlinkSync(`${sibling}/node_modules`, `${snapshot}/node_modules`, "dir");
+  const path = realpathSync(snapshot);
   const owned = JSON.parse(readFileSync(`${path}/package.json`, "utf8"));
   if (owned.name !== name) throw new Error(`Integration package ownership drift: ${name}`);
-  return { name, path, exports: owned.exports ?? {} };
+  return { name, path, commit, exports: owned.exports ?? {} };
 });
 const aliases = packages.flatMap(({ name, path, exports: exported }) => {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -68,7 +74,7 @@ const assets = [
 ];
 // Build stamp: the commit of this branch and of every linked package (dirty trees marked "+").
 const commitOf = (path) => { const git = (...a) => execFileSync("git", ["-C", path, ...a], { encoding: "utf8" }).trim(); return git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") ? "+" : ""); };
-const sources = Object.fromEntries([[pkg.name, commitOf(rootPath)], ...packages.map(({ name, path }) => [name, (name.startsWith("@aerobeat/theme-") || name === "@aerobeat/web-renderer" || name === "@aerobeat/web-content") ? releaseDependencyPins.find((p) => p.name === name).commit.slice(0, 7) : commitOf(path)])]);
+const sources = Object.fromEntries([[pkg.name, commitOf(rootPath)], ...packages.map(({ name, commit }) => [name, commit.slice(0, 7)])]);
 // Menu theme files: a theme loads them with new URL("../" + path, import.meta.url), which from the
 // bundle (assets/*.js) is <base>/assets/... and <base>/fonts/...; emit each theme's committed asset
 // and font files at those paths. Names must not collide (themes, game assets).
