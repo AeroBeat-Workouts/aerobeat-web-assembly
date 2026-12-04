@@ -42,6 +42,7 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
       if (disposed || !shown || disabled || !used.has(`recording-${name}`)) return;
       // A pending old target cannot start or leave a newly armed camera-only screen.
       if (snapshot.cameraOnly && (action === "play" || (snapshot.cameraArmed && action !== "stop-camera"))) return;
+      if (action === "camera-role" && (snapshot.busy || snapshot.cameraArmed)) return;
       onAction(action, data);
     }
   });
@@ -128,7 +129,14 @@ export function createWorkoutRecordingPanel({ kit, onAction }) {
     } else {
       button("same-setup", `Same setup: ${state.sameSetup ? 'On' : 'Off'}`, 390, 790, "same-setup", undefined, !state.pro || state.busy || !state.canCompareSetup);
       button("enable", "Enable recording mode", 800, 790, "enable-camera", { role: state.cameraRole ?? "front" }, !state.pro || state.busy || state.cameraArmed);
-      button("role", state.cameraRole === "side" ? "Camera: Side" : "Camera: Front", 1210, 790, "camera-role", state.cameraRole === "side" ? "front" : "side", state.busy || state.cameraArmed);
+      const modes = {
+        "play-front": { label: "Play here + Front camera", next: "front-only" },
+        "front-only": { label: "Front camera only", next: "side-only" },
+        "side-only": { label: "Side camera only", next: "play-front" }
+      };
+      const cameraMode = state.cameraMode === undefined ? "play-front" : state.cameraMode;
+      const mode = Object.hasOwn(modes, cameraMode) ? modes[cameraMode] : null;
+      button("role", mode?.label ?? "Camera mode unavailable", 1210, 790, "camera-role", mode?.next, state.busy || state.cameraArmed || !mode);
       if (!state.cameraOnly) button("play", "Play", 800, 880, "play", undefined, !state.pro || state.busy || !cameras.some((camera) => camera.status === "ready"));
       button("stop-camera", "Stop camera", 1210, 880, "stop-camera", undefined, !state.cameraArmed);
       slots.forEach((slot, index) => button(`slot-${index}`, text(slot.label, `Workout ${index + 1}`), 390 + index * 410, 680, "feedback", slot.id));

@@ -46,11 +46,38 @@ test('camera role is explicit, readiness gates play, polling preserves existing 
   assert.equal(s.added, added);
   assert.equal(play.disabled, false); play.onSelect();
   s.live.get('recording-role').onSelect();
-  assert.deepEqual(s.calls, [['play', undefined],['camera-role','side']]);
+  assert.deepEqual(s.calls, [['play', undefined],['camera-role','front-only']]);
   s.panel.update({cameraArmed:true});
   assert.equal(s.live.get('recording-enable').disabled,true);
   s.live.get('recording-enable').onSelect();
   assert.equal(s.calls.length,2, 'arming again must not open and leak another camera stream');
+});
+
+test('three approved modes cycle their pinned payloads, independently of video role, without legacy fallback', () => {
+  const s = setup(); s.panel.show({ pro: true, cameraRole: 'side' });
+  assert.equal(s.live.get('recording-role').label, 'Play here + Front camera', 'missing mode defaults to combined, not videoRole');
+  for (const [cameraMode, cameraOnly, label, next] of [
+    ['play-front', false, 'Play here + Front camera', 'front-only'],
+    ['front-only', true, 'Front camera only', 'side-only'],
+    ['side-only', true, 'Side camera only', 'play-front']
+  ]) {
+    s.panel.update({ cameraMode, cameraOnly, cameraArmed: false, busy: false });
+    const role = s.live.get('recording-role'), stale = role.onSelect;
+    assert.equal(role.label, label); role.onSelect();
+    assert.deepEqual(s.calls.at(-1), ['camera-role', next]);
+    const count = s.calls.length;
+    s.panel.update({ busy: true }); stale(); assert.equal(s.calls.length, count);
+    s.panel.update({ busy: false, cameraArmed: true }); stale(); assert.equal(s.calls.length, count);
+    // Local Stop leaves this exact camera-only mode selected and restores the roles/consent panel.
+    s.panel.update({ cameraArmed: false });
+    assert.equal(s.live.get('recording-role').label, label);
+    assert.equal(s.live.has('recording-play'), !cameraOnly);
+  }
+  for (const cameraMode of ['front', 'side', 'unknown', '']) {
+    s.panel.update({ cameraMode, cameraArmed: false, busy: false });
+    const role = s.live.get('recording-role'), count = s.calls.length;
+    assert.equal(role.disabled, true); role.onSelect(); assert.equal(s.calls.length, count);
+  }
 });
 
 test('recording and early-end feedback share panel without starting another recording', () => {
