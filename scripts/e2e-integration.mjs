@@ -1783,7 +1783,11 @@ async function round5FirstVertical(J) {
       else {
         await page.mouse.move(p.x, p.y);
         // Genuine camera wrists own hover while tracking; click remains a parallel native path (hands.js237–241).
-        if (!allowDisabled && !await ev(() => window.__integration.menu.hands.tracking)) must(`${J.j} mouse hovers ${key}`, await until(page, (id) => window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true, p.id, 6000));
+        if (!allowDisabled && !await ev(() => window.__integration.menu.hands.tracking)) must(`${J.j} mouse reaches ${key} native hover or completed permission selection`, await until(page, ([id, key]) =>
+          window.__integration.menu.hands.targets.find((t) => t.name === id)?.hovered === true
+          // Observed Allow selection can complete and disable the part before the hover sample.
+          || (key === 'allow-camera' && window.__round5ClickEvents.some((event) => event.before?.id === id
+            && event.targetTags?.[0] === 'BUTTON' && event.before.flash > 0 && event.afterCaptureMicrotask?.disabled === true)), [p.id, key], 6000));
         await page.mouse.click(p.x, p.y, { delay: 80 }); await rest(J);
       }
       inputs.push({ type: round5Input, key, id: p.id, x: p.x, y: p.y, disabled: p.disabled });
