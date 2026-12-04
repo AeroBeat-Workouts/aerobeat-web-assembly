@@ -1418,7 +1418,7 @@ ok((await v2()).friends === 'offline' && await part('v2-join-sam') === null && a
 await demoAction('v2-friends-empty'); await checkpoint();
 ok((await part('v2-friends-empty'))?.text.join(' ').includes('Find your workout crew'), 'empty friends state draws its own invitation');
 ok(await page.evaluate(() => {
-  const live = key => window.__ml.kit.items.find(i => i.key === key && i.alive && !i.removing);
+  const live = key => [...window.__ml.kit.items].find(i => i.key === key && i.alive && !i.removing);
   const invitation = live('v2-friends-empty'), panel = live('v2-community');
   return !!invitation && !!panel && Number.isFinite(invitation.depth) && invitation.depth < panel.depth;
 }), 'empty Friends invitation is in front of its depth-tested parent, never coplanar in stereo');
