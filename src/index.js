@@ -308,7 +308,9 @@ export class AeroGame extends HTMLElement {
   }
 
   syncAuthoredTransitionPresentation(prepared) {
-    const theme = this.authoredTransitionSelection?.cueTheme ?? "aqua";
+    // C4 approved the existing frutiger-aero engine theme → Aqua sign only.
+    // Winter/New Year are mockup variants, not native environment selections.
+    const theme = "aqua";
     if (prepared === this.presentedAuthoredTransitions && theme === this.presentedTransitionTheme) return;
     const renderer = this.graph.renderer;
     if (prepared && typeof renderer.setTransitionCueTimeline !== "function") throw new Error("Renderer does not support authored transition cues");
