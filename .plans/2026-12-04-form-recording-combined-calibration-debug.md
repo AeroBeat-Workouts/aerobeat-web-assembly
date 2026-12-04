@@ -1,6 +1,6 @@
 # Combined recording: use a camera input that can calibrate
 
-Status: diagnosis complete; actual moving-camera input not yet exercised here. C4 at16:28 explicitly rejected the initially proposed held single-frame input. The decision below supersedes that proposal.
+Status: COMPLETE. Actual222956 passed61/61 in1,123 seconds using the approved real moving clip. Normal calibration, all original songs, continuous silent video, real storage and saved-video Feedback passed without any product or timing change. Both native and Pico services are fully cleaned up. C4's16:28 rejection of frozen single-frame input remains binding; none was generated or used here.
 Owner: Task Lead session-aea0dbac-1652-439d-97e6-f016fdc9eb49.
 Beads: f0hw.24.5 and f0hw.24.5.2. Parent plan: 2026-12-03-form-recording-design.md.
 
@@ -60,10 +60,10 @@ Short staging job125 was collected exit0. The independent Pico user service owne
 
 Problem: combined natural recording cannot yet reach real gameplay.
 Observed symptom: native T-pose checklist waits; playing timeout;40/41, exit1.
-Root cause: likely unsuitable movement input; confirmation pending suitable-input run.
+Root cause: the original QA input was unsuitable for this calibration flow. The approved real moving clip reached playing with the unchanged product and completed the full workout. No general calibration regression was demonstrated.
 Evidence: actual failure screenshot/log, ffprobe13.8s, current fixture selection, existing My Music solution.
 Failed approaches: none for calibration; backend selector fix was a different defect.
 Corrective action: C4 rejected frozen held input; obtain Derrick's real moving clip from Integration and use the existing override.
 Verification test: same unmodified app/API, real calibration and full935-second actual save flow.
 Related components: e2e-integration fakeCamera, existing My Music input generation, normal camera/CV calibration.
-Remaining uncertainty: actual suitable-input outcome and isolated chunk request failure.
+Verification: actual222956 passed61/61, including normal calibration, four original songs and natural End, one complete Front manifest,31,206 decoded silent VP8 frames and native refreshed saved/paused Feedback. FIRST final UNMODIFIED127-thread/12-process proof and rawcase/final/cleanup0 passed; Parent independently proved its own entire Pico service and recorded processes absent after exit at17:52:35.426. See the parent plan for evidence. The old isolated chunk-request cause remains unknown, not waived; no corresponding failure occurred in the successful case. Production integration and installed acceptance remain separate and open.
