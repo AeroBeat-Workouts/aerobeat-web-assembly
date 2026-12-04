@@ -1,5 +1,7 @@
+// @ts-check
 import assert from "node:assert/strict";
-import { createKneeHandSequenceRuntimeConfig as create, initialKneeHandSequenceTuning as tuning } from "../src/knee-hand-sequence-runtime.js";
+import { createKneeHandSequenceRuntimeConfig as create, createXrKneeHandSequenceRuntimeConfig as createXr, initialKneeHandSequenceTuning as tuning } from "../src/knee-hand-sequence-runtime.js";
+import { xrTposeCalibration, xrModeCalibration, xrHalfShoulderWidthM, xrShoulderToEyeRatio, xrPointToJudge } from "../src/xr-equipment-source.js";
 
 // Factory-only source regression. No SDK loader, browser or device acceptance.
 const model = () => ({
@@ -141,6 +143,93 @@ check("Normal and Seated share one formula; legs and legacy cells are irrelevant
 check("bad action, hand, placement, timing or tuning returns null, never rewritten phases", () => {
   for (const patch of [{ type: "knee_left" }, { endpointSide: "right" }, { placement: { kind: "cell", side: "left" } }, { hands: [] }, { hands: ["left", "left"] }, { hands: ["leg"] }, { phases: null }]) assert.equal(create({ ...event(), ...patch }, model()), null);
   for (const patch of [{ reachFraction: 0 }, { reachFraction: 2 }, { minimumConfidence: NaN }, { holdDurationMs: 700 }, { contactToleranceMs: 900 }, { terminalProgress: 2 }]) assert.equal(create(event(), model(), { ...tuning, ...patch }), null);
+});
+
+// Use the owning real XR T-pose and mode conversion, not a fabricated webcam model.
+const xrHead = { position: { x: 0.2, y: 1.7, z: 0.1 } };
+const xrGrip = (side, shoulderY = xrHead.position.y * xrShoulderToEyeRatio) => ({
+  position: { x: xrHead.position.x + (side === "left" ? -0.8 : 0.8), y: shoulderY, z: xrHead.position.z + 0.08 },
+  orientation: { x: 0, y: 0, z: 0, w: 1 }
+});
+function committedXr(activeHand = null, seated = false, shoulderY) {
+  const grips = { left: activeHand === "right" ? null : xrGrip("left", shoulderY), right: activeHand === "left" ? null : xrGrip("right", shoulderY) };
+  const body = xrTposeCalibration(grips, xrHead, { activeHand, seated });
+  assert.ok(body, "actual selected-controller T-pose must qualify");
+  return { calibrationId: `actual-xr-tpose-${activeHand ?? "both"}`, calibration: xrModeCalibration(body, "boxing"), activeHand };
+}
+function xrWithinReach(config, committed, authored) {
+  assert.ok(config);
+  assert.deepEqual(Object.keys(config.trails).sort(), [...authored.hands].sort());
+  const calibration = committed.calibration;
+  const halfWidth = xrHalfShoulderWidthM / calibration.cellMetres;
+  const radius = (calibration.armSpanM / 2 - xrHalfShoulderWidthM) / calibration.cellMetres * tuning.reachFraction;
+  for (const hand of authored.hands) {
+    const trail = config.trails[hand];
+    assert.ok(trail[0].y > 1 && trail[1].y < 1);
+    assert.ok(Math.hypot(trail[1].x - trail[0].x, trail[1].y - trail[0].y) > 0);
+    const shoulderX = 1.5 + (hand === "left" ? -halfWidth : halfWidth);
+    for (let step = 0; step <= 100; step++) {
+      const t = step / 100;
+      const x = trail[0].x + (trail[1].x - trail[0].x) * t;
+      const y = trail[0].y + (trail[1].y - trail[0].y) * t;
+      assert.ok(Number.isFinite(x) && Number.isFinite(y));
+      assert.ok(Math.hypot(x - shoulderX, y - 1) <= radius + 1e-9);
+    }
+  }
+}
+
+check("XR actual two-controller T-pose gives strict shared reachable geometry without phase edits", () => {
+  const committed = deepFreeze(committedXr()); const e = deepFreeze(event());
+  const before = JSON.stringify({ committed, e });
+  const config = createXr(e, committed);
+  xrWithinReach(config, committed, e);
+  assert.deepEqual(Object.keys(config).sort(), Object.keys(create(e, model())).sort());
+  for (const key of Object.keys(config).filter(key => key !== "trails")) assert.equal(config[key], tuning[key]);
+  assert.equal(Object.isFrozen(config.trails.left[0]), true);
+  assert.equal(JSON.stringify({ committed, e }), before);
+  // The unchanged XR physical mapping anchors judge Y=1 at committed shoulder height.
+  close(xrPointToJudge(committed.calibration, { x: committed.calibration.bodyCentreM.x, y: committed.calibration.shoulderHeightM, z: committed.calibration.bodyCentreM.z }).y, 1);
+});
+
+check("XR actual singleton T-pose accepts absent inactive grip for both authored endpoint sides", () => {
+  for (const hand of ["left", "right"]) for (const side of ["left", "right"]) {
+    const committed = committedXr(hand); const e = event(side, [hand]);
+    const config = createXr(e, committed);
+    xrWithinReach(config, committed, e);
+    close(config.trails[hand][0].x, 1.5 + (hand === "left" ? -1 : 1) * xrHalfShoulderWidthM / committed.calibration.cellMetres);
+    assert.equal(Object.hasOwn(config.trails, hand === "left" ? "right" : "left"), false);
+  }
+  assert.equal(xrTposeCalibration({ left: xrGrip("left"), right: null }, xrHead), null);
+});
+
+check("XR requires committed ID and complete valid calibration, never defaults", () => {
+  const committed = committedXr();
+  for (const patch of [{ calibrationId: null }, { calibrationId: "" }, { calibrationId: undefined }, { calibration: null }, { calibration: undefined }, { calibration: {} }]) assert.equal(createXr(event(), { ...committed, ...patch }), null);
+  assert.equal(createXr(event(), null), null);
+  assert.equal(createXr(event()), null);
+  for (const patch of [{ cellMetres: 0 }, { cellMetres: NaN }, { armSpanM: Infinity }, { armSpanM: 0.2 }, { shoulderHeightM: null }, { facingYawRad: undefined }, { hitPlaneDistanceM: -1 }, { bodyCentreM: { x: 0, z: NaN } }]) assert.equal(createXr(event(), { ...committed, calibration: { ...committed.calibration, ...patch } }), null);
+});
+
+check("XR active global hand must match explicit authored singleton; no both-hand downgrade", () => {
+  for (const hand of ["left", "right"]) {
+    const committed = committedXr(hand);
+    assert.equal(createXr(event(), committed), null);
+    assert.equal(createXr(event("left", [hand === "left" ? "right" : "left"]), committed), null);
+  }
+  for (const activeHand of [undefined, "both", 1]) assert.equal(createXr(event(), { ...committedXr(), activeHand }), null);
+});
+
+check("XR Normal and Seated use identical math with actual committed shoulder root", () => {
+  const normal = committedXr(); const seated = committedXr(null, true);
+  assert.deepEqual(createXr(event(), normal), createXr({ ...event(), seated: true }, seated));
+  for (const activeHand of [null, "left", "right"]) {
+    const lowSeated = committedXr(activeHand, true, 1.15);
+    const e = event("right", activeHand ? [activeHand] : ["left", "right"]);
+    const config = createXr(e, lowSeated);
+    xrWithinReach(config, lowSeated, e);
+    close(lowSeated.calibration.shoulderHeightM, 1.15);
+    assert.deepEqual(config, createXr({ ...e, seated: false }, lowSeated));
+  }
 });
 
 console.log(`${checks}/${checks} knee hand sequence runtime factory checks passed (source-only).`);

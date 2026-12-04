@@ -1,5 +1,7 @@
 // @ts-check
 
+import { xrHalfShoulderWidthM } from "./xr-equipment-source.js";
+
 /** C19 INITIAL DEVICE-TEST values, not measured defaults or overhead ROM. */
 export const initialKneeHandSequenceTuning = Object.freeze({
   reachFraction: 0.85,
@@ -40,17 +42,55 @@ export function createKneeHandSequenceRuntimeConfig(event, calibrationModel, tun
       typeof model.calibrationId !== "string" || !model.calibrationId ||
       !["calibrated", "cooldown"].includes(model.calibrationState) || model.readiness !== "countdown" ||
       model.freshCalibrationRequired !== false || model.retainedGeometryDimmed !== false || model.invalidationReason !== null) return null;
+  const metrics = model.calibratedArmMetrics;
+  if (!metrics || !positive(metrics.shoulderWidthWorldUnits) || !finite(model.calibratedShoulderWorldY) ||
+      !finite(model.normalizedNoseBaseline?.x) || !finite(model.normalizedNoseBaseline?.y)) return null;
+  return createReachDiskConfig(event, {
+    centerX: 4 * model.normalizedNoseBaseline.x - 0.5,
+    shoulderY: model.calibratedShoulderWorldY,
+    halfWidth: metrics.shoulderWidthWorldUnits / 2,
+    armSpans: metrics.shoulderToWristWorldUnits,
+    activeHand: metrics.activeHand
+  }, tuning);
+}
+
+/**
+ * Actual committed XR controller T-pose envelope, not a webcam calibration model.
+ * Caller supplies presentation.playCalibrationId and presentation.calibration
+ * only after genuine T-pose commitment; no default/head-only calibration here.
+ * Existing XR shoulders are policy estimates, not anatomical measurements or
+ * measured overhead ROM. Judge Y=1 maps through the unchanged physical root to
+ * this calibration's actual shoulderHeightM; no physical height is invented.
+ */
+export function createXrKneeHandSequenceRuntimeConfig(event, committed, tuning = initialKneeHandSequenceTuning) {
+  const calibration = committed?.calibration;
+  if (typeof committed?.calibrationId !== "string" || !committed.calibrationId || !calibration ||
+      !positive(calibration.cellMetres) || !positive(calibration.armSpanM) || !positive(calibration.shoulderHeightM) ||
+      !finite(calibration.facingYawRad) || !finite(calibration.hitPlaneDistanceM) || calibration.hitPlaneDistanceM < 0 ||
+      !finite(calibration.bodyCentreM?.x) || !finite(calibration.bodyCentreM?.z)) return null;
+  const span = (calibration.armSpanM / 2 - xrHalfShoulderWidthM) / calibration.cellMetres;
+  if (!positive(span)) return null;
+  // Populate only the actual selected-arm envelope; never synthesize an inactive pose.
+  const activeHand = committed.activeHand;
+  return createReachDiskConfig(event, {
+    centerX: 1.5,
+    shoulderY: 1,
+    halfWidth: xrHalfShoulderWidthM / calibration.cellMetres,
+    armSpans: { left: activeHand === "right" ? null : span, right: activeHand === "left" ? null : span },
+    activeHand
+  }, tuning);
+}
+
+/** Shared pure projected reach-disk construction; input authority stays at each entrypoint. */
+function createReachDiskConfig(event, { centerX, shoulderY, halfWidth, armSpans, activeHand }, tuning) {
   const side = event?.type === "knee_drop_left" ? "left" : event?.type === "knee_drop_right" ? "right" : null;
   if (!side || event.endpointSide !== side || event.placement?.kind !== "calibrated_upper_reach" || event.placement.side !== side) return null;
   const hands = event.hands;
   if (!Array.isArray(hands) || hands.length < 1 || hands.length > 2 || new Set(hands).size !== hands.length || hands.some(hand => hand !== "left" && hand !== "right")) return null;
-  const metrics = model.calibratedArmMetrics;
   // A singleton is authored explicitly; never silently weaken a both-hand cue.
-  if (!metrics || (metrics.activeHand !== null && (hands.length !== 1 || hands[0] !== metrics.activeHand))) return null;
-  if (metrics.activeHand !== null && metrics.activeHand !== "left" && metrics.activeHand !== "right") return null;
-  if (!positive(metrics.shoulderWidthWorldUnits) || !finite(model.calibratedShoulderWorldY) ||
-      !finite(model.normalizedNoseBaseline?.x) || !finite(model.normalizedNoseBaseline?.y) ||
-      hands.some(hand => !positive(metrics.shoulderToWristWorldUnits?.[hand]))) return null;
+  if (activeHand !== null && activeHand !== "left" && activeHand !== "right") return null;
+  if (activeHand !== null && (hands.length !== 1 || hands[0] !== activeHand)) return null;
+  if (!finite(centerX) || !finite(shoulderY) || !positive(halfWidth) || hands.some(hand => !positive(armSpans?.[hand]))) return null;
   if (!tuning || !positive(tuning.reachFraction) || tuning.reachFraction > 1 || !positive(tuning.gripSeparationWU) ||
       !positive(tuning.endpointSideFraction) || !positive(tuning.terminalDropFraction)) return null;
   const settings = Object.fromEntries(toleranceKeys.map(key => [key, tuning[key]]));
@@ -63,10 +103,7 @@ export function createKneeHandSequenceRuntimeConfig(event, calibrationModel, tun
   if (!times.every(finite) || times.some((time, i) => i > 0 && time <= times[i - 1]) ||
       settings.holdDurationMs > times[2] - times[1] || times[3] + settings.contactToleranceMs > times[4]) return null;
 
-  const centerX = 4 * model.normalizedNoseBaseline.x - 0.5;
-  const shoulderY = model.calibratedShoulderWorldY;
-  const halfWidth = metrics.shoulderWidthWorldUnits / 2;
-  const spans = hands.map(hand => metrics.shoulderToWristWorldUnits[hand]);
+  const spans = hands.map(hand => armSpans[hand]);
   const radii = spans.map(span => span * tuning.reachFraction);
   const shoulders = hands.map(hand => centerX + sideSign(hand) * halfWidth);
   const offsets = hands.map(hand => hands.length === 2 ? sideSign(hand) * tuning.gripSeparationWU / 2 : 0);

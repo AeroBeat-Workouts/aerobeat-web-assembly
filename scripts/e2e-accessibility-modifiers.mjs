@@ -1,0 +1,782 @@
+// @ts-check
+// Remote-only built-game check, parent Beads 2i8p / 4go3. NEVER launches a browser/server.
+// Run only in the parent's assigned browser slot. No menu/tier or installed acceptance claim.
+// Required: AEROBEAT_TEST_URL and AEROBEAT_E2E_BROWSER_WS (Playwright server),
+// or AEROBEAT_BROWSER_CDP (CDP HTTP/WS endpoint). Optional AEROBEAT_PLAYWRIGHT_MODULE.
+// AEROBEAT_FIXTURE_ZIP: existing genuine Beat Saber ZIP on this controlling host;
+// otherwise imports the existing project fixture map 1dcf4 over the real network.
+// AEROBEAT_MAP_ID / AEROBEAT_MAP_VERSION can pin that acquisition instead.
+// Remote browser must already have fake-camera/autoplay/WebGL flags and any Y4M file.
+// AEROBEAT_INPUTS=flat,vr AEROBEAT_MODES=flow,boxing AEROBEAT_HANDS=left,right
+// AEROBEAT_POSE_MODE=landmarks: explicit opt-in, real fakecam+CV; synthetic CV OUTPUT only.
+// AEROBEAT_POSE_MODE=camera (default): untouched CV, parent recording must calibrate;
+// controlled missing-hand tests are reported as gaps, never simulated passes.
+// AEROBEAT_CAMERA_LOSS=1: opt-in native track.enabled=false black-frame safety
+// check after manual pause/resume; FULL CAMERA LOSS, never isolated wrist proof.
+// Always restores the native track's prior enabled value; no service/frame injection.
+// AEROBEAT_CAMERA_MOTION=1: opt-in 45s calibration/play untouched-CV observation using
+// held5-then-real-opposite-swings6.y4m (11s loop). No pose/clock injection.
+// MediaStream modulo time is NOT file phase. A tiny raw-pixel/RVFC observer
+// requires >=1.5s unchanged frames then a cut; only .75–4.5s after that cut qualifies.
+// AEROBEAT_IWER points at the project's iwer.min.js; screenshots/results in AEROBEAT_OUT.
+// Adapted from e2e-vr-visual-test.mjs (IWER setup, genuine map import, webcam CV seam).
+// Requires native pitch-preserving graph audio. A separate stopped-session 440Hz
+// Blob probe measures the real graph service; it is not imported-song pitch/scoring proof.
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createProfileBrowserNoiseCollector } from './profile-browser-noise-policy.mjs';
+import { isExpectedReadPixelsWarning } from './readpixels-console-policy.js';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = process.env;
+const url = env.AEROBEAT_TEST_URL;
+const ws = env.AEROBEAT_E2E_BROWSER_WS ?? env.AEROBEAT_BROWSER_WS;
+const cdp = env.AEROBEAT_BROWSER_CDP;
+const inputs = (env.AEROBEAT_INPUTS ?? 'flat,vr').split(',');
+const modes = (env.AEROBEAT_MODES ?? 'flow,boxing').split(',');
+const hands = (env.AEROBEAT_HANDS ?? 'left,right').split(',');
+const poseMode = env.AEROBEAT_POSE_MODE ?? 'camera';
+const defaults = { seated: false, oneHanded: null, speed: 1, mirror: false };
+const out = path.resolve(env.AEROBEAT_OUT ?? path.join(repo, '.tmp', `accessibility-${Date.now()}`));
+mkdirSync(out, { recursive: true });
+const report = { evidence: 'unexecuted', installedAcceptance: false, url, poseMode, fixture: env.AEROBEAT_FIXTURE_ZIP ?? `beatsaver:${env.AEROBEAT_MAP_ID ?? '1dcf4'}`, cases: [], gaps: [], setupError: null };
+let browser;
+const contexts = new Set();
+const writeReport = () => writeFileSync(path.join(out, 'results.json'), JSON.stringify(report, null, 2));
+const check = (row, name, pass, actual) => {
+  row.checks.push({ name, pass: Boolean(pass), actual });
+  if (!pass) throw new Error(name);
+};
+const snapshot = (game) => game.evaluate(g => ({
+  modifiers: g.getWorkoutModifiersSnapshot(),
+  session: g.graph.gameplay.getSnapshot().session,
+  clock: g.graph.audio.getClockSnapshot(), rate: g.graph.audio.getPlaybackRate?.(),
+  content: g.graph.content.getSnapshot(), input: g.graph.input.getSnapshot(),
+  equipment: g.xrEquipment?.frame?.equipmentPoses?.map(p => ({ role: p.role })) ?? null,
+  error: g.lastError ?? null,
+}));
+const stateWait = (page, states, timeout = 30000) => page.waitForFunction(expected => expected.includes(document.querySelector('aero-game')?.graph?.gameplay.getSnapshot().session?.state), states, { timeout });
+const nativeMusicSample = game => game.evaluate(g => ({
+  clock: g.graph.audio.getClockSnapshot(), apiRate: g.graph.audio.getPlaybackRate(), sourceId: g.graph.audio.getSource()?.id,
+  media: (window.__accessibilityMedia ?? []).map((record, index) => ({ index,
+    contextTimeSeconds: record.context.currentTime, contextState: record.context.state,
+    mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate,
+    preservesPitch: record.element.preservesPitch, duration: record.element.duration,
+    paused: record.element.paused, ended: record.element.ended, readyState: record.element.readyState,
+    localBlob: record.element.src.startsWith('blob:'), errorCode: record.element.error?.code ?? null
+  }))
+}));
+const activeMedia = sample => sample.media.filter(media => !media.paused && !media.ended && media.contextState === 'running');
+
+// Separate stopped-session service probe, adapted from the real audio package's
+// 440Hz regression. Uses THIS graph's public audio API/context, never a replacement
+// AudioContext or service. This is not a BeatSaver chart, score or pitch-quality test.
+async function pitchProbe(game) {
+  return game.evaluate(async g => {
+    const audio = g.graph.audio;
+    const evidence = { kind: 'actual graph audio; local original 440Hz WAV, client-only Blob; no gameplay proof', results: [], error: null, restorationError: null };
+    const before = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
+    evidence.before = before;
+    let restoreBytes = null, changedSource = false;
+    const analysers = [];
+    const bounded = async operation => {
+      let timer;
+      try { return await Promise.race([operation, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Native graph-audio operation exceeded 20s')), 20000); })]); }
+      finally { clearTimeout(timer); }
+    };
+    try {
+      if (!['stopped', 'completed'].includes(before.session)) throw new Error('Pitch probe requires a genuinely terminal gameplay session');
+      const content = g.graph.content.getSnapshot();
+      if (before.source?.kind !== 'array-buffer' || !content.song?.audio?.filePath) throw new Error('Imported source cannot be restored through public content asset/audio APIs');
+      const asset = g.graph.content.readAsset(content.song.audio.filePath);
+      restoreBytes = asset.buffer.slice(asset.byteOffset, asset.byteOffset + asset.byteLength);
+      const sampleRate = 44100, length = sampleRate * 4;
+      const wav = new ArrayBuffer(44 + length * 2), view = new DataView(wav);
+      const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+      text(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); text(8, 'WAVE'); text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, length * 2, true);
+      for (let i = 0; i < length; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / sampleRate) * 12000), true);
+      // Public audio lease lifecycle only, in this isolated stopped game context.
+      // This service probe does not stand in for the preceding real XR lease test.
+      if (before.status.leaseState !== 'active') await bounded(audio.activateLease());
+      for (const rate of [.75, 1.25]) {
+        await bounded(audio.stop());
+        audio.setPlaybackRate(rate);
+        const mark = window.__accessibilityMedia.length;
+        changedSource = true;
+        const loaded = await bounded(audio.load({ id: `accessibility-pitch-${rate}`, kind: 'blob', label: 'Local original 440Hz WAV', blob: new Blob([wav], { type: 'audio/wav' }), contentType: 'audio/wav' }));
+        if (loaded.status.state !== 'ready') throw new Error(`Pitch WAV load failed: ${JSON.stringify(loaded.status)}`);
+        const created = window.__accessibilityMedia.slice(mark);
+        if (created.length !== 1) throw new Error(`Expected exactly one actual native media source, got ${created.length}`);
+        const record = created[0], analyser = record.context.createAnalyser();
+        analysers.push(analyser);
+        analyser.fftSize = 32768; analyser.smoothingTimeConstant = 0;
+        record.source.connect(analyser); // Observe real audio samples, without rerouting the Music bus.
+        const playing = await bounded(audio.play());
+        if (playing.status.state !== 'playing') throw new Error(`Pitch WAV play failed: ${JSON.stringify(playing.status)}`);
+        const sample = () => ({ clock: audio.getClockSnapshot(), wallTimeMs: performance.now(), leaseState: audio.getStatus().leaseState, contextTimeSeconds: record.context.currentTime, mediaPositionSeconds: record.element.currentTime, rate: record.element.playbackRate, preservesPitch: record.element.preservesPitch, localBlob: record.element.src.startsWith('blob:'), paused: record.element.paused, contextState: record.context.state, sourceId: audio.getSource()?.id, sourceCount: window.__accessibilityMedia.length, sameNativeSource: window.__accessibilityMedia.at(-1)?.element === record.element && window.__accessibilityMedia.at(-1)?.source === record.source });
+        const a = sample();
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const b = sample(), bins = new Float32Array(analyser.frequencyBinCount);
+        analyser.getFloatFrequencyData(bins);
+        let peakDb = -Infinity, peakIndex = 0;
+        for (let i = Math.floor(200 * analyser.fftSize / record.context.sampleRate); i < Math.ceil(800 * analyser.fftSize / record.context.sampleRate); i++) if (bins[i] > peakDb) { peakDb = bins[i]; peakIndex = i; }
+        evidence.results.push({ rate, a, b, sourceId: audio.getSource()?.id, peakDb: Number.isFinite(peakDb) ? peakDb : null, peakHz: peakIndex * record.context.sampleRate / analyser.fftSize, contextDelta: b.contextTimeSeconds - a.contextTimeSeconds, mediaRatio: (b.mediaPositionSeconds - a.mediaPositionSeconds) / (b.contextTimeSeconds - a.contextTimeSeconds), clockRatio: (b.clock.positionSeconds - a.clock.positionSeconds) / (b.clock.contextTimeSeconds - a.clock.contextTimeSeconds) });
+        const lifecycle = evidence.results.at(-1).lifecycle = {};
+        lifecycle.stallA = sample();
+        const stallStart = performance.now();
+        while (performance.now() - stallStart < 500) { /* actual main-thread stall; native audio is untouched */ }
+        // Media time can be stable within a task: observe it only after a real task yield.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        lifecycle.stallB = sample();
+        await bounded(audio.pause()); lifecycle.pausedA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.pausedB = sample();
+        await bounded(audio.seek(.5)); lifecycle.pausedSeekA = sample();
+        await new Promise(resolve => setTimeout(resolve, 150)); lifecycle.pausedSeekB = sample();
+        // Paused decoder seeking may be deferred until play; retain both real positions.
+        await bounded(audio.play()); lifecycle.resumedA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.resumedB = sample();
+        await bounded(audio.seek(1)); lifecycle.playingSeekA = sample();
+        await new Promise(resolve => setTimeout(resolve, 200)); lifecycle.playingSeekB = sample();
+        // No waiting/stall events are dispatched or assumed.
+        await bounded(audio.stop()); analyser.disconnect();
+      }
+    } catch (error) { evidence.error = error.stack ?? String(error); }
+    finally {
+      try {
+        if (changedSource) {
+          await bounded(audio.stop()); audio.setPlaybackRate(before.rate);
+          const restored = await bounded(audio.load({ ...before.source, arrayBuffer: restoreBytes }, Number.isFinite(before.status.durationSeconds) ? { minimumDurationSeconds: before.status.durationSeconds } : {}));
+          if (restored.status.state !== 'ready') throw new Error(`Original imported audio restore failed: ${JSON.stringify(restored.status)}`);
+          await bounded(audio.stop());
+        }
+        if (before.status.leaseState === 'released') await audio.releaseLease();
+        else if (before.status.leaseState === 'inactive') await audio.pauseForLease();
+      } catch (error) { evidence.restorationError = error.stack ?? String(error); }
+      for (const analyser of analysers) analyser.disconnect();
+    }
+    evidence.after = { session: g.graph.gameplay.getSnapshot().session?.state, status: audio.getStatus(), source: audio.getSource(), rate: audio.getPlaybackRate(), packageId: g.graph.content.getSnapshot().packageId, variantId: g.graph.content.getSnapshot().selectedVariant?.variantId };
+    return evidence;
+  });
+}
+
+// This is NOT a replacement camera/CV/audio/content service. Only getLatestPoseFrame
+// is adapted at the existing runner's CV-output seam. Missing wrists are omitted,
+// not granted confidence or manufactured by the input/calibration service.
+async function installLandmarkFeed(game) {
+  await game.evaluate(g => {
+    const parent = g.parentNode, original = g.serviceGraphFactory;
+    const feed = window.__accessibilityPose = { mode: 'tpose', missing: null, frames: 0 };
+    g.remove();
+    g.serviceGraphFactory = options => {
+      const graph = original(options), real = graph.cv, cv = {};
+      for (const key of Object.getOwnPropertyNames(real)) {
+        const desc = Object.getOwnPropertyDescriptor(real, key);
+        if (desc.get) Object.defineProperty(cv, key, { get: () => real[key], enumerable: true });
+        else cv[key] = typeof desc.value === 'function' ? (...args) => real[key](...args) : desc.value;
+      }
+      cv.getLatestPoseFrame = () => {
+        if (!real.running) return undefined;
+        const y = feed.mode === 'tpose' ? .4 : .58;
+        const points = { nose: [.5, .2], left_shoulder: [.35, .4], right_shoulder: [.65, .4], left_elbow: [.2, y], right_elbow: [.8, y], left_wrist: [.05, y], right_wrist: [.95, y], left_hip: [.43, .68], right_hip: [.57, .68] };
+        feed.frames++;
+        return Object.freeze({ sourceId: 'aero.mediapipe.live', timestampMs: performance.now(), mirrored: true,
+          landmarks: Object.freeze(Object.entries(points).filter(([name]) => name !== `${feed.missing}_wrist` && name !== `${feed.missing}_elbow`).map(([name, [x, y]]) => Object.freeze({ name, x, y, confidence: .99 }))) });
+      };
+      return Object.freeze({ ...graph, cv: Object.freeze(cv) });
+    };
+    parent.append(g);
+  });
+}
+
+async function setMissing(page, input, hand, missing) {
+  if (input === 'flat') return page.evaluate(value => { window.__accessibilityPose.missing = value; }, missing ? hand : null);
+  return page.evaluate(({ hand, missing }) => { window.__xrDevice.controllers[hand].connected = !missing; }, { hand, missing });
+}
+
+async function importFixture(game, page) {
+  let result;
+  if (env.AEROBEAT_FIXTURE_ZIP) {
+    const bytes = [...readFileSync(env.AEROBEAT_FIXTURE_ZIP)];
+    result = await game.evaluate((g, bytes) => g.importLocalZip(new Uint8Array(bytes)), bytes);
+  } else {
+    result = await game.evaluate((g, fixture) => g.importBeatSaverById(fixture.id, fixture.version), { id: env.AEROBEAT_MAP_ID ?? '1dcf4', version: env.AEROBEAT_MAP_VERSION });
+  }
+  await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g.downloadedPlayable() && !g.pendingLibrarySelection; }, null, { timeout: 180000 });
+  if (env.AEROBEAT_DIFFICULTY !== undefined) {
+    const matches = result?.packages?.filter(entry => entry.difficultyId === env.AEROBEAT_DIFFICULTY) ?? [];
+    if (matches.length !== 1) throw new Error(`Requested exact difficulty ${JSON.stringify(env.AEROBEAT_DIFFICULTY)} is unavailable or ambiguous; imported: ${JSON.stringify(result?.packages?.map(entry => entry.difficultyId) ?? [])}`);
+    const { packageId } = matches[0];
+    // Normal library selection also updates downloaded-playable bookkeeping;
+    // selectContent(handle) alone leaves that selection pointing at the default.
+    await game.evaluate((g, target) => g.requestLibrarySelection(target.collectionId, target.packageId), { collectionId: result.collection.collectionId, packageId });
+    await page.waitForFunction(packageId => { const g = document.querySelector('aero-game'); return g.downloadedPlayable() && !g.pendingLibrarySelection && g.graph.content.getSnapshot().packageId === packageId; }, packageId, { timeout: 180000 });
+  }
+}
+
+function chartChecks(row, data, base, settings) {
+  const c = data.content, v = c.selectedVariant, events = c.resolvedEvents ?? [];
+  check(row, 'real imported nonempty chart', events.length > 0 && Boolean(c.song?.audio?.filePath), { packageId: c.packageId, variant: v, events: events.length, audio: c.song?.audio });
+  check(row, 'modified identity differs, unranked and local-only', v.ranked === false && v.localOnly === true && JSON.stringify(v.scoreIdentityHash) !== JSON.stringify(base.selectedVariant.scoreIdentityHash), v);
+  const expected = ['seated', `one_handed_${settings.oneHanded}`, settings.speed === .75 ? 'speed_slow' : 'speed_fast'];
+  check(row, 'legal seated/one-hand/speed modifiers reach content without mirror', expected.every(id => v.modifierIds.includes(id)) && !v.modifierIds.includes('mirror'), v.modifierIds);
+  const bad = [], times = [];
+  let targetCount = 0;
+  for (const e of events) {
+    const b = e.authoredBeat ?? e;
+    const type = b.type ?? e.type;
+    const cells = [b.placement, b.startPlacement, b.endPlacement, b.tailPlacement, (e.spatialTarget ?? b.spatialTarget)?.targetCell].filter(Number.isInteger);
+    if (/^(knee_|squat$|weave_|obstacle$|bomb$|guard$|arc$|burst$)/u.test(type)) bad.push({ eventId: e.eventId, type });
+    if (b.hand && b.hand !== settings.oneHanded || /_(left|right)$/u.test(type) && !type.endsWith(`_${settings.oneHanded}`)) bad.push({ eventId: e.eventId, hand: b.hand, type });
+    targetCount += cells.length;
+    if (cells.some(cell => cell !== (settings.oneHanded === 'left' ? 5 : 6))) bad.push({ eventId: e.eventId, cells });
+    times.push({ start: e.centerTimestampMs, end: e.intervalEndTimestampMs ?? e.centerTimestampMs });
+  }
+  check(row, 'seated reach and chosen physical hand, no two-hand/avoidance demands', targetCount > 0 && bad.length === 0, { targetCount, errors: bad.slice(0, 20) });
+  times.sort((a, b) => a.start - b.start);
+  const crowded = times.filter((t, i) => i > 0 && t.start < times[i - 1].end + 400 - .001);
+  check(row, 'one-hand intervals retain at least 400 song-ms recovery', crowded.length === 0, crowded.slice(0, 20));
+}
+
+// Controller-only subset of installSwingDriver in e2e-vr-visual-test.mjs:452–560.
+// Same calibration transform, 60-degree Flow blade and existing minimum-jerk
+// Boxing kinematics. No judgement, time, score or controller connectivity injection.
+async function installSwingDriver(game) {
+  await game.evaluate(g => {
+    const w = window;
+    const DIRS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0], 'up-left': [-Math.SQRT1_2, Math.SQRT1_2], 'up-right': [Math.SQRT1_2, Math.SQRT1_2], 'down-left': [-Math.SQRT1_2, -Math.SQRT1_2], 'down-right': [Math.SQRT1_2, -Math.SQRT1_2] };
+    const NAMES = ['up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
+    const yawQ = yaw => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+    const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+    const pitchQ = deg => { const h = deg * Math.PI / 360; return [Math.sin(h), 0, 0, Math.cos(h)]; };
+    w.__swing = {
+      plan: null, frameMs: 0, lastPoses: null, lastPoseMs: null,
+      toMetres(c, jx, jy, depthM = 0) { const right = (jx - 1.5) * c.cellMetres, up = c.shoulderHeightM + (jy - 1) * c.cellMetres, f = c.hitPlaneDistanceM + depthM, s = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad); return [c.bodyCentreM.x + right * co - f * s, up, c.bodyCentreM.z - right * s - f * co]; },
+      pose(hand, jx, jy, pitchDeg, depthM = 0) {
+        const c = g.xrPresentation.calibration, p = this.toMetres(c, jx, jy, depthM), q = mul(yawQ(c.facingYawRad), pitchQ(pitchDeg));
+        const d = w.__xrDevice.controllers[hand]; d.position.set(...p); d.quaternion.set(...q);
+      },
+      direction(beat) { return DIRS[typeof beat.direction === 'number' ? NAMES[beat.direction] : beat.direction] ?? DIRS.down; },
+      watchFrames() {
+        const poses = g.currentEquipmentPoses; if (!poses || poses === this.lastPoses) return;
+        const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+        if (this.lastPoseMs !== null && now > this.lastPoseMs && now - this.lastPoseMs < 400) this.frameMs = this.frameMs ? this.frameMs * .9 + (now - this.lastPoseMs) * .1 : now - this.lastPoseMs;
+        this.lastPoses = poses; this.lastPoseMs = now;
+      },
+      athlete() { return w.__vrBoxing.athlete(w.__xrDevice.position.y / .936); },
+      kinPose(p, now) {
+        const c = g.xrPresentation.calibration, sample = p.motion.at(now - p.atMs + p.leadMs), grip = w.__vrBoxing.bodyToGrip(p.athlete, p.hand, sample);
+        const s = Math.sin(c.facingYawRad), co = Math.cos(c.facingYawRad), r = grip.position.x, f = -grip.position.z;
+        const d = w.__xrDevice.controllers[p.hand]; d.position.set(c.bodyCentreM.x + r * co - f * s, grip.position.y, c.bodyCentreM.z - r * s - f * co);
+        d.quaternion.set(...mul(yawQ(c.facingYawRad), [grip.orientation.x, grip.orientation.y, grip.orientation.z, grip.orientation.w]));
+      },
+      tick() {
+        this.watchFrames();
+        const p = this.plan; if (!p || !g.xrPresentation) return;
+        const now = g.graph.audio.getClockSnapshot().positionSeconds * 1000;
+        if (p.kind === 'kin') this.kinPose(p, now);
+        else { const t = Math.max(0, Math.min(1, (now - (p.atMs - p.durationMs / 2)) / p.durationMs)), s = (t - .5) * p.lengthCells; this.pose(p.hand, p.jx + p.dir[0] * s, p.jy + p.dir[1] * s, 60); }
+        // Unlike the two-hand runner, never move or reconnect the inactive hand.
+      },
+      targets() {
+        return g.graph.content.getSnapshot().resolvedEvents.flatMap(e => {
+          const b = e.authoredBeat;
+          if (b?.type === 'note' && ['left', 'right'].includes(b.hand) && Number.isInteger(b.placement)) return [{ event: e, hand: b.hand, kind: 'swing' }];
+          if (/^(straight|hook|uppercut)_(left|right)$/u.test(b?.type ?? '') && Number.isInteger(e.spatialTarget?.targetCell ?? b?.spatialTarget?.targetCell)) return [{ event: e, hand: b.type.endsWith('_left') ? 'left' : 'right', kind: 'punch' }];
+          return [];
+        });
+      },
+      punchTarget(target) {
+        const e = target.event, b = e.authoredBeat, cell = e.spatialTarget?.targetCell ?? b.spatialTarget.targetCell, row = Math.floor(cell / 4), family = b.type.slice(0, b.type.indexOf('_'));
+        const tuning = typeof g.boxingHeightTuning === 'function' ? g.boxingHeightTuning(g.graph) : null, setup = g.activeSessionSetup ?? g.desiredGameSetup ?? {};
+        const jy = tuning ? tuning.shoulderWorldY + (tuning.offsets?.[family] ?? 0) : row === 0 ? 1 + (setup.topRowReachWU ?? .25) : row === 2 ? 1 - (setup.bottomRowReachWU ?? .25) : 1;
+        return { jx: cell % 4, jy, family };
+      },
+      aim(target) {
+        const e = target.event, b = e.authoredBeat;
+        if (target.kind === 'punch') {
+          const { jx, jy, family } = this.punchTarget(target), c = g.xrPresentation.calibration, a = this.athlete();
+          const tb = { right: (jx - 1.5) * c.cellMetres, up: c.shoulderHeightM + (jy - 1) * c.cellMetres };
+          const motion = w.__vrBoxing.punchMotion(a, family, target.hand, tb, c.hitPlaneDistanceM, 4);
+          this.plan = { kind: 'kin', family, eventId: e.eventId, hand: target.hand, athlete: a, motion, atMs: e.centerTimestampMs, leadMs: Math.min(150, this.frameMs), strokeMs: Math.round(motion.strokeMs), aimMissM: +motion.aimDistanceM.toFixed(3) };
+        } else this.plan = { kind: 'swing', eventId: e.eventId, hand: b.hand, jx: b.placement % 4, jy: 2 - Math.floor(b.placement / 4), dir: this.direction(b), atMs: e.centerTimestampMs, durationMs: 360, lengthCells: 2.4 };
+        this.tick();
+        return { ...this.plan, motion: undefined };
+      }
+    };
+    clearInterval(w.__swingTimer);
+    w.__swingTimer = setInterval(() => w.__swing.tick(), 4);
+  });
+}
+
+// Adapted hitRealNote: 20 wall seconds total, selected hand only, no audio seek,
+// no assumed verdict. Read real non-shadow judgement and XR partition delta.
+async function hitSelectedVrTarget(page, game, hand) {
+  const deadline = Date.now() + 20000, tried = [], attempts = [];
+  const scoreState = () => game.evaluate(g => g.graph.gameplay.getSnapshot().scorePartitions.map(p => ({ partitionId: String(p.partitionId), score: Number(p.score ?? 0), combo: p.combo })));
+  const before = await scoreState();
+  await installSwingDriver(game);
+  let hit = null;
+  try {
+    while (Date.now() < deadline && !hit) {
+      const next = await game.evaluate((g, options) => {
+        const clock = g.graph.audio.getClockSnapshot(), now = clock.positionSeconds * 1000;
+        if (!clock.playing) return null;
+        const swing = window.__swing;
+        const pick = swing.targets().find(t => t.hand === options.hand && t.event.centerTimestampMs > now + 900 && t.event.centerTimestampMs < now + options.remainingMs * g.graph.audio.getPlaybackRate() - 700 && !options.tried.includes(t.event.eventId));
+        if (!pick) return null;
+        return { eventId: pick.event.eventId, hand: pick.hand, kind: pick.kind, atMs: pick.event.centerTimestampMs, plan: swing.aim(pick) };
+      }, { hand, tried, remainingMs: deadline - Date.now() });
+      if (!next) { await page.waitForTimeout(Math.min(100, Math.max(0, deadline - Date.now()))); continue; }
+      tried.push(next.eventId);
+      const attempt = { ...next, judgement: null };
+      attempts.push(attempt);
+      while (Date.now() < deadline) {
+        const judged = await game.evaluate((g, id) => g.graph.gameplay.getJudgements().find(j => j.eventId === id && !j.shadow) ?? null, next.eventId);
+        if (judged) { attempt.judgement = judged; if (judged.result === 'hit') hit = { ...judged, hand: next.hand, kind: next.kind }; break; }
+        await page.waitForTimeout(Math.min(100, Math.max(0, deadline - Date.now())));
+      }
+    }
+  } finally {
+    await game.evaluate(() => { window.__swing.plan = null; clearInterval(window.__swingTimer); });
+  }
+  return { hand, hit, attempts, before, after: await scoreState(), elapsedMs: 20000 - Math.max(0, deadline - Date.now()), connections: await page.evaluate(() => Object.fromEntries(['left', 'right'].map(h => [h, window.__xrDevice.controllers[h].connected]))) };
+}
+
+// Observe actual commit notifications locally; remote polling can arrive seconds late.
+// MediaStream modulo time is never an authority for the fixture's recording cut.
+async function observeCameraMotion(page, game, hand) {
+  return game.evaluate((g, hand) => new Promise(resolve => {
+    const started = performance.now();
+    let finished = false, unsubscribe = () => {}, callbackId = null, video = null;
+    let anchor = null, lastFrame = null, lastPixels = null, stableSince = null, events = null;
+    const result = { hand, observer: 'synchronous gameplay.subscribe', beforeScore: 0, afterScore: 0, observations: [], freshHit: null, continuousMotionHit: null, pixelAnchors: [], pixelError: null, observerError: null, phaseLimitation: 'No actual stable-pixels-to-motion cut anchor yet; continuous-motion phase unknown.', last: null };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      try { unsubscribe(); } catch (error) { result.observerError = String(error); }
+      try { if (callbackId !== null && video) video.cancelVideoFrameCallback(callbackId); } catch (error) { result.pixelError = String(error); }
+      result.elapsedMs = performance.now() - started;
+      resolve(result);
+    };
+    const timeout = setTimeout(finish, 45000);
+    const sample = (state = g.graph.gameplay.getSnapshot()) => {
+    const input = g.graph.input.getSnapshot();
+    let getter = null, surfaceError = null;
+    try {
+      const surface = g.getCameraPreviewSurface?.();
+      video = surface instanceof HTMLVideoElement ? surface : surface?.videoElement ?? surface?.video ?? null;
+      if (video) getter = 'getCameraPreviewSurface';
+      if (!(video instanceof HTMLVideoElement) && typeof g.videoElement === 'function') { video = g.videoElement(); getter = 'videoElement'; }
+    } catch (error) { surfaceError = String(error); }
+    const hasTime = video instanceof HTMLVideoElement && Number.isFinite(video.currentTime);
+    const secondsSinceObservedCut = anchor && lastFrame ? lastFrame.mediaTime - anchor.mediaTime : null;
+    const frameFresh = lastFrame && performance.now() - lastFrame.observedAtMs <= 500;
+    return { observedAtMs: performance.now(), session: state.session, clock: g.graph.audio.getClockSnapshot(), rate: g.graph.audio.getPlaybackRate(),
+      score: state.scorePartitions.filter(p => !String(p.partitionId).endsWith('|input:xr')).reduce((n, p) => n + Number(p.score ?? 0), 0),
+      judgements: state.judgements.filter(j => !j.shadow),
+      events: events ??= g.graph.content.getSnapshot().resolvedEvents.map(e => ({ eventId: e.eventId, authoredBeat: e.authoredBeat })),
+      media: { getter, surfaceError, currentTime: hasTime ? video.currentTime : null, duration: Number.isFinite(video?.duration) ? video.duration : null,
+        sourceKind: video?.srcObject ? 'MediaStream (file-loop offset unknown)' : video?.currentSrc ? 'file-backed' : 'unavailable',
+        lastVideoFrame: lastFrame ? { ...lastFrame } : null, pixelCutAnchor: anchor ? { ...anchor } : null, secondsSinceObservedCut,
+        safePhase: Boolean(anchor && frameFresh && secondsSinceObservedCut >= .75 && secondsSinceObservedCut <= 4.5) },
+      cv: { status: g.graph.cv.getStatus(), frame: g.graph.cv.getLatestPoseFrame() },
+      input: { calibration: input.calibration, tracking: input.tracking, latestEvidence: input.latestEvidence },
+      equipment: g.currentEquipmentPoses ?? null };
+    };
+    let before;
+    try { before = sample(); } catch (error) { result.observerError = String(error); finish(); return; }
+    const seen = new Set(before.judgements.map(j => `${j.eventId}:${j.result}`));
+    result.beforeScore = result.afterScore = before.score;
+    // Raw readback only: no source/video/pose/clock values are changed.
+    try {
+      if (!(video instanceof HTMLVideoElement) || typeof video.requestVideoFrameCallback !== 'function') throw new Error('Actual video frame callback unavailable');
+      const canvas = new OffscreenCanvas(80, 45), pixels = canvas.getContext('2d', { willReadFrequently: true });
+      if (!pixels) throw new Error('Raw pixel readback unavailable');
+      pixels.imageSmoothingEnabled = false;
+      const onFrame = (now, metadata) => {
+        if (finished) return;
+        try {
+          pixels.drawImage(video, 0, 0, 80, 45);
+          const data = pixels.getImageData(0, 0, 80, 45).data, mediaTime = metadata.mediaTime;
+          const gap = lastFrame ? mediaTime - lastFrame.mediaTime : null;
+          const dense = lastFrame && gap > 0 && gap <= .5 && now - lastFrame.observedAtMs <= 500;
+          const same = dense && lastPixels && data.every((value, index) => value === lastPixels[index]);
+          if (!dense) { stableSince = mediaTime; anchor = null; result.phaseLimitation = 'Video callback gap/rollback prevents a current certified pixel-cut phase.'; }
+          else if (same) stableSince ??= lastFrame.mediaTime;
+          else {
+            if (stableSince !== null && lastFrame.mediaTime - stableSince >= 1.5) {
+              anchor = { mediaTime, observedAtMs: now, stableSeconds: lastFrame.mediaTime - stableSince, transitionUncertaintySeconds: gap };
+              result.pixelAnchors.push(anchor);
+              result.phaseLimitation = 'Pixel-observed cut exists; no qualifying fresh selected hit in its .75–4.5s window yet.';
+            }
+            stableSince = null;
+          }
+          lastPixels = data;
+          lastFrame = { mediaTime, observedAtMs: now, presentedFrames: metadata.presentedFrames };
+          callbackId = video.requestVideoFrameCallback(onFrame);
+        } catch (error) { result.pixelError = String(error); anchor = null; }
+      };
+      callbackId = video.requestVideoFrameCallback(onFrame);
+    } catch (error) { result.pixelError = String(error); }
+    try { unsubscribe = g.graph.gameplay.subscribe(state => {
+      if (finished) return;
+      try {
+    const current = sample(state), previousScore = result.afterScore;
+    result.afterScore = current.score;
+    result.last = { session: current.session, media: current.media, score: current.score };
+    for (const judgement of current.judgements) {
+      const key = `${judgement.eventId}:${judgement.result}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const evidenceAgeMs = Number.isFinite(judgement.evidenceTimestampMs) ? current.observedAtMs - judgement.evidenceTimestampMs : null;
+      const committedAgeMs = Number.isFinite(judgement.committedTimelinePositionMs) && current.rate > 0 ? (current.session.timelinePositionMs - judgement.committedTimelinePositionMs) / current.rate : null;
+      const beat = current.events.find(e => e.eventId === judgement.eventId)?.authoredBeat;
+      const selectedTarget = beat?.hand === hand || (typeof beat?.type === 'string' && beat.type.endsWith(`_${hand}`));
+      const fresh = evidenceAgeMs !== null && evidenceAgeMs >= 0 && evidenceAgeMs <= 500 && committedAgeMs !== null && committedAgeMs >= 0 && committedAgeMs <= 500;
+      const safePhase = current.media.safePhase;
+      const observation = { judgement, firstSeenAtMs: current.observedAtMs, evidenceAgeMs, committedAgeMs, selectedTarget, fresh, media: current.media, score: current.score, previousScore };
+      result.observations.push(observation);
+      if (judgement.result === 'hit') {
+        const captured = structuredClone({ ...observation, cv: current.cv, input: current.input, equipment: current.equipment, session: current.session, clock: current.clock });
+        observation.hitEvidence = captured; // Preserve genuine hits even if freshness/phase fails.
+        const roles = (current.equipment ?? []).map(p => p.role).filter(role => /_wrist$/u.test(role));
+        const selectedOnly = roles.length === 1 && roles[0] === `${hand}_wrist`;
+        if (selectedTarget && selectedOnly && fresh && current.input.latestEvidence?.provenance === 'measured' && current.session.state === 'playing' && current.score > 0 && current.score > previousScore) {
+          result.freshHit ??= captured;
+          if (safePhase) { result.continuousMotionHit = captured; result.phaseLimitation = null; }
+        }
+      }
+    }
+    if (current.session.state === 'playing') result.sawPlaying = true;
+    if (result.continuousMotionHit || result.sawPlaying && current.session.state !== 'playing') finish();
+      } catch (error) { result.observerError = String(error); finish(); }
+    });
+    if (finished) unsubscribe(); // subscribe may deliver its initial snapshot immediately.
+    } catch (error) { result.observerError = String(error); finish(); }
+  }), hand);
+}
+
+async function runCase(input, mode, hand, iwer) {
+  const row = { id: `${input}-${mode}-${hand}`, input, mode, hand, evidence: input === 'vr' ? 'actual built game, IWER controller input' : poseMode === 'landmarks' ? 'actual built game + real fakecam/CV; synthetic landmark-output seam (not camera-tracking proof)' : 'actual built game + remote browser camera fixture, untouched CV', checks: [], errors: [], screenshots: [], failure: null };
+  report.cases.push(row);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera'] });
+  contexts.add(context);
+  const page = await context.newPage(), game = page.locator('aero-game');
+  page.setDefaultTimeout(30000);
+  const shot = async label => { const file = path.join(out, `${row.id}-${label}.png`); await page.screenshot({ path: file }); row.screenshots.push(file); };
+  page.on('pageerror', error => row.errors.push(error.stack ?? error.message));
+  const consoleNoise = createProfileBrowserNoiseCollector({ allowUnknownReadPixels: false });
+  page.on('console', message => {
+    const type = message.type(), text = message.text(), location = message.location();
+    if (isExpectedReadPixelsWarning(type, text, location.url, location.lineNumber, location.columnNumber, url)) return;
+    const before = consoleNoise.snapshot().length;
+    consoleNoise.observeConsole(type, text, location.url ? new URL(location.url).pathname : 'unknown');
+    row.errors.push(...consoleNoise.snapshot().slice(before));
+  });
+  try {
+    // Pure observation: preserve native receiver, arguments and exact result.
+    // No BufferSource fallback can satisfy the pitch-preserving music checks.
+    await page.addInitScript(() => {
+      window.__accessibilityMedia = [];
+      for (const prototype of new Set([window.AudioContext?.prototype, window.webkitAudioContext?.prototype].filter(Boolean))) {
+        const original = prototype.createMediaElementSource;
+        if (typeof original !== 'function') continue;
+        prototype.createMediaElementSource = function (...args) {
+          const source = Reflect.apply(original, this, args);
+          window.__accessibilityMedia.push({ context: this, element: args[0], source });
+          return source;
+        };
+      }
+    });
+    if (input === 'vr') {
+      const kinematics = readFileSync(path.join(repo, 'scripts/vr-boxing-kinematics.js'), 'utf8').replace(/^export /gmu, '');
+      await page.addInitScript({ content: `${iwer}\n;(() => { const d = new IWER.XRDevice(IWER.metaQuest2); d.installRuntime({ forceInstall: true }); window.__xrDevice = d; })();\n;window.__vrBoxing = (() => { ${kinematics}; return { athlete, tposeGrips, headPose, guardPoint, punchMotion, bodyToGrip }; })();` });
+    }
+    const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+    check(row, 'built URL responds', response?.ok(), response?.status());
+    await page.waitForFunction(() => document.querySelector('aero-game')?.graph, null, { timeout: 60000 });
+    check(row, 'public full-record modifier API exists', await game.evaluate(g => typeof g.getWorkoutModifiersSnapshot === 'function' && typeof g.setWorkoutModifiers === 'function'));
+    // Signed friend builds expose the actual module URL, not an optional version.json endpoint.
+    row.build = await page.evaluate(() => ({ scripts: [...document.querySelectorAll('script[type=module][src]')].map(s => s.src), version: null }));
+    if (input === 'flat' && poseMode === 'landmarks') {
+      await installLandmarkFeed(game);
+      await page.waitForFunction(() => document.querySelector('aero-game')?.graph);
+    }
+    await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
+    await importFixture(game, page);
+    const ruleset = mode === 'flow' ? 'flow_colliders_v1' : input === 'vr' ? 'boxing_collider_vr_v1' : 'boxing_collider_v1';
+    const variantId = await game.evaluate((g, ruleset) => g.graph.content.getSnapshot().variants.find(v => v.rulesetId === ruleset && !(v.modifierIds?.length))?.variantId ?? null, ruleset);
+    check(row, 'fixture offers requested real input/mode variant (no fallback)', Boolean(variantId), { ruleset });
+    await game.evaluate((g, id) => g.selectVariant(id), variantId);
+    const base = (await snapshot(game)).content;
+    // Exercise independent comfort choices against genuine imported authored events.
+    row.hazards = [];
+    for (const choice of [{ noObstacles: true }, { noBombs: true }, { noObstacles: true, noBombs: true }]) {
+      await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, ...choice });
+      const actual = (await snapshot(game)).content;
+      const removed = event => choice.noObstacles && /^(obstacle$|squat$|weave_)/u.test(event.authoredBeat?.type ?? '') || choice.noBombs && mode === 'flow' && event.authoredBeat?.type === 'bomb';
+      const expected = base.resolvedEvents.filter(event => !removed(event)).map(event => JSON.stringify(event.authoredBeat)).sort();
+      const expectedIds = [...(choice.noObstacles ? ['no_obstacles'] : []), ...(choice.noBombs && mode === 'flow' ? ['no_bombs'] : [])];
+      const evidence = { choice, mode, beforeCount: base.resolvedEvents.length, afterCount: actual.resolvedEvents.length, removedCount: base.resolvedEvents.filter(removed).length, modifierIds: actual.selectedVariant.modifierIds, ranked: actual.selectedVariant.ranked, localOnly: actual.selectedVariant.localOnly, identity: actual.selectedVariant.scoreIdentityHash };
+      row.hazards.push(evidence);
+      check(row, `actual ${mode} hazard choice preserves every retained authored target and timing ${JSON.stringify(choice)}`, JSON.stringify(actual.resolvedEvents.map(event => JSON.stringify(event.authoredBeat)).sort()) === JSON.stringify(expected) && expectedIds.every(id => actual.selectedVariant.modifierIds.includes(id)) && !actual.selectedVariant.modifierIds.some(id => !expectedIds.includes(id)) && (expectedIds.length ? actual.selectedVariant.ranked === false && actual.selectedVariant.localOnly === true && actual.selectedVariant.scoreIdentityHash.value !== base.selectedVariant.scoreIdentityHash.value : actual.selectedVariant.scoreIdentityHash.value === base.selectedVariant.scoreIdentityHash.value), evidence);
+      if (expectedIds.length && evidence.removedCount === 0) report.gaps.push(`${row.id}: genuine imported chart has no applicable hazards for ${JSON.stringify(choice)}; identity/filter/reset exercised, actual removal not proven by this case`);
+    }
+    // Mirror is tested separately; combining it with one-handed mode is illegal.
+    // Compare actual authored beat projections, not only the modifier ID.
+    await game.evaluate((g, value) => g.setWorkoutModifiers(value), { ...defaults, mirror: true });
+    const reflected = (await snapshot(game)).content;
+    const projected = base.resolvedEvents.filter(e => e.authoredBeat);
+    const flipped = reflected.resolvedEvents.filter(e => e.authoredBeat);
+    const reflectCell = cell => Math.floor(cell / 4) * 4 + 3 - cell % 4;
+    const reflectDirection = direction => typeof direction === 'number' ? [0, 1, 3, 2, 5, 4, 7, 6, 8][direction] : direction.replace(/left|right/gu, hand => hand === 'left' ? 'right' : 'left');
+    let comparedTargets = 0;
+    const mirrorBad = projected.flatMap((e, index) => {
+      const a = e.authoredBeat, b = flipped[index]?.authoredBeat;
+      if (!b) return [{ eventId: e.eventId, reason: 'missing mirrored projection' }];
+      const bad = [];
+      for (const key of ['placement', 'startPlacement', 'endPlacement', 'tailPlacement']) if (Number.isInteger(a[key])) {
+        comparedTargets++;
+        if (b[key] !== reflectCell(a[key])) bad.push(key);
+      }
+      if (a.spatialTarget?.targetCell >= 0) {
+        comparedTargets++;
+        if (b.spatialTarget?.targetCell !== reflectCell(a.spatialTarget.targetCell)) bad.push('spatialTarget');
+      }
+      if (['left', 'right'].includes(a.hand) && b.hand !== (a.hand === 'left' ? 'right' : 'left')) bad.push('hand');
+      if (b.type !== a.type.replace(/_(left|right)$/u, side => side === '_left' ? '_right' : '_left')) bad.push('type');
+      for (const key of ['direction', 'startDirection', 'endDirection']) if (a[key] !== undefined && b[key] !== reflectDirection(a[key])) bad.push(key);
+      return bad.length ? [{ eventId: e.eventId, fields: bad }] : [];
+    });
+    check(row, 'mirror alone reflects real chart cells, physical demand and directions', comparedTargets > 0 && flipped.length === projected.length && mirrorBad.length === 0, { comparedTargets, errors: mirrorBad.slice(0, 20) });
+    const conflict = await game.evaluate(async (g, hand) => {
+      const before = { modifiers: g.getWorkoutModifiersSnapshot(), identity: g.graph.content.getSnapshot().selectedVariant.scoreIdentityHash, rate: g.graph.audio.getPlaybackRate() };
+      let error = null;
+      try { await g.setWorkoutModifiers({ seated: true, oneHanded: hand, speed: .75, mirror: true }); }
+      catch (cause) { error = { name: cause.name, message: cause.message }; }
+      return { error, before, after: { modifiers: g.getWorkoutModifiersSnapshot(), identity: g.graph.content.getSnapshot().selectedVariant.scoreIdentityHash, rate: g.graph.audio.getPlaybackRate() } };
+    }, hand);
+    check(row, 'mirror plus one-hand is rejected without partial modifier/content/rate mutation', conflict.error?.name === 'TypeError' && JSON.stringify(conflict.before) === JSON.stringify(conflict.after), conflict);
+    const settings = { seated: true, oneHanded: hand, speed: hand === 'left' ? .75 : 1.25, mirror: false };
+    row.kneeBeforeSeated = await game.evaluate(g => g.desiredGameSetup.kneeStrikesEnabled);
+    const applied = await game.evaluate((g, value) => g.setWorkoutModifiers(value), settings);
+    check(row, 'public setter returns entire selected record, unlocked', !applied.locked && Object.entries(settings).every(([k, v]) => applied[k] === v), applied);
+    row.seatedKnee = await game.evaluate(g => {
+      const control = g.shadowRoot?.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
+      return { enabled: g.desiredGameSetup?.kneeStrikesEnabled, control: control ? { disabled: control.disabled, checked: control.checked, title: control.title, label: control.closest('label')?.textContent ?? null } : null };
+    });
+    check(row, 'Seated preserves the independent knee choice', typeof row.kneeBeforeSeated === 'boolean' && row.seatedKnee.enabled === row.kneeBeforeSeated, row.seatedKnee);
+    if (row.seatedKnee.control) check(row, 'Seated does not disable the existing knee control or add an unavailable reason', !row.seatedKnee.control.disabled && row.seatedKnee.control.checked === row.kneeBeforeSeated && !/unavailable|disabled/iu.test(`${row.seatedKnee.control.title} ${row.seatedKnee.control.label}`), row.seatedKnee.control);
+    if (mode === 'boxing') {
+      row.kneeChoiceChanges = await game.evaluate(async (g, value) => {
+        const control = g.shadowRoot.querySelector('[data-game-setup-field="kneeStrikesEnabled"]');
+        if (!control) return { unavailable: 'existing knee control missing' };
+        const before = g.desiredGameSetup.kneeStrikesEnabled;
+        control.click();
+        const changedWhileSeated = g.desiredGameSetup.kneeStrikesEnabled;
+        await g.setWorkoutModifiers({ ...value, seated: false });
+        const standing = g.desiredGameSetup.kneeStrikesEnabled;
+        await g.setWorkoutModifiers(value);
+        const seatedAgain = g.desiredGameSetup.kneeStrikesEnabled;
+        control.click();
+        return { before, changedWhileSeated, standing, seatedAgain, restored: g.desiredGameSetup.kneeStrikesEnabled };
+      }, settings);
+      const choice = row.kneeChoiceChanges;
+      check(row, 'native knee checkbox can change while Seated and its choice survives standing/seated transitions', !choice.unavailable && choice.changedWhileSeated === !choice.before && choice.standing === choice.changedWhileSeated && choice.seatedAgain === choice.changedWhileSeated && choice.restored === choice.before, choice);
+    }
+    chartChecks(row, await snapshot(game), base, settings);
+    const controlled = input === 'vr' || poseMode === 'landmarks';
+    const inactive = hand === 'left' ? 'right' : 'left';
+    if (controlled) await setMissing(page, input, inactive, true);
+    const menuButton = game.locator('[data-role="menu-button"]');
+    if (await menuButton.getAttribute('data-menu-state') !== 'open') await menuButton.click();
+    if (input === 'vr') {
+      await page.evaluate(() => {
+        const d = window.__xrDevice;
+        d.position.set(0, 1.2, 0);
+        d.controllers.left.position.set(-.7, .95, -.05);
+        d.controllers.right.position.set(.7, .95, -.05);
+      });
+      await game.locator('[data-role="vr-play-button"]').click();
+    } else await game.locator('aero-session-actions').getByRole('button', { name: 'Start', exact: true }).click();
+    await stateWait(page, ['calibrating', 'countdown', 'playing'], 90000);
+    const locked = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, snapshot: g.getWorkoutModifiersSnapshot() }; }, defaults);
+    check(row, 'Start locks choices through calibration/play', locked.rejected && locked.snapshot.locked, locked);
+    let cameraMotionPromise = null;
+    if (input === 'flat' && poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
+      await page.waitForFunction(() => { const g = document.querySelector('aero-game'); return g?.graph?.cv.getStatus().running && g.videoElement?.()?.readyState >= 2; }, null, { timeout: 45000 });
+      // Watch calibration's real held image before playback reaches the recording cut.
+      cameraMotionPromise = observeCameraMotion(page, game, hand).catch(error => ({ freshHit: null, continuousMotionHit: null, phaseLimitation: String(error), observerError: String(error) }));
+    }
+    if (input === 'flat' && poseMode === 'landmarks') {
+      await page.waitForFunction(() => Boolean(document.querySelector('aero-game').graph.input.getSnapshot().calibration.calibrationId), null, { timeout: 30000 });
+      await page.evaluate(() => { window.__accessibilityPose.mode = 'rest'; });
+    }
+    await stateWait(page, ['playing'], 45000);
+    const started = await snapshot(game);
+    if (input === 'vr') {
+      row.xrCalibration = await game.evaluate(g => ({ calibration: g.xrPresentation?.calibration ?? null, head: { x: window.__xrDevice.position.x, y: window.__xrDevice.position.y, z: window.__xrDevice.position.z } }));
+      const shoulder = row.xrCalibration.calibration?.shoulderHeightM;
+      check(row, 'seated XR calibration captures measured .95m arm height, not standing eye ratio', Number.isFinite(shoulder) && Math.abs(shoulder - .95) < .025 && Math.abs(shoulder - row.xrCalibration.head.y * .874) > .05 && Math.abs(row.xrCalibration.head.y - 1.2) < .001 && Math.abs(row.xrCalibration.head.z) < .001, row.xrCalibration);
+    }
+    chartChecks(row, started, base, settings);
+    check(row, 'real transport plays the intended input', started.session.purpose === 'play' && await game.evaluate((g, input) => g.sessionInputKind === (input === 'vr' ? 'xr' : 'camera'), input), started.session);
+    row.nativeMusic = await nativeMusicSample(game);
+    const actualMusic = activeMedia(row.nativeMusic);
+    check(row, 'one actual playing native music element preserves pitch at selected speed', actualMusic.length === 1 && actualMusic[0].localBlob && actualMusic[0].preservesPitch === true && Number.isFinite(actualMusic[0].duration) && actualMusic[0].duration > .01 && Math.abs(actualMusic[0].rate - settings.speed) < .001 && row.nativeMusic.apiRate === settings.speed, row.nativeMusic);
+    row.media = await game.evaluate(g => ({ camera: g.graph.video.getRetainedCameraStream()?.getVideoTracks().map(t => ({ label: t.label, state: t.readyState })), cv: g.graph.cv.getStatus(), presenting: g.graph.renderer.describe().xr.presenting, lease: g.leaseSnapshotForGameplay()?.resources }));
+    if (input === 'flat') {
+      row.measuredPose = await game.evaluate(g => ({ frame: g.graph.cv.getLatestPoseFrame(), calibration: g.graph.input.getSnapshot().calibration, visibility: g.graph.input.getSnapshot().visibility, equipmentRoles: g.currentEquipmentPoses.map(p => p.role) }));
+      check(row, 'real fakecam track and real CV running', row.media.camera?.some(t => t.state === 'live') && row.media.cv.lifecycleState === 'running', row.media);
+    }
+    else check(row, 'IWER presents without camera lease', row.media.presenting && !row.media.lease.includes('camera'), row.media);
+    if (controlled) check(row, 'missing inactive hand does not block calibration/play', started.session.state === 'playing', { equipment: started.equipment, inactive });
+    const a = await nativeMusicSample(game);
+    await page.waitForTimeout(1500);
+    const b = await nativeMusicSample(game);
+    check(row, 'real clock exposes finite contextTimeSeconds and positionSeconds', [a.clock, b.clock].every(clock => Number.isFinite(clock.contextTimeSeconds) && Number.isFinite(clock.positionSeconds) && typeof clock.playing === 'boolean'), { a, b });
+    const first = activeMedia(a), second = activeMedia(b);
+    check(row, 'same unambiguous native song source remains active during rate observation', first.length === 1 && second.length === 1 && first[0].index === second[0].index && a.sourceId === b.sourceId, { a, b });
+    const mediaA = first[0], mediaB = second[0];
+    const contextDelta = b.clock.contextTimeSeconds - a.clock.contextTimeSeconds;
+    const measuredRate = (b.clock.positionSeconds - a.clock.positionSeconds) / contextDelta;
+    const mediaRatio = (mediaB.mediaPositionSeconds - mediaA.mediaPositionSeconds) / (mediaB.contextTimeSeconds - mediaA.contextTimeSeconds);
+    row.nativeRateObservation = { a, b, measuredRate, mediaRatio };
+    check(row, 'native music position and public song clock advance together at selected speed', Number.isFinite(mediaRatio) && Number.isFinite(measuredRate) && contextDelta > .5 && a.clock.playing && b.clock.playing && Math.abs(measuredRate - settings.speed) < .03 && Math.abs(mediaRatio - settings.speed) < .03 && [a, b].every((sample, index) => { const media = index ? mediaB : mediaA; return media.preservesPitch === true && media.rate === settings.speed && sample.apiRate === settings.speed && Math.abs(sample.clock.positionSeconds - media.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - media.contextTimeSeconds) < .03; }), row.nativeRateObservation);
+    await shot('playing');
+    if (input === 'vr') {
+      row.scoredHit = await hitSelectedVrTarget(page, game, hand);
+      const xrScore = partitions => partitions.filter(p => p.partitionId.endsWith('|input:xr')).reduce((sum, p) => sum + p.score, 0);
+      check(row, 'selected controller hits a genuine authored target with inactive hand disconnected', row.scoredHit.hit?.result === 'hit' && row.scoredHit.hit.hand === hand && row.scoredHit.connections[hand] === true && row.scoredHit.connections[inactive] === false, row.scoredHit);
+      check(row, 'real XR score becomes positive and rises after selected-hand hit', xrScore(row.scoredHit.after) > 0 && xrScore(row.scoredHit.after) > xrScore(row.scoredHit.before), { before: row.scoredHit.before, after: row.scoredHit.after });
+      await shot('selected-hand-hit');
+    } else if (poseMode === 'camera' && env.AEROBEAT_CAMERA_MOTION === '1') {
+      row.cameraMotion = await cameraMotionPromise;
+      // Preserve raw results before a genuine failure throws. Unknown fake-file
+      // phase is a gap, never a full continuous-motion pass even with raw hits.
+      if (row.cameraMotion.phaseLimitation) report.gaps.push(`${row.id}: ${row.cameraMotion.phaseLimitation}`);
+      writeReport();
+      await shot('camera-motion-observed');
+      check(row, 'untouched camera records a new <=500ms selected-hand authored hit with rising positive score', Boolean(row.cameraMotion.freshHit), row.cameraMotion);
+      check(row, 'authored hit occurs .75–4.5s after actual pixel-observed held-image cut, excluding recording seam', Boolean(row.cameraMotion.continuousMotionHit), { phaseLimitation: row.cameraMotion.phaseLimitation, hit: row.cameraMotion.continuousMotionHit });
+    } else report.gaps.push(`${row.id}: no webcam hit driver; untouched recording is not assumed to hit authored targets`);
+    await game.evaluate(g => g.pause());
+    const paused = await game.evaluate(async (g, value) => { let rejected = false; try { await g.setWorkoutModifiers(value); } catch { rejected = true; } return { rejected, clock: g.graph.audio.getClockSnapshot(), modifiers: g.getWorkoutModifiersSnapshot() }; }, defaults);
+    check(row, 'manual pause retains run lock and freezes clock', paused.rejected && paused.modifiers.locked && !paused.clock.playing, paused);
+    // Start/resume uses the real lifecycle, not a session snapshot injection.
+    await game.evaluate(g => g.resume());
+    await stateWait(page, ['playing'], 30000);
+    if (controlled) {
+      await setMissing(page, input, hand, true);
+      await stateWait(page, ['paused_tracking', 'calibrating'], 15000);
+      const missing = await snapshot(game);
+      check(row, 'selected-hand loss pauses safety and audio', missing.session.state !== 'playing' && !missing.clock.playing, { session: missing.session, clock: missing.clock, equipment: missing.equipment });
+      await shot('selected-hand-missing');
+    } else {
+      report.gaps.push(`${row.id}: untouched-camera fixture cannot deterministically remove only the selected wrist; isolated selected-hand loss remains unproven`);
+      if (poseMode === 'camera' && env.AEROBEAT_CAMERA_LOSS === '1') {
+        const track = await game.evaluateHandle(g => { try { return g.videoElement?.()?.srcObject?.getVideoTracks?.()[0] ?? null; } catch { return null; } });
+        const original = await track.evaluate(t => t instanceof MediaStreamTrack ? { enabled: t.enabled, readyState: t.readyState } : null);
+        row.cameraTrackLoss = { kind: 'FULL CAMERA TRACK LOSS, not isolated selected-wrist removal', original, proof: false };
+        try {
+          if (!original || original.readyState !== 'live' || !original.enabled) {
+            report.gaps.push(`${row.id}: live enabled native camera track unavailable; no full-camera loss proof`);
+          } else {
+            await track.evaluate(t => { t.enabled = false; }); // Native black video frames; untouched CV.
+            try { await stateWait(page, ['paused_tracking', 'calibrating'], 15000); }
+            catch (error) { row.cameraTrackLoss.waitError = String(error); }
+            row.cameraTrackLoss.actual = await game.evaluate(g => ({ session: g.graph.gameplay.getSnapshot().session, clock: g.graph.audio.getClockSnapshot(), input: g.graph.input.getSnapshot(), cv: { status: g.graph.cv.getStatus(), frame: g.graph.cv.getLatestPoseFrame() }, equipment: g.currentEquipmentPoses ?? null }));
+            await page.waitForTimeout(350);
+            row.cameraTrackLoss.after = await snapshot(game);
+            row.cameraTrackLoss.trackAfter = await track.evaluate(t => ({ enabled: t.enabled, readyState: t.readyState }));
+            await shot('full-camera-track-loss');
+            writeReport();
+            if (row.cameraTrackLoss.trackAfter.readyState !== 'live') {
+              report.gaps.push(`${row.id}: camera track ended during loss check; no controlled native-mute proof`);
+            } else {
+              const a = row.cameraTrackLoss.actual, b = row.cameraTrackLoss.after;
+              const safe = ['paused_tracking', 'calibrating'].includes(a.session.state) && ['paused_tracking', 'calibrating'].includes(b.session.state) && !a.clock.playing && !b.clock.playing && Math.abs(b.clock.positionSeconds - a.clock.positionSeconds) <= .005;
+              row.cameraTrackLoss.proof = safe;
+            }
+          }
+        } finally {
+          try { if (original) row.cameraTrackLoss.restored = await track.evaluate((t, enabled) => { t.enabled = enabled; return { enabled: t.enabled, readyState: t.readyState }; }, original.enabled); }
+          finally { await track.dispose(); }
+        }
+        if (row.cameraTrackLoss.actual && row.cameraTrackLoss.trackAfter?.readyState === 'live' && row.cameraTrackLoss.restored?.readyState === 'live') {
+          check(row, 'FULL CAMERA TRACK LOSS pauses safety and freezes real audio; not isolated wrist loss', row.cameraTrackLoss.proof, row.cameraTrackLoss);
+        } else if (row.cameraTrackLoss.actual) {
+          row.cameraTrackLoss.proof = false;
+          report.gaps.push(`${row.id}: native camera track ended/unavailable before restoration; no full-camera loss proof`);
+        }
+      }
+    }
+    await game.evaluate(g => g.stop());
+    const reset = await game.evaluate((g, value) => g.setWorkoutModifiers(value), defaults);
+    const resetState = await snapshot(game);
+    check(row, 'Stop permits full default reset and normal speed', !reset.locked && Object.entries(defaults).every(([k, v]) => reset[k] === v) && resetState.rate === 1 && !(resetState.content.selectedVariant.modifierIds ?? []).some(id => /^(seated|one_handed_|speed_|mirror)/u.test(id)), { reset, rate: resetState.rate, variant: resetState.content.selectedVariant });
+    await shot('reset');
+    // Reset reconfigures content into calibration; establish the probe's real stopped state.
+    await game.evaluate(g => g.stop());
+    row.pitchProbe = await pitchProbe(game);
+    const probe = row.pitchProbe;
+    check(row, 'between-run graph audio probe restores genuine imported source, lease, defaults and stopped session', !probe.error && !probe.restorationError && ['stopped', 'completed'].includes(probe.before.session) && probe.after.session === probe.before.session && probe.before.source?.id === probe.after.source?.id && probe.before.packageId === probe.after.packageId && probe.before.variantId === probe.after.variantId && probe.before.rate === probe.after.rate && probe.before.status.leaseState === probe.after.status.leaseState && probe.after.status.state === 'stopped' && probe.after.status.positionSeconds === 0, probe);
+    check(row, 'actual graph native audio preserves a measured 440Hz tone at .75x and 1.25x with finite matching clocks', probe.results.length === 2 && [.75, 1.25].every(rate => probe.results.some(result => result.rate === rate)) && probe.results.every(result => Number.isFinite(result.peakDb) && result.peakDb > -80 && Math.abs(result.peakHz - 440) <= 12 && result.contextDelta > .5 && Number.isFinite(result.mediaRatio) && Number.isFinite(result.clockRatio) && Math.abs(result.mediaRatio - result.rate) < .03 && Math.abs(result.clockRatio - result.rate) < .03 && result.sourceId === `accessibility-pitch-${result.rate}` && (() => {
+      const l = result.lifecycle;
+      if (!l || Object.keys(l).length !== 10) return false;
+      const wallDelta = (l.stallB.wallTimeMs - l.stallA.wallTimeMs) / 1000;
+      const stallContextDelta = l.stallB.contextTimeSeconds - l.stallA.contextTimeSeconds;
+      const stallMediaDelta = l.stallB.mediaPositionSeconds - l.stallA.mediaPositionSeconds;
+      const stallClockDelta = l.stallB.clock.positionSeconds - l.stallA.clock.positionSeconds;
+      if (!(wallDelta >= .5 && stallContextDelta > .4 && Math.abs(stallContextDelta / wallDelta - 1) < .08 && [stallMediaDelta, stallClockDelta].every(delta => Number.isFinite(delta) && Math.abs(delta / stallContextDelta - result.rate) < .08 && Math.abs(delta / wallDelta - result.rate) < .08))) return false;
+      const frozen = (a, b) => Math.abs(a.mediaPositionSeconds - b.mediaPositionSeconds) < .005 && Math.abs(a.clock.positionSeconds - b.clock.positionSeconds) < .005;
+      const paused = s => s.paused && !s.clock.playing;
+      const running = s => !s.paused && s.clock.playing && s.contextState === 'running' && Math.abs(s.mediaPositionSeconds - s.clock.positionSeconds) < .05;
+      return Object.values(l).every(s => s.sameNativeSource && s.leaseState === 'active' && s.leaseState === result.a.leaseState && s.sourceCount === result.a.sourceCount && s.sourceId === result.sourceId && s.preservesPitch === true && s.rate === result.rate && s.localBlob && Number.isFinite(s.mediaPositionSeconds) && Number.isFinite(s.clock.positionSeconds) && Number.isFinite(s.contextTimeSeconds) && Number.isFinite(s.clock.contextTimeSeconds) && Math.abs(s.contextTimeSeconds - s.clock.contextTimeSeconds) < .03)
+        && [l.pausedA, l.pausedB, l.pausedSeekA, l.pausedSeekB].every(paused)
+        && frozen(l.pausedA, l.pausedB) && frozen(l.pausedSeekA, l.pausedSeekB)
+        && Math.abs(l.pausedSeekA.clock.positionSeconds - .5) < .005
+        && [l.stallA, l.stallB, l.resumedA, l.resumedB, l.playingSeekA, l.playingSeekB].every(running)
+        && Math.abs(l.resumedA.clock.positionSeconds - .5) < .08
+        && Math.abs(l.playingSeekA.clock.positionSeconds - 1) < .08
+        && l.resumedB.clock.positionSeconds - l.resumedA.clock.positionSeconds > .03
+        && l.playingSeekB.clock.positionSeconds - l.playingSeekA.clock.positionSeconds > .03;
+    })() && [result.a, result.b].every(sample => sample.preservesPitch === true && sample.localBlob && !sample.paused && sample.contextState === 'running' && sample.rate === result.rate && sample.clock.playing && Number.isFinite(sample.mediaPositionSeconds) && Number.isFinite(sample.contextTimeSeconds) && Number.isFinite(sample.clock.contextTimeSeconds) && Number.isFinite(sample.clock.positionSeconds) && Math.abs(sample.clock.positionSeconds - sample.mediaPositionSeconds) < .05 && Math.abs(sample.clock.contextTimeSeconds - sample.contextTimeSeconds) < .03)), probe.results);
+    await shot('pitch-probe-restored'); // No overlay/UI fabricated for an audio measurement.
+    check(row, 'no browser page/console errors', row.errors.length === 0, row.errors);
+  } catch (error) {
+    row.failure = error.stack ?? String(error);
+    row.lastState = await snapshot(game).catch(e => ({ unavailable: String(e) }));
+    // Early Start failures can precede the normal post-playing CV snapshot.
+    if (input === 'flat' && poseMode === 'camera') row.cvAtFailure = await game.evaluate(g => g.graph.cv.getStatus()).catch(e => ({ unavailable: String(e) }));
+    await shot('failure').catch(e => row.errors.push(`screenshot unavailable: ${e}`));
+  } finally {
+    writeReport();
+    await context.close(); contexts.delete(context);
+  }
+}
+
+try {
+  assert.ok(url && /^https?:\/\//u.test(url), 'AEROBEAT_TEST_URL must name the actual built game; no default/dev server');
+  assert.ok(Boolean(ws) !== Boolean(cdp), 'Supply exactly one remote Playwright WS or CDP endpoint; no local launch');
+  assert.ok(inputs.every(x => ['flat', 'vr'].includes(x)) && modes.every(x => ['flow', 'boxing'].includes(x)) && hands.every(x => ['left', 'right'].includes(x)) && ['camera', 'landmarks'].includes(poseMode), 'Unsupported case selection');
+  const { chromium } = await import(env.AEROBEAT_PLAYWRIGHT_MODULE ? pathToFileURL(path.resolve(env.AEROBEAT_PLAYWRIGHT_MODULE)).href : 'playwright');
+  const iwerPath = env.AEROBEAT_IWER ?? path.resolve(repo, '../aerobeat-theme-frutiger-aero/node_modules/iwer/build/iwer.min.js');
+  assert.ok(!inputs.includes('vr') || existsSync(iwerPath), `IWER unavailable: set AEROBEAT_IWER (${iwerPath})`);
+  const iwer = inputs.includes('vr') ? readFileSync(iwerPath, 'utf8') : '';
+  browser = ws ? await chromium.connect(ws) : await chromium.connectOverCDP(cdp);
+  report.evidence = 'actual remote built-game execution; see each case input provenance';
+  for (const input of inputs) for (const mode of modes) for (const hand of hands) await runCase(input, mode, hand, iwer);
+} catch (error) {
+  report.setupError = error.stack ?? String(error);
+} finally {
+  for (const context of contexts) await context.close().catch(() => {});
+  if (browser) await browser.close().catch(error => report.gaps.push(`Remote disconnect failed: ${error}`));
+  writeReport();
+}
+const failed = report.setupError || report.cases.some(row => row.failure);
+console.log(JSON.stringify({ result: failed ? 'FAIL' : 'PASS', cases: report.cases.length, gaps: report.gaps, results: path.join(out, 'results.json') }));
+process.exitCode = failed ? 1 : 0;
