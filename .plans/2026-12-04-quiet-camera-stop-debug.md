@@ -59,3 +59,7 @@ Corrective action: keep existing quiet presentation for the retained pending sav
 Verification test: focused feature/panel/route regressions plus native-render assertions and new actual rebuilt local-Stop case.
 Related files/components: integration/workout-recording.js, integration/app.js, menu/workout-recording-panel.js, existing tests and e2e-integration.mjs.
 Remaining uncertainty: fixed-build/native result pending; no installed/full-workout/model claim.
+
+## Repair checkpoint, Dec4 after07:01 ET
+
+Worker53's4ff1fc8f was reviewed and integrated as a9ed0805 after Parent's actual-render driver3dd8a57c. The small `cameraOnlyScreen` projection separates the existing quiet presentation from the released lease and is shared by app route/chrome, panel and stale-action handling. Media/controller/server behavior is untouched. Parent passed226 affected source tests plus the actual-app quiet-route/panel case; syntax/JSDoc/import checks passed. Actual QA a9ed0805 built1445 modules (job295, collected exit0). The full app suite's sole failure is the unchanged difficulty ordering assertion, also false against supplied0ca8 baseline; no assertion was weakened. f0hw.18 remains open for new authorized native visual/functional proof. No new browser or remote authority exists yet.
