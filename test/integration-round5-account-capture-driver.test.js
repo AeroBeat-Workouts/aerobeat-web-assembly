@@ -154,6 +154,47 @@ test('remote fixture path comparison preserves all actual-browser recording guar
   for (const missing of recorded) assert.ok(!Object.values(check(recorded.filter(value => value !== missing), remote)).every(Boolean));
 });
 
+test('natural is opt-in for combined flat and existing paired VR, never another journey', () => {
+  assert.equal(workoutFlags({}, { round5Mode: 'flat' }).workoutNatural, false);
+  assert.equal(workoutFlags({ 'workout-natural': true }, { round5Mode: 'flat' }).workoutNatural, true);
+  assert.equal(workoutFlags({ 'workout-natural': true, 'workout-paired': true }).workoutNatural, true);
+  assert.throws(() => workoutFlags({ 'workout-natural': true }), /combined.*flat/);
+  assert.throws(() => workoutFlags({ 'workout-natural': true }, { journeys: ['home'], round5Mode: 'flat' }), /combined/);
+  assert.throws(() => workoutFlags({ 'workout-natural': true }, { journeys: ['workout-recording', 'home'], round5Mode: 'flat' }), /combined/);
+});
+
+test('local fixture command echoes the real client End reason, complete as well as early_end', () => {
+  const fixture = source.slice(source.indexOf('async function workoutRecordingFixture('), source.indexOf('async function round5FirstVertical('));
+  const command = fixture.match(/const command = \(\) => \(\{[\s\S]*?\}\);/)[0];
+  const run = (ended, endReason) => vm.runInNewContext(`(() => { ${command} return command(); })()`,
+    { ended, endReason, state: ended ? 'ended' : 'ready', version: 1, startAtMs: null });
+  assert.equal(run(false, 'early_end').reason, 'complete');
+  assert.equal(run(true, 'early_end').reason, 'early_end');
+  assert.equal(run(true, 'complete').reason, 'complete');
+  assert.match(fixture, /endReason = data\.reason; ended = true/);
+  assert.match(fixture, /playlistId: data\.playlistId, queue: data\.queue/);
+});
+
+test('combined natural reuses actual song boundaries and requires genuine CV playing without held uploads or End input', () => {
+  const begin = source.indexOf("      if (workoutNatural) await installNaturalObservation();\n      await select('recording-play');");
+  assert.ok(begin > 0);
+  const combined = source.slice(begin, source.indexOf('    if (accountOnly) {', begin));
+  assert.match(combined, /game\.graph\.cv\.getStatus\(\)\.poseFrameCount > 3/);
+  assert.match(combined, /const waitPlaying = workoutNatural \|\|/);
+  assert.match(combined, /if \(workoutNatural\) await observeNaturalPlaying\(\)/);
+  assert.match(combined, /if \(workoutNatural\) \{\s*await waitNaturalFeedback\(\);\s*await snapshot\('combined-natural-feedback'\);\s*\} else \{[\s\S]*recordingFixture\.holdUploads\(\)/);
+  const natural = source.slice(source.indexOf('      const waitNaturalFeedback ='), source.indexOf("      if (workoutLocalStop && J.recordingRole === 'front')"));
+  assert.match(natural, /route\('workout-feedback', workoutNaturalTimeoutMs\)/);
+  assert.match(natural, /songEnds\.length === queue\.length/);
+  assert.match(natural, /runEnds\[0\]\.end === 'completed'/);
+  assert.doesNotMatch(natural, /holdUploads\(|select\(|button\(|endPlaylist\(|dispatchEvent\(/);
+  assert.match(combined, /recordingFixture\.finalized\.partial === false && recordingFixture\.finalized\.reason === 'complete'/);
+  assert.match(combined, /puts\.length === recordingFixture\.finalized\.chunks\.length/);
+  assert.match(combined, /media\[0\]\.pauses === 0 && media\[0\]\.resumes === 0/);
+  assert.match(combined, /else must\(`\$\{J\.j\} exactly one partial early end/);
+  assert.match(source, /workoutPaired \? 'workout-paired-natural\.json' : 'workout-combined-natural\.json'/);
+});
+
 // Execute the existing XR selection body, not a second implementation. Controlled
 // native-state updates here are source regression data, NEVER browser/input evidence.
 const selectStart = source.indexOf('  const select = async (key, allowDisabled = false) => {');
