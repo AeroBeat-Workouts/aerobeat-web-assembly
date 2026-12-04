@@ -123,16 +123,17 @@ function setupVr({ kit, nav, menu }) {
 const setupVrScreen = { build: setupVr, strip: false, onXr: ({ nav, menu }) => { if (menu.xr.active) nav.go('tpose', {}); } };
 
 /** T-pose calibration: hold the pose; a band of sunlight fills the ring; then home. */
-function tpose({ kit, nav, state: st, params }) {
-  const ring = kit.add({ kind: 'ring', x: 800, y: 450, w: 480, name: 'tpose-ring', draw: (g, W, H, it) => {
+export function tpose({ kit, nav, state: st, params }) {
+  const embedded = params.embeddedSettings === true, ownerParams = nav.params;
+  const ring = kit.add({ kind: 'ring', x: 800, y: embedded ? 530 : 450, w: embedded ? 360 : 480, name: 'tpose-ring', draw: (g, W, H, it) => {
     const r = W / 2;
     g.save(); g.translate(r, r - 28); g.scale(0.82, 0.82); g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
     g.beginPath(); g.arc(0, -82, 20, 0, 7); g.fillStyle = C.ink; g.fill();
     g.beginPath(); g.moveTo(-105, -45); g.lineTo(105, -45); g.moveTo(0, -58); g.lineTo(0, 25); g.stroke(); g.restore();
-    T(g, it.done ? 'Calibrated' : 'Hold a T-pose', r, W - 56, { size: 24, align: 'center', max: W * 0.55 });
+    T(g, it.done ? 'Calibrated' : 'Hold a T-pose', r, W - 56, { size: embedded ? 22 : 24, align: 'center', max: W * (embedded ? 0.68 : 0.55) });
   } });
   ring.accent = false;
-  const parts = [heading(kit, 800, 120, 'Calibration', st.input === 'vr' ? 'Arms out to the sides. This happens once per session.' : 'Upper body only. Head, both shoulders and playing arms in view.'), ring, backCorner(kit, nav)];
+  const parts = embedded ? [ring] : [heading(kit, 800, 120, 'Calibration', st.input === 'vr' ? 'Arms out to the sides. This happens once per session.' : 'Upper body only. Head, both shoulders and playing arms in view.'), ring, backCorner(kit, nav)];
   let k = 0;
   const tick = setInterval(() => {
     if (!ring.alive || ring.removing) { clearInterval(tick); return; }
@@ -141,6 +142,10 @@ function tpose({ kit, nav, state: st, params }) {
     ring.armSm = 0;
     if (k >= 1) {
       clearInterval(tick); ring.done = true; ring.redraw();
+      if (embedded) {
+        if (nav.current === 'home-v2-calibration' && nav.params === ownerParams) { st.calibrated = true; st.returning = true; }
+        return;
+      }
       setTimeout(() => {
         if (nav.current !== 'tpose' || nav.params !== params) return;
         st.calibrated = true; st.returning = true;

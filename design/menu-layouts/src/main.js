@@ -22,6 +22,8 @@ import { nextFormState } from './screens-next-form.js';
 import { createDemoPicker, registerDemoStates } from './demo-picker.js';
 import { homeV2State, attachHomeV2, buildHomeV2Bars } from './screens-home-v2.js';
 import { weeklyGoalState } from './screens-weekly-goal.js';
+import { homeV2UtilityScreens } from './screens-home-v2-utilities.js';
+Object.assign(screens, homeV2UtilityScreens);
 const homeV2Review = location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2';
 const nextReview = location.pathname.includes('/home-round5/') || new URLSearchParams(location.search).get('review') === 'next';
 
@@ -84,6 +86,9 @@ const nav = {
     else if (homeV2Review && id === 'settings') { id = 'home-v2'; params = { panel: 'settings' }; }
     else if (nextReview && id === 'home') id = 'next-home';
     else if (nextReview && id === 'settings') id = 'next-settings';
+    if (homeV2Review && id === 'settings-audio') id = 'home-v2-audio';
+    if (homeV2Review && id === 'tpose' && params.then === 'settings-input') id = 'home-v2-calibration';
+    if (homeV2Review && (id.startsWith('settings-') || id === 'home-v2-audio' || id === 'home-v2-calibration')) homeV2State.panel = 'settings';
     if (!screens[id]) { console.warn('no screen', id); return false; }
     // Legacy playlist/options/play aliases must obey the same Community entry rules.
     const communityPlaylist = discoveryPlaylists.find(p => p.id === params.id && p.source === 'community');

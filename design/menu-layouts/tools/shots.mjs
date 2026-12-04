@@ -221,6 +221,11 @@ export const SHOTS = [
   // append-only anchors keep all historical capture IDs unchanged.
   ['home-v2-preview', 'next-preview', { id: 'next-for-you', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
   ['home-v2-playlist-preview', 'playlist', { id: 'daily', from: 'home-v2', fromParams: { panel: 'home' } }, { account: 'premium', input: 'webcam', calibrated: true }],
+  // Round3 utility anchors: one per distinct calibration input, one Audio
+  // limit pair (normal values are interaction-covered by the existing E2E).
+  ['home-v2-calibrate-webcam', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'webcam', calibrated: true }],
+  ['home-v2-calibrate-vr', 'home-v2-calibration', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free', input: 'vr', calibrated: true }],
+  ['home-v2-audio-limits', 'home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } }, { account: 'free' }, "Object.assign(window.__ml.state.audio, { music: 0, sfx: 10 }); window.__ml.nav.go('home-v2-audio', { from: 'home-v2', fromParams: { panel: 'settings' } });"],
 ];
 const ALL = SHOTS.map(([l]) => l);
 SHOTS.splice(0, SHOTS.length, ...SHOTS.filter(([l]) => (!homeV2Only || l.startsWith('home-v2-')) && (!nextReleaseOnly || l.startsWith('next-')) && (!only.length || only.includes(l))));
@@ -269,7 +274,9 @@ async function open(xr) {
   await page.evaluate(() => {
     if (window.__ml.nextFormState) window.__mlShotFormSeed = structuredClone(window.__ml.nextFormState);
     if (location.pathname.includes('/home-v2/') || new URLSearchParams(location.search).get('review') === 'home-v2') {
-      const keys = ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+      // The mode action changes with selected input/XR; only invariant roots
+      // belong to the persistent-identity baseline.
+      const keys = ['v2-top-bar', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
       window.__mlShotBars = keys.map(key => {
         const i = [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === key);
         if (!i) throw new Error(`Missing shared bar item: ${key}`);
@@ -289,8 +296,11 @@ async function show(page, [label, screen, params, patch, js]) {
     if (runScreens.includes(ml.nav.current) && !runScreens.includes(screen) && screen !== 'results')
       ml.nav.go('results', { played: 0, quit: true });
     Object.assign(ml.state, patch); ml.state.chrome.rebuild();
-    // Match each standalone weekly-goal fixture's origin, not the preceding Lobby capture.
-    if (screen === 'weekly-goal') ml.homeV2State.panel = params.edit ? 'settings' : 'home';
+    // Every standalone anchor owns its footer origin, never the previous Lobby.
+    // Home fixtures may then select their explicit panel in setup JS.
+    ml.homeV2State.panel = screen === 'weekly-goal' ? (params.edit ? 'settings' : 'home')
+      : screen.startsWith('settings') || ['home-v2-calibration', 'home-v2-audio'].includes(screen) ? 'settings'
+      : params.fromParams?.panel || params.panel || 'home';
     if (js) { (0, eval)(js); if (screen === 'results') ml.nav.go('results', params); else if (screen === 'pause') ml.nav.go('pause', params); }
     else ml.nav.go(screen, params);
   }, [screen, params, patch, js ?? null]);
@@ -433,7 +443,7 @@ for (const xr of [false, true]) {
     if (homeV2Only) {
       // Home review hides the redundant floating DOM VR control. Enter through
       // the real world-space utility with a genuine trusted mouse selection.
-      await show(page, ['home-v2-xr-entry', 'home-v2', {}, { account: 'free', input: 'webcam', calibrated: true }, v2Fixture()]);
+      await show(page, ['home-v2-xr-entry', 'home-v2', {}, { account: 'free', input: 'vr', calibrated: true }, v2Fixture()]);
       if (await page.locator('#vr').isVisible()) throw new Error('Home review must hide its redundant floating VR button');
       const target = await page.evaluate(() => {
         const it = [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === 'v2-utility-vr');
@@ -473,7 +483,7 @@ for (const xr of [false, true]) {
       }
       const x = await page.evaluate(() => [...window.__ml.kit.items].find(i => i.alive && !i.removing && i.key === 'v2-community').x);
       const viewport = { x: x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 };
-      const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
+      const prefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
       const content = feed === 'friends' ? 'v2-friend-rio' : 'v2-activity-1';
       await nativeXrScroll(page, `v2-${feed}-down`, prefixes, content, 'y', -1, viewport);
       await nativeXrScroll(page, `v2-${feed}-up`, prefixes, content, 'y', 1, viewport);
@@ -505,6 +515,10 @@ for (const xr of [false, true]) {
       const bars = await page.evaluate(() => {
         if (!window.__mlShotBars) return null; // Other review families keep their own chrome.
         const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+        const modeKeys = ['v2-utility-fullscreen', 'v2-utility-vr'];
+        const expectedMode = window.__ml.menu.xr.active || window.__ml.state.input === 'vr' ? 'v2-utility-vr' : 'v2-utility-fullscreen';
+        if (live.filter(i => modeKeys.includes(i.key)).length !== 1 || !live.some(i => i.key === expectedMode)
+          || live.filter(i => i.key === 'v2-utility-calibrate').length !== 1) return false;
         return window.__mlShotBars.every(b => live.filter(i => i.key === b.key).length === 1
           && live.some(i => i.key === b.key && i.id === b.id && i.root === b.root))
           && live.every(i => i.key?.startsWith('v2-nav-') || (!['Back', 'Home'].includes(i.label) && !/-(back|home)$/.test(i.key)));

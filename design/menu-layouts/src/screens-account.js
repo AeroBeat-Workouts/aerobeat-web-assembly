@@ -9,6 +9,8 @@ import { state, THEMES, FRIENDS, FEED, REACTIONS, REQUESTS, isPaid, signedIn } f
 import { heading, mockPill } from './screens.js';
 import qrcode from './vendor/qrcode.js';
 import { demoAction } from './demo-picker.js';
+import { multiplayerScreens, multiplayerPreferences, restrictMultiplayer, resetMultiplayerRegistration } from './screens-multiplayer.js';
+export { multiplayerState, multiplayerAgeBand, multiplayerPreferences, MULTIPLAYER_KEYS, resetMultiplayerRegistration } from './screens-multiplayer.js';
 
 const backCorner = (kit, nav, sub = null) => kit.add({ kind: 'pill', corner: true, x: 300, y: 830, w: 320, h: 120, label: 'Back', sub, icon: 'back', name: 'back', onSelect: () => nav.back() });
 const val = (v) => (typeof v === 'function' ? v() : v);
@@ -72,14 +74,15 @@ export function keyboard(kit, { x = 800, y = 440, onKey }) {
 const GROUPS = [
   ['theme', 'Personal theme', 'crown'], ['account', 'Account', 'account'], ['comfort', 'Comfort', 'recenter'],
   ['audio', 'Audio', 'volume'], ['input', 'Input', 'calibrate'],
+  ['multiplayer', 'Multiplayer', 'friends'], ['safety', 'Safety', 'account'], ['data', 'Privacy & data', 'account'],
 ];
 function settings({ kit, nav }) {
   const parts = [heading(kit, 800, 120, 'Settings')];
   if (state.dev || state.account === 'premium') demoAction({ kit, name: 'settings-dev', label: 'Advanced controls', onSelect: () => nav.go('settings-dev') });
   const groups = GROUPS;
   groups.forEach(([id, label, icon], i) => {
-    const col = i % 3, rowI = Math.floor(i / 3);
-    parts.push(kit.add({ kind: 'bubble', x: 520 + col * 280, y: 330 + rowI * 270, w: 220, icon, label, name: 'settings-' + id,
+    const col = i % 4, rowI = Math.floor(i / 4);
+    parts.push(kit.add({ kind: 'bubble', x: 380 + col * 280, y: 330 + rowI * 270, w: 220, icon, label, name: 'settings-' + id,
       onSelect: () => nav.go(id === 'account' ? 'account' : 'settings-' + id) }));
   });
   parts.push(backCorner(kit, nav, 'Home'));
@@ -258,6 +261,7 @@ function signin({ kit, nav, menu, params }) {
     hosted = kit.add({ kind: 'pill', x: 800, y: 330, w: 420, h: 80, accent: true, icon: 'browser', label: hostedLabel(), name: 'signin-flat', onSelect: complete });
     return [heading(kit, 800, 150, 'Sign in'), hosted,
       kit.add({ kind: 'pill', x: 800, y: 440, w: 420, h: 64, label: 'Use a code instead', name: 'signin-code', onSelect: () => again({ vr: true }) }),
+      kit.add({ kind: 'pill', x: 800, y: 550, w: 420, h: 60, label: 'Privacy policy', name: 'signin-privacy', onSelect: () => nav.go('privacy-policy', { from: 'signin', fromParams: params }) }),
       backCorner(kit, nav)];
   }
   const code = 'K7QM';
@@ -277,6 +281,7 @@ function signin({ kit, nav, menu, params }) {
   parts.push(kit.add({ kind: 'pill', x: 640, y: 680, w: 360, h: 66, icon: 'browser', label: 'Open in browser', name: 'signin-open-browser',
     onSelect: () => nav.go('leave-vr', { why: 'sign in', from: 'signin', fromParams: { ...params } }) }));
   if (status === 'expired') parts.push(kit.add({ kind: 'pill', x: 1000, y: 680, w: 280, h: 66, accent: true, label: 'New code', name: 'signin-new-code', onSelect: () => again({ status: 'waiting' }) }));
+  parts.push(kit.add({ kind: 'pill', x: 800, y: 760, w: 360, h: 60, label: 'Privacy policy', name: 'signin-privacy', onSelect: () => nav.go('privacy-policy', { from: 'signin', fromParams: params }) }));
   mockPill(kit, 1180, 860, 'Approved on phone', complete);
   mockPill(kit, 1180, 800, 'Code expires', () => again({ status: 'expired' }));
   parts.push(backCorner(kit, nav));
@@ -293,7 +298,10 @@ function signinDone({ nav, params }) {
   state.chrome.rebuild();
   setTimeout(() => {
     if (nav.current !== 'signin-done' || nav.params !== params) return;
-    if (params.newAccount === true) nav.go('handle', { from: params.from, fromParams: params.fromParams });
+    if (params.newAccount === true) {
+      state.birthday = null; state.age = null; resetMultiplayerRegistration();
+      nav.go('handle', { from: params.from, fromParams: params.fromParams });
+    }
     else { const [id, p] = signinReturn(params); nav.go(id, p); }
   }, 30);
   return [];
@@ -325,13 +333,18 @@ function age({ kit, nav, params }) {
       const today = new Date();
       const beforeBirthday = params.m > today.getMonth() || (params.m === today.getMonth() && params.d > today.getDate());
       const years = today.getFullYear() - params.y - (beforeBirthday ? 1 : 0);
-      if (years < 13) nav.go('age', { result: 'under13' });
+      if (years < 13) {
+        state.birthday = { m: params.m, d: params.d, y: params.y };
+        restrictMultiplayer(); state.age = 'under13'; state.account = 'guest'; state.chrome.rebuild();
+        nav.go('age', { result: 'under13' });
+      }
       else {
         state.birthday = { m: params.m, d: params.d, y: params.y }; state.age = years < 18 ? 'teen' : 'adult'; state.chrome.rebuild();
+        multiplayerPreferences();
         if (params.edit) nav.go('account', {});
         else {
           const [next, nextParams] = signinReturn(params);
-          nav.go('weekly-goal', { from: 'age', fromParams: { ...params }, next, nextParams });
+          nav.go('multiplayer-options', { ageParams: { ...params }, next, nextParams });
         }
       }
     } }));
@@ -595,8 +608,9 @@ function friends({ kit, nav, params }) {
         const lw = T(g, `played ${f.last}`, Wd - 26, H / 2 + 6, { size: 15, weight: 400, align: 'right', color: SOFT, max: 160 });
         T(g, f.handle, 26, H / 2 + 7, { size: 21, max: Wd - 72 - lw }); } }));
       [['Remove', 120], ['Block', 240], ['Report', 360]].forEach(([l, dx]) => parts.push(kit.add({ kind: 'pill', x: X + 60 + dx, y: 200 + i * 92, w: 110, h: 50, label: l, size: 16, name: `friend-${l.toLowerCase()}-${i}`,
-        onSelect: () => l === 'Report' ? nav.go('report', { handle: f.handle })
-          : nav.go('confirm', { title: `${l} ${f.handle}?`, body: l === 'Block' ? 'They can’t see you or send requests.' : 'You stop seeing each other’s workouts.', yes: l,
+        onSelect: () => l === 'Report' ? nav.go('safety-report', { handle: f.handle })
+          : l === 'Block' ? nav.go('safety-confirm', { handle: f.handle, action: 'block' })
+          : nav.go('confirm', { title: `${l} ${f.handle}?`, body: 'You stop seeing each other’s workouts.', yes: l,
             onYes: toList, onNo: toList, backTo: ['friends', { sec: 'list' }] }) })));
     });
   } else if (sec === 'referrals') {
@@ -626,6 +640,7 @@ function invite({ kit, nav }) {
 
 const to = (id, params = {}) => () => [id, params];
 export const accountScreens = {
+  ...multiplayerScreens,
   settings: { build: settings, back: to('home') },
   'settings-theme': { build: themePicker, back: to('settings') },
   'theme-swap': { build: themeSwap, strip: false, transient: true, back: to('settings-theme') },

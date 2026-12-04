@@ -10,7 +10,19 @@ The last correction tightens only the three Home hit regions through the existin
 
 **Instant selection is the current design default.** A plain click or tap selects immediately. Right-mouse drag or touch drag on empty scenery rotates the camera; double-click empty scenery resets it. **Demo → Selection** switches between instant tap and the original hold path. VR keeps tracked-input control rather than exposing a flat-input toggle. Historical public pins may still show the older Test mode button.
 
-## Home v2 round 2 (December 4, xvhkp)
+## Home v2 round 3 (December 4, f3fm2) — in progress
+
+Derrick approved another **design-only** pass at13:01 ET, corrected at13:05. Current source is being implemented and built; no round3 native, collector, image-review or public acceptance is claimed yet. Round2's published results below remain historical and do not verify this changed source.
+
+The pass aligns statistics values; widens and heightens the workout panel without moving row arrows; and measures a common24-pixel minimum from the **coloured inner background**, not the outer glass. Native checks will cover that observed boundary. Top navigation shows one current-input mode action plus Calibrate. Sound opens **Settings → Audio**, with Music/Sound Effects values and the same circular chevrons changing by two within their existing0–10 range. Calibrate opens **Settings → Calibrate**, not mode selection. Both pages hide Home side panels while retaining shared bars and the Settings highlight. Input changes remain in Settings.
+
+Friends gets row-centred JOIN. Both community lists get translucent rounded row backgrounds. Activity shows an avatar/name and one event per playlist, with corrected priority **new all-time-max Level up → Achievement earned → New High Score → Finished playlist**. A playlist cover opens that playlist; an achievement icon opens and animates its achievement. Reactions use applause instead of100, a pink heart and equal visible icon sizes. Bottom navigation shares one continuous panel.
+
+Signup adds **Multiplayer Options** immediately after birthdate: live presence, live movement, Friends Can Join Workouts and voice. Adults18+ start On; teens13–17 start Off and can opt in independently. Under13 remains excluded. Settings edits the same choices, preserves explicit opt-outs, and gives mute/block/report management, privacy access, Download my data and Delete my account proper homes. These are review-local flows, not new account, sharing, voice or data-rights APIs. Preference changes never request camera/microphone access. No legal-clearance, tracking or physical-headset claim is made.
+
+The existing collector/gallery and native runner are extended, not replaced. Testing uses fresh Coordinator-assigned Spark resources after Center approval. Publication remains through the existing bsgen owner to the same Home v2 review folder; production and other review folders are unchanged. The active plan and owning session's twelve-row native acceptance tracker record actual results as they arrive.
+
+## Previous published Home v2 round 2 (December 4, xvhkp)
 
 Derrick approved a second design pass: one centre panel, theme-tinted surfaces, aligned row titles, more room around playlist arrows and no separate internal button backgrounds. Row and community arrows share unfilled circular chevrons, with grey inactive limits. Only the cards or feed list should slide smoothly inside a clipped viewport; panels, titles and buttons stay still. Goal editing remains in Settings, not the statistics panel.
 

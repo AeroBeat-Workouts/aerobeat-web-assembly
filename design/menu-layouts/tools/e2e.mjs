@@ -67,6 +67,11 @@ await page.addInitScript(() => {
   }
   window.__mlInputClicks = [];
   window.__mlOpenedIssues = [];
+  window.__mlMediaRequests = [];
+  if (navigator.mediaDevices?.getUserMedia) {
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = constraints => { window.__mlMediaRequests.push(constraints); return getUserMedia(constraints); };
+  }
   const open = window.open;
   window.open = function (url, target, features) {
     window.__mlOpenedIssues.push({ url: String(url), target, features });
@@ -92,7 +97,12 @@ await page.addInitScript(() => {
     const texts = window.__mlDrawnText.get(this.canvas) ?? [];
     texts.push(String(text)); window.__mlDrawnText.set(this.canvas, texts);
     const ink = window.__mlDrawnInk.get(this.canvas) ?? [];
-    ink.push({ text: String(text), x: args[0], y: args[1], align: this.textAlign });
+    const m = this.measureText(String(text)), transform = this.getTransform();
+    const p = (x, y) => ({ x: transform.a * x + transform.c * y + transform.e, y: transform.b * x + transform.d * y + transform.f });
+    const a = p(args[0] - m.actualBoundingBoxLeft, args[1] - m.actualBoundingBoxAscent);
+    const b = p(args[0] + m.actualBoundingBoxRight, args[1] + m.actualBoundingBoxDescent);
+    ink.push({ text: String(text), x: args[0], y: args[1], align: this.textAlign,
+      baseline: p(args[0], args[1]).y, left: a.x, top: a.y, right: b.x, bottom: b.y, color: this.fillStyle });
     window.__mlDrawnInk.set(this.canvas, ink);
     return fillText.call(this, text, ...args);
   };
@@ -1361,7 +1371,8 @@ try {
 
 if (homeV2Only) {
 console.log('Home v2 · fixtures initialise independent cases; journeys use native mouse targets');
-const sharedBarKeys = ['v2-top-bar', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
+// Input-specific mode roots may change only at an explicit input/XR boundary.
+const sharedBarKeys = ['v2-top-bar', 'v2-utility-calibrate', 'v2-utility-sound', ...['home', 'search', 'library', 'lobby', 'settings'].map(n => `v2-nav-${n}`)];
 await page.evaluate(keys => {
   window.__mlV2Seed = structuredClone(window.__ml.homeV2State); window.__mlV2World = window.__ml.menu;
   window.__mlV2BarRoots = keys.map(key => {
@@ -1409,9 +1420,98 @@ const surface = key => page.evaluate(key => {
   for (let n = 3; n < pixels.length; n += 4) if (pixels[n] > 0) drawn++;
   return { x: i.x, y: i.y, w: i.w, h: i.h, kind: i.kind, glass: i.glassMats.length,
     coverage: drawn / (i.canvas.width * i.canvas.height),
+    edgeAlpha: pixels[((Math.floor(i.canvas.height / 2) * i.canvas.width) + 4) * 4 + 3], cornerAlpha: pixels[3],
     fills: window.__mlDrawnFills.get(i.canvas) || [], strokes: window.__mlDrawnStrokes.get(i.canvas) || [],
     arcs: window.__mlDrawnArcs.get(i.canvas) || [], ink: window.__mlDrawnInk.get(i.canvas) || [] };
 }, key);
+// Read the coloured canvas itself, never the outer glass mesh or a declared padding token.
+async function checkInnerPadding(panelKey, contentKeys) {
+  const measured = await page.evaluate(({ panelKey, contentKeys }) => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const panel = live.find(i => i.key === panelKey);
+    if (!panel) return null;
+    const c = panel.canvas, data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let left = c.width, top = c.height, right = -1, bottom = -1;
+    // Dominant rendered interior colour supports both tinted Home and legacy kit panels.
+    // The glass is a separate mesh, never included in these canvas pixels.
+    const colours = new Map();
+    for (let n = 0; n < data.length; n += 4) if (data[n + 3] > 8) {
+      const rgb = `${data[n]},${data[n + 1]},${data[n + 2]}`; colours.set(rgb, (colours.get(rgb) || 0) + 1);
+    }
+    const dominant = [...colours].sort((a, b) => b[1] - a[1])[0]?.[0]?.split(',').map(Number);
+    if (!dominant) return { invalid: 'No rendered inner background' };
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const n = (y * c.width + x) * 4;
+      if (dominant.every((v, channel) => Math.abs(data[n + channel] - v) <= 2) && data[n + 3] > 8) {
+        left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+      }
+    }
+    if (right < left) return { invalid: 'No actual coloured inner background pixels' };
+    const design = (i, r) => ({ left: i.x - i.w / 2 + r.left * i.w / i.canvas.width,
+      right: i.x - i.w / 2 + r.right * i.w / i.canvas.width,
+      top: i.y - i.h / 2 + r.top * i.h / i.canvas.height,
+      bottom: i.y - i.h / 2 + r.bottom * i.h / i.canvas.height });
+    const inner = design(panel, { left, right, top, bottom });
+    const rows = [];
+    for (const i of [panel, ...contentKeys.map(key => live.find(i => i.key === key))]) {
+      if (!i) { rows.push({ invalid: 'Missing native content' }); continue; }
+      const ink = window.__mlDrawnInk.get(i.canvas) || [];
+      if (i === panel) {
+        for (const r of ink) rows.push({ key: i.key, text: r.text, ...design(i, r) });
+      } else {
+        const c = i.canvas, pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let left = c.width, right = -1, top = c.height, bottom = -1;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (pixels[(y * c.width + x) * 4 + 3] > 8) {
+          left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+        }
+        if (right >= left) rows.push({ key: i.key, ...design(i, { left, right, top, bottom }) });
+      }
+    }
+    return { inner, rows: rows.map(r => r.invalid ? r : { key: r.key, text: r.text,
+      gaps: [r.left - inner.left, inner.right - r.right, r.top - inner.top, inner.bottom - r.bottom] }) };
+  }, { panelKey, contentKeys });
+  ok(!!measured && !measured.invalid && measured.rows.length > 0 && measured.rows.every(r => !r.invalid && r.gaps.every(n => Number.isFinite(n) && n >= 24 - 0.5)),
+    `${panelKey} actual coloured-inner background to rendered content has24px minimum padding: ${JSON.stringify(measured)}`);
+}
+async function checkFrozenRowArrows(narrow = false, two = false) {
+  for (let row = 0; row < (two ? 2 : 3); row++) for (const [direction, x] of [['prev', narrow ? 548 : 468], ['next', narrow ? 1052 : 1132]]) {
+    const a = await surface(`v2-row-${direction}-${row}`), y = two ? 369 + row * 305 : 330 + row * 210;
+    ok(!!a && a.x === x && a.y === y, `R2 ${narrow ? 'narrow' : 'wide'} ${direction} row${row} position stays ${x}/${y}; enlarge the panel, not the buttons`);
+  }
+}
+async function checkModeAction(input) {
+  const result = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const modes = live.filter(i => ['v2-utility-fullscreen', 'v2-utility-vr'].includes(i.key));
+    const rects = window.__ml.menu.hands.targetsOnScreen();
+    return { modes: modes.map(i => i.key), native: modes.every(i => i.target && !i.disabled && rects[i.id]),
+      calibrate: live.some(i => i.key === 'v2-utility-calibrate' && i.target && rects[i.id]), input: window.__ml.state.input, xr: window.__ml.menu.xr.active };
+  });
+  ok(result.modes.length === 1 && result.native && result.calibrate && result.input === input
+    && result.modes[0] === (result.xr || input === 'vr' ? 'v2-utility-vr' : 'v2-utility-fullscreen'), `one current mode action plus always CALIBRATE: ${JSON.stringify(result)}`);
+}
+async function checkFooter() {
+  const result = await page.evaluate(() => {
+    const live = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
+    const nav = live.filter(i => /^v2-nav-(home|search|library|lobby|settings)$/.test(i.key)), rects = window.__ml.menu.hands.targetsOnScreen();
+    const panels = live.filter(i => i.kind === 'panel' && i.glassMats.length && i.y > 850);
+    return { panels: panels.map(i => i.key), controls: nav.map(i => ({ key: i.key, glass: i.glassMats.length, native: !!i.target && !i.disabled && !!rects[i.id] })) };
+  });
+  ok(result.panels.length === 1 && result.controls.length === 5 && result.controls.every(i => i.glass === 0 && i.native), `one combined footer panel retains five genuine native targets: ${JSON.stringify(result)}`);
+  if (result.panels.length === 1) await checkInnerPadding(result.panels[0], result.controls.map(i => i.key));
+}
+async function checkStatsBaseline() {
+  const result = await page.evaluate(() => {
+    const live = key => [...window.__ml.kit.items].find(i => i.alive && !i.removing && !i.hidden && i.key === key);
+    const stats = live('v2-stats'), points = live('v2-points');
+    if (!stats || !points) return null;
+    const rows = window.__mlDrawnInk.get(stats.canvas) || [], level = rows.find(r => r.text === String(window.__ml.state.account === 'guest' ? 0 : window.__ml.homeV2State.level) && r.y > 300);
+    const number = (window.__mlDrawnInk.get(points.canvas) || [])[0];
+    const baseline = (i, r) => i.y - i.h / 2 + r.baseline * i.h / i.canvas.height;
+    return level && number ? { level: baseline(stats, level), points: baseline(points, number) } : null;
+  });
+  ok(!!result && Math.abs(result.level - result.points) <= 0.5, `actual POINTS/LEVEL number baselines align: ${JSON.stringify(result)}`);
+}
 async function checkArrowClearance(row) {
   const clearance = await page.evaluate(row => {
     const items = [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden);
@@ -1426,6 +1526,16 @@ async function checkArrowClearance(row) {
     });
   }, row);
   ok(clearance.every(r => r && Number.isFinite(r.designGap) && r.gap > 0 && r.designGap >= 24 - 0.1), `row ${row} actual arrow/card hit regions do not overlap and retain24 design-px clearance normalized to live arrow scale: ${JSON.stringify(clearance)}`);
+}
+async function checkCommunityRows(feed) {
+  const keys = await page.evaluate(feed => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (feed === 'friends' ? i.key?.startsWith('v2-friend-') : /^v2-activity-\d+$/.test(i.key))).map(i => i.key), feed);
+  ok(keys.length > 0, `${feed} has actual visible rows`);
+  for (const key of keys) {
+    const row = await surface(key);
+    ok(!!row && row.edgeAlpha > 0 && row.edgeAlpha < 255 && row.cornerAlpha < row.edgeAlpha, `${key} actual pixels have a translucent rounded row background`);
+  }
+  const content = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-(friend-|join-|activity-\d|react-|community-(friends|activity)$|friends-(up|down)$|activity-(up|down)$)/.test(i.key))).map(i => i.key));
+  await checkInnerPadding('v2-community', content);
 }
 async function clearControl(key) {
   const s = await surface(key);
@@ -1526,6 +1636,44 @@ async function setupV2(patch = {}, account = 'free') {
   await checkpoint();
   ok(await screen() === 'home-v2', 'Home v2 setup reaches the actual registered screen');
 }
+async function checkSettingsUtility(route, heading) {
+  ok(await screen() === route && (await v2()).panel === 'settings', `${heading} opens Settings, not a Home overlay`);
+  ok(await part('v2-stats') === null && await part('v2-community') === null, `${heading} hides Home-only sidebars`);
+  ok((await liveText()).includes(heading), `${heading} is actually drawn in the centre`);
+  const nav = await surface('v2-nav-settings');
+  ok(!!nav && nav.ink.some(r => r.text === 'Settings' && String(r.color).toLowerCase() === '#ffc93c'), `${heading} keeps Settings highlighted in the shared footer`);
+}
+async function checkUtilities() {
+  await setupV2();
+  const input = await page.evaluate(() => window.__ml.state.input);
+  await step('v2-utility-calibrate', 'home-v2-calibration'); await checkpoint();
+  await checkSettingsUtility('home-v2-calibration', 'Calibrate');
+  ok(await page.evaluate(input => window.__ml.state.input === input, input), 'Calibrate preserves the selected input without reselection');
+  await checkInnerPadding('v2-calibrate-panel', ['tpose-ring', 'v2-calibrate-again']);
+  await backToHome();
+  await step('v2-utility-sound', 'home-v2-audio'); await checkpoint();
+  await checkSettingsUtility('home-v2-audio', 'Audio');
+  await checkInnerPadding('v2-audio-panel', ['music', 'sfx'].flatMap(key => [`v2-audio-${key}-value`, `v2-audio-${key}-prev`, `v2-audio-${key}-next`]));
+  for (const channel of ['music', 'sfx']) {
+    const audio = () => page.evaluate(() => ({ ...window.__ml.state.audio }));
+    const other = channel === 'music' ? 'sfx' : 'music', untouched = (await audio())[other];
+    for (const direction of ['prev', 'next']) await circularArrow(`v2-audio-${channel}-${direction}`);
+    for (const [direction, delta, limit] of [['prev', -2, 0], ['next', 2, 10]]) {
+      for (let n = 0; n < 6 && (await audio())[channel] !== limit; n++) {
+        const before = (await audio())[channel];
+        await change(`v2-audio-${channel}-${direction}`);
+        const after = await audio(), expected = Math.max(0, Math.min(10, before + delta));
+        ok(after[channel] === expected && after[other] === untouched && (await part(`v2-audio-${channel}-value`))?.text.includes(String(expected)), `${channel} native ${direction} changes only its drawn value by2 with0..10 limits`);
+      }
+      ok((await audio())[channel] === limit, `${channel} reaches actual ${limit} limit`);
+      await edgeClick(`v2-audio-${channel}-${direction}`, audio);
+    }
+  }
+  await backToHome();
+  await step('v2-utility-sound', 'home-v2-audio');
+  ok(await page.evaluate(() => window.__ml.state.audio.music === 10 && window.__ml.state.audio.sfx === 10), 'audio values persist across native navigation');
+  await backToHome();
+}
 async function backToHome() {
   await step('v2-nav-home', 'home-v2');
   ok((await v2()).panel === 'home', 'shared native Home restores Home panel, not merely the shared route');
@@ -1538,6 +1686,11 @@ for (const [account, label] of [['guest', 'Guest'], ['free', 'Free Athlete'], ['
   ok(await page.evaluate(account => window.__ml.state.account !== account, account), 'native Demo tier action changes the displayed account');
 }
 await setupV2();
+await checkFrozenRowArrows();
+await checkStatsBaseline();
+const workoutContent = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-row-(prev|next)-\d+$/.test(i.key) || /^v2-card-\d+-\d+$/.test(i.key) || /^v2-row-\d+$/.test(i.key))).map(i => i.key));
+await checkInnerPadding('v2-workouts', workoutContent);
+await checkInnerPadding('v2-stats', ['v2-points']);
 ok(await part('v2-goal-edit') === null, 'statistics panel has no goal-edit shortcut');
 const centrePanels = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (i.key === 'v2-workouts' || /^v2-row-[0-2]$/.test(i.key)) && i.glassMats.length).map(i => i.key));
 ok(JSON.stringify(centrePanels) === JSON.stringify(['v2-workouts']), 'one shared workouts panel replaces the three row backgrounds');
@@ -1546,7 +1699,9 @@ const tint = await surface('v2-workouts');
 const blueTint = '#0b4566';
 ok(!!tint && tint.fills.includes(blueTint), 'workouts background uses the existing Aqua ink tint rather than a bespoke grey/black');
 for (const key of ['v2-stats', 'v2-community']) ok(!!blueTint && (await surface(key))?.fills.includes(blueTint), `${key} shares the workouts theme tint`);
-for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-fullscreen', 'v2-utility-vr', 'v2-utility-sound', 'v2-points']) await clearControl(key);
+for (const key of ['v2-community-friends', 'v2-community-activity', 'v2-utility-fullscreen', 'v2-utility-calibrate', 'v2-utility-sound', 'v2-points']) await clearControl(key);
+await checkModeAction('webcam');
+await checkFooter();
 for (let row = 0; row < 3; row++) {
   const before = await cards(row);
   const title = await surface(`v2-row-${row}`), first = await surface(before[0]);
@@ -1580,7 +1735,7 @@ async function scrollFeed(feed) {
   const initial = await visible(), seen = new Set(initial);
   const panel = await surface('v2-community');
   const viewports = [{ x: panel.x - 146, y: feed === 'friends' ? 285 : 280, w: 292, h: feed === 'friends' ? 402 : 484 }];
-  const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
+  const movingPrefixes = feed === 'friends' ? ['v2-friend-', 'v2-join-'] : ['v2-react-', 'v2-activity-cover-', 'v2-activity-achievement-', ...[0, 1, 2, 3, 4].map(i => `v2-activity-${i}`)];
   for (const direction of ['up', 'down']) await circularArrow(`v2-${feed}-${direction}`);
   await edgeClick(`v2-${feed}-up`, v2);
   for (let n = 0; n < 10 && !(await part(`v2-${feed}-down`))?.disabled; n++) {
@@ -1605,6 +1760,7 @@ async function scrollFeed(feed) {
 }
 await change('v2-community-activity');
 ok((await v2()).community === 'activity', 'native Activity tab changes selected community state');
+await checkCommunityRows('activity');
 await scrollFeed('activity');
 await change('v2-activity-down');
 const scrolledActivity = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && /^v2-activity-\d+$/.test(i.key)).sort((a, b) => a.y - b.y).at(-1)?.key);
@@ -1613,27 +1769,32 @@ const activityId = Number(scrolledActivity.split('-').at(-1)), countsBefore = st
 await change(`v2-react-${activityId}-heart`);
 const countsAfter = (await v2()).reactions;
 ok(countsAfter.every((counts, i) => Object.keys(counts).every(type => counts[type] === countsBefore[i][type] + (i === activityId && type === 'heart' ? 1 : 0)))
-  && (await part(`v2-react-${activityId}-heart`))?.text.some(t => t.endsWith(` ${countsBefore[activityId].heart + 1}`)), 'reaction after scroll updates only the visible absolute activity identity and count');
+  && (await part(`v2-react-${activityId}-heart`))?.text.includes(String(countsBefore[activityId].heart + 1)), 'reaction after scroll updates only the visible absolute activity identity and count');
 await change('v2-activity-up');
 ok((await part(`v2-react-${activityId}-heart`))?.hidden === true, 'reacted absolute activity leaves the visible page when scrolling up');
 await change('v2-activity-down');
-ok((await part(`v2-react-${activityId}-heart`))?.text.some(t => t.endsWith(` ${countsBefore[activityId].heart + 1}`))
+ok((await part(`v2-react-${activityId}-heart`))?.text.includes(String(countsBefore[activityId].heart + 1))
   && await page.evaluate(id => window.__ml.homeV2State.reacted.has(`${id}-heart`), activityId), 'selected reaction identity/count survives native scroll away and return');
 await clearControl(`v2-react-${activityId}-heart`);
 await change(`v2-react-${activityId}-heart`);
 ok(JSON.stringify((await v2()).reactions) === JSON.stringify(countsBefore), 'second scrolled reaction click restores every original count');
 await change('v2-activity-up');
-for (const reaction of ['heart', '100', 'fire']) {
+for (const reaction of ['heart', 'applause', 'fire']) {
   const name = `v2-react-0-${reaction}`, before = await part(name), count = (await v2()).reactions[0][reaction];
   await change(name);
   const after = await part(name);
-  ok((await v2()).reactions[0][reaction] === count + 1 && after?.text.some(t => t.endsWith(` ${count + 1}`)) && await page.evaluate(key => window.__ml.homeV2State.reacted.has(key), `0-${reaction}`), `${reaction} increments its actual drawn count and selection`);
+  ok((await v2()).reactions[0][reaction] === count + 1 && after?.text.includes(String(count + 1)) && await page.evaluate(key => window.__ml.homeV2State.reacted.has(key), `0-${reaction}`), `${reaction} increments its actual drawn count and selection`);
   await change(name);
   ok((await v2()).reactions[0][reaction] === count && JSON.stringify((await part(name))?.text) === JSON.stringify(before?.text), `${reaction} second click restores count and drawing`);
 }
 await change('v2-community-friends');
 ok((await v2()).community === 'friends', 'native Friends tab restores friends list');
-for (const friend of ['sam', 'rio']) ok((await part(`v2-join-${friend}`))?.interactive, `online ${friend} has actionable JOIN`);
+await checkCommunityRows('friends');
+for (const friend of ['sam', 'rio']) {
+  ok((await part(`v2-join-${friend}`))?.interactive, `online ${friend} has actionable JOIN`);
+  const row = await surface(`v2-friend-${friend}`), join = await surface(`v2-join-${friend}`);
+  ok(!!row && !!join && Math.abs(row.y - join.y) <= 0.5, `${friend} JOIN is vertically centred on its actual athlete row`);
+}
 ok(await part('v2-join-juno') === null, 'offline Juno has no JOIN');
 const friendRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-friend-')).sort((a, b) => a.y - b.y).map(i => i.key));
 ok(friendRows[0] === 'v2-friend-sam' && friendRows[1] === 'v2-friend-rio', 'friends initially render online entries first');
@@ -1714,6 +1875,7 @@ ok(messages.every(Boolean) && new Set(messages).size === 3, 'loading, empty and 
 await change('v2-retry');
 ok((await v2()).feed === 'ready' && (await cards(0)).length === 3, 'native Retry restores ready cards');
 await demoAction('v2-two-rows'); await checkpoint();
+await checkFrozenRowArrows(false, true);
 ok((await v2()).view === 'two-rows', 'native Demo selects the two-row comparison');
 const firstRows = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && i.key?.startsWith('v2-card-')).map(i => i.key).sort());
 const verticalViewports = [{ x: 516, y: 270, w: 568, h: 198 }, { x: 516, y: 575, w: 568, h: 198 }];
@@ -1738,6 +1900,9 @@ for (const narrow of ['pan', 'rotate', 'tabs']) {
     const other = tab === 'stats' ? 'v2-community' : 'v2-stats';
     ok(await part(other) === null, `narrow ${tab} omits unselected panel ${other}`);
     if (tab === 'workouts') {
+      await checkFrozenRowArrows(true);
+      const content = await page.evaluate(() => [...window.__ml.kit.items].filter(i => i.alive && !i.removing && !i.hidden && (/^v2-row-(prev|next)-\d+$/.test(i.key) || /^v2-card-\d+-\d+$/.test(i.key) || /^v2-row-\d+$/.test(i.key))).map(i => i.key));
+      await checkInnerPadding('v2-workouts', content);
       const before = await cards(0), viewport = [{ x: 596, y: 270, w: 408, h: 120 }];
       ok(before.length === 2, 'narrow workout row exposes exactly two fully unclipped cards');
       await smoothChange('v2-row-next-0', ['v2-card-0-'], before[1], 'x', -1, viewport);
