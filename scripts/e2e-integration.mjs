@@ -1972,6 +1972,15 @@ async function round5FirstVertical(J) {
       must(`${J.j} guest sees Pro-locked enable, no implicit encoder or recording API`, !guest.pro && guestEnable.disabled
         && guest.media.length === 0 && recordingFixture.events.length === 0, JSON.stringify({ pro: guest.pro, disabled: guestEnable.disabled, encoders: guest.media.length, requests: recordingFixture.events.length }));
       await snapshot('guest-pro-locked');
+      if (J.recordingRole === 'front' || J.recordingRole === 'side') {
+        // Configure the real, guest-enabled device selector before Pro unlocks Enable.
+        // Default combined mode still accepts genuine CV menu gestures until this choice.
+        await select('recording-role');
+        if (J.recordingRole === 'side') await select('recording-role');
+        const chosen = await readRecording();
+        must(`${J.j} native selector chooses quiet ${J.recordingRole} camera BEFORE Pro unlock`, chosen.cameraOnly === true
+          && chosen.cameraMode === `${J.recordingRole}-only` && chosen.cameraRole === J.recordingRole);
+      }
       const tier = await ev(async () => {
         const mark = (phase) => {
           const now = performance.now(); window.__workoutConsentPhase = phase;
@@ -2070,10 +2079,8 @@ async function round5FirstVertical(J) {
         return;
       }
       if (J.recordingRole === 'front' || J.recordingRole === 'side') {
-        await select('recording-role'); // Default combined -> dedicated front camera.
-        if (J.recordingRole === 'side') await select('recording-role');
         const chosen = await readRecording();
-        must(`${J.j} explicit native selector chooses quiet ${J.recordingRole} camera only`, chosen.cameraOnly === true
+        must(`${J.j} explicit quiet ${J.recordingRole} mode survives sign-in without recording consent`, chosen.cameraOnly === true
           && chosen.cameraMode === `${J.recordingRole}-only` && chosen.cameraRole === J.recordingRole);
       } else {
         const chosen = await readRecording();
@@ -2416,6 +2423,10 @@ async function round5FirstVertical(J) {
     } else { await press(J, 'back', round5Input); must(`${J.j} native results Back returns Home`, await route('home')); }
     await sameWorld('final Home'); await snapshot('home-return');
     noErrors(J, 'final');
+  } catch (error) {
+    // Paired actor contexts close before the outer generic failure screenshot.
+    await snapshot('native-failure').catch((captureError) => console.warn(`Native actor failure capture unavailable: ${captureError.message}`));
+    throw error;
   } finally {
     if (workoutNatural && J.recordingRole === 'player') {
       J.naturalObservation = await ev(() => {
