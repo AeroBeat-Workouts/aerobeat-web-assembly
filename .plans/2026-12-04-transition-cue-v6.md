@@ -1,6 +1,6 @@
 # Transition cue v6: fast away jabs and unboxed labels
 
-Status: actual local QA passed; exact v6 page handed to publisher6364. Public verification is still pending. C4 relayed Derrick's approved revision at11:24 ET Dec4 and final labels at11:26. Owner Lead71; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Parent Bead aerobeat-web-assembly-vzbl.9 remains open; source child.9.1 is closed after parent QA. Same active goal, maximum safe integer continuation cap. V5d4917a25 and earlier source/artwork stay immutable.
+Status: COMPLETE — actual local and independent public QA passed. Derrick approved this v6 as design truth through C4 at11:51 ET. The next approved task is real-engine integration, recorded separately in .plans/2026-12-04-engine-transition-signs.md. C4 relayed Derrick's approved revision at11:24 ET Dec4 and final labels at11:26. Owner Lead71; Coordinator pico/session-43415b9f-d800-4133-977e-393b093a76a8. Parent Bead aerobeat-web-assembly-vzbl.9 and source child.9.1 are complete after parent actual QA. Same active goal, maximum safe integer continuation cap. V5d4917a25 and earlier source/artwork stay immutable.
 
 ## Current result and next check
 
@@ -10,7 +10,7 @@ Parent actual Chromium job51 exited0. Eight fixed world frames,15theme/sign comb
 
 Flow scale is.72 instead of.58, with anchorY-.86 instead of-.05. Jab peaks are phases.12/.59, with96ms attack and480ms return at the2400ms sequence default. Actual projected centre rises.873077 world units; away perspective changes scale.66→.507692 and virtual source depth0→1.2. World label backing is null; actual dark strokeText precedes white fillText. Default arrow600ms and stance1000ms passed. All other clock handlers retain their v5 behavior.
 
-Publisher handoff f64d3278 requests only the same index/two aliases, no capture/raw-art/V4/other-prefix upload and no cost-run interruption. NEXT: receive publication, independently fetch exact public bytes, run the same actual controls/render checks and eight candidate/public pixel comparisons within5%, then finish docs/manifest and close.9. Do not rerun green local checks without a changed affected boundary.
+Publisher proof875c0df5ba0e2fa877c32101c42574302c182899 is pushed and ruse2 closed. Invalidation IAN9Q4YQ34L98SKCS3ELUKDUV2 completed for only the two exact index aliases; no capture/raw-art/V4/other-prefix writes or cost-run interruption. Parent61 independently fetched HTTP200/text-html/no-cache and exact30,764byte source, then exited0 on the actual public page. All local checks also passed publicly; test periods600/800/400/1000ms measured600/800/400/1000ms across120frames. Each of eight public world images matches its local reference with0 changed pixels out of1,041,760 (0%; allowed5%), with eight actual diff PNGs. The34PNG evidence set and manifest are retained. Parent.9 is complete; no runtime/game/physical/original-six-row acceptance is implied. Do not rerun these green checks without an affected change. Continue the newly approved in-engine plan rather than editing the accepted mockup.
 
 ## Approved outcome
 
