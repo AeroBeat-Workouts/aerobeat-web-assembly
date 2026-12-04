@@ -169,6 +169,12 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, fi
   await game.locator('[data-role="ghost-mode"]').selectOption("personal_best");
   check("prepare preserves Free local PB for genuine second Start and pause/resume", await game.evaluate(g => g.ghost.mode === "personal_best" && g.ghostAccountApi.athlete.tier === "free"));
   return {
+    // Parent may query the exact Request retained in private Node memory. This
+    // supplies correlation only; it does not remove or suppress a runner error.
+    isVerifiedUploadCleanup(request) {
+      const put = putRequests.get(request);
+      return Boolean(put?.exactAllocationMatch && put.responseStatus === 200 && put.failure === "net::ERR_ABORTED" && audit.published === true && audit.uploadReadback?.exactCurrentExportMatch);
+    },
     async play({ start, menu, snapshot, waitState }) {
       await openMenu(); await bind("paid");
       check("actual verified Paid account enables Friend option", await game.evaluate(g => !g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled));
