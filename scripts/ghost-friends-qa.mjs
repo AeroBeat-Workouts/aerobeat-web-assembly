@@ -1,12 +1,14 @@
 // @ts-check
-// Real loopback backend/browser QA helper. Bearers stay in private Node closures.
+// Local built frontend + deployed API/private S3 QA. Bearers stay in private Node closures.
 // Caller owns the built app, genuine completed run, browser lock and replay oracle.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { createAeroWebApi } from "../../aerobeat-web-api/src/index.js";
 
-const LOCAL_API = "http://127.0.0.1:19455";
+const LIVE_API = "https://api.aerobeat-workouts.com";
+const BROWSER_ORIGIN = "http://localhost:5173";
 const TOKEN_HELPER = "/home/derrick/.dsh/projects/aerobeat/aerobeat-vendor-aws/ops/fixture-id-token.mjs";
 const run = promisify(execFile);
 const fingerprint = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -18,15 +20,15 @@ const kindOf = (path, method) => path === "/v1/friends/ghosts/find" ? "find" : p
  * Prepare leaves Free/local PB selected for the parent's existing replay oracle.
  * Call play AFTER local PB pause/resume checks, BEFORE Off; finish follows Off.
  * qaRepo is the caller's existing build context, not an alternate API authority. */
-export async function prepareGhostFriendQa({ page, game, check, shot, report, baseUrl, qaRepo }) {
-  if (baseUrl !== LOCAL_API) throw new Error("Friend QA is restricted to the approved loopback API");
+export async function prepareGhostFriendQa({ page, game, check, shot, report, fixturePath, baseUrl, qaRepo }) {
+  if (baseUrl !== LIVE_API) throw new Error("Friend QA is restricted to the approved deployed API");
   const origin = new URL(page.url());
-  if (!["127.0.0.1", "localhost"].includes(origin.hostname) || origin.port !== "5285") throw new Error("Friend QA requires the approved built app origin on port 5285");
+  if (origin.origin !== BROWSER_ORIGIN) throw new Error("Friend QA requires the approved local built app origin on localhost:5173");
   void qaRepo;
   const audit = report.ghostFriendQa = {
     baseUrl, bridge: "QA-only page.exposeFunction forwards real createAeroWebApi.request from private Node token closures; athlete snapshots come from actual verified GET /v1/me; persona changes call actual core.setGhostAccount; browser object fetch is unchanged",
-    deployedFeature: false, requests: [], uploads: [], downloads: [],
-    limitations: ["Local real ghost handler/private files and already accepted LOCAL Friends pair; not deployed feature acceptance", "No live Friends/profile/tier mutations; only two authorized synthetic identities", "Cached signed URLs can remain valid for one hour; withdrawal checks a NEW metadata GET", "Additional Free-consumer/nonfriend denial needs separate authorized owner record/local relation setup; not invented here"]
+    deployedBackend: true, deployedClient: false, requests: [], uploads: [], downloads: [],
+    limitations: ["Local built frontend with deployed API and actual private S3 PUT/GET through unchanged browser fetch; not deployed client acceptance", "SourceOps owns the normally accepted live fixture Friends pair; this helper never mutates Friends/profiles/tiers and uses only two authorized synthetic identities", "Cached signed URLs can remain valid for one hour; withdrawal checks a NEW metadata GET", "Additional Free-consumer/nonfriend denial needs separately authorized fixture setup; not invented here"]
   };
   const apis = {}, snapshots = {}, handles = { free: "FixtureFree#0259", paid: "FixtureDev2#3277" };
   for (const role of ["free", "paid"]) {
@@ -36,7 +38,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
       token = result.stdout.trim();
       if (!token) throw new Error("empty private result");
     } catch { throw new Error("Fixture token retrieval failed; private child output suppressed"); }
-    const api = createAeroWebApi({ baseUrl: LOCAL_API, signIn: { getToken: async () => token } });
+    const api = createAeroWebApi({ baseUrl: LIVE_API, signIn: { getToken: async () => token } });
     let profile;
     try { await api.refresh(); profile = (await api.request("/v1/friends/me", { method: "GET" })).body; }
     catch { throw new Error("Authoritative fixture identity refresh failed; private response suppressed"); }
@@ -49,7 +51,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
   const uploadUrls = new Set(), downloadUrls = new Set(), pending = new Set(); let wireFailure = false;
   const onRequest = request => {
     if (request.method() !== "PUT" || !uploadUrls.has(request.url())) return;
-    try { const bytes = request.postDataBuffer(); if (!bytes) { wireFailure = true; return; } audit.uploads.push({ bytes: bytes.length, sha256: hashBytes(bytes) }); }
+    try { const bytes = request.postDataBuffer(); if (!bytes) { wireFailure = true; return; } writeFileSync(fixturePath, bytes); audit.numericFixture = fixturePath; audit.uploads.push({ bytes: bytes.length, sha256: hashBytes(bytes) }); }
     catch { wireFailure = true; }
   };
   const onResponse = response => {
@@ -110,8 +112,9 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
   const guest = await game.evaluate(g => ({ friendDisabled: g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled, shareDisabled: g.shadowRoot.querySelector('[data-role="ghost-share"]').disabled, localEnabled: !g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="personal_best"]').disabled }));
   check("guest cloud controls disabled while local PB remains available", guest.friendDisabled && guest.shareDisabled && guest.localEnabled, guest);
   await bind("free"); await ownedRefresh();
-  const initial = await game.evaluate(g => ({ owned: g.ghostOwned.length, friendDisabled: g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled, shareEnabled: !g.shadowRoot.querySelector('[data-role="ghost-share"]').disabled, run: g.ghostCompletedRun ? { requestId: g.ghostCompletedRun.requestId, score: g.ghostCompletedRun.score, inputKind: g.ghostCompletedRun.inputKind, sessionGeneration: g.ghostCompletedRun.sessionGeneration, compatibleIdentity: g.ghostCompletedRun.compatibleIdentity } : null, state: g.graph.gameplay.getSnapshot().session.state, currentGeneration: g.sessionGeneration }));
-  check("Free owner initially empty, no automatic share, Friend disabled", initial.owned === 0 && initial.friendDisabled && !audit.requests.some(r => r.kind === "allocate"), { owned: initial.owned, friendDisabled: initial.friendDisabled });
+  const initial = await game.evaluate(g => ({ owned: g.ghostOwned.map(row => row.ghostId), friendDisabled: g.shadowRoot.querySelector('[data-role="ghost-mode"] option[value="friend"]').disabled, shareEnabled: !g.shadowRoot.querySelector('[data-role="ghost-share"]').disabled, run: g.ghostCompletedRun ? { requestId: g.ghostCompletedRun.requestId, score: g.ghostCompletedRun.score, inputKind: g.ghostCompletedRun.inputKind, sessionGeneration: g.ghostCompletedRun.sessionGeneration, compatibleIdentity: g.ghostCompletedRun.compatibleIdentity } : null, state: g.graph.gameplay.getSnapshot().session.state, currentGeneration: g.sessionGeneration }));
+  audit.baselineOwnedIds = initial.owned;
+  check("Free owner baseline recorded without automatic allocation; Friend disabled", initial.friendDisabled && !audit.requests.some(r => r.kind === "allocate"), { baselineCount: initial.owned.length, friendDisabled: initial.friendDisabled });
   check("explicit share targets actual current completed run", initial.shareEnabled && initial.state === "completed" && initial.run?.sessionGeneration === initial.currentGeneration && initial.run.score > 0);
   const current = await game.evaluate(async g => { const bytes = await (await g.ghostCompletedRun.exportBlob()).arrayBuffer(); const digest = await crypto.subtle.digest("SHA-256", bytes); return { bytes: bytes.byteLength, sha256: [...new Uint8Array(digest)].map(v => v.toString(16).padStart(2, "0")).join("") }; });
   await game.locator('[data-role="ghost-share"]').click();
@@ -119,8 +122,9 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
   const shared = await game.evaluate(g => ({ ghostId: g.ghostCompletedRun.sharedGhostId, visible: /shared/iu.test(g.shadowRoot.querySelector('[data-role="ghost-share"]').textContent), disabled: g.shadowRoot.querySelector('[data-role="ghost-share"]').disabled, owned: g.ghostOwned.map(row => row.ghostId) }));
   const submitted = audit.submittedRun;
   check("real explicit share allocation/PUT/complete publishes current run", audit.published === true && submitted?.requestId === initial.run.requestId && submitted.score === initial.run.score && submitted.completed && submitted.explicitConsent && submitted.identityHash === fingerprint(initial.run.compatibleIdentity) && shared.visible && shared.disabled && shared.owned.includes(shared.ghostId));
+  check("current explicit share is not an existing live owner baseline record", !audit.baselineOwnedIds.includes(shared.ghostId));
   check("private browser PUT bytes equal actual current recorder export", audit.uploads.length === 1 && audit.uploads[0].bytes === current.bytes && audit.uploads[0].sha256 === current.sha256, current);
-  audit.currentRun = { inputKind: initial.run.inputKind, score: initial.run.score, bytes: current.bytes, sha256: current.sha256, ghostId: shared.ghostId };
+  audit.currentRun = { inputKind: initial.run.inputKind, compatibleIdentity: initial.run.compatibleIdentity, score: initial.run.score, bytes: current.bytes, sha256: current.sha256, ghostId: shared.ghostId };
   await shot("friend-owner-shared");
   await game.locator('[data-role="ghost-mode"]').selectOption("personal_best");
   check("prepare preserves Free local PB for genuine second Start and pause/resume", await game.evaluate(g => g.ghost.mode === "personal_best" && g.ghostAccountApi.athlete.tier === "free"));
@@ -145,7 +149,12 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
       await page.waitForFunction(() => { const g = document.querySelector("aero-game"); return g.ghost.status === "Friend ghost ready" && g.graph.audio.getClockSnapshot().playing && g.graph.renderer.describe().ghost.visible; }, null, { timeout: 90000 });
       const before = await snapshot("friend-started");
       await page.waitForFunction(ms => { const g = document.querySelector("aero-game"); return g.graph.gameplay.getSnapshot().session.timelinePositionMs > ms + 500 && g.graph.audio.getClockSnapshot().playing && g.graph.renderer.describe().ghost.visible; }, before.songMs, { timeout: 15000 });
-      const playing = await snapshot("friend-playing");
+      let playing; const deadline = Date.now() + 15000;
+      do {
+        playing = await snapshot("friend-playing-candidate");
+        if (playing.ghostMode === "friend" && playing.ghost.visible && playing.ghost.mode === playing.variant.mode && playing.clock.playing && playing.songMs > before.songMs + 500 && playing.inputKind === initial.run.inputKind && (initial.run.inputKind !== "xr" || playing.camera === null)) break;
+        await page.waitForTimeout(50);
+      } while (Date.now() < deadline);
       check("real Paid friend ghost visible with correct mode and advancing music", playing.ghostMode === "friend" && playing.ghost.visible && playing.ghost.mode === playing.variant.mode && playing.clock.playing && playing.songMs > before.songMs + 500 && playing.inputKind === initial.run.inputKind && (initial.run.inputKind !== "xr" || playing.camera === null), playing);
       audit.playback = { inputKind: playing.inputKind, mode: playing.ghost.mode, visible: playing.ghost.visible, clockPlaying: playing.clock.playing, songMsBefore: before.songMs, songMsAfter: playing.songMs };
       await Promise.all([...pending]);
@@ -167,7 +176,7 @@ export async function prepareGhostFriendQa({ page, game, check, shot, report, ba
         try { status = (await apis.paid.request(`/v1/ghosts/${encodeURIComponent(shared.ghostId)}`, { method: "GET" })).status; }
         catch (error) { status = Number.isInteger(error?.status) ? error.status : 0; }
         audit.withdrawalNewMetadataStatus = status;
-        check("paid friend's NEW metadata GET blocked after owner withdrawal", status === 404 || status === 403, { status, expected: "real denied metadata; cached signed links are not asserted revoked" });
+        check("paid friend's NEW metadata GET returns 404 after owner withdrawal", status === 404, { status, expected: "withdrawn metadata hidden; cached signed links are not asserted revoked" });
         await Promise.all([...pending]);
         check("real private transfer observation had no suppressed failures", !wireFailure);
         audit.finished = true;
