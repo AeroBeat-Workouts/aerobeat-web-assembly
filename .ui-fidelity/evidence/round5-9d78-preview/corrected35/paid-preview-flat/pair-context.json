@@ -1,0 +1,610 @@
+{
+  "state": "11-playlist",
+  "caseRevision": "corrected35",
+  "mode": "flat",
+  "tier": "structural",
+  "designRevision": 1,
+  "pairing": "VALID originalPremiumDaily→actualpaidPreview/FlowAuto/idle/noPlay",
+  "originals": {
+    "reference.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-flat.png",
+      "bytes": 879936,
+      "sha256": "41cc252cd5bc61c4d8b35db858d0919b62b61920679b0dbee7f589c596970965"
+    },
+    "reference-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-reference-810-1320/11-playlist-flat.json",
+      "bytes": 145955,
+      "sha256": "e2f6a8b90e81adc52193fdb953713bd4e99a1e891d888714513805c863a2bd8e"
+    },
+    "actual.png": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-172057/round5-account-paid-flat-paid-preview.png",
+      "bytes": 876132,
+      "sha256": "45e134224ee9b93fc73c24a58e27034f774ec9d6bab545750281d48e7e9401d1"
+    },
+    "actual-observation.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-172057/round5-account-paid-flat-paid-preview.observation.json",
+      "bytes": 275175,
+      "sha256": "ca291e093798ad06422125f7149483b55fb7f34e81a1f29fce506c05d5535d47"
+    },
+    "actual-native-run.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-172057/round5-account-paid-flat-native.json",
+      "bytes": 195373,
+      "sha256": "854f1e6324544f5cd7a31a25d7cff30b8b9052595fd26452e502bac470a21614"
+    },
+    "actual-run-metrics.json": {
+      "originalPath": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/integration-e2e/local-20261204-172057/metrics.json",
+      "bytes": 9680,
+      "sha256": "7e13c8c596de049b32248f3edbc2614f05d9a35dd0cb3dad86b111eadfc56ddd"
+    }
+  },
+  "referenceSource": "810b438a658032a76ecb5c4f4aae176bb31f3aec",
+  "referenceBundle": "index-CCDNW_zl.js",
+  "actualBuildFromMetrics": {
+    "@aerobeat/web-assembly": "972a9803+",
+    "@aerobeat/theme-frutiger-aero": "6d13c3a",
+    "@aerobeat/theme-frutiger-aqua": "ad53b0e",
+    "@aerobeat/web-api": "3789129",
+    "@aerobeat/web-audio": "0038445",
+    "@aerobeat/web-content": "8401eca",
+    "@aerobeat/web-content-authoring": "8f34567",
+    "@aerobeat/web-contracts": "5b6e536",
+    "@aerobeat/web-cv": "c76057d",
+    "@aerobeat/web-gameplay": "10b294c",
+    "@aerobeat/web-hash": "60de87b",
+    "@aerobeat/web-input": "77f52d3",
+    "@aerobeat/web-renderer": "445e1d1",
+    "@aerobeat/web-style": "c6f11dc",
+    "@aerobeat/web-ui": "3622204",
+    "@aerobeat/web-vendor-beatsaver": "86f9883",
+    "@aerobeat/web-vendor-cognito": "5730d85",
+    "@aerobeat/web-vendor-mediapipe": "8514747",
+    "@aerobeat/web-video": "eb48431"
+  },
+  "actualTestRevision": "44449e2e",
+  "actualBinding": {
+    "sameLoad": true,
+    "sameKit": true,
+    "sameMenu": true,
+    "sameRoute": true,
+    "samePartIds": true,
+    "note": "Bracketing observations and exact returned PNG bytes; stability flags are observations, NOT a fidelity verdict or atomic-frame guarantee."
+  },
+  "sampleSpanMilliseconds": 1170.5,
+  "beforeAfterPartDeltas": [
+    {
+      "path": "/2/shown",
+      "before": 0.9998000000000029,
+      "after": 1
+    },
+    {
+      "path": "/3/shown",
+      "before": 0.9998000000000029,
+      "after": 1
+    },
+    {
+      "path": "/4/shown",
+      "before": 0.899800000000003,
+      "after": 1
+    },
+    {
+      "path": "/5/shown",
+      "before": 0.899800000000003,
+      "after": 1
+    },
+    {
+      "path": "/6/shown",
+      "before": 0.899800000000003,
+      "after": 1
+    },
+    {
+      "path": "/7/shown",
+      "before": 0.899800000000003,
+      "after": 1
+    },
+    {
+      "path": "/8/materials/rows/0/parameters/uAlpha",
+      "before": 0.8864800000000062,
+      "after": 1
+    },
+    {
+      "path": "/8/materials/rows/1/parameters/uAlpha",
+      "before": 0.8864800000000062,
+      "after": 1
+    },
+    {
+      "path": "/8/materials/rows/1/parameters/uHover",
+      "before": 0.9814815370000001,
+      "after": 0.999999999939324
+    },
+    {
+      "path": "/8/shown",
+      "before": 0.6332000000000044,
+      "after": 1
+    },
+    {
+      "path": "/9/materials/rows/0/parameters/uAlpha",
+      "before": 0.8864800000000062,
+      "after": 1
+    },
+    {
+      "path": "/9/materials/rows/1/parameters/uAlpha",
+      "before": 0.8864800000000062,
+      "after": 1
+    },
+    {
+      "path": "/9/shown",
+      "before": 0.6332000000000044,
+      "after": 1
+    }
+  ],
+  "actualBeforeContext": {
+    "label": "round5-account-paid-flat-paid-preview",
+    "phase": "before",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796404858187.1,
+    "sampledAt": 26332.300000190735,
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "route": "preview",
+    "difficulty": "auto",
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": false,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": true,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "actualAfterContext": {
+    "label": "round5-account-paid-flat-paid-preview",
+    "phase": "after",
+    "url": "http://localhost:5173/review/integration/",
+    "timeOrigin": 1796404858187.1,
+    "sampledAt": 27502.800000190735,
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "route": "preview",
+    "difficulty": "auto",
+    "signedIn": true,
+    "tier": "paid",
+    "kitInstance": 1,
+    "menuInstance": 2,
+    "xrActive": false,
+    "menuMoving": false,
+    "fontSetStatus": "loaded",
+    "fontReadyAwaited": false,
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "runtimeTokens": {
+      "palette": {
+        "ink": "#0B4566",
+        "cloud": "#F6F9FC",
+        "sun": "#FFD978",
+        "sea": "#D1D5DB",
+        "sky": "#F3F4F6",
+        "lagoon": "#2EC9CF",
+        "zenith": "#3C78BE",
+        "shallow": "#3FDDB0",
+        "deep": "#1C9DBE"
+      },
+      "typeface": "Aqua Sans",
+      "soft": "#4E7A93",
+      "hairline": "rgba(11,69,102,0.55)",
+      "lockedOverlay": "rgba(0,20,35,0.28)"
+    },
+    "themeId": "frutiger-aqua",
+    "observerInstalled": true,
+    "cssFreeze": true,
+    "nativeAnimationFreeze": null,
+    "gaps": [
+      "This observer applies no native/world/video/gameplay freeze; supported cosmetic CSS freeze is recorded separately in cssFreeze.",
+      "Canvas requested font/check/loaded faces do not identify actual selected fallback; fallback UNKNOWN.",
+      "Gradient/pattern stops, unsupported draw arguments, native mesh radius and supplier closure values UNKNOWN.",
+      "Runtime tokens are suppliers, not proof each token was painted; Canvas calls are per backing canvas, capped4096 with dropped count.",
+      "Uniforms are actual observed scalar/array values only; missing/texture/object parameters are null, not inferred.",
+      "Sampling brackets a screenshot, not an atomic GPU/video frame. Missing pre-load observer cannot recover earlier paint."
+    ]
+  },
+  "referenceContext": {
+    "url": "https://www.aerobeat-workouts.com/review/menu-layouts/",
+    "timeOrigin": 1796322059026.8,
+    "sampledAt": 11226.39999961853,
+    "screen": "playlist",
+    "route": "playlist",
+    "params": {
+      "id": "daily"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1
+    },
+    "xrActive": false,
+    "fontSetStatus": "loaded",
+    "fontFaces": [
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "400",
+        "status": "loaded"
+      },
+      {
+        "family": "Aqua Sans",
+        "style": "normal",
+        "weight": "700",
+        "status": "loaded"
+      }
+    ],
+    "cssFreeze": "* { animation: none !important; transition: none !important; }",
+    "nativeAnimationFreeze": null,
+    "runtimePalette": "Per-part actual Canvas fill/stroke values below; no exported kit.tokens on this reference.",
+    "renderedFallback": "UNKNOWN: Canvas exposes requested/resolved font shorthand and metrics, not actual selected fallback family.",
+    "gaps": [
+      "Native shader water/gameplay animation not frozen by CSS; no new mask applied.",
+      "Gradient/pattern stops and native glass mesh radii/material suppliers are not observed by Canvas calls.",
+      "Canvas font availability check is not proof of selected rendered fallback."
+    ]
+  },
+  "nativeProbeSource": "actual-native-run.json#/probes/6",
+  "nativeProbe": {
+    "label": "paid-preview",
+    "route": "preview",
+    "mode": "menu",
+    "guest": false,
+    "xr": false,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": true,
+      "readyState": 4,
+      "poses": 32,
+      "busy": false,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "controllerButtons": 1
+    },
+    "xrSessions": null,
+    "parts": [
+      {
+        "key": "songs",
+        "disabled": false,
+        "locked": false,
+        "x": 290,
+        "y": 390,
+        "w": 440,
+        "h": 560
+      },
+      {
+        "key": "playlist-cover",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 250,
+        "w": 380,
+        "h": 300
+      },
+      {
+        "key": "mode-flow",
+        "disabled": false,
+        "locked": false,
+        "x": 700,
+        "y": 470,
+        "w": 180,
+        "h": 62
+      },
+      {
+        "key": "mode-boxing",
+        "disabled": false,
+        "locked": false,
+        "x": 900,
+        "y": 470,
+        "w": 180,
+        "h": 62
+      },
+      {
+        "key": "theme-toggle",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 580,
+        "w": 400,
+        "h": 86
+      },
+      {
+        "key": "options",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 680,
+        "w": 180,
+        "h": 52
+      },
+      {
+        "key": "your-progress",
+        "disabled": false,
+        "locked": false,
+        "x": 1310,
+        "y": 450,
+        "w": 420,
+        "h": 460
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      },
+      {
+        "key": "play",
+        "disabled": false,
+        "locked": false,
+        "x": 1300,
+        "y": 830,
+        "w": 340,
+        "h": 120
+      },
+      {
+        "key": "playlist-issue",
+        "disabled": false,
+        "locked": false,
+        "x": 1100,
+        "y": 160,
+        "w": 220,
+        "h": 60
+      },
+      {
+        "key": "strip-fullscreen",
+        "disabled": false,
+        "locked": false,
+        "x": 696,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "strip-settings",
+        "disabled": false,
+        "locked": false,
+        "x": 904,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "account-chip",
+        "disabled": false,
+        "locked": false,
+        "x": 1390,
+        "y": 96,
+        "w": 320,
+        "h": 130
+      }
+    ]
+  },
+  "laterFinalProbe": {
+    "label": "final-or-failure",
+    "route": "options",
+    "mode": "menu",
+    "guest": false,
+    "xr": false,
+    "session": "idle",
+    "purpose": "play",
+    "difficulty": "auto",
+    "obstaclesEnabled": true,
+    "camera": {
+      "session": true,
+      "readyState": 4,
+      "poses": 105,
+      "busy": false,
+      "status": "Camera on: raise both wrists onto a target and hold",
+      "controllerButtons": 1
+    },
+    "xrSessions": null,
+    "parts": [
+      {
+        "key": "heading",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 150,
+        "w": 508,
+        "h": 104
+      },
+      {
+        "key": "opt-difficulty",
+        "disabled": false,
+        "locked": true,
+        "x": 800,
+        "y": 290,
+        "w": 520,
+        "h": 84
+      },
+      {
+        "key": "opt-obstaclesOff",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 400,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-oneHanded",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 500,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-seated",
+        "disabled": true,
+        "locked": false,
+        "x": 800,
+        "y": 600,
+        "w": 460,
+        "h": 80
+      },
+      {
+        "key": "opt-done",
+        "disabled": false,
+        "locked": false,
+        "x": 800,
+        "y": 720,
+        "w": 260,
+        "h": 64
+      },
+      {
+        "key": "back",
+        "disabled": false,
+        "locked": false,
+        "x": 300,
+        "y": 830,
+        "w": 320,
+        "h": 120
+      },
+      {
+        "key": "strip-fullscreen",
+        "disabled": false,
+        "locked": false,
+        "x": 696,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "strip-settings",
+        "disabled": false,
+        "locked": false,
+        "x": 904,
+        "y": 958,
+        "w": 190,
+        "h": 58
+      },
+      {
+        "key": "account-chip",
+        "disabled": false,
+        "locked": false,
+        "x": 1390,
+        "y": 96,
+        "w": 320,
+        "h": 130
+      }
+    ],
+    "startup": {
+      "requested": false,
+      "lifecycle": "connected",
+      "menuStarting": false,
+      "documentHidden": false,
+      "video": {
+        "state": "connected",
+        "lease": "inactive",
+        "readability": "not-required",
+        "error": null
+      },
+      "cv": {
+        "state": "idle",
+        "model": null,
+        "running": false,
+        "poses": 0,
+        "error": null
+      }
+    },
+    "error": null,
+    "note": ""
+  },
+  "approvedIssue": {
+    "prior": {
+      "x": 1310,
+      "y": 160,
+      "w": 220,
+      "h": 60
+    },
+    "current": {
+      "x": 1100,
+      "y": 160,
+      "w": 220,
+      "h": 60
+    },
+    "authority": "C4 approved bounded Issue placement; active plan line13. Not a change to frozen810/revision1/other geometry/colors/tolerances."
+  },
+  "sourceAgainstPriorMap": "All18nonassemblysupplierentries exact-equal to prior9d78case; onlyactualassembly972a9803+ changes. TestHEAD44449e2e is not product version.",
+  "bundle": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-preview35-dist/assets/integration-DzzWdjnM.js",
+  "bundleSha256": "f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9",
+  "fingerprintParentVerified": "86ce644e6757cbeaaab6370b9f0eea2c35c4ff0418fd6fc95409136d68cbde21",
+  "driverParentVerified": "cf6649 unchanged original paid driver",
+  "functionalRunContextOnly": {
+    "passes": 52,
+    "total": 52,
+    "pageErrors": []
+  },
+  "cleanupParentReported": "Cleanup17:23:56Z, C4ownerrelease12:24:24ET BEFORE parentfirstread12:27:58ET. No live resources/capture/SSH/claims used in comparison.",
+  "history": "../../paid-preview-flat remains9d78structuralFAIL; ../../pairing.json remains guestINVALID. Neither superseded evidence rewritten."
+}

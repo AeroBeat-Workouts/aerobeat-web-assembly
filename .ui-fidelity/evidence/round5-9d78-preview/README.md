@@ -1,6 +1,10 @@
 # Paid Playlist Preview comparison — Bead3.31
 
-## Current result: two VALID pairs, structural FAIL in both modes
+## Current corrected35 result: VALID, GO WITH FOLLOW-UPS in both modes
+
+New actual flat172057/IWER172141 captures repair required progress headings/separator, real current-theme name/original thumbnail and Issue/header occlusion. Complete separate artifact set and scope/limits are in `corrected35/README.md`, with both results in `corrected35/summary.json`. Original810/CCDNW/revision1 and tolerances remain unchanged; only explicitly approved Issuex1310→1100 is accepted. Parent review is next;3.31 remains open. No historical9d78FAIL or guestINVALID result is overwritten.
+
+## Historical9d78 result: two VALID pairs, structural FAIL in both modes
 
 The new genuine paid captures now match the registered Premium context. **Both modes fail the registered structural contract**, not because real names/statistics differ, but because fixed progress roles are missing, the current-theme caption is blank, and the added Issue button visibly overlaps the paid account header. No product fix is included. **3.31 remains OPEN for parent artifact review.**
 

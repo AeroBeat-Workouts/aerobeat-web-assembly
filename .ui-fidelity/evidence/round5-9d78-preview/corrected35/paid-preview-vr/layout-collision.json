@@ -1,0 +1,12 @@
+{
+  "first": "account-chip",
+  "second": "playlist-issue",
+  "firstSource": "actual-observation.json#/before/parts/12",
+  "secondSource": "actual-observation.json#/before/parts/9",
+  "intersectionWidthNativeUnits": 0,
+  "intersectionHeightNativeUnits": 31.0,
+  "intersectionAreaNativeUnitsSquared": 0.0,
+  "horizontalNativeGap": 20,
+  "status": "PASS",
+  "basis": "Approved1100,160Issue has zero native area overlap with paid header; both actual PNGs show readable/unoccluded labels. Outer cover rect touches Issue atx990, no positive area. Glass glow/hands-inset/pixel coverage not inferred."
+}

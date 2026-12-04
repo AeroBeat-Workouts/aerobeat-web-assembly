@@ -1,0 +1,63 @@
+[
+  {
+    "classification": "fixed roles restored / scoped PASS",
+    "description": "Last/Best/Friends fixed labels and original separator now present, same role fonts/positions/colors. Required current-theme captionFrutigerAqua and ORIGINAL JPEG restored. Actual score/time slots blank, friends/history/week totals absent under approved unknown-data behavior; never0/mock54/inventedpeople.",
+    "sources": [
+      "token-parity.json",
+      "paint-inventory.json",
+      "theme-art.json",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "APPROVED-DELTA / scoped PASS",
+    "description": "OnlyC4approved Issuex1310→1100,y160,220x60. Required account and Issue labels unoccluded in actual images; no positive native area overlap,20native-unit horizontal gap. Cover outerrect touchesIssueatx990; glows beyond native layout/hands hit rectangles not inferred. No coordinate shifts of original reference, new mockrevision or click-consumption claims.",
+    "sources": [
+      "layout-collision.json",
+      "pair-context.json:approvedIssue",
+      "actual.png",
+      "native-geometry.json"
+    ]
+  },
+  {
+    "classification": "real data / content-dependent N/A / accepted avatar placeholder",
+    "description": "RealFixtureDev2/Premium andRockArena/four real tracks/covers/artists retained. Four tracks fit first page, Top/More1of3prototype paging N/A. Blank durations/description/scores/week/friends/history stay unknown, not prototype literal values. Accepted accountavatar placeholder retained, all10summary text roles/score circle checked.",
+    "sources": [
+      "token-parity.json",
+      "paint-inventory.json",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "reveal/material/fallback/world/projection UNKNOWN / follow-up",
+    "description": "Before/after reveal fractions/material uniforms can change duringPNG bracket; actual values/deltas retained, no atomic settled frame guarantee. Native lengths/Canvas radii not projected mesh/glow. Camera/head matrices/worldshaderphase/selected fallback/private mesh/material/gradient/image closures remain unknown. Exact original JPEG source/build bytes plus actual displayed photo do not invent unobserved texture URI.",
+    "sources": [
+      "pair-context.json:beforeAfterPartDeltas",
+      "theme-art.json",
+      "native-geometry.json",
+      "actual.png",
+      "reference.png"
+    ]
+  },
+  {
+    "classification": "prototype-only N/A retained unmasked",
+    "description": "Prototype Testmode/fake-data footer N/Aunder existing contract; reference pixels fully retained. No mask/crop/resize/align/tolerance/reference rewrite. Pause-onlyrevision2 not applicable.",
+    "sources": [
+      "metric.json",
+      "reference.png",
+      "pair-context.json"
+    ]
+  },
+  {
+    "classification": "actual input/world residual / below tier",
+    "description": "IWER projects menu lower than original at unchanged native layout; real ray/cubes/native ExitVRfooter remain visible. Actualframing/viewport/DPR retained. Pose/worldphase/material/fallback unknown; no alignment, physicalQuest/both-eye/gameplay proof.",
+    "sources": [
+      "actual.png",
+      "reference.png",
+      "pair-context.json:nativeProbe",
+      "native-geometry.json"
+    ]
+  }
+]

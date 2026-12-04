@@ -1,0 +1,18 @@
+{
+  "themeIdSource": "actual-observation.json#/before/themeId",
+  "actualThemeId": "frutiger-aqua",
+  "captionSource": "actual-observation.json#/before/parts/4/drawing/operations/6/args/0",
+  "actualName": "Frutiger Aqua",
+  "originalGitObject": "810b438a658032a76ecb5c4f4aae176bb31f3aec:design/menu-layouts/src/public/previews/frutiger-aqua.jpg",
+  "originalBytes": 27164,
+  "originalSha256": "798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4",
+  "sourceAsset": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/src/integration/theme-previews/round5-frutiger-aqua.jpg",
+  "builtAsset": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-preview35-dist/assets/round5-frutiger-aqua-DRGvU5Ju.jpg",
+  "sourceSha256": "798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4",
+  "builtSha256": "798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4",
+  "builtBundle": "/home/derrick/.dsh/projects/aerobeat/aerobeat-web-assembly-menu-integration/.tmp/013-preview35-dist/assets/integration-DzzWdjnM.js",
+  "bundleSha256": "f4bff697d0e160c2e40fa198227e8b9f336fc6b6c7d31fcf092356922e81e7d9",
+  "assetImportedInBundle": true,
+  "actualScreenshotObservation": "Original sky/ocean thumbnail visibly present in both supplied PNGs, exact current-theme caption. Source+build bytes equal original810 JPEG, no resized replacement.",
+  "limit": "Exact per-frame image object URI/texture/private supplier not captured by Canvas; no invented GPU supplier closure."
+}

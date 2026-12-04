@@ -1,0 +1,64 @@
+[
+  {
+    "case": "paid-preview-flat",
+    "revision": "corrected35",
+    "pairing": "VALID",
+    "verdict": "GO WITH FOLLOW-UPS",
+    "scope": "Only original11-playlist structural roles/tokens/approved Issue placement in two actual paid Preview cases; not allnineanchors/Quest/public/calibration.",
+    "propertyRowsNotAcceptanceCounts": 546,
+    "propertyStatusesNotAcceptanceCounts": {
+      "APPROVED-DELTA": 5,
+      "N/A": 2,
+      "PASS": 450,
+      "RESIDUAL": 32,
+      "UNKNOWN": 57
+    },
+    "rawPixels": 669745,
+    "rawPercent": 41.8590625,
+    "threshold40Pixels": 203040,
+    "threshold40Percent": 12.69,
+    "regions": 1245,
+    "tinyRegionAccounting": {
+      "regionsAtMost2Pixels": 454,
+      "pixels": 625,
+      "note": "Omitted from region list only, NOT from full-frame metric."
+    },
+    "geometryFields": 216,
+    "operationFields": 2457,
+    "actionBindings": 13,
+    "residuals": 6,
+    "collision": "PASS",
+    "themeSourceBuildOriginalSha256": "798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4"
+  },
+  {
+    "case": "paid-preview-vr",
+    "revision": "corrected35",
+    "pairing": "VALID",
+    "verdict": "GO WITH FOLLOW-UPS",
+    "scope": "Only original11-playlist structural roles/tokens/approved Issue placement in two actual paid Preview cases; not allnineanchors/Quest/public/calibration.",
+    "propertyRowsNotAcceptanceCounts": 547,
+    "propertyStatusesNotAcceptanceCounts": {
+      "APPROVED-DELTA": 5,
+      "N/A": 2,
+      "PASS": 456,
+      "RESIDUAL": 27,
+      "UNKNOWN": 57
+    },
+    "rawPixels": 1015427,
+    "rawPercent": 99.16279296875,
+    "threshold40Pixels": 235952,
+    "threshold40Percent": 23.0421875,
+    "regions": 1483,
+    "tinyRegionAccounting": {
+      "regionsAtMost2Pixels": 1314,
+      "pixels": 1823,
+      "note": "Omitted from region list only, NOT from full-frame metric."
+    },
+    "geometryFields": 216,
+    "operationFields": 2471,
+    "actionBindings": 13,
+    "residuals": 6,
+    "collision": "PASS",
+    "themeSourceBuildOriginalSha256": "798be7bb09f78347031723071b2c655e9ddcfe9e06c88d2ac717b1f59a5d6ad4"
+  }
+]
