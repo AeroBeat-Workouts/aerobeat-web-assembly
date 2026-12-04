@@ -11,7 +11,21 @@ Implementation modules were developed in isolated `/home/derrick/.dsh/projects/a
 
 **Three workout slots per Pro athlete**, visibly shown. Each slot contains up to two camera videos and its analysis. Oldest is automatically replaced. This supersedes the initial local-first proposal, ten-recording costing, free-Form split, and deferred camera pairing.
 
-### Current checkpoint Dec4,13:38 ET
+### Current checkpoint — December 4, 15:23 ET
+
+**The complete two-camera workout now passes. The feature is not finished.** Actual case `local-20261204-194700` passed 166/166 checks in 1,475 seconds on app `83b3bcc0`, runner `a2c66c60` (documentation over `47f22145`) and backend `82decef`. All four original songs completed in order. Both silent encoders ran continuously, drained after the player ended the workout, saved one complete manifest each, and produced decodable server videos. The player and cameras reached Feedback in the same world. Existing player probes show one XR session request and no ends through Feedback. The actual Feedback screenshot is the immediate, truthful upload-in-progress state; later backend/media checks confirm both saves.
+
+**That run is fully closed.** The independent Pico user service owned the case and SSH forwarder. The first final unmodified native check passed at 15:11:36 with all 121 threads in the assigned CPU range and the existing CPU/memory limits intact. Private profiles were retained before and after stop. All recorded native processes, units, group, root/profile and ports were removed. Parent independently confirmed the Pico unit, group, recorded critical processes and ports absent after exit at 15:13:40. No service or browser from this case remains.
+
+**Next: make the single-device check use the real save path, then run it.** Local preparation Bead `f0hw.24.4.2` is closed. It exposed a concrete runner gap: combined natural mode still uses simulated workout storage, and cannot select the monthly-pause fixture. Bead `f0hw.24.5` and `.plans/2026-12-04-form-recording-combined-backend-debug.md` own the smallest fix: reuse the existing actual backend and HTTP relay, preserve the product build and full playlist, then run the genuine combined flow. Prepared `qa1515-combined` recipes are local drafts with pending declarations, not native evidence. No launch until Parent reviews and binds the final runner.
+
+C4 changed claim `933fc161cdd54a778a5f112a19d131f8` to a standing session assignment at 14:50:29. There is no old 15:25 release deadline or new per-run GO requirement. Keep the assigned CPU, memory and software-browser limits and exact cleanup for each run. Every next run uses fresh identities and a live claim check. Do not release C4's claim or reuse old private connection/proof files. No paid, public, sudo or IAM authority changed.
+
+Still required: combined natural completion through actual storage; genuine Front permission loss with Side/game continuing and the real ten-minute missing-view grace; installed private playback, three slots, delete and durable replacement; and actual model processing after the deployment owner's true IAM grant/readback. The owning session's acceptance tracker retains all six required rows; use it rather than a second live matrix. Current VR evidence has been refreshed; partial camera-interruption and installed requirements remain open. Preserve the historical socket diagnosis as unresolved. No cloud retry or completion claim.
+
+Documentation and final handoff remain part of delivery. The next source change must be checkpointed first, reviewed once, tested with existing affected checks and then exercised at the genuine combined boundary.
+
+### Previous checkpoint Dec4,13:38 ET
 
 **The new full-playlist run was interrupted by the test host, not accepted as a product pass or failure.** Actual QA83b3, runner47f221 and API82 ran the unchanged paired natural journey as `local-20261204-180329`. The first142 checks reached genuine IWER playing with two silent camera encoders, explicit consent and the upfront monthly pause warning. Both cameras kept uploading for about18.6 minutes. Recovery found535 Front files/151,842,400 bytes and536 Side files/151,886,029 bytes. Every declared file exists with its declared size; no missing fragment was found. The store still says `recording`, with no player End, accepted camera manifest or saved slot. Do not call these partial files a complete workout or proof of the historical socket cause.
 

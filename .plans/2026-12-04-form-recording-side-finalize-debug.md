@@ -1,6 +1,14 @@
 # Side recording failure: captured upload error, unresolved connection cause
 
-## Current diagnostic checkpoint — Dec4,13:38 ET
+## Current diagnostic checkpoint — December 4, 15:23 ET
+
+The historical socket initiator is still unknown. The next actual full paired journey, `local-20261204-194700`, passed 166/166 checks in 1,475 seconds. All four original songs completed. Both silent camera videos were saved through the actual backend with ordered uploads and one complete manifest each, then decoded. This is a successful complete flow, not proof of the old TCP cause. App `83b3bcc0` and backend `82decef` were unchanged; runner `a2c66c60` was documentation over `47f22145`.
+
+The independent Pico user service owned both the case and SSH forwarder and completed normally. First final unmodified native proof passed at 15:11:36 for 121 threads and the full assigned group/kernel limits. Private pre/post-stop profiles were retained. Exact native cleanup and all recorded process/unit/group/profile/port absence passed. Parent separately proved the Pico service and full group absent after exit at 15:13:40. Raw case/final/cleanup statuses are all zero. The earlier host-loss partial artifacts remain preserved separately.
+
+Next, fix the observed combined-mode test gap in `f0hw.24.5`: it still selects simulated workout storage rather than the actual backend. The complete diagnosis and next affected-boundary check are in `.plans/2026-12-04-form-recording-combined-backend-debug.md`. Do not launch the prepared combined recipe until that bounded runner fix is reviewed. C4's same claim is now standing for the session; no old 15:25 release or new per-run GO is needed. Per-run containment and exact cleanup still apply. Front-loss/grace, installed library and actual model requirements are unchanged; no cloud retry.
+
+## Previous diagnostic checkpoint — Dec4,13:38 ET
 
 The simplified adapter now has one real native partial run, not full acceptance. QA83b3/runner47f221/API82 `local-20261204-180329` reached genuine playing and retained535 Front files/151,842,400 bytes plus536 Side files/151,886,029 bytes. All1071 declared files exist with matching sizes; each camera reached about1116.9 seconds. No player End, camera manifest or saved slot exists. The original socket initiator remains unknown; this run must not be used to claim a TCP fix.
 
