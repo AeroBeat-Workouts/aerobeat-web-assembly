@@ -9,7 +9,7 @@ const configSource = source.slice(source.indexOf('function accountCaptureConfig(
 const config = vm.runInNewContext(`(${configSource})`);
 const workoutFlags = (values = {}, overrides = {}) => vm.runInNewContext(`(() => {
   ${source.slice(source.indexOf('const workoutPaired ='), source.indexOf('let pairedBackend ='))}
-  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause };
+  return { workoutPaired, workoutNatural, workoutLocalStop, workoutActualHitPause, workoutFrontInterruption };
 })()`, { flag: (key) => values[key], journeys: ['workout-recording'], round5Mode: 'vr', round5Input: 'mouse', round5PlayMode: 'flow',
   process: { env: { AEROBEAT_WORKOUT_BACKEND_REPO: 'source-check-only' } }, ...overrides });
 
@@ -55,6 +55,56 @@ test('paired local Stop retains one Front manifest and exact existing partial re
   assert.match(footer, /put\.index === index && put\.epochMs <= event\.epochMs/);
   assert.match(footer, /front\.stoppedEpochMs < side\.stoppedEpochMs/);
   assert.match(footer, /both actual ordered native videos decode silently/);
+});
+
+test('Front interruption is paired opt-in and mutually excludes natural/local Stop/hit before setup', () => {
+  assert.equal(workoutFlags().workoutFrontInterruption, false);
+  const interrupt = { 'workout-paired': true, 'workout-front-interruption': true };
+  assert.equal(workoutFlags(interrupt).workoutFrontInterruption, true);
+  assert.throws(() => workoutFlags({ 'workout-front-interruption': true }), /requires --workout-paired/);
+  for (const other of ['workout-natural', 'workout-local-stop', 'workout-actual-hit-pause']) {
+    assert.throws(() => workoutFlags({ ...interrupt, [other]: true }), /separate case/);
+    assert.equal(workoutFlags({ 'workout-paired': true, [other]: true }).workoutFrontInterruption, false);
+  }
+});
+
+test('revocation targets exact Front context and requires real native ended/Stop/device_lost, without fallback', () => {
+  const begin = source.indexOf("if (workoutFrontInterruption && J.recordingRole === 'front') J.interruptCamera");
+  const revoke = source.slice(begin, source.indexOf("      await select('strip-settings');", begin));
+  assert.match(revoke, /J\.context\.newCDPSession\(page\)/);
+  assert.match(revoke, /Target\.getTargetInfo/);
+  assert.match(revoke, /Browser\.setPermission/);
+  assert.match(revoke, /permission: \{ name: 'camera' \}, setting: 'denied'/);
+  assert.match(revoke, /browserContextId: targetInfo\.browserContextId/);
+  for (const required of ['m.nativeStopTrusted === true', "t.state === 'ended'", 't.endedTrusted === true', "errorCode === 'device_lost'"]) assert.ok(revoke.includes(required), required);
+  assert.doesNotMatch(revoke, /bringToFront|dispatchEvent|resetPermissions|grantPermissions|\.stop\(|\.action\(|\.dispose\(|endPlaylist\(/);
+  const observer = source.slice(source.indexOf('function observeWorkoutMedia('), source.indexOf('/** Passive production publications'));
+  assert.match(observer, /sample\.endedTrusted = event\.isTrusted/);
+  assert.match(observer, /record\.nativeStopTrusted = event\.isTrusted/);
+});
+
+test('missing Front is exact producer state after unchanged real grace; Side retains private GET and full decode', () => {
+  const footer = source.slice(source.indexOf('async function pairedWorkoutRecording('), source.indexOf('\nconst RUN ='));
+  assert.match(footer, /feedback\.limits\?\.finalizationGraceMs/);
+  assert.match(footer, /Date\.now\(\) \+ grace \+ 15000/);
+  assert.match(footer, /state === 'uploading' && Date\.now\(\) < deadline/);
+  assert.match(footer, /view\.view === 'front' && view\.state === 'missing'/);
+  assert.match(footer, /view\.view === 'side' && view\.state === 'partial'/);
+  assert.match(source, /!device\.removed \|\| device\.finalized \|\| device\.videoKey/);
+  assert.match(footer, /playback\?view=/);
+  assert.match(footer, /workout-recording-other-fixture/);
+  assert.match(footer, /await video\.arrayBuffer\(\)/);
+  assert.doesNotMatch(footer, /removeDevice\(|setTier\(|finalizationGraceMs\s*=/);
+});
+
+test('only interruption outer deadline grows to cover actual API grace; other native limits unchanged', () => {
+  const deadline = source.slice(source.indexOf('const journeyTimeoutMs ='), source.indexOf('      const timeout =', source.indexOf('const journeyTimeoutMs =')));
+  const check = (journey, natural = false, interruption = false) => vm.runInNewContext(`(() => { ${deadline}; return journeyTimeoutMs; })()`,
+    { journey, workoutNatural: natural, workoutFrontInterruption: interruption, workoutNaturalTimeoutMs: 3000000 });
+  assert.equal(check('workout-recording'), 480000);
+  assert.equal(check('workout-recording', true), 3900000);
+  assert.equal(check('workout-recording', false, true), 1200000);
+  assert.equal(check('vr-advance'), 720000);
 });
 
 const flags = (tier = 'free', cleared = true) => (key) => ({ 'round5-account': tier, 'round5-account-cleared': cleared })[key];
